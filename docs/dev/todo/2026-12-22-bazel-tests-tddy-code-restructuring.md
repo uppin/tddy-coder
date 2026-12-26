@@ -17,17 +17,6 @@ CPU. The cause is not yet known, so it stays here.
 | Test | Why it is left out |
 |---|---|
 | `packages/tddy-code-restructuring/tests/move_facades_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/nested_module_move_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/plan_store_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/plan_store_resume_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/prelude_shadow_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/read_fields_through_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/relative_visibility_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/reparent_module_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/reparent_module_beyond_the_basics_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/reparent_module_through_the_old_parents_import_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/repoint_call_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/repoint_facade_imports_live_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/retarget_impl_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/retarget_impl_delegator_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/same_crate_deep_check_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |

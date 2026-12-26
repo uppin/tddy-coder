@@ -37,7 +37,18 @@ _RUST_ANALYZER_SUITES = [
     "tests/move_paths_acceptance.rs",
     "tests/move_to_crate_widening_acceptance.rs",
     "tests/multi_seam_extract_acceptance.rs",
+    "tests/nested_module_move_acceptance.rs",
+    "tests/plan_store_acceptance.rs",
+    "tests/plan_store_resume_acceptance.rs",
+    "tests/prelude_shadow_acceptance.rs",
+    "tests/read_fields_through_acceptance.rs",
+    "tests/relative_visibility_acceptance.rs",
     "tests/rename_cross_file_acceptance.rs",
+    "tests/reparent_module_acceptance.rs",
+    "tests/reparent_module_beyond_the_basics_acceptance.rs",
+    "tests/reparent_module_through_the_old_parents_import_acceptance.rs",
+    "tests/repoint_call_acceptance.rs",
+    "tests/repoint_facade_imports_live_acceptance.rs",
 ]
 
 tddy_rust_crate(
@@ -62,17 +73,6 @@ tddy_rust_crate(
     # Live rust-analyzer suites not yet moved off the list above.
     excluded_tests = [
         "tests/move_facades_acceptance.rs",
-        "tests/nested_module_move_acceptance.rs",
-        "tests/plan_store_acceptance.rs",
-        "tests/plan_store_resume_acceptance.rs",
-        "tests/prelude_shadow_acceptance.rs",
-        "tests/read_fields_through_acceptance.rs",
-        "tests/relative_visibility_acceptance.rs",
-        "tests/reparent_module_acceptance.rs",
-        "tests/reparent_module_beyond_the_basics_acceptance.rs",
-        "tests/reparent_module_through_the_old_parents_import_acceptance.rs",
-        "tests/repoint_call_acceptance.rs",
-        "tests/repoint_facade_imports_live_acceptance.rs",
         "tests/retarget_impl_acceptance.rs",
         "tests/retarget_impl_delegator_acceptance.rs",
         "tests/same_crate_deep_check_acceptance.rs",
