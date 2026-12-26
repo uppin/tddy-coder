@@ -38,4 +38,4 @@ test //packages/tddy-subagent-worktree:test-fs_port
 build //packages/tddy-acp-stub:tddy-acp-stub
 build //packages/tddy-git-clone:tddy-git-clone
 test //packages/tddy-git-clone:test-fs_port
-test //packages/tddy-subagent-worktree:test-run_in_conversation_acceptance
+test //packages/tddy-subagent-worktree/whole/wiring-tests:test-run_in_conversation_acceptance

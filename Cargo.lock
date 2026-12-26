@@ -15355,6 +15355,19 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-subagent-worktree-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "serde_json",
+ "tddy-fs-testing",
+ "tddy-subagent-worktree",
  "tddy-task",
  "tddy-tool-engine",
  "tddy-workspace-bins",
