@@ -25,11 +25,16 @@ tddy_rust_crate(
         "//packages/tddy-work-queue",
     ],
     excluded_tests = [
-        "tests/grep_context_acceptance.rs",
-        "tests/remote_shell_exec_acceptance.rs",
-        "tests/search_window_engine.rs",
         "tests/start_session_args_parity.rs",
         "tests/work_queue_vocabulary.rs",
         "tests/worktree_tools_parity.rs",
+    ],
+    # These run host tools Bazel does not deliver, ripgrep (`rg`) and OpenSSH's `ssh`:
+    # `bazel test --config=host-tools`, which forwards the host's `PATH`.
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = [
+        "tests/grep_context_acceptance.rs",
+        "tests/remote_shell_exec_acceptance.rs",
+        "tests/search_window_engine.rs",
     ],
 )

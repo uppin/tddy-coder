@@ -70,9 +70,6 @@ tddy_rust_crate(
     excluded_tests = [
         # Starts a LiveKit Docker container via `testcontainers` (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
         "tests/session_room_acceptance.rs",
-        # Starts a session on the SSH host alias `buildbox`, which it never stubs: it needs a real, reachable host by that
-        # name (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
-        "tests/ssh_exec_start_acceptance.rs",
     ],
     # Tests that run host tools Bazel does not deliver — `tmux` (on macOS off the sandbox's `PATH`), `ssh` and `ssh-keygen`
     # (a target reached over the host's OpenSSH): `bazel test --config=host-tools`, which forwards the host's `PATH`
@@ -102,6 +99,7 @@ tddy_rust_crate(
         "tests/orchestrator_target_start_acceptance.rs",
         "tests/remote_hooks_session_acceptance.rs",
         "tests/remote_target_session_acceptance.rs",
+        "tests/ssh_exec_start_acceptance.rs",
         # ssh-keygen
         "tests/target_git_key_session_acceptance.rs",
     ],
