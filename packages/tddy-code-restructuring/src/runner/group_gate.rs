@@ -19,13 +19,12 @@ use tokio_util::sync::CancellationToken;
 
 use crate::apply::touched_paths;
 use crate::backends::rust::{discard, WAIT_HEARTBEAT};
-use crate::bazel::Bazel;
 use crate::journal::{Journal, JournalRecord, OpStatus, PreImage};
 use crate::spawn_record::SpawnRecorder;
 use crate::{LedgerCheckpoint, OpId, Plan, Resolution, RestructureError, Result};
 
 use super::compile_gate::{failing_check, owning_packages, Checking};
-use super::StatePaths;
+use super::{Options, StatePaths};
 
 /// A group being applied by a run: what an apply loop carries from its first member to its last.
 ///
@@ -143,9 +142,7 @@ impl GroupRun {
         journal: &mut Journal,
         spawns: &SpawnRecorder,
     ) -> Result<Vec<(usize, Resolution)>> {
-        let &GroupGate {
-            root, paths, fs, ..
-        } = gate;
+        let (root, paths, fs) = (gate.root, gate.paths, &*gate.options.fs);
         match gate_group(gate, &self.group, journal, spawns) {
             Ok(()) => {
                 journal.append_on(
@@ -182,7 +179,13 @@ impl GroupRun {
         match outcome {
             Err(failure) if !matches!(failure, RestructureError::CallerStopped) => {
                 if let Some(open) = slot.take() {
-                    roll_back_group(gate.fs, gate.root, open.name(), gate.paths, journal)?;
+                    roll_back_group(
+                        &*gate.options.fs,
+                        gate.root,
+                        open.name(),
+                        gate.paths,
+                        journal,
+                    )?;
                 }
                 Err(failure)
             }
@@ -196,10 +199,9 @@ pub struct GroupGate<'a> {
     pub root: &'a Path,
     pub paths: &'a StatePaths,
     pub cancel: &'a CancellationToken,
-    /// The filesystem port the group's journalling, pre-images and rollback go through.
-    pub fs: &'a dyn tddy_fs::Fs,
-    /// The Bazel a Bazel workspace's group is checked with.
-    pub bazel: &'a Bazel,
+    /// The run's: the filesystem port the group's journalling, pre-images and rollback go through,
+    /// and the Bazel a Bazel workspace's group is checked with.
+    pub options: &'a Options,
 }
 
 /// What committing one operation left for the plan store to refresh.
@@ -225,12 +227,18 @@ impl GroupRun {
         journal: &mut Journal,
     ) -> Result<()> {
         if slot.is_none() {
-            *slot = GroupRun::begin(gate.fs, plan, index, gate.paths, journal)?;
+            *slot = GroupRun::begin(&*gate.options.fs, plan, index, gate.paths, journal)?;
         }
         match slot.as_mut() {
-            Some(open) => {
-                open.pre_image(gate.fs, index, id, resolved, gate.root, gate.paths, journal)
-            }
+            Some(open) => open.pre_image(
+                &*gate.options.fs,
+                index,
+                id,
+                resolved,
+                gate.root,
+                gate.paths,
+                journal,
+            ),
             None => Ok(()),
         }
     }
@@ -286,7 +294,7 @@ pub fn gate_group(
         .filter_map(|record| record.edit.as_ref())
         .flat_map(touched_paths)
         .collect();
-    let packages = owning_packages(gate.fs, gate.root, touched.into_iter())?;
+    let packages = owning_packages(&*gate.options.fs, gate.root, touched.into_iter())?;
     // The group gate has no progress sink in scope: it is reached from the apply loop through
     // `GroupRun::finish`, which carries only the root, the paths and the token. Its check is
     // therefore run silently.
@@ -295,8 +303,8 @@ pub fn gate_group(
     let silent = discard();
     let checking = Checking {
         root: gate.root,
-        fs: gate.fs,
-        bazel: gate.bazel,
+        fs: &*gate.options.fs,
+        bazel: &gate.options.bazel,
         spawns,
         cancel: gate.cancel,
         progress: &silent,
@@ -492,8 +500,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            fs: &tddy_fs::DiskFs,
-            bazel: &Bazel::default(),
+            options: &Options::default(),
         };
 
         // When the next member fails to resolve
@@ -535,8 +542,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            fs: &tddy_fs::DiskFs,
-            bazel: &Bazel::default(),
+            options: &Options::default(),
         };
 
         // When the caller stops waiting
@@ -583,8 +589,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            fs: &tddy_fs::DiskFs,
-            bazel: &Bazel::default(),
+            options: &Options::default(),
         };
         let outcome = open.finish(&gate, &mut journal, &SpawnRecorder::discard());
 
