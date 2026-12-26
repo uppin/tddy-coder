@@ -201,9 +201,11 @@ impl SessionFilesServiceImpl {
         crate::host_documents::resolve_host_document_on(
             &(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?,
             &*self.ports.fs,
-            &os_user,
-            &self.ports.tddy_data_dir,
-            &self.ports.staging_base_dir,
+            crate::host_documents::HostDocumentRoots {
+                os_user: &os_user,
+                tddy_data_dir: &self.ports.tddy_data_dir,
+                staging_base_dir: &self.ports.staging_base_dir,
+            },
             scope,
             &req.session_id,
             &req.project_id,
@@ -544,9 +546,11 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
         let doc = crate::host_documents::read_host_document_bytes_on(
             &(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?,
             &*self.ports.fs,
-            &os_user,
-            &self.ports.tddy_data_dir,
-            &self.ports.staging_base_dir,
+            crate::host_documents::HostDocumentRoots {
+                os_user: &os_user,
+                tddy_data_dir: &self.ports.tddy_data_dir,
+                staging_base_dir: &self.ports.staging_base_dir,
+            },
             scope,
             &req.session_id,
             &req.project_id,

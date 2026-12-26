@@ -109,10 +109,12 @@ impl CloneBackend {
                 clone_run::clone_with_progress(
                     &git,
                     &tddy_fs::DiskFs,
-                    &self.os_user,
-                    git_url,
-                    dest,
-                    &pairs,
+                    &clone_run::CloneSpec {
+                        os_user: &self.os_user,
+                        git_url,
+                        destination: dest,
+                        env: &pairs,
+                    },
                     on_started,
                     on_progress,
                 )

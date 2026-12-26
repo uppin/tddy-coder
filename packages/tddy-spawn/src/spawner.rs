@@ -682,10 +682,12 @@ pub fn clone_as_user_with_env(
     crate::clone_run::clone_with_progress(
         git,
         &tddy_fs::DiskFs,
-        os_user,
-        git_url,
-        destination,
-        extra_env,
+        &crate::clone_run::CloneSpec {
+            os_user,
+            git_url,
+            destination,
+            env: extra_env,
+        },
         |_| {},
         |_| {},
     )

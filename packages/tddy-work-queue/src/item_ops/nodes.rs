@@ -7,7 +7,7 @@ use tddy_core::changeset::WorkItem;
 
 use super::groups;
 use super::order::assign_missing_display_order;
-use super::repoint::realign_node_to_effective_base;
+use super::repoint::{realign_node_to_effective_base, NodeBranch};
 use super::{
     append_node_atomic, next_free_node_id, read_stack, reject_if_cyclic, validate_parents,
     WorkQueueHome,
@@ -362,9 +362,11 @@ pub fn set_work_item_parents(
             OP,
             session_dir,
             repo_root,
-            node_id,
-            branch,
-            default_branch,
+            NodeBranch {
+                node_id,
+                branch,
+                default_branch,
+            },
             gh,
         )?;
     }

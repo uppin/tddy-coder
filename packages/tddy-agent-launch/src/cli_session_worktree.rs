@@ -103,14 +103,16 @@ pub(crate) async fn provision_cli_worktree(
                 .await?;
             progress.begin_phase(StartStep::Worktree);
             let path = cut_worktree(
-                git,
-                fs,
+                &CutHost {
+                    git,
+                    fs,
+                    worktree_cut,
+                },
                 start,
                 &repo_root,
                 &project.git_url,
                 chain_base_ref,
                 progress,
-                worktree_cut,
             )
             .await?;
             progress.end_phase(StartStep::Worktree);
@@ -294,17 +296,26 @@ async fn cut_session_home_worktree(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+/// What a session's worktree is cut with on this host.
+struct CutHost<'a> {
+    git: &'a GitProgram,
+    fs: &'a dyn tddy_fs::Fs,
+    worktree_cut: Option<&'a std::sync::Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+}
+
 async fn cut_worktree(
-    git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    host: &CutHost<'_>,
     start: &CliWorktreeStart<'_>,
     repo_root: &Path,
     git_url: &str,
     chain_base_ref: Option<String>,
     progress: &AttachmentProgressSink,
-    worktree_cut: Option<&std::sync::Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
 ) -> Result<PathBuf, Status> {
+    let &CutHost {
+        git,
+        fs,
+        worktree_cut,
+    } = host;
     let worktree_base_ref =
         tddy_core::select_worktree_base_ref(start.selected_integration_base_ref, chain_base_ref);
     let wt = if let Some(shell) = &start.shell {
@@ -316,10 +327,12 @@ async fn cut_worktree(
             worktree_cut,
             start.timeout,
             start.cut_label,
-            repo_root,
-            start.session_dir,
-            worktree_base_ref,
-            start.os_user,
+            tddy_session_split::worktree_cut::WorktreeCutRequest {
+                repo_root,
+                session_dir: start.session_dir,
+                base_ref: worktree_base_ref,
+                os_user: start.os_user,
+            },
         )
         .await?;
         announce_local_cut(git, &cut, progress, start.os_user).await?;
@@ -682,7 +695,7 @@ mod remote_cut_tests {
 
     use tddy_remote_shell::{ExecOutput, InMemoryShell};
 
-    use super::{cut_worktree, remote_worktree_through, CliWorktreeStart};
+    use super::{cut_worktree, remote_worktree_through, CliWorktreeStart, CutHost};
 
     const QAPE_HQ: &str = "git@github.com:wix-private/qape-hq.git";
     const SESSION: &str = "01a1b2c3-remote-dev";
@@ -1055,14 +1068,16 @@ mod remote_cut_tests {
 
         // When the session's worktree is cut, with no stack parent to base it on
         cut_worktree(
-            &tddy_workspace_bins::git_stub::git_program(),
-            &tddy_fs::DiskFs,
+            &CutHost {
+                git: &tddy_workspace_bins::git_stub::git_program(),
+                fs: &tddy_fs::DiskFs,
+                worktree_cut: None,
+            },
             &start,
             project_checkout.path(),
             QAPE_HQ,
             None,
             &tddy_session_files::attachment_progress::AttachmentProgressSink::discarding(),
-            None,
         )
         .await
         .expect("the cut succeeds");

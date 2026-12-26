@@ -308,6 +308,14 @@ pub struct ResolvedHostDocument {
     pub byte_size: u64,
 }
 
+/// Where a host document is looked for: whose home, and the daemon's data and staging directories.
+#[derive(Clone, Copy)]
+pub struct HostDocumentRoots<'a> {
+    pub os_user: &'a str,
+    pub tddy_data_dir: &'a Path,
+    pub staging_base_dir: &'a Path,
+}
+
 /// Resolves a `HostDocumentRef` against the caller's `os_user` roots, without reading any bytes.
 /// `relative_path` is POSIX-separated, no `.`/`..`, not absolute, and canonicalize-and-contained
 /// under the resolved scope root. The owning daemon performs the resolution under its own
@@ -317,12 +325,9 @@ pub struct ResolvedHostDocument {
 /// [`contained_in_scope_root`] — rather than a second copy inlined here, so a caller reaching for
 /// the crate's path gate gets the check this path runs. The one rule that cannot live in either is
 /// `SESSION_WORKTREE`'s git listing, which needs the root the resolver just resolved.
-#[allow(clippy::too_many_arguments)]
 pub fn resolve_host_document(
     git: &GitProgram,
-    os_user: &str,
-    tddy_data_dir: &Path,
-    staging_base_dir: &Path,
+    roots: HostDocumentRoots<'_>,
     scope: HostDocumentScope,
     session_id: &str,
     project_id: &str,
@@ -331,9 +336,7 @@ pub fn resolve_host_document(
     resolve_host_document_on(
         git,
         &tddy_fs::DiskFs,
-        os_user,
-        tddy_data_dir,
-        staging_base_dir,
+        roots,
         scope,
         session_id,
         project_id,
@@ -342,18 +345,20 @@ pub fn resolve_host_document(
 }
 
 /// [`resolve_host_document`] through the filesystem port.
-#[allow(clippy::too_many_arguments)]
 pub fn resolve_host_document_on(
     git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
-    os_user: &str,
-    tddy_data_dir: &Path,
-    staging_base_dir: &Path,
+    roots: HostDocumentRoots<'_>,
     scope: HostDocumentScope,
     session_id: &str,
     project_id: &str,
     relative_path: &str,
 ) -> Result<ResolvedHostDocument, Status> {
+    let HostDocumentRoots {
+        os_user,
+        tddy_data_dir,
+        staging_base_dir,
+    } = roots;
     let scope_root = resolve_scope_root(
         os_user,
         tddy_data_dir,
@@ -425,12 +430,9 @@ pub fn resolve_host_document_on(
 /// Resolves a `HostDocumentRef` and reads its bytes, capped at [`MAX_HOST_DOCUMENT_BYTES`] — the
 /// unary transport's message-size budget. A file over the cap is refused rather than truncated;
 /// `stream_read_host_document` is the path for anything larger.
-#[allow(clippy::too_many_arguments)]
 pub fn read_host_document_bytes(
     git: &GitProgram,
-    os_user: &str,
-    tddy_data_dir: &Path,
-    staging_base_dir: &Path,
+    roots: HostDocumentRoots<'_>,
     scope: HostDocumentScope,
     session_id: &str,
     project_id: &str,
@@ -439,9 +441,7 @@ pub fn read_host_document_bytes(
     read_host_document_bytes_on(
         git,
         &tddy_fs::DiskFs,
-        os_user,
-        tddy_data_dir,
-        staging_base_dir,
+        roots,
         scope,
         session_id,
         project_id,
@@ -450,29 +450,17 @@ pub fn read_host_document_bytes(
 }
 
 /// [`read_host_document_bytes`] through the filesystem port.
-#[allow(clippy::too_many_arguments)]
 pub fn read_host_document_bytes_on(
     git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
-    os_user: &str,
-    tddy_data_dir: &Path,
-    staging_base_dir: &Path,
+    roots: HostDocumentRoots<'_>,
     scope: HostDocumentScope,
     session_id: &str,
     project_id: &str,
     relative_path: &str,
 ) -> Result<HostDocumentBytes, Status> {
-    let resolved = resolve_host_document_on(
-        git,
-        fs,
-        os_user,
-        tddy_data_dir,
-        staging_base_dir,
-        scope,
-        session_id,
-        project_id,
-        relative_path,
-    )?;
+    let resolved =
+        resolve_host_document_on(git, fs, roots, scope, session_id, project_id, relative_path)?;
     if resolved.byte_size > MAX_HOST_DOCUMENT_BYTES as u64 {
         return Err(Status::invalid_argument(format!(
             "host document exceeds maximum size of {MAX_HOST_DOCUMENT_BYTES} bytes"

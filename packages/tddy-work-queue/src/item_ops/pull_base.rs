@@ -53,6 +53,15 @@ pub struct PullBaseReport {
     pub push_error: Option<String>,
 }
 
+/// Which node pulls which base, and how: the strategy, and what to do with a dirty worktree.
+pub struct PullBaseRequest<'a> {
+    pub node_id: &'a str,
+    pub base_branch: &'a str,
+    pub strategy: BaseSyncStrategy,
+    pub dirty_worktree_action: &'a str,
+    pub commit_message: &'a str,
+}
+
 /// Take a base branch's commits into a node's branch, inside that node's **own worktree**, and push
 /// the result.
 ///
@@ -82,17 +91,19 @@ pub struct PullBaseReport {
 /// 6. A failed **push** is reported as `Ok` with `pushed = false` and a `push_error`, not as an
 ///    error (PRD D32). The local merge or rebase landed; rolling it back would be strictly worse
 ///    than saying so.
-#[allow(clippy::too_many_arguments)]
 pub fn pull_base_into_node_branch(
     git: &GitProgram,
     session_dir: &Path,
     repo_root: &Path,
-    node_id: &str,
-    base_branch: &str,
-    strategy: BaseSyncStrategy,
-    dirty_worktree_action: &str,
-    commit_message: &str,
+    request: &PullBaseRequest<'_>,
 ) -> Result<PullBaseReport, String> {
+    let &PullBaseRequest {
+        node_id,
+        base_branch,
+        strategy,
+        dirty_worktree_action,
+        commit_message,
+    } = request;
     use crate::git_ops;
     const OP: &str = "pull_base_into_node_branch";
 

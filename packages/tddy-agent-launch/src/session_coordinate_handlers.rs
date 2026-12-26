@@ -385,17 +385,18 @@ pub(crate) async fn read_and_enrich_own_sessions(
         let sessions = session_reader::list_sessions_in_dir(&sessions_base_blocking, &live)
             .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
+        let host = ListingHost {
+            git: &git,
+            sessions_base: &sessions_base_blocking,
+            local_daemon_id: &local_daemon_id,
+            session_agent_inference: &session_agent_inference,
+            agent_activity_hub: &agent_activity_hub,
+            coding_agents: Some(&*coding_agents),
+            pull_requests: &*pull_requests,
+            os_user: &os_user,
+        };
         for s in sessions {
-            let entry = session_entry_from_listing(
-                &git,
-                &sessions_base_blocking,
-                &local_daemon_id,
-                &session_agent_inference,
-                &agent_activity_hub,
-                Some(&*coding_agents),
-                (&*pull_requests, &os_user),
-                s,
-            )?;
+            let entry = session_entry_from_listing(&host, s)?;
             out.push(entry);
         }
         Ok(out)
@@ -464,19 +465,33 @@ fn orchestration_mark_proto(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// What each listed session is enriched against: this daemon, and the user whose sessions they are.
+struct ListingHost<'a> {
+    git: &'a GitProgram,
+    sessions_base: &'a Path,
+    local_daemon_id: &'a str,
+    session_agent_inference:
+        &'a Arc<tddy_session_agents::session_agent_inference::SessionAgentInferenceStore>,
+    agent_activity_hub: &'a Arc<tddy_daemon_kernel::AgentActivityHub>,
+    coding_agents: Option<&'a crate::spec_launch::HostCodingAgents>,
+    pull_requests: &'a dyn SessionPullRequests,
+    os_user: &'a str,
+}
+
 fn session_entry_from_listing(
-    git: &GitProgram,
-    sessions_base_blocking: &Path,
-    local_daemon_id: &str,
-    session_agent_inference: &Arc<
-        tddy_session_agents::session_agent_inference::SessionAgentInferenceStore,
-    >,
-    agent_activity_hub: &Arc<tddy_daemon_kernel::AgentActivityHub>,
-    coding_agents: Option<&crate::spec_launch::HostCodingAgents>,
-    (pull_requests, os_user): (&dyn SessionPullRequests, &str),
+    host: &ListingHost<'_>,
     s: session_reader::SessionEntry,
 ) -> Result<ConnSessionEntry, anyhow::Error> {
+    let &ListingHost {
+        git,
+        sessions_base: sessions_base_blocking,
+        local_daemon_id,
+        session_agent_inference,
+        agent_activity_hub,
+        coding_agents,
+        pull_requests,
+        os_user,
+    } = host;
     let session_dir = sessions_base_blocking
         .join(SESSIONS_SUBDIR)
         .join(&s.session_id);

@@ -215,9 +215,11 @@ impl AttachmentState<'_> {
             crate::host_documents::read_host_document_bytes_on(
                 &(self.git)().map_err(|e| Status::internal(e.to_string()))?,
                 self.fs,
-                os_user,
-                self.tddy_data_dir,
-                self.staging_base_dir,
+                crate::host_documents::HostDocumentRoots {
+                    os_user,
+                    tddy_data_dir: self.tddy_data_dir,
+                    staging_base_dir: self.staging_base_dir,
+                },
                 scope,
                 &host_doc.session_id,
                 &host_doc.project_id,
@@ -229,9 +231,11 @@ impl AttachmentState<'_> {
                 PeerRoute::Local => crate::host_documents::read_host_document_bytes_on(
                     &(self.git)().map_err(|e| Status::internal(e.to_string()))?,
                     self.fs,
-                    os_user,
-                    self.tddy_data_dir,
-                    self.staging_base_dir,
+                    crate::host_documents::HostDocumentRoots {
+                        os_user,
+                        tddy_data_dir: self.tddy_data_dir,
+                        staging_base_dir: self.staging_base_dir,
+                    },
                     scope,
                     &host_doc.session_id,
                     &host_doc.project_id,

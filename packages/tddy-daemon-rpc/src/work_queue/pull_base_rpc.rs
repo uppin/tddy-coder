@@ -66,11 +66,13 @@ impl WorkQueueRpcHandler {
                 &git,
                 &session_dir_for_op,
                 &repo_root_for_op,
-                &node_id,
-                &base_branch,
-                strategy,
-                &dirty_worktree_action,
-                &commit_message,
+                &tddy_work_queue::item_ops::PullBaseRequest {
+                    node_id: &node_id,
+                    base_branch: &base_branch,
+                    strategy,
+                    dirty_worktree_action: &dirty_worktree_action,
+                    commit_message: &commit_message,
+                },
             )
         })
         .await
