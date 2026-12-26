@@ -37,7 +37,6 @@ pub fn a_tool_host(fs: Arc<dyn Fs>) -> AToolHostBuilder {
 /// The factory of the host a test hands a launcher: [`a_tool_host`] over `fs` and the given
 /// environment alone (no `PATH`), behind the `Arc<dyn ToolHost>` a launcher takes. What
 /// `tddy-session-lifecycle`'s `test_util` is given.
-#[must_use]
 pub fn a_tool_host_with_envs_on(
     fs: Arc<dyn Fs>,
 ) -> impl Fn(Vec<(String, String)>) -> Arc<dyn ToolHost> + Clone {
