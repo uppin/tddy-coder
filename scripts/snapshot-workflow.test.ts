@@ -6,7 +6,7 @@ import { PLATFORMS } from "./snapshot-release";
 /**
  * The workflows around the rolling `snapshot` pre-release, read as data (Bun.YAML):
  *
- * - ci.yml packages each platform's release set on release runs (patchelf, smoke-run on stock
+ * - ci.yml packages each platform's release set on release runs (portability check, smoke-run on stock
  *   Ubuntu, tarball, .deb) as `Snapshot package (<triple>)` — part of the gate a snapshot needs;
  * - web.yml's `Web build` hands its bundle on, on release runs;
  * - snapshot.yml publishes once CI or Web completes on master, after the decision script agrees.
@@ -103,7 +103,7 @@ describe("snapshot packaging", () => {
       // Then
       expect(job?.if ?? "").toContain(RELEASE_ONLY);
       expect(text(job)).toContain(`tddy-release-${triple}`);
-      expect(text(job)).toContain("patchelf");
+      expect(text(job)).toContain("scripts/check-portable-binary.sh");
       expect(text(job)).toContain("ubuntu:22.04");
       expect(text(job)).toContain("ubuntu:24.04");
       expect(text(job)).toContain("scripts/package-deb.sh");
