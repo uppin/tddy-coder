@@ -1,8 +1,9 @@
 # Bazel build of the Rust crates
 
-Bazel builds the Rust workspace beside nix + cargo. **Bazel builds every binary that ships** — `./release`, the
-`Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) — while cargo still
-runs the tests, the lint and the dev launchers. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
+Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped command-line binaries** — in
+`./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
+while cargo still builds the desktop application (`tauri build`) and runs the tests, the lint and the dev
+launchers. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
 (crate_universe reads them). Bazel needs no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
@@ -41,7 +42,17 @@ Bazel through `scripts/bazel-run.sh` (empty environment, no nix, the committed v
 `bazel` or `bazelisk` kept off that `PATH`. It needs neither nix nor bun. To add a shipped binary, add its row.
 
 The binaries link against the Bullseye sysroot and the system loader: no nix store path, no RPATH, nothing to
-`patchelf` and no loader closure to ship.
+`patchelf` and no loader closure to ship. `-c opt` matches cargo's release profile (this workspace sets no
+`[profile.release]`): optimisation level 3, no debuginfo, unwinding panics, no LTO.
+
+What differs from a binary cargo builds, and matters to product code:
+
+- **There is no source tree at run time.** `CARGO_MANIFEST_DIR` names a directory of the build sandbox. Embed a
+  file with `include_str!` / `include_dir!`; never read it through that path.
+- **`CARGO_PKG_NAME` is the target's name** (`bin-tddy-coder`), so a clap command that prints a version needs an
+  explicit `name`.
+- **Features are the union `crate_features` lists**, test-support features included, as in a
+  `cargo build --workspace`.
 
 ## Files
 

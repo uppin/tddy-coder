@@ -32,6 +32,10 @@ a stack.
 
 Not in the table: `Rust compile timings` runs by hand only, and 15/16 removes it.
 
+The master-only jobs and the release build can be run from a branch before it lands: `web.yml` and then `ci.yml`,
+each by hand with `profile=release` ([ci.md § Running the release jobs from a branch](../guides/ci.md#running-the-release-jobs-from-a-branch)).
+Since 1/16 the cache feeds save only on `master`.
+
 ## 15/16 `feature/bazel-only-rust/drop-cargo`: make Bazel the only thing that builds Rust
 
 Title: `build(ci,scripts): make Bazel the only thing that builds Rust (#bazel-only-rust 15/16)`. Complexity 5 — the required test check, workflows, the nix shell, AGENTS.md, guides and skills; a guard over all of them.

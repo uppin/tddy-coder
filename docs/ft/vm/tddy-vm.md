@@ -168,9 +168,9 @@ tddy-vm-build --spec <path-to-.config> --output <path> --format qcow2|raw
   expects several Linux-only host tools. On macOS, `run_buildroot_pipeline` (shared by
   `build_image` and `build_vm_image_from_spec`) transparently runs `make olddefconfig`/
   `make -j<nproc>` inside a small Linux container instead of natively, building the image
-  from `packages/tddy-vm/docker/buildroot-host/Dockerfile` on first use (cached
-  thereafter via `docker image inspect`). `BUILDROOT_DIR`/the download cache/the build
-  tree are bind-mounted (not copied) so the produced image lands at the same host path
+  from `packages/tddy-vm/docker/buildroot-host/Dockerfile`, which is compiled into the binary,
+  on first use (cached thereafter via `docker image inspect`). `BUILDROOT_DIR`/the download
+  cache/the build tree are bind-mounted (not copied) so the produced image lands at the same host path
   either way. Override via `TDDY_VM_BUILD_TOOLCHAIN=native|docker`; every non-macOS host
   defaults to `native`. Requires Docker to be installed and running — already a repo
   dependency via `tddy-build-docker`.

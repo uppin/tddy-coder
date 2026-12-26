@@ -717,8 +717,8 @@ replaced — and save the same `build` and `build-arm64` keys a PR restores.
 `Rust build` builds with Bazel now, so nothing restores those two keys; the
 feeds go when cargo does.
 The `test-shard-<i>` keys need no feed: the unit shards build debug on master
-themselves and write them. The feeds run only on release runs, save
-unconditionally, and are not required checks: a failure there is visible in the
+themselves and write them. The feeds run only on release runs, save only on
+`master`, and are not required checks: a failure there is visible in the
 run but blocks nothing.
 
 A PR run is unchanged: `profile=debug`, cargo caches restored and — for the
@@ -730,17 +730,28 @@ change.
 
 ### Running the release jobs from a branch
 
-The snapshot package and desktop jobs and the two cache feeds run only with the
-release profile, so a pull request cannot see that it broke one. A manual run of
-`ci.yml` takes a `profile` input (`scripts/ci-profile.sh` reads it, on a
-dispatch only; anything but `debug` or `release` fails the gate):
+Some code runs only with the release profile, which only `master` gets: the
+release build of `Rust build`, `Rust build (arm64)` and the web shards, and the
+snapshot package jobs, the snapshot desktop jobs and the two cache feeds. A pull
+request cannot see that it broke one. A manual run of `ci.yml` or `web.yml`
+takes a `profile` input (`scripts/ci-profile.sh` reads it, on a dispatch only;
+anything but `debug` or `release` fails the gate):
 
 ```
-gh workflow run ci.yml --ref <branch> -f profile=release
+gh workflow run web.yml --ref <branch> -f profile=release
+gh workflow run ci.yml  --ref <branch> -f profile=release
 ```
 
-It publishes nothing: `snapshot.yml` publishes pushes to `master` only. It does
-run the cache feeds, which save their cargo entries under the branch's ref.
+**Web first.** The desktop jobs embed the web bundle of the latest `Web` run of
+the same commit, and only a release run of `Web` uploads one.
+
+The run publishes nothing: `snapshot.yml` publishes pushes to `master` only. The
+cache feeds run too, and save nothing off `master`. A `ci.yml` run that asks for
+a profile has a concurrency group of its own, so it and the pull request's run
+do not cancel each other.
+
+A dispatch builds the branch head, not the merge with `master`: whatever the
+release build needs from `master` has to be in the branch.
 
 ## Snapshot release
 
