@@ -12,7 +12,7 @@ fn a_daemon_loaded_from(yaml: &str) -> anyhow::Result<DaemonConfig> {
     let path = dir.path().join("daemon.yaml");
     std::fs::write(&path, yaml).expect("write daemon.yaml");
     std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("write users.yaml");
-    DaemonConfig::load(&path)
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
 }
 
 #[test]

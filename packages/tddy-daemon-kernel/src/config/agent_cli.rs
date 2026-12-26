@@ -16,25 +16,22 @@ pub fn is_wrapper_shim_dir(dir: &Path) -> bool {
         })
 }
 
+/// Whether `p` is a file somebody may execute.
 #[cfg(unix)]
-fn is_executable_file(p: &Path) -> bool {
-    is_executable_file_on(&tddy_fs::DiskFs, p)
-}
-
-/// [`is_executable_file`] through the filesystem port.
-#[cfg(unix)]
-fn is_executable_file_on(fs: &dyn tddy_fs::Fs, p: &Path) -> bool {
+fn is_executable_file_on(fs: &dyn tddy_fs_contract::Fs, p: &Path) -> bool {
     // `metadata_follow`, as before: a harness behind a symlink is still the harness.
     fs.metadata_follow(p)
         .map(|meta| {
-            meta.kind == tddy_fs::FsKind::File && meta.mode.is_some_and(|mode| mode & 0o111 != 0)
+            meta.kind == tddy_fs_contract::FsKind::File
+                && meta.mode.is_some_and(|mode| mode & 0o111 != 0)
         })
         .unwrap_or(false)
 }
 
 #[cfg(not(unix))]
-fn is_executable_file(p: &Path) -> bool {
-    p.is_file()
+fn is_executable_file_on(fs: &dyn tddy_fs_contract::Fs, p: &Path) -> bool {
+    fs.metadata_follow(p)
+        .is_ok_and(|meta| meta.kind == tddy_fs_contract::FsKind::File)
 }
 
 /// A configured harness binary taken as named when it is already a path (contains `/`); a bare
@@ -58,13 +55,14 @@ pub fn resolve_harness_binary_name(
 /// unit-testable. `find_real_claude_on_host` and the cursor resolver delegate to this with their
 /// own binary names.
 pub(crate) fn find_real_harness_in(
+    fs: &dyn tddy_fs_contract::Fs,
     name: &str,
     home: Option<&Path>,
     path_dirs: &[PathBuf],
 ) -> Option<PathBuf> {
     if let Some(home) = home {
         let candidate = home.join(".local/bin").join(name);
-        if is_executable_file(&candidate) {
+        if is_executable_file_on(fs, &candidate) {
             return Some(candidate);
         }
     }
@@ -72,17 +70,17 @@ pub(crate) fn find_real_harness_in(
         .iter()
         .filter(|d| !d.as_os_str().is_empty() && !is_wrapper_shim_dir(d))
         .map(|d| d.join(name))
-        .find(|c| is_executable_file(c))
+        .find(|c| is_executable_file_on(fs, c))
 }
 
 /// Locate a registered CLI harness's binary (e.g. `muse`, `opencode`) on the host as an absolute
 /// path: prefer `~/.local/bin/<name>`, then scan `$PATH` skipping wrapper-shim dirs. `None` if none
 /// is found. This is the resolution a bare harness name needs on a systemd daemon, whose own `PATH`
 /// is minimal and never holds the user-local install dirs.
-pub fn find_real_harness_on_host(name: &str) -> Option<PathBuf> {
+pub fn find_real_harness_on_host(fs: &dyn tddy_fs_contract::Fs, name: &str) -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let path_dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
-    find_real_harness_in(name, home.as_deref(), &path_dirs)
+    find_real_harness_in(fs, name, home.as_deref(), &path_dirs)
 }

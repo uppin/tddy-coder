@@ -91,8 +91,11 @@ pub fn merge_spawn_child_path(path_extra: Option<&str>) -> String {
 /// the caller's to decide, because only the caller knows whether the tool's absence is itself an
 /// answer.
 #[cfg(unix)]
-pub fn find_program_on_spawn_child_path(program: &str) -> Option<PathBuf> {
-    find_program_on_path_on(&tddy_fs::DiskFs, program, &merge_spawn_child_path(None))
+pub fn find_program_on_spawn_child_path(
+    fs: &dyn tddy_fs_contract::Fs,
+    program: &str,
+) -> Option<PathBuf> {
+    find_program_on_path_on(fs, program, &merge_spawn_child_path(None))
 }
 
 /// [`find_program_on_spawn_child_path`] with the `PATH` to search passed in rather than read from
@@ -111,7 +114,7 @@ pub fn find_program_on_spawn_child_path(program: &str) -> Option<PathBuf> {
 /// [`find_program_on_spawn_child_path`] through the filesystem port.
 #[cfg(unix)]
 fn find_program_on_path_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     program: &str,
     path_value: &str,
 ) -> Option<PathBuf> {
@@ -123,7 +126,7 @@ fn find_program_on_path_on(
             // `metadata_follow`, which is what `execve` does too — a `PATH` entry is usually
             // a symlink into a package's own tree.
             fs.metadata_follow(candidate).is_ok_and(|meta| {
-                meta.kind == tddy_fs::FsKind::File
+                meta.kind == tddy_fs_contract::FsKind::File
                     && meta.mode.is_some_and(|mode| mode & 0o111 != 0)
             })
         })
@@ -324,7 +327,7 @@ mod find_program_on_path_tests {
     use std::path::{Path, PathBuf};
 
     fn find_program_on_path(program: &str, path_value: &str) -> Option<PathBuf> {
-        find_program_on_path_on(&tddy_fs::DiskFs, program, path_value)
+        find_program_on_path_on(&tddy_fs_testing::DiskFs, program, path_value)
     }
 
     fn an_executable_named(name: &str, in_dir: &Path) -> PathBuf {

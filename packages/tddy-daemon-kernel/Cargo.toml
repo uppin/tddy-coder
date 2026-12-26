@@ -14,7 +14,7 @@ tddy-ssh-key = { path = "../tddy-ssh-key" }
 # `PassphraseNotice.vault_operation`: what a mid-session vault prompt is for (`#vault-prompt` 5/5).
 tddy-accounts = { path = "../tddy-accounts" }
 # `#fs-port`: the filesystem port every disk read and write goes through.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
 async-trait = "0.1"
 log = "0.4"

@@ -101,22 +101,20 @@ pub struct TddyUserHomeConfig {
     pub spawn_path_extra: Option<String>,
 }
 
-/// Load `~/.tddy/config.yaml` under `home`. Missing file returns `None`; parse errors are logged.
-pub fn load_tddy_user_config(home: &Path) -> Option<TddyUserHomeConfig> {
-    load_tddy_user_config_on(&tddy_fs::DiskFs, home)
-}
-
 /// `spawn_path_extra` from the target user's `~/.tddy/config.yaml`, if set and non-empty.
-pub fn spawn_path_extra_for_home(home: &Path) -> Option<String> {
-    load_tddy_user_config(home).and_then(|c| {
+pub fn spawn_path_extra_for_home(fs: &dyn tddy_fs_contract::Fs, home: &Path) -> Option<String> {
+    load_tddy_user_config_on(fs, home).and_then(|c| {
         c.spawn_path_extra
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
     })
 }
 
-/// [`load_tddy_user_config`] through the filesystem port.
-pub fn load_tddy_user_config_on(fs: &dyn tddy_fs::Fs, home: &Path) -> Option<TddyUserHomeConfig> {
+/// Load `~/.tddy/config.yaml` under `home`. Missing file returns `None`; parse errors are logged.
+pub fn load_tddy_user_config_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    home: &Path,
+) -> Option<TddyUserHomeConfig> {
     let path = home.join(".tddy").join("config.yaml");
     let contents = match fs.read_to_string(&path) {
         Ok(c) => c,

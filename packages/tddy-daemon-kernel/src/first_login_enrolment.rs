@@ -65,17 +65,8 @@ impl std::error::Error for EnrolmentRefusal {}
 /// `daemon.yaml`, which enrolment leaves untouched).
 ///
 /// The write is atomic — a half-written mapping is a daemon that will not start.
-pub fn enrol_first_login(
-    users_path: &Path,
-    github_user: &str,
-    os_user: &str,
-) -> Result<UserMapping, EnrolmentRefusal> {
-    enrol_first_login_on(&tddy_fs::DiskFs, users_path, github_user, os_user)
-}
-
-/// [`enrol_first_login`] through the filesystem port.
 pub fn enrol_first_login_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     users_path: &Path,
     github_user: &str,
     os_user: &str,

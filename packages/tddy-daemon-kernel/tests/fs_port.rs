@@ -12,8 +12,8 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 
 #[test]
 fn the_user_config_is_read_through_the_port() {
-    let fs = tddy_fs::MemFs::new();
-    tddy_fs::Fs::write_atomic(
+    let fs = tddy_fs_testing::MemFs::new();
+    tddy_fs_contract::Fs::write_atomic(
         &fs,
         std::path::Path::new("/home/u/.tddy/config.yaml"),
         b"spawn_path_extra: /opt/agent/bin\n",

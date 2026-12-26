@@ -119,19 +119,9 @@ impl LiveUsers {
     /// and the other is refused [`EnrolmentRefusal::AlreadyEnrolled`]. Persisted before it is
     /// applied: when the write fails nothing is applied, so the daemon never admits a login it
     /// could not record.
-    pub fn enrol_first_login(
-        &self,
-        config_path: &Path,
-        github_user: &str,
-        os_user: &str,
-    ) -> Result<UserMapping, EnrolmentRefusal> {
-        self.enrol_first_login_on(&tddy_fs::DiskFs, config_path, github_user, os_user)
-    }
-
-    /// [`Self::enrol_first_login`] through the filesystem port.
     pub fn enrol_first_login_on(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         config_path: &Path,
         github_user: &str,
         os_user: &str,
@@ -225,7 +215,12 @@ mod tests {
                     let (users, path, barrier) = (users.clone(), &path, &barrier);
                     scope.spawn(move || {
                         barrier.wait();
-                        users.enrol_first_login(path, login, THE_OS_USER)
+                        users.enrol_first_login_on(
+                            &tddy_fs_testing::DiskFs,
+                            path,
+                            login,
+                            THE_OS_USER,
+                        )
                     })
                 })
                 .into_iter()
@@ -235,7 +230,7 @@ mod tests {
 
         // Then one is enrolled, the other refused, and exactly one row exists in memory and on disk
         let enrolled = outcomes.iter().filter(|outcome| outcome.is_ok()).count();
-        let persisted = crate::config::DaemonConfig::load(&path)
+        let persisted = crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
             .expect("the rewritten config loads")
             .users
             .snapshot()
@@ -255,7 +250,8 @@ mod tests {
         let users = LiveUsers::owned_by_supervisor(Vec::new());
 
         // When a first login tries to enrol
-        let refusal = users.enrol_first_login(&path, THE_OPERATOR, THE_OS_USER);
+        let refusal =
+            users.enrol_first_login_on(&tddy_fs_testing::DiskFs, &path, THE_OPERATOR, THE_OS_USER);
 
         // Then it is refused as the supervisor's to map, and nobody is mapped
         assert_eq!(
@@ -272,7 +268,7 @@ mod tests {
 
         // When one of them enrols the first login
         enrolling_service
-            .enrol_first_login(&path, THE_OPERATOR, THE_OS_USER)
+            .enrol_first_login_on(&tddy_fs_testing::DiskFs, &path, THE_OPERATOR, THE_OS_USER)
             .expect("a first login is enrolled");
 
         // Then the other resolves it at once, with no reload
@@ -289,7 +285,8 @@ mod tests {
         drop(dir);
 
         // When a first login tries to enrol
-        let refusal = users.enrol_first_login(&path, THE_OPERATOR, THE_OS_USER);
+        let refusal =
+            users.enrol_first_login_on(&tddy_fs_testing::DiskFs, &path, THE_OPERATOR, THE_OS_USER);
 
         // Then it is refused as unwritable, and nobody is mapped
         assert_eq!(
@@ -310,7 +307,8 @@ mod tests {
         std::fs::remove_file(&users_yaml).expect("remove users.yaml");
 
         // When a first login tries to enrol
-        let refusal = users.enrol_first_login(&path, THE_OPERATOR, THE_OS_USER);
+        let refusal =
+            users.enrol_first_login_on(&tddy_fs_testing::DiskFs, &path, THE_OPERATOR, THE_OS_USER);
 
         // Then it is refused — a missing mapping is never read as an empty one — and no file is
         // resurrected

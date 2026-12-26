@@ -67,13 +67,8 @@ impl UsersFileSource {
 /// Read the mapping from `source`. A supervised source is checked root-owned and closed to group
 /// and others, and yields a holder that refuses enrolment
 /// ([`LiveUsers::owned_by_supervisor`]).
-pub fn load_users_file(source: &UsersFileSource) -> anyhow::Result<LiveUsers> {
-    load_users_file_on(&tddy_fs::DiskFs, source)
-}
-
-/// [`load_users_file`] through the filesystem port.
 pub fn load_users_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     source: &UsersFileSource,
 ) -> anyhow::Result<LiveUsers> {
     let path = source.path();
@@ -98,7 +93,7 @@ pub fn load_users_file_on(
 }
 
 fn require_root_owned_users_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     source: &UsersFileSource,
     path: &Path,
 ) -> anyhow::Result<()> {
@@ -172,7 +167,8 @@ mod tests {
 
         // When the daemon resolves and reads its mapping, not having been handed one
         let source = UsersFileSource::resolve(&deployment.config_path(), None);
-        let users = load_users_file(&source).expect("the mapping loads");
+        let users =
+            load_users_file_on(&tddy_fs_testing::DiskFs, &source).expect("the mapping loads");
 
         // Then it is the file beside its config
         assert_eq!(
@@ -213,9 +209,10 @@ mod tests {
         let deployment = ADeployment::with_daemon_yaml().mapping(THE_OPERATOR_AS_OPS);
 
         // When the daemon reads it as supervised
-        let refusal = load_users_file(&UsersFileSource::HandedBySupervisor(
-            deployment.users_yaml(),
-        ))
+        let refusal = load_users_file_on(
+            &tddy_fs_testing::DiskFs,
+            &UsersFileSource::HandedBySupervisor(deployment.users_yaml()),
+        )
         .expect_err("a mapping root does not own must not be trusted");
 
         // Then the refusal names the file and why
@@ -232,8 +229,11 @@ mod tests {
         let deployment = ADeployment::with_daemon_yaml();
 
         // When
-        let refusal = load_users_file(&UsersFileSource::BesideConfig(deployment.users_yaml()))
-            .expect_err("a missing mapping is not an empty one");
+        let refusal = load_users_file_on(
+            &tddy_fs_testing::DiskFs,
+            &UsersFileSource::BesideConfig(deployment.users_yaml()),
+        )
+        .expect_err("a missing mapping is not an empty one");
 
         // Then
         assert!(
@@ -247,8 +247,11 @@ mod tests {
 
     fn the_refusal_of_a_desktop_mapping(rows: &str) -> String {
         let deployment = ADeployment::with_daemon_yaml().mapping(rows);
-        let refusal = load_users_file(&UsersFileSource::BesideConfig(deployment.users_yaml()))
-            .expect_err("the mapping must be refused");
+        let refusal = load_users_file_on(
+            &tddy_fs_testing::DiskFs,
+            &UsersFileSource::BesideConfig(deployment.users_yaml()),
+        )
+        .expect_err("the mapping must be refused");
         format!("{refusal:#}")
     }
 

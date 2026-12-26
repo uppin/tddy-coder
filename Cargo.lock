@@ -13301,7 +13301,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-discovery",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-github",
  "tddy-metrics",
