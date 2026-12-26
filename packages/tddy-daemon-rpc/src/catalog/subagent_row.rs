@@ -72,6 +72,7 @@ pub(super) fn coding_agent_rows(
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
 ) -> Vec<SubagentInfo> {
     tddy_session_lifecycle::connection_service::coding_agent_defs_for(
+        &tddy_fs::DiskFs,
         tddy_data_dir,
         config,
         coding_agents,

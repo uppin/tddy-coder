@@ -423,29 +423,32 @@ pub async fn provision_with_interrupt(
         ),
     );
 
-    let mut plan = build_sandbox_plan(SandboxRunnerSpawn {
-        project_root: sandbox_root.clone(),
-        scratch_dir: scratch_dir.clone(),
-        egress_dir: egress_dir.clone(),
-        profile_path,
-        runner_argv,
-        env,
-        loopback_allow_ports,
-        // No host-bound tool IPC: that socket exists for an in-jail agent calling out, which this
-        // jail has none of.
-        ipc_socket: None,
-        mounts: build_sandbox_mounts(CodebaseMode::Sandboxed, &repo, &build_home),
-        // No per-session credential copy: the agent whose credentials it would seed is on the host,
-        // using the host's own `~/.claude`.
-        host_home: None,
-        // Standalone app path has no daemon config; empty config lets the cgroups backend derive
-        // the delegated base at runtime (ignored by the macOS backend).
-        cgroup: tddy_sandbox::CgroupConfig::default(),
-        route: None,
-        context_dir: Some(context_dir.clone()),
-        // Loopback gRPC, not stdio: the host agent owns the app's own stdio.
-        stdio: false,
-    })
+    let mut plan = build_sandbox_plan(
+        &tddy_fs::DiskFs,
+        SandboxRunnerSpawn {
+            project_root: sandbox_root.clone(),
+            scratch_dir: scratch_dir.clone(),
+            egress_dir: egress_dir.clone(),
+            profile_path,
+            runner_argv,
+            env,
+            loopback_allow_ports,
+            // No host-bound tool IPC: that socket exists for an in-jail agent calling out, which this
+            // jail has none of.
+            ipc_socket: None,
+            mounts: build_sandbox_mounts(CodebaseMode::Sandboxed, &repo, &build_home),
+            // No per-session credential copy: the agent whose credentials it would seed is on the host,
+            // using the host's own `~/.claude`.
+            host_home: None,
+            // Standalone app path has no daemon config; empty config lets the cgroups backend derive
+            // the delegated base at runtime (ignored by the macOS backend).
+            cgroup: tddy_sandbox::CgroupConfig::default(),
+            route: None,
+            context_dir: Some(context_dir.clone()),
+            // Loopback gRPC, not stdio: the host agent owns the app's own stdio.
+            stdio: false,
+        },
+    )
     .map_err(|e| anyhow::anyhow!("build the jail's sandbox plan: {e}"))?;
 
     // Path lookup for the two trees the jail holds: the checkout, and the build's `$HOME`.
@@ -472,10 +475,11 @@ pub async fn provision_with_interrupt(
             .push(ReadSpec::metadata(ancestor, ReadReason::Custom));
     }
 
-    let mut handle = spawn_sandbox_plan(plan).map_err(|e| {
-        let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
-        anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
-    })?;
+    let mut handle =
+        spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
+            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
+            anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
+        })?;
 
     // From here on the jail exists, so every failure has to take it with it: a provision that
     // answered with an error but left the jail running would leave a confined process holding the
@@ -569,6 +573,7 @@ async fn finish_provisioning(
     // `spawn::spawn_claude_sandbox` uses around its own ready wait.
     let ready = tokio::select! {
         ready = wait_for_sandbox_ready(
+            &tddy_fs::DiskFs,
             args.handle,
             args.ready_marker,
             JAIL_READY_TIMEOUT,

@@ -346,6 +346,7 @@ async fn relaunch_in_tmux(
         .map_err(|refusal| anyhow::anyhow!(refusal.message().to_string()))?;
     let users_shell = crate::cli_agent_steps::conversation::session_user_shell(os_user);
     AgentTmuxStart {
+        fs: std::sync::Arc::new(tddy_fs::DiskFs),
         os_user,
         name: session,
         worktree: restore.worktree,

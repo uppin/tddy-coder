@@ -40,7 +40,13 @@ impl DaemonSessionHost {
         &self,
         req: &ExecuteToolRequest,
     ) -> Result<(PathBuf, PathBuf), Status> {
-        resolve_exec_tool_worktree(&self.config, &self.user_resolver, &self.tddy_data_dir, req)
+        resolve_exec_tool_worktree(
+            &tddy_fs::DiskFs,
+            &self.config,
+            &self.user_resolver,
+            &self.tddy_data_dir,
+            req,
+        )
     }
 
     /// The context allow-list a session is served — **its own row, not the one the request named**.

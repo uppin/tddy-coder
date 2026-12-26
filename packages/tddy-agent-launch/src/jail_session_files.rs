@@ -75,13 +75,14 @@ pub(super) fn prepare_jail_context_dir(
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
     let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
         &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        &tddy_fs::DiskFs,
         worktree_path,
         &replacements,
         &glob_refs,
         guidance_files,
     )
     .map_err(Status::internal)?;
-    tddy_daemon_sandbox::sandbox_session::copy_dir_all(ctx.path(), context_dir)
+    tddy_daemon_sandbox::sandbox_session::copy_dir_all(&tddy_fs::DiskFs, ctx.path(), context_dir)
         .map_err(Status::internal)?;
     Ok(())
 }

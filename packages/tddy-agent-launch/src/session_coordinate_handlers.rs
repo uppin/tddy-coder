@@ -246,6 +246,7 @@ impl LaunchSessions {
         // runs on the blocking pool under the same budget a local poll uses. A caller that gave up
         // waiting is a caller whose next tick will ask again.
         let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
+            &tddy_fs::DiskFs,
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,
@@ -379,8 +380,12 @@ pub(crate) async fn read_and_enrich_own_sessions(
 ) -> Result<Vec<SessionEntry>, Status> {
     let sessions_base_blocking = sessions_base;
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
-        let sessions = session_reader::list_sessions_in_dir(&sessions_base_blocking, &live)
-            .map_err(|e| anyhow::anyhow!(e))?;
+        let sessions = session_reader::list_sessions_in_dir_on(
+            &tddy_fs::DiskFs,
+            &sessions_base_blocking,
+            &live,
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
         for s in sessions {
             let entry = session_entry_from_listing(
@@ -478,6 +483,7 @@ fn session_entry_from_listing(
     let mut conn_entry: ConnSessionEntry = crate::family_proto_bridge::wire_same(&entry)
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         coding_agents.map(|agents| agents.agents()),
         &session_dir,
         &mut conn_entry,

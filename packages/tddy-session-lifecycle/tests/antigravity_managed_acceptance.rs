@@ -196,7 +196,7 @@ async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_over
     let stub_dir = tempfile::tempdir().expect("stub tempdir");
     let stub = write_antigravity_probe_stub(stub_dir.path());
     let (_cfg_dir, config) = write_config_with_antigravity_binary(stub.to_str().unwrap());
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = minimal_service_with_manager(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -254,7 +254,7 @@ async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_over
 
     let (_resumed_cfg_dir, resumed_config) =
         write_config_with_antigravity_binary(stub.to_str().unwrap());
-    let resumed_manager = Arc::new(CliSessionManager::new());
+    let resumed_manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let resumed_service = minimal_service_with_manager(
         resumed_config,
         sessions_tmp.path().to_path_buf(),

@@ -364,7 +364,7 @@ impl ADaemonWithATarget {
         // The daemon that restarts is gone: nothing of it still listens on its agent-tool sockets,
         // as a restart leaves none (the tmux fixture's `restarted` does the same).
         self.service.agent_tool_sockets().stop_serving();
-        let manager = Arc::new(CliSessionManager::new());
+        let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
         let config = a_daemon_config();
         let sessions_base = self.sessions_base.clone();
         let resolver_base = sessions_base.clone();

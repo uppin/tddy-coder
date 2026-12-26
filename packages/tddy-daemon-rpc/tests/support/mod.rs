@@ -328,7 +328,7 @@ pub fn a_daemon_named(
         instance_id,
         sessions_base,
         peers,
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     )
 }
 
@@ -345,7 +345,7 @@ pub fn a_daemon_as_current_user(
         instance_id,
         sessions_base,
         peers,
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     )
 }
 
@@ -962,7 +962,8 @@ pub fn a_host_logging_notifications(
     let host = host_built_with(instance_id, peers, test_config(), move |host, sessions| {
         let base = sessions.to_path_buf();
         let log = Arc::new(
-            ProjectNotificationLog::open(
+            ProjectNotificationLog::open_on(
+                tddy_fs_testing::disk_fs(),
                 &sessions.join("notification-log"),
                 Arc::new(move |_os_user: &str| Some(base.clone())),
             )
@@ -990,15 +991,19 @@ pub fn a_host_watching_sessions(
         let base = sessions.to_path_buf();
         let data_dir = sessions.join("notification-log");
         let log = Arc::new(
-            ProjectNotificationLog::open(
+            ProjectNotificationLog::open_on(
+                tddy_fs_testing::disk_fs(),
                 &data_dir,
                 Arc::new(move |_os_user: &str| Some(base.clone())),
             )
             .expect("the notification log opens"),
         );
         let watches = Arc::new(
-            tddy_session_activity::session_watches::SessionWatchStore::open(&data_dir)
-                .expect("the session watches open"),
+            tddy_session_activity::session_watches::SessionWatchStore::open_on(
+                tddy_fs_testing::disk_fs(),
+                &data_dir,
+            )
+            .expect("the session watches open"),
         );
         let notifications =
             Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
@@ -1199,15 +1204,19 @@ fn a_host_waking_orchestrators_shaped(
         let base = sessions.to_path_buf();
         let data_dir = sessions.join("notification-log");
         let log = Arc::new(
-            ProjectNotificationLog::open(
+            ProjectNotificationLog::open_on(
+                tddy_fs_testing::disk_fs(),
                 &data_dir,
                 Arc::new(move |_os_user: &str| Some(base.clone())),
             )
             .expect("the notification log opens"),
         );
         let watches = Arc::new(watches_of(
-            tddy_session_activity::session_watches::SessionWatchStore::open(&data_dir)
-                .expect("the session watches open"),
+            tddy_session_activity::session_watches::SessionWatchStore::open_on(
+                tddy_fs_testing::disk_fs(),
+                &data_dir,
+            )
+            .expect("the session watches open"),
         ));
         let (trigger, wake_cues) = tddy_daemon_rpc::exec_tool::watch_wake::WakeTrigger::channel();
         *cues_out.lock().unwrap() = Some(wake_cues);
@@ -1306,7 +1315,7 @@ fn host_built_on_roster_named(
         ],
     )
     .unwrap();
-    let terminals = Arc::new(CliSessionManager::new());
+    let terminals = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let sessions_path = sessions.path().to_path_buf();
     let daemon = Arc::new(daemon_over_customised(
         config,
@@ -1350,7 +1359,7 @@ fn host_built_with_host_service(
         ],
     )
     .unwrap();
-    let terminals = Arc::new(CliSessionManager::new());
+    let terminals = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let sessions_path = sessions.path().to_path_buf();
     let mut service_config = config.clone();
     service_config.daemon_instance_id = Some(instance_id.to_string());
@@ -1391,7 +1400,8 @@ pub fn a_host_running_automations(
         let base = sessions.to_path_buf();
         let data_dir = sessions.join("notification-log");
         let log = Arc::new(
-            ProjectNotificationLog::open(
+            ProjectNotificationLog::open_on(
+                tddy_fs_testing::disk_fs(),
                 &data_dir,
                 Arc::new(move |_os_user: &str| Some(base.clone())),
             )

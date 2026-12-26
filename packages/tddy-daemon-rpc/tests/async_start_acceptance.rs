@@ -208,7 +208,8 @@ impl Drop for World {
 }
 
 fn session_ids_on(host: &Host) -> Vec<String> {
-    tddy_session_activity::session_reader::list_sessions_in_dir(
+    tddy_session_activity::session_reader::list_sessions_in_dir_on(
+        &tddy_fs_testing::DiskFs,
         host.sessions.path(),
         &tddy_daemon_kernel::live_sessions::LiveSessions::none(),
     )

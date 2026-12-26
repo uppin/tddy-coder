@@ -93,7 +93,8 @@ impl LspRootPort for DaemonLspRoots {
             return Err(format!("{} is not a directory", args.root));
         }
         let root = canonical(&requested);
-        let store = SessionLspRoots::open(&self.session_dir);
+        let store =
+            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &self.session_dir);
         let added = store.roots().map_err(|e| e.to_string())?;
         let already_added = added.iter().any(|a| a.root == root);
         let root_path = root.display().to_string();
@@ -137,7 +138,8 @@ impl LspRootPort for DaemonLspRoots {
     }
 
     async fn remove_lsp_root(&self, _caller: &HomeCaller, root: PathBuf) -> Result<(), String> {
-        let store = SessionLspRoots::open(&self.session_dir);
+        let store =
+            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &self.session_dir);
         let removed = store.remove(&root).map_err(|e| e.to_string())?
             || store.remove(&canonical(&root)).map_err(|e| e.to_string())?;
         if removed {
@@ -151,12 +153,14 @@ impl LspRootPort for DaemonLspRoots {
     }
 
     async fn list_lsp_roots(&self, _caller: &HomeCaller) -> Result<Vec<PathBuf>, String> {
-        Ok(SessionLspRoots::open(&self.session_dir)
-            .roots()
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .map(|added| added.root)
-            .collect())
+        Ok(
+            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &self.session_dir)
+                .roots()
+                .map_err(|e| e.to_string())?
+                .into_iter()
+                .map(|added| added.root)
+                .collect(),
+        )
     }
 }
 
@@ -218,12 +222,13 @@ impl ExecToolRpcHandler {
         let reach = self
             .orchestrator_read_reach(&req.session_token, session_dir.clone(), worktree_root)
             .await?;
-        let added: Vec<PathBuf> = SessionLspRoots::open(&session_dir)
-            .roots()
-            .map_err(|e| Status::internal(format!("cannot read the session's LSP roots: {e}")))?
-            .into_iter()
-            .map(|added| added.root)
-            .collect();
+        let added: Vec<PathBuf> =
+            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &session_dir)
+                .roots()
+                .map_err(|e| Status::internal(format!("cannot read the session's LSP roots: {e}")))?
+                .into_iter()
+                .map(|added| added.root)
+                .collect();
         let os_user = self.os_user_of(&req.session_token)?;
         let response = match lsp_root_for_on(&tddy_fs::DiskFs, &args, &reach, &added) {
             Ok(root) => {

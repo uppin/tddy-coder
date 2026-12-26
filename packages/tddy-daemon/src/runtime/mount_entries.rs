@@ -206,6 +206,7 @@ impl BuildContext {
         // client that can join the room (`GIT_SSH_COMMAND=tddy-remote-git-repo`).
         let pack_execution_resolver =
         tddy_session_lifecycle::remote_git_pack_execution::pack_execution_resolver_from_sessions(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             sessions_base_resolver.clone(),
             projects_dir_resolver.clone(),
         );
@@ -254,6 +255,7 @@ impl BuildContext {
         let bsp_session_resolver = m.mount.bsp_session_resolver.clone();
         // ActionService — start tools by kind via tddy-actions runtimes.
         let action_service_impl = tddy_session_lifecycle::action_service::ActionServiceImpl::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             task_registry.clone(),
             tddy_actions::ActionCatalog::new(),
             vm_user_resolver.clone(),

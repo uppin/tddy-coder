@@ -132,6 +132,7 @@ impl TabJailAgentPlanner<'_> {
             .cloned()
             .collect();
         let grants = lower_tool_jail(&ToolJailInputs {
+            fs: &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             tool: &resolved.tool,
             closure: &closure,
             defs: &defs,

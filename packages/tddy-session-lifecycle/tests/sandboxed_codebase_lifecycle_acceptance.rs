@@ -192,7 +192,7 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&test_config()),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-            Arc::new(CliSessionManager::new()),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             // `/bin/cat` stands for `claude`, as the fixture config used to name it.
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
                 tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(

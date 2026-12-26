@@ -57,13 +57,14 @@ pub(super) fn granted_write_path(session_dir: &Path, path: &str) -> Option<Grant
     if !Path::new(path).is_absolute() {
         return None;
     }
-    let roots: Vec<PathBuf> = PathGrantStore::open(session_dir)
-        .grants()
-        .ok()?
-        .into_iter()
-        .filter(|grant| grant.mode == PathGrantMode::Write)
-        .map(|grant| grant.path)
-        .collect();
+    let roots: Vec<PathBuf> =
+        PathGrantStore::open_on(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+            .grants()
+            .ok()?
+            .into_iter()
+            .filter(|grant| grant.mode == PathGrantMode::Write)
+            .map(|grant| grant.path)
+            .collect();
     // The session directory stands in for the home, which the reach always contains: the check
     // that decides is the write roots below, never the reach.
     let reach = ReadReach::new(session_dir.to_path_buf(), roots);
@@ -241,7 +242,7 @@ fn build_reach(inputs: ReachInputs) -> Result<ReadReach, String> {
             roots.extend(agent.own_home.iter().map(|h| h.join(home_dir)));
         }
     }
-    let grants = PathGrantStore::open(&inputs.session_dir)
+    let grants = PathGrantStore::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &inputs.session_dir)
         .grants()
         .map_err(|e| format!("cannot read the session's path grants: {e}"))?;
     roots.extend(grants.into_iter().map(|grant| grant.path));

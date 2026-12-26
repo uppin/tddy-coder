@@ -134,7 +134,7 @@ async fn an_open_session_room(suffix: &str) -> AnOpenSessionRoom {
     let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
         .expect("daemon.yaml must load");
 
-    let rooms = SessionRoomRegistry::new();
+    let rooms = SessionRoomRegistry::new(tddy_fs_testing::disk_fs());
     let hosting = DaemonRoomHosting {
         config: &config,
         instance_id: INSTANCE_ID,

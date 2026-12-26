@@ -328,9 +328,11 @@ impl ExecToolRpcHandler {
             return Vec::new();
         }
         let live = self.project_home_host.terminals.live_sessions().await;
-        let Ok(sessions) =
-            tddy_session_activity::session_reader::list_sessions_in_dir(&sessions_base, &live)
-        else {
+        let Ok(sessions) = tddy_session_activity::session_reader::list_sessions_in_dir_on(
+            &tddy_fs::DiskFs,
+            &sessions_base,
+            &live,
+        ) else {
             return Vec::new();
         };
         let now = tddy_daemon_kernel::now_unix_ms();

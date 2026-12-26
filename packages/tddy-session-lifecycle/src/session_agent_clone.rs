@@ -28,6 +28,7 @@ pub fn clone_worktree_path(
     codebase_session_id: &str,
 ) -> Result<PathBuf, Status> {
     crate::connection_service::peer_session_answer::resolve_worktree_root_for_session(
+        &tddy_fs::DiskFs,
         sessions_base,
         codebase_session_id,
     )

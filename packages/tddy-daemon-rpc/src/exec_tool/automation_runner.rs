@@ -318,6 +318,7 @@ impl AutomationPorts for AutomationDelivery {
             session_id: automation.created_by_session_id.clone(),
             os_user: automation.scope.os_user.clone(),
             label: resolve_session_label(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                 None,
                 &sessions_base,
                 &automation.created_by_session_id,

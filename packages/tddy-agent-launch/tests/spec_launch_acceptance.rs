@@ -60,7 +60,7 @@ async fn a_spec_whose_transport_is_not_pty_is_refused_by_the_host_pty_launcher()
         env_base: tddy_coding_agent_specs::AgentEnvBase::builtin(),
     };
     let worktree = tempfile::tempdir().unwrap();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
 
     // When
     let refused = launch_host_pty(

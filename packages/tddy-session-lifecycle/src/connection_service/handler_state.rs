@@ -167,6 +167,7 @@ impl DaemonSessionHost {
     /// the same handles).
     pub(crate) fn presenter_observer_deps(&self) -> PresenterObserverDeps {
         PresenterObserverDeps {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
             tddy_data_dir: self.tddy_data_dir.clone(),
             operator_channel: self.operator_channel.clone(),
             session_notification_bus: self.installs.session_notification_bus.clone(),
@@ -180,6 +181,7 @@ impl DaemonSessionHost {
     /// an `Arc`.
     pub(crate) fn agent_roster(&self) -> AgentRoster {
         AgentRoster {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_resolver: self.user_resolver.clone(),

@@ -154,7 +154,7 @@ fn a_daemon_with_a_project() -> World {
     let service = minimal_service_with_manager(
         config,
         sessions.path().to_path_buf(),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     );
     World {
         service,

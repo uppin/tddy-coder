@@ -204,6 +204,7 @@ struct SessionsNamedAsListSessionsNamesThem {
 impl SessionLabels for SessionsNamedAsListSessionsNamesThem {
     fn label_for(&self, sessions_base: &std::path::Path, session_id: &str) -> String {
         crate::session_notifications::resolve_session_label(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             Some(&self.agents),
             sessions_base,
             session_id,

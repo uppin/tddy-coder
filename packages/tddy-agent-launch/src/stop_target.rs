@@ -201,7 +201,9 @@ mod tests {
     #[tokio::test]
     async fn a_pid_that_still_names_the_process_that_started_then_is_running() {
         // Given a target naming this test process with its own start
-        let cli = tddy_cli_sessions::cli_session_manager::CliSessionManager::new();
+        let cli = tddy_cli_sessions::cli_session_manager::CliSessionManager::new(
+            tddy_fs_testing::disk_fs(),
+        );
         let start = tddy_cli_sessions::process_start::process_start(std::process::id())
             .expect("this process has a start");
 
@@ -213,7 +215,9 @@ mod tests {
     async fn a_pid_whose_start_time_changed_is_never_running() {
         // Given a target naming this test process's pid, but a start long before it — a pid the
         // OS has since reissued
-        let cli = tddy_cli_sessions::cli_session_manager::CliSessionManager::new();
+        let cli = tddy_cli_sessions::cli_session_manager::CliSessionManager::new(
+            tddy_fs_testing::disk_fs(),
+        );
         let reissued = this_process_started_at(ProcessStart::from_epoch_secs(1));
 
         // Then it does not read as running, so nothing signals it

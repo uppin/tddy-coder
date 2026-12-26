@@ -110,7 +110,7 @@ fn build_harness(
         elicitation_select_options: Arc::new(Mutex::new(HashMap::new())),
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
-        cli_manager: Arc::new(CliSessionManager::new()),
+        cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     });
     let harness = TelegramSessionControlHarness::with_workflow_spawn(
         vec![AUTHORIZED_CHAT],

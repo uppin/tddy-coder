@@ -28,6 +28,7 @@ impl LaunchSessions {
     pub(crate) async fn record_jailed_main(&self, session_id: &str) {
         self.sandbox_manager
             .record_main_capture(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 session_id,
                 tddy_cli_sessions::cli_session_manager::main_capture_recording_path(
                     &self.tddy_data_dir,

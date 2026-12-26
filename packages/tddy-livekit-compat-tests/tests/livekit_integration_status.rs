@@ -174,7 +174,7 @@ fn the_livekit_plugin(
     let board = IntegrationStatusBoard::new();
     let reach = LiveKitSessionReach::new(
         config,
-        Arc::new(SessionRoomRegistry::new()),
+        Arc::new(SessionRoomRegistry::new(tddy_fs_testing::disk_fs())),
         board.reporter(LIVEKIT_INTEGRATION_ID, "LiveKit"),
     );
     (reach, board)

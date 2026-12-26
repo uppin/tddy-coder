@@ -145,7 +145,8 @@ impl World {
     /// A fresh handle on `a`'s project log, reading what the relay and the follow records wrote.
     fn a_log(&self) -> ProjectNotificationLog {
         let sessions = self.a.sessions.path().join("sessions");
-        ProjectNotificationLog::open(
+        ProjectNotificationLog::open_on(
+            tddy_fs_testing::disk_fs(),
             &self.a.sessions.path().join("notification-log"),
             Arc::new(move |_os_user: &str| Some(sessions.clone())),
         )

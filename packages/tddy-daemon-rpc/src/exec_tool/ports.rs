@@ -121,6 +121,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                 Some(answered) => answered,
                 None => {
                     let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
+                        &tddy_fs::DiskFs,
                         &self.config,
                         &self.user_resolver,
                         &self.tddy_data_dir,
@@ -365,6 +366,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             .op
             .ok_or_else(|| Status::invalid_argument("ConversationWorktree carries no operation"))?;
         let (_sessions_base, worktree_root) = resolve_exec_tool_worktree(
+            &tddy_fs::DiskFs,
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,
@@ -496,6 +498,7 @@ impl ExecToolRpcHandler {
         }
 
         let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
+            &tddy_fs::DiskFs,
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,

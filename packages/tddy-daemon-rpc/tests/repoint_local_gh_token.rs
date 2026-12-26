@@ -192,7 +192,7 @@ impl World {
                 tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
                 tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
                 Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-                Arc::new(CliSessionManager::new()),
+                Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
                 tddy_session_lifecycle::test_util::builtin_coding_agents(),
             )
             .with_github_cli(GithubCli::at(gh)),

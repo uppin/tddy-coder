@@ -328,9 +328,10 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         reachable_sessions: Arc::clone(&rest_of_the_host) as Arc<dyn ReachableSessions>,
         workspace_sandboxes: Arc::new(WorkspaceSandboxRegistry::new()),
         workspace_sandbox_provisioner: Arc::new(JailedWorkspaceSandboxProvisioner::for_tddy_home(
+            tddy_fs_testing::disk_fs(),
             data_dir.path(),
         )),
-        cli_manager: Arc::new(CliSessionManager::new()),
+        cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         agent_binary: Arc::new(|_| Ok("/bin/cat".to_string())),
         session_tokens: Some(tokens.clone()),
         coding_agents: Arc::new(
@@ -457,6 +458,7 @@ fn an_agent_roster_with_nothing_attached(
 ) -> AgentRoster {
     let clones = Arc::new(SessionAgentCloneStore::new());
     AgentRoster {
+        fs: tddy_fs_testing::disk_fs(),
         config,
         tddy_data_dir: data_dir.to_path_buf(),
         user_resolver: Arc::new(|_| Some(OPERATOR_LOGIN.to_string())),
@@ -470,6 +472,7 @@ fn an_agent_roster_with_nothing_attached(
             Arc::clone(&clones),
             Arc::new(SessionAgentActivityStore::new()),
             Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            tddy_fs_testing::disk_fs(),
         )),
         session_agent_clones: clones,
         hosted_agent_clones: Arc::new(HostedAgentClones::new()),

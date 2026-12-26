@@ -148,7 +148,8 @@ pub(crate) fn record_answer_wait_secs(
     session_dir: &Path,
     answer_wait_secs: u64,
 ) -> Result<(), Status> {
-    tddy_session_activity::answer_wait::record_answer_wait(
+    tddy_session_activity::answer_wait::record_answer_wait_on(
+        &tddy_fs::DiskFs,
         session_dir,
         std::time::Duration::from_secs(answer_wait_secs),
     )

@@ -128,7 +128,7 @@ impl WorkQueueRpcHandler {
                 move || {
                     find_session_owning_branch(
                         &tddy_fs::DiskFs,
-                        &DaemonSessionListing::new(live),
+                        &DaemonSessionListing::new(std::sync::Arc::new(tddy_fs::DiskFs), live),
                         &sessions_base_for_scan,
                         &branch_for_scan,
                     )

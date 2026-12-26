@@ -124,7 +124,7 @@ async fn a_daemon_of(
     .build();
     let repo = a_registered_project(sessions_dir.path());
     let (config_dir, config) = a_config_running(&stub);
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host_in(
         config,
         sessions_dir.path().to_path_buf(),

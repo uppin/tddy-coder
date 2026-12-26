@@ -54,7 +54,7 @@ fn make_unit_service(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHost {
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         crate::test_util::builtin_coding_agents(),
     )
 }

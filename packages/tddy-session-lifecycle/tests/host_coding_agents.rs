@@ -40,7 +40,9 @@ fn a_host_over(coding_agents: Arc<HostCodingAgents>) -> DaemonSessionHost {
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(tddy_session_lifecycle::CliSessionManager::new()),
+        Arc::new(tddy_session_lifecycle::CliSessionManager::new(
+            tddy_fs_testing::disk_fs(),
+        )),
         coding_agents,
     )
 }

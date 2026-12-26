@@ -120,7 +120,7 @@ async fn start_main_terminal(manager: &CliSessionManager) -> tempfile::TempDir {
 #[tokio::test]
 async fn claim_grants_token_when_unheld() {
     // Given — fresh manager, no lease held
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
     // When
     let outcome = manager.claim_control(SESSION_ID, SCREEN_A, false).await;
@@ -144,7 +144,7 @@ async fn claim_grants_token_when_unheld() {
 #[tokio::test]
 async fn claim_without_steal_rejected_when_held_by_other() {
     // Given — screen A holds the lease
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let _outcome_a = manager.claim_control(SESSION_ID, SCREEN_A, false).await;
 
     // When — screen B tries to claim without steal
@@ -169,7 +169,7 @@ async fn claim_without_steal_rejected_when_held_by_other() {
 #[tokio::test]
 async fn claim_with_steal_revokes_previous_holder() {
     // Given — screen A holds the lease
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let outcome_a = manager.claim_control(SESSION_ID, SCREEN_A, false).await;
     let token_a = match outcome_a {
         ClaimOutcome::Granted { control_token } => control_token,
@@ -211,7 +211,7 @@ async fn claim_with_steal_revokes_previous_holder() {
 #[tokio::test]
 async fn verify_control_matches_only_current_token() {
     // Given — screen A holds the lease
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let token_a = match manager.claim_control(SESSION_ID, SCREEN_A, false).await {
         ClaimOutcome::Granted { control_token } => control_token,
         ClaimOutcome::Denied { .. } => panic!("unexpected Denied"),
@@ -241,7 +241,7 @@ async fn verify_control_matches_only_current_token() {
 #[tokio::test]
 async fn subscribe_emits_change_on_steal() {
     // Given — screen A holds; screen B subscribes before stealing
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let _ = manager.claim_control(SESSION_ID, SCREEN_A, false).await;
     let mut rx = manager.subscribe_control();
 
@@ -275,7 +275,7 @@ async fn subscribe_emits_change_on_steal() {
 #[serial_test::serial]
 async fn send_terminal_input_rejected_without_valid_control_token() {
     // Given — a connected session, screen A holds control
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     // Claim control on the manager directly (simulates screen A having the lease)
     let _ = manager.claim_control(SESSION_ID, SCREEN_A, false).await;
@@ -314,7 +314,7 @@ async fn send_terminal_input_rejected_without_valid_control_token() {
 #[serial_test::serial]
 async fn send_terminal_input_succeeds_for_current_controller() {
     // Given — screen A holds the lease and knows its token
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     let token = match manager.claim_control(SESSION_ID, SCREEN_A, false).await {
         ClaimOutcome::Granted { control_token } => control_token,
@@ -349,7 +349,7 @@ async fn send_terminal_input_succeeds_for_current_controller() {
 #[tokio::test]
 async fn claim_terminal_control_rpc_returns_granted_for_unheld_session() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
     // When
@@ -377,7 +377,7 @@ async fn claim_terminal_control_rpc_returns_granted_for_unheld_session() {
 #[tokio::test]
 async fn watch_terminal_control_emits_snapshot() {
     // Given — screen A holds the lease via the manager
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let token = match manager.claim_control(SESSION_ID, SCREEN_A, false).await {
         ClaimOutcome::Granted { control_token } => control_token,
         ClaimOutcome::Denied { .. } => panic!("unexpected Denied"),
@@ -418,7 +418,7 @@ async fn watch_terminal_control_emits_snapshot() {
 #[tokio::test]
 async fn terminal_control_rpcs_require_valid_token() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
     // When — invalid session token

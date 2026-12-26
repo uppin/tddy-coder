@@ -248,7 +248,7 @@ fn a_world() -> World {
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(&sessions_tmp.path().join("projects"), repo_dir.path());
     let (config_dir, config) = a_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = a_service(
         config,
         sessions_tmp.path().to_path_buf(),

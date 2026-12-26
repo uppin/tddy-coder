@@ -93,6 +93,7 @@ impl TabJailSpawn for LaunchSessions {
         )?;
         // The session's grants, lowered as its main jail's are, on the route its main runs on.
         let mut grants = lower_tool_jail(&ToolJailInputs {
+            fs: &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             tool: &session_agent.agent.tool,
             closure: &closure,
             defs: &defs,
@@ -310,12 +311,14 @@ impl LaunchSessions {
             ready_marker,
             egress_guard,
         } = self.plan_tab_jail(launch, dirs, grants, tool_ids, route)?;
-        let mut handle = spawn_sandbox_plan(plan).map_err(|e| {
-            let mut status = sandbox_error_to_status(e);
-            status.message = format!("{}\n{}", status.message, egress_logs(dirs));
-            status
-        })?;
+        let mut handle =
+            spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
+                let mut status = sandbox_error_to_status(e);
+                status.message = format!("{}\n{}", status.message, egress_logs(dirs));
+                status
+            })?;
         wait_for_sandbox_ready(
+            &tddy_fs::DiskFs,
             &mut handle,
             &ready_marker,
             JAIL_READY_TIMEOUT,
@@ -364,7 +367,8 @@ impl LaunchSessions {
             launch.worktree.to_string_lossy().into_owned(),
         ]);
         let spawn = self.tab_runner_spawn(launch, dirs, runner_argv, &grants, shim_port, route);
-        let plan = build_tool_jail_plan(spawn, grants).map_err(sandbox_error_to_status)?;
+        let plan = build_tool_jail_plan(&tddy_fs::DiskFs, spawn, grants)
+            .map_err(sandbox_error_to_status)?;
         Ok(PlannedTabJail {
             plan,
             ready_marker,
@@ -428,6 +432,7 @@ impl LaunchSessions {
             session_id,
             launch.worktree.clone(),
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &mut handle,
             self.task_registry.clone(),
             stdout_tx.clone(),

@@ -323,8 +323,9 @@ impl LaunchSessions {
             return Ok(None);
         }
         let live = self.live_sessions().await;
-        let sessions = session_reader::list_sessions_in_dir(&scope.sessions_base, &live)
-            .map_err(|e| Status::internal(format!("listing sessions: {e}")))?;
+        let sessions =
+            session_reader::list_sessions_in_dir_on(&tddy_fs::DiskFs, &scope.sessions_base, &live)
+                .map_err(|e| Status::internal(format!("listing sessions: {e}")))?;
         sessions
             .into_iter()
             .find(|s| s.session_id == session_id)

@@ -87,7 +87,7 @@ async fn the_split_agents_pty_sees_no_unlisted_daemon_variable() {
     let stub = an_env_recording_agent();
     let context_dir = tempfile::tempdir().expect("context dir");
     let session_dir = tempfile::tempdir().expect("session dir");
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
     // When
     let _handle = spawn_split_agent_pty(
@@ -134,7 +134,7 @@ async fn the_split_agents_pty_carries_its_specs_launch_variables() {
     let stub = an_env_recording_agent();
     let context_dir = tempfile::tempdir().expect("context dir");
     let session_dir = tempfile::tempdir().expect("session dir");
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
     // When the split agent is spawned
     let _handle = spawn_split_agent_pty(

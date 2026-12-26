@@ -100,7 +100,7 @@ impl WorkQueueRpcHandler {
             move || {
                 let session = match find_session_owning_branch(
                     &tddy_fs::DiskFs,
-                    &DaemonSessionListing::new(live),
+                    &DaemonSessionListing::new(std::sync::Arc::new(tddy_fs::DiskFs), live),
                     &resolution_sessions_base,
                     &resolution_branch,
                 )

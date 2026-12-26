@@ -61,7 +61,11 @@ fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> TestDaemon {
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
+        Arc::new(
+            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
     )))
 }

@@ -462,7 +462,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         tokio::task::spawn_blocking(move || {
             tddy_session_lifecycle::branch_owner::find_session_owning_branch(
                 &tddy_fs::DiskFs,
-                &tddy_session_lifecycle::session_reader::DaemonSessionListing::new(live),
+                &tddy_session_lifecycle::session_reader::DaemonSessionListing::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    live,
+                ),
                 &sessions_base,
                 &branch,
             )

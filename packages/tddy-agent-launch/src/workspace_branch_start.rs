@@ -108,7 +108,8 @@ impl LaunchSessions {
         // session it was recorded on is the caller's to reclaim, which is what the split
         // start's teardown does with the id it minted.
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let codebase = seed_codebase::SeedCodebase::read(session_id, &session_dir)?;
+        let codebase =
+            seed_codebase::SeedCodebase::read(&tddy_fs::DiskFs, session_id, &session_dir)?;
         let seeded = self
             .agent_roster
             .seed_session_agent_roster(session_id, &codebase, &req.session_token, seed)

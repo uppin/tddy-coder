@@ -488,7 +488,7 @@ async fn an_unsandboxed_claude_cli_start_runs_the_spec_binary_with_the_argv_its_
     let stubs = a_stub_bin();
     let home = a_tddy_home();
     let (_cfg, config) = a_daemon_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -541,7 +541,7 @@ async fn a_claude_cli_resume_renders_resume_and_the_session_id_from_the_same_tem
     let stubs = a_stub_bin();
     let home = a_tddy_home();
     let (_cfg, config) = a_daemon_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -586,7 +586,7 @@ async fn the_mcp_config_allow_deny_flags_permission_prompt_and_preamble_equal_to
     let stubs = a_stub_bin();
     let home = a_tddy_home();
     let (_cfg, config) = a_daemon_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -655,7 +655,7 @@ async fn a_tddyhome_override_of_claude_yaml_adds_an_argv_token_that_reaches_the_
     let stubs = a_stub_bin();
     let home = a_tddy_home().with_claude_override_adding("--verbose");
     let (_cfg, config) = a_daemon_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -689,7 +689,7 @@ async fn the_daemon_yaml_claude_binary_path_still_overrides_the_spec_binary() {
     let home = a_tddy_home();
     let (_cfg, config) = a_daemon_config();
     let agents = home.coding_agents_pinned_by(&stubs, &stubs.binary("claude-pinned"));
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -721,7 +721,7 @@ async fn a_claude_cli_start_at_high_effort_launches_with_that_level() {
     let stubs = a_stub_bin();
     let home = a_tddy_home();
     let (_cfg, config) = a_daemon_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -754,7 +754,7 @@ async fn a_resumed_session_launches_at_its_recorded_effort() {
     let stubs = a_stub_bin();
     let home = a_tddy_home();
     let (_cfg, config) = a_daemon_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),

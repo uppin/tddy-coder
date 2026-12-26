@@ -106,7 +106,7 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
     )
     .unwrap();
     let base = sessions.path().to_path_buf();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = DaemonSessionHost::new(
         config.clone(),
         Arc::new(move |_| Some(base.clone())),

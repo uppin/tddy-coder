@@ -339,7 +339,10 @@ impl WorkQueueRpcHandler {
 
         // The same serializer `ListSessions` enrichment uses, so the response's `work_queue_json` is
         // the exact wire shape `PrStackScreen`'s `parseWorkQueue` already reads.
-        let work_queue_json = session_list_enrichment::work_queue_json_of(&session_dir);
+        let work_queue_json = session_list_enrichment::work_queue_json_of(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &session_dir,
+        );
         Ok(Response::new(ReorderWorkItemResponse { work_queue_json }))
     }
 }

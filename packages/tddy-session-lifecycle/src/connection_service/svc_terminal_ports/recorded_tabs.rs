@@ -247,6 +247,7 @@ impl CliManagerTerminalRoster {
         let name = agent_tab_tmux_session_name(session_id, &terminal_id);
         let users_shell = supervised_shell_for_user(os_user);
         AgentTmuxStart {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
             os_user,
             name: &name,
             worktree: &worktree,

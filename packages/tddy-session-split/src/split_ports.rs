@@ -167,6 +167,7 @@ impl SplitSessions {
         )
         .unwrap_or_else(|| self.tddy_data_dir.clone());
         tddy_session_activity::session_notification_publishing::resolve_session_label(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             Some(&self.coding_agents),
             &sessions_base,
             session_id,

@@ -238,7 +238,7 @@ fn a_daemon_reaching(workspace: AWorkspace) -> ADaemonWithAWorkspace {
             SecretString::new("adas-coder-session-token"),
         ),
     ));
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = Arc::new(
         session_host(
             a_daemon_config(),

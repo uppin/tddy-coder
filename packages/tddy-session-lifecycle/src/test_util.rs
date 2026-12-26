@@ -177,7 +177,7 @@ pub fn test_host_with_config(sessions_base: PathBuf, config: DaemonConfig) -> Da
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         builtin_coding_agents(),
     )
 }

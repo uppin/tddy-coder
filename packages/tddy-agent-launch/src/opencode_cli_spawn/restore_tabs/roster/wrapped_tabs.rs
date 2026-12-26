@@ -22,6 +22,7 @@ pub(super) async fn restore_jailed_shell(
 ) -> anyhow::Result<()> {
     let login_shell = tddy_terminal_rpc::login_shell_for(restore.os_user);
     let launch = TabJailLaunch::for_tab(
+        &tddy_fs::DiskFs,
         restore.session_id,
         &tab.terminal_id,
         restore.session_dir,
@@ -53,6 +54,7 @@ pub(super) async fn restore_jailed_agent(
 ) -> anyhow::Result<Restored> {
     let login_shell = tddy_terminal_rpc::login_shell_for(restore.os_user);
     let launch = TabJailLaunch::for_tab(
+        &tddy_fs::DiskFs,
         restore.session_id,
         &tab.terminal_id,
         restore.session_dir,

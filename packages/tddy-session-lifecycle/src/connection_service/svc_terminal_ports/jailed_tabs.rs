@@ -98,6 +98,7 @@ impl CliManagerTerminalRoster {
         let worktree = recorded_worktree(&self.tddy_data_dir, session_id)?;
         let terminal_id = uuid::Uuid::now_v7().to_string();
         let jail = TabJailLaunch::for_tab(
+            &tddy_fs::DiskFs,
             session_id,
             &terminal_id,
             &session_dir,

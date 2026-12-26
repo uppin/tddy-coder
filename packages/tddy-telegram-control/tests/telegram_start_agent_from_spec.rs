@@ -344,7 +344,7 @@ impl AWorldBuilder {
             .then(|| the_coding_agents(&tools, &stubs));
 
         let config = a_daemon_config();
-        let manager = Arc::new(CliSessionManager::new());
+        let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
         let host_base = sessions_base.clone();
         let host = DaemonSessionHost::new(
             config.clone(),

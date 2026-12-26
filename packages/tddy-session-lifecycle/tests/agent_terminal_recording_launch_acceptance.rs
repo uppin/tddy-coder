@@ -147,7 +147,10 @@ fn write_staying_alive_stub(dir: &std::path::Path) -> PathBuf {
 }
 
 fn a_manager_recording_every_50_ms() -> Arc<CliSessionManager> {
-    Arc::new(CliSessionManager::new().with_recording_interval(Duration::from_millis(50)))
+    Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_recording_interval(Duration::from_millis(50)),
+    )
 }
 
 /// A safety net for the stub to print and the periodic write to land, not a prediction.

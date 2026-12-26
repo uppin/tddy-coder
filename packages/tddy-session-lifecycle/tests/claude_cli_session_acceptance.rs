@@ -142,7 +142,11 @@ fn minimal_service(config: AConfigAndItsAgents, sessions_base: PathBuf) -> Daemo
     minimal_service_with_manager(
         config,
         sessions_base,
-        Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
+        Arc::new(
+            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
     )
 }
 
@@ -748,7 +752,7 @@ fn a_host_without_coding_agents(config: DaemonConfig, sessions_base: PathBuf) ->
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_agent_launch::host_coding_agents::no_coding_agents(),
     )
 }
@@ -982,7 +986,7 @@ async fn claude_cli_session_passes_initial_prompt_as_positional_arg() {
     let stub_path = write_echo_argv_script(stub_dir.path());
 
     let worktree_dir = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
     // When
     let handle = manager
@@ -1033,7 +1037,7 @@ async fn claude_cli_session_empty_prompt_adds_no_positional_arg() {
     let stub_path = write_echo_argv_script(stub_dir.path());
 
     let worktree_dir = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
     // When
     let handle = manager
@@ -1100,7 +1104,7 @@ async fn start_session_claude_cli_threads_initial_prompt_from_request() {
 
     let (_cfg_dir, config) = write_config_with_claude_cli_binary(stub_path.to_str().unwrap());
 
-    let shared_manager = Arc::new(CliSessionManager::new());
+    let shared_manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = minimal_service_with_manager(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -1162,7 +1166,7 @@ async fn resume_does_not_replay_initial_prompt() {
     let stub_path = write_echo_argv_script(stub_dir.path());
 
     let worktree_dir = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
     // Initial start — seeds a prompt.
     let _handle1 = manager

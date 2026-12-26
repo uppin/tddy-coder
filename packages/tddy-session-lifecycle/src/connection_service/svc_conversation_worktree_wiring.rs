@@ -38,6 +38,7 @@ impl DaemonSessionHost {
             .ok_or_else(|| Status::invalid_argument("ConversationWorktree carries no operation"))?;
         let worktree_root =
             crate::connection_service::peer_session_answer::resolve_worktree_root_in_session_dir(
+                &tddy_fs::DiskFs,
                 &bound.session_dir,
             )?;
         let result_json =

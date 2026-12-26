@@ -78,7 +78,7 @@ fn finds_the_session_whose_changeset_names_the_branch() {
     // When
     let owner = find_session_owning_branch(
         &tddy_fs_testing::DiskFs,
-        &DaemonSessionListing::new(LiveSessions::none()),
+        &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,
     )
@@ -103,7 +103,7 @@ fn finds_no_owner_when_no_session_names_the_branch() {
     // When
     let owner = find_session_owning_branch(
         &tddy_fs_testing::DiskFs,
-        &DaemonSessionListing::new(LiveSessions::none()),
+        &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,
     )
@@ -135,7 +135,10 @@ fn prefers_the_active_owner_over_a_more_recently_updated_idle_one() {
     // When
     let owner = find_session_owning_branch(
         &tddy_fs_testing::DiskFs,
-        &DaemonSessionListing::new(LiveSessions::of([FIRST_SESSION])),
+        &DaemonSessionListing::new(
+            tddy_fs_testing::disk_fs(),
+            LiveSessions::of([FIRST_SESSION]),
+        ),
         temp.path(),
         BRANCH,
     )
@@ -167,7 +170,7 @@ fn prefers_the_most_recently_updated_owner_when_neither_is_active() {
     // When
     let owner = find_session_owning_branch(
         &tddy_fs_testing::DiskFs,
-        &DaemonSessionListing::new(LiveSessions::none()),
+        &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,
     )
@@ -196,7 +199,7 @@ fn skips_a_session_whose_changeset_cannot_be_read() {
     // When
     let owner = find_session_owning_branch(
         &tddy_fs_testing::DiskFs,
-        &DaemonSessionListing::new(LiveSessions::none()),
+        &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,
     )

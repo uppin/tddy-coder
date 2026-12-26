@@ -36,6 +36,7 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
     let handler: Option<Arc<dyn GithubCredentialHandler>> =
         credential.map(|c| Arc::new(FixedCredential(c)) as Arc<dyn GithubCredentialHandler>);
     let workflow = set_up_managed_workflow(
+        tddy_fs_testing::disk_fs(),
         "github-token-session",
         resolve_workflow_recipe_from_cli_name("tdd", std::sync::Arc::new(tddy_fs::DiskFs))
             .expect("recipe must resolve"),

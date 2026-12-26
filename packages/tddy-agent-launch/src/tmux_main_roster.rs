@@ -112,7 +112,7 @@ mod tests {
     async fn a_tmux_main_recorded_with_its_agents_start_reads_that_start_back() {
         // Given
         let dir = tempfile::tempdir().unwrap();
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         record_tmux_main(
             &manager,
             dir.path(),

@@ -417,7 +417,7 @@ async fn a_host_session_starts_claude_in_fullscreen_by_default() {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = a_stub_agent_reporting_its_launch(stub_dir.path());
     let (_cfg, config) = a_daemon_config(sessions_tmp.path(), &stub, Renderer::AsBuiltIn);
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -445,7 +445,7 @@ async fn a_host_session_starts_claude_inline_when_an_override_of_claude_yaml_dro
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = a_stub_agent_reporting_its_launch(stub_dir.path());
     let (_cfg, config) = a_daemon_config(sessions_tmp.path(), &stub, Renderer::OverriddenWithoutIt);
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -474,7 +474,7 @@ async fn resuming_a_host_session_relaunches_claude_in_fullscreen_by_default() {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = a_stub_agent_reporting_its_launch(stub_dir.path());
     let (_cfg, config) = a_daemon_config(sessions_tmp.path(), &stub, Renderer::AsBuiltIn);
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -505,7 +505,7 @@ async fn resuming_a_host_session_relaunches_claude_inline_when_an_override_of_cl
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = a_stub_agent_reporting_its_launch(stub_dir.path());
     let (_cfg, config) = a_daemon_config(sessions_tmp.path(), &stub, Renderer::OverriddenWithoutIt);
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -541,7 +541,7 @@ async fn a_sandboxed_session_starts_claude_in_fullscreen_by_default() {
     let host = a_session_host_with_coding_agents(
         config,
         sessions_tmp.path().to_path_buf(),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     );
 
     // When
@@ -573,7 +573,7 @@ async fn a_sandboxed_session_starts_claude_inline_when_an_override_of_claude_yam
     let host = a_session_host_with_coding_agents(
         config,
         sessions_tmp.path().to_path_buf(),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     );
 
     // When
@@ -608,7 +608,7 @@ async fn resuming_a_sandboxed_session_relaunches_claude_in_fullscreen_by_default
     let starting_host = a_session_host_with_coding_agents(
         inline_config,
         sessions_tmp.path().to_path_buf(),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     );
     let session_id = starting_host
         .start_session(Request::direct(a_claude_cli_start_request(true)))
@@ -621,7 +621,7 @@ async fn resuming_a_sandboxed_session_relaunches_claude_in_fullscreen_by_default
     let resuming_host = a_session_host_with_coding_agents(
         default_config,
         sessions_tmp.path().to_path_buf(),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     );
 
     // When
@@ -664,7 +664,7 @@ async fn a_host_start_launch_line(renderer: Renderer) -> String {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = a_stub_agent_reporting_its_launch(stub_dir.path());
     let (_cfg, config) = a_daemon_config(sessions_tmp.path(), &stub, renderer);
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -718,7 +718,7 @@ mod jailed {
         let host = a_session_host_with_coding_agents(
             config,
             sessions_tmp.path().to_path_buf(),
-            Arc::new(CliSessionManager::new()),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         );
         let session_id = host
             .start_session(Request::direct(a_claude_cli_start_request(true)))

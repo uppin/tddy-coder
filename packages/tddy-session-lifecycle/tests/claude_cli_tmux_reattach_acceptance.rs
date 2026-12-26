@@ -94,7 +94,7 @@ struct TmuxAgentDaemon {
 }
 
 async fn a_daemon_with_a_private_tmux() -> TmuxAgentDaemon {
-    a_daemon_over(CliSessionManager::new()).await
+    a_daemon_over(CliSessionManager::new(tddy_fs_testing::disk_fs())).await
 }
 
 async fn a_daemon_over(manager: CliSessionManager) -> TmuxAgentDaemon {
@@ -278,7 +278,7 @@ impl TmuxAgentDaemon {
     fn restarted(&self) -> RestartedDaemon {
         // The daemon that restarts is gone: nothing of it still listens on its agent-tool sockets.
         self.host.agent_tool_sockets().stop_serving();
-        let manager = Arc::new(CliSessionManager::new());
+        let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
         let host = a_session_host(
             self.config.clone(),
             self.sessions_base.clone(),
@@ -599,7 +599,8 @@ async fn resuming_a_live_session_on_the_same_daemon_keeps_its_toolcall_socket_an
 async fn a_detached_agents_end_runs_the_cleanup_when_its_watcher_notices() {
     // Given a tmux-run session whose client has exited, watched every 50 ms
     let daemon = a_daemon_over(
-        CliSessionManager::new().with_detach_watch_interval(std::time::Duration::from_millis(50)),
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_detach_watch_interval(std::time::Duration::from_millis(50)),
     )
     .await;
     let (session_id, _) = daemon.is_running_in_tmux().await;

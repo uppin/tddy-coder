@@ -225,7 +225,7 @@ fn readable(bytes: &[u8]) -> String {
 async fn sends_the_mouse_tracking_prologue_first_to_a_browser_client_that_supplies_dimensions() {
     // Given a running agent terminal whose TUI enabled SGR mouse tracking at startup and has
     // since written far more output than the capture ring retains
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal_whose_mouse_modes_have_been_trimmed_away(&manager).await;
     let (service, _cfg_dir, _sessions) = make_service(Arc::clone(&manager));
 

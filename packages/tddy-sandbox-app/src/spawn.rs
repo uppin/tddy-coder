@@ -362,7 +362,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
     .await
     .context("context prep task join")??;
     spawn_trace(&session_dir, "copying context into jail tree …");
-    copy_dir_all(ctx.path(), &context_dir).map_err(|e| anyhow::anyhow!(e))?;
+    copy_dir_all(&tddy_fs::DiskFs, ctx.path(), &context_dir).map_err(|e| anyhow::anyhow!(e))?;
     spawn_trace(&session_dir, "context ready");
 
     spawn_trace(
@@ -394,6 +394,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
     // The persistent home, its seeded and mirrored files, the secrets, the policy and the egress
     // the agent's definition declares.
     let grants = lower_tool_jail(&ToolJailInputs {
+        fs: &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         tool: &agent.tool,
         closure: &closure,
         defs: &agent.defs,
@@ -541,12 +542,13 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         stdio: false,
     };
     let home = grants.home.clone();
-    let plan = build_tool_jail_plan(spawn, grants)
+    let plan = build_tool_jail_plan(&tddy_fs::DiskFs, spawn, grants)
         .map_err(|e| anyhow::anyhow!("build the jail's sandbox plan: {e}"))?;
-    let mut handle = spawn_sandbox_plan(plan).map_err(|e| {
-        let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
-        anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
-    })?;
+    let mut handle =
+        spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
+            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
+            anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
+        })?;
 
     spawn_trace(
         &session_dir,
@@ -558,6 +560,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
 
     tokio::select! {
         res = wait_for_sandbox_ready(
+            &tddy_fs::DiskFs,
             &mut handle,
             &ready_marker,
             std::time::Duration::from_secs(120),

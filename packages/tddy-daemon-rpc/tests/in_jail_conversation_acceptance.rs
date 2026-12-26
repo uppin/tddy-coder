@@ -314,22 +314,25 @@ async fn a_seatbelt_jail_bridged_to(daemon: &DaemonServingOneAgent) -> BridgedJa
         egress.to_string_lossy().to_string(),
     );
 
-    let mut handle = spawn_sandbox_runner(SandboxRunnerSpawn {
-        project_root: project.clone(),
-        scratch_dir: scratch,
-        egress_dir: egress.clone(),
-        profile_path: project.join("profile.sb"),
-        runner_argv,
-        env,
-        loopback_allow_ports: vec![shim_port],
-        ipc_socket: None,
-        mounts: vec![],
-        host_home: None,
-        cgroup: Default::default(),
-        route: None,
-        context_dir: Some(context.clone()),
-        stdio: true,
-    })
+    let mut handle = spawn_sandbox_runner(
+        tddy_fs_testing::disk_fs(),
+        SandboxRunnerSpawn {
+            project_root: project.clone(),
+            scratch_dir: scratch,
+            egress_dir: egress.clone(),
+            profile_path: project.join("profile.sb"),
+            runner_argv,
+            env,
+            loopback_allow_ports: vec![shim_port],
+            ipc_socket: None,
+            mounts: vec![],
+            host_home: None,
+            cgroup: Default::default(),
+            route: None,
+            context_dir: Some(context.clone()),
+            stdio: true,
+        },
+    )
     .expect("spawn the Seatbelt-jailed sandbox-runner");
     let jail = TerminateJailOnDrop(handle.pid());
 
@@ -343,6 +346,7 @@ async fn a_seatbelt_jail_bridged_to(daemon: &DaemonServingOneAgent) -> BridgedJa
             session_id,
             worktree,
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
             &mut handle,
             tddy_task::TaskRegistry::default(),
             stdout_tx,

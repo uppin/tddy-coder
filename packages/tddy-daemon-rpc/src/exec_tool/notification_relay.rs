@@ -217,7 +217,12 @@ impl ExecToolRpcHandler {
             tddy_data_dir: self.tddy_data_dir.clone(),
             credentials: self.relay_credentials(),
         });
-        let relay = match NotificationRelay::open(log, ports, &state_dir) {
+        let relay = match NotificationRelay::open_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            log,
+            ports,
+            &state_dir,
+        ) {
             Ok(relay) => Arc::new(relay),
             Err(e) => {
                 log::error!("the notification relay did not start: {e:#}");

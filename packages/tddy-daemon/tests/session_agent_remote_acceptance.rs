@@ -337,7 +337,11 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-            Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
+            Arc::new(
+                tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                    tddy_fs_testing::disk_fs(),
+                ),
+            ),
             tddy_agent_launch::host_coding_agents::no_coding_agents(),
         )
         .with_project_cloner(Arc::new(FacilitatorLocalCloner {
@@ -345,7 +349,9 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         }));
         let service = daemon_rpc_participant::with_the_livekit_room_ports(
             service,
-            Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new()),
+            Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
+                tddy_fs_testing::disk_fs(),
+            )),
             Arc::new(
                 tddy_daemon_livekit::session_admission_service::SessionAdmissionRegistry::new(),
             ),
@@ -473,7 +479,11 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             ),
         ),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
+        Arc::new(
+            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
         // A's co-located cursor-cli start launches from the `cursor` tool definition, so A has its
         // coding agents, with the stub `cursor-agent` bound to the `cursor` tool's binary variable.
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
@@ -483,8 +493,9 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
     );
     let session_admissions =
         Arc::new(tddy_daemon_livekit::session_admission_service::SessionAdmissionRegistry::new());
-    let session_rooms_for_admissions =
-        Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new());
+    let session_rooms_for_admissions = Arc::new(
+        tddy_daemon_livekit::session_room::SessionRoomRegistry::new(tddy_fs_testing::disk_fs()),
+    );
     let service_a = daemon_rpc_participant::with_the_livekit_room_ports(
         service_a,
         Arc::clone(&session_rooms_for_admissions),

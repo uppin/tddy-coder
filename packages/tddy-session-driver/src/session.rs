@@ -149,7 +149,7 @@ impl DriverSession {
         let key_prompt = Arc::new(KeyPrompt::new(spec.key_prompt_wait));
         Self {
             spec,
-            manager: Arc::new(CliSessionManager::new()),
+            manager: Arc::new(CliSessionManager::new(std::sync::Arc::new(tddy_fs::DiskFs))),
             state: tokio::sync::Mutex::new(State::NotStarted),
             hooks: std::sync::OnceLock::new(),
             key_prompt,

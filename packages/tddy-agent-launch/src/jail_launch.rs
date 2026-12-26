@@ -169,6 +169,7 @@ impl LaunchSessions {
             .cloned()
             .collect();
         let grants = lower_tool_jail(&ToolJailInputs {
+            fs: &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             tool: &spec.agent.tool,
             closure: &closure,
             defs: spec.defs,
@@ -236,19 +237,27 @@ impl LaunchSessions {
             stdio: true,
         };
         let egress_dir = &session.dirs.egress_dir;
-        let plan = build_tool_jail_plan(spawn, grants).map_err(sandbox_error_to_status)?;
-        let mut handle = spawn_sandbox_plan(plan).map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
-            let mut status = sandbox_error_to_status(e);
-            status.message = format!("{}\n{logs}", status.message);
-            status
-        })?;
-        wait_for_sandbox_ready(&mut handle, &ready_marker, JAIL_READY_TIMEOUT, egress_dir)
-            .await
-            .map_err(|e| {
+        let plan = build_tool_jail_plan(&tddy_fs::DiskFs, spawn, grants)
+            .map_err(sandbox_error_to_status)?;
+        let mut handle =
+            spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
                 let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
-                Status::deadline_exceeded(format!("wait for sandbox ready: {e}\n{logs}"))
+                let mut status = sandbox_error_to_status(e);
+                status.message = format!("{}\n{logs}", status.message);
+                status
             })?;
+        wait_for_sandbox_ready(
+            &tddy_fs::DiskFs,
+            &mut handle,
+            &ready_marker,
+            JAIL_READY_TIMEOUT,
+            egress_dir,
+        )
+        .await
+        .map_err(|e| {
+            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
+            Status::deadline_exceeded(format!("wait for sandbox ready: {e}\n{logs}"))
+        })?;
 
         let (stdout_tx, _) = tokio::sync::broadcast::channel(256);
         let capture = Arc::new(StdMutex::new(TerminalCapture::new()));
@@ -257,6 +266,7 @@ impl LaunchSessions {
             session_id,
             worktree_path.to_path_buf(),
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &mut handle,
             self.task_registry.clone(),
             stdout_tx.clone(),

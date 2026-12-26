@@ -141,6 +141,7 @@ impl ASandboxedSession {
         let defs = closure_defs(self.coding_agents.registry(), &agent).expect("claude's defs");
         let closure: Vec<ResolvedTool> = agent.deps.iter().chain([&agent.tool]).cloned().collect();
         lower_tool_jail(&ToolJailInputs {
+            fs: &tddy_fs_testing::disk_fs(),
             tool: &agent.tool,
             closure: &closure,
             defs: &defs,

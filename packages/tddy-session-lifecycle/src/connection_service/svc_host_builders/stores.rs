@@ -21,6 +21,7 @@ pub(super) fn default_session_agent_rosters(
         Arc::clone(session_agent_clones),
         Arc::new(crate::session_agent_status::SessionAgentActivityStore::new()),
         tddy_agent_launch::host_coding_agents::no_coding_agents().agents_shared(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ))
 }
 
@@ -47,6 +48,7 @@ pub(super) fn build_host_stores(
 ) -> HostStores {
     let workspace_sandbox_provisioner =
         tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::for_tddy_home(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             tddy_data_dir,
         );
     let task_registry = cli_manager.task_registry();

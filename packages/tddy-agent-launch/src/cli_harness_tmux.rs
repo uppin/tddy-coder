@@ -73,6 +73,7 @@ pub async fn start_harness_in_tmux(
     let remain_on_exit = on_exit.is_some();
     let roster_dir = session_dir.clone();
     let pane_pid = AgentTmuxStart {
+        fs: std::sync::Arc::new(tddy_fs::DiskFs),
         os_user,
         name: &name,
         worktree: &worktree_path,
@@ -471,7 +472,8 @@ mod tests {
         };
 
         // When the harness is started in tmux
-        let _ = start_harness_in_tmux(&CliSessionManager::new(), launch).await;
+        let _ = start_harness_in_tmux(&CliSessionManager::new(tddy_fs_testing::disk_fs()), launch)
+            .await;
 
         // Then its pane environment was written by the user, through their shell, and nothing
         // was put in the daemon's session directory

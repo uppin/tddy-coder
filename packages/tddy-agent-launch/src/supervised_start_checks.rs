@@ -244,18 +244,24 @@ pub(crate) struct DiskSessionListing {
 
 impl SessionListing for DiskSessionListing {
     fn sessions(&self) -> anyhow::Result<Vec<SessionClaim>> {
-        Ok(tddy_session_activity::session_reader::list_sessions_in_dir(
-            &self.sessions_base,
-            &LiveSessions::none(),
-        )?
-        .into_iter()
-        .map(|session| SessionClaim {
-            session_id: session.session_id,
-            name: session.display_name,
-            repo_path: (!session.repo_path.is_empty()).then(|| PathBuf::from(session.repo_path)),
-            is_workspace: tddy_coding_agent_specs::is_no_agent_session_type(&session.session_type),
-        })
-        .collect())
+        Ok(
+            tddy_session_activity::session_reader::list_sessions_in_dir_on(
+                &tddy_fs::DiskFs,
+                &self.sessions_base,
+                &LiveSessions::none(),
+            )?
+            .into_iter()
+            .map(|session| SessionClaim {
+                session_id: session.session_id,
+                name: session.display_name,
+                repo_path: (!session.repo_path.is_empty())
+                    .then(|| PathBuf::from(session.repo_path)),
+                is_workspace: tddy_coding_agent_specs::is_no_agent_session_type(
+                    &session.session_type,
+                ),
+            })
+            .collect(),
+        )
     }
 }
 

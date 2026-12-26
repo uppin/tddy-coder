@@ -243,7 +243,11 @@ impl FacilitatingDaemon {
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-            Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
+            Arc::new(
+                tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                    tddy_fs_testing::disk_fs(),
+                ),
+            ),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
                 tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
                     tddy_fs_testing::DiskFs,

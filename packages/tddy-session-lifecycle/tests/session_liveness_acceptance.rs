@@ -119,7 +119,7 @@ fn a_daemon_recording(pid: Option<u32>, unrelated: UnrelatedProcess) -> Liveness
     let sessions_base = sessions_dir.path().to_path_buf();
     a_recorded_session(&sessions_base, &worktree, pid);
 
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = session_host(
         config.clone(),
         agents.clone(),
@@ -299,7 +299,7 @@ impl LivenessDaemon {
             self.config.clone(),
             self.agents.clone(),
             self.sessions_base.clone(),
-            Arc::new(CliSessionManager::new()),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         )
     }
 

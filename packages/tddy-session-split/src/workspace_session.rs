@@ -475,6 +475,7 @@ pub fn workspace_sandbox_spec(
         session_id: session_id.to_string(),
         session_dir: unified_session_dir_path(sessions_base, session_id),
         worktree_path: tddy_session_agents::peer_session_answer::resolve_worktree_root_for_session(
+            &tddy_fs::DiskFs,
             sessions_base,
             session_id,
         )?,

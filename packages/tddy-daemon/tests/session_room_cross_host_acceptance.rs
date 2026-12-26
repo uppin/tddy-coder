@@ -333,14 +333,20 @@ async fn a_daemon(
             }),
         ),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
+        Arc::new(
+            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
             tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", Path::new(claude_binary))],
         ),
     )
     .with_session_tokens(tokens);
-    let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new());
+    let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
+        tddy_fs_testing::disk_fs(),
+    ));
     let service = daemon_rpc_participant::with_the_livekit_room_ports(
         service,
         Arc::clone(&rooms),

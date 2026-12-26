@@ -458,7 +458,11 @@ impl FacilitatingDaemon {
         let staging = tempfile::tempdir().unwrap();
         // Held by the test as well as by the service: the manager owns the sessions' PTYs, and
         // "this session has no terminal to bridge" is a fact only it can be asked for.
-        let agents = Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new());
+        let agents = Arc::new(
+            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        );
         let identity = tempfile::tempdir().unwrap();
         let key = DaemonSigningKey::load_or_generate_on(
             &tddy_fs::DiskFs,
@@ -470,7 +474,7 @@ impl FacilitatingDaemon {
         // Wired as the daemon wires it: one room registry shared by the host and the plugin, the
         // plugin installed as the host's reach before the RPC families, and its own service built
         // over the finished host.
-        let rooms = Arc::new(SessionRoomRegistry::new());
+        let rooms = Arc::new(SessionRoomRegistry::new(tddy_fs_testing::disk_fs()));
         let integrations = IntegrationStatusBoard::new();
         let reach = LiveKitSessionReach::new(
             config.clone(),

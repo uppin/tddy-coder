@@ -42,6 +42,7 @@ fn a_managed_workflow(recipe_name: &str) -> Harness {
         resolve_workflow_recipe_from_cli_name(recipe_name, std::sync::Arc::new(tddy_fs::DiskFs))
             .expect("recipe must resolve");
     let workflow = set_up_managed_workflow(
+        tddy_fs_testing::disk_fs(),
         "test-session",
         recipe,
         session_dir.path(),

@@ -81,7 +81,10 @@ impl WorkQueueRpcHandler {
         // Re-read the just-updated changeset and reuse the same serializer as `ListSessions`
         // enrichment so the response's `work_queue_json` is byte-for-byte the same wire shape
         // `PrStackScreen`'s `parseWorkQueue` already knows how to read.
-        let work_queue_json = session_list_enrichment::work_queue_json_of(&session_dir);
+        let work_queue_json = session_list_enrichment::work_queue_json_of(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &session_dir,
+        );
 
         log::info!(
             "AddWorkItem: success session_id={} node_id={} title={:?}",
@@ -186,7 +189,10 @@ impl WorkQueueRpcHandler {
         // `ReorderWorkItem` answer with, so a caller that renders the plan reuses `parseWorkQueue`
         // and does not re-read what this call already knows.
         Ok(Response::new(LinkWorkItemResponse {
-            work_queue_json: session_list_enrichment::work_queue_json_of(&session_dir),
+            work_queue_json: session_list_enrichment::work_queue_json_of(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                &session_dir,
+            ),
         }))
     }
 }

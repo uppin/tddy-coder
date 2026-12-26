@@ -33,16 +33,18 @@ use tddy_daemon_kernel::privilege_drop::{resolve_pty_os_user, EffectiveIdentity}
 /// `remain_on_exit` keeps the pane — dead, with its final screen — after the agent exits, so an
 /// exit hook can read it with [`capture_final_screen`] (`#tmux-agent` 3/3); the hook's owner then
 /// ends the session with [`kill_tmux_session`].
-pub fn start_agent_tmux_session(
-    fs: &dyn tddy_fs_contract::Fs,
-    os_user: &str,
-    name: &str,
-    worktree: &Path,
-    session_dir: &Path,
-    env: &[(String, String)],
-    argv: &[String],
-    remain_on_exit: bool,
-) -> Result<u32, TmuxError> {
+pub fn start_agent_tmux_session(start: &AgentTmuxStart<'_>) -> Result<u32, TmuxError> {
+    let AgentTmuxStart {
+        fs,
+        os_user,
+        name,
+        worktree,
+        session_dir,
+        env,
+        argv,
+        remain_on_exit,
+    } = start;
+    let (fs, remain_on_exit) = (&**fs, *remain_on_exit);
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
     let owner = (EffectiveIdentity::current().uid != account.uid).then_some(PaneEnvOwner {
         uid: account.uid,
@@ -94,17 +96,7 @@ impl AgentTmuxStart<'_> {
         users_shell: Option<&dyn tddy_remote_shell::RemoteShell>,
     ) -> Result<u32, TmuxError> {
         if let Some(shell) = users_shell {
-            return start_agent_tmux_session_via_shell(
-                &*self.fs,
-                shell,
-                self.os_user,
-                self.name,
-                self.worktree,
-                self.env,
-                self.argv,
-                self.remain_on_exit,
-            )
-            .await;
+            return start_agent_tmux_session_via_shell(shell, &self).await;
         }
         let (os_user, name, worktree, session_dir) = (
             self.os_user.to_string(),
@@ -116,16 +108,16 @@ impl AgentTmuxStart<'_> {
         let (env, argv, remain_on_exit) =
             (self.env.to_vec(), self.argv.to_vec(), self.remain_on_exit);
         tokio::task::spawn_blocking(move || {
-            start_agent_tmux_session(
-                &*fs,
-                &os_user,
-                &name,
-                &worktree,
-                &session_dir,
-                &env,
-                &argv,
+            start_agent_tmux_session(&AgentTmuxStart {
+                fs,
+                os_user: &os_user,
+                name: &name,
+                worktree: &worktree,
+                session_dir: &session_dir,
+                env: &env,
+                argv: &argv,
                 remain_on_exit,
-            )
+            })
         })
         .await
         .map_err(|error| TmuxError::new(format!("the tmux start did not finish: {error}")))?
@@ -137,15 +129,20 @@ impl AgentTmuxStart<'_> {
 /// daemon is an unprivileged service user that may not change ownership. Secrets travel over the
 /// shell's stdin, never on an argv. A start that fails removes the file through the shell itself.
 pub async fn start_agent_tmux_session_via_shell(
-    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn tddy_remote_shell::RemoteShell,
-    os_user: &str,
-    name: &str,
-    worktree: &Path,
-    env: &[(String, String)],
-    argv: &[String],
-    remain_on_exit: bool,
+    start: &AgentTmuxStart<'_>,
 ) -> Result<u32, TmuxError> {
+    let AgentTmuxStart {
+        fs,
+        os_user,
+        name,
+        worktree,
+        env,
+        argv,
+        remain_on_exit,
+        ..
+    } = start;
+    let (fs, remain_on_exit) = (&**fs, *remain_on_exit);
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
     let env_file =
         write_pane_env_file_via_shell(shell, name, &pane_environment(fs, &account, env)).await?;

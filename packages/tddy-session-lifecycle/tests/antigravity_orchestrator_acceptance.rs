@@ -147,7 +147,7 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
     let stub_dir = tempfile::tempdir().expect("stub tempdir");
     let stub = write_antigravity_orchestrator_stub(stub_dir.path());
     let (_cfg_dir, config) = write_daemon_config();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let sessions_base = sessions_tmp.path().to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver =
         Arc::new(move |_| Some(sessions_base.clone()));

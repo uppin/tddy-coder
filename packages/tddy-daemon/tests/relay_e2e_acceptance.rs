@@ -210,7 +210,7 @@ async fn relay_forwards_list_exec_tools_to_remote_peer() {
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             PeerRouting::local_only(&config_b), // B has no discovery of its own — it only serves its local tools
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-            Arc::new(CliSessionManager::new()),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::builtin_coding_agents(),
         ))
         .0,
@@ -263,7 +263,7 @@ async fn relay_forwards_list_exec_tools_to_remote_peer() {
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         PeerRouting::new(config_a.clone(), Arc::clone(&eligible), Some(common_room)),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
     ));
 

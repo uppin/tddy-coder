@@ -49,8 +49,10 @@ fn a_daemon() -> RecordingDaemon {
     let data_dir = tempfile::tempdir().unwrap();
     let worktree = tempfile::tempdir().unwrap();
     let (config_dir, config) = a_config();
-    let manager =
-        Arc::new(CliSessionManager::new().with_recording_interval(Duration::from_millis(50)));
+    let manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_recording_interval(Duration::from_millis(50)),
+    );
     let service = session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
         .terminal_session_service();
     RecordingDaemon {
@@ -69,7 +71,7 @@ impl RecordingDaemon {
         session_host(
             config,
             self.data_dir.clone(),
-            Arc::new(CliSessionManager::new()),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         )
         .terminal_session_service()
     }

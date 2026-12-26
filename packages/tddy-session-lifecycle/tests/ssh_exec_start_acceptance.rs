@@ -156,7 +156,7 @@ async fn start_with_ssh_config_host_materializes_a_remote_worktree_path_on_metad
     let service = minimal_service_with_manager(
         config,
         sessions_tmp.path().to_path_buf(),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     );
 
     // When
