@@ -6,6 +6,7 @@
 **Complexity**: 5 — nine crates, the crate macro, the acceptance runner and a CI job; suites that have never run in CI
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 2/16
+**PR:** [#1399](https://github.com/uppin/tddy-coder/pull/1399)
 
 ## Initial Discovery
 
@@ -69,10 +70,9 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `scripts/bazel-acceptance.sh --capabilities <tag,…>`: runs those `nonhermetic-test` sets, each with its `--config`
-- per-file capability tags: `tddy_rust_crate(nonhermetic_tests = {"tests/x.rs": "host-tools"})`
-- `scripts/bazel-capabilities.sh`: the preflight that names a missing host tool
-- the host setup of the `Bazel` job (tmux, openssh, ripgrep, unprivileged user namespaces)
+- `scripts/bazel-capabilities.sh require <capability>…`: usage, exit statuses; body to implement
+- `scripts/bazel-acceptance.sh --capabilities <a,b>`: specified by the tests; the runner itself is untouched
+- `scripts/bazel-run.sh`: complete
 
 ## Green wave
 
@@ -171,16 +171,22 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-capabilities.test.ts`
+### Written and failing
 
-- a capability the caller names is run with its own Bazel config
-- a capability the caller does not name is built and not run
-- two capabilities run as two Bazel invocations
-- a missing host tool fails before Bazel starts and names the tool
-- an unknown capability is refused
-- the Bazel job offers host-tools, host-root and cgroups
-- the Bazel job lifts the user-namespace restriction the jail suites need
-- no test that needs tmux, ssh, ripgrep or the supervisor binary is excluded
+Every test below was run and fails because this PR's implementation is missing.
+
+- `scripts/bazel-capabilities.test.ts`
+  - line 44: a named capability's tests run with that capability's Bazel config
+  - line 56: a capability the caller does not name is built and not run
+  - line 69: each capability runs in a Bazel call of its own, after the hermetic tests
+  - line 81: a failing capability test fails the run
+  - line 94: a capability nobody defined is refused before Bazel runs
+  - line 109: a host without tmux, ssh and ripgrep is told which tools are missing
+  - line 121: a capability that needs no host tool is available on any host
+  - line 136: offers host-tools, host-root and cgroups
+  - line 140: lifts the user-namespace restriction that made the jail suites skip themselves
+  - line 146: no test is left out for want of tmux, ssh, ripgrep, a seatbelt or the supervisor binary
+
 
 ## Technical Debt & Production Readiness
 
@@ -204,10 +210,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
