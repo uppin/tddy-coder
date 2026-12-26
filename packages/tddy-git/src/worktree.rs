@@ -438,7 +438,7 @@ pub fn add_worktree_for_existing_branch_on(
 
 const MAX_WORKTREE_RETRIES: u32 = 20;
 
-/// Try `create_worktree`; on "branch ... already exists" retry with `-1`, `-2`, etc.
+/// Try `create_worktree_on`; on "branch ... already exists" retry with `-1`, `-2`, etc.
 /// Returns `(worktree_path, actual_branch_name)`.
 pub fn create_worktree_with_retry(
     git: &GitProgram,

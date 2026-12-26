@@ -106,13 +106,14 @@ resolves it.
 
 Worktrees live in `.worktrees/` relative to the repository root (**worktree_dir**).
 
-- **create_worktree**: Creates a worktree with an optional `start_point` (a remote-tracking ref);
+- **create_worktree_on**: (every function in this list that touches disk takes the filesystem port,
+  `tddy_fs_contract::Fs`, from its caller.) Creates a worktree with an optional `start_point` (a remote-tracking ref);
   without one it branches from `HEAD`. When the target path already exists as a linked worktree of
   this repository whose `HEAD` matches the branch, it is **reused** rather than re-added — the case of
   a changeset that lost its `worktree` field while the directory stayed registered with `git`.
-- **create_worktree_with_retry**: **create_worktree**, retrying with `-1`, `-2`, … when the branch
+- **create_worktree_with_retry**: **create_worktree_on**, retrying with `-1`, `-2`, … when the branch
   already exists. Returns `(worktree_path, actual_branch_name)`.
-- **add_worktree_for_existing_branch**: Adds a linked worktree at `.worktrees/<name>` on an
+- **add_worktree_for_existing_branch_on**: Adds a linked worktree at `.worktrees/<name>` on an
   **existing** local branch. When `git` refuses because the branch is checked out elsewhere (the
   primary checkout on `main`, typically), it adds a detached worktree at the branch tip and then
   `git switch --ignore-other-worktrees <branch>` inside it.
@@ -130,7 +131,7 @@ Worktrees live in `.worktrees/` relative to the repository root (**worktree_dir*
   start asked to work on a branch is never placed in another session's read-only home.
   **home_checkout_session_id** reads the session id a `homes/` path names, for the refusal the start
   paths answer with when a request adopts a home checkout as its `repo_path`.
-- **remove_worktree**: `git worktree remove --force`.
+- **remove_worktree_on**: `git worktree remove --force`.
 - **list_worktrees**: The main worktree and every linked one, as **WorktreeInfo**.
 
 ### Remote checkout (`remote_checkout.rs`, `ssh_exec.rs`)

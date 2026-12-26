@@ -882,7 +882,7 @@ mod tests {
     /// A toolcall RPC service with nobody draining its request channel — enough for `submit`
     /// (acknowledged on the wire immediately, per this module's own doc comment) and the
     /// listener-local verbs (`list-actions`), which never touch the channel at all. Scoped to a
-    /// real (empty) repo root — `list_action_summaries` errors when given neither a session dir
+    /// real (empty) repo root — `list_action_summaries_on` errors when given neither a session dir
     /// nor a repo root to look in at all.
     fn a_toolcall_service() -> (
         ToolcallRpcService,
