@@ -23,7 +23,7 @@ pub(super) fn findings(op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Vec
         return Ok(Vec::new());
     };
 
-    let package = package_of(workspace.root, op.anchor.file())?;
+    let package = package_of(workspace.fs, workspace.root, op.anchor.file())?;
     if named.package != package.crate_name {
         return Ok(vec![format!(
             "`to_type` is in package `{}`, and the anchor is in `{}`: `retarget_impl` does not \

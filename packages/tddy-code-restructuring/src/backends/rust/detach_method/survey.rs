@@ -16,7 +16,7 @@ use super::member::{Kind, Receiver};
 use super::refusals;
 use super::scan;
 use super::DetachServer;
-use crate::item_anchor::module_path_of;
+use crate::item_anchor::module_path_of_on;
 use crate::plan::{Anchor, ItemPath, ItemSegment, RefactorOp};
 use crate::registry::Workspace;
 use crate::Result;
@@ -101,7 +101,7 @@ pub(super) fn survey(
     let span = server.span(op, workspace)?;
     let symbols = server.outline(workspace, &file)?;
     let block = block::read(&symbols, &text, span, anchored_names(op).as_deref())?;
-    let block_module = module_path_of(workspace.root, &file)?;
+    let block_module = module_path_of_on(workspace.fs, workspace.root, &file)?;
 
     let mut findings = refusals::of_block(&block, &file, &text, &scan::masked(&text), &parameter);
     let mut texts = BTreeMap::from([(file.clone(), text)]);
@@ -147,7 +147,7 @@ pub(super) fn survey(
                 Shape::Path { prefix, .. } => prefix.as_deref(),
                 Shape::Method { .. } => None,
             };
-            let mut caller_module = module_path_of(workspace.root, &path)?;
+            let mut caller_module = module_path_of_on(workspace.fs, workspace.root, &path)?;
             caller_module.extend(enclosing_modules(referring, offset));
             sites.push(Site {
                 file: path.clone(),

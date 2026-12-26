@@ -55,7 +55,7 @@ impl AnApp {
         Workspace {
             root: self.root.path(),
             overlay: &self.overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         }
     }
 }

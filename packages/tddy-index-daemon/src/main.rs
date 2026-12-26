@@ -85,7 +85,7 @@ async fn main() -> ExitCode {
     }
 
     let spawn_observer: Option<Arc<dyn SpawnObserver>> = match &spawn_record {
-        Some(path) => match JsonlSpawnRecord::open(path) {
+        Some(path) => match JsonlSpawnRecord::open_on(path, Arc::new(tddy_fs::DiskFs)) {
             Ok(record) => Some(Arc::new(record)),
             Err(failure) => {
                 log::error!(target: MAIN, "--spawn-record: {failure}");
@@ -228,5 +228,8 @@ fn send_stderr_to(path: &std::path::Path) -> anyhow::Result<()> {
 /// does not load logged once, by name. The cold CLI registers the same through `tddy-tools`, which
 /// is what keeps the two answering the same anchors.
 fn installed_languages(rust_analyzer: &str) -> anyhow::Result<tddy_index_daemon::HostLanguages> {
-    tddy_index_daemon::host_languages_launching(RustSupport::launching(rust_analyzer))
+    tddy_index_daemon::host_languages_launching(RustSupport::launching(
+        rust_analyzer,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ))
 }

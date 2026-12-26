@@ -34,7 +34,7 @@ pub(super) fn declaration(
     let Some(named) = ToType::parse(to_type) else {
         return Ok(Declaration::Opaque);
     };
-    let package = package_of(workspace.root, anchor_file)?;
+    let package = package_of(workspace.fs, workspace.root, anchor_file)?;
     let Lookup::Found(module) = find_module(workspace, &package, &named.module)? else {
         return Ok(Declaration::Opaque);
     };

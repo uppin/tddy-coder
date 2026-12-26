@@ -293,6 +293,9 @@ modules' production edges went 21 → 15.
 59 → 50. `tddy-supervisor` keeps `P552`: it is its own program, so its row is cut by the node that moves program
 binaries into wiring parts.
 
+`#flat-deps 8/15` (`#1378`) deleted 1 row (`P438`): 568 → 567 `P` rows; the `T` rows stay at 68. `tddy-fs`'s fan-in
+from other deep modules' production edges went 50 → 49.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

@@ -43,12 +43,7 @@ pub struct LedgerCheckpoint {
 
 impl LedgerCheckpoint {
     /// Write the checkpoint, replacing any previous one.
-    pub fn write(&self, path: &Path) -> Result<()> {
-        self.write_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`LedgerCheckpoint::write`] through the filesystem port.
-    pub fn write_on(&self, fs: &dyn tddy_fs::Fs, path: &Path) -> Result<()> {
+    pub fn write_on(&self, fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             fs.create_dir_all(parent)?;
         }
@@ -59,12 +54,7 @@ impl LedgerCheckpoint {
     }
 
     /// Read the checkpoint, or `None` when no run has written one yet.
-    pub fn load(path: &Path) -> Result<Option<LedgerCheckpoint>> {
-        Self::load_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`LedgerCheckpoint::load`] through the filesystem port.
-    pub fn load_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<Option<LedgerCheckpoint>> {
+    pub fn load_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<Option<LedgerCheckpoint>> {
         match fs.read(path) {
             Ok(bytes) => serde_json::from_slice(&bytes)
                 .map(Some)
@@ -450,7 +440,11 @@ mod tests {
     fn reports_no_checkpoint_before_any_run_has_written_one() {
         let workspace = tempfile::tempdir().unwrap();
 
-        let loaded = LedgerCheckpoint::load(&workspace.path().join("ledger.json")).unwrap();
+        let loaded = LedgerCheckpoint::load_on(
+            &tddy_fs_testing::DiskFs,
+            &workspace.path().join("ledger.json"),
+        )
+        .unwrap();
 
         assert!(loaded.is_none());
     }
@@ -467,8 +461,12 @@ mod tests {
         );
         let checkpoint = LedgerCheckpoint { op: 4, ledger };
 
-        checkpoint.write(&path).unwrap();
-        let reloaded = LedgerCheckpoint::load(&path).unwrap().unwrap();
+        checkpoint
+            .write_on(&tddy_fs_testing::DiskFs, &path)
+            .unwrap();
+        let reloaded = LedgerCheckpoint::load_on(&tddy_fs_testing::DiskFs, &path)
+            .unwrap()
+            .unwrap();
 
         assert_eq!(reloaded, checkpoint);
     }
@@ -481,10 +479,12 @@ mod tests {
             op: 12,
             ledger: PositionLedger::new(),
         }
-        .write(&path)
+        .write_on(&tddy_fs_testing::DiskFs, &path)
         .unwrap();
 
-        let reloaded = LedgerCheckpoint::load(&path).unwrap().unwrap();
+        let reloaded = LedgerCheckpoint::load_on(&tddy_fs_testing::DiskFs, &path)
+            .unwrap()
+            .unwrap();
 
         assert_eq!(reloaded.op, 12);
     }
@@ -500,10 +500,13 @@ mod tests {
             op: 1,
             ledger: live,
         }
-        .write(&path)
+        .write_on(&tddy_fs_testing::DiskFs, &path)
         .unwrap();
 
-        let reloaded = LedgerCheckpoint::load(&path).unwrap().unwrap().ledger;
+        let reloaded = LedgerCheckpoint::load_on(&tddy_fs_testing::DiskFs, &path)
+            .unwrap()
+            .unwrap()
+            .ledger;
 
         assert_eq!(
             reloaded

@@ -13,7 +13,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tddy_code_restructuring::apply::apply_workspace_edit;
+use tddy_code_restructuring::apply::apply_workspace_edit_on;
 use tddy_code_restructuring::backends::rust::{discard, RustBackend};
 use tddy_code_restructuring::registry::{LanguageBackend, Workspace};
 use tddy_code_restructuring::runner::{self, Command, Options};
@@ -211,14 +211,15 @@ pub async fn resolving_through(
     let root = workspace.path().to_path_buf();
     let client = a_server_nobody_asks(&root).await;
     tokio::task::spawn_blocking(move || {
-        let mut backend = RustBackend::from_lsp_client(client, None, discard());
+        let mut backend =
+            RustBackend::from_lsp_client(client, None, discard(), tddy_fs_testing::disk_fs());
         backend
             .resolve(
                 &op,
                 &Workspace {
                     root: &root,
                     overlay: &overlay,
-                    fs: &tddy_fs::DiskFs,
+                    fs: &tddy_fs_testing::DiskFs,
                 },
             )
             .map_err(|error| error.to_string())
@@ -235,14 +236,15 @@ pub async fn statically_checking(
     let root = workspace.path().to_path_buf();
     let client = a_server_nobody_asks(&root).await;
     tokio::task::spawn_blocking(move || {
-        let mut backend = RustBackend::from_lsp_client(client, None, discard());
+        let mut backend =
+            RustBackend::from_lsp_client(client, None, discard(), tddy_fs_testing::disk_fs());
         backend
             .check(
                 &op,
                 &Workspace {
                     root: &root,
                     overlay: &Overlay::new(),
-                    fs: &tddy_fs::DiskFs,
+                    fs: &tddy_fs_testing::DiskFs,
                 },
             )
             .map_err(|error| error.to_string())
@@ -256,8 +258,13 @@ pub async fn the_file_after(workspace: &AFixtureWorkspace, op: RefactorOp, file:
     let resolved = resolving(workspace, op)
         .await
         .expect("the operation resolves");
-    apply_workspace_edit(workspace.path(), &resolved.edit, &SpawnRecorder::discard())
-        .expect("the edit applies");
+    apply_workspace_edit_on(
+        &tddy_fs_testing::DiskFs,
+        workspace.path(),
+        &resolved.edit,
+        &SpawnRecorder::discard(),
+    )
+    .expect("the edit applies");
     workspace.read(file)
 }
 
@@ -286,7 +293,7 @@ pub async fn deep_checking(
         account: Arc::new(move |line: &str| {
             keeper.lock().expect("the account").push(line.to_string());
         }),
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     };
     let found = tokio::task::spawn_blocking(move || {
         runner::check(&root, options, Some(client), CancellationToken::new())

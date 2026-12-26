@@ -310,10 +310,11 @@ mod tests {
             let workspace = Workspace {
                 root: self.directory.path(),
                 overlay: &overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
             };
-            let origin = Destination::read(self.directory.path(), "origin")
-                .expect("the origin has a manifest");
+            let origin =
+                Destination::read_on(&tddy_fs_testing::DiskFs, self.directory.path(), "origin")
+                    .expect("the origin has a manifest");
 
             followed(&workspace, &origin, path)
         }

@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tddy_code_restructuring::apply::hash_file;
+use tddy_code_restructuring::apply::hash_file_on;
 use tddy_code_restructuring::backends::rust::{ProgressSink, RustBackend};
 use tddy_code_restructuring::registry::{LanguageBackend, Workspace};
 use tddy_code_restructuring::runner::{self, Command, Options};
@@ -39,7 +39,8 @@ fn a_workspace_holding(source: &str) -> tempfile::TempDir {
 /// No operations on purpose: the snapshot header is the only part of a plan whose meaning depends on
 /// which tree it is read against, so a plan with nothing else in it isolates exactly that.
 fn a_plan_snapshotting_the_source_under(root: &Path) -> std::path::PathBuf {
-    let digest = hash_file(&root.join("src/lib.rs")).expect("hash the source file");
+    let digest = hash_file_on(&tddy_fs_testing::DiskFs, &root.join("src/lib.rs"))
+        .expect("hash the source file");
     let plan = root.join("plan.jsonl");
     std::fs::write(
         &plan,
@@ -53,7 +54,7 @@ fn a_check_of(plan: &Path) -> Options {
     Options {
         command: Command::Check,
         target: Some(plan.to_path_buf()),
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     }
 }
 
@@ -121,7 +122,7 @@ fn a_status_reads_the_journal_under_the_root_it_was_given() {
         Options {
             command: Command::Status,
             target: Some(plan),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         },
     );
 
@@ -166,7 +167,12 @@ async fn a_backend_reporting_to(
         .await
         .expect("the fake language server starts");
 
-    RustBackend::from_lsp_client(Arc::clone(&service.client), Some(cancel), sink)
+    RustBackend::from_lsp_client(
+        Arc::clone(&service.client),
+        Some(cancel),
+        sink,
+        tddy_fs_testing::disk_fs(),
+    )
 }
 
 /// An extraction of the second line of the fixture's one function — an operation that waits for
@@ -192,7 +198,7 @@ async fn a_cancelled_wait(
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         let _ = backend.resolve(&an_extraction_of_the_function_body(), &workspace);
     });

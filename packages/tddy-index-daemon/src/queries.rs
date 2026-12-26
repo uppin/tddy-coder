@@ -64,7 +64,7 @@ async fn anchor_covering(
         trace: logged_trace,
         wait_heartbeat: index.wait_heartbeat(),
         installed: index.supports(),
-        ..Options::default()
+        ..Options::new(index.fs_arc())
     };
     // A file only an installed language without a server claims is anchored from its text: no
     // server is started for it, and none is waited for.
@@ -102,6 +102,7 @@ fn anchor_and_span(
     cancel: CancellationToken,
 ) -> Result<(Anchor, tddy_code_restructuring::Range), tddy_code_restructuring::RestructureError> {
     let installed = std::sync::Arc::clone(&options.installed);
+    let fs = std::sync::Arc::clone(&options.fs);
     let (progress, heartbeat) = (
         std::sync::Arc::clone(&options.progress),
         options.wait_heartbeat,
@@ -109,6 +110,7 @@ fn anchor_and_span(
     let anchor = runner::item_anchors(root, options, client.clone(), cancel.clone())?;
     let mut registry = match client {
         Some(client) => runner::registry_for_waiting(
+            std::sync::Arc::clone(&fs),
             root,
             client,
             cancel,
@@ -119,7 +121,7 @@ fn anchor_and_span(
         ),
         None => installed.backends_static(root),
     };
-    let range = item_anchor::span_of(&anchor, root, &mut registry)?;
+    let range = item_anchor::span_of(&*fs, &anchor, root, &mut registry)?;
     Ok((anchor, range))
 }
 
@@ -190,7 +192,7 @@ async fn snapshotted(
         progress: logged_progress(),
         trace: logged_trace,
         installed: index.supports(),
-        ..Options::default()
+        ..Options::new(index.fs_arc())
     };
 
     let _queued = index.hold(&root).await;
@@ -260,13 +262,14 @@ async fn plan_progress(
     let options = Options {
         command: Command::Status,
         target: Some(plan.clone()),
-        ..Options::default()
+        ..Options::new(index.fs_arc())
     };
 
     let _queued = index.hold(&root).await;
     // A loaded plan is counted as the store holds it, which is the plan a run would execute; one
     // that is not loaded is read from its file, since a status does not load what it looks at.
     let store = index.plans_of(&root).await;
+    let fs = index.fs_arc();
     let (progress, stale) = tokio::task::spawn_blocking(move || {
         let held = {
             let store = store.lock().expect("a root's plan store");
@@ -278,7 +281,7 @@ async fn plan_progress(
         };
         match held {
             Some((held, stale)) => {
-                runner::status_of_plan(&root, &plan, &held).map(|progress| (progress, stale))
+                runner::status_of_plan(&*fs, &root, &plan, &held).map(|progress| (progress, stale))
             }
             None => runner::status(&root, options).map(|progress| (progress, Vec::new())),
         }

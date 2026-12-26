@@ -74,7 +74,7 @@ fn an_extension_language_claims_its_suffixes() {
 fn a_builtin_keeps_a_suffix_an_extension_also_claims() {
     // Given the built-ins, then the demo-toml extension, which also claims `rs`
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
-    let mut supports = SupportRegistry::with_builtins();
+    let mut supports = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
     let failures = supports
         .with_installed_extensions(&installed.extensions)
         .expect("the extensions register");
@@ -134,8 +134,14 @@ fn anchors_print_an_item_path_and_fingerprint_per_entry() {
     let mut registry = a_backend_registry_of(&languages, &workspace);
 
     // When `anchors --items server` is asked of the file
-    let anchor = items_anchor(workspace.root(), APP, &names(&["server"]), &mut registry)
-        .expect("the anchor is emitted");
+    let anchor = items_anchor(
+        &tddy_fs_testing::DiskFs,
+        workspace.root(),
+        APP,
+        &names(&["server"]),
+        &mut registry,
+    )
+    .expect("the anchor is emitted");
 
     // Then it names the entry by `<file>::<name>` and carries the fingerprint of its whole lines,
     // as Rust's anchors do (R4, R5)
@@ -197,7 +203,13 @@ fn an_items_anchor_over_adjacent_entries_resolves() {
     };
 
     // When the anchor is resolved the way a run resolves it
-    let covered = span_of(&anchor, workspace.root(), &mut registry).expect("the anchor resolves");
+    let covered = span_of(
+        &tddy_fs_testing::DiskFs,
+        &anchor,
+        workspace.root(),
+        &mut registry,
+    )
+    .expect("the anchor resolves");
 
     // Then it covers both tables, the blank line between them included (R5)
     assert_eq!(covered, span(at(1, 1), at(7, 9)));
@@ -213,6 +225,7 @@ fn non_adjacent_entries_are_refused() {
 
     // When `anchors --items server,logging` names two tables with `[database]` between them
     let refused = items_anchor(
+        &tddy_fs_testing::DiskFs,
         workspace.root(),
         APP,
         &names(&["server", "logging"]),
@@ -241,8 +254,11 @@ fn check_reports_a_stale_fingerprint() {
     let fingerprint_before =
         serde_json::to_string(&the_fingerprint_of_lines(1, 3)).expect("a fingerprint is JSON");
     workspace.rewrite_the_app_config(&APP_TOML.replace("port = 8080", "port = 9090"));
-    let digest = tddy_code_restructuring::apply::hash_file(&workspace.root().join(APP))
-        .expect("hash the app config");
+    let digest = tddy_code_restructuring::apply::hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &workspace.root().join(APP),
+    )
+    .expect("hash the app config");
     let plan = Plan::parse(&format!(
         "{{\"v\":1,\"snapshot\":{{\"{APP}\":\"{digest}\"}}}}\n\
          {{\"op\":\"extract_module\",\"anchor\":{{\"kind\":\"items\",\"file\":\"{APP}\",\
@@ -262,7 +278,7 @@ fn check_reports_a_stale_fingerprint() {
         Options {
             command: Command::Check,
             installed: Arc::new(supports),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         },
         None,
         CancellationToken::new(),
@@ -382,7 +398,7 @@ fn a_snapshot_re_resolves_an_extension_languages_item_anchors_without_a_server()
             command: Command::Snapshot,
             target: Some(plan),
             installed: Arc::new(supports),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         },
         None,
         CancellationToken::new(),

@@ -155,7 +155,7 @@ async fn a_backend_over_a_fake_started_with(
     cancel: &CancellationToken,
 ) -> RustBackend {
     let client = a_client_on_a_fake_started_with(root, args).await;
-    RustBackend::from_lsp_client(client, None, heard.sink())
+    RustBackend::from_lsp_client(client, None, heard.sink(), tddy_fs_testing::disk_fs())
         .with_cancellation(cancel.clone())
         .with_wait_heartbeat(A_FAST_HEARTBEAT)
         .with_silence_bounds(bounds)
@@ -203,7 +203,7 @@ fn the_rename_of_foo(
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         backend.resolve(&a_rename_of_foo(), &workspace)
     })
@@ -219,7 +219,7 @@ fn the_survey_of_lib(
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         backend.outside_references(&workspace, "src/lib.rs")
     })

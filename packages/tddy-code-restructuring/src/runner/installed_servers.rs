@@ -8,6 +8,7 @@
 //! the clients over as [`InstalledServers`]. The registry a run routes by then builds each installed
 //! support's backend over its own server.
 
+use crate::backends::rust::RustSupport;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -71,11 +72,10 @@ impl InstalledServers {
 /// it reaches the built-in server at all. A plan of installed languages' files alone does not, so its
 /// run starts no rust-analyzer.
 pub fn names_a_built_in_file(plan: &Plan) -> bool {
-    let built_ins = SupportRegistry::with_builtins();
     plan.ops
         .iter()
         .flat_map(|op| op.anchors())
-        .any(|anchor| built_ins.support_of(Path::new(anchor.file())).is_some())
+        .any(|anchor| RustSupport::claims_source(Path::new(anchor.file())))
 }
 
 /// The languages of `installed` that launch a server and claim a file `plan` names, each once with
@@ -87,11 +87,10 @@ pub fn installed_launches_for(
     plan: &Plan,
     installed: &SupportRegistry,
 ) -> Vec<(LanguageId, LaunchSpec)> {
-    let built_ins = SupportRegistry::with_builtins();
     let mut launches: Vec<(LanguageId, LaunchSpec)> = Vec::new();
     for anchor in plan.ops.iter().flat_map(|op| op.anchors()) {
         let file = Path::new(anchor.file());
-        if built_ins.support_of(file).is_some() {
+        if RustSupport::claims_source(file) {
             continue;
         }
         let Some(support) = installed.support_of(file) else {

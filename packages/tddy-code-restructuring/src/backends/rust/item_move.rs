@@ -31,6 +31,7 @@ pub(super) mod scope;
 pub(super) mod sites;
 pub(super) mod text;
 pub(super) mod use_path;
+mod users;
 
 use std::collections::BTreeMap;
 
@@ -93,7 +94,7 @@ impl RustBackend {
             .collect();
         let reexport = op.reexport.unwrap_or(Reexport::None);
         let sites = self.sites_of(&uri, workspace, file, &source_text, &moved)?;
-        let reach = outside::Reach::of(reexport, workspace.root, &named.package, sites)?;
+        let reach = outside::Reach::of(reexport, workspace, &named.package, sites)?;
         let reached =
             self.move_reach(&uri, workspace, &source_text, &symbols, &run, &destination)?;
 
@@ -124,7 +125,9 @@ impl RustBackend {
                 start: *start,
                 end: *end,
             }),
-            Anchor::Item { .. } | Anchor::Items { .. } => span_of(&op.anchor, workspace.root, self),
+            Anchor::Item { .. } | Anchor::Items { .. } => {
+                span_of(workspace.fs, &op.anchor, workspace.root, self)
+            }
             Anchor::Symbol { .. } => Err(unlowered_item_anchor(&op.anchor, "`move_item`")),
         }
     }
@@ -276,7 +279,7 @@ impl RustBackend {
         let mut users = Vec::new();
         for site in sites.iter().filter(|site| !inside(site)) {
             let text = workspace.read(&site.path)?;
-            let base = sites::module_of_file(workspace.root, crate_name, &site.path);
+            let base = sites::module_of_file(workspace.fs, workspace.root, crate_name, &site.path);
             users.extend(base.map(|base| {
                 base.into_iter()
                     .chain(text::enclosing_modules(&text, site.offset))

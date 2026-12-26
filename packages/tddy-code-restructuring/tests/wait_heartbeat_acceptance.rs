@@ -103,7 +103,7 @@ async fn a_backend_over_a_fake_started_with(
     cancel: &CancellationToken,
 ) -> RustBackend {
     let client = a_client_on_a_fake_started_with(root, args).await;
-    RustBackend::from_lsp_client(client, None, heard.sink())
+    RustBackend::from_lsp_client(client, None, heard.sink(), tddy_fs_testing::disk_fs())
         .with_cancellation(cancel.clone())
         .with_wait_heartbeat(heartbeat)
 }
@@ -147,7 +147,7 @@ fn the_rename_of_foo(
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         backend.resolve(&a_rename_of_foo_at_its_declaration(), &workspace)
     })
@@ -419,8 +419,11 @@ async fn applying_the_move_of_the_test_binary_beating_every(
     heard: &HeardLines,
     cancel: CancellationToken,
 ) -> Result<tddy_code_restructuring::runner::RunSummary, String> {
-    let digest = tddy_code_restructuring::apply::hash_file(&root.join(THE_TEST_BINARY))
-        .expect("the test binary hashes");
+    let digest = tddy_code_restructuring::apply::hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &root.join(THE_TEST_BINARY),
+    )
+    .expect("the test binary hashes");
     let plan = root.join("plan.jsonl");
     std::fs::write(
         &plan,
@@ -437,7 +440,7 @@ async fn applying_the_move_of_the_test_binary_beating_every(
         target: Some(plan),
         progress: heard.sink(),
         wait_heartbeat: heartbeat,
-        ..tddy_code_restructuring::runner::Options::default()
+        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
     };
     let root = root.to_path_buf();
     tokio::task::spawn_blocking(move || {

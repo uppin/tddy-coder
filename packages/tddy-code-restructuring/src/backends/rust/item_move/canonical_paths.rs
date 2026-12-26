@@ -53,7 +53,11 @@ pub(super) fn defining_paths(
     moved_text: &str,
     claimed: &[Range<usize>],
 ) -> Result<Rewritten> {
-    let origin = Destination::read(moving.workspace.root, &moving.package.dir.to_string_lossy())?;
+    let origin = Destination::read_on(
+        moving.workspace.fs,
+        moving.workspace.root,
+        &moving.package.dir.to_string_lossy(),
+    )?;
     let survey = survey_moved_file(moving.workspace, moved_text, &origin, moving.source)?;
     let decisions = decisions(moved_text, &survey, claimed);
     collected(decisions, &moving.package.crate_name, |path| {

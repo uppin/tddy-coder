@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use tddy_code_restructuring::apply::hash_file;
+use tddy_code_restructuring::apply::hash_file_on;
 use tddy_code_restructuring::runner::{self, Command, Options};
 
 /// A git worktree holding one source file, at a path that is not the process directory.
@@ -36,7 +36,7 @@ fn a_snapshot_of(plan: &Path) -> Options {
     Options {
         command: Command::Snapshot,
         target: Some(plan.to_path_buf()),
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     }
 }
 
@@ -56,7 +56,11 @@ fn rewrites_a_stale_header_to_match_the_working_tree() {
     let rewrite = runner::snapshot(workspace.path(), a_snapshot_of(&plan)).expect("a snapshot");
 
     // Then the header carries the digest the tree actually has
-    let on_disk = hash_file(&workspace.path().join("src/lib.rs")).expect("hash the source");
+    let on_disk = hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &workspace.path().join("src/lib.rs"),
+    )
+    .expect("hash the source");
     let header = std::fs::read_to_string(&plan).expect("read the plan");
     let header = header.lines().next().expect("a header line").to_string();
 
@@ -86,7 +90,11 @@ fn leaves_every_operation_line_byte_identical() {
 fn is_a_no_op_on_a_plan_whose_header_already_matches() {
     // Given a plan whose header already pins the tree as it stands
     let workspace = a_workspace_holding(A_SOURCE);
-    let digest = hash_file(&workspace.path().join("src/lib.rs")).expect("hash the source");
+    let digest = hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &workspace.path().join("src/lib.rs"),
+    )
+    .expect("hash the source");
     let plan = a_plan_pinning(workspace.path(), &digest, &[AN_EXTRACTION]);
     let before = std::fs::read_to_string(&plan).expect("read the plan");
 
@@ -107,7 +115,11 @@ fn is_a_no_op_on_a_plan_whose_header_already_matches() {
 fn follows_the_file_when_it_changes_under_a_header_that_pinned_it() {
     // Given a plan snapshotted against the tree, and then an edit to the file it pins
     let workspace = a_workspace_holding(A_SOURCE);
-    let digest = hash_file(&workspace.path().join("src/lib.rs")).expect("hash the source");
+    let digest = hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &workspace.path().join("src/lib.rs"),
+    )
+    .expect("hash the source");
     let plan = a_plan_pinning(workspace.path(), &digest, &[AN_EXTRACTION]);
     std::fs::write(
         workspace.path().join("src/lib.rs"),
@@ -119,7 +131,11 @@ fn follows_the_file_when_it_changes_under_a_header_that_pinned_it() {
     let rewrite = runner::snapshot(workspace.path(), a_snapshot_of(&plan)).expect("a snapshot");
 
     // Then the header moved to the edited file's digest
-    let edited = hash_file(&workspace.path().join("src/lib.rs")).expect("hash the source");
+    let edited = hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &workspace.path().join("src/lib.rs"),
+    )
+    .expect("hash the source");
     let header = std::fs::read_to_string(&plan).expect("read the plan");
     let header = header.lines().next().expect("a header line").to_string();
 

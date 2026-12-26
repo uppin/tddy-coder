@@ -17,6 +17,7 @@
 | 2026-09-19 | 966 | after `/pr-wrap`'s function-level refactor: two oversized functions split, +16 lines of doc comment. Function sizes improved, file size did not — which is why the decomposition below still stands |
 | 2026-09-24 | 966 | unchanged by #527, which touched the file: `Prose` and `readable_spans` widened to `pub(crate)` because `backends/rust/early_return.rs` masks strings and comments with the same scanner. That is a second consumer of the scanner outside this file, which strengthens the case for extracting it below |
 | 2026-10-02 | 966 | unchanged by #540 (`move-paths`), which widened `is_a_built_in_root`, `names_bound_in` and `segment_length` to `pub(crate)` for the new `source_scan.rs`. A second scanner now sits beside this file's line-based one, which strengthens the case for extracting it below |
+| 2026-12-26 | 967 → 967 | `#flat-deps` 8/15 (#1378): signature threading only; unchanged |
 
 | 2026-10-03 | 967 | 966 to 967, touched by #539 (`#live-plan` 7/15): a two-line non-ASCII fix in `readable_spans` (a whole character, not a byte, per step). Unchanged in kind; the decomposition below still stands |
 | 2026-10-22 | 967 | unchanged by #612 (`#reshape` 17/24), which did not touch the file; measured by `tddy-tools restructure lines` (the items count #612 introduced). #612's Plan A split was deferred by the developer on 2026-10-21 to the `#reshape` sweep node; seams in `docs/dev/todo/2026-10-21-reshape-oversized-files-splits-deferred.md` |

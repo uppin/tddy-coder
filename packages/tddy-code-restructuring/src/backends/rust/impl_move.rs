@@ -58,7 +58,7 @@ pub(super) fn findings(op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Vec
 fn named_of(op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Named> {
     let to = op.to.as_deref().unwrap_or_default();
     Ok(Named {
-        package: package_of(workspace.root, op.anchor.file())?,
+        package: package_of(workspace.fs, workspace.root, op.anchor.file())?,
         to: to.to_string(),
         module: to
             .split("::")
@@ -241,7 +241,9 @@ impl RustBackend {
                 start: *start,
                 end: *end,
             }),
-            Anchor::Item { .. } | Anchor::Items { .. } => span_of(&op.anchor, workspace.root, self),
+            Anchor::Item { .. } | Anchor::Items { .. } => {
+                span_of(workspace.fs, &op.anchor, workspace.root, self)
+            }
             Anchor::Symbol { .. } => Err(unlowered_item_anchor(&op.anchor, "`move_impl_members`")),
         }
     }

@@ -97,7 +97,7 @@ pub struct OpStaleness {
 #[derive(Debug)]
 pub struct PlanStore {
     root: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     policy: FlushPolicy,
     plans: BTreeMap<PlanKey, LoadedPlan>,
     /// When each dirty plan first became dirty — what the debounce is measured from. Kept beside
@@ -109,15 +109,16 @@ pub struct PlanStore {
 }
 
 impl PlanStore {
-    pub fn new(root: &Path, policy: FlushPolicy) -> PlanStore {
-        Self::with_fs(root, policy, std::sync::Arc::new(tddy_fs::DiskFs))
+    /// The port this store's plans are read and written through, for the records kept beside them.
+    pub(crate) fn fs(&self) -> &dyn tddy_fs_contract::Fs {
+        &*self.fs
     }
 
-    /// [`PlanStore::new`] with the filesystem port the plans are read and written through.
+    /// A store of the plans under `root`, read and written through `fs`.
     pub fn with_fs(
         root: &Path,
         policy: FlushPolicy,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> PlanStore {
         PlanStore {
             root: root.to_path_buf(),
@@ -528,11 +529,12 @@ mod tests {
         let mut text = vec![HEADER.to_string()];
         text.extend(lines.iter().map(|line| line.to_string()));
         std::fs::write(root.path().join("plan.jsonl"), text.join("\n") + "\n").unwrap();
-        let mut store = PlanStore::new(
+        let mut store = PlanStore::with_fs(
             root.path(),
             FlushPolicy {
                 debounce: Duration::from_secs(3600),
             },
+            tddy_fs_testing::disk_fs(),
         );
         store.load(&[PathBuf::from("plan.jsonl")]).unwrap();
         let key = store.key_for(Path::new("plan.jsonl")).unwrap();
@@ -782,11 +784,12 @@ mod tests {
         )
         .unwrap();
         std::fs::write(root.path().join("bad.jsonl"), "not a plan\n").unwrap();
-        let mut store = PlanStore::new(
+        let mut store = PlanStore::with_fs(
             root.path(),
             FlushPolicy {
                 debounce: Duration::from_secs(3600),
             },
+            tddy_fs_testing::disk_fs(),
         );
 
         // When both are loaded
@@ -913,11 +916,12 @@ mod live_plans_tests {
             )
             .unwrap();
         }
-        let mut store = PlanStore::new(
+        let mut store = PlanStore::with_fs(
             root.path(),
             FlushPolicy {
                 debounce: Duration::from_secs(3600),
             },
+            tddy_fs_testing::disk_fs(),
         );
         store
             .load(&[PathBuf::from("first.jsonl"), PathBuf::from("second.jsonl")])

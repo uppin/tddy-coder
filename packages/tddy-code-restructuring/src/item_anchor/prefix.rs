@@ -43,16 +43,20 @@ pub(crate) fn segments_below(
 /// Refuse `anchor` when an item it names does not lie in the module its file is.
 ///
 /// An `item` anchor's path, or each of an `items` anchor's paths in order, is read against
-/// [`super::module_path_of`] of the anchor's file; the first that does not lie in it is refused in
+/// [`super::module_path_of_on`] of the anchor's file; the first that does not lie in it is refused in
 /// [`segments_below`]'s words, and `module_path_of`'s own refusals (a file outside `src/`, or in
 /// no package) pass through. A `symbol` or `range` anchor names no item and passes.
-pub(crate) fn refuse_a_foreign_prefix(root: &Path, anchor: &Anchor) -> Result<()> {
+pub(crate) fn refuse_a_foreign_prefix(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    anchor: &Anchor,
+) -> Result<()> {
     let (file, items): (&str, Vec<&ItemPath>) = match anchor {
         Anchor::Item { item, file, .. } => (file, vec![item]),
         Anchor::Items { file, items, .. } => (file, items.iter().collect()),
         Anchor::Symbol { .. } | Anchor::Range { .. } => return Ok(()),
     };
-    let module = super::module_path_of(root, file)?;
+    let module = super::module_path_of_on(fs, root, file)?;
     for item in items {
         segments_below(item, &module, file)?;
     }

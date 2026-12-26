@@ -97,16 +97,11 @@ impl Plan {
     ///
     /// Only the paths the header already names. Adding the files the operations touch would be
     /// inventing a claim the author never made: the header is their statement of which files they
-    /// wrote the plan against, and [`Plan::verify_snapshot`] refuses the run when one of them has
+    /// wrote the plan against, and [`Plan::verify_snapshot_on`] refuses the run when one of them has
     /// moved since. What this produces is that statement, restated about the tree as it stands.
-    pub fn rehashed_header(&self, root: &std::path::Path) -> Result<String> {
-        self.rehashed_header_on(&tddy_fs::DiskFs, root)
-    }
-
-    /// [`Plan::rehashed_header`] through the filesystem port.
     pub fn rehashed_header_on(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         root: &std::path::Path,
     ) -> Result<String> {
         if self.version == HINTED_SCHEMA_VERSION {
@@ -140,23 +135,22 @@ impl Plan {
     ///
     /// Reported, never refused: an item anchor survives an edit outside its item, so a drifted file
     /// says only that the plan was written against an older tree. A v1 plan has no hints and
-    /// reports nothing — its snapshot refuses through [`Plan::verify_snapshot`].
+    /// reports nothing — its snapshot refuses through [`Plan::verify_snapshot_on`].
     ///
     /// A hinted file that has been deleted, moved, or can no longer be read has drifted too — it is
     /// the plainest case of "older tree" — so it is reported, never an error. (`hash_file` alone
     /// would read a missing file as empty, and so miss one whose hint was of an empty file.)
-    pub fn drifted_hints(&self, root: &std::path::Path) -> Vec<String> {
-        self.drifted_hints_on(&tddy_fs::DiskFs, root)
-    }
-
-    /// [`Plan::drifted_hints`] through the filesystem port.
-    pub fn drifted_hints_on(&self, fs: &dyn tddy_fs::Fs, root: &std::path::Path) -> Vec<String> {
+    pub fn drifted_hints_on(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        root: &std::path::Path,
+    ) -> Vec<String> {
         self.files
             .iter()
             .filter(|(path, hint)| {
                 let file = root.join(path);
                 fs.metadata_follow(&file)
-                    .map(|m| m.kind != tddy_fs::FsKind::File)
+                    .map(|m| m.kind != tddy_fs_contract::FsKind::File)
                     .unwrap_or(true)
                     || crate::apply::hash_file_on(fs, &file)
                         .map_or(true, |hash| hash != hint.sha256)
@@ -226,12 +220,11 @@ impl Plan {
     }
 
     /// Verify every snapshot hash still matches the working tree. Fails loudly on drift.
-    pub fn verify_snapshot(&self, root: &std::path::Path) -> Result<()> {
-        self.verify_snapshot_on(&tddy_fs::DiskFs, root)
-    }
-
-    /// [`Plan::verify_snapshot`] through the filesystem port.
-    pub fn verify_snapshot_on(&self, fs: &dyn tddy_fs::Fs, root: &std::path::Path) -> Result<()> {
+    pub fn verify_snapshot_on(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        root: &std::path::Path,
+    ) -> Result<()> {
         for (path, expected) in &self.snapshot {
             let actual = crate::apply::hash_file_on(fs, &root.join(path))?;
             if &actual != expected {
@@ -246,7 +239,7 @@ impl Plan {
     }
 }
 
-pub(crate) use crate::plan::codec::file_hint::{hint_of, hint_of_on};
+pub(crate) use crate::plan::codec::file_hint::hint_of_on;
 use crate::plan::codec::groups::refuse_split_groups;
 
 /// The `v` a header line declares, read before the header's shape is known.

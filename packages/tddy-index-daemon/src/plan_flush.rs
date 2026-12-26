@@ -8,11 +8,11 @@
 //! write for themselves and do not wait for it.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Weak;
 use std::time::Duration;
-use tddy_code_restructuring::plan_store::PlanStore;
+use tddy_code_restructuring::plan_store::{FlushPolicy, PlanStore};
 
 /// How long a changed plan may wait in memory before it is written back.
 ///
@@ -33,6 +33,14 @@ pub(crate) const PLAN_FLUSH_TICK: Duration = Duration::from_millis(250);
 pub type SharedPlanStore = Arc<std::sync::Mutex<PlanStore>>;
 
 pub(crate) type PlanStores = std::sync::Mutex<BTreeMap<PathBuf, SharedPlanStore>>;
+
+/// An empty store for the plans of `root`, read and written through `fs`, whose changes wait
+/// [`PLAN_FLUSH_DEBOUNCE`] to be written back.
+pub(crate) fn shared_plan_store(root: &Path, fs: Arc<dyn tddy_fs::Fs>) -> SharedPlanStore {
+    let debounce = PLAN_FLUSH_DEBOUNCE;
+    let store = PlanStore::with_fs(root, FlushPolicy { debounce }, fs);
+    Arc::new(std::sync::Mutex::new(store))
+}
 
 /// Write each store's plans that have been dirty for longer than the debounce, until the index
 /// that owns the stores is gone.

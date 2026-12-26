@@ -28,7 +28,8 @@ fn a_host_recording_to(record: &Path) -> tddy_rpc::ServiceEntry {
     spec.args = vec!["--loads-crate-graph".to_string()];
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let sink = JsonlSpawnRecord::open(record).expect("the record file opens for appending");
+    let sink = JsonlSpawnRecord::open_on(record, tddy_fs_testing::disk_fs())
+        .expect("the record file opens for appending");
     build_code_index_entry(CodeIndexPorts {
         servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
             .with_spawn_observer(Arc::new(sink)),

@@ -40,8 +40,8 @@ pub use crate::restructure_args::{
     RestructureUnloadArgs, RestructureVerifyArgs,
 };
 
-pub async fn run(args: RestructureArgs) -> Result<()> {
-    run_with_installed(args, SupportRegistry::new()).await
+pub async fn run(args: RestructureArgs, fs: Arc<dyn tddy_fs_contract::Fs>) -> Result<()> {
+    run_with_installed(args, SupportRegistry::new(), fs).await
 }
 
 /// [`run`], routing the files the built-ins do not claim to `installed` — the languages a front end
@@ -51,8 +51,12 @@ pub async fn run(args: RestructureArgs) -> Result<()> {
 ///
 /// An `anchors`, or a static `check`, whose files a support with no server claims starts no
 /// rust-analyzer (`#reshape` extension-outline, R5–R7).
-pub async fn run_with_installed(args: RestructureArgs, installed: SupportRegistry) -> Result<()> {
-    run_with_extensions(args, installed, Vec::new()).await
+pub async fn run_with_installed(
+    args: RestructureArgs,
+    installed: SupportRegistry,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+) -> Result<()> {
+    run_with_extensions(args, installed, Vec::new(), fs).await
 }
 
 /// [`run_with_installed`], also handing a `verify`'s changed files of those languages to `verifies`
@@ -62,8 +66,9 @@ pub async fn run_with_extensions(
     args: RestructureArgs,
     installed: SupportRegistry,
     verifies: Vec<Arc<dyn SourceVerify>>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<()> {
-    let mut options = options_for(args);
+    let mut options = options_for(args, fs);
     options.installed = Arc::new(installed);
     options.verifies = verifies;
 
@@ -75,7 +80,7 @@ pub async fn run_with_extensions(
     let root = std::env::current_dir().context("current_dir")?;
     // One sink for both the run's own processes and the language server it starts, so a cold run's
     // record holds `git`, `cargo`, `rustfmt` and rust-analyzer in the one file.
-    let record = Arc::new(ColdRunSpawnRecord::for_run(&root));
+    let record = Arc::new(ColdRunSpawnRecord::for_run_on(&root, options.fs.clone()));
     install_console(&mut options, &record);
     let cancel = cancelled_on_interrupt();
     let rehearsal = options.dry_run;
@@ -107,7 +112,7 @@ async fn start_servers(
     observer: Arc<dyn SpawnObserver>,
 ) -> Result<Arc<tddy_lsp::client::LspClient>> {
     let launches = installed_launches_of_an_apply(options);
-    let mut allow = SupportRegistry::with_builtins().allow_list();
+    let mut allow = SupportRegistry::with_builtins(options.fs.clone()).allow_list();
     // First registration wins, as `SupportRegistry::allow_list` has it: no installed language
     // replaces a built-in's launch.
     for (language, launch) in &launches {
@@ -404,7 +409,7 @@ mod tests {
     fn parse(argv: &[&str]) -> Options {
         let mut all = vec!["restructure"];
         all.extend_from_slice(argv);
-        options_for(RestructureArgs::parse_from(all))
+        options_for(RestructureArgs::parse_from(all), tddy_fs_testing::disk_fs())
     }
 
     #[test]

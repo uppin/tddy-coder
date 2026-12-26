@@ -42,12 +42,12 @@ impl Overlay {
     }
 
     /// The contents of `relative` as this run last resolved it, or as it stands on disk.
-    pub fn read(&self, root: &Path, relative: &Path) -> Result<String> {
-        self.read_on(&tddy_fs::DiskFs, root, relative)
-    }
-
-    /// [`Overlay::read`] through the filesystem port.
-    pub fn read_on(&self, fs: &dyn tddy_fs::Fs, root: &Path, relative: &Path) -> Result<String> {
+    pub fn read_on(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        root: &Path,
+        relative: &Path,
+    ) -> Result<String> {
         match self.files.get(relative) {
             Some(contents) => Ok(contents.clone()),
             None => Ok(fs.read_to_string(&root.join(relative))?),
@@ -59,7 +59,12 @@ impl Overlay {
     /// A creation seeds an empty entry so a later read does not look for a file that was never
     /// written; a rename moves the entry, and drops the old key so reading it falls through to the
     /// path on disk rather than answering with text that has moved away.
-    pub fn record(&mut self, root: &Path, edit: &WorkspaceEdit) -> Result<()> {
+    pub fn record(
+        &mut self,
+        fs: &dyn tddy_fs_contract::Fs,
+        root: &Path,
+        edit: &WorkspaceEdit,
+    ) -> Result<()> {
         for change in &edit.changes {
             if let FileEdit::Create { path } = change {
                 self.files.insert(PathBuf::from(path), String::new());
@@ -69,7 +74,7 @@ impl Overlay {
         for change in &edit.changes {
             if let FileEdit::Change { path, edits } = change {
                 let relative = PathBuf::from(path);
-                let before = self.read(root, &relative)?;
+                let before = self.read_on(fs, root, &relative)?;
                 self.files
                     .insert(relative, crate::apply::edited(before, edits)?);
             }
@@ -124,7 +129,9 @@ mod tests {
         let root = workspace();
         let overlay = Overlay::new();
 
-        let read = overlay.read(root.path(), Path::new("a.rs")).unwrap();
+        let read = overlay
+            .read_on(&tddy_fs_testing::DiskFs, root.path(), Path::new("a.rs"))
+            .unwrap();
 
         assert_eq!(read, "one\ntwo\nthree\n");
     }
@@ -136,11 +143,17 @@ mod tests {
         let mut overlay = Overlay::new();
 
         overlay
-            .record(root.path(), &replacing("a.rs", 1, 2, "ONE\nEXTRA\n"))
+            .record(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                &replacing("a.rs", 1, 2, "ONE\nEXTRA\n"),
+            )
             .unwrap();
 
         assert_eq!(
-            overlay.read(root.path(), Path::new("a.rs")).unwrap(),
+            overlay
+                .read_on(&tddy_fs_testing::DiskFs, root.path(), Path::new("a.rs"))
+                .unwrap(),
             "ONE\nEXTRA\ntwo\nthree\n"
         );
     }
@@ -151,7 +164,11 @@ mod tests {
         let mut overlay = Overlay::new();
 
         overlay
-            .record(root.path(), &replacing("a.rs", 1, 2, "ONE\n"))
+            .record(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                &replacing("a.rs", 1, 2, "ONE\n"),
+            )
             .unwrap();
 
         assert_eq!(
@@ -166,14 +183,24 @@ mod tests {
         let mut overlay = Overlay::new();
 
         overlay
-            .record(root.path(), &replacing("a.rs", 1, 2, "ONE\n"))
+            .record(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                &replacing("a.rs", 1, 2, "ONE\n"),
+            )
             .unwrap();
         overlay
-            .record(root.path(), &replacing("a.rs", 2, 3, "TWO\n"))
+            .record(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                &replacing("a.rs", 2, 3, "TWO\n"),
+            )
             .unwrap();
 
         assert_eq!(
-            overlay.read(root.path(), Path::new("a.rs")).unwrap(),
+            overlay
+                .read_on(&tddy_fs_testing::DiskFs, root.path(), Path::new("a.rs"))
+                .unwrap(),
             "ONE\nTWO\nthree\n"
         );
     }
@@ -186,6 +213,7 @@ mod tests {
 
         overlay
             .record(
+                &tddy_fs_testing::DiskFs,
                 root.path(),
                 &WorkspaceEdit {
                     changes: vec![FileEdit::Create {
@@ -195,7 +223,12 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(overlay.read(root.path(), Path::new("new.rs")).unwrap(), "");
+        assert_eq!(
+            overlay
+                .read_on(&tddy_fs_testing::DiskFs, root.path(), Path::new("new.rs"))
+                .unwrap(),
+            ""
+        );
     }
 
     #[test]
@@ -204,10 +237,15 @@ mod tests {
         let mut overlay = Overlay::new();
 
         overlay
-            .record(root.path(), &replacing("a.rs", 1, 2, "ONE\n"))
+            .record(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                &replacing("a.rs", 1, 2, "ONE\n"),
+            )
             .unwrap();
         overlay
             .record(
+                &tddy_fs_testing::DiskFs,
                 root.path(),
                 &WorkspaceEdit {
                     changes: vec![FileEdit::Rename {
@@ -219,7 +257,9 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            overlay.read(root.path(), Path::new("b.rs")).unwrap(),
+            overlay
+                .read_on(&tddy_fs_testing::DiskFs, root.path(), Path::new("b.rs"))
+                .unwrap(),
             "ONE\ntwo\nthree\n"
         );
     }

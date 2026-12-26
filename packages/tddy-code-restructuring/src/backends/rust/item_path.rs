@@ -11,7 +11,7 @@ use super::{failure, server_defect, uri_of, LspPoint, RustBackend};
 use crate::crate_move::source_scan::attached_trivia_starts_at;
 use crate::edit::{Position, Range};
 use crate::item_anchor::prefix::segments_below;
-use crate::item_anchor::{module_path_of, ItemAtResolver, ItemResolver, ResolvedItem};
+use crate::item_anchor::{module_path_of_on, ItemAtResolver, ItemResolver, ResolvedItem};
 use crate::plan::{Fingerprint, ItemPath, ItemSegment};
 use crate::{RestructureError, Result};
 
@@ -282,7 +282,7 @@ impl RustBackend {
 
     fn resolve_item_opening(&mut self, file: &str, item: &ItemPath) -> Result<ResolvedItem> {
         let outlined = self.outline_of(file)?;
-        let module = module_path_of(&outlined.root, file)?;
+        let module = module_path_of_on(&*self.fs, &outlined.root, file)?;
         let segments = segments_below(item, &module, file)?;
 
         let hit = walk(&outlined.symbols, &segments).map_err(|miss| miss.refusal(item, file))?;
@@ -295,7 +295,7 @@ impl RustBackend {
         range: Range,
     ) -> Result<(ItemPath, ResolvedItem)> {
         let outlined = self.outline_of(file)?;
-        let module = module_path_of(&outlined.root, file)?;
+        let module = module_path_of_on(&*self.fs, &outlined.root, file)?;
         let text = &outlined.text;
 
         let chain = enclosing_chain(&outlined.symbols, range);

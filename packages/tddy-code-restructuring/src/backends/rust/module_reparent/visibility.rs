@@ -98,6 +98,7 @@ fn users_of(
             continue;
         }
         let Some(base) = module_of_file(
+            workspace.fs,
             workspace.root,
             &request.named.package.crate_name,
             &site.path,

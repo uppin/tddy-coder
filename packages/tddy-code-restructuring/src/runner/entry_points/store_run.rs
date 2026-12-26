@@ -141,7 +141,7 @@ pub fn open_plan_run(
     // a journal that predates write-back left the plan in the coordinates the run began in, so the
     // journal's own fold does it; any other leaves the plan current, and what translates is this
     // run's edits alone.
-    let folded = restore_ledger(&journal, &paths)?;
+    let folded = restore_ledger(&*options.fs, &journal, &paths)?;
     let legacy = resume::predates_plan_write_back(&journal);
     let start = resume::start_of(&lowered, options, &journal)?;
     Ok(PlanRun {
@@ -328,7 +328,7 @@ fn apply_held_plan(
                     &Workspace {
                         root,
                         overlay: &held.overlay,
-                        fs: &tddy_fs::DiskFs,
+                        fs: &*options.fs,
                     },
                 )?;
             // Refused before anything of the operation is written or journalled; a dry run's
@@ -353,7 +353,7 @@ fn apply_held_plan(
                     false,
                 ));
                 ledger.record(&resolved.edit);
-                held.overlay.record(root, &resolved.edit)?;
+                held.overlay.record(&*options.fs, root, &resolved.edit)?;
                 held.done += 1;
                 continue;
             }
@@ -462,7 +462,7 @@ pub fn refuse_a_stale_pending_op(
         RestructureError::MalformedPlan(format!("{key} is not loaded — load it first"))
     })?;
     let paths = StatePaths::for_plan(store.root(), &store.path_of(key))?;
-    let journal = Journal::load(&paths.journal)?;
+    let journal = Journal::load_on(&*options.fs, &paths.journal)?;
     let start = resume::start_of(&held.plan, options, &journal)?;
     let pending = held
         .plan
@@ -477,7 +477,7 @@ pub fn refuse_a_stale_pending_op(
                 plan: key.to_string(),
                 op: id.to_string(),
                 reason: found.reason.to_string(),
-                written_by: resume::written_by_run(&journal, store.root(), &paths)?.map(Box::new),
+                written_by: resume::written_by(store, &journal, &paths)?,
             });
         }
     }
@@ -541,11 +541,12 @@ mod tests {
             )
             .unwrap();
         }
-        let mut store = PlanStore::new(
+        let mut store = PlanStore::with_fs(
             root.path(),
             FlushPolicy {
                 debounce: Duration::from_secs(3600),
             },
+            tddy_fs_testing::disk_fs(),
         );
         let named: Vec<PathBuf> = plans.iter().map(|(name, _)| PathBuf::from(name)).collect();
         store.load(&named).unwrap();
@@ -622,7 +623,7 @@ mod tests {
         std::fs::write(&scratch, before).unwrap();
         let pre = std::collections::BTreeMap::from([(
             "src/a.rs".to_string(),
-            crate::apply::hash_file(&scratch).unwrap(),
+            crate::apply::hash_file_on(&tddy_fs_testing::DiskFs, &scratch).unwrap(),
         )]);
         std::fs::remove_file(&scratch).unwrap();
         let c1 = Some(OpId("c1".to_string()));
@@ -641,7 +642,11 @@ mod tests {
             JournalRecord::plan_synced(0, c1, "digest".to_string()),
         ] {
             journal
-                .append(&directory.join("journal.jsonl"), record)
+                .append_on(
+                    &tddy_fs_testing::DiskFs,
+                    &directory.join("journal.jsonl"),
+                    record,
+                )
                 .unwrap();
         }
     }
@@ -656,7 +661,8 @@ mod tests {
         a_run_of_second_that_applied_c1(&store, &second, "fn untouched() {}\n");
 
         // When the run is checked for stale operations
-        let refusal = refused(&store, &second, &Options::default()).unwrap_err();
+        let refusal =
+            refused(&store, &second, &Options::new(tddy_fs_testing::disk_fs())).unwrap_err();
 
         // Then it says a run of the plan wrote it, that the run was undone, and to regenerate
         assert!(
@@ -679,7 +685,7 @@ mod tests {
         let (_root, store, second) = second_with_stale(1);
 
         // When the run is checked for stale operations
-        let refusal = refused(&store, &second, &Options::default());
+        let refusal = refused(&store, &second, &Options::new(tddy_fs_testing::disk_fs()));
 
         // Then the refusal names the operation and why, and nothing about a run
         assert_eq!(
@@ -698,7 +704,7 @@ mod tests {
         let (_root, store, second) = second_with_stale(2);
         let options = Options {
             stop_after: Some(1),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         };
 
         // When the run is checked for stale operations
@@ -714,7 +720,7 @@ mod tests {
         let (_root, store, second) = second_with_stale(1);
         let options = Options {
             stop_after: Some(2),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         };
 
         // When the run is checked for stale operations
@@ -737,7 +743,7 @@ mod tests {
         let (_root, store, second) = second_with_stale(0);
         let options = Options {
             dry_run: true,
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         };
 
         // When the run is checked for stale operations
@@ -754,7 +760,7 @@ mod tests {
         let plan_before = std::fs::read(store.path_of(&second)).unwrap();
 
         // When the run is checked for stale operations
-        let refusal = refused(&store, &second, &Options::default());
+        let refusal = refused(&store, &second, &Options::new(tddy_fs_testing::disk_fs()));
 
         // Then it is refused, and neither the tree, the plan file nor a journal was touched
         assert_eq!(
@@ -788,7 +794,8 @@ mod tests {
         let edit = lines_replaced(1, 1, "// one\n// two\n// three\n");
         let mut journal = Journal::default();
         journal
-            .append(
+            .append_on(
+                &tddy_fs_testing::DiskFs,
                 &paths.journal,
                 JournalRecord::completed(
                     0,
@@ -821,7 +828,7 @@ mod tests {
         // And the plan on disk is the one the journal vouches for, so a resume is not refused
         let on_disk =
             Plan::parse(&std::fs::read_to_string(store.path_of(&first)).unwrap()).unwrap();
-        let journal = Journal::load(&paths.journal).unwrap();
+        let journal = Journal::load_on(&tddy_fs_testing::DiskFs, &paths.journal).unwrap();
         assert_eq!(
             resume::refuse_a_plan_the_journal_cannot_vouch_for(&on_disk, &journal)
                 .map_err(|error| error.to_string()),

@@ -52,8 +52,13 @@ pub async fn run_restructure(
         }
         _ => {
             let ColdLanguages { supports, verifies } = installed()?;
-            tddy_code_restructuring::restructure_cli::run_with_extensions(args, supports, verifies)
-                .await
+            tddy_code_restructuring::restructure_cli::run_with_extensions(
+                args,
+                supports,
+                verifies,
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
+            .await
         }
     }
 }
@@ -81,7 +86,10 @@ pub struct ColdLanguages {
 fn answered_without_an_index(command: &RestructureCommand) -> bool {
     match command {
         RestructureCommand::Snapshot(snapshot) => {
-            !tddy_code_restructuring::item_anchor::plan_file_has_item_anchors(&snapshot.plan)
+            !tddy_code_restructuring::item_anchor::plan_file_has_item_anchors_on(
+                &tddy_fs::DiskFs,
+                &snapshot.plan,
+            )
         }
         // A count of lines in files on disk: no index holds anything it needs.
         RestructureCommand::Lines(_) => true,
@@ -141,9 +149,12 @@ async fn restructure_at(socket: &Path, args: RestructureArgs) -> Result<()> {
         // Routed before the dial by `answered_without_an_index`; answered in process should a
         // caller reach here directly, since a daemon holds nothing a line count needs.
         RestructureCommand::Lines(lines) => {
-            tddy_code_restructuring::restructure_cli::run(RestructureArgs {
-                command: RestructureCommand::Lines(lines),
-            })
+            tddy_code_restructuring::restructure_cli::run(
+                RestructureArgs {
+                    command: RestructureCommand::Lines(lines),
+                },
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
             .await
         }
     }
