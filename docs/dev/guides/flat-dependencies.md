@@ -310,7 +310,7 @@ production edges went 15 → 4 (`P439`, `P462`, `P528`, `P541`).
 `#flat-deps 8/15` (`#1378`) deleted 1 row (`P438`): 529 → 528 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in
 from other deep modules' production edges went 49 → 48.
 
-`#flat-deps 9/15` (`#1379`) deleted 6 rows (`P431`, `P513`, `P520`, `P544`, `P562`, `P578`): 553 → 547 `P` rows; the
+`#flat-deps 9/15` (`#1379`) deleted 6 rows (`P431`, `P513`, `P520`, `P544`, `P562`, `P578`): 547 → 541 `P` rows; the
 `T` rows stay at 55. `tddy-fs`'s fan-in from other deep modules' production edges went 48 → 42.
 
 ### Edges no row may hold
