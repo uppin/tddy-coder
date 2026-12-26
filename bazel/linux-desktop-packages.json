@@ -1,0 +1,7 @@
+{
+  "distribution": "ubuntu-22.04",
+  "packages": {
+    "amd64": [],
+    "arm64": []
+  }
+}
