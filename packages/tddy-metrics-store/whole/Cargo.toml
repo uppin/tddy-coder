@@ -9,6 +9,7 @@ description = "Wiring-level tests of tddy-metrics-store with the real tddy-metri
 
 [dev-dependencies]
 tddy-fs = { path = "../../tddy-fs" }
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
 tddy-limits = { path = "../../tddy-limits" }
 tddy-metrics = { path = "../../tddy-metrics" }
 tddy-metrics-store = { path = ".." }
