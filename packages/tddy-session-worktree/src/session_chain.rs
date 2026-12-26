@@ -310,6 +310,7 @@ pub fn select_worktree_base_ref(
 
 /// Resolve the chain integration base for session spawn, honoring runtime `work_queue_parent` over a
 /// persisted `worktree_integration_base_ref` when both are present.
+#[allow(clippy::too_many_arguments)]
 pub fn resolve_chain_base_for_session_spawn(
     git: &GitProgram,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,

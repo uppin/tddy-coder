@@ -112,10 +112,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -143,6 +143,15 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-changeset-crates.txt` (
 
 ## Decisions & Trade-offs
 
+- **`_on` forms keep their names** (`read_changeset_on`, …): the convenience forms that built `DiskFs` are deleted and
+  callers still holding a `tddy-fs` row pass `&tddy_fs::DiskFs` until their own node. Functions that had no `_on` form
+  (work-queue, rename, session-worktree setup, toolcall listener, session-action jobs) take the port as a parameter
+  (git first where there is one).
+- **`app-debug` and `screen-sharing`** hold no `tddy-fs` row, so their `SessionsDirSource` / `ScreenSharingServiceImpl`
+  take `Arc<dyn Fs>` from the wiring node and gain `tddy-fs-contract`.
+- **Off-Bazel crates** (`tddy-daemon`, `tddy-daemon-rpc`, `tddy-session-lifecycle`, `tddy-telegram-control`,
+  `tddy-desktop`, `tddy-livekit-compat-tests`) were rewritten and checked only by `rustfmt` and call-arity search: CI is
+  their first compile (no cargo on the host).
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
 
@@ -153,6 +162,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-changeset-crates.txt` (
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
