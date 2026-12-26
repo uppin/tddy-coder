@@ -683,7 +683,7 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     let _ = std::fs::remove_dir_all(&storage_dir);
     let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
-    let hooks = Arc::new(TddWorkflowHooks::new(recipe.clone(), manifest));
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), recipe.clone(), manifest));
     let engine = WorkflowEngine::new(
         recipe,
         SharedBackend::from_arc(backend.clone()),

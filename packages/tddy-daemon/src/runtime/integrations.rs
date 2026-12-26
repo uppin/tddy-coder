@@ -68,10 +68,10 @@ impl Registries {
         // rooms this daemon holds.
         let shared_session_rooms = match metrics {
             Some(metrics) => Arc::new(
-                tddy_daemon_livekit::session_room::SessionRoomRegistry::new()
+                tddy_daemon_livekit::session_room::SessionRoomRegistry::new(git.clone())
                     .with_metrics(metrics, open_rooms),
             ),
-            None => Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new()),
+            None => Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(git.clone())),
         };
         // The owning daemons admitted to those rooms: the host records the first admit, the admission
         // service served on the common room refreshes it, and the delete paths revoke against the same

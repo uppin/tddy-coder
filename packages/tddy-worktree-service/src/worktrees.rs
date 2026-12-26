@@ -547,7 +547,8 @@ mod tests {
 
     /// `git -C <dir> <args>`, which must succeed.
     fn git(dir: &Path, args: &[&str]) {
-        let out = git.command()
+        let out = tddy_workspace_bins::git_stub::git_program()
+        .command()
             .arg("-C")
             .arg(dir)
             .args(args)
@@ -588,7 +589,7 @@ mod tests {
         set_mode(&repo.join(".worktrees"), 0o000);
 
         // When
-        let removed = force_remove_worktree_under_repo(&repo, &worktree);
+        let removed = force_remove_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &worktree);
         set_mode(&repo.join(".worktrees"), 0o755);
 
         // Then
@@ -624,14 +625,14 @@ mod tests {
         fs::write(worktree.join("notes.md"), "dirty\n").unwrap();
 
         // When
-        let removed = force_remove_worktree_under_repo(&repo, &worktree);
+        let removed = force_remove_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &worktree);
 
         // Then
         assert_eq!(
             (
                 removed.map_err(|error| error.to_string()),
                 worktree.exists(),
-                worktree_path_is_listed(&repo, &worktree),
+                worktree_path_is_listed(&tddy_workspace_bins::git_stub::git_program(), &repo, &worktree),
             ),
             (Ok(()), false, false)
         );

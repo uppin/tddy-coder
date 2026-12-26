@@ -41,8 +41,8 @@ mod tests {
 
     #[test]
     fn resolver_matches_exported_function() {
-        let a = resolve_workflow_recipe_from_cli_name("tdd").expect("tdd");
-        let b = WorkflowRecipeResolver::from_cli_name("tdd").expect("tdd via resolver");
+        let a = resolve_workflow_recipe_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("tdd");
+        let b = WorkflowRecipeResolver::from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("tdd via resolver");
         assert_eq!(a.name(), b.name());
     }
 }

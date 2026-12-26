@@ -507,7 +507,7 @@ mod tests {
     const LIB_RS: &str = "pub fn lib() {}\n";
 
     fn run_git(cwd: &Path, args: &[&str]) {
-        let status = git.command()
+        let status = &tddy_workspace_bins::git_stub::git_program().command()
             .current_dir(cwd)
             .args(args)
             .status()
@@ -567,7 +567,7 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(wt.path(), "").unwrap();
+        let entries = list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "").unwrap();
 
         // Then — the source dir precedes the root file; .git, .env, ignored.txt and node_modules
         // are all absent.
@@ -580,7 +580,7 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(wt.path(), "src").unwrap();
+        let entries = list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "src").unwrap();
 
         // Then
         assert_eq!(
@@ -595,7 +595,7 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(wt.path(), "../secrets").is_err());
+        assert!(list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "../secrets").is_err());
     }
 
     #[test]
@@ -604,7 +604,7 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(wt.path(), "/etc").is_err());
+        assert!(list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "/etc").is_err());
     }
 
     #[test]
@@ -613,7 +613,7 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let content = read_worktree_file_utf8(wt.path(), "README.md").unwrap();
+        let content = read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "README.md").unwrap();
 
         // Then
         assert_eq!(
@@ -632,7 +632,7 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(wt.path(), ".env").is_err());
+        assert!(read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), ".env").is_err());
     }
 
     #[test]
@@ -641,7 +641,7 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(wt.path(), "../../etc/passwd").is_err());
+        assert!(read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "../../etc/passwd").is_err());
     }
 
     #[test]
@@ -652,7 +652,7 @@ mod tests {
         std::fs::write(wt.path().join("big.txt"), &big).unwrap();
 
         // When
-        let content = read_worktree_file_utf8(wt.path(), "big.txt").unwrap();
+        let content = read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "big.txt").unwrap();
 
         // Then
         assert_eq!(

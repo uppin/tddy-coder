@@ -22,6 +22,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-workspace-bins",
         "//packages/tddy-fs-testing",
         "//packages/tddy-workflow",
     ],
