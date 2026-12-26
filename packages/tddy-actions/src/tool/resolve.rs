@@ -5,8 +5,6 @@ use std::sync::Arc;
 
 use tddy_fs_contract::Fs;
 
-use tddy_fs_contract::Fs as _;
-
 use super::{NetworkSection, TargetBinary, ToolBinary, ToolDef, ToolError};
 
 /// The environment a tool resolves against. Production uses the daemon's own process
