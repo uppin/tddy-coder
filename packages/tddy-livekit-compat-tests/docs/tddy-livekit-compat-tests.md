@@ -41,3 +41,11 @@ LiveKit `slow-timeout` override names this package's binaries. See `docs/dev/gui
 
 Reference suites against the shared server (`LIVEKIT_TESTKIT_WS_URL`) are the local fast path;
 self-containered runs are the CI shape.
+
+## On Bazel
+
+The crate is on the host-only Bazel build (`//packages/tddy-livekit-compat-tests`, `testonly`): the
+library, its unit target and `livekit_test_placement` (which reads every crate's `tests/` and manifest
+through `//:workspace-cargo-files`) run there. The 25 suites that start a LiveKit server container are
+`excluded_tests`, listed with their cause in
+`docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md`; cargo and CI still run them.

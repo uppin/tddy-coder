@@ -168,112 +168,22 @@ async fn full_workflow_with_clarification_completes() {
     );
 }
 
-/// Full workflow with StubBackend: interview → plan → acceptance-tests → red → green → demo → evaluate → validate → refactor.
-/// Asserts each state transition in order. Answers interview (Feature scope + Constraints), plan clarification (Scope),
-/// acceptance-tests permission (Permission), and demo (Create & run). StubBackend plan includes demo_plan, so demo step runs.
+/// Full workflow with StubBackend: interview → plan → acceptance-tests → red → green → evaluate → validate → refactor →
+/// update-docs. Asserts each state transition in order, answering every Select and MultiSelect with its first option
+/// (no demo step runs).
 #[tokio::test]
 async fn full_workflow_asserts_each_state_transition() {
     /// `TddWorkflowHooks::before_task` persists the transitional state in `changeset.yaml` before
     /// emitting `WorkflowEvent::StateChange`, so the UI often sees identity transitions
     /// (`Planning→Planning`, `AcceptanceTesting→AcceptanceTesting`, …). PlanReview resync still sends
     /// `Planning→Planned`. Captured from StubBackend full graph (interview → plan handoff skips extra plan Select).
-    const EXPECTED_WITH_DEMO_SHORT: &[(&str, &str)] = &[
+    /// One sequence, no tolerance for an extra interview round: those rounds came from a stray answer (see Given).
+    const EXPECTED: &[(&str, &str)] = &[
         ("Interviewing", "Interviewing"),
         ("Interviewing", "Interviewing"),
         ("Interviewing", "Interviewed"),
         ("Planning", "Planned"),
         ("Planning", "Planned"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Interviewed"),
-        ("AcceptanceTesting", "AcceptanceTesting"),
-        ("AcceptanceTesting", "AcceptanceTestsReady"),
-        ("RedTesting", "RedTesting"),
-        ("RedTesting", "RedTestsReady"),
-        ("GreenImplementing", "GreenImplementing"),
-        ("GreenImplementing", "GreenComplete"),
-        ("DemoRunning", "DemoRunning"),
-        ("DemoRunning", "DemoComplete"),
-        ("Evaluating", "Evaluating"),
-        ("Evaluating", "Evaluated"),
-        ("Validating", "Validating"),
-        ("Validating", "ValidateComplete"),
-        ("Refactoring", "Refactoring"),
-        ("Refactoring", "RefactorComplete"),
-        ("UpdatingDocs", "UpdatingDocs"),
-        ("UpdatingDocs", "DocsUpdated"),
-    ];
-    const EXPECTED_WITH_DEMO_LONG: &[(&str, &str)] = &[
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Planned"),
-        ("Planning", "Planned"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Interviewed"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Interviewed"),
-        ("AcceptanceTesting", "AcceptanceTesting"),
-        ("AcceptanceTesting", "AcceptanceTestsReady"),
-        ("RedTesting", "RedTesting"),
-        ("RedTesting", "RedTestsReady"),
-        ("GreenImplementing", "GreenImplementing"),
-        ("GreenImplementing", "GreenComplete"),
-        ("DemoRunning", "DemoRunning"),
-        ("DemoRunning", "DemoComplete"),
-        ("Evaluating", "Evaluating"),
-        ("Evaluating", "Evaluated"),
-        ("Validating", "Validating"),
-        ("Validating", "ValidateComplete"),
-        ("Refactoring", "Refactoring"),
-        ("Refactoring", "RefactorComplete"),
-        ("UpdatingDocs", "UpdatingDocs"),
-        ("UpdatingDocs", "DocsUpdated"),
-    ];
-    const EXPECTED_WITHOUT_DEMO_SHORT: &[(&str, &str)] = &[
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Planned"),
-        ("Planning", "Planned"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Interviewed"),
-        ("AcceptanceTesting", "AcceptanceTesting"),
-        ("AcceptanceTesting", "AcceptanceTestsReady"),
-        ("RedTesting", "RedTesting"),
-        ("RedTesting", "RedTestsReady"),
-        ("GreenImplementing", "GreenImplementing"),
-        ("GreenImplementing", "GreenComplete"),
-        ("Evaluating", "Evaluating"),
-        ("Evaluating", "Evaluated"),
-        ("Validating", "Validating"),
-        ("Validating", "ValidateComplete"),
-        ("Refactoring", "Refactoring"),
-        ("Refactoring", "RefactorComplete"),
-        ("UpdatingDocs", "UpdatingDocs"),
-        ("UpdatingDocs", "DocsUpdated"),
-    ];
-    const EXPECTED_WITHOUT_DEMO_LONG: &[(&str, &str)] = &[
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Planned"),
-        ("Planning", "Planned"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Interviewed"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewing"),
-        ("Interviewing", "Interviewed"),
-        ("Planning", "Interviewed"),
         ("AcceptanceTesting", "AcceptanceTesting"),
         ("AcceptanceTesting", "AcceptanceTestsReady"),
         ("RedTesting", "RedTesting"),
@@ -290,9 +200,12 @@ async fn full_workflow_asserts_each_state_transition() {
         ("UpdatingDocs", "DocsUpdated"),
     ];
 
-    // Given
-    let (presenter_handle, port, shutdown) =
-        spawn_presenter_with_grpc(Some("Build auth".to_string()));
+    // Given a presenter waiting for its feature input: the workflow starts on the
+    // SubmitFeatureInput this test sends over its own subscribed stream. Started with an initial
+    // prompt instead, the workflow runs ahead and that SubmitFeatureInput lands on `answer_tx` as
+    // an answer to whichever question is open when it arrives, so the transition count depended
+    // on scheduling.
+    let (presenter_handle, port, shutdown) = spawn_presenter_with_grpc(None);
 
     let mut client = connect_grpc(port).await.unwrap();
 
@@ -430,19 +343,7 @@ async fn full_workflow_asserts_each_state_transition() {
         })
         .collect();
 
-    let with_demo = state_transitions.iter().any(|(_, to)| to == "DemoComplete");
-    let expected = match (with_demo, state_transitions.len()) {
-        (true, n) if n == EXPECTED_WITH_DEMO_SHORT.len() => EXPECTED_WITH_DEMO_SHORT,
-        (true, n) if n == EXPECTED_WITH_DEMO_LONG.len() => EXPECTED_WITH_DEMO_LONG,
-        (false, n) if n == EXPECTED_WITHOUT_DEMO_SHORT.len() => EXPECTED_WITHOUT_DEMO_SHORT,
-        (false, n) if n == EXPECTED_WITHOUT_DEMO_LONG.len() => EXPECTED_WITHOUT_DEMO_LONG,
-        _ => panic!(
-            "unexpected transition count {} (demo={}): {:?}",
-            state_transitions.len(),
-            with_demo,
-            state_transitions
-        ),
-    };
+    let expected = EXPECTED;
     assert_eq!(
         state_transitions.len(),
         expected.len(),

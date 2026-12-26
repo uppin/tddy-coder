@@ -61,33 +61,50 @@ fn tddy_coder_stdio_command(tddy_data_dir: &std::path::Path) -> Command {
     command
 }
 
-/// Pick an ephemeral TCP port for `--grpc`, probed on the wildcard address because that is what
-/// `tddy-coder --grpc` binds (`0.0.0.0:<port>`). A port free on `127.0.0.1` alone is not enough on
-/// Linux: one held on another local address — a LiveKit client's WebRTC TCP candidate listening on
-/// the runner's eth0 or docker0 address, say — leaves the loopback bind free but makes the wildcard
-/// bind fail with `EADDRINUSE`, and the child's gRPC thread dies into its redirected stderr while
-/// the test retries a connect that can never succeed. Small window for another process to grab the
-/// port between here and `tddy-coder` binding — accepted, same tradeoff existing daemon tests make.
-fn pick_free_port_for_grpc() -> u16 {
-    std::net::TcpListener::bind("0.0.0.0:0")
-        .expect("bind ephemeral port")
-        .local_addr()
-        .expect("local addr")
-        .port()
-}
-
-fn tddy_coder_stdio_and_grpc_command(tddy_data_dir: &std::path::Path, grpc_port: u16) -> Command {
+/// `tddy-coder --stdio --grpc 0`: the kernel picks the gRPC port when the child binds it, so no
+/// other process can take it between a probe and the bind (the probe-then-release port this test
+/// used to pass went to a parallel test under load, and the connect reached that test's listener).
+/// `--session-dir` puts the child's log, where it announces the bound address, at a path the test
+/// knows.
+fn tddy_coder_stdio_and_grpc_command(
+    tddy_data_dir: &std::path::Path,
+    session_dir: &std::path::Path,
+) -> Command {
     let mut command = Command::new(tddy_coder_exe_path());
     command.env_clear().args([
         "--agent",
         "stub",
         "--stdio",
         "--grpc",
-        &grpc_port.to_string(),
+        "0",
         "--tddy-data-dir",
         tddy_data_dir.to_str().expect("utf8 tmp path"),
+        "--session-dir",
+        session_dir.to_str().expect("utf8 tmp path"),
     ]);
     command
+}
+
+/// The port the child announces once its gRPC listener is bound (`gRPC server listening on
+/// <addr>` in `<session_dir>/logs/debug.log`): a readiness signal, so the connect that
+/// follows needs no retry.
+async fn announced_grpc_port(session_dir: &std::path::Path) -> u16 {
+    const ANNOUNCEMENT: &str = "gRPC server listening on ";
+    let log = session_dir.join("logs").join("debug.log");
+    timeout(CALL_TIMEOUT, async {
+        loop {
+            let contents = tokio::fs::read_to_string(&log).await.unwrap_or_default();
+            if let Some(port) = contents.lines().find_map(|line| {
+                let addr = line.split(ANNOUNCEMENT).nth(1)?.trim();
+                addr.parse::<std::net::SocketAddr>().ok().map(|a| a.port())
+            }) {
+                return port;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("no `{ANNOUNCEMENT}` line in {}", log.display()))
 }
 
 #[tokio::test]
@@ -150,9 +167,9 @@ async fn serves_grpc_and_stdio_concurrently_from_the_same_process() {
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-stdio-grpc-e2e-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&tddy_data_dir).expect("create tddy data dir");
-    let grpc_port = pick_free_port_for_grpc();
+    let session_dir = tddy_data_dir.join("session");
     let endpoint = spawn_child_endpoint(
-        tddy_coder_stdio_and_grpc_command(&tddy_data_dir, grpc_port),
+        tddy_coder_stdio_and_grpc_command(&tddy_data_dir, &session_dir),
         NoCallbackService,
     )
     .await
@@ -165,21 +182,18 @@ async fn serves_grpc_and_stdio_concurrently_from_the_same_process() {
         .start_bidi_stream("tddy.v1.TddyRemote", "Stream")
         .expect("start TddyRemote.Stream bidi call over stdio");
 
-    // The gRPC listener binds on its own background thread inside the child — retry the connect
-    // for a bounded window rather than assuming it's already bound the instant the process spawns.
-    let grpc_uri = format!("http://127.0.0.1:{grpc_port}");
-    let mut grpc_client = timeout(CALL_TIMEOUT, async {
-        loop {
-            match tddy_service::gen::tddy_remote_client::TddyRemoteClient::connect(grpc_uri.clone())
-                .await
-            {
-                Ok(client) => return client,
-                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
-            }
-        }
-    })
+    // The gRPC listener binds on its own background thread inside the child: wait for it to say
+    // which port it bound.
+    let grpc_port = announced_grpc_port(&session_dir).await;
+    let mut grpc_client = timeout(
+        CALL_TIMEOUT,
+        tddy_service::gen::tddy_remote_client::TddyRemoteClient::connect(format!(
+            "http://127.0.0.1:{grpc_port}"
+        )),
+    )
     .await
-    .expect("gRPC connect timed out");
+    .expect("gRPC connect timed out")
+    .expect("connect to the announced gRPC port");
     let (_grpc_tx, grpc_rx) = tokio::sync::mpsc::channel(4);
     let mut grpc_stream = grpc_client
         .stream(Request::new(ReceiverStream::new(grpc_rx)))

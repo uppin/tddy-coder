@@ -10,6 +10,29 @@ exports_files([
     "supervisor.yaml.production",
 ])
 
+# What `tddy-e2e`'s script-contract tests read from the repository root (`CARGO_MANIFEST_DIR/../..`).
+filegroup(
+    name = "e2e-root-files",
+    testonly = True,
+    srcs = [
+        "daemon.yaml.production",
+        "desktop-dev",
+        "desktop.yaml.production",
+        "install",
+        "publish.sh",
+        "release",
+        "scripts/dev-livekit.sh",
+        "scripts/dev-process.sh",
+        "scripts/dev-runtime-binaries.sh",
+        "scripts/package-deb.sh",
+        "supervisor.yaml.production",
+        "test",
+        "web-dev",
+        ".config/livekit-server.image",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 # Tests that read the workspace as cargo sees it (`cargo metadata` over every member, a scan of every
 # crate's `src`, a sibling crate's manifest) take `//:workspace-cargo-files` as `test_data`: the root
 # manifest and lock, and for each member the files cargo reads to find its targets.
@@ -59,6 +82,7 @@ _ON_BAZEL = [
     "tddy-demo-tui",
     "tddy-demo-vm-service",
     "tddy-discovery",
+    "tddy-e2e",
     "tddy-fs",
     "tddy-fs-testing",
     "tddy-git",
@@ -75,6 +99,7 @@ _ON_BAZEL = [
     "tddy-ios-emulator",
     "tddy-limits",
     "tddy-livekit",
+    "tddy-livekit-compat-tests",
     "tddy-livekit-screen-capture",
     "tddy-livekit-testkit",
     "tddy-log",
@@ -157,8 +182,6 @@ _OFF_BAZEL = [
     "tddy-daemon",
     "tddy-daemon-rpc",
     "tddy-desktop/src-tauri",
-    "tddy-e2e",
-    "tddy-livekit-compat-tests",
     "tddy-telegram-control",
 ]
 

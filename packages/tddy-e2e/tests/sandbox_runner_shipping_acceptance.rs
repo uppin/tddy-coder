@@ -134,6 +134,7 @@ fn the_install_script_puts_the_sandbox_runner_beside_the_daemon() {
     // When
     let status = Command::new("bash")
         .current_dir(root)
+        .env("PATH", tddy_e2e::test_util::path_without_relative_entries())
         .arg(root.join("install"))
         .arg("--systemd")
         .env("INSTALL_NO_SYSTEMCTL", "1")

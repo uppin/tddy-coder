@@ -1,0 +1,43 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-e2e",
+    # `wiring_tests_only`: nothing but tests depends on it (it names `library_for_tests` crates, so every target is `testonly`).
+    testonly = True,
+    # `tddy-livekit-compat-tests` enables `livekit`, so cargo builds the crate with it for the whole workspace (lesson 15).
+    crate_features = [
+        "default",
+        "livekit",
+    ],
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-livekit",
+        "//packages/tddy-livekit-testkit",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-stdio",
+        "//packages/tddy-tui",
+        "//packages/tddy-tui-testkit",
+        "//packages/tddy-workflow-recipes",
+    ],
+    dev_deps = [
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-supervisor",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-vm-testkit",
+        "//packages/tddy-workspace-bins",
+    ],
+    # The PTY tests start `tddy-demo`, the stdio one `tddy-coder` (`CARGO_BIN_EXE_tddy-coder`; another package's binary).
+    test_bins = {
+        "tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder",
+        "tddy-demo": "//packages/tddy-demo",
+    },
+    stage_test_bins = True,
+    # The script-contract tests read the shipped root scripts and templates, found as `CARGO_MANIFEST_DIR/../..`.
+    test_data = ["//:e2e-root-files"],
+    per_test_data = {
+        # Checks that the installed supervisor config names no coding agent, by the spec file names.
+        "tests/install_supervisor.rs": ["//packages/tddy-coding-agent-specs:specs"],
+    },
+)

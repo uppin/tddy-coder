@@ -1,0 +1,38 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-livekit-compat-tests",
+    # `wiring_tests_only`: nothing but tests depends on it.
+    testonly = True,
+    # `livekit_test_placement` is the one suite that needs no LiveKit server: it scans every crate's `tests/` and
+    # `Cargo.toml`. The other 25 start a LiveKit server in a Docker container, so no `dev_deps` are declared for them (a
+    # suite that is not built needs none): docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md.
+    test_data = ["//:workspace-cargo-files"],
+    excluded_tests = [
+        "tests/acp_session_livekit.rs",
+        "tests/broadcast_and_room_metadata.rs",
+        "tests/coder_publishes_session_metadata_to_participant.rs",
+        "tests/coder_serves_connection_service_from_participant.rs",
+        "tests/common_room_duplicate_identity_repro.rs",
+        "tests/common_room_integration_status.rs",
+        "tests/common_room_rpc_participant_rejoin_repro.rs",
+        "tests/common_room_set_metadata_handshake_repro.rs",
+        "tests/failed_join_signalling.rs",
+        "tests/forward_to_peer_shared_registry.rs",
+        "tests/forwarded_rpc_is_stamped_by_the_receiver.rs",
+        "tests/livekit_integration_status.rs",
+        "tests/livekit_peer_daemons_acceptance.rs",
+        "tests/livekit_terminal_rpc.rs",
+        "tests/participant_metadata_acceptance.rs",
+        "tests/room_connector.rs",
+        "tests/room_roster_livekit.rs",
+        "tests/rpc_client_factory.rs",
+        "tests/rpc_scenarios.rs",
+        "tests/rpc_three_participant_forward.rs",
+        "tests/session_room_livekit_acceptance.rs",
+        "tests/terminal_service_livekit.rs",
+        "tests/token_generation_livekit.rs",
+        "tests/token_service_livekit.rs",
+        "tests/webrtc_runtime_bounded.rs",
+    ],
+)

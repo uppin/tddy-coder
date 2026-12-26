@@ -26,6 +26,6 @@ In this order — each step releases the crates after it:
    `tddy-tools-cli` also releases the tests that need the `tddy-tools` binary (`tddy-daemon-sandbox`, `tddy-sandbox-app`, `tddy-agent-launch`).
 3. **`tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-coder-cli`, `tddy-daemon`**, in that order.
    (`tddy-daemon-livekit` and `tddy-room-testkit` are on Bazel as of #1340, which also released `tddy-agent-launch`'s `session_git_identity`.)
-4. **the LiveKit server tests** (`tddy-livekit-testkit`, `tddy-livekit-compat-tests`, `tddy-e2e`): a LiveKit container is a host service — run them as
+4. **the LiveKit server tests** (`tddy-livekit-testkit`, `tddy-livekit-compat-tests`, `tddy-e2e`) — the crates themselves are on Bazel as of `#bazel-rust-3` 6/12 (`#1344`; `tddy-e2e` needs no container, `tddy-livekit-compat-tests`' 25 container suites are excluded): a LiveKit container is a host service — run them as
    `tags = ["requires-network", "no-sandbox"]` or leave them to cargo (an operator decision, as for QEMU).
 5. **Tauri** (`tddy-desktop`): `tauri_build` and `tauri build` drive cargo themselves; at most the Rust library half under Bazel, the web bundle as a filegroup input.
