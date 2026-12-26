@@ -13,6 +13,7 @@ territory only if the harness moves code; otherwise ordinary work
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-20 | 1373 → 1397 | first detection, at the gate; #1271 grew it by 24 lines |
+| 2026-12-26 | 1399 | **worse** by 2 (1397 → 1399): `#flat-deps` 9/15 (#1379), the tests build the service with the `Fs` port |
 
 ## What the tool found
 

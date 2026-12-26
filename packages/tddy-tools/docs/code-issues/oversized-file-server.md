@@ -36,6 +36,7 @@ sweep per the stack-branch rule
 | 2026-11-12 | −5 (wc 4,161 → 4,156) | **touched, smaller** in #879 (`#orchestrators` 2/11): `pr_stack_status_impl` and `addressed_pull_number` read the stack through `read_session_stack` instead of the changeset |
 | 2026-11-14 | 3,080 → 2,553 | **improved** by 527 in #884 (`#orchestrators` 7/11), by the module-level `#[cfg(test)]` rule on the base and HEAD: the eleven stack plan/read `#[tool]` methods and their helpers left for the daemon exec-tool family (`tddy-tool-engine::stack_tools` + `tddy-daemon-rpc`); what remains here is their dynamic dispatch arm. Not split: stack-shared — `#orchestrators` 10/11 edits this file next |
 | 2026-11-14 | 2,553 → 2,289 | **improved** by 264 in #887 (`#orchestrators` 10/11), by the same rule on the base and HEAD: the six stack git `#[tool]` methods, their input structs and helpers left for the daemon exec-tool family (`tddy-tool-engine::stack_git_tools` + `tddy-daemon-rpc`); what remains here is their dynamic dispatch arm. Not split: stack-shared — successor `#orchestrators` nodes edit this file, deferred to the post-stack sweep |
+| 2026-12-26 | 2,910 total | **worse** by 1 total line (2,909 → 2,910): `#flat-deps` 9/15 (#1379), the `Fs` port passed on. Not split |
 
 ## What the tool found
 

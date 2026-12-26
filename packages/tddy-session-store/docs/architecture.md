@@ -32,8 +32,8 @@ crate reaches `tddy-core`, whether directly or through another workspace crate.
 - **`tddy_core::{error, output}`** are pure glob facades.
 - **`tddy_session_actions::session_actions`** (reachable as `tddy_core::session_actions`)
   re-exports this crate's `session_actions` and adds `session_dir.rs`, with
-  `list_actions_in_session_dir`, `invoke_action_in_session_dir` and `ListActionsResponse`. Those
-  find the repo root through the session's `changeset.yaml` (`read_changeset`, matching
+  `list_actions_in_session_dir`, `invoke_action_in_session_dir_on` and `ListActionsResponse`. Those
+  find the repo root through the session's `changeset.yaml` (`read_changeset_on`, matching
   `WorkflowError::ChangesetMissing`). The changeset lives in `tddy-changeset`, which depends on
   this crate, so this crate cannot read it.
 - **`tddy_session_actions::session_action_jobs`** (the async job runner) sits there for the same
@@ -165,7 +165,7 @@ Every manifest runs as a task on `tddy-actions`' `ProcessRuntime`, tracked in a 
 
 The module itself is `#[doc(hidden)] pub mod runtime`. It is public only because
 `tddy_session_actions::session_action_jobs::runner` reaches it across the crate boundary.
-`runner` needs `read_changeset`, which is why it cannot live here. That exposes seven functions,
+`runner` needs `read_changeset_on`, which is why it cannot live here. That exposes seven functions,
 also through the facade glob as `tddy_core::session_actions::runtime::…`:
 
 - `session_task_registry`

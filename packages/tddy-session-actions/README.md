@@ -13,7 +13,7 @@ cargo test -p tddy-session-actions
 
 | Crate | Why |
 |---|---|
-| `tddy-changeset` | `read_changeset`, for the session's repo root |
+| `tddy-changeset` | `read_changeset_on`, for the session's repo root |
 | `tddy-session-store` | the action store and its runtime |
 | `tddy-task` | the task registry jobs are tracked in |
 
@@ -25,7 +25,7 @@ production lines.
 
 | Module | Owns |
 |---|---|
-| `session_actions` | the store's `session_actions` plus `session_dir` (`list_actions_in_session_dir`, `invoke_action_in_session_dir`) |
+| `session_actions` | the store's `session_actions` plus `session_dir` (`list_actions_in_session_dir`, `invoke_action_in_session_dir_on`) |
 | `session_action_jobs` | non-blocking runs keyed by `job_id`: invoke, wait, stop |
 | `session_action_pipeline` | env merge, input mappers, output transforms validated with `jsonschema` |
 

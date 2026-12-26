@@ -709,7 +709,7 @@ node is ever dropped.
 
 Assignment is on write, not on read: `work_queue::assign_missing_display_order` is the first statement of
 every mutator's `update_stack_atomic` closure, so a legacy stack is numbered the next time anything writes
-it. Backfilling inside `read_changeset` was rejected — it would make the value returned differ from the
+it. Backfilling inside `read_changeset_on` was rejected — it would make the value returned differ from the
 bytes on disk, breaking the roundtrip contract `work_queue_data_model_acceptance.rs` pins, and would rewrite
 meaning on a path with no write.
 

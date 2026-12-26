@@ -95,6 +95,13 @@ symlinks (for example the session listing skips it the way it skips unreadable e
 They have no `DiskFs` convenience form: every function that touches disk takes the port, and so
 does `tddy-bsp`, which builds on them.
 
+`tddy-changeset`, `tddy-session-actions`, `tddy-session-catalog`, `tddy-session-worktree`,
+`tddy-toolcall` and `tddy-zed-extensions` depend on the contract only as well, their tests on
+`tddy-fs-testing`: none of them builds a filesystem, and the caller passes the port. A function
+that had a `<fn>_on` form keeps that name; one that had none takes the port as a parameter (after
+`git`, where it takes one). `tddy-app-debug`'s `SessionsDirSource` and `tddy-screen-sharing`'s
+`ScreenSharingServiceImpl`, which pass the port on to them, take `Arc<dyn Fs>` from the wiring.
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and
@@ -157,6 +164,4 @@ reads of large images stay on `libc` and are recorded in the changeset.
 Every remaining production crate does its disk I/O through the port too — held handles
 on `Presenter`, the telegram harness and the model registry store, `<fn>_on` seams on
 the file formats, an `AsyncFs` in the async paths, `DiskFs` only at composition roots
-and old-name wrappers. One crate is not there yet: `tddy-zed-extensions` still reaches
-disk directly, with its guard red and a follow-up recorded in
-`docs/dev/todo/2026-12-02-fs-port-zed-extensions-follow-up.md`.
+and old-name wrappers.

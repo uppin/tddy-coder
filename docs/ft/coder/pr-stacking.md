@@ -78,7 +78,7 @@ Every write is a read-modify-write of one record under a **per-record lock** —
 
 The session directory also keeps everything that is **about a run** rather than the plan: the stack-op journal, per-node documents, `stack-plan.yaml` and `stack-status.*`.
 
-**Project stack records are not read.** The `<tddy_data_dir>/projects/<project_id>/stacks/` directories that held stacks as project records are deleted at every daemon start, before the session host serves (`drop_old_project_stack_records`, run from the daemon's last-run sweep; idempotent, logged). Their stacks are not migrated.
+**Project stack records are not read.** The `<tddy_data_dir>/projects/<project_id>/stacks/` directories that held stacks as project records are deleted at every daemon start, before the session host serves (`drop_old_project_stack_records_on`, run from the daemon's last-run sweep; idempotent, logged). Their stacks are not migrated.
 
 ### Effective spawn branch *(added 2026-07-26)*
 

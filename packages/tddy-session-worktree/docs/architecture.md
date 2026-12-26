@@ -56,7 +56,7 @@ target, resolved through its shell.
 |-------------|-------------------|
 | TUI `run_plan_without_output_dir` | `current_dir()` when `output_dir == "."`; otherwise `output_dir` param. Stored in changeset at plan start. |
 | CLI `run_plan_with_session_dir` | `current_dir()` |
-| CLI `build_goal_context` (plan_dir set) | `read_changeset(plan_dir).repo_path` with fallback to `current_dir()` |
+| CLI `build_goal_context` (plan_dir set) | `read_changeset_on(plan_dir).repo_path` with fallback to `current_dir()` |
 
 ## Base sync (`base_sync`)
 
@@ -81,7 +81,7 @@ of blocking a worker on a fetch that may wait out the network bound. A `JoinErro
 
 ## Worktree `HEAD` (`git_head`)
 
-`read_head_commit` reads the worktree's `HEAD` commit **from the filesystem** rather than by
+`read_head_commit_on` reads the worktree's `HEAD` commit **from the filesystem** rather than by
 spawning git. Both sides of a session stamp records with it — the daemon for claude-cli and sandbox
 sessions, the coder's presenter for tool and cursor-cli ones — so it sits in a crate both reach.
 Product contract: [session-worktree-sync.md](../../../docs/ft/daemon/session-worktree-sync.md) AC1.

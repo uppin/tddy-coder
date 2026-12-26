@@ -931,7 +931,7 @@ and `workItemId` already named; `StartSession` carries them as `stackParent` (pr
 For **tool** sessions the daemon threads `stackParent` as `--stack-parent <id>` to the spawned
 `tddy-coder` process, setting `Changeset.orchestrator_session_id` on the child. For **claude-cli**
 sessions it writes `orchestrator_session_id` into the child's `changeset.yaml` directly and resolves
-the base through the stack (`resolve_chain_integration_base_ref_from_parent_session`).
+the base through the stack (`resolve_chain_integration_base_ref_from_parent_session_on`).
 
 ### Start progress
 
@@ -1442,7 +1442,7 @@ Submitting issues the existing `ConnectionService.StartSession` RPC (no new RPC 
 and `work_queue_parent` were already added for the [parent picker](#pr-stack-parent-picker) in #246) and
 fires `onChildSessionStarted` so the drawer optimistically shows the child row.
 
-The daemon's existing chain-base-ref resolution (`resolve_chain_integration_base_ref_from_parent_session`)
+The daemon's existing chain-base-ref resolution (`resolve_chain_integration_base_ref_from_parent_session_on`)
 derives the child's base branch from the node's *parents* in the stack — `origin/<parent-branch>`
 when the node has an unmerged parent, collapsing to the default branch once all parents are
 merged (`effective_base_ref`, [PR stacking § assess decision algorithm](../coder/pr-stacking.md#assess-decision-algorithm-priority-order)).

@@ -3,16 +3,17 @@
 **Location:** `packages/tddy-session-worktree/src/worktree.rs`
 **Category:** oversized-file
 **Detected:** 2026-12-26 by the `/pr-wrap` step 3.5 file-length gate on #1376 (`#flat-deps` 6/15)
-**Metrics:** **593 production lines** (counted to the first `#[cfg(test)]`) · budget 500
-**Thresholds breached:** length 593 > 500
+**Metrics:** **558 production lines** (2026-12-26; 593 at detection; counted to the first `#[cfg(test)]`) · budget 500
+**Thresholds breached:** length 558 > 500
 **Restructure:** not designed
-**Status:** Open — **unclaimed**
+**Status:** Open — partially fixed (the persisted integration base is out; 58 lines remain over) — **unclaimed**
 
 ## Measurement history
 
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-26 | 593 | first record; 587 before #1376, +6 (the filesystem port) |
+| 2026-12-26 | 558 | **better, not clean** by `#flat-deps` 9/15 (#1379): 593 → 558. Passing the `Fs` port took the file to 610, so `resolve_persisted_worktree_integration_base_for_session*` moved to `persisted_integration_base.rs` (re-exported at the old paths) |
 
 ## What the tool found
 

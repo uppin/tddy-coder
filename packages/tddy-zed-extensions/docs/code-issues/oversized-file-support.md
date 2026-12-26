@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-10-23 | 536 | #682 (`#reshape` 23/24, `extension-code-actions`): +45 over the 491 at its merge base. `ExtensionSupport::parse` and `document_language_id` (K23's own `impl` block, which reads the support's private grammar and store), the `code_action_kinds` the manifest entry carries from `load_installed` to the `ServerBackend` (`with_code_action_kinds`), and `InstalledExtensions::register_installed`, which both front ends now register through |
+| 2026-12-26 | 577 lines to the first `#[cfg(test)]` | **better** by 1 (578 → 577): `#flat-deps` 9/15 (#1379), the port is passed in instead of built. Not split |
 
 ## Why it was not split in #682
 
