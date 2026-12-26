@@ -170,6 +170,10 @@ pub(super) fn map_lsp_error(error: LspError) -> RestructureError {
         // has gone is the opposite of what cancelling meant. It is also not a failure of the
         // server, so it must not read as one.
         LspError::Abandoned => RestructureError::CallerStopped,
+        // The server is gone. Waiting for it is pointless, and the plan is not at fault.
+        LspError::ServerExited(how) => RestructureError::ServerDefect(format!(
+            "rust-analyzer exited before it answered: {how}"
+        )),
         // The server's handler panicked. Reading it as a malformed plan sends the author to edit a
         // plan that was correct.
         LspError::Server {
@@ -185,6 +189,28 @@ pub(super) fn map_lsp_error(error: LspError) -> RestructureError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A server that died is not a defect of the plan, and nothing is gained by waiting for it: the
+    /// report is the server's own exit, so that nobody goes and edits anchors that were right.
+    #[test]
+    fn reports_a_server_that_exited_as_the_servers_defect_saying_how_it_ended() {
+        // Given a request whose server exited under it
+        let exited = LspError::ServerExited("exit status: 101".to_string());
+
+        // When it is classified
+        let error = map_lsp_error(exited);
+
+        // Then it is the server's defect, with the exit in it
+        assert_eq!(
+            format!("{error:?}"),
+            format!(
+                "{:?}",
+                RestructureError::ServerDefect(
+                    "rust-analyzer exited before it answered: exit status: 101".to_string()
+                )
+            )
+        );
+    }
 
     /// A request that outlived its wait is a slow index, not a defective plan. Reporting it as
     /// `MalformedPlan` sends the reader to rewrite anchors that were never wrong, and — because

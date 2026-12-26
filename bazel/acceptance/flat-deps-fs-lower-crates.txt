@@ -66,6 +66,7 @@ test //packages/tddy-lsp:test-notification_observation_test
 test //packages/tddy-lsp:test-registry_reuse_test
 test //packages/tddy-lsp:test-request_abandon_test
 test //packages/tddy-lsp:test-server_body_test
+test //packages/tddy-lsp:test-server_exit_test
 test //packages/tddy-lsp:test-server_start_failure_test
 test //packages/tddy-lsp:test-spawn_observer_test
 test //packages/tddy-lsp:test-warm_host_document_sync_test

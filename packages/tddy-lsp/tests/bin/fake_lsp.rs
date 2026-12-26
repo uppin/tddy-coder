@@ -1059,6 +1059,14 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
         "textDocument/codeAction" => reply_error(id, FAKE_CONTENT_MODIFIED, "content modified"),
         // Sends nothing back, so the only thing that ends the wait is the request timeout.
         "tddy/neverAnswers" => {}
+        // Dies with this request unanswered, as a server that panics while working on it does.
+        "tddy/dies" => {
+            eprintln!("{FAKE_LAST_WORDS}");
+            std::process::exit(FAKE_EXIT_CODE);
+        }
+        // Stops being able to answer anything while staying alive: its stdout is closed, and this
+        // thread goes on reading stdin.
+        "tddy/closesItsStdout" => close_stdout(),
         "workspace/diagnostic" => reply(id, workspace_diagnostic_result()),
         "shutdown" => {
             if !hang {
@@ -1077,6 +1085,22 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
             }
         }
     }
+}
+
+/// What `tddy/dies` writes to stderr before it exits, and the status it exits with.
+const FAKE_LAST_WORDS: &str = "fake-lsp: thread 'LspServer' panicked: a file has no source root";
+const FAKE_EXIT_CODE: i32 = 101;
+
+#[cfg(unix)]
+fn close_stdout() {
+    use std::os::fd::FromRawFd;
+    // SAFETY: fd 1 is this process's stdout, and nothing writes to it after this.
+    drop(unsafe { std::fs::File::from_raw_fd(1) });
+}
+
+#[cfg(not(unix))]
+fn close_stdout() {
+    panic!("tddy/closesItsStdout is served on unix only");
 }
 
 /// The single source file location the fake reports for definition and the first

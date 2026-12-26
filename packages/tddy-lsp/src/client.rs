@@ -46,8 +46,18 @@ const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// What a pending request is handed: the response `result`, or the server's error.
 type Response = std::result::Result<Value, ResponseError>;
 
-/// Pending in-flight requests, keyed by JSON-RPC id.
-type Pending = Arc<Mutex<HashMap<i64, oneshot::Sender<Response>>>>;
+/// The requests in flight, and — once the server has gone — why nothing more will be answered.
+///
+/// One lock holds both, so that a request cannot be registered between the server being declared gone
+/// and the requests in flight being failed, and then wait for an answer nobody will send.
+#[derive(Default)]
+struct InFlight {
+    /// Keyed by JSON-RPC id. Dropping a sender is what fails its request.
+    waiting: HashMap<i64, oneshot::Sender<Response>>,
+    ended: Option<String>,
+}
+
+type Pending = Arc<Mutex<InFlight>>;
 /// Cache of the most recent `publishDiagnostics` per document URI.
 type DiagnosticsCache = Arc<Mutex<HashMap<String, Vec<Diagnostic>>>>;
 
@@ -72,6 +82,8 @@ pub struct LspClient {
     diagnostics: DiagnosticsCache,
     /// The background reader draining the server's stdout; aborted on drop.
     reader: JoinHandle<()>,
+    /// Tells the reader that the server has gone, and how. Used once.
+    ending: Mutex<Option<oneshot::Sender<String>>>,
     /// How long one request waits for its response, in milliseconds. Adjustable through
     /// `&self` because callers only ever hold the client behind an `Arc` from the registry.
     request_timeout_ms: AtomicU64,
@@ -127,13 +139,15 @@ impl LspClient {
         root_uri: &str,
         spec: &LaunchSpec,
     ) -> Result<Self, LspError> {
-        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let pending = Pending::default();
         let diagnostics: DiagnosticsCache = Arc::new(Mutex::new(HashMap::new()));
         let notifications: Notifications = Arc::new(NotificationSink::new());
         let apply_edits: ApplyEditCapture = Arc::new(Mutex::new(None));
 
+        let (ending, ended) = oneshot::channel();
         let reader = tokio::spawn(read_loop(
             stdout,
+            ended,
             Routes {
                 pending: Arc::clone(&pending),
                 diagnostics: Arc::clone(&diagnostics),
@@ -150,6 +164,7 @@ impl LspClient {
             pending,
             diagnostics,
             reader,
+            ending: Mutex::new(Some(ending)),
             request_timeout_ms: AtomicU64::new(DEFAULT_REQUEST_TIMEOUT.as_millis() as u64),
             handshake: Mutex::new(Value::Null),
             root_uri: root_uri.to_string(),
@@ -171,6 +186,24 @@ impl LspClient {
         client.notify("initialized", json!({}))?;
 
         Ok(client)
+    }
+
+    /// Fail every request in flight, and every one made from now on, saying `how` the server ended.
+    ///
+    /// For the host that watches the server's process: the client sees only its output, which says
+    /// nothing when it stops. Whatever the server wrote before it went is routed first.
+    pub(crate) fn server_ended(&self, how: String) {
+        if let Some(ending) = self.ending.lock().unwrap().take() {
+            // The reader has already stopped when its output channel closed, and then it has failed
+            // the requests itself.
+            let _ = ending.send(how);
+        }
+    }
+
+    /// Why a request cannot reach the server or will not be answered.
+    fn exited(&self) -> LspError {
+        let ended = self.pending.lock().unwrap().ended.clone();
+        LspError::ServerExited(ended.unwrap_or_else(|| "it no longer reads its input".to_string()))
     }
 
     /// Graceful `shutdown` / `exit`.
@@ -272,6 +305,9 @@ impl LspClient {
 
     /// Send a request and await its response, giving up as soon as `abandon` completes.
     ///
+    /// A server that has gone fails the request at once with [`LspError::ServerExited`]; nothing is
+    /// sent again, and no other server is started for it.
+    ///
     /// For a caller that has its own reason to stop — a `^C`d run, a dropped RPC — and must not be
     /// held until the request timeout expires. `abandon` is any future: a cancellation token's
     /// `cancelled()`, a `oneshot` the caller keeps the sending half of, a `Notify`.
@@ -293,7 +329,7 @@ impl LspClient {
         let (tx, rx) = oneshot::channel();
         // Held for the rest of this call: however the request ends, the correlation map is left
         // as it was found.
-        let _slot = PendingSlot::register(&self.pending, id, tx);
+        let _slot = PendingSlot::register(&self.pending, id, tx).map_err(LspError::ServerExited)?;
 
         let message = json!({
             "jsonrpc": "2.0",
@@ -306,7 +342,7 @@ impl LspClient {
             .send(Bytes::from(encode_message(&message)))
             .is_err()
         {
-            return Err(LspError::ServerExited);
+            return Err(self.exited());
         }
 
         tokio::select! {
@@ -316,7 +352,7 @@ impl LspClient {
                     code: error.code,
                     message: error.message,
                 }),
-                Ok(Err(_)) => Err(LspError::ServerExited),
+                Ok(Err(_)) => Err(self.exited()),
                 Err(_) => Err(LspError::Timeout),
             },
             () = abandon => {
@@ -341,7 +377,7 @@ impl LspClient {
         });
         self.stdin
             .send(Bytes::from(encode_message(&message)))
-            .map_err(|_| LspError::ServerExited)
+            .map_err(|_| self.exited())
     }
 }
 
@@ -357,19 +393,24 @@ struct PendingSlot {
 }
 
 impl PendingSlot {
-    /// Register `id` as in flight, awaiting its response on `tx`.
-    fn register(pending: &Pending, id: i64, tx: oneshot::Sender<Response>) -> Self {
-        pending.lock().unwrap().insert(id, tx);
-        Self {
+    /// Register `id` as in flight, awaiting its response on `tx` — or say how the server ended,
+    /// when it has and nothing would ever answer.
+    fn register(pending: &Pending, id: i64, tx: oneshot::Sender<Response>) -> Result<Self, String> {
+        let mut in_flight = pending.lock().unwrap();
+        if let Some(how) = &in_flight.ended {
+            return Err(how.clone());
+        }
+        in_flight.waiting.insert(id, tx);
+        Ok(Self {
             pending: Arc::clone(pending),
             id,
-        }
+        })
     }
 }
 
 impl Drop for PendingSlot {
     fn drop(&mut self) {
-        self.pending.lock().unwrap().remove(&self.id);
+        self.pending.lock().unwrap().waiting.remove(&self.id);
     }
 }
 
@@ -383,11 +424,11 @@ mod tests {
     #[test]
     fn forgets_an_in_flight_request_once_its_slot_is_given_up() {
         // Given a request registered as in flight on id 9
-        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let pending = Pending::default();
         let (tx, _rx) = oneshot::channel();
-        let slot = PendingSlot::register(&pending, 9, tx);
+        let slot = PendingSlot::register(&pending, 9, tx).expect("the server is there");
         assert!(
-            pending.lock().unwrap().contains_key(&9),
+            pending.lock().unwrap().waiting.contains_key(&9),
             "expected the request to be registered before it is given up"
         );
 
@@ -395,6 +436,6 @@ mod tests {
         drop(slot);
 
         // Then the correlation map holds nothing for it
-        assert!(pending.lock().unwrap().is_empty());
+        assert!(pending.lock().unwrap().waiting.is_empty());
     }
 }

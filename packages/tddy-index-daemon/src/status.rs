@@ -148,7 +148,7 @@ pub fn status_of_lsp(error: &LspError) -> Status {
         // from `Timeout` on purpose: reporting an interrupt as a deadline sends whoever reads the
         // log hunting a server that was answering perfectly well.
         LspError::Abandoned => Status::cancelled(failure),
-        LspError::ServerExited => Status::unavailable(failure),
+        LspError::ServerExited(_) => Status::unavailable(failure),
         // A server that never came up is the state of this host, as one that exited is, and its cause
         // travels in the message.
         LspError::ServerNotStarted { .. } => Status::unavailable(failure),

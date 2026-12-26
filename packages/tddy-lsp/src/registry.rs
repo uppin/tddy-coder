@@ -203,7 +203,9 @@ impl LspRegistry {
             // The body went away without a word, which only a defect in it can do.
             Ok(Err(_)) => {
                 self.task_registry.cancel_task(&handle.id).await;
-                return Err(LspError::ServerExited);
+                return Err(LspError::ServerExited(
+                    "its task ended without saying why".to_string(),
+                ));
             }
             Err(_) => {
                 self.task_registry.cancel_task(&handle.id).await;
