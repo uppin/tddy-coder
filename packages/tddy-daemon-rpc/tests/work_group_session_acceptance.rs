@@ -137,7 +137,10 @@ async fn a_world_with_free_space(free_bytes: u64) -> World {
         .handlers()
         .attach_worktree_free_space(Arc::new(FixedFreeSpace { free_bytes }));
     let owner = a_workspace_in(&host.daemon, THIS_PROJECT).await;
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(&owner, THIS_PROJECT, 0)
         .expect("the orchestrator gets its queue");
@@ -210,19 +213,25 @@ fn an_item_outside(id: &str) -> WorkItem {
 impl World {
     /// The queue holds `items`, replacing what it held.
     fn the_queue_holds(&self, items: Vec<WorkItem>) {
-        SessionWorkQueues::new(self.host.sessions.path().join("sessions"))
-            .update(&self.owner, |queue| {
-                *queue = WorkQueue {
-                    version: 1,
-                    nodes: items,
-                    ..Default::default()
-                }
-            })
-            .expect("the queue is filled");
+        SessionWorkQueues::with_fs(
+            self.host.sessions.path().join("sessions"),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .update(&self.owner, |queue| {
+            *queue = WorkQueue {
+                version: 1,
+                nodes: items,
+                ..Default::default()
+            }
+        })
+        .expect("the queue is filled");
     }
 
     fn stacks(&self) -> WorkQueueStore {
-        WorkQueueStore::new(self.host.sessions.path())
+        WorkQueueStore::with_fs(
+            self.host.sessions.path(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
     }
 
     /// The queue's node `node_id`.
@@ -286,7 +295,7 @@ impl World {
         }))
         .expect("session metadata");
         metadata.repo_path = repo_path.map(|path| path.display().to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &metadata)
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata)
             .expect("the record is written");
     }
 

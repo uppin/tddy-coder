@@ -3,12 +3,14 @@
 //! A data model of its own, unrelated to [`super::model::Changeset`] beyond being stored
 //! alongside it — which is why it was the first seam the 964-line file offered.
 
-use super::io::read_changeset;
+use super::io::read_changeset_on;
 use super::model::{GithubPrStatus, PrInternalStatus};
 use crate::error::WorkflowError;
 use crate::session_work_queue::{SessionWorkQueueError, SessionWorkQueues};
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
+use tddy_fs_contract::Fs;
 use tddy_workflow::ids::WorkflowState;
 
 /// PR-stack DAG carried by the ORCHESTRATOR session's changeset.
@@ -396,8 +398,11 @@ impl WorkQueue {
 ///
 /// `Ok(None)` when the session owns none — a queue is created only when a session is started with
 /// one (`#workqueue` 5/14).
-pub fn read_session_stack(session_dir: &Path) -> Result<Option<WorkQueue>, WorkflowError> {
-    let (queues, session_id) = queues_of(session_dir)?;
+pub fn read_session_stack(
+    fs: Arc<dyn Fs>,
+    session_dir: &Path,
+) -> Result<Option<WorkQueue>, WorkflowError> {
+    let (queues, session_id) = queues_of(fs, session_dir)?;
     queues
         .read(&session_id)
         .map(|record| record.map(|record| record.queue))
@@ -408,14 +413,18 @@ pub fn read_session_stack(session_dir: &Path) -> Result<Option<WorkQueue>, Workf
 /// none is refused with [`NO_WORK_QUEUE_HINT`](crate::session_work_queue::NO_WORK_QUEUE_HINT): no write
 /// creates a queue.
 pub fn update_stack_atomic(
+    fs: Arc<dyn Fs>,
     orchestrator_session_dir: &Path,
     f: impl FnOnce(&mut WorkQueue),
 ) -> Result<(), WorkflowError> {
-    let (queues, session_id) = queues_of(orchestrator_session_dir)?;
+    let (queues, session_id) = queues_of(fs, orchestrator_session_dir)?;
     queues.update(&session_id, f).map(drop).map_err(queue_error)
 }
 
-fn queues_of(session_dir: &Path) -> Result<(SessionWorkQueues, String), WorkflowError> {
+fn queues_of(
+    fs: Arc<dyn Fs>,
+    session_dir: &Path,
+) -> Result<(SessionWorkQueues, String), WorkflowError> {
     let not_a_session_dir = || {
         WorkflowError::PlanDirInvalid(format!(
             "{} is not a session directory under <base>/sessions/",
@@ -430,7 +439,7 @@ fn queues_of(session_dir: &Path) -> Result<(SessionWorkQueues, String), Workflow
         .parent()
         .filter(|p| p.ends_with("sessions"))
         .ok_or_else(not_a_session_dir)?;
-    Ok((SessionWorkQueues::new(sessions_dir), session_id))
+    Ok((SessionWorkQueues::with_fs(sessions_dir, fs), session_id))
 }
 
 fn queue_error(e: SessionWorkQueueError) -> WorkflowError {
@@ -439,12 +448,13 @@ fn queue_error(e: SessionWorkQueueError) -> WorkflowError {
 
 /// Link a stack node to its materialized child session (set session_id + branch).
 pub fn link_work_item_to_session(
+    fs: Arc<dyn Fs>,
     orchestrator_session_dir: &Path,
     node_id: &str,
     child_session_id: &str,
     branch: Option<String>,
 ) -> Result<(), WorkflowError> {
-    update_stack_atomic(orchestrator_session_dir, |stack| {
+    update_stack_atomic(fs, orchestrator_session_dir, |stack| {
         if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
             node.session_id = Some(child_session_id.to_string());
             if let Some(b) = branch {
@@ -465,14 +475,18 @@ pub fn link_work_item_to_session(
 /// ids are unique across the fleet, so a local directory with the id is that session. A node
 /// with no branch and no reachable session resolves to `None`, never an error, because a
 /// deleted session must not un-resolve stack progression.
-pub fn resolve_stack_node_branch(sessions_root: &Path, node: &WorkItem) -> Option<String> {
+pub fn resolve_stack_node_branch(
+    fs: &dyn Fs,
+    sessions_root: &Path,
+    node: &WorkItem,
+) -> Option<String> {
     if let Some(branch) = node.branch.clone() {
         return Some(branch);
     }
     let branch_of = |session_id: &str| {
         let child_dir =
             crate::session_lifecycle::unified_session_dir_path(sessions_root, session_id);
-        read_changeset(&child_dir).ok()?.branch
+        read_changeset_on(fs, &child_dir).ok()?.branch
     };
     if let Some(session_id) = node.session_id.as_deref() {
         if let Some(branch) = branch_of(session_id) {
@@ -490,16 +504,17 @@ pub fn resolve_stack_node_branch(sessions_root: &Path, node: &WorkItem) -> Optio
 ///
 /// `Ok(None)` when the session carries no stack (an ordinary, non-orchestrator session).
 pub fn read_stack_with_resolved_branches(
+    fs: Arc<dyn Fs>,
     sessions_root: &Path,
     orchestrator_session_id: &str,
 ) -> Result<Option<WorkQueue>, WorkflowError> {
     let dir =
         crate::session_lifecycle::unified_session_dir_path(sessions_root, orchestrator_session_id);
-    let Some(mut stack) = read_session_stack(&dir)? else {
+    let Some(mut stack) = read_session_stack(Arc::clone(&fs), &dir)? else {
         return Ok(None);
     };
     for node in &mut stack.nodes {
-        node.branch = resolve_stack_node_branch(sessions_root, node);
+        node.branch = resolve_stack_node_branch(&*fs, sessions_root, node);
     }
     Ok(Some(stack))
 }
@@ -507,12 +522,13 @@ pub fn read_stack_with_resolved_branches(
 /// Sync a stack node's child_state + pr_status from the child session's changeset.
 /// Reads child via `unified_session_dir_path(sessions_root, node.session_id)` + `read_changeset`.
 pub fn sync_stack_node_from_child(
+    fs: Arc<dyn Fs>,
     orchestrator_session_dir: &Path,
     sessions_root: &Path,
     node_id: &str,
 ) -> Result<(), WorkflowError> {
     // Resolve the child session id from the current orchestrator stack before any write.
-    let session_id = read_session_stack(orchestrator_session_dir)?
+    let session_id = read_session_stack(Arc::clone(&fs), orchestrator_session_dir)?
         .as_ref()
         .and_then(|s| s.node(node_id))
         .and_then(|n| n.session_id.clone());
@@ -521,14 +537,14 @@ pub fn sync_stack_node_from_child(
     };
 
     let child_dir = crate::session_lifecycle::unified_session_dir_path(sessions_root, &session_id);
-    let child = read_changeset(&child_dir)?;
+    let child = read_changeset_on(&*fs, &child_dir)?;
     let child_state = child.state.current.clone();
     let pr_status = child
         .workflow
         .as_ref()
         .and_then(|w| w.github_pr_status.clone());
 
-    update_stack_atomic(orchestrator_session_dir, |stack| {
+    update_stack_atomic(fs, orchestrator_session_dir, |stack| {
         if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
             node.child_state = Some(child_state);
             node.pr_status = pr_status;

@@ -38,7 +38,10 @@ pub(super) fn sessions_blocking_a_delete(
         .filter(|s| s.session_role != PROJECT_HOME_ROLE)
         .map(|s| {
             let dir = unified_session_dir_path(sessions_base, &s.session_id);
-            match tddy_core::read_changeset(&dir).ok().and_then(|c| c.name) {
+            match tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir)
+                .ok()
+                .and_then(|c| c.name)
+            {
                 Some(name) => format!("{} ({name}) on {host}", s.session_id),
                 None => format!("{} on {host}", s.session_id),
             }

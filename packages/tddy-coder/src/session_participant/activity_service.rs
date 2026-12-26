@@ -95,7 +95,8 @@ impl RpcService for CoderActivityRpc {
                 // Snapshot-then-live (the default) replays the coalesced on-disk records first;
                 // live-only skips the snapshot and carries only records that arrive after subscribe.
                 if mode == StreamMode::SnapshotThenLive {
-                    let snapshot = tddy_core::agent_activity::read_agent_activity(
+                    let snapshot = tddy_core::agent_activity::read_agent_activity_on(
+                        &tddy_fs::DiskFs,
                         &self.svc.agent_activity_dir,
                     )
                     .unwrap_or_default();
@@ -425,7 +426,7 @@ mod tests {
     use crate::session_participant::terminal_manager;
 
     use tddy_core::agent_activity::{
-        append_agent_activity, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
+        append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
     };
     use tddy_service::proto::activity::AgentActivityRecord as ProtoAgentActivityRecord;
 
@@ -551,8 +552,10 @@ mod tests {
     async fn stream_session_activity_replays_the_persisted_snapshot_then_the_live_broadcast() {
         // Given — a session dir with one persisted (coalesced) call, and a presenter broadcast
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity(dir.path(), &a_running_record("call-1")).unwrap();
-        append_agent_activity(dir.path(), &a_completed_record("call-1")).unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
+            .unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_record("call-1"))
+            .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events.clone());
 
@@ -608,7 +611,12 @@ mod tests {
     async fn stream_session_activity_in_live_only_mode_skips_the_persisted_snapshot() {
         // Given — a session dir with a persisted call, and a presenter broadcast
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity(dir.path(), &a_completed_record("call-snapshot")).unwrap();
+        append_agent_activity_on(
+            &tddy_fs::DiskFs,
+            dir.path(),
+            &a_completed_record("call-snapshot"),
+        )
+        .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events.clone());
 
@@ -884,9 +892,12 @@ mod tests {
         // Given — a session dir whose activity log holds one coalesced call and one still-running
         // call, and no `acp-transcript.jsonl`
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity(dir.path(), &a_running_record("call-1")).unwrap();
-        append_agent_activity(dir.path(), &a_completed_record("call-1")).unwrap();
-        append_agent_activity(dir.path(), &a_running_record("call-2")).unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
+            .unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_record("call-1"))
+            .unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-2"))
+            .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events);
 
@@ -917,9 +928,12 @@ mod tests {
     async fn stream_acp_replay_count_then_live_counts_persisted_agent_activity_rows() {
         // Given — the same dir: two distinct calls persisted in the activity log alone
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity(dir.path(), &a_running_record("call-1")).unwrap();
-        append_agent_activity(dir.path(), &a_completed_record("call-1")).unwrap();
-        append_agent_activity(dir.path(), &a_running_record("call-2")).unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
+            .unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_record("call-1"))
+            .unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-2"))
+            .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events);
 
@@ -1323,7 +1337,8 @@ mod tests {
     ) {
         // Given — a session dir whose durable activity log holds a still-running call
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity(dir.path(), &a_running_record("call-1")).unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
+            .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events.clone());
         let mut rx = acp_replay_stream(&rpc, "sess-1").await;

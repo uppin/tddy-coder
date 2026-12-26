@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use tddy_core::changeset::{write_changeset, Changeset};
+use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 
 fn run_git(repo: &Path, args: &[&str]) {
@@ -76,7 +76,7 @@ fn merge_chain_integration_base_returns_ok_for_placeholder_paths_in_green() {
         repo_path: Some(repo_canon.to_string_lossy().into()),
         ..Changeset::default()
     };
-    write_changeset(&parent_dir, &parent_cs).expect("parent changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &parent_cs).expect("parent changeset");
 
     let child_dir = unified_session_dir_path(session_base, "child-merge-test");
     std::fs::create_dir_all(&child_dir).unwrap();
@@ -85,7 +85,7 @@ fn merge_chain_integration_base_returns_ok_for_placeholder_paths_in_green() {
         branch_suggestion: Some("feature/child".into()),
         ..Changeset::default()
     };
-    write_changeset(&child_dir, &child_cs).expect("child changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &child_dir, &child_cs).expect("child changeset");
 
     // When / Then
     tddy_telegram_control::telegram_session_control::merge_chain_integration_base_with_explicit_operator_overrides(

@@ -17,7 +17,7 @@
 //!
 //! PRD: docs/ft/coder/pr-stack-live-status.md (C1, D2, D3, D34).
 
-use tddy_core::changeset::{write_changeset, Changeset};
+use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_session_lifecycle::connection_service::{
     effective_spawn_branch, spawned_branch_of_session,
 };
@@ -130,7 +130,8 @@ fn an_existing_branch_spawn_strips_a_non_origin_remote_prefix() {
 /// `setup_worktree_for_session_with_optional_chain_base` writes once the branch exists.
 fn a_session_that_created(branch: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp session dir");
-    write_changeset(
+    write_changeset_on(
+        &tddy_fs::DiskFs,
         dir.path(),
         &Changeset {
             branch: Some(branch.to_string()),

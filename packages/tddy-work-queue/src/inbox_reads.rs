@@ -55,7 +55,8 @@ pub async fn assemble_views_through_inbox(
     // filesystem-only) view assembly consumes them.
     let mut open_prs: HashMap<String, (u64, String)> = HashMap::new();
     for item in &queue.nodes {
-        let Some(branch) = resolve_stack_node_branch(sessions_root, item).filter(|b| !b.is_empty())
+        let Some(branch) = resolve_stack_node_branch(&tddy_fs::DiskFs, sessions_root, item)
+            .filter(|b| !b.is_empty())
         else {
             continue;
         };

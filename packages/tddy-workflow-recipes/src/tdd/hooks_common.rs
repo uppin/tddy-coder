@@ -179,6 +179,7 @@ pub(crate) fn ensure_worktree_for_session(
     let chain_base = cs.worktree_integration_base_ref.as_deref();
     match setup_worktree_for_session_with_optional_chain_base(
         git,
+        &tddy_fs::DiskFs,
         &repo_root,
         session_dir,
         chain_base,

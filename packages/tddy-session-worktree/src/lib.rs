@@ -18,7 +18,7 @@ use tddy_session_store::error::WorkflowError;
 pub use session_chain::{
     classify_stack_parent_route, integrate_chain_base_into_session_worktree_bootstrap,
     parent_owns_a_work_queue, resolve_chain_base_for_session_spawn, resolve_chain_base_ref,
-    resolve_chain_integration_base_ref_from_parent_session, select_worktree_base_ref,
+    resolve_chain_integration_base_ref_from_parent_session_on, select_worktree_base_ref,
     spawn_chain_child_worktree, work_item_for_spawn, WorkQueueParentRoute,
 };
 #[allow(deprecated)]

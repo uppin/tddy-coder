@@ -306,18 +306,22 @@ impl WorkQueueRpcHandler {
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
         require_a_stack(&session_dir)?;
 
-        let before = tddy_core::changeset::read_session_stack(&session_dir)
-            .ok()
-            .flatten();
+        let before = tddy_core::changeset::read_session_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &session_dir,
+        )
+        .ok()
+        .flatten();
         let moved = tddy_work_queue::item_ops::move_work_item(
             &session_dir,
             req.item_id.trim(),
             req.direction.trim(),
         )
         .map_err(Status::invalid_argument)?;
-        if let (Some(before), Ok(metadata)) =
-            (before, tddy_core::read_session_metadata(&session_dir))
-        {
+        if let (Some(before), Ok(metadata)) = (
+            before,
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir),
+        ) {
             super::move_activity::publish_reorder(
                 self.notification_bus.as_ref(),
                 &super::move_activity::MovedQueue {

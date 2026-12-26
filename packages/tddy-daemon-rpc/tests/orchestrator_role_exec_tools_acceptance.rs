@@ -92,9 +92,9 @@ struct World {
 fn with_role(host: &Host, session_id: &str, role: &str) {
     let dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), session_id);
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_role = Some(role.to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 }
 
 async fn a_project_with_main_and_an_orchestrator() -> World {
@@ -309,7 +309,8 @@ async fn main_starts_an_orchestrator_through_start_session() {
     .expect("the start succeeds");
 
     // Then the session it started holds the role, managed
-    let recorded = tddy_core::read_session_metadata(
+    let recorded = tddy_core::read_session_metadata_on(
+        &tddy_fs::DiskFs,
         &tddy_core::session_lifecycle::unified_session_dir_path(world.sessions.path(), &started),
     )
     .expect("the session has metadata");
@@ -337,9 +338,9 @@ async fn a_conversation_spawner_on_a_signing_daemon() -> ASigningWorld {
         world.sessions.path(),
         &world.spawner,
     );
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.recipe = Some("grill-me".to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
     world
 }
 
@@ -350,9 +351,9 @@ async fn a_main_on_a_signing_daemon() -> ASigningWorld {
         world.sessions.path(),
         &world.spawner,
     );
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_role = Some(PROJECT_HOME_ROLE.to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
     world
 }
 
@@ -407,9 +408,10 @@ impl ASigningWorld {
             .map(|dirs| {
                 dirs.filter_map(Result::ok)
                     .filter(|dir| {
-                        tddy_core::read_session_metadata(&dir.path()).is_ok_and(|meta| {
-                            meta.session_role.as_deref() == Some(ORCHESTRATOR_ROLE)
-                        })
+                        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir.path())
+                            .is_ok_and(|meta| {
+                                meta.session_role.as_deref() == Some(ORCHESTRATOR_ROLE)
+                            })
                     })
                     .map(|dir| dir.file_name().to_string_lossy().into_owned())
                     .collect()
@@ -549,7 +551,7 @@ async fn an_orchestrator_started_by_a_person(
 fn worktree_of(sessions: &Path, session_id: &str) -> PathBuf {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions, session_id);
     PathBuf::from(
-        tddy_core::read_session_metadata(&dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
             .expect("session metadata")
             .repo_path
             .expect("worktree"),

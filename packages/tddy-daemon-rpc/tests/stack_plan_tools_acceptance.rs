@@ -34,7 +34,9 @@ use support::{
     a_host_as_current_user_with_gh_at, a_workspace_in, Host, InProcessPeers, HOST_A, HOST_B,
     THIS_PROJECT,
 };
-use tddy_core::changeset::{read_changeset, write_changeset, GithubPrStatus, WorkItem, WorkQueue};
+use tddy_core::changeset::{
+    read_changeset_on, write_changeset_on, GithubPrStatus, WorkItem, WorkQueue,
+};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
@@ -216,7 +218,7 @@ impl Host {
 
     /// This host's stack store — the one the daemon serves the tools over.
     fn stacks(&self) -> WorkQueueStore {
-        WorkQueueStore::new(self.sessions.path())
+        WorkQueueStore::with_fs(self.sessions.path(), std::sync::Arc::new(tddy_fs::DiskFs))
     }
 
     /// The project's row names the GitHub repository and acts as the host's `gh` login.
@@ -239,7 +241,10 @@ impl Host {
     /// A work queue of the project held by this host, owned by `owner` (a session of it), with
     /// `titles` as its root items `n1`, `n2`, …. A queue's id is its owner's. Answers that id.
     fn holds_a_stack(&self, owner: &str, titles: &[&str]) -> String {
-        let queues = SessionWorkQueues::new(self.sessions.path().join("sessions"));
+        let queues = SessionWorkQueues::with_fs(
+            self.sessions.path().join("sessions"),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         queues
             .create_for_session(owner, THIS_PROJECT, 0)
             .expect("the owner gets its queue");
@@ -262,9 +267,9 @@ impl Host {
     async fn a_node_session_of(&self, orchestrator: &str, queue_id: &str, node_id: &str) -> String {
         let session_id = a_workspace_in(&self.daemon, THIS_PROJECT).await;
         let dir = self.session_dir(&session_id);
-        let mut changeset = read_changeset(&dir).unwrap_or_default();
+        let mut changeset = read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.to_string());
-        write_changeset(&dir, &changeset).unwrap();
+        write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
         self.stacks()
             .update(THIS_PROJECT, queue_id, |stack| {
                 let node = stack
@@ -412,9 +417,9 @@ async fn a_node_session_held_by(
 ) -> String {
     let session_id = a_workspace_in(&session_host.daemon, THIS_PROJECT).await;
     let dir = session_host.session_dir(&session_id);
-    let mut changeset = read_changeset(&dir).unwrap_or_default();
+    let mut changeset = read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(orchestrator.to_string());
-    write_changeset(&dir, &changeset).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
     stack_host
         .stacks()
         .update(THIS_PROJECT, queue_id, |stack| {
@@ -637,9 +642,9 @@ async fn a_session_whose_role_is_orchestrator_but_owns_no_queue_is_offered_no_wo
     let a = &world.a;
     let session = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     let dir = a.session_dir(&session);
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_role = Some("orchestrator".to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 
     // When it is listed its tools and calls one
     let refusal = a
@@ -1043,9 +1048,9 @@ async fn a_session_on_another_host_bound_to_no_node_there_is_refused_the_stack_r
 async fn a_worker_on_branch(host: &Host, branch: &str) -> String {
     let session_id = a_workspace_in(&host.daemon, THIS_PROJECT).await;
     let dir = host.session_dir(&session_id);
-    let mut changeset = read_changeset(&dir).unwrap_or_default();
+    let mut changeset = read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
     changeset.branch = Some(branch.to_string());
-    write_changeset(&dir, &changeset).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
     session_id
 }
 

@@ -30,7 +30,7 @@ use std::time::Duration;
 use pretty_assertions::assert_eq;
 use prost::Message as _;
 use serial_test::serial;
-use tddy_core::agent_activity::{append_agent_activity, AgentActivityRecord, STATUS_COMPLETED};
+use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_livekit::session_room::{
@@ -179,7 +179,8 @@ impl AnOpenSessionRoom {
     /// Record one of the agent's tool calls the way the agent itself does — by appending to the
     /// session's activity log, which is the only thing the daemon reads them from.
     fn record_activity(&self, record: &AgentActivityRecord) {
-        append_agent_activity(&self.session_dir, record).expect("append to agent-activity.jsonl");
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, &self.session_dir, record)
+            .expect("append to agent-activity.jsonl");
     }
 
     fn delta_ring(&self) -> Arc<Mutex<SessionDeltaStore>> {

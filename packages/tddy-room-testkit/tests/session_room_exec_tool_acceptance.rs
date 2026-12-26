@@ -298,7 +298,7 @@ impl FacilitatingDaemon {
 
     fn worktree_of(&self, session_id: &str) -> PathBuf {
         let dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .unwrap_or_else(|e| panic!("session metadata for {session_id} must be readable: {e}"));
         PathBuf::from(
             metadata

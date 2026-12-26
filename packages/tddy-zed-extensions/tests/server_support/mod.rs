@@ -22,7 +22,7 @@ use tddy_code_restructuring::{
 };
 use tddy_lsp::{LspAllowList, LspKey, LspRegistry, LspService};
 use tddy_task::TaskRegistry;
-use tddy_zed_extensions::{load_installed, ExtensionSettings, ExtensionSupport};
+use tddy_zed_extensions::{load_installed_on, ExtensionSettings, ExtensionSupport};
 use tokio_util::sync::CancellationToken;
 
 use crate::outline_support::{AFixtureExtension, AnExtensionsDir};
@@ -71,7 +71,8 @@ impl AnExtensionsDir {
 
     /// The one installed language's support, served as its settings say.
     pub fn the_demo_toml_support(&self) -> ExtensionSupport {
-        let mut languages = load_installed(&self.extensions).expect("the extensions load");
+        let mut languages = load_installed_on(tddy_fs_testing::disk_fs(), &self.extensions)
+            .expect("the extensions load");
         assert_eq!(
             languages.supports.len(),
             1,
@@ -127,7 +128,7 @@ pub async fn resolved_and_applied(
             &Workspace {
                 root: &root,
                 overlay: &overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
             },
         )?;
         tddy_code_restructuring::apply::apply_workspace_edit_on(

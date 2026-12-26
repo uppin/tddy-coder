@@ -148,7 +148,7 @@ pub(super) async fn a_sandboxed_workspace_session(sandbox: bool) -> SeededWorksp
 
     let session_dir = unified_session_dir_path(sessions.path(), &started.session_id);
     let worktree = PathBuf::from(
-        tddy_core::read_session_metadata(&session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),

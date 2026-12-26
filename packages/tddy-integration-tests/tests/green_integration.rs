@@ -6,7 +6,7 @@
 mod common;
 
 use std::sync::Arc;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
 use tddy_workflow_recipes::parse_green_response;
@@ -124,7 +124,7 @@ async fn transitions_to_green_complete_when_all_pass() {
         r.status
     );
 
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert_eq!(
         changeset.state.current,
         WorkflowState::new("GreenComplete"),
@@ -171,7 +171,7 @@ async fn transitions_to_failed_when_tests_fail() {
         result.status
     );
 
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert_ne!(
         changeset.state.current,
         WorkflowState::new("GreenComplete"),

@@ -135,7 +135,7 @@ fn a_start_that_carried_a_source_records_it_in_the_sessions_github_source_file()
     // Then the sidecar file exists and reads back as Local gh
     assert!(session_dir.join("github-source.yaml").is_file());
     assert_eq!(
-        tddy_core::read_session_github_source(&session_dir).unwrap(),
+        tddy_core::read_session_github_source_on(&tddy_fs::DiskFs, &session_dir).unwrap(),
         Some(tddy_core::SessionGithubSource::LocalGh)
     );
 }

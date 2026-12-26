@@ -31,7 +31,7 @@ use crate::spec_launch::HostCodingAgents;
 use std::path::{Path, PathBuf};
 use tddy_coding_agent_specs::{load_agent_registry, routed_agent, CodingAgentSpec};
 use tddy_core::{
-    read_session_provider_account, write_session_provider_account, SessionProviderAccount,
+    read_session_provider_account_on, write_session_provider_account_on, SessionProviderAccount,
     SESSION_PROVIDER_ACCOUNT_FILENAME,
 };
 
@@ -263,7 +263,8 @@ fn a_resumed_claude_cli_session_reapplies_its_account() {
     // Given a session started on Ada's Meta account, recorded in its directory
     let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
-    write_session_provider_account(
+    write_session_provider_account_on(
+        &tddy_fs::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -325,7 +326,8 @@ fn a_routed_start_records_its_account_and_model_but_never_its_key() {
     // Then the PTY gets the key, and the record names the account and model only
     assert_eq!(value_of(&start.env, "ANTHROPIC_AUTH_TOKEN"), Some(META_KEY));
     assert_eq!(
-        read_session_provider_account(session_dir.path()).expect("the record reads"),
+        read_session_provider_account_on(&tddy_fs::DiskFs, session_dir.path())
+            .expect("the record reads"),
         Some(SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
             model: "muse-wonder-1.0".to_string(),
@@ -420,7 +422,8 @@ fn a_resumed_sandboxed_session_reapplies_its_account_as_a_route() {
     // Given a sandboxed session started on Ada's Meta account, recorded in its directory
     let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
-    write_session_provider_account(
+    write_session_provider_account_on(
+        &tddy_fs::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -450,7 +453,8 @@ fn a_resume_whose_account_was_removed_is_refused_rather_than_run_on_the_vendor()
     // Given a session recorded on Ada's Meta account, which her vault no longer holds
     let (_dir, access) = a_daemon_where_ada_holds(&[], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
-    write_session_provider_account(
+    write_session_provider_account_on(
+        &tddy_fs::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -530,7 +534,7 @@ fn a_routed_claude_cli_start_records_its_account_in_the_session_dir_it_creates()
     // Then the directory exists and records the account the route runs on
     assert!(route.is_some());
     assert_eq!(
-        read_session_provider_account(&session_dir).expect("the record reads"),
+        read_session_provider_account_on(&tddy_fs::DiskFs, &session_dir).expect("the record reads"),
         Some(SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
             model: "muse-wonder-1.0".to_string(),
@@ -586,7 +590,7 @@ fn a_claude_cli_start_on_its_vendor_creates_its_session_dir_with_no_record() {
     assert!(route.is_none());
     assert!(session_dir.is_dir());
     assert_eq!(
-        read_session_provider_account(&session_dir).expect("absent reads"),
+        read_session_provider_account_on(&tddy_fs::DiskFs, &session_dir).expect("absent reads"),
         None
     );
 }
@@ -681,7 +685,7 @@ fn an_opencode_start_records_its_account_and_model_but_never_its_key() {
 
     // Then
     assert_eq!(
-        read_session_provider_account(session_dir.path()).expect("readable"),
+        read_session_provider_account_on(&tddy_fs::DiskFs, session_dir.path()).expect("readable"),
         Some(SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
             model: "muse-wonder-1.0".to_string(),
@@ -732,7 +736,8 @@ fn a_resumed_opencode_session_regenerates_its_inline_config_from_the_vault_as_it
     // Given a session recorded on the Meta account
     let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
-    write_session_provider_account(
+    write_session_provider_account_on(
+        &tddy_fs::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),

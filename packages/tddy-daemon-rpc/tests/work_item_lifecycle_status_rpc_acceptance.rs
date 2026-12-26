@@ -19,7 +19,10 @@ const OWNER: &str = "queue-owner-lifecycle-status";
 
 fn a_host_holding_a_queue_with_one_item() -> (Host, WorkQueueAddress) {
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
         .expect("the owner gets its queue");

@@ -9,14 +9,16 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use tddy_core::changeset::{read_changeset, write_changeset, BranchWorktreeIntent, Changeset};
+use tddy_core::changeset::{
+    read_changeset_on, write_changeset_on, BranchWorktreeIntent, Changeset,
+};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::{
     integrate_chain_base_into_session_worktree_bootstrap, list_recent_remote_branches_skip,
-    read_session_metadata, resolve_chain_integration_base_ref_from_parent_session,
-    validate_chain_pr_integration_base_ref, write_initial_tool_session_metadata,
-    write_session_metadata, InitialToolSessionMetadataOpts, WorkflowError,
+    read_session_metadata_on, resolve_chain_integration_base_ref_from_parent_session_on,
+    validate_chain_pr_integration_base_ref, write_initial_tool_session_metadata_on,
+    write_session_metadata_on, InitialToolSessionMetadataOpts, WorkflowError,
     SESSION_METADATA_FILENAME,
 };
 use uuid::Uuid;

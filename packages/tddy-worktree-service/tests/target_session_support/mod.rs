@@ -173,7 +173,8 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         ),
     )
     .unwrap();
-    tddy_core::write_changeset(
+    tddy_core::write_changeset_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             name: Some("probe".to_string()),

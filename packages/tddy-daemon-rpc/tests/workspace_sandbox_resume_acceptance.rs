@@ -236,7 +236,8 @@ impl CodebaseHost {
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
         let dir = unified_session_dir_path(self.sessions.path(), session_id);
-        tddy_core::read_session_metadata(&dir).expect(".session.yaml must be readable")
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            .expect(".session.yaml must be readable")
     }
 
     /// The same sessions base served by a **fresh** daemon with a fresh provisioner: a restart.

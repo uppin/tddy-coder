@@ -247,7 +247,10 @@ pub fn host_languages_launching(
 ) -> anyhow::Result<HostLanguages> {
     use tddy_zed_extensions::InstalledExtensions;
     let mut supports = SupportRegistry::with_builtin_rust(rust);
-    let loaded = supports.register_installed(&tddy_zed_extensions::ExtensionsDir::resolve()?)?;
+    let loaded = supports.register_installed(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &tddy_zed_extensions::ExtensionsDir::resolve()?,
+    )?;
     for failure in &loaded.failures {
         log::error!(target: "tddy_index_daemon::supports", "{failure}");
     }

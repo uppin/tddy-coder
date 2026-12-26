@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use crate::session_coordinate_handlers::bridge_conn_resume_response;
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 
 use crate::harness_from_spec::{recorded_session_launch, SessionLaunch};
 
@@ -74,7 +74,7 @@ impl LaunchSessions {
             .map_err(|e| Status::invalid_argument(e.message()))?;
         self.session_closes.refuse_while_closing(&req.session_id)?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
-        let mut metadata = read_session_metadata(&session_dir)
+        let mut metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|_| Status::not_found("session not found"))?;
         // A session of a soft-deleted project is kept on disk, but does not run again until the
         // project is restored.
@@ -88,8 +88,12 @@ impl LaunchSessions {
             )?;
         }
         if tddy_core::clear_a_paused_mark(&mut metadata) {
-            tddy_core::session_metadata::write_session_metadata(&session_dir, &metadata)
-                .map_err(|e| Status::internal(format!("cannot clear the paused mark: {e}")))?;
+            tddy_core::session_metadata::write_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &session_dir,
+                &metadata,
+            )
+            .map_err(|e| Status::internal(format!("cannot clear the paused mark: {e}")))?;
         }
         // `legacy_connect` selects the previous many-call path for a resume on a target;
         // a recorded host session has no target to connect to (#host-launch 3/5).

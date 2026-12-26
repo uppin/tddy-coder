@@ -95,7 +95,7 @@ impl World {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata(&dir)
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -200,9 +200,10 @@ async fn a_project_home_world_on(service: TestDaemon, sessions: tempfile::TempDi
     let second_sibling = a_workspace_in(&service, THIS_PROJECT).await;
     let foreign = a_workspace_in(&service, OTHER_PROJECT).await;
     let home_dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions.path(), &home);
-    let mut meta = tddy_core::read_session_metadata(&home_dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &home_dir).unwrap();
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata(&home_dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &home_dir, &meta)
+        .unwrap();
     World {
         service,
         sessions,
@@ -348,7 +349,8 @@ async fn a_project_home_session_starts_a_claude_cli_session_on_the_model_it_name
         support::session_started_by(&world.service, &world.home, &started.result_json).await;
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(world.sessions.path(), &new_id);
-    let meta = tddy_core::read_session_metadata(&session_dir).expect("session metadata");
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata");
     assert_eq!(
         meta.model.as_deref(),
         Some(TEST_MODEL),
@@ -496,9 +498,12 @@ fn sorted_names(names: &[&str]) -> Vec<String> {
 async fn a_project_home_session_is_offered_its_read_only_tools_and_the_project_home_tools() {
     // Given — the project's home session, which owns the work queue it was started with
     let world = a_project_home_world().await;
-    tddy_core::session_work_queue::SessionWorkQueues::new(world.sessions.path().join("sessions"))
-        .create_for_session(&world.home, THIS_PROJECT, 0)
-        .expect("the home session owns a queue");
+    tddy_core::session_work_queue::SessionWorkQueues::with_fs(
+        world.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .create_for_session(&world.home, THIS_PROJECT, 0)
+    .expect("the home session owns a queue");
 
     // When
     let offered = offered_tool_names(&world, &world.home).await;

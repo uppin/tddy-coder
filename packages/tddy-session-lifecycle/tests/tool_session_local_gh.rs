@@ -20,7 +20,7 @@ use std::sync::Arc;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::a_session_metadata;
 use tddy_core::testing::write_session_yaml;
-use tddy_core::{write_session_github_source, SessionGithubSource};
+use tddy_core::{write_session_github_source_on, SessionGithubSource};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::GithubCli;
 use tddy_rpc::Request;
@@ -291,6 +291,7 @@ impl World {
         let session_dir = unified_session_dir_path(self.data_dir.path(), RECORDED_SESSION);
         std::fs::create_dir_all(&session_dir).unwrap();
         write_session_yaml(
+            &tddy_fs::DiskFs,
             &session_dir,
             &a_session_metadata()
                 .with_session_id(RECORDED_SESSION)
@@ -493,7 +494,7 @@ async fn a_resumed_session_that_was_started_naming_local_gh_still_acts_as_gh() {
     });
     // And a session it recorded as started naming Local gh
     let session_dir = world.a_recorded_tool_session();
-    write_session_github_source(&session_dir, SessionGithubSource::LocalGh)
+    write_session_github_source_on(&tddy_fs::DiskFs, &session_dir, SessionGithubSource::LocalGh)
         .expect("record the session's source");
 
     // When the session is resumed

@@ -208,8 +208,11 @@ impl ActivityServiceImpl {
             activity_seq: crate::NO_TICK,
             changed_paths: Vec::new(),
         };
-        if let Err(e) = tddy_core::agent_activity::append_agent_activity(site.session_dir, &record)
-        {
+        if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
+            &tddy_fs::DiskFs,
+            site.session_dir,
+            &record,
+        ) {
             log::warn!(
                 target: "tddy_daemon::connection_service",
                 "agent_activity: failed to persist a transcript tool call for session {}: {e}",

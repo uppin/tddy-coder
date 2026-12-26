@@ -173,9 +173,12 @@ impl Presenter {
             Ok(r) => {
                 self.backend.recipe = r;
                 if let Some(dir) = self.changeset_read_dir().cloned() {
-                    let mut cs = crate::changeset::read_changeset(&dir).unwrap_or_default();
+                    let mut cs = crate::changeset::read_changeset_on(&tddy_fs::DiskFs, &dir)
+                        .unwrap_or_default();
                     cs.recipe = Some(fp_name.to_string());
-                    if let Err(e) = crate::changeset::write_changeset(&dir, &cs) {
+                    if let Err(e) =
+                        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, &dir, &cs)
+                    {
                         log::warn!("finish_start_slash_structured_run: write_changeset: {}", e);
                     }
                 }
@@ -227,9 +230,13 @@ impl Presenter {
                         self.backend.start_slash_structured_run_active = structured;
                         self.backend.recipe = new_recipe;
                         if let Some(dir) = self.changeset_read_dir().cloned() {
-                            let mut cs = crate::changeset::read_changeset(&dir).unwrap_or_default();
+                            let mut cs =
+                                crate::changeset::read_changeset_on(&tddy_fs::DiskFs, &dir)
+                                    .unwrap_or_default();
                             cs.recipe = Some(cli_name.clone());
-                            if let Err(e) = crate::changeset::write_changeset(&dir, &cs) {
+                            if let Err(e) =
+                                crate::changeset::write_changeset_on(&tddy_fs::DiskFs, &dir, &cs)
+                            {
                                 log::warn!("try_handle_start_slash_line: write_changeset: {}", e);
                             }
                         }
@@ -253,10 +260,10 @@ impl Presenter {
             return;
         }
         if let Some(ref dir) = self.workflow.session_dir {
-            let mut cs = crate::changeset::read_changeset(dir)
+            let mut cs = crate::changeset::read_changeset_on(&tddy_fs::DiskFs, dir)
                 .unwrap_or_else(|_| crate::changeset::Changeset::default());
             cs.initial_prompt = Some(text.clone());
-            if let Err(e) = crate::changeset::write_changeset(dir, &cs) {
+            if let Err(e) = crate::changeset::write_changeset_on(&tddy_fs::DiskFs, dir, &cs) {
                 log::warn!("SubmitFeatureInput: persist changeset: {}", e);
             }
         }
@@ -293,7 +300,7 @@ impl Presenter {
                 self.workflow.session_dir.as_ref().map(|p| p.display().to_string()),
                 self.workflow.output_dir.as_ref().map(|p| p.display().to_string()),
             );
-            match crate::changeset::read_changeset(cs_dir) {
+            match crate::changeset::read_changeset_on(&tddy_fs::DiskFs, cs_dir) {
                 Ok(cs) => {
                     // Prefer persisted active session; else same lookup as ResumeFromError
                     // (Cursor often stores thread id on tagged sessions only).
@@ -361,7 +368,7 @@ impl Presenter {
                 cs_dir.display(),
                 goal
             );
-            match crate::changeset::read_changeset(cs_dir) {
+            match crate::changeset::read_changeset_on(&tddy_fs::DiskFs, cs_dir) {
                 Ok(cs) => {
                     let sid = crate::changeset::get_session_for_tag(&cs, goal);
                     log::info!("ResumeFromError: session_id={:?} for tag={}", sid, goal);

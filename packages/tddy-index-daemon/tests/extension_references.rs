@@ -106,7 +106,10 @@ fn the_supports_installed_under(data: &Path) -> SupportRegistry {
         tddy_fs_testing::disk_fs(),
     ));
     let failures = supports
-        .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
+        .with_installed_extensions(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &ExtensionsDir::under_data_dir(data),
+        )
         .expect("the extensions register");
     assert!(
         failures.is_empty(),

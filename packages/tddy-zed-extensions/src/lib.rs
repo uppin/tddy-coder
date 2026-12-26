@@ -42,9 +42,10 @@ mod wasm_config;
 pub use dir::ExtensionsDir;
 pub use error::ExtensionError;
 pub use grammar::{GrammarLoadError, GrammarStore};
-pub use index::{set_wasm_enabled, ExtensionSource, Index, IndexEntry};
+pub use index::{set_wasm_enabled_on, ExtensionSource, Index, IndexEntry};
 pub use install::{
-    install_from_path, install_from_registry, list, remove, InstallOutcome, InstalledExtension,
+    install_from_path_on, install_from_registry_on, list_on, remove_on, InstallOutcome,
+    InstalledExtension,
 };
 pub use language::{ExtensionLanguage, LanguageConfig};
 pub use manifest::{ExtensionManifest, GrammarEntry, LanguageServerEntry, LibEntry, LibKind};
@@ -53,7 +54,7 @@ pub use registry::Registry;
 pub use server::{client_capabilities, NoServerCommand, ServerChoice, ServerRefusal};
 pub use settings::{BinarySettings, ExtensionSettings, ServerSettings};
 pub use support::{
-    load_installed, ExtensionSupport, InstalledExtensions, InstalledLanguages, OutlineBackend,
+    load_installed_on, ExtensionSupport, InstalledExtensions, InstalledLanguages, OutlineBackend,
 };
 pub use verify::ExtensionVerify;
 pub use wasm::{

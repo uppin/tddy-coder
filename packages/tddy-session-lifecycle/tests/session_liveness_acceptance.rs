@@ -153,7 +153,7 @@ fn a_recorded_session(sessions_base: &Path, worktree: &Path, pid: Option<u32>) {
         Some(pid) => builder.with_pid(pid).build(),
         None => builder.without_pid().build(),
     };
-    write_session_yaml(&dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
 }
 
 impl LivenessDaemon {

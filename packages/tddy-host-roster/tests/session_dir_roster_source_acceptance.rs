@@ -10,8 +10,8 @@ use pretty_assertions::assert_eq;
 use tddy_core::changeset::LinkedSession;
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::{
-    unified_session_dir_path, write_changeset, write_session_metadata, Changeset, SessionMetadata,
-    SessionTarget, WorkItem,
+    unified_session_dir_path, write_changeset_on, write_session_metadata_on, Changeset,
+    SessionMetadata, SessionTarget, WorkItem,
 };
 use tddy_host_roster::{AutoHost, RosterHostKind, RosterSessionSource, SessionDirRosterSource};
 
@@ -34,9 +34,10 @@ fn a_session(
     ))
     .expect("minimal session metadata");
     shape(&mut metadata);
-    write_session_metadata(&dir, &metadata).expect("write .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).expect("write .session.yaml");
     if let Some(orchestrator) = orchestrator {
-        write_changeset(
+        write_changeset_on(
+            &tddy_fs::DiskFs,
             &dir,
             &Changeset {
                 orchestrator_session_id: Some(orchestrator.to_string()),
@@ -169,7 +170,10 @@ async fn a_queue_item_linked_to_a_session_on_another_daemon_contributes_that_dae
     // Given — the orchestrator's work item is linked to a session held by workstation-b
     let base = tempfile::tempdir().expect("tempdir");
     a_session(base.path(), ORCHESTRATOR, None, |_| {});
-    let queues = SessionWorkQueues::new(base.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        base.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(ORCHESTRATOR, "tddy-coder", 1_796_400_000_000)
         .expect("the queue is created");

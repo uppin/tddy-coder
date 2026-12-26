@@ -9,6 +9,7 @@ name = "tddy_app_debug"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 async-trait = "0.1"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }

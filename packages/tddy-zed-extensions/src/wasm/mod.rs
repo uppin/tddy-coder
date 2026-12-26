@@ -183,7 +183,7 @@ fn the_process_worktree() -> Result<WasmWorktree, ExtensionError> {
 /// choice from the settings ([`crate::server::served`]), then the opted-in extension's WASM for a
 /// server K22 left unconfigured ([`served_by_wasm`]).
 pub(crate) fn served_on(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     dir: &ExtensionsDir,
     languages: Vec<(ExtensionManifest, ExtensionLanguage)>,
 ) -> Result<Vec<Served>, ExtensionError> {
@@ -191,7 +191,7 @@ pub(crate) fn served_on(
         .iter()
         .map(|(manifest, _)| manifest.clone())
         .collect();
-    let served = crate::server::served(dir, languages)?;
+    let served = crate::server::served(&*fs, dir, languages)?;
     served_by_wasm_on(fs, dir, manifests.into_iter().zip(served).collect())
 }
 
@@ -204,7 +204,7 @@ pub(crate) fn served_on(
 /// The code-action kinds are kept as K22's step found them: they are the manifest entry's for the
 /// server, and the WASM names only that server's command.
 pub(crate) fn served_by_wasm_on(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     dir: &ExtensionsDir,
     languages: Vec<(ExtensionManifest, Served)>,
 ) -> Result<Vec<Served>, ExtensionError> {
@@ -234,7 +234,7 @@ struct OptedInWasm {
 
 impl OptedInWasm {
     fn load(
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         dir: &ExtensionsDir,
     ) -> Result<Self, ExtensionError> {
         Ok(Self {
@@ -288,7 +288,7 @@ struct WasmLoader {
     /// K22's settings, which every loaded extension's `get-settings` answers from.
     settings: ExtensionSettings,
     /// The port the host's file reads go through.
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     host: Option<Result<WasmHost, String>>,
     loaded: BTreeMap<String, Result<Option<WasmExtension>, WasmCommandError>>,
 }
@@ -424,7 +424,7 @@ mod tests {
 
         // When the installed languages are served
         let served = served_by_wasm_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &fixture.dir,
             vec![language],
         )
@@ -455,7 +455,7 @@ mod tests {
 
         // When the installed languages are served
         let served = served_by_wasm_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &fixture.dir,
             vec![language],
         )
@@ -474,7 +474,7 @@ mod tests {
 
         // When the installed languages are served
         let served = served_by_wasm_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &fixture.dir,
             vec![language],
         );

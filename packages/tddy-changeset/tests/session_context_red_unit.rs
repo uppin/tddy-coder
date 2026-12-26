@@ -1,7 +1,7 @@
 //! Lower-level Red tests for `session_context::apply_session_context_merge` (library API).
 
 use serde_json::json;
-use tddy_changeset::session_context::apply_session_context_merge;
+use tddy_changeset::session_context::apply_session_context_merge_on;
 use tempfile::tempdir;
 
 #[test]
@@ -18,7 +18,7 @@ fn apply_session_context_merge_completes_without_error_when_session_exists() {
 
     // When
     let patch = json!({"run_optional_step_x": true});
-    let result = apply_session_context_merge(&wf, session_id, &patch);
+    let result = apply_session_context_merge_on(&tddy_fs_testing::DiskFs, &wf, session_id, &patch);
 
     // Then
     assert!(
