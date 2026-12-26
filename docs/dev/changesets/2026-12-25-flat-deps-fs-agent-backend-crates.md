@@ -40,9 +40,9 @@ in [`filesystem-port.md`](../../../packages/tddy-fs/docs/filesystem-port.md).
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 561 | 550 |
-| `T` rows | 68 | 68 |
-| Deep fan-in of `tddy-fs` | 43 | 32 |
+| `P` rows | 541 | 530 |
+| `T` rows | 55 | 55 |
+| Deep fan-in of `tddy-fs` | 42 | 31 |
 
 | File (production lines) | Before | With the port | After |
 | --- | --- | --- | --- |
