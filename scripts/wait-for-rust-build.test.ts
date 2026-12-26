@@ -6,7 +6,7 @@ import { join } from "node:path";
 /**
  * `scripts/wait-for-rust-build.sh` gets the binaries CI's `Rust build` made of a commit to the VM check
  * that deploys them. These tests run it with a `gh`, a `date` and a `sleep` of their own on `PATH`, so
- * hours of waiting for a runner pass at once.
+ * an hour in the queue passes in seconds.
  */
 
 const SCRIPT = join(import.meta.dir, "wait-for-rust-build.sh");
@@ -28,31 +28,27 @@ const built = (at: number, conclusion: string): Moment => ({
 const finishedWithoutABuild = (at: number): Moment => ({ at, run: "completed", conclusion: "success" });
 const cancelled = (at: number): Moment => ({ at, run: "completed", conclusion: "cancelled" });
 
-const FAKE_GH = `
-const [bin, ...args] = process.argv.slice(2);
-const { readFileSync, mkdirSync, writeFileSync } = require("node:fs");
-const now = Number(readFileSync(bin + "/clock", "utf8"));
-const runs = JSON.parse(readFileSync(bin + "/runs.json", "utf8"));
-const at = (id) => runs[id].filter((moment) => moment.at <= now).at(-1);
-const option = (name) => args[args.indexOf(name) + 1];
-const answer = (json) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(["jq", "-r", option("--jq")], { stdin: Buffer.from(JSON.stringify(json)) });
-  process.stdout.write(stdout);
-  process.stderr.write(stderr);
-  process.exit(exitCode);
-};
-if (args[0] === "run" && args[1] === "list") {
-  if (option("--commit") !== "${SHA}" || option("--event") !== "pull_request" || option("--workflow") !== "CI") process.exit(3);
-  answer(Object.keys(runs).filter(at).sort((a, b) => b - a).map((id) => ({ databaseId: Number(id), status: at(id).run, conclusion: at(id).conclusion ?? "" })));
-} else if (args[0] === "run" && args[1] === "view") {
-  const { run, conclusion, build } = at(args[2]);
-  const jobs = build ? [{ name: "Rust build", status: build.status, conclusion: build.conclusion ?? "" }] : [];
-  answer({ status: run, conclusion: conclusion ?? "", jobs: [{ name: "Rust lint", status: "queued", conclusion: "" }, ...jobs] });
-} else if (args[0] === "run" && args[1] === "download" && option("--name") === "tddy-dist") {
-  mkdirSync(option("--dir"), { recursive: true });
-  writeFileSync(option("--dir") + "/tddy-daemon", "built by run " + args[2]);
-} else process.exit(3);
-`;
+/** Answers `gh run list|view|download` from the moment the clock stands at. */
+const fakeGh = (dir: string) => `
+now=$(<'${dir}/clock')
+option() { while [ $# -gt 1 ]; do [ "$1" = "$name" ] && { echo "$2"; return; }; shift; done; }
+answer() { jq -c --argjson now "$now" "$1" '${dir}/runs.json' | jq -r "$2"; }
+at='def at: map(select(.at <= $now)) | last;'
+jq_option=$(name=--jq option "$@")
+case "$1 $2" in
+  "run list")
+    [ "$(name=--commit option "$@")/$(name=--event option "$@")/$(name=--workflow option "$@")" = "${SHA}/pull_request/CI" ] || exit 3
+    answer "$at"' to_entries | map({id: (.key | tonumber), now: (.value | at)} | select(.now)) | sort_by(-.id)
+      | map({databaseId: .id, status: .now.run, conclusion: (.now.conclusion // "")})' "$jq_option" ;;
+  "run view")
+    answer "$at"' .["'"$3"'"] | at | {status: .run, conclusion: (.conclusion // ""),
+      jobs: [{name: "Rust lint", status: "queued", conclusion: ""},
+             (.build // empty | {name: "Rust build", status, conclusion: (.conclusion // "")})]}' "$jq_option" ;;
+  "run download")
+    [ "$(name=--name option "$@")" = tddy-dist ] || exit 3
+    dir=$(name=--dir option "$@"); mkdir -p "$dir"; printf 'built by run %s' "$3" > "$dir/tddy-daemon" ;;
+  *) exit 3 ;;
+esac`;
 
 /** Runs the script while CI's runs, newest last, go through these moments. */
 function waitFor(runs: Record<string, Moment[]>) {
@@ -63,11 +59,10 @@ function waitFor(runs: Record<string, Moment[]>) {
   };
   writeFileSync(join(bin, "clock"), "0");
   writeFileSync(join(bin, "runs.json"), JSON.stringify(runs));
-  writeFileSync(join(bin, "gh.js"), FAKE_GH);
-  command("gh", `exec '${process.execPath}' '${bin}/gh.js' '${bin}' "$@"`);
+  command("gh", fakeGh(bin));
   command("date", `cat '${bin}/clock'`);
-  // A script that never gives up ends here, after a day.
-  command("sleep", `now=$(( $(cat '${bin}/clock') + $1 )); echo "$now" > '${bin}/clock'; [ "$now" -lt 86400 ] || kill "$PPID"`);
+  // A script that never gives up ends here, after six hours.
+  command("sleep", `now=$(( $(cat '${bin}/clock') + $1 )); echo "$now" > '${bin}/clock'; [ "$now" -lt 21600 ] || kill "$PPID"`);
   const dist = join(bin, "dist");
   const { exitCode, stdout, stderr } = Bun.spawnSync(["bash", SCRIPT, SHA, "pull_request", dist], {
     env: { PATH: `${bin}:${process.env.PATH ?? ""}` },
@@ -84,7 +79,7 @@ function waitFor(runs: Record<string, Moment[]>) {
 describe("wait-for-rust-build.sh", () => {
   test("waits as long as the build waits for a runner, and then fetches what it built", () => {
     const { exitCode, binaries } = waitFor({
-      20: [queued(0), building(3 * HOUR), built(3 * HOUR + 40 * MINUTE, "success")],
+      20: [queued(0), building(80 * MINUTE), built(90 * MINUTE, "success")],
     });
 
     expect(binaries).toBe("built by run 20");
@@ -92,12 +87,12 @@ describe("wait-for-rust-build.sh", () => {
   }, 30_000);
 
   test("gives up on a build that has been running for an hour", () => {
-    const { exitCode, output, waited, binaries } = waitFor({ 20: [queued(0), building(2 * HOUR)] });
+    const { exitCode, output, waited, binaries } = waitFor({ 20: [queued(0), building(10 * MINUTE)] });
 
     expect(output).toContain(`::error::CI's Rust build for ${SHA} has been running for an hour.`);
     expect(exitCode).toBe(1);
-    expect(waited).toBeGreaterThanOrEqual(3 * HOUR);
-    expect(waited).toBeLessThan(3 * HOUR + 5 * MINUTE);
+    expect(waited).toBeGreaterThanOrEqual(HOUR + 10 * MINUTE);
+    expect(waited).toBeLessThan(HOUR + 15 * MINUTE);
     expect(binaries).toBe("none");
   }, 30_000);
 
@@ -133,7 +128,7 @@ describe("wait-for-rust-build.sh", () => {
   test("waits for the run that replaces a cancelled one", () => {
     const { exitCode, binaries } = waitFor({
       20: [building(0), built(10 * MINUTE, "cancelled"), cancelled(12 * MINUTE)],
-      21: [queued(20 * MINUTE), building(90 * MINUTE), built(120 * MINUTE, "success")],
+      21: [queued(15 * MINUTE), building(80 * MINUTE), built(90 * MINUTE, "success")],
     });
 
     expect(binaries).toBe("built by run 21");
