@@ -218,6 +218,11 @@ the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been
 5. `scripts/bazel-release-check.sh` builds the list's `build` lines with `-c opt`, the configuration master ships,
    after proving on `//tools/release-canary` that code which only breaks there fails.
 
+The shard whose share builds `tddy-tools` also runs `scripts/bazel-coverage-check.ts`, a real coverage capture
+through Bazel ([rust-code-analysis.md](../../ft/coder/rust-code-analysis.md#coverage-capture)). It is what keeps the
+`coverage-harness` config in `.bazelrc` working: the config instruments the test targets of the package a capture
+names, into an output tree of its own.
+
 The scripts that run Bazel themselves do so through `scripts/bazel-run.sh`: the committed version, an empty
 environment, no nix directory on `PATH`, no `~/.bazelrc`.
 

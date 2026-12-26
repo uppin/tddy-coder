@@ -21,21 +21,29 @@ Tool-backed targeting pass that feeds [`code-restructuring`](code-restructuring/
 
 Rust crate path (directory with `Cargo.toml`). State scope in the output.
 
+A crate with a `BUILD.bazel` in a Bazel workspace is captured through Bazel, any other through cargo
+([which and why](../../../docs/ft/coder/rust-code-analysis.md#who-builds-the-tests)).
+
 ### 2. Establish a green baseline
 
 ```bash
-./test -p <crate>
+./test -p <crate>                      # a cargo crate
+bazel test //packages/<crate>:all      # a Bazel crate
 ```
 
 Do not analyze a red tree. Record pass/fail counts.
 
 ### 3. Collect coverage
 
-From the repo root (nix dev shell required — `llvm-cov` / `llvm-profdata` on PATH):
+From the repo root. cargo needs the nix dev shell (`llvm-cov` / `llvm-profdata` on PATH); Bazel needs only
+`bazel` or `bazelisk` on PATH, or `TDDY_BAZEL` naming one:
 
 ```bash
 tddy-tools analyze coverage --path packages/<crate> --coverage-dir coverage
 ```
+
+Read the `note:` lines: each names something of the crate that this host did not run, or ran outside
+Bazel's sandbox. Coverage missing for that reason is not a finding about the code.
 
 Produces:
 

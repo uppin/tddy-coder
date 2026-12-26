@@ -2,7 +2,7 @@
 
 **Product area:** Coder / tddy-tools  
 **Status:** Active  
-**Updated:** 2026-09-16
+**Updated:** 2026-12-26
 
 ## Summary
 
@@ -64,10 +64,51 @@ tddy-tools analyze duplicate-tests --coverage-dir <dir>
 
 Given a Rust crate path, `analyze coverage`:
 
-1. Builds instrumented tests (`cargo test --no-run`).
-2. Lists tests and runs each with `LLVM_PROFILE_FILE`.
+1. Builds the crate's tests with coverage instrumentation (the two ways below).
+2. Lists the tests of each harness and runs each one by itself with `LLVM_PROFILE_FILE`.
 3. Merges profiles and exports JSON via `llvm-cov` / `llvm-profdata`.
 4. Writes normalized artifacts under the coverage directory.
+
+Only the crate under analysis is instrumented, and only its sources are in the report.
+
+### Who builds the tests
+
+The crate's files decide, and nothing else: a crate with a `BUILD.bazel`, inside a workspace with a
+`MODULE.bazel`, is built with **Bazel**; any other with **cargo**. A Bazel query or build that fails is the
+capture's error. It never falls back to cargo.
+
+| | cargo | Bazel |
+|---|---|---|
+| Harnesses | what `cargo test --no-run` builds | every `rust_test` target of the package, `manual` and `nonhermetic` ones included |
+| Instrumentation | a generated `RUSTC_WRAPPER` | the workspace's `coverage-harness` config, filtered to the package |
+| Where a test runs | the crate's directory, with the caller's environment | the target's runfiles, with the environment `bazel test` gives it |
+| `llvm-cov`, `llvm-profdata` | from `PATH` (the nix dev shell) | the ones the workspace's Rust toolchain ships |
+| Bazel or cargo | `cargo` from `PATH` | `TDDY_BAZEL`, else `bazel` or `bazelisk` from `PATH` |
+
+A workspace captured through Bazel defines the config in its `.bazelrc`:
+
+```text
+build:coverage-harness --collect_code_coverage
+build:coverage-harness --instrument_test_targets
+build:coverage-harness --platform_suffix=coverage-harness
+build:coverage-harness --build_runfile_links
+```
+
+`--platform_suffix` gives the instrumented build an output tree of its own, so it does not replace the normal
+outputs. It costs a second build of the crate's dependencies.
+
+### What a Bazel capture does not run
+
+Each is printed as a note, by name:
+
+- a target that Bazel says is incompatible with this platform (it is not built);
+- a test that the target's `args` filter out, as `bazel test` would;
+- an integration test, a binary or a library's tests that no `rust_test` target of the package builds.
+
+A `nonhermetic` target runs on this host outside Bazel's sandbox, with the host's `PATH`, and the note names
+what it needs. A capability the host lacks shows as a failed test, and the capture goes on.
+
+A package whose targets are all incompatible with the platform is an error.
 
 **Artifacts:**
 
@@ -84,7 +125,7 @@ coverage/
 
 `rust-coverage-final.json` records `functions: [{ name, line, count }]` per source file. Per-test IDs are `md5(spec + "\0" + name)` truncated to 16 hex chars.
 
-The nix dev shell provides `llvm-tools-preview` on the rust-overlay toolchain (`llvm-cov`, `llvm-profdata` on PATH).
+For cargo, the nix dev shell provides `llvm-tools-preview` on the rust-overlay toolchain (`llvm-cov`, `llvm-profdata` on PATH). A Bazel capture needs neither nix nor cargo.
 
 ## Cyclomatic complexity
 
@@ -121,4 +162,6 @@ Per-test signatures union branch and statement region keys (`s:` / `b:` prefixes
 
 - Duplicate-test comparison is within one coverage run.
 - Binary per-function coverage makes CRAP coarser than a line-weighted variant.
-- End-to-end coverage capture on a fixture crate is not yet exercised in CI (unit tests cover CRAP join and bitset logic).
+- A real capture runs in CI through Bazel only, on `tddy-code-analysis` (`scripts/bazel-coverage-check.ts`, in the [Bazel check](../../dev/guides/ci.md#bazel-check), which does not run on every pull request). The cargo path has no real capture in CI.
+- A harness with no test contributes no file: a library whose unit harness is empty is absent from the report.
+- A test that spawns another instrumented program loses that program's coverage.
