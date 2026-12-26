@@ -52,7 +52,7 @@ impl Plan {
     /// The header line for a plan that has none, computed from the files its anchors name under
     /// `root` and validated before anything is written.
     ///
-    /// Serialised exactly as [`Plan::rehashed_header`] serialises a headed plan, so a second
+    /// Serialised exactly as [`Plan::rehashed_header_on`] serialises a headed plan, so a second
     /// `snapshot` of the plan this wrote produces the same line and rewrites nothing.
     /// The header line for a plan that has none, through the filesystem port.
     pub(crate) fn header_for_anchored_files_on(

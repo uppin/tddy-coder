@@ -1,4 +1,4 @@
-//! `#fs-port`: this crate reaches disk only through the filesystem port (`tddy-fs`).
+//! `#fs-port`: this crate reaches disk only through the filesystem port (`tddy-fs-contract`).
 
 #[test]
 fn production_code_reaches_disk_only_through_the_fs_port() {

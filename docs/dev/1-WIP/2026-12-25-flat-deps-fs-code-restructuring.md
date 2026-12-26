@@ -105,9 +105,9 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
@@ -139,6 +139,18 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-code-restructuring.txt`
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
 
+### Decisions taken in [G] (by the green agent)
+
+- **The seam is n1's contract part**: the crate depends on `tddy-fs-contract` (Cargo and Bazel), its tests on `tddy-fs-testing`. No new part, no `:api`, no new allowlist row.
+- **The `DiskFs`-defaulting forms are deleted, not kept beside the port ones** (`hash_file`, `apply_workspace_edit`, `Journal::load`, `Options::default`, `PlanStore::new`, `RustSupport::default`, …): the `_on` / `with_fs` forms remain under their names, and `Options::new(fs)` replaces `Default`. Alternative (keeping the names and adding the parameter) would have renamed more call sites for no gain.
+- **Reads that bypassed an injected port now use it** (module paths, manifests, journal and ledger records inside the engine). In production every one of those ports is `DiskFs`, so behaviour is unchanged.
+- **`SupportRegistry::with_builtins` and `RustSupport` take the port**; questions that only ask whether a file is Rust's use `RustSupport::claims_source`, which needs none.
+- **Callers still holding a `tddy-fs` row pass `DiskFs`** (`tddy-index-daemon`, `tddy-tools`, `tddy-zed-extensions` tests); `tddy-index-daemon` passes its `WorkspaceIndex` port where it has one.
+- **`item_anchor_findings` moved to `runner/entry_points/check_entry_points/item_anchor_findings.rs`**, so `check_entry_points.rs` does not cross 500 production lines.
+- **Net growth of over-budget files is signature threading only**: `backends/rust.rs` +2 (the `fs` parameter of `RustBackend::new` / `from_lsp_client`), `runner/entry_points/store_run.rs` +1 (one re-wrapped call).
+- **Guide § Metrics / § Allowlist counts left to the wrap.**
+- **Off-Bazel**: `tddy-daemon-rpc` uses only `SupportRegistry` and the `LanguageSupport` trait, both unchanged; CI's cargo run is its first compile.
+
 ## TODO
 
 - [x] Record initial discovery
@@ -146,6 +158,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-code-restructuring.txt`
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs

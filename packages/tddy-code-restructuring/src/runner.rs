@@ -59,7 +59,7 @@ use std::path::{Path, PathBuf};
 /// hashes, then checkpoint the ledger folded through this operation. A crash between any two of
 /// those steps leaves a journal [`crate::journal::Journal::resume_decision`] can read, which is what
 /// makes an interrupted run resumable — so a caller driving the loop itself must commit through here
-/// rather than calling [`crate::apply::apply_workspace_edit`] directly.
+/// rather than calling [`crate::apply::apply_workspace_edit_on`] directly.
 ///
 /// The caller owns the ordering: `index` is the operation's position in the plan and `id` its stable
 /// id when it has one — both are journalled — and operations

@@ -51,10 +51,13 @@ use super::super::Options;
 
 use std::path::Path;
 
+mod item_anchor_findings;
+use item_anchor_findings::item_anchor_findings;
+
 /// Rewrite a plan's snapshot header to the working tree under `root` as it stands.
 ///
 /// Every edit to a snapshotted file invalidates the header, and until this existed recomputing it
-/// was a shell pipeline each author had to invent around [`crate::apply::hash_file`] — which is
+/// was a shell pipeline each author had to invent around [`crate::apply::hash_file_on`] — which is
 /// public, and which nothing exposed.
 ///
 /// **Line 1 and nothing else.** The plan is a command log, and a subcommand that rewrote an
@@ -456,49 +459,6 @@ fn lower_server_less_item_anchors(plan: &Plan, root: &Path, options: &Options) -
         }
     }
     Ok(lowered)
-}
-
-/// The findings a static check gives the operations whose anchors name items: what can be
-/// verified without a server — that each item lies in the module its file is — and, for an
-/// operation that passes, that the rest needs `check --deep`.
-///
-/// One finding per operation: a refused prefix replaces the deep-check finding rather than joining
-/// it. A refusal other than a malformed anchor (a manifest that cannot be read) is the check's own
-/// error.
-fn item_anchor_findings(
-    fs: &dyn tddy_fs_contract::Fs,
-    plan: &Plan,
-    root: &Path,
-) -> Result<Vec<Finding>> {
-    let mut findings = Vec::new();
-    for (index, op) in plan.ops.iter().enumerate() {
-        let names_items = op
-            .anchors()
-            .any(|anchor| matches!(anchor, Anchor::Item { .. } | Anchor::Items { .. }));
-        if !names_items {
-            continue;
-        }
-        let refused = op
-            .anchors()
-            .map(|anchor| item_anchor::prefix::refuse_a_foreign_prefix(fs, root, anchor))
-            .find_map(std::result::Result::err);
-        let detail = match refused {
-            Some(RestructureError::MalformedPlan(reason)) => reason,
-            Some(other) => return Err(other),
-            None => format!(
-                "{:?} in `{}` anchors by item, which only a deep check can resolve: its module \
-                 prefix matches the file, and whether the item is there, unambiguous and unchanged \
-                 needs `check --deep`",
-                op.op,
-                op.anchor.file()
-            ),
-        };
-        findings.push(Finding {
-            operation: index,
-            detail,
-        });
-    }
-    Ok(findings)
 }
 
 #[cfg(test)]

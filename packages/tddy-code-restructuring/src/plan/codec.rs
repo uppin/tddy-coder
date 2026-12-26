@@ -97,7 +97,7 @@ impl Plan {
     ///
     /// Only the paths the header already names. Adding the files the operations touch would be
     /// inventing a claim the author never made: the header is their statement of which files they
-    /// wrote the plan against, and [`Plan::verify_snapshot`] refuses the run when one of them has
+    /// wrote the plan against, and [`Plan::verify_snapshot_on`] refuses the run when one of them has
     /// moved since. What this produces is that statement, restated about the tree as it stands.
     pub fn rehashed_header_on(
         &self,
@@ -135,7 +135,7 @@ impl Plan {
     ///
     /// Reported, never refused: an item anchor survives an edit outside its item, so a drifted file
     /// says only that the plan was written against an older tree. A v1 plan has no hints and
-    /// reports nothing — its snapshot refuses through [`Plan::verify_snapshot`].
+    /// reports nothing — its snapshot refuses through [`Plan::verify_snapshot_on`].
     ///
     /// A hinted file that has been deleted, moved, or can no longer be read has drifted too — it is
     /// the plainest case of "older tree" — so it is reported, never an error. (`hash_file` alone
