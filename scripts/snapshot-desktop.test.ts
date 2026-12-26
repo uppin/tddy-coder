@@ -104,11 +104,15 @@ describe("desktop snapshot workflows", () => {
       expect(text(job)).toMatch(/--bundles deb,appimage/);
       expect(text(job)).toContain("scripts/bundle-desktop.sh");
       // Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
-      // development libraries and pkg-config, so the job installs no Rust toolchain, no -dev
-      // packages, and none of the protoc / cmake the old cargo build probed the host for.
+      // development libraries and pkg-config for the build, so no Rust toolchain is installed and
+      // none of the compile-time tools the old cargo build probed the host for (clang, cmake,
+      // protoc, the app's own -dev packages). What stays is the WebKitGTK stack the AppImage
+      // bundles: linuxdeploy walks the binary's shared libraries on the host.
       expect(text(job)).toContain("./.github/actions/bazel-setup");
+      expect(text(job)).toContain("libwebkit2gtk-4.1-dev");
+      expect(text(job)).toContain("pkg-config");
       expect(text(job)).not.toMatch(/dtolnay\/rust-toolchain|webrtc-prebuilt/);
-      expect(text(job)).not.toMatch(/libwebkit2gtk-4\.1-dev|clang-21|protobuf|cmake/);
+      expect(text(job)).not.toMatch(/clang-21|protobuf|cmake|libxdo|libssl-dev|patchelf/);
     }
   });
 

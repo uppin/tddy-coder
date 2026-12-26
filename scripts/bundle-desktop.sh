@@ -249,11 +249,12 @@ EOF
       ln -sf "usr/share/applications/$BINARY_NAME.desktop" "$appdir/$BINARY_NAME.desktop"
       mkdir -p "$out/appimage"
       # A runner has no FUSE loopback; APPIMAGE_EXTRACT_AND_RUN makes linuxdeploy extract itself.
-      if ! APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$appimage_arch" \
+      # OUTPUT is the env the appimage output plugin reads, like tauri's bundler sets it.
+      if ! env APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$appimage_arch" \
           LINUXDEPLOY_PLUGIN_GTK_x86_64="$tools/linuxdeploy-plugin-gtk.sh" \
+          OUTPUT="$out/appimage/$APP_NAME"_"$APP_VERSION"_"$appimage_arch".AppImage \
           "$appimage" --appimage-extract-and-run --verbosity 1 \
-          --appdir "$appdir" --plugin gtk --output appimage \
-          OUTPUT="$out/appimage/$APP_NAME"_"$APP_VERSION"_"$appimage_arch".AppImage; then
+          --appdir "$appdir" --plugin gtk --output appimage; then
         echo "bundle-desktop: linuxdeploy failed" >&2
         status=1
       fi

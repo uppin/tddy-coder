@@ -12,11 +12,12 @@ exports_files([
 
 # The built `tddy-web` dashboard, which the production Tddy Desktop binary embeds at compile time
 # (`generate_context!` reads `packages/tddy-web/dist` through tauri.conf.json's `frontendDist`). Made
-# by bun (`./release --desktop`, the Snapshot desktop jobs); a missing bundle is a compile error
-# naming the path, never a binary with an empty window.
+# by bun (`./release --desktop`, the Snapshot desktop jobs). Empty is allowed so the development
+# targets, which take none of it, build without the bundle; the production library's compile then
+# fails naming the path it was configured to embed — never a binary with an empty window.
 filegroup(
     name = "tddy-web-dist",
-    srcs = glob(["packages/tddy-web/dist/**"]),
+    srcs = glob(["packages/tddy-web/dist/**"], allow_empty = True),
     visibility = ["//visibility:public"],
 )
 

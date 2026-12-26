@@ -189,6 +189,17 @@ crate.from_cargo(
     ],
 )
 
+# The WebDriver plugin of the desktop e2e build (`bin-tddy-desktop-wdio`): an optional dependency of
+# `tddy-desktop` behind its `wdio` feature, which no workspace member enables by default — so the
+# resolution crate_universe splices has no target for it, and the wdio-featured library could not
+# link it. The spec injects it into the spliced workspace, whose resolution the committed
+# `Cargo.lock` pins; only the wdio-featured targets take it as a dependency.
+crate.spec(
+    package = "tauri-plugin-wdio-webdriver",
+    version = "1.3.0",
+    repositories = ["crates"],
+)
+
 # `wasmtime-c-api-impl`'s build.rs runs `Command::new("cmake") -P cmake/install-headers.cmake`: a bare `cmake` from `PATH`
 # (it does not read `CMAKE`), in script mode, so no make or ninja. Without this the build fails with
 # "failed to spawn `cmake`". `//bazel:cmake` is the hermetic cmake above; `CMAKE_DIR` is the directory holding it.
@@ -500,6 +511,8 @@ load("@rules_rust//crate_universe/private:selects.bzl", "selects")
 # `tauri_macros` rule with the feature added (see the annotation comment in MODULE.bazel).
 rust_proc_macro(
     name = "tauri_macros_production",
+    # The crate name `tauri` re-exports its macros through: not the target's name.
+    crate_name = "tauri_macros",
     deps = [
         "@crates__heck-0.5.0//:heck",
         "@crates__proc-macro2-1.0.106//:proc_macro2",
@@ -565,6 +578,8 @@ load("@rules_rust//crate_universe/private:selects.bzl", "selects")
 # `tauri_macros_production` (see the annotation comment in MODULE.bazel).
 rust_library(
     name = "tauri_production",
+    # The crate name every consumer names (`use tauri::…`): not the target's name.
+    crate_name = "tauri",
     deps = [
         ":build_script_build",
         "@crates__anyhow-1.0.102//:anyhow",
@@ -692,6 +707,8 @@ load("@rules_rust//crate_universe/private:selects.bzl", "selects")
 # comment in MODULE.bazel).
 rust_library(
     name = "tauri_plugin_notification_production",
+    # The crate name the application names (`tauri_plugin_notification::init()`).
+    crate_name = "tauri_plugin_notification",
     deps = [
         ":build_script_build",
         "@crates__log-0.4.32//:log",
@@ -774,6 +791,8 @@ load("@rules_rust//crate_universe/private:selects.bzl", "selects")
 # (see the annotation comment in MODULE.bazel).
 rust_library(
     name = "tauri_plugin_opener_production",
+    # The crate name the application names (`tauri_plugin_opener::init()`).
+    crate_name = "tauri_plugin_opener",
     deps = [
         ":build_script_build",
         "@crates__dunce-1.0.5//:dunce",

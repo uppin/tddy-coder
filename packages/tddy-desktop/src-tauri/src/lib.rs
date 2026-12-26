@@ -40,13 +40,13 @@ use tokio::sync::Notify;
 /// The window the dashboard is loaded into.
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 
-/// Which build this binary is: `tddy-desktop-mode=production` in the production target
-/// (`rustc_env` on `tddy-desktop-production-lib` in BUILD.bazel), `tddy-desktop-mode=development`
-/// everywhere else. Logged at startup, so `strings` on a built binary tells the two apart — the
-/// check `scripts/bundle-desktop.sh` makes before wrapping one: a development binary bundled and
-/// installed would open a blank window, because it loads a Vite server that is not there.
-const MODE_MARKER: &str = match option_env!("TDDY_DESKTOP_MODE") {
-    Some(mode) => concat!("tddy-desktop-mode=", mode),
+/// Which build this binary is: the whole marker is compiled in by the build (`TDDY_DESKTOP_MODE_MARKER`
+/// in the production target's `rustc_env`, BUILD.bazel), `tddy-desktop-mode=development` everywhere
+/// else. Logged at startup, so `strings` on a built binary tells the two apart — the check
+/// `scripts/bundle-desktop.sh` makes before wrapping one: a development binary bundled and installed
+/// would open a blank window, because it loads a Vite server that is not there.
+const MODE_MARKER: &str = match option_env!("TDDY_DESKTOP_MODE_MARKER") {
+    Some(marker) => marker,
     None => "tddy-desktop-mode=development",
 };
 
@@ -321,7 +321,7 @@ fn complete_sign_in_when_the_browser_comes_back(
 }
 
 /// The dashboard's own callback route, carrying what the browser brought back.
-fn callback_route(params: &oauth_callback::CallbackParams, config: &tauri::utils::Config) -> anyhow::Result<Url> {
+fn callback_route(params: &oauth_callback::CallbackParams, config: &tauri::Config) -> anyhow::Result<Url> {
     let base = match dashboard_url(config) {
         WebviewUrl::External(url) => url.to_string(),
         _ => "tauri://localhost/".to_string(),
@@ -358,7 +358,7 @@ fn this_process_os_user() -> anyhow::Result<String> {
 /// A development build loads the Vite server its `build.devUrl` names — the config's own default in
 /// `tauri dev`, or the one `TDDY_DESKTOP_DEV_URL` put into the context above. A production build
 /// embeds the dashboard and serves it over Tauri's asset protocol. No HTTP listener either way.
-fn dashboard_url(config: &tauri::utils::Config) -> WebviewUrl {
+fn dashboard_url(config: &tauri::Config) -> WebviewUrl {
     if tauri::is_dev() {
         if let Some(url) = config.build.dev_url.clone() {
             return WebviewUrl::External(url);
