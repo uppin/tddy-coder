@@ -81,4 +81,5 @@ tddy_rust_crate(
         "tests/supervisor_streamed_spawn.rs",
         "tests/supervisor_user_sockets.rs",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )
