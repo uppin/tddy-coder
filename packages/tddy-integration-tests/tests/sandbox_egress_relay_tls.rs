@@ -204,7 +204,7 @@ async fn routes_https_egress_from_jail_through_the_host_relay_to_a_tls_server() 
         // The agent is the probe script, run from an exec plan with the egress shim on.
         let plan = write_exec_plan_with_shim(tmp.path(), &[&claude.to_string_lossy()], true);
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
         });
         wait_for_ready(&ready_marker, Duration::from_secs(15)).await;
 

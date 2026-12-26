@@ -50,8 +50,11 @@ fn a_github_user(login: &str) -> tddy_github::GitHubUser {
 /// A daemon's signing identity, in a data directory of its own.
 fn a_daemon_key() -> (DaemonSigningKey, tempfile::TempDir) {
     let home = tempfile::tempdir().unwrap();
-    let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE))
-        .expect("a daemon generates a keypair");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &home.path().join(SIGNING_KEY_FILE),
+    )
+    .expect("a daemon generates a keypair");
     (key, home)
 }
 
@@ -85,11 +88,16 @@ fn a_peer_daemon(
     tokens: &SessionTokens,
     data_dir: std::path::PathBuf,
 ) -> TestDaemon {
-    let resolver =
-        tddy_session_lifecycle::auth::build_auth_entries_with(&config, "127.0.0.1", 0, tokens)
-            .expect("auth wiring should build")
-            .user_resolver
-            .expect("auth wiring should produce a session resolver");
+    let resolver = tddy_session_lifecycle::auth::build_auth_entries_with(
+        &config,
+        "127.0.0.1",
+        0,
+        tokens,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .expect("auth wiring should build")
+    .user_resolver
+    .expect("auth wiring should produce a session resolver");
     let base = data_dir.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     TestDaemon::from_host(DaemonSessionHost::new(

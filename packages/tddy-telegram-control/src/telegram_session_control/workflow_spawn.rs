@@ -246,8 +246,10 @@ impl TelegramWorkflowSpawn {
     ) -> anyhow::Result<spawner::SpawnResult> {
         let inputs = self.resolve_spawn_inputs(project_id, agent, recipe)?;
         let opts = telegram_spawn_options(&inputs, project_id, new_session_id);
-        let coder_log_yaml =
-            spawner::coder_log_config_yaml(self.config.coder_config_path.as_deref());
+        let coder_log_yaml = spawner::coder_log_config_yaml_on(
+            &tddy_fs::DiskFs,
+            self.config.coder_config_path.as_deref(),
+        );
         if let Some(ref client) = self.spawn_client {
             let req = spawn_worker::build_spawn_request(
                 &self.os_user,
@@ -265,6 +267,7 @@ impl TelegramWorkflowSpawn {
             let (child_log_level, child_log_format) =
                 spawner::child_log_yaml_tuning(self.config.log.as_ref());
             spawner::spawn_as_user(
+                &tddy_fs::DiskFs,
                 &self.os_user,
                 &inputs.tool_path,
                 &self.tddy_data_dir,
@@ -302,12 +305,19 @@ impl TelegramWorkflowSpawn {
                     &inputs.livekit,
                     telegram_spawn_options(&inputs, project_id, new_session_id),
                     self.config.log.as_ref(),
-                    spawner::coder_log_config_yaml(self.config.coder_config_path.as_deref()),
+                    spawner::coder_log_config_yaml_on(
+                        &tddy_fs::DiskFs,
+                        self.config.coder_config_path.as_deref(),
+                    ),
                     spawner::StartupWatch::from_config(&self.config),
                 );
                 match tokio::time::timeout(
                     timeout,
-                    tddy_spawn::supervisor_spawn::spawn_session_via_supervisor(&socket_path, &req),
+                    tddy_spawn::supervisor_spawn::spawn_session_via_supervisor(
+                        &tddy_fs::DiskFs,
+                        &socket_path,
+                        &req,
+                    ),
                 )
                 .await
                 {

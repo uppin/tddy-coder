@@ -106,7 +106,7 @@ fn generated_public_key(library: &VmLibrary, name: &str) -> String {
 async fn seeds_a_new_vm_with_the_public_key_of_the_pair_it_generated_for_that_vm() {
     // Given a library holding a prepared base
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     a_prepared_base_in(&library, "debian-12");
 
@@ -132,7 +132,7 @@ async fn seeds_a_new_vm_with_the_public_key_of_the_pair_it_generated_for_that_vm
 async fn names_a_fresh_instance_so_cloud_init_re_runs_its_ssh_module_on_the_new_overlay() {
     // Given a library holding a prepared base
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     a_prepared_base_in(&library, "debian-12");
 
@@ -150,7 +150,7 @@ async fn names_a_fresh_instance_so_cloud_init_re_runs_its_ssh_module_on_the_new_
 async fn packs_the_seed_into_a_cidata_iso_beside_the_vms_own_overlay() {
     // Given a library holding a prepared base
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     a_prepared_base_in(&library, "debian-12");
 

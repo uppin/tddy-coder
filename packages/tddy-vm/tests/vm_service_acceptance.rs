@@ -104,9 +104,10 @@ async fn assert_unauthenticated(
 async fn define_vm_then_list_shows_it() {
     // Given — a fresh VmService backed by MockVm with a valid resolver
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -145,9 +146,10 @@ async fn define_vm_then_list_shows_it() {
 async fn start_vm_and_get_running_status() {
     // Given — a defined VM
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -197,9 +199,10 @@ async fn start_vm_and_get_running_status() {
 async fn stop_vm_returns_stopped_status() {
     // Given — a running VM
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -286,9 +289,10 @@ async fn build_vm_image_streams_progress_messages() {
     // BuildVmImage must return a server stream ending with a Done or Error message.
     let _buildroot_guard = BuildrootDirGuard::unset();
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -325,9 +329,10 @@ async fn build_vm_image_streams_progress_messages() {
 #[tokio::test]
 async fn list_vms_with_invalid_token_returns_unauthenticated() {
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -346,9 +351,10 @@ async fn list_vms_with_invalid_token_returns_unauthenticated() {
 #[tokio::test]
 async fn define_vm_with_invalid_token_returns_unauthenticated() {
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -375,9 +381,10 @@ async fn define_vm_with_invalid_token_returns_unauthenticated() {
 async fn list_vm_images_returns_empty_when_no_images_built() {
     // With no built images in the scan dir, ListVmImages returns an empty list (no error).
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -399,9 +406,10 @@ async fn list_vm_images_returns_empty_when_no_images_built() {
 #[tokio::test]
 async fn list_vm_images_with_invalid_token_returns_unauthenticated() {
     let _dir = tempdir().unwrap();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -429,9 +437,10 @@ async fn build_vm_image_adapter_still_delivers_progress_messages() {
     let _buildroot_guard = BuildrootDirGuard::unset();
     let _dir = tempdir().unwrap();
     let registry = TaskRegistry::new();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), registry.clone());
 
@@ -474,9 +483,10 @@ async fn vm_build_task_appears_in_registry_after_build_call() {
     let _buildroot_guard = BuildrootDirGuard::unset();
     let _dir = tempdir().unwrap();
     let registry = TaskRegistry::new();
-    let manager = Arc::new(VmManager::new(
+    let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
     ));
     let svc = VmServiceImpl::new(manager, test_resolver(), registry.clone());
     let bridge = RpcBridge::new(VmServiceServer::new(svc));

@@ -66,7 +66,11 @@ fn vm_spec_serde_round_trip_with_build_target() {
 
 fn make_manager() -> (tempfile::TempDir, VmManager) {
     let dir = tempdir().unwrap();
-    let manager = VmManager::new(&dir.path().join("vms.json"), Box::new(MockVm::new()));
+    let manager = VmManager::with_fs(
+        &dir.path().join("vms.json"),
+        Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
+    );
     (dir, manager)
 }
 
@@ -196,7 +200,7 @@ fn a_library_manager_with_vm(arch: VmArch, name: &str) -> (TempDir, VmManager, A
 
 /// A library rooted at `dir` holding exactly one VM manifest, for `name` on `arch`.
 fn a_library_with_vm(dir: &TempDir, arch: VmArch, name: &str) -> VmLibrary {
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     library
         .write_manifest(&VmManifest {

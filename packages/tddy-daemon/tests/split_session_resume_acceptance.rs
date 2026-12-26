@@ -111,8 +111,11 @@ const PEER_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(45);
 fn the_signing_key_of(instance_id: &str) -> DaemonSigningKey {
     static KEYS: OnceLock<tempfile::TempDir> = OnceLock::new();
     let keys = KEYS.get_or_init(|| tempfile::tempdir().expect("a directory for this run's keys"));
-    DaemonSigningKey::load_or_generate(&keys.path().join(format!("{instance_id}-signing_key.pem")))
-        .expect("a daemon generates its keypair")
+    DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &keys.path().join(format!("{instance_id}-signing_key.pem")),
+    )
+    .expect("a daemon generates its keypair")
 }
 
 /// The credential the browser presents on `ResumeSession`, signed by this daemon — the one the

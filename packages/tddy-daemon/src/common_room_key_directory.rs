@@ -182,7 +182,8 @@ mod tests {
 
     fn a_daemon() -> (DaemonSigningKey, tempfile::TempDir) {
         let home = tempfile::tempdir().expect("a temporary directory");
-        let key = DaemonSigningKey::load_or_generate(
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &home.path().join(tddy_daemon_auth::SIGNING_KEY_FILE),
         )
         .expect("a daemon generates a keypair");

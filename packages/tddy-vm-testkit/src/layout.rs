@@ -103,7 +103,10 @@ impl TestkitLayout {
 
     /// The library the images live in.
     pub fn library(&self) -> VmLibrary {
-        VmLibrary::new(self.library_root())
+        VmLibrary::with_fs(
+            self.library_root(),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        )
     }
 
     /// Where the builder guest writes the binaries it built.

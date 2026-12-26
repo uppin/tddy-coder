@@ -384,7 +384,8 @@ impl PausedConversation {
 /// caller minting its own "agent" token would hold.
 fn an_agent_token_from_a_key_nobody_trusts() -> String {
     let home = tempfile::tempdir().expect("a stranger's key home");
-    let stranger = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+    let stranger = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
         &home.path().join(tddy_daemon_auth::SIGNING_KEY_FILE),
     )
     .expect("the stranger generates a key");

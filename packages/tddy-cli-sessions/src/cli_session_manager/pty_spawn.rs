@@ -266,6 +266,7 @@ impl CliSessionManager {
             .into_iter()
             .collect::<std::collections::BTreeMap<_, _>>();
         let spawned = tddy_spawn::supervisor_pty::spawn_pty_via_supervisor(
+            &tddy_fs::DiskFs,
             socket_path,
             user,
             &spec.argv,

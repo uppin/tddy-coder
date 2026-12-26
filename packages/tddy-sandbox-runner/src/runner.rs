@@ -26,23 +26,22 @@ use tddy_service::tonic_sandbox::sandbox_service_server::{
     SandboxService as TonicSandboxService, SandboxServiceServer as TonicSandboxServiceServer,
 };
 
+use tddy_fs_contract::Fs;
 use tddy_sandbox::{
     append_line_on, egress_log_path, session_id_from_env, EgressPolicy, SANDBOX_RUNNER_FAILURE,
     SANDBOX_RUNNER_LOG,
 };
 
-/// The filesystem the runner reads and writes through: `DiskFs` until the composition root
-/// (this binary's `main`) installs another via [`set_runner_fs`].
-static RUNNER_FS: std::sync::OnceLock<Arc<dyn tddy_fs::Fs>> = std::sync::OnceLock::new();
+/// The filesystem the runner reads and writes through, installed by the run's entry point.
+static RUNNER_FS: std::sync::OnceLock<Arc<dyn Fs>> = std::sync::OnceLock::new();
 
-/// Install the filesystem runner output goes through. Called once by `main` before boot.
-pub fn set_runner_fs(fs: Arc<dyn tddy_fs::Fs>) {
+pub(crate) fn set_runner_fs(fs: Arc<dyn Fs>) {
     let _ = RUNNER_FS.set(fs);
 }
 
 /// `env_logger`'s pipe into the runner log: each write is one append through the port.
 struct RunnerLogWriter {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn Fs>,
     path: PathBuf,
 }
 
@@ -57,12 +56,8 @@ impl std::io::Write for RunnerLogWriter {
     }
 }
 
-/// The filesystem the runner reads and writes through.
-pub(crate) fn runner_fs() -> Arc<dyn tddy_fs::Fs> {
-    RUNNER_FS
-        .get()
-        .map(Arc::clone)
-        .unwrap_or_else(|| Arc::new(tddy_fs::DiskFs))
+pub(crate) fn runner_fs() -> Arc<dyn Fs> {
+    Arc::clone(RUNNER_FS.get().expect("a run installs its filesystem"))
 }
 // The in-jail PTY decodes the resize escape the same way every other PTY host does.
 use tddy_pty::strip_resize as strip_resize_escape;
@@ -1065,11 +1060,11 @@ impl tddy_service::proto::sandbox::SandboxService for SandboxRunnerService {
 
 /// Resolve out-of-band secrets passed via `TDDY_SECRET_<NAME>=<file path>` entries.
 ///
-/// For each such entry, read the file at the path, yield `(<NAME>, contents)` to be set on the
-/// inner Claude PTY child only, and unlink the file so the secret does not linger in scratch. The
-/// secret value never travels through `sandbox-exec` argv or the broad env list — only the file
-/// path does.
+/// Each such file is read, yielded as `(<NAME>, contents)` for the inner Claude PTY child only, and
+/// unlinked so it does not linger in scratch. The secret value never travels through `sandbox-exec`
+/// argv or the broad env list — only the file path does.
 pub fn resolve_secret_envs(
+    fs: &dyn Fs,
     vars: &std::collections::BTreeMap<String, String>,
 ) -> Vec<(String, String)> {
     const PREFIX: &str = "TDDY_SECRET_";
@@ -1078,10 +1073,10 @@ pub fn resolve_secret_envs(
         let Some(name) = key.strip_prefix(PREFIX) else {
             continue;
         };
-        match runner_fs().read_to_string(Path::new(path)) {
+        match fs.read_to_string(Path::new(path)) {
             Ok(value) => {
                 resolved.push((name.to_string(), value));
-                let _ = runner_fs().remove_file(Path::new(path));
+                let _ = fs.remove_file(Path::new(path));
             }
             Err(e) => {
                 boot_log("ERROR", &format!("secret {name}: read {path} failed: {e}"));
@@ -1956,7 +1951,8 @@ fn notify_when_the_process_exits(
 }
 
 /// Run the sandbox gRPC server and claude PTY until shutdown.
-pub async fn run_sandbox_runner(args: SandboxRunnerArgs) -> Result<()> {
+pub async fn run_sandbox_runner(args: SandboxRunnerArgs, fs: Arc<dyn Fs>) -> Result<()> {
+    set_runner_fs(fs);
     prepare_runner_boot("run_sandbox_runner", &args);
     let result = run_sandbox_runner_inner(args, None).await;
     finish_runner_run("run_sandbox_runner", result)
@@ -1964,19 +1960,22 @@ pub async fn run_sandbox_runner(args: SandboxRunnerArgs) -> Result<()> {
 
 /// Serve a sandboxed `workspace` session's tool calls against `worktree`, hosting no agent.
 ///
-/// The counterpart to [`run_sandbox_runner`] for a jail with nothing in it but the checkout: the
-/// host sends `in_jail_tool_request` over the `SessionChannel` and this answers
-/// `in_jail_tool_response`, so the confinement around a tool call is the kernel's rather than the
-/// tool engine's path checks (`docs/ft/daemon/remote-codebase-mode.md` § Workspace tool sandbox).
-pub async fn run_workspace_tool_runner(args: SandboxRunnerArgs, worktree: PathBuf) -> Result<()> {
+/// [`run_sandbox_runner`] for a jail holding only the checkout: the host's `in_jail_tool_request`
+/// is answered with `in_jail_tool_response`, so the kernel, not the tool engine's path checks,
+/// confines a tool call (`docs/ft/daemon/remote-codebase-mode.md` § Workspace tool sandbox).
+pub async fn run_workspace_tool_runner(
+    args: SandboxRunnerArgs,
+    worktree: PathBuf,
+    fs: Arc<dyn Fs>,
+) -> Result<()> {
+    set_runner_fs(fs);
     prepare_runner_boot("run_workspace_tool_runner", &args);
     let result = run_workspace_tool_runner_inner(&args, worktree).await;
     finish_runner_run("run_workspace_tool_runner", result)
 }
 
-/// The runner's shared body. With `exec_plan`, the PTY runs the plan's argv and env
-/// ([`crate::exec_plan::run_exec_plan`]) instead of one of the agent modes' own; everything around
-/// it — the egress shim, the tool-IPC server, the `SessionChannel` — is the same.
+/// The runner's shared body. With `exec_plan`, the PTY runs that plan's argv and env (see
+/// `crate::exec_plan::run_exec_plan`); the egress shim, tool-IPC and `SessionChannel` are the same.
 pub(crate) async fn run_sandbox_runner_inner(
     args: SandboxRunnerArgs,
     exec_plan: Option<crate::exec_plan::ExecPlan>,
@@ -2257,13 +2256,14 @@ pub async fn connect_sandbox_client_uds(uds_path: &Path) -> Result<SandboxClient
 
 /// Connect a tonic client to the sandbox gRPC endpoint (port read from ready marker).
 pub async fn connect_sandbox_client(
+    fs: &dyn Fs,
     ready_marker: &Path,
 ) -> Result<
     tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
         tonic::transport::Channel,
     >,
 > {
-    let port_str = runner_fs()
+    let port_str = fs
         .read_to_string(ready_marker)
         .context("read ready marker")?;
     let port: u16 = port_str.trim().parse().context("parse grpc port")?;

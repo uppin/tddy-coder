@@ -9,12 +9,12 @@
 //!
 //! The backing reference is **relative** ([`relative_backing_path`]), so a whole library of
 //! layers relocates as a unit. A qcow2 resolves such a reference against the directory
-//! holding the *referencing* image, which is why [`build_cloud_init_image`] creates the
+//! holding the *referencing* image, which is why [`build_cloud_init_image_on`] creates the
 //! overlay at its final `overlay_output` path and never moves it afterwards; `output_dir`
 //! is scratch space for everything else the bake produces.
 //!
 //! All argv/document-rendering logic is exposed as pure, unit-testable builder
-//! functions; [`build_cloud_init_image`] composes them into the full pipeline.
+//! functions; [`build_cloud_init_image_on`] composes them into the full pipeline.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -239,7 +239,7 @@ struct RenderedUserDataDoc<'a> {
 /// A basic netplan v2 DHCP config for the primary NIC (matches both `en*` and `eth*`
 /// interface naming schemes), written as a `write_files` entry so the guest gets
 /// network access on first boot. Not exercised by a unit test — needed for the real
-/// VM boot in [`build_cloud_init_image`] to reach the network at all.
+/// VM boot in [`build_cloud_init_image_on`] to reach the network at all.
 const NETPLAN_DHCP_CONTENT: &str = "network:\n  version: 2\n  ethernets:\n    all-en:\n      match:\n        name: \"en*\"\n      dhcp4: true\n    all-eth:\n      match:\n        name: \"eth*\"\n      dhcp4: true\n";
 
 /// Map `users`, substituting the `{{SSH_PUBLIC_KEY}}` placeholder in each user's
@@ -755,13 +755,13 @@ pub enum CloudInitOutcome {
 /// the same from outside as the held `tokio::fs::File` it replaces: lines in order,
 /// never truncated after creation.
 pub struct BootLog {
-    fs: tddy_fs::AsyncFs,
+    fs: tddy_fs_contract::AsyncFs,
     path: std::path::PathBuf,
 }
 
 impl BootLog {
     /// Create (or truncate) the log at `path` and open it for appending.
-    pub async fn create(fs: &tddy_fs::AsyncFs, path: &Path) -> Result<Self, VmError> {
+    pub async fn create(fs: &tddy_fs_contract::AsyncFs, path: &Path) -> Result<Self, VmError> {
         fs.write(path, Vec::new()).await.map_err(|e| {
             VmError::BuildFailed(format!("failed to create boot log {}: {e}", path.display()))
         })?;
@@ -809,7 +809,7 @@ pub struct CloudInitLibraryPaths {
     /// The downloaded/cached input base image, imported into `images/01-base/`.
     pub base_image_in_01_base: PathBuf,
     /// The provisioned delta overlay produced by [`overlay_create_argv`] +
-    /// [`build_cloud_init_image`], in `images/02-prepared-base/`.
+    /// [`build_cloud_init_image_on`], in `images/02-prepared-base/`.
     ///
     /// The only image the build produces: it chains onto whatever it was baked from and
     /// holds nothing of it, so there is no second, flattened half to name.
@@ -837,7 +837,7 @@ pub fn cloud_init_library_paths(
 
 // ── Orchestrator ──────────────────────────────────────────────────────────────────
 
-/// Options for [`build_cloud_init_image`].
+/// Options for [`build_cloud_init_image_on`].
 #[derive(Debug, Clone)]
 pub struct CloudInitBuildOptions {
     pub name: String,
@@ -930,7 +930,7 @@ async fn run_iso_tool(program: &str, args: &[String]) -> Result<(), String> {
 /// Generate a fresh ed25519 keypair at `<output_dir>/id_<name>` and return the contents of
 /// the resulting `.pub` file, for the seed's `authorized_keys` to carry.
 async fn generate_ssh_keypair(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     output_dir: &Path,
     name: &str,
 ) -> Result<String, VmError> {
@@ -1013,7 +1013,7 @@ async fn handle_boot_timeout(
 
 /// Boot the provisioned overlay with the seed ISO attached and watch the serial
 /// console for the completion token, per the orchestration flow documented on
-/// [`build_cloud_init_image`].
+/// [`build_cloud_init_image_on`].
 ///
 /// Every serial console line is both forwarded to `progress` (ephemeral) and appended to
 /// `boot_log_path` (durable), so a failed or timed-out bake can be investigated after the
@@ -1023,7 +1023,7 @@ async fn handle_boot_timeout(
 /// onto the console between [`GUEST_LOG_BEGIN_MARKER`] and [`GUEST_LOG_END_MARKER`] before
 /// signalling, on the success and the failure path alike.
 async fn boot_and_bake(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     opts: &CloudInitBuildOptions,
     overlay_path: &Path,
     iso_path: &Path,
@@ -1117,7 +1117,7 @@ async fn boot_and_bake(
 /// Resolve the SSH public key for the seed: read `opts.ssh_public_key` if given,
 /// otherwise generate a fresh ed25519 keypair in `opts.output_dir` (step 3).
 async fn resolve_ssh_public_key(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     opts: &CloudInitBuildOptions,
 ) -> Result<String, VmError> {
     match &opts.ssh_public_key {
@@ -1148,7 +1148,7 @@ fn derive_completion_token(opts: &CloudInitBuildOptions) -> Result<String, VmErr
 /// keys, and whatever the caller's `write_files` hold — so it must not be readable by other
 /// local accounts, not even for the span of the bake.
 async fn write_owner_only(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     path: &Path,
     contents: &str,
 ) -> Result<(), VmError> {
@@ -1167,7 +1167,7 @@ async fn write_owner_only(
 /// Render and write the NoCloud `user-data`/`meta-data` seed into `<output_dir>/seed/
 /// nocloud/` (step 5). Returns the seed directory path.
 async fn write_nocloud_seed(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     opts: &CloudInitBuildOptions,
     ssh_public_key: &str,
     token: &str,
@@ -1231,23 +1231,8 @@ async fn build_seed_iso(
 /// such a file refuses. Re-baking a layer replaces it, so anything already chained onto the
 /// old one is orphaned — the same contract [`crate::library::VmLibrary::import_base_image`]
 /// has for `images/01-base/`.
-pub async fn create_chained_overlay(
-    overlay_output: &Path,
-    base_image_src: &Path,
-    disk_size: &str,
-) -> Result<PathBuf, VmError> {
-    create_chained_overlay_on(
-        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        overlay_output,
-        base_image_src,
-        disk_size,
-    )
-    .await
-}
-
-/// [`create_chained_overlay`] through the filesystem port.
 pub async fn create_chained_overlay_on(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     overlay_output: &Path,
     base_image_src: &Path,
     disk_size: &str,
@@ -1295,7 +1280,7 @@ pub async fn create_chained_overlay_on(
 }
 
 /// Resolve `path` — which must already exist — to an absolute, symlink-free path.
-async fn canonical(fs: &tddy_fs::AsyncFs, path: &Path) -> Result<PathBuf, VmError> {
+async fn canonical(fs: &tddy_fs_contract::AsyncFs, path: &Path) -> Result<PathBuf, VmError> {
     fs.sync()
         .canonicalize(path)
         .map_err(|e| VmError::BuildFailed(format!("failed to resolve {}: {e}", path.display())))
@@ -1307,7 +1292,7 @@ async fn canonical(fs: &tddy_fs::AsyncFs, path: &Path) -> Result<PathBuf, VmErro
 /// the new one, and a truncate-in-place would leave a file that is neither until the create
 /// finishes.
 async fn unseal_existing_overlay(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     overlay_path: &Path,
 ) -> Result<(), VmError> {
     match fs.remove_file(overlay_path).await {
@@ -1320,10 +1305,10 @@ async fn unseal_existing_overlay(
     }
 }
 
-/// [`create_chained_overlay`] for a bake, reporting a failure through `progress` on the way
+/// [`create_chained_overlay_on`] for a bake, reporting a failure through `progress` on the way
 /// out — the bake's only channel to whoever is watching it.
 async fn create_overlay(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     opts: &CloudInitBuildOptions,
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<PathBuf, VmError> {
@@ -1345,7 +1330,7 @@ async fn create_overlay(
 /// exactly like a finished layer to the next run's existence check. Callers cache on
 /// "the output is there", and only a finished layer may answer to that.
 async fn discard_unbaked_overlay(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     overlay_path: &Path,
     progress: &(dyn Fn(&str) + Sync),
 ) {
@@ -1380,21 +1365,8 @@ async fn discard_unbaked_overlay(
 /// Returns the overlay path on success. `opts.base_image_src` is only ever read. A bake that
 /// fails leaves no overlay behind (see [`discard_unbaked_overlay`]), so the presence of the
 /// output file remains a reliable answer to "is this layer built?".
-pub async fn build_cloud_init_image(
-    opts: &CloudInitBuildOptions,
-    progress: &(dyn Fn(&str) + Sync),
-) -> Result<PathBuf, VmError> {
-    build_cloud_init_image_on(
-        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        opts,
-        progress,
-    )
-    .await
-}
-
-/// [`build_cloud_init_image`] through the filesystem port.
 pub async fn build_cloud_init_image_on(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     opts: &CloudInitBuildOptions,
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<PathBuf, VmError> {
@@ -1438,7 +1410,7 @@ pub async fn build_cloud_init_image_on(
         return Err(e);
     }
 
-    crate::library::set_readonly_file(&overlay_path)?;
+    crate::library::set_readonly_file_on(&**fs.sync(), &overlay_path)?;
 
     progress("Cloud-init image build complete");
     Ok(overlay_path)
@@ -1488,27 +1460,8 @@ pub fn vm_instance_id(vm_name: &str) -> String {
 /// Rendered with [`render_user_data_without_completion`]: the bake renderer's completion
 /// script halts the guest the moment cloud-init finishes, which for a VM meant to be worked
 /// with is a power-off seconds after boot.
-pub async fn write_vm_login_seed_iso(
-    seed_dir: &Path,
-    iso_output: &Path,
-    vm_name: &str,
-    username: &str,
-    ssh_public_key: &str,
-) -> Result<PathBuf, VmError> {
-    write_vm_login_seed_iso_on(
-        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        seed_dir,
-        iso_output,
-        vm_name,
-        username,
-        ssh_public_key,
-    )
-    .await
-}
-
-/// [`write_vm_login_seed_iso`] through the filesystem port.
 pub async fn write_vm_login_seed_iso_on(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     seed_dir: &Path,
     iso_output: &Path,
     vm_name: &str,

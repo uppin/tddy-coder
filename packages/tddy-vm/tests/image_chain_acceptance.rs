@@ -325,7 +325,7 @@ async fn creating_a_vm_smaller_than_its_prepared_base_is_refused() {
     );
 
     // When a VM is created from it with a smaller disk
-    let vm_library = tddy_vm::VmLibrary::new(library.root.clone());
+    let vm_library = tddy_vm::VmLibrary::with_fs(library.root.clone(), tddy_fs_testing::disk_fs());
     let manifest = a_manifest_with_disk_size("too-small", "prepared", "32M");
     let refused = vm_library.create_vm(&manifest).await;
 
@@ -357,7 +357,7 @@ async fn creating_a_vm_at_least_as_large_as_its_prepared_base_is_allowed() {
         &library.prepared_dir(),
     );
 
-    let vm_library = tddy_vm::VmLibrary::new(library.root.clone());
+    let vm_library = tddy_vm::VmLibrary::with_fs(library.root.clone(), tddy_fs_testing::disk_fs());
     let manifest = a_manifest_with_disk_size("big-enough", "prepared", "128M");
 
     vm_library

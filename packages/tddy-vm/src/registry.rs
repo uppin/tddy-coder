@@ -54,19 +54,15 @@ pub struct VmManager {
     storage: Storage,
     backend: Arc<dyn Vm>,
     pub(crate) vms: Mutex<HashMap<String, (VmSpec, VmHandle)>>,
-    pub(crate) fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl VmManager {
-    pub fn new(state_file: &Path, backend: Box<dyn Vm>) -> Self {
-        Self::with_fs(state_file, backend, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`VmManager::new`] with the filesystem port the state file runs through.
+    /// A manager keeping its state in `state_file`, read and written through `fs`.
     pub fn with_fs(
         state_file: &Path,
         backend: Box<dyn Vm>,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         let vms = if fs.exists(state_file) {
             if let Ok(json) = fs.read_to_string(state_file) {
@@ -303,7 +299,8 @@ impl VmManager {
             let manifest = self.run_manifest_for(spec)?;
             // Resolved before the state moves to Booting: an unresolvable firmware image is
             // a failed start, and the VM must be left as it was rather than stuck Booting.
-            let firmware = uefi_firmware_for(manifest.run.arch, &self.vm_state_dir(name), name)?;
+            let firmware =
+                uefi_firmware_for(&*self.fs, manifest.run.arch, &self.vm_state_dir(name), name)?;
             let seed_iso = self.login_seed_iso_for(name, &manifest);
 
             handle.state = VmState::Booting;

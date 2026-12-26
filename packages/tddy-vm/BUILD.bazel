@@ -5,7 +5,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-build",
         "//packages/tddy-build-qemu",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-host-service",
         "//packages/tddy-rpc",
         "//packages/tddy-service",

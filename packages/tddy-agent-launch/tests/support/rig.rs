@@ -229,6 +229,7 @@ impl CloneRig {
         let shell = tddy_spawn::os_user_shell::OsUserShell::new(
             current_os_user(),
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .with_agent_socket(agent_socket);
         let url = self.sshd.clone_url();
@@ -288,8 +289,14 @@ impl CloneRig {
         let clone = tokio::task::spawn_blocking(move || {
             let pairs: Vec<(&str, &str)> =
                 env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-            tddy_spawn::spawner::clone_as_user_with_env(&current_os_user(), &url, &dest, &pairs)
-                .map_err(|e| format!("{e:#}"))
+            tddy_spawn::spawner::clone_as_user_with_env(
+                &tddy_fs::DiskFs,
+                &current_os_user(),
+                &url,
+                &dest,
+                &pairs,
+            )
+            .map_err(|e| format!("{e:#}"))
         });
         let outcome = tokio::time::timeout(A_CLONE_THAT_HANGS, clone)
             .await

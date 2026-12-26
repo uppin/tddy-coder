@@ -125,6 +125,7 @@ impl BuildContext {
             // become another user itself (#supervised-host 7/7).
             let user_runner = Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 self.options.spawn_backend.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ));
             #[cfg(unix)]
             tddy_host_service::ssh_agent::set_user_runner((*user_runner).clone());

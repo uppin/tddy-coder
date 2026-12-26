@@ -236,7 +236,8 @@ async fn a_runner_with_its_shim_enforcing(
         initial_rows: 24,
     };
     tokio::spawn(async move {
-        let _ = tddy_sandbox_runner::run_sandbox_runner(args).await;
+        let _ = tddy_sandbox_runner::run_sandbox_runner(args, std::sync::Arc::new(tddy_fs::DiskFs))
+            .await;
     });
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
@@ -252,7 +253,7 @@ async fn a_runner_with_its_shim_enforcing(
         );
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    let client = tddy_sandbox_runner::connect_sandbox_client(&ready_marker)
+    let client = tddy_sandbox_runner::connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
         .await
         .expect("connect the runner");
     let (terminal_tx, _terminal_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();

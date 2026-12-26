@@ -226,10 +226,16 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
         &config,
         Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+        &tddy_fs::DiskFs,
     )
     .expect("the session identity builds");
-    let auth = tddy_daemon_auth::auth::build_auth_entries(&config, "127.0.0.1", 0)
-        .expect("the daemon's auth must build");
+    let auth = tddy_daemon_auth::auth::build_auth_entries(
+        &config,
+        "127.0.0.1",
+        0,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .expect("the daemon's auth must build");
     let user_resolver: UserResolver = session.user_resolver.clone();
     let tokens = session.tokens.clone();
 

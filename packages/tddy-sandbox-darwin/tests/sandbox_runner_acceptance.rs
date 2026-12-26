@@ -91,7 +91,7 @@ async fn stop_runner(runner_task: tokio::task::JoinHandle<()>) {
 
 /// Host-side SessionChannel loop (mirrors `dial_and_bridge` in the daemon).
 async fn open_host_session_channel(ready_marker: &Path) -> tokio::task::JoinHandle<()> {
-    let mut client = connect_sandbox_client(ready_marker)
+    let mut client = connect_sandbox_client(&tddy_fs::DiskFs, ready_marker)
         .await
         .expect("connect sandbox grpc");
 
@@ -164,12 +164,12 @@ async fn sandbox_runner_echo_unary_round_trips() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
 
-        let mut client = connect_sandbox_client(&ready_marker)
+        let mut client = connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
             .await
             .expect("connect sandbox grpc");
 
@@ -208,12 +208,12 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
 
-        let mut client = connect_sandbox_client(&ready_marker)
+        let mut client = connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
             .await
             .expect("connect sandbox grpc");
 
@@ -281,12 +281,12 @@ async fn sandbox_runner_session_channel_streams_pty_output_and_accepts_input() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
 
-        let mut client = connect_sandbox_client(&ready_marker)
+        let mut client = connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
             .await
             .expect("connect sandbox grpc");
         let (host_tx, host_rx) = tokio::sync::mpsc::channel(64);
@@ -374,7 +374,7 @@ async fn sandbox_runner_session_channel_tool_exec_round_trips() {
         std::env::set_var("TDDY_SANDBOX_TOOL_IPC", &tool_ipc);
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;

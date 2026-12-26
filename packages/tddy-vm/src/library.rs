@@ -46,7 +46,7 @@ pub const MANIFEST_FILENAME: &str = "manifest.yaml";
 #[derive(Clone)]
 pub struct VmLibrary {
     root: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl std::fmt::Debug for VmLibrary {
@@ -58,14 +58,8 @@ impl std::fmt::Debug for VmLibrary {
 }
 
 impl VmLibrary {
-    /// Create a library handle rooted at `root`. Does not touch the filesystem — call
-    /// [`VmLibrary::init`] to create the directory tree.
-    pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self::with_fs(root, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`VmLibrary::new`] with the filesystem port the library's files run through.
-    pub fn with_fs(root: impl Into<PathBuf>, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
+    /// A library rooted at `root`, its files read and written through `fs`.
+    pub fn with_fs(root: impl Into<PathBuf>, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             root: root.into(),
             fs,
@@ -73,7 +67,7 @@ impl VmLibrary {
     }
 
     /// The filesystem port this library runs through.
-    pub fn fs_handle(&self) -> std::sync::Arc<dyn tddy_fs::Fs> {
+    pub fn fs_handle(&self) -> std::sync::Arc<dyn tddy_fs_contract::Fs> {
         self.fs.clone()
     }
 
@@ -135,7 +129,7 @@ impl VmLibrary {
     }
 
     /// Place `src` into `images/01-base/<name>.qcow2` and lock it read-only (chmod `0o444`
-    /// via [`set_readonly_file`]).
+    /// via [`set_readonly_file_on`]).
     ///
     /// Idempotent, and never destructive. An absent destination is written; a destination that
     /// already holds exactly this image is left alone; a destination that holds a *different*
@@ -234,7 +228,7 @@ impl VmLibrary {
             if self
                 .fs
                 .metadata(&path)
-                .map(|m| m.kind != tddy_fs::FsKind::Dir)
+                .map(|m| m.kind != tddy_fs_contract::FsKind::Dir)
                 .unwrap_or(true)
             {
                 continue;
@@ -271,7 +265,7 @@ impl VmLibrary {
     /// superseded by the generated pair.
     ///
     /// That key only opens the guest because a NoCloud seed carrying it is written
-    /// alongside ([`crate::cloud_init::write_vm_login_seed_iso`]) for the boot to attach:
+    /// alongside ([`crate::cloud_init::write_vm_login_seed_iso_on`]) for the boot to attach:
     /// the prepared base authorized the key its *own* bake was seeded with, and nothing
     /// between that bake and this VM re-renders `{{SSH_PUBLIC_KEY}}` into the chain.
     ///
@@ -327,7 +321,8 @@ impl VmLibrary {
                 keys.public_key_path.display()
             ))
         })?;
-        crate::cloud_init::write_vm_login_seed_iso(
+        crate::cloud_init::write_vm_login_seed_iso_on(
+            &tddy_fs_contract::AsyncFs::new(std::sync::Arc::clone(&self.fs)),
             &self.vm_seed_dir(&manifest.name),
             &self.vm_seed_iso_path(&manifest.name),
             &manifest.name,
@@ -350,13 +345,13 @@ impl VmLibrary {
 /// `source` is the file the caller actually asked to import — the same as `staged` unless it
 /// needed normalising — and is what the refusal names, since that is the path the caller knows.
 fn place_base_image_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staged: &Path,
     source: &Path,
     dest: &Path,
 ) -> Result<(), VmError> {
     if fs.exists(dest) {
-        if files_have_identical_content(staged, dest)? {
+        if files_have_identical_content(fs, staged, dest)? {
             return Ok(());
         }
         return Err(VmError::BuildFailed(format!(
@@ -433,14 +428,8 @@ pub struct VmSshKeypair {
 /// and a half-written pair from a failed earlier attempt must not block a retry.
 ///
 /// The private key is left at mode `0600`; OpenSSH refuses to use anything more permissive.
-pub fn generate_vm_ssh_keypair(dir: &Path, name: &str) -> Result<VmSshKeypair, VmError> {
-    generate_vm_ssh_keypair_on(&tddy_fs::DiskFs, dir, name)
-}
-
-/// [`generate_vm_ssh_keypair`] through the filesystem port (`ssh-keygen` itself stays
-/// the external process it is; the removals and the mode fix go through the port).
 pub fn generate_vm_ssh_keypair_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &Path,
     name: &str,
 ) -> Result<VmSshKeypair, VmError> {
@@ -475,7 +464,10 @@ pub fn generate_vm_ssh_keypair_on(
 /// key and as [`crate::cloud_init`] requires of the rendered `user-data` seed.
 ///
 /// No-op on non-unix platforms — file mode bits have no equivalent there.
-pub(crate) fn set_owner_only_file(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), VmError> {
+pub(crate) fn set_owner_only_file(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+) -> Result<(), VmError> {
     #[cfg(unix)]
     {
         fs.set_mode(path, 0o600).map_err(|e| {
@@ -496,12 +488,7 @@ pub(crate) fn set_owner_only_file(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(
 /// `images/01-base` and `images/02-prepared-base` from accidental mutation.
 ///
 /// No-op on non-unix platforms — file mode bits have no equivalent there.
-pub fn set_readonly_file(path: &Path) -> Result<(), VmError> {
-    set_readonly_file_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`set_readonly_file`] through the filesystem port.
-pub fn set_readonly_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), VmError> {
+pub fn set_readonly_file_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<(), VmError> {
     #[cfg(unix)]
     {
         fs.set_mode(path, 0o444).map_err(|e| {
@@ -516,22 +503,18 @@ pub fn set_readonly_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), VmE
 }
 
 /// Whether `path` is a **finished** library layer: present, and locked read-only by
-/// [`set_readonly_file`].
+/// [`set_readonly_file_on`].
 ///
 /// The distinction matters because an overlay exists from the first seconds of a bake that
 /// then runs for hours, and only an in-process failure removes it again — a Ctrl-C, a panic
 /// or the OOM killer leaves a half-provisioned file at the layer's published path. The seal
 /// is applied once the guest has signalled completion, so it is the only mark on disk that
 /// says the bake finished.
-pub fn is_sealed_file(path: &Path) -> bool {
-    is_sealed_file_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`is_sealed_file`] through the filesystem port.
-pub fn is_sealed_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
+pub fn is_sealed_file_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
     fs.metadata_follow(path)
         .map(|m| {
-            m.kind == tddy_fs::FsKind::File && m.mode.map(|mode| mode & 0o222 == 0).unwrap_or(false)
+            m.kind == tddy_fs_contract::FsKind::File
+                && m.mode.map(|mode| mode & 0o222 == 0).unwrap_or(false)
         })
         .unwrap_or(false)
 }

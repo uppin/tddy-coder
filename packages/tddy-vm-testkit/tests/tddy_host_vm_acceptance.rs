@@ -83,7 +83,7 @@ async fn bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd() 
 
     // Given a library and this repository's own working copy as the build source
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
     library.init().expect("library must initialise");
 
     let source_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -261,7 +261,7 @@ fn the_library_holding(prepared_base: &std::path::Path) -> VmLibrary {
         .ancestors()
         .nth(3)
         .expect("a prepared base must sit at <root>/images/02-prepared-base/<name>.qcow2");
-    VmLibrary::new(root)
+    VmLibrary::with_fs(root, std::sync::Arc::new(tddy_fs_testing::DiskFs))
 }
 
 /// The backing reference `qemu-img info` reports as recorded in `image` — without the

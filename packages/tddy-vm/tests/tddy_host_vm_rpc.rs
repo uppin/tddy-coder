@@ -37,7 +37,7 @@ fn test_resolver() -> SessionUserResolver {
 /// A library-backed VM service over a temp root, with a recording mock QEMU backend.
 fn a_vm_service() -> (TempDir, RpcBridge<VmServiceServer<VmServiceImpl>>) {
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().expect("library must initialise");
     let manager = Arc::new(VmManager::from_library(library, Box::new(MockVm::new())));
     let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());

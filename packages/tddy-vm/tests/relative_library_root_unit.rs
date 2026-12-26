@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_vm::cloud_init::create_chained_overlay;
+use tddy_vm::cloud_init::create_chained_overlay_on;
 use tempfile::tempdir;
 
 /// The parent `qemu-img` records for the image at `path`, exactly as it is written into the
@@ -64,9 +64,14 @@ async fn chains_a_layer_onto_a_parent_under_a_library_root_named_relative_to_the
     let overlay = Path::new("tmp/.tddy/images/02-prepared-base/tddy-nix-base.qcow2");
 
     // When a layer is chained onto it through those same relative paths
-    create_chained_overlay(overlay, base, "64M")
-        .await
-        .expect("a relative library root must resolve against the working directory");
+    create_chained_overlay_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        overlay,
+        base,
+        "64M",
+    )
+    .await
+    .expect("a relative library root must resolve against the working directory");
 
     // Then the layer lands beside its siblings, naming its parent one tier up — not under
     // a second copy of the root re-resolved from the overlay's own directory

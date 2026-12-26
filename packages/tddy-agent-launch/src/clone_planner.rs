@@ -160,7 +160,11 @@ impl ClonePlanner {
                 return Err(status);
             }
         };
-        let mut shell = OsUserShell::new(self.os_user.clone(), self.spawn_backend.clone());
+        let mut shell = OsUserShell::new(
+            self.os_user.clone(),
+            self.spawn_backend.clone(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         if let Some(socket) = agent_socket {
             shell = shell.with_agent_socket(socket);
         }

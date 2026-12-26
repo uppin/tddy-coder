@@ -151,8 +151,13 @@ impl TestGuestBuilder {
         // firmware there fails, since the writable vars store is 64 MiB — the
         // aarch64 `virt` pflash convention — and QEMU caps combined x86 system
         // firmware at 8 MiB.
-        let firmware = uefi_firmware_for(self.run.arch, &self.work_dir, &self.name)
-            .expect("UEFI firmware must be resolvable for the acceptance tests");
+        let firmware = uefi_firmware_for(
+            &tddy_fs_testing::DiskFs,
+            self.run.arch,
+            &self.work_dir,
+            &self.name,
+        )
+        .expect("UEFI firmware must be resolvable for the acceptance tests");
 
         let config = VmConfig {
             qcow2_path: overlay.display().to_string(),

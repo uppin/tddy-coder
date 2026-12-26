@@ -1,6 +1,8 @@
 //! Run the in-jail sandbox gRPC server + claude PTY (`tddy-sandbox-runner` binary).
 use std::path::PathBuf;
 
+use std::sync::Arc;
+
 use anyhow::Result;
 use clap::Parser;
 
@@ -37,10 +39,11 @@ async fn main() -> Result<()> {
     let _ = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"))
         .try_init();
     let cli = Cli::parse();
+    let fs: Arc<dyn tddy_fs_contract::Fs> = Arc::new(tddy_fs::DiskFs);
     let result = match (cli.workspace_tools, cli.exec_plan) {
-        (Some(worktree), _) => run_workspace_tool_runner(cli.runner, worktree).await,
-        (None, Some(plan)) => run_exec_plan(cli.runner, plan).await,
-        (None, None) => run_sandbox_runner(cli.runner).await,
+        (Some(worktree), _) => run_workspace_tool_runner(cli.runner, worktree, fs).await,
+        (None, Some(plan)) => run_exec_plan(cli.runner, plan, fs).await,
+        (None, None) => run_sandbox_runner(cli.runner, fs).await,
     };
     if let Err(err) = result {
         eprintln!("Error: {err:#}");

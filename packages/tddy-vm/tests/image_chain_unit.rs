@@ -92,7 +92,7 @@ fn refuses_to_name_a_parent_when_one_path_is_absolute_and_the_other_is_relative(
 #[test]
 fn routes_a_provisioned_layer_into_02_prepared_base_without_a_second_half() {
     // Given a library and a layer name
-    let library = VmLibrary::new("/lib");
+    let library = VmLibrary::with_fs("/lib", tddy_fs_testing::disk_fs());
 
     // When the layer's library paths are resolved
     let paths: CloudInitLibraryPaths =

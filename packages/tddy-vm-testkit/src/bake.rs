@@ -17,10 +17,10 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
 use tddy_vm::cloud_init::{
-    build_cloud_init_image, cloud_init_library_paths, CloudInitBuildOptions, CloudInitUserData,
+    build_cloud_init_image_on, cloud_init_library_paths, CloudInitBuildOptions, CloudInitUserData,
     IsoTool, NinePShare,
 };
-use tddy_vm::library::is_sealed_file;
+use tddy_vm::library::is_sealed_file_on;
 use tddy_vm::qemu::uefi_firmware_for;
 use tddy_vm::vm::{VmAccel, VmArch};
 use tddy_vm::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
@@ -103,7 +103,7 @@ pub async fn ensure_prepared_base(
         .map_err(|e| anyhow!("initialising the VM & Image Library: {e}"))?;
 
     let output = layout.prepared_base_path(&spec.name);
-    if is_sealed_file(&output) {
+    if is_sealed_file_on(&tddy_fs_testing::DiskFs, &output) {
         progress(&format!(
             "{} already prepared at {} — skipping the bake",
             spec.name,
@@ -151,14 +151,18 @@ pub async fn ensure_prepared_base(
         ssh_public_key: None,
         arch,
         accel: VmAccel::host_default(),
-        firmware: uefi_firmware_for(arch, &scratch_dir, &spec.name)
+        firmware: uefi_firmware_for(&tddy_fs_testing::DiskFs, arch, &scratch_dir, &spec.name)
             .map_err(|e| anyhow!("preparing the bake's UEFI firmware: {e}"))?,
         nine_p_shares: spec.nine_p_shares,
     };
 
-    build_cloud_init_image(&options, progress)
-        .await
-        .map_err(|e| anyhow!("baking {}: {e}", spec.name))?;
+    build_cloud_init_image_on(
+        &tddy_fs_contract::AsyncFs::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &options,
+        progress,
+    )
+    .await
+    .map_err(|e| anyhow!("baking {}: {e}", spec.name))?;
 
     progress(&format!("{} ready at {}", spec.name, output.display()));
     Ok(output)

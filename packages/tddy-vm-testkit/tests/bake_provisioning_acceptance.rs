@@ -29,10 +29,10 @@ use std::time::Duration;
 use common::{a_console_loginable_user_data, a_test_guest, require_base_image};
 use serial_test::serial;
 use tddy_vm::cloud_init::{
-    build_cloud_init_image, reset_cloud_init_and_reboot, CloudInitBuildOptions, CloudInitUserData,
-    IsoTool,
+    build_cloud_init_image_on, reset_cloud_init_and_reboot, CloudInitBuildOptions,
+    CloudInitUserData, IsoTool,
 };
-use tddy_vm::qemu::{ensure_uefi_vars_file, resolve_uefi_code_path};
+use tddy_vm::qemu::{ensure_uefi_vars_file_on, resolve_uefi_code_path};
 use tddy_vm::{UefiFirmware, VmAccel, VmArch};
 use tddy_vm_testkit::guest::{BootedGuest, SSH_READY_TIMEOUT};
 use tempfile::tempdir;
@@ -187,9 +187,13 @@ async fn a_layer_baked_from(
         nine_p_shares: vec![],
     };
 
-    build_cloud_init_image(&opts, &|line| eprintln!("{line}"))
-        .await
-        .expect("the bake must succeed")
+    build_cloud_init_image_on(
+        &tddy_fs_contract::AsyncFs::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &opts,
+        &|line| eprintln!("{line}"),
+    )
+    .await
+    .expect("the bake must succeed")
 }
 
 /// Boot a guest off `image` — a freshly baked layer, or the base image itself — with an SSH
@@ -200,8 +204,9 @@ async fn a_guest_booted_from(
     name: &str,
     ssh_host_port: u16,
 ) -> BootedGuest {
-    let keys = tddy_vm::library::generate_vm_ssh_keypair(work_dir, name)
-        .expect("a per-guest keypair must be generatable");
+    let keys =
+        tddy_vm::library::generate_vm_ssh_keypair_on(&tddy_fs_testing::DiskFs, work_dir, name)
+            .expect("a per-guest keypair must be generatable");
     let mut user_data = a_console_loginable_user_data(name);
     user_data.users[0].ssh_authorized_keys = vec![std::fs::read_to_string(&keys.public_key_path)
         .expect("the generated public key must be readable")];
@@ -230,7 +235,8 @@ fn a_host_firmware(work_dir: &Path, name: &str) -> Option<UefiFirmware> {
         return None;
     }
     let vars = work_dir.join(format!("{name}-bake-vars.fd"));
-    ensure_uefi_vars_file(&vars).expect("UEFI vars file must be creatable");
+    ensure_uefi_vars_file_on(&tddy_fs_testing::DiskFs, &vars)
+        .expect("UEFI vars file must be creatable");
     Some(UefiFirmware {
         code_path: resolve_uefi_code_path(arch)
             .expect("UEFI firmware must be resolvable")

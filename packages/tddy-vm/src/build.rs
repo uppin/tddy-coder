@@ -40,17 +40,8 @@ pub fn built_images_dir() -> PathBuf {
 ///
 /// Silently skips any build dirs that have no `images/` subdirectory or no `.qcow2` files.
 /// Returns an empty vec if `disks_dir` does not exist.
-pub async fn list_built_images_in(disks_dir: &Path) -> Vec<VmImageRecord> {
-    list_built_images_in_on(
-        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        disks_dir,
-    )
-    .await
-}
-
-/// [`list_built_images_in`] through the filesystem port.
 pub async fn list_built_images_in_on(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     disks_dir: &Path,
 ) -> Vec<VmImageRecord> {
     let mut records = Vec::new();
@@ -64,7 +55,7 @@ pub async fn list_built_images_in_on(
         if fs
             .metadata(&build_dir)
             .await
-            .map(|m| m.kind != tddy_fs::FsKind::Dir)
+            .map(|m| m.kind != tddy_fs_contract::FsKind::Dir)
             .unwrap_or(true)
         {
             continue;
@@ -109,13 +100,13 @@ pub async fn list_built_images_in_on(
 }
 
 /// Scan the canonical built-images directory for `.qcow2` files, sorted newest-first.
-pub async fn list_built_images() -> Vec<VmImageRecord> {
-    list_built_images_in(&built_images_dir()).await
+pub async fn list_built_images(fs: &tddy_fs_contract::AsyncFs) -> Vec<VmImageRecord> {
+    list_built_images_in_on(fs, &built_images_dir()).await
 }
 
 // ── Build image (spec → explicit output file) ──────────────────────────────────
 
-/// Output disk-image format for [`build_image`].
+/// Output disk-image format for [`build_image_on`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageFormat {
     /// Raw Buildroot rootfs image, unconverted.
@@ -124,7 +115,7 @@ pub enum ImageFormat {
     Qcow2,
 }
 
-/// Create a private scratch build tree for [`build_image`], with its `dl/`
+/// Create a private scratch build tree for [`build_image_on`], with its `dl/`
 /// download-cache subdirectory already created.
 ///
 /// Not rooted in `tempfile::tempdir()`: that defers to `$TMPDIR`, which the nix dev shell
@@ -133,7 +124,7 @@ pub enum ImageFormat {
 /// mount inside the VM (writes appear to succeed but never reach the real host path).
 /// [`docker_cache_root`] is under `$HOME`, which is reliably shared.
 async fn create_scratch_build_dirs(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
 ) -> Result<(tempfile::TempDir, PathBuf), VmError> {
     let docker_cache = docker_cache_root();
     fs.create_dir_all(&docker_cache)
@@ -163,25 +154,8 @@ async fn create_scratch_build_dirs(
 /// `output` is a file path, not a directory), then either copies the raw rootfs image
 /// straight to `output` (`ImageFormat::Raw`) or runs `qemu-img convert` into `output`
 /// (`ImageFormat::Qcow2`).
-pub async fn build_image(
-    spec: &str,
-    output: &Path,
-    format: ImageFormat,
-    progress: &(dyn Fn(&str) + Sync),
-) -> Result<PathBuf, VmError> {
-    build_image_on(
-        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        spec,
-        output,
-        format,
-        progress,
-    )
-    .await
-}
-
-/// [`build_image`] through the filesystem port.
 pub async fn build_image_on(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     spec: &str,
     output: &Path,
     format: ImageFormat,
@@ -249,14 +223,14 @@ impl PipelineError {
 
 /// Where [`run_buildroot_pipeline`] reports its progress lines.
 ///
-/// [`build_image`]'s public API takes a synchronous `&dyn Fn(&str)` callback (per its
+/// [`build_image_on`]'s public API takes a synchronous `&dyn Fn(&str)` callback (per its
 /// signature), while [`build_vm_image_from_spec`] needs to `.await` an async gRPC send for
 /// every line so messages are delivered to the RPC caller in order. This enum lets
 /// `run_buildroot_pipeline` `.await` a single `report` call either way, without forcing the
 /// gRPC path through a synchronous callback (which would require detached `tokio::spawn`
 /// sends and lose ordering).
 enum ProgressSink<'a> {
-    /// Wraps [`build_image`]'s synchronous progress callback.
+    /// Wraps [`build_image_on`]'s synchronous progress callback.
     Sync(&'a (dyn Fn(&str) + Sync)),
     /// Forwards lines to the `BuildVmImage` RPC's gRPC channel and task log channel, tagging
     /// each with the current build stage.
@@ -308,9 +282,9 @@ fn docker_toolchain_dir() -> PathBuf {
 /// Errors rather than falling back to a static tag if the bundled Dockerfile can't be
 /// read: silently reverting to the non-content-addressed tag would mean the very staleness
 /// bug this exists to prevent could recur without any signal.
-fn docker_toolchain_image_tag() -> Result<String, PipelineError> {
+fn docker_toolchain_image_tag(fs: &dyn tddy_fs_contract::Fs) -> Result<String, PipelineError> {
     let dockerfile = docker_toolchain_dir().join("Dockerfile");
-    let contents = tddy_fs::Fs::read(&tddy_fs::DiskFs, &dockerfile).map_err(|e| {
+    let contents = fs.read(&dockerfile).map_err(|e| {
         PipelineError::Failed(format!(
             "failed to read bundled Dockerfile {}: {e}",
             dockerfile.display()
@@ -325,15 +299,15 @@ fn docker_toolchain_image_tag() -> Result<String, PipelineError> {
 /// Decide where `make` should run. `TDDY_VM_BUILD_TOOLCHAIN=native|docker` overrides the
 /// per-OS default; macOS defaults to `docker` since Buildroot cannot build there natively
 /// (see [`HostToolchain`]), every other OS defaults to `native`.
-fn host_toolchain() -> Result<HostToolchain, PipelineError> {
+fn host_toolchain(fs: &dyn tddy_fs_contract::Fs) -> Result<HostToolchain, PipelineError> {
     Ok(
         match std::env::var("TDDY_VM_BUILD_TOOLCHAIN").ok().as_deref() {
             Some("docker") => HostToolchain::Docker {
-                image_tag: docker_toolchain_image_tag()?,
+                image_tag: docker_toolchain_image_tag(fs)?,
             },
             Some("native") => HostToolchain::Native,
             _ if cfg!(target_os = "macos") => HostToolchain::Docker {
-                image_tag: docker_toolchain_image_tag()?,
+                image_tag: docker_toolchain_image_tag(fs)?,
             },
             _ => HostToolchain::Native,
         },
@@ -398,7 +372,10 @@ fn docker_cache_root() -> PathBuf {
 
 /// Remove a stale mirror directory, first restoring write permission — mirrors inherit
 /// the Nix store's read-only permissions (via `cp`), which would otherwise block deletion.
-async fn clear_stale_mirror(fs: &tddy_fs::AsyncFs, mirror_dir: &Path) -> Result<(), PipelineError> {
+async fn clear_stale_mirror(
+    fs: &tddy_fs_contract::AsyncFs,
+    mirror_dir: &Path,
+) -> Result<(), PipelineError> {
     let _ = tokio::process::Command::new("chmod")
         .arg("-R")
         .arg("u+w")
@@ -426,7 +403,7 @@ async fn clear_stale_mirror(fs: &tddy_fs::AsyncFs, mirror_dir: &Path) -> Result<
 /// default; `chmod -R u+w` afterward keeps the mirror removable so a later re-mirror
 /// (e.g. after a partial failure) doesn't get stuck on permission-denied deletes.
 async fn docker_shareable_buildroot_dir(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     buildroot_dir: &Path,
 ) -> Result<PathBuf, PipelineError> {
     let key = buildroot_dir
@@ -612,7 +589,7 @@ fn make_command(
 /// finds `build_path/images/rootfs.ext2` exactly as it would under
 /// [`HostToolchain::Native`].
 async fn extract_docker_build_output(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     image_tag: &str,
     build_volume: &str,
     build_path: &Path,
@@ -678,12 +655,12 @@ async fn fail_with_volume_cleanup(primary: String, build_volume: &str) -> Pipeli
 /// touches it. Returns `(toolchain, buildroot_dir, build_volume)`; `build_volume` is
 /// computed unconditionally (simply unused under `Native`) so callers don't re-derive it.
 async fn prepare_toolchain(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     buildroot_dir: PathBuf,
     build_path: &Path,
     progress: &ProgressSink<'_>,
 ) -> Result<(HostToolchain, PathBuf, String), PipelineError> {
-    let toolchain = host_toolchain()?;
+    let toolchain = host_toolchain(&**fs.sync())?;
     let buildroot_dir = if let HostToolchain::Docker { image_tag } = &toolchain {
         progress
             .report("Preparing Buildroot host-toolchain Docker image…")
@@ -971,7 +948,7 @@ async fn run_parallel_build(
 /// volume to the real host `build_path` and remove the volume. No-op under
 /// `HostToolchain::Native`.
 async fn finalize_docker_output(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     toolchain: &HostToolchain,
     build_volume: &str,
     build_path: &Path,
@@ -1001,7 +978,7 @@ async fn finalize_docker_output(
 /// [`inject_config_into_build_volume`]) — writing to `build_path` here only ever touches the
 /// host filesystem.
 async fn resolve_buildroot_source_and_write_config(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     build_path: &Path,
     spec: &str,
 ) -> Result<PathBuf, PipelineError> {
@@ -1041,10 +1018,10 @@ async fn resolve_buildroot_source_and_write_config(
 /// interrupted (`SIGINT` to the `make` process group leader on unix) and
 /// `Err(PipelineError::Cancelled)` is returned.
 ///
-/// Shared by [`build_image`] and [`build_vm_image_from_spec`] so there is a single
+/// Shared by [`build_image_on`] and [`build_vm_image_from_spec`] so there is a single
 /// source of truth for the Buildroot configure/build steps.
 async fn run_buildroot_pipeline(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     spec: &str,
     build_path: &Path,
     dl_dir: &Path,
@@ -1158,6 +1135,8 @@ pub(crate) fn write_to_channel(ch: &Option<Arc<TaskChannel>>, line: &str) {
 pub struct VmBuildTaskBody {
     pub buildroot_spec: String,
     pub progress_tx: tokio::sync::mpsc::Sender<Result<BuildVmImageProgress, Status>>,
+    /// The filesystem the build reads and writes through.
+    pub fs: tddy_fs_contract::AsyncFs,
 }
 
 #[async_trait]
@@ -1165,8 +1144,14 @@ impl TaskBody for VmBuildTaskBody {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
         let cancel = ctx.cancel_token().clone();
         let log_ch = ctx.channel("0");
-        let success =
-            build_vm_image_from_spec(&self.buildroot_spec, self.progress_tx, cancel, log_ch).await;
+        let success = build_vm_image_from_spec(
+            &self.fs,
+            &self.buildroot_spec,
+            self.progress_tx,
+            cancel,
+            log_ch,
+        )
+        .await;
         if ctx.is_cancelled() {
             TaskStatus::Cancelled
         } else if success {
@@ -1188,6 +1173,7 @@ impl TaskBody for VmBuildTaskBody {
 /// 4. STAGE_DONE        — sends the final image path
 /// 5. STAGE_ERROR       — sent if any step fails (Buildroot not found, make failed, etc.)
 pub async fn build_vm_image_from_spec(
+    fs: &tddy_fs_contract::AsyncFs,
     spec: &str,
     tx: tokio::sync::mpsc::Sender<Result<BuildVmImageProgress, Status>>,
     cancel: CancellationToken,
@@ -1220,28 +1206,20 @@ pub async fn build_vm_image_from_spec(
         stage: std::sync::atomic::AtomicI32::new(STAGE_CONFIGURING),
     };
 
-    let rootfs_ext2 = match run_buildroot_pipeline(
-        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        spec,
-        &build_path,
-        &dl_dir,
-        &sink,
-        Some(&cancel),
-    )
-    .await
-    {
-        Ok(path) => path,
-        Err(PipelineError::Cancelled) => {
-            send_progress(&tx, STAGE_ERROR, "Build cancelled", "").await;
-            write_to_channel(&log_ch, "Build cancelled");
-            return false;
-        }
-        Err(PipelineError::Failed(msg)) => {
-            send_progress(&tx, STAGE_ERROR, &msg, "").await;
-            write_to_channel(&log_ch, &msg);
-            return false;
-        }
-    };
+    let rootfs_ext2 =
+        match run_buildroot_pipeline(fs, spec, &build_path, &dl_dir, &sink, Some(&cancel)).await {
+            Ok(path) => path,
+            Err(PipelineError::Cancelled) => {
+                send_progress(&tx, STAGE_ERROR, "Build cancelled", "").await;
+                write_to_channel(&log_ch, "Build cancelled");
+                return false;
+            }
+            Err(PipelineError::Failed(msg)) => {
+                send_progress(&tx, STAGE_ERROR, &msg, "").await;
+                write_to_channel(&log_ch, &msg);
+                return false;
+            }
+        };
 
     // ── 3. Convert rootfs.ext2 → qcow2 ──────────────────────────────────────
     let qcow2_path = build_path.join("images").join("rootfs.qcow2");
@@ -1277,9 +1255,13 @@ pub async fn build_vm_image_from_spec(
 
 /// Build a VM image from the given build target using the tddy-build system.
 /// Returns the path to the produced qcow2 image.
-pub async fn build_vm_image(repo_root: &Path, build_target: &str) -> Result<PathBuf, VmError> {
+pub async fn build_vm_image(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    repo_root: &Path,
+    build_target: &str,
+) -> Result<PathBuf, VmError> {
     // Discover BUILD.yaml manifests from repo_root
-    let discovered = discover_build_manifests_on(&tddy_fs::DiskFs, repo_root)
+    let discovered = discover_build_manifests_on(&*fs, repo_root)
         .map_err(|e| VmError::BuildFailed(e.to_string()))?;
     if discovered.is_empty() {
         return Err(VmError::BuildFailed(format!(
@@ -1313,7 +1295,7 @@ pub async fn build_vm_image(repo_root: &Path, build_target: &str) -> Result<Path
         repo_root,
         &graph,
         build_target,
-        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &ExecuteOptions::on(fs),
         tddy_build::BuildMode::Compile,
         &registry,
     )

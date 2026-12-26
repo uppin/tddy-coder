@@ -194,7 +194,7 @@ fn a_manifest_naming_the_callers_own_keys() -> VmManifest {
 async fn create_vm_supersedes_the_callers_login_keys_with_the_pair_it_generates() {
     // Given a library holding a prepared base, and a manifest naming the caller's own keys
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     a_prepared_base_in(&library, "debian-12");
 
@@ -223,7 +223,7 @@ async fn create_vm_supersedes_the_callers_login_keys_with_the_pair_it_generates(
 async fn create_vm_writes_the_generated_keypair_next_to_the_manifest_it_records_it_in() {
     // Given a library holding a prepared base, and a manifest naming the caller's own keys
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     a_prepared_base_in(&library, "debian-12");
 

@@ -4,6 +4,8 @@ tddy_rust_crate(
     name = "tddy-vm-testkit",
     testonly = True,
     deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-vm",
     ],
     # The real-boot acceptance suites moved here from `tddy-vm`; `vm_library_acceptance` stays excluded as it was there.

@@ -587,7 +587,7 @@ async fn finish_provisioning(
     };
     ready?;
 
-    let client = tddy_sandbox_darwin::connect_sandbox_client(args.ready_marker)
+    let client = tddy_sandbox_darwin::connect_sandbox_client(&tddy_fs::DiskFs, args.ready_marker)
         .await
         .context("dial the jail's SessionChannel on loopback")?;
 

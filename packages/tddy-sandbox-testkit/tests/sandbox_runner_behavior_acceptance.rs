@@ -127,7 +127,7 @@ async fn sandbox_runner_streams_demo_tui_dimensions_on_session_channel() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs_testing::DiskFs)).await;
         });
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
         let host = SandboxSessionChannelHost::connect(&ready_marker, SESSION_ID).await;
@@ -172,7 +172,7 @@ async fn sandbox_runner_relays_claude_llm_egress_via_session_channel() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs_testing::DiskFs)).await;
         });
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
         let host = SandboxSessionChannelHost::connect(&ready_marker, SESSION_ID).await;
@@ -213,7 +213,7 @@ async fn sandbox_runner_tunnels_https_proxy_connect_via_session_channel() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs_testing::DiskFs)).await;
         });
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
         let host = SandboxSessionChannelHost::connect(&ready_marker, SESSION_ID).await;

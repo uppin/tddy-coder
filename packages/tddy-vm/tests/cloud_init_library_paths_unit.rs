@@ -11,7 +11,7 @@ use tddy_vm::library::VmLibrary;
 #[test]
 fn routes_the_downloaded_input_base_into_01_base_under_the_base_image_name() {
     // Given a library rooted at a fixed path and a distinct base-image name
-    let library = VmLibrary::new(PathBuf::from("/data/.tddy"));
+    let library = VmLibrary::with_fs(PathBuf::from("/data/.tddy"), tddy_fs_testing::disk_fs());
 
     // When resolving the cloud-init library paths for a build named
     // "debian-12-nodejs" that is derived from the base image "debian-12"
@@ -28,7 +28,7 @@ fn routes_the_downloaded_input_base_into_01_base_under_the_base_image_name() {
 #[test]
 fn routes_the_provisioned_overlay_into_02_prepared_base_under_the_derived_build_name() {
     // Given the same library and names as above
-    let library = VmLibrary::new(PathBuf::from("/data/.tddy"));
+    let library = VmLibrary::with_fs(PathBuf::from("/data/.tddy"), tddy_fs_testing::disk_fs());
 
     // When resolving the cloud-init library paths
     let paths = cloud_init_library_paths(&library, "debian-12", "debian-12-nodejs");
@@ -46,7 +46,7 @@ fn a_shared_base_image_name_resolves_to_the_same_01_base_path_for_different_buil
     // Given two different derived-build names that both reference the same base image
     // (mirrors makers-lt: "debian-12-nodejs" and "debian-12-docker" both derive from
     // the single imported "debian-12" base)
-    let library = VmLibrary::new(PathBuf::from("/data/.tddy"));
+    let library = VmLibrary::with_fs(PathBuf::from("/data/.tddy"), tddy_fs_testing::disk_fs());
     let nodejs_paths = cloud_init_library_paths(&library, "debian-12", "debian-12-nodejs");
     let docker_paths = cloud_init_library_paths(&library, "debian-12", "debian-12-docker");
 

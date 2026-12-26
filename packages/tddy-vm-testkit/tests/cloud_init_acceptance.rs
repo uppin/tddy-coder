@@ -31,9 +31,9 @@ use serial_test::serial;
 use std::path::PathBuf;
 use std::time::Duration;
 use tddy_vm::cloud_init::{
-    build_cloud_init_image, CloudInitBuildOptions, CloudInitUser, CloudInitUserData, IsoTool,
+    build_cloud_init_image_on, CloudInitBuildOptions, CloudInitUser, CloudInitUserData, IsoTool,
 };
-use tddy_vm::qemu::{ensure_uefi_vars_file, resolve_uefi_code_path};
+use tddy_vm::qemu::{ensure_uefi_vars_file_on, resolve_uefi_code_path};
 use tddy_vm::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 use tddy_vm::{UefiFirmware, VmAccel, VmArch, VmLibrary};
 use tddy_vm_testkit::{require_base_image, BootedGuest};
@@ -72,7 +72,8 @@ fn a_host_firmware(work_dir: &std::path::Path, name: &str) -> Option<UefiFirmwar
         return None;
     }
     let vars = work_dir.join(format!("{name}-vars.fd"));
-    ensure_uefi_vars_file(&vars).expect("UEFI vars file must be creatable");
+    ensure_uefi_vars_file_on(&tddy_fs_testing::DiskFs, &vars)
+        .expect("UEFI vars file must be creatable");
     Some(UefiFirmware {
         code_path: resolve_uefi_code_path(arch)
             .expect("UEFI firmware must be resolvable")
@@ -131,7 +132,12 @@ async fn builds_a_ready_to_use_provisioned_qcow2_by_baking_cloud_init_into_an_ov
     };
 
     // When building the cloud-init image
-    let result = build_cloud_init_image(&opts, &|line| eprintln!("{line}")).await;
+    let result = build_cloud_init_image_on(
+        &tddy_fs_contract::AsyncFs::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &opts,
+        &|line| eprintln!("{line}"),
+    )
+    .await;
 
     // Then it succeeds and returns a provisioned overlay at the path it was told to build,
     // a real qcow2
@@ -179,9 +185,13 @@ async fn the_overlay_records_the_image_it_was_baked_from_as_a_relative_backing_f
         firmware: a_host_firmware(dir.path(), "cloud-init-backing"),
         nine_p_shares: vec![],
     };
-    let overlay_path = build_cloud_init_image(&opts, &|line| eprintln!("{line}"))
-        .await
-        .expect("cloud-init image build must succeed");
+    let overlay_path = build_cloud_init_image_on(
+        &tddy_fs_contract::AsyncFs::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &opts,
+        &|line| eprintln!("{line}"),
+    )
+    .await
+    .expect("cloud-init image build must succeed");
 
     // When inspecting the overlay's backing file via qemu-img info
     let backing = backing_file_of(&overlay_path);
@@ -221,7 +231,10 @@ async fn a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh() {
     // is the subject here, so it runs for real rather than being stood in for: nothing but a
     // bake produces the layer the rest of this test boots.
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path().join("library"));
+    let library = VmLibrary::with_fs(
+        dir.path().join("library"),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+    );
     library.init().expect("the library tree must be creatable");
     let opts = CloudInitBuildOptions {
         name: PREPARED_BASE_NAME.to_string(),
@@ -243,9 +256,13 @@ async fn a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh() {
         firmware: a_host_firmware(dir.path(), PREPARED_BASE_NAME),
         nine_p_shares: vec![],
     };
-    build_cloud_init_image(&opts, &|line| eprintln!("{line}"))
-        .await
-        .expect("cloud-init image build must succeed");
+    build_cloud_init_image_on(
+        &tddy_fs_contract::AsyncFs::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &opts,
+        &|line| eprintln!("{line}"),
+    )
+    .await
+    .expect("cloud-init image build must succeed");
 
     // When a VM created from that base is booted.
     //

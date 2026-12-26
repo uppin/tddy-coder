@@ -46,6 +46,7 @@ impl ProjectRpcHandler {
         let cloned = match self.clone_backend.choice.clone() {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
                 tddy_spawn::supervisor_spawn::clone_repo_via_supervisor_with_progress(
+                    &tddy_fs::DiskFs,
                     &socket_path,
                     &os_user,
                     &git_url,
@@ -71,7 +72,13 @@ impl ProjectRpcHandler {
                             .iter()
                             .map(|(key, value)| (key.as_str(), value.as_str()))
                             .collect();
-                        spawner::clone_as_user_with_env(&os_user, &git_url, &destination, &env)
+                        spawner::clone_as_user_with_env(
+                            &tddy_fs::DiskFs,
+                            &os_user,
+                            &git_url,
+                            &destination,
+                            &env,
+                        )
                     }
                 })
                 .await

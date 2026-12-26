@@ -50,6 +50,7 @@ impl CloneBackend {
                 .runtime
                 .block_on(
                     tddy_spawn::supervisor_spawn::clone_repo_via_supervisor_with_progress(
+                        &tddy_fs::DiskFs,
                         socket_path,
                         &self.os_user,
                         git_url,

@@ -2437,6 +2437,11 @@
       "to": "tddy-sandbox"
     },
     {
+      "row": "P505",
+      "from": "tddy-sandbox-runner",
+      "to": "tddy-fs"
+    },
+    {
       "row": "P506",
       "from": "tddy-sandbox-runner",
       "to": "tddy-pty"

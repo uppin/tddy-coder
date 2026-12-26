@@ -54,8 +54,11 @@ impl GitKeyGate for SettlingGitKeyGate {
                 },
             },
         };
-        let mut shell =
-            tddy_spawn::os_user_shell::OsUserShell::new(os_user.to_string(), self.backend.clone());
+        let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
+            os_user.to_string(),
+            self.backend.clone(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         if let Some(socket) = (self.agent_socket_for)(os_user)? {
             shell = shell.with_agent_socket(socket);
         }

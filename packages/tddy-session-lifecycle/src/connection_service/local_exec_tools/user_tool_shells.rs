@@ -60,7 +60,11 @@ impl UserToolShells for BackendUserToolShells {
                     if account.is_this_process() {
                         return Ok(None);
                     }
-                    let mut shell = OsUserShell::new(user, self.backend.clone());
+                    let mut shell = OsUserShell::new(
+                        user,
+                        self.backend.clone(),
+                        std::sync::Arc::new(tddy_fs::DiskFs),
+                    );
                     if let Some(socket) =
                         tddy_session_split::service_util::git_remote_ssh_env_for(user)
                             .agent_socket()

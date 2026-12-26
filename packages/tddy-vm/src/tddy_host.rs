@@ -9,7 +9,7 @@
 //! [`tddy_host_user_data`] and the helpers around it are pure document rendering — they
 //! describe *what the guest is told to do*. [`build_tddy_host_image`] is the orchestrator
 //! that actually bakes that document into a prepared base, by driving the existing
-//! [`crate::cloud_init::build_cloud_init_image`] pipeline with the 9p share attached.
+//! [`crate::cloud_init::build_cloud_init_image_on`] pipeline with the 9p share attached.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::cloud_init::{
-    build_cloud_init_image, cloud_init_library_paths, reset_cloud_init_and_reboot,
+    build_cloud_init_image_on, cloud_init_library_paths, reset_cloud_init_and_reboot,
     CloudInitBuildOptions, CloudInitUser, CloudInitUserData, CloudInitWriteFile, IsoTool,
     NinePShare,
 };
@@ -393,7 +393,7 @@ pub struct TddyHostBuildOptions {
 }
 
 /// Bake a tddy host prepared base: import the caller's cloud image, render the tddy host
-/// cloud-init recipe, and drive [`build_cloud_init_image`] with the operator's working copy
+/// cloud-init recipe, and drive [`build_cloud_init_image_on`] with the operator's working copy
 /// attached read-only over virtio-9p. Returns the finished overlay path,
 /// `images/02-prepared-base/<name>.qcow2`.
 ///
@@ -425,7 +425,8 @@ pub async fn build_tddy_host_image(
     progress(SEEDING_PROGRESS_LINE);
     let paths = cloud_init_library_paths(library, &options.base_image_name, &options.name);
     let scratch_dir = library.prepared_base_dir().join(&options.name);
-    create_private_scratch_dir(&scratch_dir)?;
+    let fs = library.fs_handle();
+    create_private_scratch_dir_on(&*fs, &scratch_dir)?;
     let arch = VmArch::host();
 
     let opts = CloudInitBuildOptions {
@@ -443,7 +444,7 @@ pub async fn build_tddy_host_image(
         ssh_public_key: None,
         arch,
         accel: VmAccel::host_default(),
-        firmware: uefi_firmware_for(arch, &scratch_dir, &options.name)?,
+        firmware: uefi_firmware_for(&*fs, arch, &scratch_dir, &options.name)?,
         nine_p_shares: vec![NinePShare {
             host_path: options.source_dir.display().to_string(),
             mount_tag: TDDY_SOURCE_MOUNT_TAG.to_string(),
@@ -452,23 +453,19 @@ pub async fn build_tddy_host_image(
     };
 
     progress(BAKING_PROGRESS_LINE);
-    let baked = build_cloud_init_image(&opts, progress).await;
-    remove_scratch_dir(&scratch_dir, progress).await;
+    let baked = build_cloud_init_image_on(
+        &tddy_fs_contract::AsyncFs::new(library.fs_handle()),
+        &opts,
+        progress,
+    )
+    .await;
+    remove_scratch_dir(fs, &scratch_dir, progress).await;
     baked?;
     Ok(paths.prepared_overlay_output)
 }
 
-/// Create the bake's scratch directory restricted to its owner (`0700`).
-///
-/// It holds the rendered NoCloud seed and the seed ISO, both of which carry the guest's
-/// `daemon.yaml` — LiveKit `api_secret` included — as well as the generated SSH private key.
-/// None of that may be readable by other local accounts while the bake runs.
-fn create_private_scratch_dir(scratch_dir: &std::path::Path) -> Result<(), VmError> {
-    create_private_scratch_dir_on(&tddy_fs::DiskFs, scratch_dir)
-}
-
 fn create_private_scratch_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     scratch_dir: &std::path::Path,
 ) -> Result<(), VmError> {
     #[cfg(unix)]
@@ -506,10 +503,14 @@ fn create_private_scratch_dir_on(
 /// Called on both the success and the failure path. A cleanup failure must never replace the
 /// bake's own error — that error is what tells the operator why the bake failed, whereas a
 /// leftover scratch directory is a (loud, reported) housekeeping problem.
-async fn remove_scratch_dir(scratch_dir: &std::path::Path, progress: &(dyn Fn(&str) + Sync)) {
+async fn remove_scratch_dir(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    scratch_dir: &std::path::Path,
+    progress: &(dyn Fn(&str) + Sync),
+) {
     // Async: on a failed bake this deletes a full copy of the base image plus the overlay,
     // which is tens of gigabytes and must not block the runtime.
-    if let Err(e) = tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs))
+    if let Err(e) = tddy_fs_contract::AsyncFs::new(fs)
         .remove_dir_all(scratch_dir)
         .await
     {

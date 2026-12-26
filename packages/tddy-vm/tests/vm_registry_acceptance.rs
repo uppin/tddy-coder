@@ -52,7 +52,11 @@ fn test_spec(name: &str) -> VmSpec {
 }
 
 fn make_manager(state_file: &std::path::Path) -> VmManager {
-    VmManager::new(state_file, Box::new(MockVm::new()))
+    VmManager::with_fs(
+        state_file,
+        Box::new(MockVm::new()),
+        tddy_fs_testing::disk_fs(),
+    )
 }
 
 #[tokio::test]
