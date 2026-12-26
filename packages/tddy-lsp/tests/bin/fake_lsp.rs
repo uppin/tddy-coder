@@ -55,6 +55,15 @@
 //!   ready" need no sleeps. The load runs on a thread of its own, so every request is answered while
 //!   it waits — as `--answers-in-its-workspace` says when combined with it. Wins over
 //!   `--loads-crate-graph`.
+//! - `--poisons-a-query-asked-while-loading` — a request that needs types (hover, rename, code
+//!   action, references, semantic tokens, pull diagnostics) received while loading leaves the server
+//!   unable to rename: every `textDocument/rename` after it is answered `ContentModified`, the way
+//!   rust-analyzer 1.94.1 answers once a load has cancelled a query inside a cycle. With
+//!   `--loads-crate-graph-on-signal <path>`, creating `<path>.edited` after the load starts another
+//!   one, as an edited manifest does, which creating `<path>.reloaded` ends.
+//! - `--reloads-instead-of-answering-its-first-rename` — with `--loads-crate-graph-on-signal`, the
+//!   first `textDocument/rename` is answered `ContentModified` and a load starts, which creating
+//!   `<path>.reloaded` ends.
 //! - `--outlines-nothing-while-loading` — with `--loads-crate-graph-on-signal`, answer
 //!   `textDocument/documentSymbol` with `null` until the signal file exists, the way rust-analyzer
 //!   does for a file it has not loaded yet.
@@ -173,6 +182,16 @@ fn main() {
     );
     OUTLINES_NOTHING_WHILE_LOADING.store(
         args.iter().any(|a| a == "--outlines-nothing-while-loading"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    POISONS_A_QUERY_ASKED_WHILE_LOADING.store(
+        args.iter()
+            .any(|a| a == "--poisons-a-query-asked-while-loading"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    RELOADS_INSTEAD_OF_ITS_FIRST_RENAME.store(
+        args.iter()
+            .any(|a| a == "--reloads-instead-of-answering-its-first-rename"),
         std::sync::atomic::Ordering::SeqCst,
     );
     HOVER_NEVER_ANSWERS.store(
@@ -310,6 +329,32 @@ fn has_not_loaded_the_file_yet() -> bool {
             .as_ref()
             .is_some_and(|signal| !signal.exists())
 }
+
+/// Set by `--poisons-a-query-asked-while-loading`.
+static POISONS_A_QUERY_ASKED_WHILE_LOADING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Set once a request that needs types has arrived while loading, under the flag above.
+static A_QUERY_IS_POISONED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Set by `--reloads-instead-of-answering-its-first-rename`, until that rename arrives.
+static RELOADS_INSTEAD_OF_ITS_FIRST_RENAME: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Whether a load held on a signal file is under way.
+static LOADING_ON_SIGNAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The requests rust-analyzer computes types to answer.
+const REQUESTS_THAT_NEED_TYPES: [&str; 7] = [
+    "textDocument/hover",
+    "textDocument/rename",
+    "textDocument/codeAction",
+    "codeAction/resolve",
+    "textDocument/references",
+    "textDocument/semanticTokens/full",
+    "textDocument/diagnostic",
+];
 
 /// Set by `--narrates-while-loading`: a busy server reports a new build script on a timer.
 static NARRATES_WHILE_LOADING: std::sync::atomic::AtomicBool =
@@ -585,11 +630,7 @@ fn load_the_crate_graph_once_signalled(signal: std::path::PathBuf) {
     const INDEXING_TOKEN: &str = "fake-lsp-indexing-on-signal";
     std::thread::spawn(move || {
         std::thread::sleep(BEFORE_THE_FIRST_PHASE);
-        send(&json!({
-            "jsonrpc": "2.0",
-            "method": "experimental/serverStatus",
-            "params": { "health": "ok", "quiescent": false }
-        }));
+        report_loading();
         send(&progress(
             FETCHING_TOKEN,
             json!({ "kind": "begin", "title": "Fetching", "percentage": 0 }),
@@ -606,17 +647,60 @@ fn load_the_crate_graph_once_signalled(signal: std::path::PathBuf) {
             INDEXING_TOKEN,
             json!({ "kind": "report", "message": "120/310 (subject)", "percentage": 38 }),
         ));
-        while !signal.exists() {
-            std::thread::sleep(BETWEEN_SIGNAL_CHECKS);
-        }
+        wait_for(&signal);
         send(&progress(FETCHING_TOKEN, json!({ "kind": "end" })));
         send(&progress(INDEXING_TOKEN, json!({ "kind": "end" })));
-        send(&json!({
-            "jsonrpc": "2.0",
-            "method": "experimental/serverStatus",
-            "params": { "health": "ok", "quiescent": true }
-        }));
+        report_loaded();
+        wait_for(&signal.with_extension("edited"));
+        load_again_until(&signal.with_extension("reloaded"));
     });
+}
+
+fn wait_for(signal: &std::path::Path) {
+    while !signal.exists() {
+        std::thread::sleep(BETWEEN_SIGNAL_CHECKS);
+    }
+}
+
+fn report_loading() {
+    LOADING_ON_SIGNAL.store(true, std::sync::atomic::Ordering::SeqCst);
+    send(&json!({
+        "jsonrpc": "2.0",
+        "method": "experimental/serverStatus",
+        "params": { "health": "ok", "quiescent": false }
+    }));
+}
+
+fn report_loaded() {
+    LOADING_ON_SIGNAL.store(false, std::sync::atomic::Ordering::SeqCst);
+    send(&json!({
+        "jsonrpc": "2.0",
+        "method": "experimental/serverStatus",
+        "params": { "health": "ok", "quiescent": true }
+    }));
+}
+
+/// A second load, as an edited manifest starts one: said at once, over once `signal` exists.
+fn load_again_until(signal: &std::path::Path) {
+    report_loading();
+    let signal = signal.to_path_buf();
+    std::thread::spawn(move || {
+        wait_for(&signal);
+        report_loaded();
+    });
+}
+
+/// `textDocument/rename` under the two flags about loading, or `false` when neither decides it.
+fn rename_refused_over_a_load(id: Option<Value>) -> bool {
+    if RELOADS_INSTEAD_OF_ITS_FIRST_RENAME.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        let signal = LOADS_CRATE_GRAPH_ON_SIGNAL.lock().unwrap().clone();
+        let signal = signal.expect("a reload needs --loads-crate-graph-on-signal");
+        load_again_until(&signal.with_extension("reloaded"));
+    } else if !A_QUERY_IS_POISONED.load(std::sync::atomic::Ordering::SeqCst) {
+        return false;
+    }
+    reply_error(id, FAKE_CONTENT_MODIFIED, "content modified");
+    true
 }
 
 /// A `$/progress` notification carrying `value` for `token`.
@@ -1010,6 +1094,13 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
         record_request_method(id, method);
     }
 
+    if POISONS_A_QUERY_ASKED_WHILE_LOADING.load(std::sync::atomic::Ordering::SeqCst)
+        && LOADING_ON_SIGNAL.load(std::sync::atomic::Ordering::SeqCst)
+        && REQUESTS_THAT_NEED_TYPES.contains(&method)
+    {
+        A_QUERY_IS_POISONED.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
     match method {
         "initialize" if REFUSES_INITIALIZE.load(std::sync::atomic::Ordering::SeqCst) => {
             reply_error(id, -32603, "refused")
@@ -1064,7 +1155,9 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
         // Replays what the client answered to this server's `workspace/configuration` request.
         "tddy/configurationAnswers" => replay_configuration_answers(id),
         "textDocument/rename" if ANSWERS_RENAME.load(std::sync::atomic::Ordering::SeqCst) => {
-            reply(id, rename_result(message))
+            if !rename_refused_over_a_load(id.clone()) {
+                reply(id, rename_result(message))
+            }
         }
         // Replays the methods of the requests the client asked to cancel.
         "tddy/cancelledRequests" => reply(id, recorded_cancellations()),

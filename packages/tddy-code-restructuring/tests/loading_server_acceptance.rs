@@ -12,7 +12,8 @@ use std::time::Duration;
 use tddy_code_restructuring::backends::rust::{discard, RustBackend, SilenceBounds};
 use tddy_code_restructuring::registry::{LanguageBackend, Workspace};
 use tddy_code_restructuring::{
-    client_capabilities, server_settings, ItemPath, Overlay, RestructureError,
+    client_capabilities, server_settings, Anchor, ItemPath, Overlay, Position, RefactorKind,
+    RefactorOp, Resolution, RestructureError,
 };
 use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
@@ -35,6 +36,15 @@ struct AFakeServer {
 impl AFakeServer {
     fn finishes_loading(&self) {
         std::fs::write(&self.loaded, "").expect("the load ends");
+    }
+
+    /// Starts a second load on a server that has finished its first.
+    fn edits_the_manifest(&self) {
+        std::fs::write(self.loaded.with_extension("edited"), "").expect("the edit is signalled");
+    }
+
+    fn finishes_reloading(&self) {
+        std::fs::write(self.loaded.with_extension("reloaded"), "").expect("the reload ends");
     }
 
     fn a_backend(&self) -> RustBackend {
@@ -83,14 +93,42 @@ async fn a_server_still_loading(root: &Path, after: &[&str]) -> AFakeServer {
     server
 }
 
+/// A server that has said it is loading, outlines what it has parsed all the same, as
+/// rust-analyzer does once it has read a file in, and then does what `after` says.
+async fn a_loading_server_that_outlines(root: &Path, after: &[&str]) -> AFakeServer {
+    let loaded = root.join("loaded").display().to_string();
+    let mut args = vec!["--loads-crate-graph-on-signal", loaded.as_str()];
+    args.extend_from_slice(after);
+    let server = a_server(root, &args).await;
+    until_it_says_it_is_loading(&server).await;
+    server
+}
+
 async fn until_it_says_it_is_loading(server: &AFakeServer) {
+    until_it_says_it_is(server, Load::UnderWay).await;
+}
+
+#[derive(Clone, Copy)]
+enum Load {
+    UnderWay,
+    Over,
+}
+
+/// Wait until the server's latest status reports the load as `expected`.
+async fn until_it_says_it_is(server: &AFakeServer, expected: Load) {
+    let quiescent = matches!(expected, Load::Over);
     tokio::time::timeout(AN_ANSWER, async {
-        while server.client.server_status().is_none() {
+        while server
+            .client
+            .server_status()
+            .and_then(|status| status.pointer("/params/quiescent")?.as_bool())
+            != Some(quiescent)
+        {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
     .await
-    .expect("the fake server says it is loading");
+    .expect("the fake server reports its load");
 }
 
 /// A module declaring `foo` where the fake server outlines it, and a file naming it where the fake
@@ -297,4 +335,122 @@ async fn a_document_gone_from_disk_is_closed_only_once_the_server_has_loaded() {
         document_sync_of_the_module(&server).await,
         ["textDocument/didOpen", "textDocument/didClose"]
     );
+}
+
+/// A rename of `foo`, anchored on its name where [`a_workspace_declaring_foo`] puts it.
+fn a_rename_of_foo() -> RefactorOp {
+    serde_json::from_str(
+        r#"{"op":"rename_symbol","anchor":{"kind":"range","file":"src/lib.rs",
+            "start":{"line":11,"col":8},"end":{"line":11,"col":11}},"name":"bar"}"#,
+    )
+    .expect("a rename parses")
+}
+
+/// `pub fn foo` on line 11, where the fake server outlines it.
+fn a_workspace_declaring_foo() -> tempfile::TempDir {
+    let workspace = tempfile::tempdir().expect("a temporary workspace");
+    let src = workspace.path().join("src");
+    std::fs::create_dir_all(&src).expect("src");
+    let module = format!("{}pub fn foo() -> u32 {{\n    1\n}}\n", "\n".repeat(10));
+    std::fs::write(src.join("lib.rs"), module).expect("the module");
+    workspace
+}
+
+/// The backend comes back with what the rename ended with, for the next one.
+type Renaming = tokio::task::JoinHandle<(RustBackend, Result<Resolution, RestructureError>)>;
+
+fn renaming_foo(mut backend: RustBackend, root: &Path) -> Renaming {
+    let root = root.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let overlay = Overlay::new();
+        let workspace = Workspace {
+            root: &root,
+            overlay: &overlay,
+            fs: &tddy_fs::DiskFs,
+        };
+        let outcome = backend.resolve(&a_rename_of_foo(), &workspace);
+        (backend, outcome)
+    })
+}
+
+async fn the_end_of_the_rename(
+    rename: Renaming,
+) -> (RustBackend, Result<Resolution, RestructureError>) {
+    tokio::time::timeout(AN_ANSWER, rename)
+        .await
+        .expect("the rename ends")
+        .expect("the blocking half joins")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_asks_a_loading_server_for_no_type_until_it_has_loaded() {
+    // Given a loading server that cannot rename once it has been asked for a type while loading
+    let workspace = a_workspace_declaring_foo();
+    let server = a_loading_server_that_outlines(
+        workspace.path(),
+        &["--answers-rename", "--poisons-a-query-asked-while-loading"],
+    )
+    .await;
+
+    // When a function is renamed, and the load ends a while later
+    let rename = renaming_foo(server.a_backend(), workspace.path());
+    tokio::time::sleep(WHILE_LOADING).await;
+    server.finishes_loading();
+    let (_backend, outcome) = the_end_of_the_rename(rename).await;
+
+    // Then the server renamed it
+    outcome.expect("the rename resolves");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_after_a_manifest_edit_asks_for_no_type_until_the_server_has_reloaded() {
+    // Given a backend that has renamed once, on a server since gone loading again
+    let workspace = a_workspace_declaring_foo();
+    let server = a_loading_server_that_outlines(
+        workspace.path(),
+        &["--answers-rename", "--poisons-a-query-asked-while-loading"],
+    )
+    .await;
+    server.finishes_loading();
+    until_it_says_it_is(&server, Load::Over).await;
+    let (backend, first) =
+        the_end_of_the_rename(renaming_foo(server.a_backend(), workspace.path())).await;
+    first.expect("the first rename resolves");
+    server.edits_the_manifest();
+    until_it_says_it_is(&server, Load::UnderWay).await;
+
+    // When the function is renamed again, and the reload ends a while later
+    let rename = renaming_foo(backend, workspace.path());
+    tokio::time::sleep(WHILE_LOADING).await;
+    server.finishes_reloading();
+    let (_backend, outcome) = the_end_of_the_rename(rename).await;
+
+    // Then the server renamed it
+    outcome.expect("the second rename resolves");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_the_server_drops_to_reload_is_asked_again_only_once_it_has_reloaded() {
+    // Given a loaded server that starts a reload instead of answering its first rename
+    let workspace = a_workspace_declaring_foo();
+    let server = a_loading_server_that_outlines(
+        workspace.path(),
+        &[
+            "--answers-rename",
+            "--poisons-a-query-asked-while-loading",
+            "--reloads-instead-of-answering-its-first-rename",
+        ],
+    )
+    .await;
+    server.finishes_loading();
+    until_it_says_it_is(&server, Load::Over).await;
+
+    // When a function is renamed, and the reload ends a while later
+    let rename = renaming_foo(server.a_backend(), workspace.path());
+    tokio::time::sleep(WHILE_LOADING).await;
+    server.finishes_reloading();
+    let (_backend, outcome) = the_end_of_the_rename(rename).await;
+
+    // Then the server renamed it
+    outcome.expect("the rename resolves");
 }
