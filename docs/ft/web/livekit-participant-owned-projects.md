@@ -21,7 +21,7 @@ Metadata updates are **shallow-merged** at the top level so **`owned_project_cou
 
 ## Coder and LiveKit transport
 
-**`tddy-livekit`** exposes **`LiveKitParticipant::connect(..., projects_registry_dir: Option<PathBuf>)`**. When **`Some(dir)`** is supplied, a background task re-reads the registry on a **30-second** interval and republishes the merged metadata. **`spawn_local_participant_metadata_watcher`** shares a **`metadata_publish_lock`** with those publishers so concurrent updates do not overwrite unrelated keys.
+**`tddy-livekit`** exposes **`LiveKitParticipant::connect(..., projects_registry_dir: Option<Watched>)`**. When **`Some(Watched { fs, path })`** is supplied, a background task re-reads the registry on a **30-second** interval and republishes the merged metadata. **`spawn_local_participant_metadata_watcher`** shares a **`metadata_publish_lock`** with those publishers so concurrent updates do not overwrite unrelated keys.
 
 Callers that pass **`None`** for **`projects_registry_dir`** do not publish **`owned_project_count`**.
 

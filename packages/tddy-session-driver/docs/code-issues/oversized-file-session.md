@@ -1,0 +1,23 @@
+# oversized-file: session.rs
+
+**Location:** `packages/tddy-session-driver/src/session.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-26 by the `/pr-wrap` step 3.5 file-length gate on #1380 (`#flat-deps` 10/15)
+**Metrics:** **676 production lines** (counted to the first `#[cfg(test)]`) · budget 500
+**Thresholds breached:** length 676 > 500
+**Restructure:** not designed
+**Status:** Open — **unclaimed**
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-26 | 676 | first record; 675 before #1380, +1 (the filesystem port) |
+
+## What the tool found
+
+The module drives one agent session.
+
+## What would close it
+
+A measured count at or below 500, by extracting one concern into a submodule.

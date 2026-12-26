@@ -122,7 +122,7 @@ the changeset: glob matching and sqlite in `tddy-usage`, `chown`/`dup2` via `lib
 `tddy-agent-launch`, `tddy-agent-backend`, `tddy-coding-subagent`, `tddy-agent-skills` and
 `tddy-coding-agent-specs` do theirs through the port too: guards in each crate's
 `tests/fs_port.rs`, launches behind `LaunchSessions.fs` and threaded `<fn>_on` seams, backends
-behind held handles (`TurnFiles`, `UsageTap`, `SpecHeadlessBackend::with_fs`), and the
+behind held handles (`TurnFiles`, `UsageTap`, `SpecHeadlessBackend`), and the
 conversation log appended per line through the port. What the port cannot express stays off it
 and is recorded in the changeset: process spawning and socket binding.
 

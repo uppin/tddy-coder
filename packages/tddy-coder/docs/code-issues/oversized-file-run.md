@@ -79,3 +79,5 @@ budget before this PR, which did not push it past; recorded, not split, by devel
 **Regressed, split deferred (2026-11-11, #890, #usage-binding 1/5):** 2,501 → **2,511 production lines** (+10): the usage watcher is handed the session agent's `coding_agent.usage` binding and a `tddy_usage::UsageContext`. Not split: stack-shared — `#usage-binding 2/5` (`feature/usage-binding/daemon-stream`) also modifies `run.rs`; the split is a follow-up after the stack lands.
 
 **Regressed, split deferred (2026-12-25, #1372, #flat-deps 2/15):** 2,360 → 2,372 production lines: `run_main` and `run_with_args` take the resolved `GitProgram` and pass it to the backend factory.
+
+**Shrank, split still deferred (2026-12-26, #1380, #flat-deps 10/15):** 2,382 → **2,326 production lines** (-56): the `Fs` port is passed to the engine, presenter and terminal service (+9), and the virtual terminal a LiveKit participant serves (`terminal_and_codex_oauth_for_livekit`) left for `livekit_terminal.rs`.

@@ -6,7 +6,7 @@
 **Metrics:** **1,015 production lines** of 1,015 total (no `#[cfg(test)]`) · budget 500 · **2.0× over**
 **Thresholds breached:** length 1015 > 500
 **Restructure:** not designed
-**Status:** Open — regressed 2026-10-08 (1,015 → 1,036 in #516, `#keyring` 9/9, the PR-tools context flag; deferred with consent) — **unclaimed**
+**Status:** Open — partially fixed (987 production lines; the three functions below still carry the file) — **unclaimed**
 **Moved:** 2026-09-23 — from `packages/tddy-core/src/presenter/workflow_runner.rs` by `#carve` 12/14 (PR #522), with `git mv`
 **Verified:** ⚠ **not hand-verified** — the line count is machine-measured; the seam table is a first reading of the item list
 
@@ -18,12 +18,13 @@
 | 2026-10-08 | 1036 | 1,015 on `origin/master` → 1,036 after `#keyring` 9/9 (#516); split deferred with the developer's consent — see the backlog entry "`#keyring` 9/9 left files over the 500-production-line budget" (2026-10-08): +21, seeding `github_pr_tools_available` into each run's context |
 | 2026-12-26 | 1049 | **worse** by 8 (1041 → 1049): `#flat-deps` 1/15 (#1371) passes `DiskFs` to the crates that now take the port; a later `#flat-deps` node edits this file. Split deferred, see the PR |
 | 2026-12-26 | 1052 | **worse** by 3 (1049 → 1052): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 987 | **better** by 65 (1,052 → 987): `#flat-deps` 10/15 (#1380) passes the `Fs` port (+16) and moves `run_post_workflow_elicitation_rounds` to `post_workflow_rounds.rs` |
 
 ## What would close it — candidate seams (not proven)
 
 | Seam | Items | Out |
 |---|---|---|
-| A | post-workflow elicitation: `ElicitationContext`, `handle_clarification_round`, `run_post_workflow_elicitation_rounds`, `handle_elicitation` (L22–355) | ~335 |
+| A | elicitation: `ElicitationContext`, `handle_clarification_round`, `handle_elicitation` (`run_post_workflow_elicitation_rounds` left in #1380) | ~250 |
 | B | `run_start_goal_without_output_dir` (L356–633) | ~280 |
 | C | `run_workflow` (L634–1015) | ~380 |
 

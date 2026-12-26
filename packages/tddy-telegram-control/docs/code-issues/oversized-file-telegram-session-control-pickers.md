@@ -19,6 +19,7 @@
 | 2026-11-20 | 627 → 628 | **Regressed by 1** in #958 (`#session-liveness` 1/4): the branch-owner scan reads the held live set (`let live = …`). Not split: the file is stack-shared with n2–n4 of that stack |
 | 2026-12-25 | 634 | **worse** by 6 (628 → 634): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 | 2026-12-26 | 637 | **worse** by 3 (634 → 637): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 634 | **better** by 3 (637 → 634): `#flat-deps` 10/15 (#1380) moves the two registry ref lookups to `project_refs.rs`, where they pass the `Fs` port |
 
 ## What the tool found
 

@@ -18,7 +18,7 @@ session_file)` applies it to this process's cwd and environment; `resolve_sessio
 1. **`--socket <path>`** — an explicit socket on the command line (`SessionSource::Arg`). Not
    pre-checked on disk.
 2. **`--session-file <path>`** — an explicit path to a session pointer file, read directly via
-   `tddy_agent_backend::session_pointer::read_session_pointer` (`SessionSource::PointerFile(path)`).
+   `tddy_agent_backend::session_pointer::read_session_pointer_on` (`SessionSource::PointerFile(path)`).
    No ancestor directory is ever consulted: a `.tddy/session.json` in the cwd or above it is
    ignored, and repositories and worktrees hold no session pointer of their own. A missing file is
    `UnreadablePointer { path, cause: Invalid(...) }`; invalid JSON, a dead owner on this host
@@ -43,7 +43,7 @@ user through their supervisor-relayed shell, since the agent cannot read the dae
 An agent shell reaches it through the per-session `bin/tddy-tools` wrapper on its `PATH` — an
 executable (`0755`) POSIX shell script (`<session_dir>/bin/tddy-tools`) that execs the real
 `tddy-tools` binary with `--session-file <pointer>`
-(`tddy_agent_backend::session_pointer::{write_session_tools_wrapper, prepend_path_entry,
+(`tddy_agent_backend::session_pointer::{write_session_tools_wrapper_on, prepend_path_entry,
 SESSION_TOOLS_BIN_SUBDIR}`) — so `tddy-tools submit` works from any cwd with zero `TDDY_*`
 variables in the agent's environment.
    It holds the socket (optional: a session with no workflow listener has none), the repository, the
