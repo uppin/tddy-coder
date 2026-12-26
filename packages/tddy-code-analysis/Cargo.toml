@@ -24,6 +24,8 @@ which = "6"
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# The stand-in rustc the wrapper tests exec is written without a write fd a sibling fork could hold.
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 pretty_assertions = { workspace = true }
 rstest = { workspace = true }
 tempfile = "3"
