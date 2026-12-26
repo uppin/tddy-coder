@@ -63,5 +63,23 @@ test:seatbelt --test_tag_filters=seatbelt
 test:host-tools --test_env=PATH
 test:host-tools --test_tag_filters=host-tools
 
+# CI only: the Bazel workflow (.github/workflows/bazel.yml) turns this on through user.bazelrc.
+# Retry flaky downloads, plain log output, and a longer crate_universe splice timeout — the splice
+# reads the crates.io index, and rules_rust's default of 600 s is too short on a cold runner.
+common:ci --experimental_repository_downloader_retries=5
+common:ci --curses=no
+common:ci --color=yes
+common:ci --show_progress_rate_limit=30
+common:ci --repo_env=CARGO_BAZEL_TIMEOUT=1800
+test:ci --test_output=errors
+# The PR check lists the labels `bazel query` reports, which does not evaluate target_compatible_with,
+# so it names tddy-desktop's Linux-incompatible targets (macOS-only under Bazel, #1348) explicitly.
+# A wildcard skips them; an explicit label fails analysis unless this flag skips it too.
+build:ci --skip_incompatible_explicit_targets
+# No disk cache on the runner: it holds a second copy of every output, and its gc runs only once Bazel is
+# idle, so the full selection filled the 108 GB left after the workflow's disk reclaim at action 12,172 of
+# 12,751. A runner starts empty, so the cache bought nothing within one run.
+common:ci --disk_cache=
+
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc

@@ -1696,6 +1696,8 @@ jobs:
           ./scripts/snapshot-desktop.test.ts
           ./scripts/ci-web-only.test.ts
           ./scripts/ci-web-only-ci.test.ts
+          ./scripts/bazel-affected.test.ts
+          ./scripts/bazel-ci.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check

@@ -1,0 +1,134 @@
+name: Bazel
+
+# Builds the Bazel targets a PR reaches, plus every target that depends on them, and runs the
+# hermetic tests among them — through scripts/bazel-acceptance.sh, the runner developers use.
+#
+# Not a required check: cargo stays the build of record, a red run blocks no merge, and the
+# snapshot release (snapshot.yml) waits only on CI and Web. Like ci.yml, the `gate` job skips a
+# draft until it is marked ready for review or carries a `#forcebuild` comment (build-gate.yml,
+# forcebuild.yml). See docs/dev/guides/ci.md § Bazel check.
+#
+# Runs on Ubuntu 24.04. The C/C++ toolchain, libclang and the media libraries (PipeWire, SPA,
+# GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369), so this check needs #1369 on its base; the
+# job installs only what Bazel does not deliver. No Bazel cache is kept between runs yet: every run
+# starts cold.
+
+on:
+  pull_request:
+    # The defaults plus `ready_for_review`, which is when a draft first builds.
+    types: [opened, synchronize, reopened, ready_for_review]
+  # A dispatch (and #forcebuild) builds every target.
+  workflow_dispatch:
+
+# One run per PR; a new push cancels the one in flight. `ref_name`, not `ref`: a `#forcebuild`
+# dispatch runs on refs/heads/<branch> while the PR's own runs report `head_ref` = <branch>.
+concurrency:
+  group: bazel-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read # the build gate reads a draft's comments for #forcebuild
+
+jobs:
+  gate:
+    uses: ./.github/workflows/build-gate.yml
+
+  bazel:
+    name: Bazel
+    needs: gate
+    # `mode` is `full` unless the PR's cumulative diff is web-only or docs-only, which reach no
+    # Bazel target.
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
+    # Ubuntu 24.04 x86_64 (operator decision 2026-12-25), pinned so an image move to a newer
+    # Ubuntu is a reviewed change. Bazel brings its own C/C++ toolchain and sysroot (#1369); the
+    # image has no zsh, so a step below adds it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      # The full history: the selection diffs from the merge-base with origin/master to the PR
+      # head. With fetch-depth 0 the checkout fetches every branch, so origin/master exists — the
+      # build gate's mode classifier relies on the same.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # A full Bazel build fills the default runner disk. Before setup-bun, which installs into the
+      # tool cache this removes.
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      # bun runs scripts/bazel-affected.ts; no nix shell, as in the build gate.
+      - uses: oven-sh/setup-bun@v2
+
+      # No C toolchain and no -dev packages here: Bazel delivers clang, libclang, fontconfig and the
+      # PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot (#1369), and webrtc-sys runs with
+      # no host pkg-config. No WebKitGTK or GTK stack either: under Bazel tddy-desktop is macOS-only
+      # (#1348), and the ci config skips its Linux-incompatible targets (.bazelrc). What is left:
+      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
+      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts.
+      - name: Install pkg-config and zsh
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends pkg-config zsh
+
+      - name: Bazel is the image's bazelisk
+        run: |
+          set -euo pipefail
+          clean_path=/usr/local/bin:/usr/bin
+          bazel_bin="$(PATH="$clean_path" command -v bazel || PATH="$clean_path" command -v bazelisk || true)"
+          if [ -z "$bazel_bin" ]; then
+            echo "::error::neither bazel nor bazelisk is on $clean_path — the runner image no longer ships bazelisk"
+            exit 1
+          fi
+          echo "Bazel launcher: $bazel_bin"
+          USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
+
+      # The workspace .bazelrc try-imports the untracked user.bazelrc; this turns on its `ci` config.
+      - name: Turn on the ci Bazel config
+        run: echo 'common --config=ci' > user.bazelrc
+
+      # Bazel the way scripts/bazel-acceptance.sh runs it: an empty environment, a PATH with no nix
+      # directory, the committed .bazelversion and no ~/.bazelrc.
+      - name: Query the workspace
+        run: |
+          set -euo pipefail
+          clean_path=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+          bazel="$(PATH="$clean_path" command -v bazel || PATH="$clean_path" command -v bazelisk)"
+          env -i \
+            HOME="$HOME" \
+            USER="${USER:-$(id -un)}" \
+            TMPDIR="${TMPDIR:-/tmp}" \
+            PATH="$clean_path" \
+            USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" \
+            "$bazel" --nohome_rc query //... --output=streamed_jsonproto > "$RUNNER_TEMP/bazel-query.jsonl"
+          echo "$(wc -l < "$RUNNER_TEMP/bazel-query.jsonl") rule(s) in the workspace"
+
+      # A pull_request's checkout is the merge commit; the diff runs from the merge-base with
+      # origin/master to the PR head — cumulative, so a stacked PR builds its parents' changes too.
+      - name: Select affected targets
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            bun scripts/bazel-affected.ts --master origin/master --head "$HEAD" \
+              --query "$RUNNER_TEMP/bazel-query.jsonl" --out "$RUNNER_TEMP/bazel-affected.txt" >> "$GITHUB_OUTPUT"
+          else
+            bun scripts/bazel-affected.ts --all \
+              --query "$RUNNER_TEMP/bazel-query.jsonl" --out "$RUNNER_TEMP/bazel-affected.txt" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and test the selection
+        if: steps.select.outputs.mode != 'none'
+        run: scripts/bazel-acceptance.sh "$RUNNER_TEMP/bazel-affected.txt"
+
+      - name: No Bazel target affected
+        if: steps.select.outputs.mode == 'none'
+        run: echo "::notice::no Bazel target affected"
