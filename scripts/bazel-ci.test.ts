@@ -145,7 +145,7 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("installs no WebKitGTK or GTK stack: under Bazel tddy-desktop is macOS-only (#1348)", () => {
+  test("installs no WebKitGTK or GTK stack: tddy-desktop builds against a sysroot Bazel assembles", () => {
     // When
     const installs = allSteps().map((step) => step.run ?? "").filter((run) => /apt-get install/.test(run));
     const words = installs.join(" ").split(/\s+/);
@@ -399,12 +399,12 @@ describe("around the Bazel workflow", () => {
     for (const block of bindgen) expect(block).toContain('"CLANG_PATH": "/bin/false"');
   });
 
-  test("the ci config skips Linux-incompatible targets the selection names explicitly (tddy-desktop, #1348)", () => {
+  test("the ci config skips no incompatible target: every target in the selection builds on Linux", () => {
     // When
     const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
 
-    // Then: the selection lists labels from `bazel query`, which does not evaluate target_compatible_with
-    expect(bazelrc).toMatch(/^build:ci --skip_incompatible_explicit_targets$/m);
+    // Then: a label the selection names that cannot build on the runner fails the check, rather than passing unbuilt
+    expect(bazelrc).not.toContain("--skip_incompatible_explicit_targets");
   });
 
   test("the ci config turns the disk cache off, so the runner holds one copy of every output", () => {

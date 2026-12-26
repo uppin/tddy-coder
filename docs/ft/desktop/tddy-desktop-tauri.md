@@ -24,6 +24,10 @@ pre-release](../build/snapshot-release.md) — built in CI outside the nix shell
 with apt's `libwebkit2gtk-4.1-dev`. Local Linux bundle builds remain
 `./release --desktop --installers`.
 
+**Bazel builds and tests the application on macOS and Linux**, in dev mode: no bundle and no embedded dashboard. On
+Linux it builds against a pinned Ubuntu 22.04 sysroot, so neither the build nor the tests need a GTK or WebKit package
+on the host ([bazel.md § The desktop sysroot](../../dev/guides/bazel.md#the-desktop-sysroot)).
+
 ## Non-goals
 
 - Replacing the browser dashboard. `./web-dev`, the `--headless` daemon install and remote access

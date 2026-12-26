@@ -23,6 +23,9 @@ tools.cmake(mode = "binary", version = "3.31.12")
 # cargo's `webrtc-sys-build` hard-codes, guarded by `scripts/webrtc-prebuilt.test.ts`); the annotation below hands one to the
 # build script. `platforms` selects the archive per host, `rules_cc` supplies the `cc_library` rule the `cxx` override below loads.
 bazel_dep(name = "platforms", version = "1.1.0")
+# The `directory` rule the desktop sysroot's repository declares its root with (the version the graph already
+# resolves, through `bazel_cc_hermetic`).
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "rules_cc", version = "0.2.28")
 
 # Hermetic C/C++ toolchain on Linux (`bazel_cc_hermetic`), pinned to a commit on main:
@@ -93,6 +96,61 @@ cc.target(
     triple = "aarch64-linux-gnu",
 )
 use_repo(cc, "cc_toolchains", "cc_archive_debian_bullseye_amd64_any", "cc_archive_debian_bullseye_arm64_any")
+
+# A second sysroot, for `tddy-desktop` alone: WebKitGTK 4.1 and libsoup 3 are not in Bullseye, so
+# `bazel/linux_desktop_sysroot.bzl` assembles one from pinned Ubuntu 22.04 packages (glibc 2.35, the floor the
+# desktop bundles already have). `cc.archive` takes one URL, and this sysroot is some 350 packages, so the
+# archive declared here is never fetched: `override_repo` puts the assembled repository in its place.
+# Its targets are compatible only with a platform that names `//bazel:ubuntu_desktop_sysroot`
+# (`//bazel:desktop_x86_64`, `:desktop_aarch64`), which `tddy-desktop`'s binary and tests transition to.
+linux_desktop_sysroot = use_extension("//bazel:linux_desktop_sysroot.bzl", "linux_desktop_sysroot")
+use_repo(linux_desktop_sysroot, "linux_desktop_sysroot_amd64", "linux_desktop_sysroot_arm64")
+
+# The tests of a desktop platform run on the host (`bazel/BUILD.bazel`).
+register_toolchains(
+    "//bazel:desktop_test_toolchain_x86_64",
+    "//bazel:desktop_test_toolchain_aarch64",
+)
+
+cc.archive(
+    name = "ubuntu_desktop_amd64",
+    sha256 = "0000000000000000000000000000000000000000000000000000000000000000",
+    urls = ["https://overridden.invalid/see-override_repo"],
+)
+cc.archive(
+    name = "ubuntu_desktop_arm64",
+    sha256 = "0000000000000000000000000000000000000000000000000000000000000000",
+    urls = ["https://overridden.invalid/see-override_repo"],
+)
+override_repo(
+    cc,
+    cc_archive_ubuntu_desktop_amd64_any = "linux_desktop_sysroot_amd64",
+    cc_archive_ubuntu_desktop_arm64_any = "linux_desktop_sysroot_arm64",
+)
+cc.target(
+    name = "linux_x86_64_desktop",
+    compiler = "clang",
+    static_cxx_runtime = False,
+    sysroot = "ubuntu_desktop_amd64",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+        "@@//bazel:ubuntu_desktop_sysroot",
+    ],
+    triple = "x86_64-linux-gnu",
+)
+cc.target(
+    name = "linux_aarch64_desktop",
+    compiler = "clang",
+    static_cxx_runtime = False,
+    sysroot = "ubuntu_desktop_arm64",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+        "@@//bazel:ubuntu_desktop_sysroot",
+    ],
+    triple = "aarch64-linux-gnu",
+)
 register_toolchains("@cc_toolchains//:all")
 
 libwebrtc = use_extension("//bazel:libwebrtc.bzl", "libwebrtc")
@@ -317,6 +375,46 @@ crate.annotation(
         "LIBZ_SYS_STATIC": "1",
         "PKG_CONFIG": "/nonexistent",
     },
+)
+
+# The GTK and WebKit crates, which only `tddy-desktop` depends on (on Linux). Their build scripts resolve libraries
+# with `pkg-config`: here it is the desktop sysroot's own `pkgconf` over that sysroot's `.pc` files, never the
+# host's (`//bazel:desktop_pkg_config`, `bazel/linux_desktop_sysroot.bzl`).
+[
+    crate.annotation(
+        crate = crate_name,
+        build_script_data = ["@@//bazel:desktop_pkg_config"],
+        build_script_env = {"PKG_CONFIG": "$${pwd}/$(DESKTOP_PKG_CONFIG)"},
+        build_script_toolchains = ["@@//bazel:desktop_pkg_config"],
+    )
+    for crate_name in [
+        "atk-sys",
+        "cairo-sys-rs",
+        "gdk-pixbuf-sys",
+        "gdk-sys",
+        "gdkwayland-sys",
+        "gdkx11-sys",
+        "gio",
+        "gio-sys",
+        "glib-sys",
+        "gobject-sys",
+        "gtk",
+        "gtk-sys",
+        "javascriptcore-rs-sys",
+        "libdbus-sys",
+        "pango-sys",
+        "soup3-sys",
+        "webkit2gtk-sys",
+        "x11",
+    ]
+]
+
+# `x11-dl` `dlopen`s the X libraries and asks `pkg-config` only for each one's `libdir`, which it compiles in as a
+# second place to look. A sysroot's `libdir` is a path of the build's sandbox, gone at run time and different in every
+# build: with no `pkg-config` it compiles in none and loads by soname, as the system loader finds it.
+crate.annotation(
+    crate = "x11-dl",
+    build_script_env = {"PKG_CONFIG": "/nonexistent"},
 )
 
 # `cxx`: crate_universe compiles `src/cxx.cc` with a native `cc_library` (`cxx_cc`), and Bazel's include check rejects that compile on

@@ -96,6 +96,7 @@ def tddy_rust_crate(
         build_script = False,
         build_deps = [],
         build_script_srcs = [],
+        build_script_data = [],
         build_script_link_crates = [],
         protoc = False,
         rustc_env = {},
@@ -103,7 +104,7 @@ def tddy_rust_crate(
         has_api = False,
         testonly = False,
         testonly_bins = [],
-        target_compatible_with = [],
+        platform = None,
         visibility = ["//visibility:public"]):
     """Declares the Bazel targets of the Cargo package in the calling BUILD.bazel's directory.
 
@@ -186,6 +187,7 @@ def tddy_rust_crate(
             from crates.io (a build script that links `tddy-codegen`'s service generator).
         build_script_srcs: further sources of the build script: the modules behind its `#[path]` attributes
             and the files it `include_str!`s, which Cargo finds beside `build.rs`.
+        build_script_data: files outside this package the build script reads at run time.
         build_script_link_crates: crates.io dependencies (`@crates//:<name>`) with a Cargo `links` key
             whose `cargo:<key>=<value>` lines the build script reads as `DEP_<LINKS>_<KEY>`, as cargo
             gives them to a direct dependent (`tauri-build` reads `DEP_TAURI_DEV` and every Tauri
@@ -211,9 +213,9 @@ def tddy_rust_crate(
             the policy wants.
         testonly_bins: binary names (keys of `bins`) that are `testonly` while the rest of the
             crate is not (test fixtures living in a deep module, e.g. `fake_lsp` in `tddy-lsp`).
-        target_compatible_with: platform constraints of every target but the Cargo file groups (a
-            crate whose native libraries a platform cannot supply: `tddy-desktop`'s WebKitGTK on
-            Linux). `//:workspace-cargo-files` reads those files on every host, so they stay.
+        platform: the platform every binary and test is built for (rules_rust's `platform` transition),
+            dependencies included: a package whose link needs a sysroot of its own (`tddy-desktop`'s
+            `//bazel:desktop_x86_64`). The library takes no transition: compiling it links nothing.
         visibility: visibility of the library and binaries.
     """
     crate_name = name.replace("-", "_")
@@ -250,20 +252,21 @@ def tddy_rust_crate(
             deps = all_crate_deps(build = True) + build_deps,
             link_deps = ["@crates//:" + crate for crate in build_script_link_crates],
             proc_macro_deps = all_crate_deps(build_proc_macro = True),
-            data = package_files,
+            data = package_files + build_script_data,
             tools = ["//bazel:protoc"] if protoc else [],
             build_script_env = {"PROTOC": "$(execpath //bazel:protoc)"} if protoc else {},
             crate_features = crate_features,
             edition = edition,
             version = _VERSION,
             rustc_env = rustc_env,
-            target_compatible_with = target_compatible_with,
         )
         normal_deps = normal_deps + [":" + name + "-build-script"]
     elif protoc:
         fail("protoc = True needs build_script = True")
     elif build_script_link_crates:
         fail("build_script_link_crates needs build_script = True")
+    elif build_script_data:
+        fail("build_script_data needs build_script = True")
     normal_proc_macros = all_crate_deps(proc_macro = True) + proc_macro_deps
     test_deps = all_crate_deps(normal_dev = True) + dev_deps
     test_proc_macros = all_crate_deps(proc_macro_dev = True)
@@ -315,7 +318,6 @@ def tddy_rust_crate(
         crate_features = crate_features,
         compile_data = compile_data,
         rustc_env = rustc_env,
-        target_compatible_with = target_compatible_with,
     )
 
     if lib:
@@ -347,7 +349,7 @@ def tddy_rust_crate(
                 crate_features = crate_features,
                 rustc_env = test_env,
                 testonly = True,
-                target_compatible_with = target_compatible_with,
+                platform = platform,
             )
             if nonhermetic_unit_tests:
                 rust_test(
@@ -370,7 +372,7 @@ def tddy_rust_crate(
                     ],
                     timeout = "long",
                     testonly = True,
-                    target_compatible_with = target_compatible_with,
+                    platform = platform,
                 )
         elif nonhermetic_unit_tests:
             fail("nonhermetic_unit_tests requires unit_tests = True")
@@ -394,6 +396,7 @@ def tddy_rust_crate(
             proc_macro_deps = normal_proc_macros,
             visibility = visibility,
             testonly = testonly or bin_name in testonly_bins,
+            platform = platform,
             **common
         )
 
@@ -414,7 +417,7 @@ def tddy_rust_crate(
             compile_data = _without(package_files, [example_src]) + lib_compile_data,
             rustc_env = rustc_env,
             testonly = True,
-            target_compatible_with = target_compatible_with,
+            platform = platform,
             visibility = visibility,
         )
 
@@ -446,7 +449,7 @@ def tddy_rust_crate(
             compile_data = _without(package_files, test_srcs) + test_compile_data,
             rustc_env = test_env,
             testonly = True,
-            target_compatible_with = target_compatible_with,
+            platform = platform,
         )
 
     for excluded in excluded_tests:
@@ -485,5 +488,5 @@ def tddy_rust_crate(
             ],
             timeout = "long",
             testonly = True,
-            target_compatible_with = target_compatible_with,
+            platform = platform,
         )

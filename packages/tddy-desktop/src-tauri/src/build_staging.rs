@@ -8,6 +8,9 @@
 //!   relative to the current working directory (`CARGO_MANIFEST_DIR`), which is read-only inside
 //!   Bazel's sandbox.
 //!
+//! `tauri-build` also parses the manifest, resolving every `workspace = true` against the workspace
+//! manifest above it, so the staged copy gets that manifest above it too.
+//!
 //! Under Cargo, [`needs_bazel_staging`] returns `false` and `build.rs` runs `tauri_build` in
 //! place with zero overhead. Under Bazel, `build.rs` stages the manifest inputs into a writable
 //! Cargo-shaped directory under `OUT_DIR`, runs `tauri_build` there, and copies the generated
@@ -47,7 +50,8 @@ pub fn needs_bazel_staging(out_dir: &Path) -> bool {
 
 /// Copies `Cargo.toml`, `tauri.conf.json`, `capabilities/`, and `icons/` from `manifest_dir` into
 /// a writable staging directory inside `real_out_dir` and creates a Cargo-shaped `staged_out_dir`
-/// whose ancestors include a `"build"` directory.
+/// whose ancestors include a `"build"` directory. The manifest of the workspace `manifest_dir`
+/// belongs to, if it is in one, is copied above the staged manifest.
 pub fn stage_manifest_dir(manifest_dir: &Path, real_out_dir: &Path) -> io::Result<StagedTauriDirs> {
     let stage_root = real_out_dir.join(STAGE_DIR_NAME);
     if stage_root.exists() {
@@ -59,6 +63,9 @@ pub fn stage_manifest_dir(manifest_dir: &Path, real_out_dir: &Path) -> io::Resul
     std::fs::create_dir_all(&staged_out_dir)?;
     for input in MANIFEST_INPUTS {
         copy_tree(&manifest_dir.join(input), &work_dir.join(input))?;
+    }
+    if let Some(workspace_manifest) = workspace_manifest_above(manifest_dir)? {
+        copy_tree(&workspace_manifest, &stage_root.join("Cargo.toml"))?;
     }
     Ok(StagedTauriDirs {
         work_dir,
@@ -83,6 +90,23 @@ pub fn copy_acl_outputs_back(
         std::fs::copy(staged_out_dir.join(relative), destination)?;
     }
     Ok(copied)
+}
+
+/// The first `Cargo.toml` above `manifest_dir` with a `[workspace]` table, as Cargo finds a
+/// package's workspace.
+fn workspace_manifest_above(manifest_dir: &Path) -> io::Result<Option<PathBuf>> {
+    for directory in manifest_dir.ancestors().skip(1) {
+        let manifest = directory.join("Cargo.toml");
+        match std::fs::read_to_string(&manifest) {
+            Ok(text) if text.lines().any(|line| line.starts_with("[workspace")) => {
+                return Ok(Some(manifest))
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
 }
 
 /// Copies a file or a directory tree. Bazel hands the build script its inputs as symlinks, so
