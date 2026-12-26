@@ -15,7 +15,9 @@
 ## Affected Packages
 
 - **tddy-zed-extensions** (`packages/tddy-zed-extensions`): `large_enum_variant` on `ServerChoice`, reported by #1379
-- **tddy-room-testkit** (`packages/tddy-room-testkit`): its test target lacks dev dependencies
+- **tddy-git-stub**: an empty, misspelt source file removed
+- **tddy-index-daemon**, **tddy-session-driver**: a target for the unit tests of their binary (`bin_unit_tests`)
+- **tddy-workflow-recipes**: a target for `build.rs`, which the lint did not reach
 
 ## Related Feature Documentation
 
@@ -24,7 +26,7 @@
 
 ## Summary
 
-The job runs `scripts/bazel-lint.sh`, which applies both aspects to every Rust target, tests and examples included, and first proves on canary crates that a violation in a library, a test and platform-gated code is rejected.
+A `Bazel lint` job in `.github/workflows/bazel.yml`, counted by the closing `Bazel` check, runs `scripts/bazel-lint.sh`. The script applies both aspects to every Rust rule `bazel query` finds, build scripts included, after proving on canary crates that each kind of violation is rejected. cargo's `Rust lint` in ci.yml is unchanged and stays required; Bazel runs on master and on `#forcebazel` until the streak has landed.
 
 ## Background
 
@@ -36,13 +38,15 @@ This PR owns:
 
 - `scripts/bazel-lint.sh [--fix-format] [<label>…]`
 - `.bazelrc` configs `lint` (clippy, `-Dwarnings`) and `format` (rustfmt)
-- the `Rust lint` job
+- the `Bazel lint` job
 - `tools/lint-canary`: crates with one known violation each, which the lint must reject
 
 ## Boundaries
 
 This PR does not touch:
 
+- the required `Rust lint` job: cargo's lint stays until drop-cargo
+- targets for the files `excluded_tests` leaves out (nodes 2, 4, 5, 10 and 13 own those)
 - changing which lints are on: `-D warnings` and clippy's defaults stay
 - the pre-push habits in AGENTS.md (drop-cargo rewrites those)
 - adding example targets (release-build); once they exist the lint covers them with no change here
@@ -84,14 +88,38 @@ The streak's dependency edges (all of them behaviour needs):
 
 ## Scope
 
-- [ ] Reproduce #1376's miss: lint `tddy-sandbox-cgroups` with the unused import restored. Write down the cause; it decides what the canaries must cover.
-- [ ] Add the `lint` and `format` configs and the script.
-- [ ] Add the canary crates, tagged `manual`, one per blind spot: library, test, `cfg(target_os)` code, the dual-API cfg.
-- [ ] Run it over the workspace and fix the findings, `ServerChoice` and `tddy-room-testkit` first.
-- [ ] Run cargo's lint and Bazel's on the same commit in CI once, compare, then drop cargo's.
-- [ ] Keep the job's name: the ruleset requires `Rust lint`.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Reproduce #1376's miss: lint `tddy-sandbox-cgroups` with the unused import restored. Write down the cause; it decides what the canaries must cover.
+- [x] Add the `lint` and `format` configs and the script.
+- [x] Add the canary crates, tagged `manual`: library, test, `cfg(target_os)` code, the dual-API cfg, unformatted code.
+- [x] Run it over the workspace and fix the findings.
+- [x] Add the `Bazel lint` job; leave `Rust lint` as it is.
+- [ ] Compare `Rust lint` and `Bazel lint` on one head of the PR (needs the CI run)
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
+
+## The miss of #1376: cause
+
+`--output_groups=clippy_checks` was missing. An aspect's checks are outputs of their own, so without the group Bazel applies
+the aspect, runs no clippy and succeeds; the unused import printed as a rustc warning only. Reproduced on Linux on
+`//packages/tddy-sandbox-cgroups:all` with the import restored: with the group and `-Dwarnings` the build fails on
+`error: unused import`; with `-Dwarnings` and no group it succeeds. The file's `#![cfg(target_os = "linux")]`, the `:api`
+cfg and test-only code are not causes on Linux. The canaries fail when the group is missing, and a script test pins it.
+
+## What the Bazel lint does not cover
+
+- **105 files** no target declares (`scripts/bazel-lint.sh --list-uncovered`): `excluded_tests` entries. rustfmt still
+  checks them; clippy does not, nor support modules under `tests/<dir>/` that only they reach.
+- `tddy-desktop` on Linux (7 targets, incompatible until desktop-linux lands).
+- Code for macOS or Windows: a Linux lint compiles it empty, as cargo's Linux CI lint does.
+- `cfg(not(tddy_bazel_api))`, the cargo branches of the `:api` dispatch.
+- rustfmt is rules_rust's pinned nightly, not the stable one of cargo's lint.
+
+## For drop-cargo (15/16): what it has to assert
+
+- The job named `Rust lint` in ci.yml runs `scripts/bazel-lint.sh` and no cargo (the ruleset requires that name).
+- `Bazel lint` leaves bazel.yml and the `Bazel` check's `needs`, so one head is linted once.
+- `scripts/bazel-lint.sh --list-uncovered` prints nothing, and `MAY_STAY_UNCOVERED` is empty.
+- `tddy-desktop`'s targets are not skipped on the lint runner.
 
 ## Technical Changes
 
@@ -101,22 +129,21 @@ The streak's dependency edges (all of them behaviour needs):
 
 ### State B (Target)
 
-The job runs `scripts/bazel-lint.sh`, which applies both aspects to every Rust target, tests and examples included, and first proves on canary crates that a violation in a library, a test and platform-gated code is rejected.
+A `Bazel lint` job in `.github/workflows/bazel.yml`, counted by the closing `Bazel` check, runs `scripts/bazel-lint.sh`. The script applies both aspects to every Rust rule `bazel query` finds, build scripts included, after proving on canary crates that each kind of violation is rejected. cargo's `Rust lint` in ci.yml is unchanged and stays required; Bazel runs on master and on `#forcebazel` until the streak has landed.
 
 ### Delta (What's Changing)
 
 - **tddy-zed-extensions** (`packages/tddy-zed-extensions`): `large_enum_variant` on `ServerChoice`, reported by #1379
-- **tddy-room-testkit** (`packages/tddy-room-testkit`): its test target lacks dev dependencies
+- **tddy-room-testkit**: nothing to do, master had already given it its dev dependencies
 - **CI and scripts**: see *Responsibility*.
 
 ## Implementation Milestones
 
-1. [ ] Reproduce #1376's miss: lint `tddy-sandbox-cgroups` with the unused import restored. Write down the cause; it decides what the canaries must cover.
-2. [ ] Add the `lint` and `format` configs and the script.
-3. [ ] Add the canary crates, tagged `manual`, one per blind spot: library, test, `cfg(target_os)` code, the dual-API cfg.
-4. [ ] Run it over the workspace and fix the findings, `ServerChoice` and `tddy-room-testkit` first.
-5. [ ] Run cargo's lint and Bazel's on the same commit in CI once, compare, then drop cargo's.
-6. [ ] Keep the job's name: the ruleset requires `Rust lint`.
+1. [x] Cause of #1376's miss
+2. [x] `lint` and `format` configs, the script, the canaries
+3. [x] Workspace lint and its findings
+4. [x] `Bazel lint` job and docs
+5. [ ] Both lints green on one head in CI
 
 ## Testing Plan
 
@@ -125,27 +152,39 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-### Written and failing
+### Passing
 
-Every test below was run and fails because this PR's implementation is missing.
+`scripts/bazel-lint.test.ts`, against a stand-in Bazel:
 
-- `scripts/bazel-lint.test.ts`
-  - line 37: lints and format-checks every target in one build when none is named
-  - line 49: lints only the targets it is given
-  - line 62: a finding fails the run
-  - line 73: a canary the lint accepts fails the run, is named, and nothing else is linted
-  - line 87: --fix-format rewrites the sources with the toolchain's rustfmt
-  - line 101: the lint config denies every clippy warning
-  - line 107: runs scripts/bazel-lint.sh and no cargo
-
+- lints and format-checks every Rust rule of the workspace in one build; lints only the targets given
+- lints a manual target, and leaves out only the canaries
+- a finding fails the run
+- a canary that is accepted, rejected for something else, or carries a second finding fails the run
+- a badly formatted test fails the run over everything; rustfmt gets command lines `bazel run` can start
+- says how many files clippy did not see; that number never grows in any package
+- `--fix-format` rewrites with the toolchain's rustfmt
+- the `lint` config denies warnings; `lint` and `format` ask for their output groups
+- `Bazel lint` runs the script and no cargo, is counted by `Bazel`, and finds its downloads in the cache
 
 ## Technical Debt & Production Readiness
 
-None recorded yet.
+See *What the Bazel lint does not cover*. `tddy-index-daemon`'s `answers_a_grpc_client_at_the_coordinate_it_serves`
+failed once under load on this host (port race in `a_free_port`); fixed outside this PR.
 
 ## Decisions & Trade-offs
 
-- Canaries rather than trust: the recorded miss has no known cause yet, and a lint that silently passes is worse than none.
+- Canaries rather than trust: a lint that silently passes is worse than none. Each must be rejected for one named finding.
+- **Scope change (orchestrator):** the lint is a `Bazel lint` job of bazel.yml, not the required `Rust lint` job. The
+  acceptance test that named ci.yml asserts the new job; drop-cargo takes over its old assertion.
+- The lint covers the whole workspace, not the affected selection, as cargo's does.
+- Targets come from `bazel query`, not `//...`, which skips `manual` build scripts.
+- The files clippy cannot see are counted against per-package ceilings over the `excluded_tests` lists (no second list
+  of files). A lower real count passes and is printed, so PRs that give files a target are not red; drop-cargo requires zero.
+- `tests/fixtures/**` left the test targets' `srcs`: rustfmt_aspect checked data `cargo fmt` never formats.
+- rustfmt also runs directly over the test, example, bench and build script roots, for the files no target declares.
+- `ServerChoice::Configured` boxes its `LaunchSpec` rather than allowing `large_enum_variant`.
+- Deleted `packages/tddy-git-stub/src/commands/orktree.rs` (0 bytes, no reference).
+- rules_rust's pinned nightly rustfmt is kept; it agrees with cargo's on this tree.
 
 ## Refactoring Needed
 
@@ -153,7 +192,10 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+- Workspace lint on Linux, 2014 targets: clean, after the canaries were rejected.
+- `bazel test` of code-restructuring, zed-extensions, git-stub, index-daemon, session-driver, stdio, workflow-recipes and
+  `//tools/flat-dependencies`: pass but for the one port race above.
+- Not verified: the `Bazel lint` job on a CI runner, macOS.
 
 ## TODO
 
@@ -165,11 +207,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests (one port race outside this PR, see Technical Debt)
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
