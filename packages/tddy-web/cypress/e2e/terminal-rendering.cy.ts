@@ -6,7 +6,7 @@
  * making column width directly observable from terminal text content.
  *
  * Requires:
- *   cargo build -p tddy-demo-tui -p tddy-daemon
+ *   scripts/bazel-bins.sh --profile debug --bin tddy-demo-tui --bin tddy-daemon --out target/debug
  *   bun run build   (web bundle in packages/tddy-web/dist)
  */
 

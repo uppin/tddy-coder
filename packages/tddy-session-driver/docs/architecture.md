@@ -8,8 +8,8 @@ agent (or a test) drives the session's TUI. It exists to check a target launch l
 that is not installed, with no running daemon, no project-home session and no vault — which before
 it took temporary Rust tests written, run and deleted per check.
 
-It is **not** shipped: `./release`, `./install`, `./publish.sh` and
-`scripts/dev-runtime-binaries.sh` do not build or install it. Run it from the checkout:
+It is **not** shipped: `./release`, `./install`, `./publish.sh` and the
+`dev` set of `bazel/binaries.tsv` do not build or install it. Run it from the checkout:
 
 ```bash
 cargo run -p tddy-session-driver -- --target coder:<owner>/<workspace> --worktree <path> --agent claude …

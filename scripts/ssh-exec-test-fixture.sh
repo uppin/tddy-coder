@@ -10,9 +10,9 @@ export TDDY_REAL_SSH="${TDDY_REAL_SSH:-$(command -v ssh)}"
 _fixture_bin="$_tddy_root/packages/tddy-tool-engine/tests/fixtures/bin"
 chmod +x "$_fixture_bin/ssh" "$_fixture_bin/git" 2>/dev/null || true
 export PATH="$_fixture_bin:$PATH"
-# The fixture repo is built with the stub: TDDY_GIT_BIN when set (./test exports it before
-# sourcing this), else the checkout's just-built stub. Only a shell with neither — before the
-# first build on a fresh worktree — falls back to host git for this one-time bootstrap.
+# The fixture repo is built with the stub: TDDY_GIT_BIN when set, else the checkout's built stub.
+# Only a shell with neither — before the first build on a fresh worktree — falls back to host git
+# for this one-time bootstrap.
 _fixture_git="${TDDY_GIT_BIN:-}"
 if [[ -z "$_fixture_git" && -x "$_tddy_root/target/debug/tddy-git-stub" ]]; then
   _fixture_git="$_tddy_root/target/debug/tddy-git-stub"

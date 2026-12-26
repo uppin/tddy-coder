@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
-# Run verification (cargo test) and write output to .verify-result.txt.
+# Run verification (every hermetic test, with Bazel) and write output to .verify-result.txt.
 # Agent can read this file when terminal output capture is broken (Cursor bug).
-# Uses nix dev shell (same as ./test). Or run directly: ./dev cargo test ...
+# Same run as ./test with no argument.
 set -e
 cd "$(dirname "$0")"
 
-nix develop --profile ./.nix-profile -c bash -c '
-  set -e
-  set -o pipefail
-  # tddy-integration-tests ACP cases spawn target/debug/tddy-acp-stub (not a lib dependency).
-  cargo build -p tddy-acp-stub
-  cargo test -- --test-threads=1 2>&1 | tee .verify-result.txt
-'
+exec scripts/bazel-test.sh

@@ -137,6 +137,18 @@ describe("guardDecision", () => {
     expect(decision).toEqual({ allow: false, error: snapshotGuardError(SHA) });
   });
 
+  test.each(["bazel build //packages/tddy-core", "bazel test //...", "./verify"])(
+    "refuses `%s` in snapshot mode, as it refuses a cargo build",
+    (command) => {
+      // Given
+      const mode = { sha: SHA };
+      // When
+      const decision = guardDecision(mode, command);
+      // Then
+      expect(decision).toEqual({ allow: false, error: snapshotGuardError(SHA) });
+    },
+  );
+
   test("allows a cargo build with no marker", () => {
     // When
     const decision = guardDecision(null, "cargo build");
