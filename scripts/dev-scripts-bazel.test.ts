@@ -1,6 +1,18 @@
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
 
 /** The commands developers type build Rust with Bazel. */
 
@@ -29,6 +41,187 @@ describe("developer scripts", () => {
       expect(codeOf(script)).toContain("scripts/bazel-bins.sh");
     },
   );
+});
+
+/** The name of the user running the tests, asked of the process: the environment may not say. */
+const THE_USER = spawnSync("id", ["-un"], { encoding: "utf8" }).stdout.trim();
+
+/** The rows of `bazel/binaries.tsv` in `set`. */
+const rowsOfSet = (set: string) =>
+  readFileSync(join(ROOT, "bazel", "binaries.tsv"), "utf8")
+    .split("\n")
+    .filter((line) => line !== "" && !line.startsWith("#"))
+    .map((line) => line.split("\t"))
+    .filter(([, , sets]) => sets.split(",").includes(set))
+    .map(([name, label]) => ({ name, label }));
+
+const DAEMON = { name: "tddy-daemon", label: "//packages/tddy-daemon:bin-tddy-daemon" };
+
+/** What the daemon Bazel "built" says when a launcher starts it: that it ran, and as which user. */
+const A_DAEMON = '#!/bin/sh\necho stub-daemon\ncat "$(dirname "$2")/users.yaml"\n';
+
+/** A Bazel that builds the daemon and the whole `dev` set. */
+function aBazelThatBuildsTheStack(exits: Record<string, number> = {}): FakeBazel {
+  const rows = [DAEMON, ...rowsOfSet("dev")];
+  const pathOf = (name: string) => `bazel-out/k8-fastbuild/bin/${name}`;
+  return aFakeBazel({
+    exits,
+    prints: { cquery: rows.map(({ name, label }) => `@@${label}\t${pathOf(name)}\n`).join("") },
+    built: Object.fromEntries(rows.map(({ name }) => [pathOf(name), name === DAEMON.name ? A_DAEMON : name])),
+  });
+}
+
+/**
+ * A checkout holding links to the real launchers, with `nix`, `docker`, `curl`, `bun` and `cargo`
+ * standing in on PATH: no build, server or container is real.
+ */
+class ACheckout {
+  readonly root = mkdtempSync(join(tmpdir(), "dev-scripts-"));
+  private readonly stubs = join(this.root, "stub-bin");
+
+  constructor() {
+    for (const name of ["web-dev", "desktop-dev", "dev", "snapshot-mode", "dev.daemon.yaml",
+      "dev.desktop.yaml", ".config", ".bazelversion", "bazel", "Cargo.toml", "packages"]) {
+      symlinkSync(join(ROOT, name), join(this.root, name));
+    }
+    mkdirSync(join(this.root, "scripts"));
+    for (const name of ["dev-livekit.sh", "dev-process.sh", "bazel-bins.sh", "bazel-run.sh", "bazel-package.sh"]) {
+      symlinkSync(join(ROOT, "scripts", name), join(this.root, "scripts", name));
+    }
+    mkdirSync(this.stubs);
+    // `nix develop … -c <command>` runs the command; every readiness probe answers 200.
+    this.stub("nix", 'while [ $# -gt 0 ]; do if [ "$1" = "-c" ]; then shift; exec "$@"; fi; shift; done');
+    this.stub("curl", "echo 200");
+    for (const name of ["docker", "bun", "cargo"]) this.stub(name, `echo stub-${name} "$@"`);
+  }
+
+  private stub(name: string, body: string) {
+    writeFileSync(join(this.stubs, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(this.stubs, name), 0o755);
+  }
+
+  /** Run a launcher with nothing in its environment but what is given: no `USER` in particular. */
+  run(script: string, args: string[], bazel: FakeBazel, env: Record<string, string> = {}) {
+    const result = spawnSync("bash", [join(this.root, script), ...args], {
+      cwd: this.root,
+      env: { PATH: `${this.stubs}:${process.env.PATH}`, HOME: this.root, ...bazel.env, ...env },
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  }
+
+  has(path: string) {
+    return existsSync(join(this.root, path));
+  }
+
+  read(path: string) {
+    return readFileSync(join(this.root, path), "utf8");
+  }
+
+  discard() {
+    rmSync(this.root, { recursive: true, force: true });
+  }
+}
+
+let checkout: ACheckout | undefined;
+const aCheckout = () => (checkout = new ACheckout());
+afterEach(() => {
+  checkout?.discard();
+  checkout = undefined;
+});
+
+/** The labels the one Bazel build of a run asked for. */
+const builtLabels = (bazel: FakeBazel) => bazel.callsOf("build").flat().filter((arg) => arg.startsWith("//")).sort();
+
+const labelsOf = (rows: { label: string }[]) => rows.map(({ label }) => label).sort();
+
+const SCRIPT_TIMEOUT = 60_000;
+
+describe("./web-dev", () => {
+  test("builds the daemon with Bazel, stages it in target/debug and starts it", () => {
+    // Given
+    const wt = aCheckout();
+    const bazel = aBazelThatBuildsTheStack();
+
+    // When
+    const run = wt.run("web-dev", ["--headless"], bazel);
+
+    // Then
+    expect(run.output).toContain("stub-daemon");
+    expect(builtLabels(bazel)).toEqual([DAEMON.label]);
+    expect(wt.has("target/debug/tddy-daemon")).toBe(true);
+  }, SCRIPT_TIMEOUT);
+
+  test("starts with no USER in its environment, as the user running it", () => {
+    // Given
+    const wt = aCheckout();
+
+    // When
+    const run = wt.run("web-dev", ["--headless"], aBazelThatBuildsTheStack());
+
+    // Then
+    expect(run.output).not.toContain("unbound variable");
+    expect(run.output).toContain(`os_user: "${THE_USER}"`);
+  }, SCRIPT_TIMEOUT);
+
+  test("--build asks one Bazel build for the daemon and the dev set", () => {
+    // Given
+    const wt = aCheckout();
+    const bazel = aBazelThatBuildsTheStack();
+
+    // When
+    wt.run("web-dev", ["--build", "--headless"], bazel);
+
+    // Then
+    expect(bazel.callsOf("build")).toHaveLength(1);
+    expect(builtLabels(bazel)).toEqual(labelsOf([DAEMON, ...rowsOfSet("dev")]));
+  }, SCRIPT_TIMEOUT);
+
+  test("BUILD_TARGETS takes a Cargo package for its binaries", () => {
+    // Given
+    const wt = aCheckout();
+    const bazel = aBazelThatBuildsTheStack();
+
+    // When
+    wt.run("web-dev", ["--headless"], bazel, { BUILD_TARGETS: "tddy-daemon tddy-coder-cli" });
+
+    // Then
+    expect(builtLabels(bazel)).toEqual([
+      "//packages/tddy-coder-cli:bin-tddy-coder",
+      DAEMON.label,
+    ]);
+  }, SCRIPT_TIMEOUT);
+
+  test("a failed build starts nothing", () => {
+    // Given
+    const wt = aCheckout();
+
+    // When
+    const run = wt.run("web-dev", ["--headless"], aBazelThatBuildsTheStack({ build: 1 }));
+
+    // Then
+    expect(run.status).toBe(1);
+    expect(run.output).toContain("build failed");
+    expect(run.output).not.toContain("stub-daemon");
+  }, SCRIPT_TIMEOUT);
+});
+
+describe("./desktop-dev", () => {
+  test("stages the dev set in target/debug before it starts the app, with no USER", () => {
+    // Given
+    const wt = aCheckout();
+    const bazel = aBazelThatBuildsTheStack();
+
+    // When
+    const run = wt.run("desktop-dev", [], bazel);
+
+    // Then
+    expect(run.status).toBe(0);
+    expect(builtLabels(bazel)).toEqual(labelsOf(rowsOfSet("dev")));
+    expect(rowsOfSet("dev").filter(({ name }) => !wt.has(`target/debug/${name}`))).toEqual([]);
+    expect(wt.read("users.yaml")).toContain(`os_user: "${THE_USER}"`);
+  }, SCRIPT_TIMEOUT);
 });
 
 describe("snapshot mode", () => {

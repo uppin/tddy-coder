@@ -7,12 +7,18 @@
 //! refused the connection seconds later, with the socket file still on disk. `setsid` is the fix,
 //! and this is what proves it.
 //!
-//! `#[ignore]`d, by [`docs/dev/guides/testing.md`] § Production Tests: the script runs
-//! `nix develop` and `cargo build`, so this needs a toolchain and minutes rather than
-//! milliseconds.
+//! `#[ignore]`d, by [`docs/dev/guides/testing.md`] § Production Tests: the script runs a Bazel
+//! build and `nix develop`, so this needs a toolchain and minutes rather than milliseconds.
+//!
+//! It runs the checkout's own script, so it runs from the checkout and not in Bazel's sandbox:
 //!
 //! ```bash
-//! ./dev cargo test -p tddy-index-daemon --test detached_daemon_production -- --ignored --test-threads=1
+//! scripts/bazel-bins.sh --profile debug --bin tddy-index-daemon --out target/debug
+//! target=//packages/tddy-index-daemon:test-detached_daemon_production
+//! scripts/bazel-run.sh build "$target"
+//! env CARGO_BIN_EXE_tddy-index-daemon="$PWD/target/debug/tddy-index-daemon" \
+//!     "$(scripts/bazel-run.sh info execution_root)/$(scripts/bazel-run.sh cquery --output=files "$target")" \
+//!     --ignored --test-threads=1
 //! ```
 //!
 //! `--test-threads=1` for the reason the warm suite states: these start real daemons.
@@ -25,8 +31,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The repo root: this crate is `packages/tddy-index-daemon`, so the root is two levels up.
+/// Absolute: `CARGO_MANIFEST_DIR` is relative under Bazel (a no-op under cargo).
 fn repo_root() -> PathBuf {
-    let mut root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut root = std::path::absolute(env!("CARGO_MANIFEST_DIR")).expect("absolute manifest dir");
     root.pop();
     root.pop();
     root
@@ -107,7 +114,7 @@ fn stop_the_daemon(root: &Path, runtime: &Path) {
 }
 
 #[test]
-#[ignore = "runs the real script — nix develop and a cargo build, so minutes and a toolchain"]
+#[ignore = "runs the real script — a Bazel build and nix develop, so minutes and a toolchain"]
 fn the_daemon_outlives_the_shell_that_started_it() {
     use std::os::unix::process::CommandExt;
 
@@ -157,7 +164,7 @@ fn the_daemon_outlives_the_shell_that_started_it() {
 }
 
 #[test]
-#[ignore = "runs the real script — nix develop and a cargo build, so minutes and a toolchain"]
+#[ignore = "runs the real script — a Bazel build and nix develop, so minutes and a toolchain"]
 fn status_refuses_a_socket_with_no_listener_behind_it() {
     let root = repo_root();
     let runtime = ASuiteRuntime::new();
@@ -231,7 +238,7 @@ fn environment_of(pid: &str) -> Vec<String> {
 /// inside it while the same `cargo check` passed in the shell, and the daemon served a degraded index
 /// whose extract-methods came out as `req: _`.
 #[test]
-#[ignore = "runs the real script — nix develop and a cargo build, so minutes and a toolchain"]
+#[ignore = "runs the real script — a Bazel build and nix develop, so minutes and a toolchain"]
 fn the_daemon_runs_with_the_dev_shells_whole_environment() {
     let root = repo_root();
     let runtime = ASuiteRuntime::new();
@@ -282,7 +289,7 @@ fn the_daemon_runs_with_the_dev_shells_whole_environment() {
 /// (truncating before the launch, in `run-index-daemon`) is what removes the race, and this stays
 /// as the regression check that catches it on the runs where the scheduler exposes it.
 #[test]
-#[ignore = "runs the real script — nix develop and a cargo build, so minutes and a toolchain"]
+#[ignore = "runs the real script — a Bazel build and nix develop, so minutes and a toolchain"]
 fn a_restart_announces_the_daemon_it_started_not_the_previous_ones_log() {
     let root = repo_root();
     let runtime = ASuiteRuntime::new();
@@ -558,7 +565,7 @@ fn a_daemon_killed_with_sigkill_leaves_an_exit_line_naming_the_signal() {
 }
 
 #[test]
-#[ignore = "runs the real script — nix develop and a cargo build, so minutes and a toolchain"]
+#[ignore = "runs the real script — a Bazel build and nix develop, so minutes and a toolchain"]
 fn an_orderly_stop_leaves_an_exit_line_with_status_zero_and_the_script_side_spawns_are_recorded() {
     let root = repo_root();
     let runtime = ASuiteRuntime::new();
@@ -587,15 +594,19 @@ fn an_orderly_stop_leaves_an_exit_line_with_status_zero_and_the_script_side_spaw
         .expect("no end line for the daemon within five seconds of its stop");
     assert_eq!(end["outcome"]["exit"], 0, "{end}");
     // And the script-side spawns are in the record: the build, the dev-shell capture, the launch
-    let purposes: Vec<String> = the_lines_of(&record)
+    let lines = the_lines_of(&record);
+    let starts: Vec<&serde_json::Value> = lines
         .iter()
         .filter(|line| line["event"] == "start")
-        .map(|line| line["purpose"].as_str().unwrap_or_default().to_string())
         .collect();
-    for expected in ["build-daemon", "capture-dev-shell-env", "index-daemon"] {
-        assert!(
-            purposes.iter().any(|purpose| purpose == expected),
-            "no `{expected}` start in {purposes:?}"
-        );
-    }
+    let start_of = |purpose: &str| {
+        *starts
+            .iter()
+            .find(|line| line["purpose"] == purpose)
+            .unwrap_or_else(|| panic!("no `{purpose}` start in {starts:?}"))
+    };
+    start_of("capture-dev-shell-env");
+    start_of("index-daemon");
+    // And the build step is the one that stages the daemon with Bazel
+    assert_eq!(start_of("build-daemon")["program"], "scripts/bazel-bins.sh");
 }

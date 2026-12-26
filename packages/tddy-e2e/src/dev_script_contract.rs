@@ -3,11 +3,11 @@
 //! Both scripts start a long-lived stack (a daemon, or the Tauri app that hosts one) plus the
 //! `tddy-web` Vite dev server, and both grew the same two opt-in preparation steps:
 //!
-//! * `--build` — build every cargo package whose binary the running stack can *invoke* (the
-//!   session worker, the tool binary, the sandbox runner, the index daemon, the git shim, the
-//!   worktree mirror), not just the one process the script launches itself. A missing sibling is
-//!   not a build error: the resolvers fall back to a bare name on `PATH`, so the failure surfaces
-//!   much later as a session that cannot start.
+//! * `--build` — build, with Bazel, every binary the running stack can *invoke* (the `dev` set of
+//!   `bazel/binaries.tsv`: the session worker, the tool binary, the sandbox runner, the index
+//!   daemon, the git shim, the worktree mirror, …), not just the one process the script launches
+//!   itself. A missing sibling is not a build error: the resolvers fall back to a bare name on
+//!   `PATH`, so the failure surfaces much later as a session that cannot start.
 //! * `--resolve-private-repo` — install the JS dependencies through the local private npm
 //!   registry instead of the public one.
 //!
@@ -17,11 +17,11 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-/// Repo-root file holding the one list of runtime-invocable cargo packages.
-pub const RUNTIME_BINARIES_SCRIPT: &str = "scripts/dev-runtime-binaries.sh";
+/// The script the launchers and `./release` build and stage binaries with.
+pub const STAGING_SCRIPT: &str = "scripts/bazel-bins.sh";
 
-/// Shell array declared by [`RUNTIME_BINARIES_SCRIPT`].
-pub const RUNTIME_PACKAGES_ARRAY: &str = "DEV_RUNTIME_PACKAGES";
+/// The set of [`BINARIES_TABLE`] a running development stack starts.
+pub const DEV_SET: &str = "dev";
 
 /// The package-manager script both launchers delegate `--resolve-private-repo` to.
 pub const LOCAL_REGISTRY_SCRIPT: &str = "local-registry-install";
@@ -29,21 +29,28 @@ pub const LOCAL_REGISTRY_SCRIPT: &str = "local-registry-install";
 /// The table of the binaries Bazel builds: name, label and the sets each belongs to.
 pub const BINARIES_TABLE: &str = "bazel/binaries.tsv";
 
+/// Whether `table` (the text of [`BINARIES_TABLE`]) puts `binary` in `set`.
+pub fn in_binary_set(table: &str, binary: &str, set: &str) -> bool {
+    table.lines().any(|row| {
+        let mut fields = row.split('\t');
+        fields.next() == Some(binary)
+            && fields
+                .nth(1)
+                .is_some_and(|sets| sets.split(',').any(|member| member == set))
+    })
+}
+
 /// Whether `./release` builds `binary`: it stages the `release` set of [`BINARIES_TABLE`] through
-/// `scripts/bazel-bins.sh`.
+/// [`STAGING_SCRIPT`].
 pub fn release_builds(repo_root: &Path, binary: &str) -> bool {
     let stages_the_release_set = shell_code_lines(&read_repo_file(repo_root, "release"))
         .iter()
-        .any(|line| line.contains("scripts/bazel-bins.sh") && line.contains("--set release"));
-    let in_the_release_set = read_repo_file(repo_root, BINARIES_TABLE)
-        .lines()
-        .any(|row| {
-            let mut fields = row.split('\t');
-            fields.next() == Some(binary)
-                && fields
-                    .nth(1)
-                    .is_some_and(|sets| sets.split(',').any(|set| set == "release"))
-        });
+        .any(|line| line.contains(STAGING_SCRIPT) && line.contains("--set release"));
+    let in_the_release_set = in_binary_set(
+        &read_repo_file(repo_root, BINARIES_TABLE),
+        binary,
+        "release",
+    );
     log::debug!(
         "release_builds binary={binary} stages_the_release_set={stages_the_release_set} \
          in_the_release_set={in_the_release_set}"
@@ -106,24 +113,21 @@ pub fn verify_declares_and_consumes_new_flags(contents: &str, label: &str) {
     log::info!("verify_declares_and_consumes_new_flags: ok");
 }
 
-/// PRD: `--build` builds the runtime-invocable set from the one shared list, so the two launchers
-/// and the list cannot drift apart.
-pub fn verify_build_flag_uses_shared_runtime_list(contents: &str, label: &str) {
-    log::info!("verify_build_flag_uses_shared_runtime_list: start label={label}");
+/// PRD: `--build` builds the `dev` set of the one table, through the one staging script, so the two
+/// launchers and the table cannot drift apart.
+pub fn verify_build_flag_stages_the_dev_set(contents: &str, label: &str) {
+    log::info!("verify_build_flag_stages_the_dev_set: start label={label}");
+    let code = shell_code_lines(contents);
     assert!(
-        contents.contains(RUNTIME_BINARIES_SCRIPT),
-        "{label} must source {RUNTIME_BINARIES_SCRIPT} rather than hardcode its own package list"
+        code.iter().any(|line| line.contains(STAGING_SCRIPT)),
+        "{label} must build through {STAGING_SCRIPT}"
     );
+    let asks_for_the_set = format!("--set {DEV_SET}");
     assert!(
-        contents.contains(RUNTIME_PACKAGES_ARRAY),
-        "{label} must build the {RUNTIME_PACKAGES_ARRAY} list that {RUNTIME_BINARIES_SCRIPT} \
-         declares"
+        code.iter().any(|line| line.contains(&asks_for_the_set)),
+        "{label} --build must stage the `{DEV_SET}` set of {BINARIES_TABLE}, not a list of its own"
     );
-    assert!(
-        contents.contains("cargo build"),
-        "{label} --build must run a cargo build"
-    );
-    log::info!("verify_build_flag_uses_shared_runtime_list: ok");
+    log::info!("verify_build_flag_stages_the_dev_set: ok");
 }
 
 /// PRD: `--resolve-private-repo` delegates to the repo's existing local-registry install
@@ -146,18 +150,14 @@ pub fn verify_private_repo_flag_delegates_to_local_registry(contents: &str, labe
     log::info!("verify_private_repo_flag_delegates_to_local_registry: ok");
 }
 
-/// PRD: every binary `install` ships as an invocable sibling is in the shared `--build` list.
+/// PRD: every binary `install` ships as an invocable sibling is in the `dev` set.
 ///
 /// `install`'s `DESKTOP_BINARIES` is the production statement of "these binaries must sit beside
 /// the daemon", and the resolvers in the running stack look for exactly those next to
 /// `current_exe()`. A dev run resolves the same way against `target/debug`, so the two lists are
 /// the same contract and this is what keeps them from drifting.
-pub fn verify_runtime_list_covers_installed_siblings(runtime_list: &str, install_contents: &str) {
-    log::info!("verify_runtime_list_covers_installed_siblings: start");
-    assert!(
-        runtime_list.contains(RUNTIME_PACKAGES_ARRAY),
-        "{RUNTIME_BINARIES_SCRIPT} must declare {RUNTIME_PACKAGES_ARRAY}"
-    );
+pub fn verify_dev_set_covers_installed_siblings(table: &str, install_contents: &str) {
+    log::info!("verify_dev_set_covers_installed_siblings: start");
     let desktop_binaries = install_contents
         .lines()
         .find(|l| l.trim_start().starts_with("DESKTOP_BINARIES="))
@@ -175,12 +175,12 @@ pub fn verify_runtime_list_covers_installed_siblings(runtime_list: &str, install
     );
     for name in declared {
         assert!(
-            runtime_list.contains(name),
-            "{RUNTIME_BINARIES_SCRIPT} must list {name}: install ships it as a sibling of the \
-             daemon, so a dev run has to build it into target/debug too"
+            in_binary_set(table, name, DEV_SET),
+            "{BINARIES_TABLE} must put {name} in the `{DEV_SET}` set: install ships it as a sibling \
+             of the daemon, so a dev run has to build it into target/debug too"
         );
     }
-    log::info!("verify_runtime_list_covers_installed_siblings: ok");
+    log::info!("verify_dev_set_covers_installed_siblings: ok");
 }
 
 /// Reads a repo-root file, panicking with the path on failure.
