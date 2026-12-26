@@ -103,15 +103,15 @@ The Bazel gate has the same gap as cargo's; recorded, not fixed here.
 
 ## Scope
 
-- [ ] Implement `of_workspace` and `check_command`; carry the choice in the runner's options so it is made once.
-- [ ] Return package directories beside names from `owning_packages`.
-- [ ] Stream rustc's JSON from the Bazel gate and feed tidy the same typed diagnostics, units included; decide how warnings from cached actions reach it.
-- [ ] Teach crate moves to edit `BUILD.bazel` `deps` and `dev_deps`.
-- [ ] Generate `rust-project.json` with rules_rust's generator and pass it as `linkedProjects`; `launch` must learn the root.
-- [ ] Watch Bazel files in `tree_changes`; accept a Bazel root in `is_rust_workspace`.
-- [ ] Add `bazel` to the spawn record's allow-list and update the feature docs.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Implement `of_workspace` and `check_command`; the choice is made per check from the workspace root, not carried (see Decisions & Trade-offs).
+- [x] Return package directories beside names from `owning_packages`.
+- [x] Stream rustc's JSON from the Bazel gate and feed tidy the same typed diagnostics, units included; decide how warnings from cached actions reach it.
+- [x] Teach crate moves to edit `BUILD.bazel` `deps` and `dev_deps`.
+- [x] Generate `rust-project.json` with rules_rust's generator and pass it inline as `linkedProjects`; the launch is settled per root when its server starts.
+- [x] Watch Bazel files in `tree_changes`; accept a Bazel root in `is_rust_workspace`.
+- [x] Add `bazel` to the spawn record's allow-list and update the feature docs.
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -132,13 +132,13 @@ The Bazel gate has the same gap as cargo's; recorded, not fixed here.
 
 ## Implementation Milestones
 
-1. [ ] Implement `of_workspace` and `check_command`; carry the choice in the runner's options so it is made once.
-2. [ ] Return package directories beside names from `owning_packages`.
-3. [ ] Stream rustc's JSON from the Bazel gate and feed tidy the same typed diagnostics, units included; decide how warnings from cached actions reach it.
-4. [ ] Teach crate moves to edit `BUILD.bazel` `deps` and `dev_deps`.
-5. [ ] Generate `rust-project.json` with rules_rust's generator and pass it as `linkedProjects`; `launch` must learn the root.
-6. [ ] Watch Bazel files in `tree_changes`; accept a Bazel root in `is_rust_workspace`.
-7. [ ] Add `bazel` to the spawn record's allow-list and update the feature docs.
+1. [x] Implement `of_workspace` and `check_command`; the choice is made per check from the workspace root (see Decisions & Trade-offs).
+2. [x] Return package directories beside names from `owning_packages`.
+3. [x] Stream rustc's JSON from the Bazel gate and feed tidy the same typed diagnostics, units included; decide how warnings from cached actions reach it.
+4. [x] Teach crate moves to edit `BUILD.bazel` `deps` and `dev_deps`.
+5. [x] Generate `rust-project.json` with rules_rust's generator and pass it inline as `linkedProjects`; the launch is settled per root when its server starts.
+6. [x] Watch Bazel files in `tree_changes`; accept a Bazel root in `is_rust_workspace`.
+7. [x] Add `bazel` to the spawn record's allow-list and update the feature docs.
 
 ## Testing Plan
 
@@ -160,14 +160,42 @@ Every test below was run and fails because this PR's implementation is missing.
   - line 187: bazel_prints_machine_readable_diagnostics_when_asked
   - line 202: a_refusal_names_the_command_to_run_again
 
+### Added while implementing
+
+- `packages/tddy-code-restructuring/tests/apply_bazel_gate_acceptance.rs`: six applies checked by a stand-in `bazel`
+- `crate_move/build_file.rs`, `crate_move/bazel_deps.rs`: the `BUILD.bazel` reading and editing a move does
+- `backends/rust/bazel_project.rs`, `tddy-lsp/src/root_settings.rs`: the project and the per-root launch
+- `tddy-index-daemon`: a Bazel root is a Rust workspace; a build file change replaces its server
+
 
 ## Technical Debt & Production Readiness
 
-None recorded yet.
+- Within one run, a crate or dependency an earlier operation added is not in the running rust-analyzer's
+  project; an operation that needs it takes a new run (`apply --resume`).
+- The Bazel gate compiles the declared targets: a test a build file excludes is not checked, and a warning
+  in an `api/` subpackage is not read by the tidy (an error there still fails the gate).
+- A moved test's `test_data`, `env` and `excluded_tests` entries are not carried to the destination.
+- Replacing a Bazel root's server fails a navigation request already in flight on it.
+- `rename_symbol` with an `items` anchor renames at the item's first column (`fn`), which rust-analyzer
+  refuses as "No references found at position". Not introduced here.
+- `.agents/skills/code-restructuring/SKILL.md` still describes the gate as `cargo check`.
 
 ## Decisions & Trade-offs
 
 - Refuse a half-Bazel workspace instead of falling back to cargo: fallbacks need explicit consent here, and a silent one would hide the thing this streak removes.
+- The choice of build system is not carried in the runner's options: it is one file check, and the refusal
+  of a touched package with no build file has to run for each set of packages anyway.
+- Bazel always prints JSON diagnostics, so a gate and the tidy share one build; the run writes its own short
+  lines from them. A passing build's diagnostics are read from each action's `.rustc-output` (found with
+  `aquery`), which also covers cached actions; `manual` targets are left out, as `build` leaves them out.
+- A launch says what a root needs (`LaunchSpec::root_settings`) and `tddy-lsp` runs it before the handshake
+  is timed; `tddy-lsp` learns nothing about Bazel or Rust.
+- The project's `runnables` are dropped: rules_rust 0.75 writes a `flycheck` one rust-analyzer 1.94 rejects,
+  and with it the whole project.
+- A Bazel root's server is started with `CARGO` and `CARGO_HOME` naming nothing: rust-analyzer otherwise
+  runs the rustup `cargo` on the standard library's sources. It then reads their layout itself.
+- A build file change replaces a Bazel root's server rather than patching it: the project is given once.
+- `the_launch_the_cli_used_to_build()` in `language_support_acceptance.rs` now includes the root settings.
 
 ## Refactoring Needed
 
@@ -175,7 +203,11 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+Green (2026-12-26): 79 of 79 non-nonhermetic test targets of `tddy-lsp`, `tddy-code-restructuring`,
+`tddy-index-daemon` and `//tools/flat-dependencies` pass; clippy with `-Dwarnings` is clean; rustfmt
+reports only the two `tests/fixtures/tidy_wide_facade` files, unchanged from `master`; 1829 `rust_test`
+targets load. A `rename_symbol` in `tddy-lsp` through the built `tddy-tools` took 67 s, was checked by
+three `bazel build`s and ran no cargo.
 
 ## TODO
 
@@ -187,11 +219,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
