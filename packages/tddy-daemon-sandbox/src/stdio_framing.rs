@@ -1,38 +1,9 @@
 //! The framing this process was given by its binary: what the sandbox bridge speaks over a jail's pipes.
 
-use std::sync::OnceLock;
+use tddy_stdio_contract::{Framing, FramingSlot};
+pub use tddy_stdio_contract::{NoStdioFraming, StdioFramingAlreadyInstalled};
 
-use tddy_stdio_contract::Framing;
-
-static STDIO_FRAMING: OnceLock<Framing> = OnceLock::new();
-
-/// A stdio framing was already installed in this process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StdioFramingAlreadyInstalled;
-
-impl std::fmt::Display for StdioFramingAlreadyInstalled {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "a stdio framing is already installed in this process")
-    }
-}
-
-impl std::error::Error for StdioFramingAlreadyInstalled {}
-
-/// No binary has installed a stdio framing in this process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NoStdioFraming;
-
-impl std::fmt::Display for NoStdioFraming {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "no stdio framing is installed in this process (the binary calls \
-             install_stdio_framing at startup)"
-        )
-    }
-}
-
-impl std::error::Error for NoStdioFraming {}
+static STDIO_FRAMING: FramingSlot = FramingSlot::new();
 
 /// Hand this process's stdio framing to the sandbox bridge.
 ///
@@ -40,12 +11,10 @@ impl std::error::Error for NoStdioFraming {}
 /// this library names none. Until it is called, opening a channel fails
 /// with [`NoStdioFraming`].
 pub fn install_stdio_framing(framing: Framing) -> Result<(), StdioFramingAlreadyInstalled> {
-    STDIO_FRAMING
-        .set(framing)
-        .map_err(|_| StdioFramingAlreadyInstalled)
+    STDIO_FRAMING.install(framing)
 }
 
 /// The installed framing.
 pub fn stdio_framing() -> Result<Framing, NoStdioFraming> {
-    STDIO_FRAMING.get().cloned().ok_or(NoStdioFraming)
+    STDIO_FRAMING.get()
 }

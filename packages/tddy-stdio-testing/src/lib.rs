@@ -63,30 +63,15 @@ impl StdioFraming for TestFraming {
 
 async fn pump(
     mut reader: Reader,
-    mut writer: Writer,
-    (frame_tx, mut frame_rx): (mpsc::Sender<Vec<u8>>, mpsc::Receiver<Vec<u8>>),
+    writer: Writer,
+    (frame_tx, frame_rx): (mpsc::Sender<Vec<u8>>, mpsc::Receiver<Vec<u8>>),
     server: ServerEngine<Arc<dyn RpcService>>,
     client: Arc<TestClient>,
     started: oneshot::Sender<()>,
 ) {
-    let (response_tx, mut response_rx) = mpsc::channel::<(String, RpcResponse)>(QUEUE_CAPACITY);
-    let responses = tokio::spawn(async move {
-        while let Some((_peer, response)) = response_rx.recv().await {
-            if let Ok(payload) = envelope::encode_response(response) {
-                let frame = encode_frame(FrameKind::Response, &payload);
-                if frame_tx.send(frame).await.is_err() {
-                    break;
-                }
-            }
-        }
-    });
-    let write_loop = tokio::spawn(async move {
-        while let Some(frame) = frame_rx.recv().await {
-            if writer.write_all(&frame).await.is_err() || writer.flush().await.is_err() {
-                break;
-            }
-        }
-    });
+    let (response_tx, response_rx) = mpsc::channel::<(String, RpcResponse)>(QUEUE_CAPACITY);
+    let responses = tokio::spawn(frame_responses(response_rx, frame_tx));
+    let write_loop = tokio::spawn(write_frames(writer, frame_rx));
     let _ = started.send(());
 
     let mut decoder = FrameDecoder::new();
@@ -116,6 +101,30 @@ async fn pump(
     drop(response_tx);
     let _ = responses.await;
     write_loop.abort();
+}
+
+/// Frames the hosted service's answers, until it has none left or the channel closes.
+async fn frame_responses(
+    mut responses: mpsc::Receiver<(String, RpcResponse)>,
+    frames: mpsc::Sender<Vec<u8>>,
+) {
+    while let Some((_peer, response)) = responses.recv().await {
+        if let Ok(payload) = envelope::encode_response(response) {
+            let frame = encode_frame(FrameKind::Response, &payload);
+            if frames.send(frame).await.is_err() {
+                break;
+            }
+        }
+    }
+}
+
+/// The one writer of the channel, so frames never interleave.
+async fn write_frames(mut writer: Writer, mut frames: mpsc::Receiver<Vec<u8>>) {
+    while let Some(frame) = frames.recv().await {
+        if writer.write_all(&frame).await.is_err() || writer.flush().await.is_err() {
+            break;
+        }
+    }
 }
 
 struct TestClient {

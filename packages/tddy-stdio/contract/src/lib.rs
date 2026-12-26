@@ -6,7 +6,7 @@
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use tddy_rpc::{RequestTransport, RpcClientTransport, RpcService, Status};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -66,3 +66,55 @@ pub trait StdioFraming: fmt::Debug + Send + Sync {
 
 /// The port as the value a caller passes down.
 pub type Framing = Arc<dyn StdioFraming>;
+
+/// Where code reached through free functions finds the framing its binary chose: a crate holds one
+/// in a `static`, the binary installs into it once, and every later channel is opened with it.
+#[derive(Debug, Default)]
+pub struct FramingSlot(OnceLock<Framing>);
+
+impl FramingSlot {
+    /// An empty slot.
+    pub const fn new() -> Self {
+        Self(OnceLock::new())
+    }
+
+    /// Fill the slot. A second install is refused, and the first framing stays.
+    pub fn install(&self, framing: Framing) -> Result<(), StdioFramingAlreadyInstalled> {
+        self.0
+            .set(framing)
+            .map_err(|_| StdioFramingAlreadyInstalled)
+    }
+
+    /// The installed framing.
+    pub fn get(&self) -> Result<Framing, NoStdioFraming> {
+        self.0.get().cloned().ok_or(NoStdioFraming)
+    }
+}
+
+/// A stdio framing was already installed in this slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StdioFramingAlreadyInstalled;
+
+impl fmt::Display for StdioFramingAlreadyInstalled {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a stdio framing is already installed in this process")
+    }
+}
+
+impl std::error::Error for StdioFramingAlreadyInstalled {}
+
+/// No binary has installed a stdio framing in this process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoStdioFraming;
+
+impl fmt::Display for NoStdioFraming {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "no stdio framing is installed in this process (the binary calls \
+             install_stdio_framing at startup)"
+        )
+    }
+}
+
+impl std::error::Error for NoStdioFraming {}
