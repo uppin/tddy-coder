@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 2 — values move into an existing `api/`, 3 callers
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-api/credentials-values` · **Title**: `refactor(credentials): move the credential values into its api (#flat-api 3/9)`
+**PR**: `#1458` · **Branch**: `feature/flat-api/credentials-values` · **Title**: `refactor(credentials): move the credential values into its api (#flat-api 3/9)`
 
 ## Initial Discovery
 
@@ -137,8 +137,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes

@@ -468,11 +468,6 @@
       "to": "tddy-workflow-engine"
     },
     {
-      "row": "P99",
-      "from": "tddy-credential-sync",
-      "to": "tddy-credentials"
-    },
-    {
       "row": "P101",
       "from": "tddy-daemon-auth",
       "to": "tddy-credentials"
@@ -1061,11 +1056,6 @@
       "row": "P223",
       "from": "tddy-remote-git-repo",
       "to": "tddy-service"
-    },
-    {
-      "row": "P224",
-      "from": "tddy-remote-shell",
-      "to": "tddy-credentials"
     },
     {
       "row": "P225",
@@ -2471,11 +2461,6 @@
       "row": "T15",
       "from": "tddy-daemon-sandbox",
       "to": "tddy-session-tool-client"
-    },
-    {
-      "row": "T18",
-      "from": "tddy-host-service",
-      "to": "tddy-credentials"
     },
     {
       "row": "T21",
