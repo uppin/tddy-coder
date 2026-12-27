@@ -6,9 +6,6 @@ use crate::provider_account::{
 };
 use crate::store::AccountsError;
 use crate::sync_status::SyncStatusSource;
-#[cfg(not(tddy_bazel_api))]
-use tddy_credential_sync::api::AccountSyncSummary;
-#[cfg(tddy_bazel_api)]
 use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{CredentialRecord, SecretString};
 use tddy_rpc::Status;

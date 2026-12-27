@@ -5,11 +5,6 @@
 //! that crate's `SyncJournal::account_summary`, and duplicating its severity ordering here would
 //! be a second place that fact could drift from the first.
 
-#![allow(unexpected_cfgs)]
-
-#[cfg(not(tddy_bazel_api))]
-use tddy_credential_sync::api::AccountSyncSummary;
-#[cfg(tddy_bazel_api)]
 use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{AccountId, ProviderId};
 
