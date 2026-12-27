@@ -55,8 +55,8 @@ pub use transport_key::{TransportPublicKey, VaultTransportKey};
 
 // The interface: the `tddy_credential_sync_api` crate, built from the `api/` directory beside
 // this file. The implementation depends on it and re-exports it.
-pub use tddy_credential_sync_api::api;
 pub use api::{
     AccountSyncSummary, Ack, PeerAdvertisement, PeerId, PeerTransport, RecordKey,
     SignedAdvertisement, TransportError, WrappedRecords,
 };
+pub use tddy_credential_sync_api::api;

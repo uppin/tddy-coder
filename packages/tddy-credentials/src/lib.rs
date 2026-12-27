@@ -42,8 +42,8 @@ pub mod vault;
 
 // The interface: the `tddy_credentials_api` crate, built from the `api/` directory beside this
 // file. The implementation depends on it and re-exports it.
-pub use tddy_credentials_api::api;
 pub use api::{AccountId, ProviderId};
+pub use tddy_credentials_api::api;
 
 pub use record::{CredentialRecord, Tombstone, VaultEntry, FIRST_VERSION};
 pub use secret::{SecretBytes, SecretString};

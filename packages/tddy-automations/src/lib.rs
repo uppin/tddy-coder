@@ -9,8 +9,8 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-engine-schedules.md
 
-pub use tddy_automations_api::api;
 pub use api::{limits, model};
+pub use tddy_automations_api::api;
 
 pub mod engine;
 pub mod error;
