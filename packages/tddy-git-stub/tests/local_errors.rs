@@ -7,6 +7,9 @@ use std::path::Path;
 use support::{stub_git, Outcome, FIXED_IDENTITY};
 use tempfile::TempDir;
 
+/// How often a ref is moved while the refs are listed: enough for a listing to land inside a write.
+const MOVES_OF_THE_REF: usize = 2_000;
+
 fn git(dir: &Path, args: &[&str]) -> Outcome {
     stub_git(dir, FIXED_IDENTITY, args)
 }
@@ -467,4 +470,41 @@ fn status_asked_for_renames_shows_a_staged_move_as_a_rename() {
     // Then
     assert_eq!(status.code, 0, "{}", status.stderr);
     assert_eq!(status.stdout, "R  a.txt -> sub/a.txt\n");
+}
+
+/// One git moves a ref while another lists the refs, as a daemon and its test do: git writes a ref
+/// through `<ref>.lock`, which no listing takes for a ref.
+#[test]
+fn listing_refs_while_another_git_moves_one_never_meets_a_half_written_ref() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    git(dir.path(), &["update-ref", "refs/tddy/wip", "HEAD"]);
+    let root = dir.path().to_path_buf();
+    let moving = std::thread::spawn(move || {
+        for _ in 0..MOVES_OF_THE_REF {
+            git(&root, &["update-ref", "refs/tddy/wip", "HEAD"]);
+        }
+    });
+
+    // When
+    let mut listings = Vec::new();
+    while !moving.is_finished() {
+        listings.push(git(
+            dir.path(),
+            &["for-each-ref", "--format=%(refname)", "refs/tddy/"],
+        ));
+    }
+    moving.join().unwrap();
+
+    // Then
+    let wrong = listings
+        .iter()
+        .find(|listing| listing.code != 0 || listing.stdout != "refs/tddy/wip\n");
+    assert!(
+        wrong.is_none(),
+        "one of {} listings answered {:?}, stderr {:?}",
+        listings.len(),
+        wrong.map(|listing| &listing.stdout),
+        wrong.map(|listing| &listing.stderr)
+    );
 }
