@@ -155,10 +155,10 @@ data: it is left out of the test targets' `srcs`, and rustfmt does not format it
 
 - Files no target declares: the `excluded_tests` of the BUILD files, and support modules only they reach. The run
   prints the count. `scripts/bazel-lint.test.ts` holds a ceiling per package.
-- Code for another platform (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty. cargo's CI
-  lint runs on Linux only too.
+- Code for another platform (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty,
+  and CI lints on Linux only.
 
-rustfmt is the one `rules_rust` pins (a dated nightly), not cargo's stable one.
+rustfmt is the one `rules_rust` pins (a dated nightly).
 
 A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compiles those tests.
 
@@ -547,7 +547,7 @@ file with `include_str!` lists those files in `build_script_srcs` (`tddy-service
 supplement file). A test that reads a config at the repository root takes it as `//:<file>`, which the root
 `BUILD.bazel` exports.
 
-When a test fails in Bazel and the same test passes under cargo, bisect the environment on the test binary in its
+When a test fails in Bazel and its binary passes when run by hand, bisect the environment on the test binary in its
 `.runfiles/_main` (`env -i PATH=/usr/bin:/bin …`, adding variables one at a time) before suspecting the sandbox. Two causes
 met so far: a host tool spawned by name (`cargo`, `tmux`, `qemu-img`) that a Bazel test's `PATH` lacks, and a GNU-only
 flag in a script (`date +%s%3N`) that nix's coreutils hid. To try a `PATH` through Bazel give the value, `--test_env=PATH=<dirs>`
@@ -754,9 +754,8 @@ A test that reads the repository root (`CARGO_MANIFEST_DIR/../..`) gets the file
 directory. Bazel's test runner puts `.` first on `PATH` (`test-setup.sh`), so a test that runs a script from a directory
 holding a file named like a command the script calls (`install`) passes the child
 `tddy_e2e::test_util::path_without_relative_entries()` as `PATH`. Lesson 75.
-A test that leaves a child running when it ends (a stand-in `sleep 300` registered with a daemon that keeps it) passes
-under cargo, which does not wait for it, and times out under Bazel, whose test runner waits for every process the test
-started: stop the child when the test lets it go. A suite whose daemon looks for `tddy-tools` beside its own executable
+A test that leaves a child running when it ends (a stand-in `sleep 300` registered with a daemon that keeps it) times out:
+Bazel's test runner waits for every process the test started: stop the child when the test lets it go. A suite whose daemon looks for `tddy-tools` beside its own executable
 names the staged test-bin directory in `TDDY_TOOLCHAIN_DIR` (`test_run_env`). Lesson 77.
 
 A test that starts a workspace binary names it in `test_bins = {"<bin>": "<label>"}`: the label joins the tests' `data` and

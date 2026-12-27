@@ -20,6 +20,7 @@ module of the crate through `#[path = "../api/mod.rs"] pub mod api;` — is gone
   saw code behind that cfg, is gone with it.
 - Guides: [flat-dependencies.md § How an `api/` is built](../guides/flat-dependencies.md#how-an-api-is-built),
   [bazel.md § Lint](../guides/bazel.md#lint).
+- `#forcebuild` starts the VM tests only while their workflow is switched on.
 - No public path changed, no type moved, no `BUILD.bazel` deps and no `Cargo.toml` changed.
 
 ## Backlog entries closed
@@ -35,10 +36,13 @@ module of the crate through `#[path = "../api/mod.rs"] pub mod api;` — is gone
 - The crate-root headers of the ten `api/lib.rs` files also described the two builds; they were corrected
   with the comments beside the pairs, beyond the two the plan named, so no doc of this change still speaks
   of a cargo build.
-- Other standing docs that mention cargo as a second build (`docs/dev/guides/bazel.md` § Debugging,
-  `docs/dev/guides/testing.md`, `packages/tddy-screenshare/docs/client-and-bridge.md`) are left for the
-  wrap that owns them: package docs go only through a changeset, and the guides' mentions are the
-  drop-cargo branch's (15/16) subject.
+- The standing documents that still described cargo as a second build were corrected here: `bazel.md`,
+  `testing.md` and `packages/tddy-screenshare/docs/client-and-bridge.md`.
+- **The VM checks are switched off for now** (operator, 2026-12-27), so that they stop taking runners. The
+  workflow is disabled in GitHub, not edited. `#forcebuild` dispatched it last and would fail on it, so it
+  asks for the workflow's state first and says when it leaves it out. Taking the line out was the
+  alternative; it would have to come back with the workflow. The backlog holds the way back:
+  [`2026-12-27-the-vm-checks-are-switched-off.md`](../todo/2026-12-27-the-vm-checks-are-switched-off.md).
 
 ## Not proven when this was written
 
