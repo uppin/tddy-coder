@@ -14,9 +14,8 @@ Land every PR in a stack, in three waves:
 
 Wave 2 exists so every PR's fixes are pushed early: by the time Wave 3 reaches a PR, its CI has been
 running since Wave 2 pushed it — the fix pass and the CI runs pipeline instead of serializing. That
-matters more here than it looks: a cold-cache `Rust tests` run is ~15 minutes and `Rust build` ~10,
-and the test checks *wait on the build*, so a serialized stack of five PRs spends hours in a queue
-it never needed to form.
+matters more here than it looks: a full `Rust tests` run takes about an hour, so a serialized stack of
+five PRs spends hours in a queue it never needed to form.
 
 That pipelining assumes the PRs are **built**. CI skips a draft PR unless it carries a `#forcebuild`
 comment ([ci.md § Draft PRs](../../docs/dev/guides/ci.md#draft-prs)) — so a stack still in draft gets
@@ -588,11 +587,11 @@ report-and-stop unless it is a hard stop.
 | Check | Runs | Typical cause of red |
 |---|---|---|
 | `Rust lint` | `scripts/bazel-lint.sh` over everything | a formatting finding (mechanical), or a genuine clippy finding. Do not `#[allow]` past one without saying why |
-| `Rust build` | the release build, `bazel build -c opt` over the run's selection (`.github/workflows/bazel.yml`) | a stale `Cargo.lock`; an example or bin that only the release build compiles |
+| `Rust build` | `scripts/bazel-bins.sh`: the shipped binaries, built with Bazel (`.github/workflows/ci.yml`) | a binary that does not build with `-c opt` |
 | `Rust tests` | the Bazel test shards (`.github/workflows/bazel.yml`) | change-caused failures; a test that cannot start the workspace binary it shells out to |
 | `web / <package> tests` (one per JS workspace package, only those the PR affects) | that package's `bun install --frozen-lockfile`, its build, `test:ci` and `cypress:component:ci` | a stale `bun.lock` under `--frozen-lockfile`; a component spec; a failed `changes` job (the check fails rather than skips) |
 
-The non-hermetic suites (LiveKit, QEMU, the jail capabilities) build hermetically in the Bazel run and run when their capability is named ([bazel.md § Non-hermetic tests](../guides/bazel.md#non-hermetic-tests)). `VM boot control` (`.github/workflows/vm-tests.yml`) also runs but is **not required** — deliberately,
+The non-hermetic suites (LiveKit, QEMU, the jail capabilities) build hermetically in the Bazel run and run when their capability is named ([bazel.md § Non-hermetic tests](../../docs/dev/guides/bazel.md#non-hermetic-tests)). `VM boot control` (`.github/workflows/vm-tests.yml`) also runs but is **not required** — deliberately,
 because a QEMU flake would block every merge. Report a red one; do not treat it as a gate.
 
 **A red check is work, not a stop.** Pull the failing test names with `--failures`, reproduce

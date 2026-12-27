@@ -38,7 +38,7 @@ For the current milestone, write acceptance-level tests that define "done":
 - Tests must be **fully implemented** -- real assertions, real setup, real expected values. No empty test bodies, no `todo!()`, no placeholders.
 - Tests must follow the **fluent-tests** mandatory style (Given/When/Then, named page-object/driver helpers, one behavior per test, meaningful fixtures).
 - Tests should cover the milestone's key behaviors end-to-end.
-- Run `./test` to confirm they fail, and that they fail for the **right reason** (missing behavior, failing assertion) — not a setup or compile error.
+- Run `./test -p <package>` to confirm they fail, and that they fail for the **right reason** (missing behavior, failing assertion) — not a setup or compile error.
 - If a new test **passes**, remove or change it — it is not verifying anything new.
 
 Present the test list, grouped by behavior, with a clickable link to each test's exact line:

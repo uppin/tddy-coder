@@ -32,7 +32,8 @@ const HISTORY = [".agents/skills/migration-to-bazel/SKILL.md"];
 
 const instructions = () =>
   tracked("AGENTS.md", "README.md", ".agents", ".cursor/rules", "docs/dev/guides", "packages/*/README.md").filter(
-    (file) => /\.(md|mdc)$/.test(file) && !HISTORY.includes(file) && !ABOUT_USERS_CARGO_PROJECTS.some((directory) => file.startsWith(directory)),
+    // A fixture's README says how to rebuild the fixture, which is a workspace of its own.
+    (file) => /\.(md|mdc)$/.test(file) && !file.includes("/fixtures/") && !HISTORY.includes(file) && !ABOUT_USERS_CARGO_PROJECTS.some((directory) => file.startsWith(directory)),
   );
 
 describe("the documents name Bazel as what builds Rust here", () => {

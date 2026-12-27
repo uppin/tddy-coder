@@ -29,13 +29,10 @@ are a **backlog to burn down**, not a resting state. So:
 ## The rules
 
 - **Only a Bazel layer.** `MODULE.bazel`, `BUILD.bazel`, `.bazelrc`, `bazel/*.bzl`, the acceptance
-  lists and scripts. Change Rust code only where Bazel genuinely needs it, keep cargo, nix, `./test`
-  and CI green, and give every such change a cargo test of its own.
-- **The `Bazel` check is the only CI job that runs Bazel** (operator decision 2026-12-25, `#bazel-rust-3`
-  11/12): a crate PR changes no workflow — moving a crate onto Bazel puts its targets under that check
-  automatically, and the check only reports (it is not required). It does not run on a PR by itself (operator
-  decision 2026-12-26): comment `#forcebazel` on a crate PR to run it. Still no change to `Cargo.toml`,
-  `Cargo.lock`, `flake.nix`, `./test`, `./dev` or `.cargo/config.toml`.
+  lists and scripts. Change Rust code only where Bazel genuinely needs it, keep `./test` and CI green, and
+  give every such change a test of its own.
+- **A crate PR changes no workflow.** A new `BUILD.bazel` puts its targets under the required `Rust tests` and
+  `Rust lint` checks by itself.
 - **What nix provides comes through Bazel**: the Rust toolchain from rules_rust, protoc from the BCR.
   Nothing on the acceptance path may resolve under `/nix`.
 - **A crate whose third-party native build needs more than crate_universe annotations** leaves the

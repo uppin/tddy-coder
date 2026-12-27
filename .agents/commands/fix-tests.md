@@ -24,7 +24,7 @@ Check for development documentation and active investigations, and show the rele
 
 ### 1. Discover Failures
 
-- Run `./test` to get the full picture of failing tests.
+- Run `./test -p <package>` to get the full picture of the failing tests.
 - If the output is too large, use `./verify` and read `.verify-result.txt`.
 - List all failing tests with their package and module.
 
@@ -64,7 +64,7 @@ Also ask:
 ### 4. Full Suite Verification
 
 After fixing all individual tests:
-- Run `./test` for the full suite.
+- Run `./test -p <package>` for the whole package; the rest is CI's.
 - Run `scripts/bazel-lint.sh //packages/<pkg>:all`.
 - Confirm: no newly skipped tests (without a stated reason), no flaky tests, and no leftover debug code in production or test files.
 

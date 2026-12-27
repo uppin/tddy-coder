@@ -206,51 +206,30 @@ crate_universe's only input, and it finds every member through it. Edit `MODULE.
 crate's build script needs something the sandbox does not provide (a host tool, a pinned archive, a
 patch): the `crate.annotation` calls already there are the pattern, and each carries the reason.
 
-**Bring `Cargo.lock` up to date by hand.** Bazel never writes the checked-in lock file. crate_universe
-copies it into its splicing workspace and runs `cargo fetch` against it (an isolated `CARGO_HOME`, no
-`--locked`), so a lock that lags the manifests is re-resolved in the splicing workspace and the build
-goes on with what cargo picked there. The committed lock is what keeps the resolution reproducible,
-so the same commit that changes a `Cargo.toml` updates `Cargo.lock`: add or move the crate's
-`[[package]]` stanza (`name`, `version`, `source`, `checksum`), and add the crate to the
-`dependencies` list of every crate that now depends on it. The checksum is the SHA-256 crates.io
-publishes for the `.crate` archive; a wrong one fails the download loudly, since each crate is an
-`http_archive` verified against it.
+**Bring `Cargo.lock` up to date in the same commit, by hand.** Bazel never writes the checked-in lock file:
+crate_universe copies it into a workspace of its own, lets cargo resolve there what the copy lacks, and builds with
+that. So a lock file that lags the manifests does not fail the build. It makes two builds of one commit differ, and
+says nothing. Add or change the crate's `[[package]]` stanza (`name`, `version`, `source`, `checksum`, `dependencies`)
+and the `dependencies` list of every crate that names it; the same goes for the crates it brings along. The checksum
+is the SHA-256 crates.io publishes for the `.crate` archive, and a wrong one fails the download.
 
-**Repin when the resolution itself must move** (a new crate with no version pin anywhere, or an
-upgrade that may move transitive crates):
+**Check the lock file**, in under a second:
 
 ```bash
-BAZEL_RUN_PASS=CARGO_BAZEL_REPIN CARGO_BAZEL_REPIN=1 scripts/bazel-run.sh sync --only=crates
+bun scripts/cargo-lock.ts     # prints what Cargo.lock is missing or still holds
 ```
 
-`scripts/bazel-run.sh` runs Bazel in an empty environment, so `BAZEL_RUN_PASS` is what carries the
-variable in. This is rules_rust's documented repin (`CARGO_BAZEL_REPIN=1 bazel sync --only=crates`).
-It re-resolves in its own splicing workspace; it does not write `Cargo.lock` either.
-
-**Check it.** The first Bazel command after a manifest or lock change re-splices and resolves:
+It compares every workspace member with its entry and every entry with the ones it names, and CI runs it
+(`scripts/cargo-lock.test.ts`). It does not resolve: an optional dependency of a third-party crate that a new feature
+switches on goes unseen. Then build; the first Bazel command after a manifest or lock change resolves again, which takes
+minutes:
 
 ```bash
 scripts/bazel-run.sh build //packages/<pkg>:all
+ls "$(scripts/bazel-run.sh info output_base)/external/rules_rust++crate+crates" | grep <crate>   # the version it picked
 ```
 
-What Bazel resolved, the versions are in the generated crate repositories, one directory per crate:
-
-```bash
-ls "$(scripts/bazel-run.sh info output_base)/external/rules_rust++crate+crates" | grep <crate>
-```
-
-Compare those versions with the `[[package]]` stanza you wrote. A resolution you did not intend is
-fixed by correcting `Cargo.lock` and running the build again. `rust-analyzer` reads the same
-`Cargo.lock` and the same manifests, so an editor session resolves the same graph.
-
-**What this guide could not try.** The repin and the builds above were not run while this section was
-written: a repin re-resolves the whole lock through crates.io (about 1,400 crates, some 45 minutes on
-a host behind the crates proxy, see [The crates proxy](#the-crates-proxy)). The commands and the
-no-write-back behaviour are read from rules_rust 0.75's sources (`crate_universe/extensions.bzl`,
-`crate_universe/private/splicing_utils.bzl`, `crate_universe/src/splicing.rs`,
-`crate_universe/src/metadata.rs`, `crate_universe/src/cli/splice.rs`) in this workspace's output
-base, and the `rules_rust++crate+crates` directory names were checked in the same output base. The
-message a stale lock produces is not verified by a run here.
+A version there that `Cargo.lock` does not name is one the lock file is missing. rust-analyzer reads the same two files.
 
 ## Caches shared by every worktree
 

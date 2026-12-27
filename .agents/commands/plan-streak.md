@@ -613,7 +613,6 @@ inherited surface, so the build **must** pass:
 ```bash
 scripts/bazel-run.sh build //packages/<package>:all                         # per package this node touches
 scripts/bazel-lint.sh //packages/<package>:all
-scripts/bazel-lint.sh //packages/<package>:all
 ./test -p <package>
 ./dev bun run cypress:component                  # only the specs of the web package this node touches
 ```

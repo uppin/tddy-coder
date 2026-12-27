@@ -429,9 +429,9 @@ Rules that follow from that:
 warm-up budget and the spawn-startup grace period are both this pattern.
 
 **Measure flakiness, don't assume it.** Run the full suite 3× back to back with the machine
-deliberately loaded and compare the failure *sets*. A failing target abandons the run by default and
-the remaining targets go unmeasured, so the measurement needs `--no-fail-fast` or it
-stops at the first flake and reports nothing.
+deliberately loaded and compare the failure *sets*. `./test` runs every target even after one fails, but prints a cached
+result instead of running it again, so repeat the measurement with
+`scripts/bazel-run.sh test --nocache_test_results --runs_per_test=3 <label>`.
 
 ## Rust workspace: `./test` and `./verify`
 

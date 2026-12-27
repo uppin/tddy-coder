@@ -54,7 +54,6 @@ Run the test scoped to the relevant package and confirm it fails:
 
 ```bash
 ./test -p package-name -- test_name
-# Or: ./test -p package-name
 ```
 
 Verify the failure message clearly indicates the bug (not a test setup issue), and that the code compiles and imports resolve.

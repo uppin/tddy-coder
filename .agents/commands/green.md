@@ -175,7 +175,6 @@ Understand what needs to be implemented:
 Run tests to see current state:
 ```bash
 ./test -p package-name
-# Or: ./test -p package-name
 ```
 
 ### 2. Delegate to tdd-implementer Subagent

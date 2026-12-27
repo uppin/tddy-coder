@@ -377,7 +377,7 @@ jobs:
     timeout-minutes: 60
     env:
       # The trimmed repository cache above this is not saved: an entry this size already pushes the
-      # repository's 10 GB toward evicting the cargo keys.
+      # repository's 10 GB toward evicting the other jobs' caches.
       BAZEL_CACHE_MAX_GB: "4"
     # For the retention job: whether this run saved an entry, and the os/arch/image prefix to trim.
     outputs:

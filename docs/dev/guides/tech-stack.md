@@ -41,7 +41,7 @@ tddy-coder/
 ```
 
 - **Build from root**: `scripts/bazel-run.sh build //packages/<pkg>:all` (one package) or `./release` (the shipped binaries); [bazel.md](bazel.md) is the reference
-- **Test from root**: `./test -p <pkg>` or `./test -p tddy-core`
+- **Test from root**: `./test -p <pkg>`
 - **Add new crate**: Create `packages/{name}/` with `Cargo.toml` and add to workspace `members` in root `Cargo.toml`, then a `BUILD.bazel` ([bazel.md](bazel.md))
 
 ### Crate Layout

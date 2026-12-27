@@ -5,7 +5,7 @@
  * request. This spec runs it for every session type with every option set — split and co-located
  * codebases, a stack parent, the pr-stack recipe, a host-document attachment — and requires each
  * request key it emits to be one the `StartSession` exec tool offers, or one the tool fills from
- * its caller's context. The tool's side of the list is the fixture `cargo test -p tddy-tool-engine`
+ * its caller's context. The tool's side of the list is the fixture `./test -p tddy-tool-engine`
  * keeps current (`tests/start_session_args_parity.rs`), so a form option added without the tool
  * fails here.
  *

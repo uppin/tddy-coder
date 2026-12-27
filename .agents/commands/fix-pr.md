@@ -143,7 +143,7 @@ Do **not** `gh pr ready` to get a build — a PR is marked ready only after its 
 | Check | What it runs |
 |---|---|
 | `Rust lint` | `scripts/bazel-lint.sh` over everything |
-| `Rust build` | the release build, `bazel build -c opt` over the run's selection (`.github/workflows/bazel.yml`) |
+| `Rust build` | `scripts/bazel-bins.sh`: the shipped binaries, built with Bazel (`.github/workflows/ci.yml`) |
 | `Rust tests` | the Bazel test shards (`.github/workflows/bazel.yml`) |
 | `web / <package> tests` (seven, one per JS workspace package; each runs only when the PR affects its package) | that package's `bun install --frozen-lockfile`, its build, and its `test:ci` and `cypress:component:ci` |
 
@@ -176,8 +176,8 @@ underlying `gh` calls, and the raw `junit-rust-shard-i` and `junit-<package>` ar
 |---|---|
 | **Change-caused** (this PR broke it) | Fix queue — treat like an agreed review comment |
 | **Lint / format** (`Rust lint`) | Fix queue. A formatting finding is mechanical; a clippy lint is a real finding — fix the code, do not `#[allow]` it without saying why in the PR |
-| **Missing fixture binary** | `Rust tests` exec a few workspace binaries by path (`tddy-sandbox-runner`, `tddy-acp-stub`) that arrive from `Rust build`'s `rust-fixture-bins` artifact. A web check builds the binaries it needs itself (`needs-tddy-coder`, `needs-rust-fixture` in its caller). A test that shells out to a **new** workspace binary passes locally and fails in CI with "not built" — add it to the staging list in `.github/workflows/ci.yml` |
-| **Stale lockfile** | crate_universe resolves from `Cargo.lock`. A dependency change that was not committed as `Cargo.lock` fails all three Rust checks at once |
+| **Missing fixture binary** | A test that starts a workspace binary fails with "not built" when its `BUILD.bazel` does not name the binary in `test_bins` — add it there. A web check stages the binaries its package needs (`tddyCi.needs` in its `package.json`) |
+| **Stale lockfile** | A dependency change without its `Cargo.lock` change fails `Generated code` (`scripts/cargo-lock.test.ts`), which names each entry; the Bazel checks may pass, because Bazel resolves what is missing itself |
 | **Flaky / infra** | Reported as **flaky**, not silently passed. The known one is the LiveKit testkit's port TOCTOU (`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). Flaky is red: fix the race in this PR. A genuine infra failure (runner lost, network, a cancelled run) gets **one** re-run of the failed jobs (`gh run rerun <run-id> --failed`), recorded with its evidence in the PR's `## Decisions`; never cancel or force a check, and never re-run in place of a fix |
 
 Reproduce a change-caused failure locally before fixing — fixing from log text alone is guessing:

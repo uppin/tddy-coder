@@ -54,8 +54,8 @@ scripts/ci-status.sh --failures     # failing test names, files, assertion messa
 **A draft PR is not built.** CI skips drafts until they are marked ready for review or carry a `#forcebuild` comment (`gh pr comment <N> --body '#forcebuild'`), and a skipped check is **not** green. A PR is readied only by wrapping its docs **first**, then marking it ready — that sequence belongs to `/pr-wrap` (and `/pr` always leaves the PR ready for review — running `/pr-wrap` first when the branch carries its own `1-WIP/` docs, halting rather than readying an unwrapped changeset; `/draft-pr` is the one that leaves a draft). To get CI on a draft, comment `#forcebuild`. See [docs/dev/guides/ci.md § Draft PRs](docs/dev/guides/ci.md#draft-prs).
 
 **Bazel runs on every ready pull request and on `master`** (operator decision, 2026-12-26: Bazel is the only
-thing that builds the Rust). On a draft, `gh pr comment <N> --body '#forcebuild'` starts it together with the
-other checks; a later push needs a new comment. See [docs/dev/guides/ci.md § Bazel check](docs/dev/guides/ci.md#bazel-check).
+thing that builds the Rust). On a draft, `#forcebuild` starts it with the other checks, and later pushes to that
+draft are built too. See [docs/dev/guides/ci.md § Bazel check](docs/dev/guides/ci.md#bazel-check).
 
 `scripts/ci-status.sh` reports per-check state plus **pass/fail test counts** for the current
 branch's PR; a bare number targets that PR (`scripts/ci-status.sh <PR>`). See
@@ -73,8 +73,7 @@ so do not start another one.
 
 ### Freeing disk
 
-Operator decision, 2026-12-05, kept as the disk rule it carried: never trade a slower rebuild for disk. Bazel
-caches instead. Free disk with **`scripts/bazel-cache-gc.sh`** (`release <worktree>` after a `git worktree
+Free disk with **`scripts/bazel-cache-gc.sh`** (`release <worktree>` after a `git worktree
 remove`, `gc` for the shared caches) and with **`bazel clean`** in the worktree you are done with (`--expunge`
 removes its output base). Never delete another worktree's output base or a shared cache by hand; see
 [docs/dev/guides/bazel.md § Caches shared by every worktree](docs/dev/guides/bazel.md#keeping-them-from-filling-the-disk).
@@ -111,7 +110,8 @@ With **direnv**: `direnv allow` once; the shell loads automatically when you `cd
 
 ### Commands
 
-All `./` scripts use nix dev shell via `--profile ./.nix-profile` for a consistent toolchain.
+`./dev` runs a command in the nix dev shell (`--profile ./.nix-profile`), which brings bun, node and the tools around
+the build. The scripts that build or test Rust call Bazel, which brings its own toolchain and needs no nix.
 
 | Action | Command |
 |--------|---------|
@@ -182,12 +182,14 @@ The script reuses the same container (`tddy-livekit-testkit`) across runs. No ne
 **Run tests against it:**
 ```bash
 export LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:PORT   # Use port from script output
-./test -p tddy-livekit -p tddy-livekit-testkit
+scripts/bazel-livekit.sh                                            # every suite that needs a server
+scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all   # one package's
 ```
 
 Or: `eval $(./run-livekit-testkit-server | grep '^export ')` then run tests.
 
-Without the env var, tests start a fresh container via testcontainers (default).
+`./test` leaves these suites out. Without the variable, `scripts/bazel-livekit.sh` starts one server for the run and
+stops it at the end.
 
 ## Agents and models
 

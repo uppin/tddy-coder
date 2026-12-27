@@ -210,7 +210,7 @@ Run LiveKit integration tests against a persistent container instead of spawning
 ./run-livekit-testkit-server   # prints LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:PORT
 
 export LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:PORT
-./test -p tddy-livekit -p tddy-livekit-testkit
+scripts/bazel-livekit.sh       # every suite that needs a server; ./test leaves them out
 ```
 
 Or combined: `eval $(./run-livekit-testkit-server | grep '^export ')`.

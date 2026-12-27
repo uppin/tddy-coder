@@ -33,14 +33,9 @@ not by adding it to an allow-list; the remainder list shrinks, never grows by co
 
 ## How CI runs it
 
-`.config/rust-livekit-e2e.filterset` selects only this package's test binaries and
-`tddy-livekit-testkit`'s; the `Rust LiveKit e2e tests` PR check runs them as its own merge
-gate, separate from `Rust tests`. The moved binaries also left `.config/rust-e2e.filterset`,
-so contract suites run in neither the unit shards nor the e2e leg. The `ci` nextest profile's
-LiveKit `slow-timeout` override names this package's binaries. See `docs/dev/guides/ci.md`.
-
-Reference suites against the shared server (`LIVEKIT_TESTKIT_WS_URL`) are the local fast path;
-self-containered runs are the CI shape.
+The suites are `livekit` targets: `Rust tests` leaves them out, and the `Rust LiveKit e2e tests` check runs them with
+`scripts/bazel-livekit.sh`, against one shared server. The same script runs them on a developer host. See
+`docs/dev/guides/ci.md`.
 
 ## On Bazel
 

@@ -368,5 +368,5 @@ manifest and source readers fail loudly, naming the path, rather than passing on
 Unit tests beside the code: `catalog/agent_models/{parse,probe}_tests.rs` and
 `work_queue/add_work_item_unit_tests.rs`.
 
-`session_room_exec_tool_acceptance` drives a real LiveKit server and is in `.config/nextest.toml`'s
-LiveKit serial group.
+`session_room_exec_tool_acceptance` drives a real LiveKit server, so it is a `livekit` target
+(`scripts/bazel-livekit.sh`).

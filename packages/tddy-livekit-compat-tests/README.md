@@ -14,9 +14,9 @@ Run them against a reusable server:
 
 ```bash
 eval $(./run-livekit-testkit-server | grep '^export ')
-./test -p tddy-livekit-compat-tests -p tddy-livekit-testkit
+scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all //packages/tddy-livekit-testkit:all
 ```
 
-Without `LIVEKIT_TESTKIT_WS_URL`, each suite starts its own container. On a PR, the
-`Rust LiveKit e2e tests` check runs exactly this package (plus the testkit's own suites) against
-one shared server, selected by `.config/rust-livekit-e2e.filterset`.
+Without `LIVEKIT_TESTKIT_WS_URL`, the script starts one server for the run. On a PR, the
+`Rust LiveKit e2e tests` check runs every suite that needs a server, this package's among them,
+against one shared server.
