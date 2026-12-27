@@ -28,15 +28,14 @@ release set, and a web-only PR's web shards stage binaries from the snapshot it 
 that exec a workspace binary by path reach it through
 [`tddy-workspace-bins`](../../../packages/tddy-workspace-bins/src/lib.rs)
 (`workspace_bin` / `workspace_example` / `built_workspace_bin`), which resolves the profile
-directory of the test's own executable (`std::env::current_exe()`) — `target/debug` under
-`cargo test`, `target/release` under `--release` — or the directory `TDDY_WORKSPACE_BIN_DIR`
-names when a job stages the binaries elsewhere. Search for `current_exe` and
+directory of the test's own executable (`std::env::current_exe()`), or the directory
+`TDDY_WORKSPACE_BIN_DIR` names when a job stages the binaries elsewhere. Search for `current_exe` and
 `TDDY_WORKSPACE_BIN_DIR` as well as `target/debug/` when listing exec sites; the pin test
 `scripts/workspace-bin-paths.test.ts` fails a test that joins a literal `target/debug` path to
 reach a workspace binary. Under Bazel the binaries a suite execs are staged beside the test
 itself (`test_bins`), so a Rust test never depends on another job's artifact.
 
-## Rust tests and Rust e2e tests
+## Rust tests
 
 Bazel runs the Rust suite, in the check `Rust tests` ([Bazel check](#bazel-check)). A selection job
 cuts every affected target into four shards, and each shard builds and tests its share through
@@ -63,10 +62,6 @@ suite, and the daemon, session-lifecycle and worktree-service suites — through
 contract suite joins `tddy-livekit-compat-tests` and its crate's acceptance list; its Bazel target
 (a `nonhermetic-test livekit` entry) is what the check runs. Logic suites never go there — they
 run in the crate that owns the logic, over a cheap transport, inside the `Rust tests` shards.
-
-The cargo-era split of the suite — nextest unit shards, an e2e archive, six e2e shards — is gone,
-with nextest itself: `.config/nextest.toml` and the `.config/*.filterset` files are removed, and
-what they selected is what the acceptance lists and the capability tags name now.
 
 A LiveKit test names its room with `LiveKitTestkit::unique_room("<purpose>")`, never a fixed
 literal: on CI every LiveKit test runs in parallel against one shared server, so the room name is
@@ -217,8 +212,8 @@ every ready pull request and on every push to `master`. A red run blocks a merge
   *CI script tests*.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and reports
   one case per Rust test on its job. `scripts/ci-status.sh` prints each shard's counts under `Rust tests shard i/4`,
-  and `--failures` the failing tests, from the `bazel-report-i` artifacts of the pull_request run of `bazel.yml` on
-  the head — the run whose checks the PR lists.
+  and `--failures` the failing tests, from the `bazel-report-i` artifacts of a `bazel.yml` run on the head: the pull
+  request's own, or on a draft the one `#forcebuild` dispatched.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
   target that does not build has no log and no case: the shard's build step names it.
 - **No check run of their own**: the shards publish no check run each. A check run made with the workflow token
@@ -327,7 +322,7 @@ On a **draft** PR, check first that it is being built at all — see [Draft PRs]
 The counts and the failing test names of `CI` and `Web` come from check runs published by
 `mikepenz/action-junit-report`, so they are available over the API — no artifact
 download, no log scraping. The Bazel shards publish none ([Bazel check](#bazel-check)): the script
-downloads their `bazel-report-*` artifacts from the pull_request run of `bazel.yml` on the head,
+downloads their `bazel-report-*` artifacts from the `bazel.yml` run on the head,
 and prints their counts under `Rust tests shard i/4`. The underlying calls, if you want them directly:
 
 ```bash
@@ -563,7 +558,7 @@ starts a container per test and can still lose that race; `./run-livekit-testkit
 
 The Bazel checks never retry ([Bazel check](#bazel-check)): a test that fails once fails the check,
 a flaky test is red until its race is fixed, and `scripts/bazel-ci.test.ts` keeps
-`--flaky_test_attempts` and `flaky =` out of the build. Developer runs, Bazel or cargo, do not
+`--flaky_test_attempts` and `flaky =` out of the build. Developer runs do not
 retry either.
 
 Parallel runs exposed two tests that had only ever passed because they ran alone, both fixed in their
@@ -595,9 +590,8 @@ only its final binaries leave the jobs:
   `INSTALLED_BINARIES` by `scripts/stage-release-set.sh` (its own tests,
   `scripts/stage-release-set.test.ts`) — the list is never restated in a
   workflow.
-- The `Rust tests` check runs on master like on any PR: the Bazel shards test
-  the affected targets, and the release build proves the `-c opt` configuration
-  master ships.
+- The `Rust tests` check runs every target on master: the Bazel shards test in
+  debug, and the release build proves the `-c opt` configuration master ships.
 - The web shards build their `tddy-coder` / `echo_server` fixtures with
   `scripts/bazel-bins.sh --profile release` and point the suites at them through
   `TDDY_WORKSPACE_BIN_DIR`.
@@ -899,7 +893,7 @@ and refuse to arm auto-merge on it. The ruleset has **no** bypass actors;
 
 ## Draft PRs
 
-A draft PR does not build. Both `ci.yml` and `vm-tests.yml` start with a `gate` job
+A draft PR does not build. `ci.yml`, `bazel.yml` and `vm-tests.yml` start with a `gate` job
 (`.github/workflows/build-gate.yml`), and every other job waits on its answer:
 
 | Run | Builds? |

@@ -10,9 +10,8 @@ name: Forcebuild
 # not list a dispatched run among the PR's own checks. The comment then stays on
 # the PR, and build-gate.yml lets every later push to the draft build as well.
 #
-# Bazel needs no ask any more: it runs on every pull request (bazel.yml). The
-# dispatch here starts it too, so a forced build covers the Rust tests and lint
-# without waiting for the PR's own Bazel run.
+# bazel.yml carries the Rust tests and lint, so a forced build without it would
+# say nothing about them.
 #
 # Like automerge.yml, this runs from the default branch — editing it on a PR
 # changes nothing until it is on master.

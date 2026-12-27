@@ -3,7 +3,7 @@
 **Type:** Feature
 
 `#live-plan` 14/15, PR [#573](https://github.com/uppin/tddy-coder/pull/573). Guide:
-[Continuous integration](../guides/ci.md#rust-tests-and-rust-e2e-tests).
+[Continuous integration](../guides/ci.md#rust-tests).
 
 `Rust tests` is split in two checks by what a test needs: `Rust tests` (everything that runs in
 process) and `Rust e2e tests` (tests that need a LiveKit server in Docker, a live rust-analyzer, or a real
