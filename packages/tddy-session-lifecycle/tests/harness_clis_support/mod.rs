@@ -9,7 +9,8 @@
 //! The stub touches a spawn marker, then reports on its terminal — inside a jail it cannot write
 //! anywhere the test reads — one `STUB <key>=<value>` line per observation, then `STUB-END`. Argv
 //! entries are joined with `|`. A stub `warp` then prints Warp's exit banner naming
-//! [`STUB_RESUME_TOKEN`] and exits, as Warp does; the others wait on stdin so the session stays up.
+//! [`STUB_RESUME_TOKEN`] and exits, as Warp does, once the test has read its report; the others wait
+//! on stdin so the session stays up.
 //!
 //! The shape follows `cursor_cli_support` (`#agent-tools 7/12`); the stub, the vault and the
 //! session types are the three harnesses'. Every jail a test starts is terminated when its guard
@@ -115,9 +116,14 @@ pub fn a_stub_harness_script(harness: AHarness, marker: &Path, probes: &[String]
             )
         })
         .collect();
+    // A terminal is gone once its process has exited, so a stub that exits by itself waits until its
+    // report was read — or until the test, and with it the directory, is gone.
+    let report_read = report_read_file(marker);
     let ending = match harness {
         AHarness::Warp => format!(
-            "printf '\\033[2mResume this conversation with:\\033[0m\\r\\n  \\033[1mwarp --resume {STUB_RESUME_TOKEN}\\033[0m\\r\\n'\nexit 0\n"
+            "while [ -d \"{dir}\" ] && [ ! -e \"{report_read}\" ]; do /bin/sleep 0.05; done\nprintf '\\033[2mResume this conversation with:\\033[0m\\r\\n  \\033[1mwarp --resume {STUB_RESUME_TOKEN}\\033[0m\\r\\n'\nexit 0\n",
+            dir = report_read.parent().expect("the marker has a directory").display(),
+            report_read = report_read.display(),
         ),
         AHarness::OpenCode | AHarness::Muse => "exec /bin/cat\n".to_string(),
     };
@@ -145,6 +151,11 @@ fi
 {ending}"#,
         marker = marker.display(),
     )
+}
+
+/// The file beside `marker` that tells a stub `warp` its report has been read.
+fn report_read_file(marker: &Path) -> PathBuf {
+    marker.with_file_name("report-read")
 }
 
 /// What a stub harness reported on its terminal.
@@ -533,6 +544,7 @@ impl AHarnessDaemon {
             seen.contains("STUB-END"),
             "the stub finished its report within {TERMINAL_OBSERVE:?}; it showed: {seen}"
         );
+        std::fs::write(report_read_file(&self.spawn_marker), "").unwrap();
         AStubReport::parse(&seen)
     }
 }
