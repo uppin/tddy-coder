@@ -118,7 +118,10 @@ async fn a_long_text_typed_key_by_key_is_echoed_whole() {
     // Then
     terminal
         .wait_until("the whole text", |screen| {
-            screen.split_whitespace().collect::<String>().contains(&text)
+            screen
+                .split_whitespace()
+                .collect::<String>()
+                .contains(&text)
         })
         .await;
 }

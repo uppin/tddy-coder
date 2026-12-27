@@ -44,7 +44,10 @@ async fn a_long_text_typed_key_by_key_is_echoed_whole() {
     let deadline = Instant::now() + Duration::from_secs(60);
     while !screen.compact_contents().contains(&text) {
         let Ok(frame) = timeout_at(deadline, session.output_rx.recv()).await else {
-            panic!("the text is not echoed whole:\n{}", screen.contents().trim_end());
+            panic!(
+                "the text is not echoed whole:\n{}",
+                screen.contents().trim_end()
+            );
         };
         screen.feed(&frame.expect("the terminal ended"));
         while let Ok(frame) = session.output_rx.try_recv() {

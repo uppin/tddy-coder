@@ -26,7 +26,10 @@ pub(crate) fn start(command: CommandBuilder) -> (ChildInATerminal, Terminal) {
         .spawn_command(command)
         .expect("start the program in the terminal");
     drop(pty.slave);
-    let mut from_program = pty.master.try_clone_reader().expect("the terminal's output");
+    let mut from_program = pty
+        .master
+        .try_clone_reader()
+        .expect("the terminal's output");
     let mut to_program = pty.master.take_writer().expect("the terminal's input");
 
     let (frames, output) = mpsc::unbounded_channel();

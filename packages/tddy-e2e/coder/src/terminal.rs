@@ -167,7 +167,9 @@ impl Terminal {
         let output = match item {
             Some(Ok(output)) => output,
             None => panic!("the program ended the call; the screen:\n{}", self.screen()),
-            Some(Err(status)) => panic!("the call failed: {status}; the screen:\n{}", self.screen()),
+            Some(Err(status)) => {
+                panic!("the call failed: {status}; the screen:\n{}", self.screen())
+            }
         };
         self.screen.feed(&output.data);
         self.opened = true;

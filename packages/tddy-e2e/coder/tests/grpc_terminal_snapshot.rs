@@ -28,7 +28,11 @@ async fn a_terminal_opens_with_a_snapshot_and_gets_another_when_it_asks() {
     // Then
     assert!(opening.output.snapshot, "the first frame is no snapshot");
     assert!(opening.output.data.starts_with(RESET));
-    assert!(opening.screen.contains("Feature scope"), "{}", opening.screen);
+    assert!(
+        opening.screen.contains("Feature scope"),
+        "{}",
+        opening.screen
+    );
 
     // When it asks again after some frames
     let mut end = opening.output.end_offset;

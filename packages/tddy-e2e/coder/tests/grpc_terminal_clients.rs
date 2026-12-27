@@ -41,7 +41,10 @@ async fn a_smaller_second_terminal_leaves_the_first_as_it_is() {
     // Then both show the question, and the first exactly what it showed
     second.wait_for("Feature scope").await;
     first.frames_within(Duration::from_millis(1500)).await;
-    assert_eq!(without_the_clock(&first.screen()), without_the_clock(&before));
+    assert_eq!(
+        without_the_clock(&first.screen()),
+        without_the_clock(&before)
+    );
 }
 
 /// The parts of the status bar that change while the program waits: the pulsing dot and the elapsed seconds.
@@ -92,5 +95,8 @@ async fn a_client_that_comes_back_gets_the_whole_screen_with_its_selection() {
     for text in ["Allow creating test files", "> No", "Enter select"] {
         assert!(screen.contains(text), "no `{text}` in\n{screen}");
     }
-    assert!(!screen.contains("> Yes"), "the selection was reset:\n{screen}");
+    assert!(
+        !screen.contains("> Yes"),
+        "the selection was reset:\n{screen}"
+    );
 }
