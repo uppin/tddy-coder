@@ -15,8 +15,9 @@ stays. flake.nix keeps `pkgs.qemu` for the app and the hand-run `./dev bazel tes
   the same skip checks as every other named tag; without it they are built and not run, as before.
   `scripts/bazel-capabilities.sh` maps `qemu` to xorriso, ssh-keygen and ssh, and the host's `qemu-img`
   on macOS only.
-- The Bazel check installs xorriso and names `qemu`: the 81 `qemu-img` tests run in a required check
-  again. [TODO narrowed](../todo/2026-12-26-bazel-shards-have-no-count-of-the-qemu-img-tests.md): nothing
-  required notices the count shrinking.
+- The Bazel check installs xorriso and names `qemu`, so it runs the 81 `qemu-img` tests it only built
+  before. That check is not a required one yet; until it is, cargo's `Rust tests` still guards them.
+  [TODO narrowed](../todo/2026-12-26-bazel-shards-have-no-count-of-the-qemu-img-tests.md): nothing
+  notices there when the count shrinks.
 - Skill lesson 91: a prebuilt tool that finds its data beside its own executable needs a copied
   installation, not a symlink to the binary.

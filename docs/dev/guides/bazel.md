@@ -391,8 +391,9 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   counts a cached pass for it.
 - **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`. On Linux
   they start the QEMU of `//bazel:qemu` (the pinned prebuilts of `rules_qemu`), which
-  `scripts/bazel-qemu.sh` builds and puts first on the PATH the config forwards; xorriso and ssh still
-  come from the host's PATH behind it. On macOS the module has no binaries and the tests start the host's
+  `scripts/bazel-qemu.sh` builds and the two runners (`scripts/bazel-vm-tests.sh`,
+  `scripts/bazel-acceptance.sh`) put first on the tests' PATH; xorriso and ssh still come from the PATH
+  behind it. On macOS the module has no binaries and the tests start the host's
   QEMU. Run them, and the qemu set as a whole, with `scripts/bazel-vm-tests.sh`
   ([ci.md § VM tests](ci.md#vm-tests-separate-workflow)).
   The targets whose tests are `#[ignore]`d boot guests (or build an image with Docker) and need a cloud

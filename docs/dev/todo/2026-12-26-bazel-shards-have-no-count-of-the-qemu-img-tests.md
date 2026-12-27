@@ -8,7 +8,7 @@
 `scripts/bazel-acceptance.sh` runs the `qemu-test` targets when `qemu` is among `--capabilities` — the
 same skip checks as every other named tag, with the QEMU of `//bazel:qemu` first on the tests' PATH on
 Linux — and `bazel.yml`'s shard job installs xorriso and names the capability. The 81 tests that drive
-`qemu-img` run in a required check again.
+`qemu-img` run in the Bazel check, which becomes a required one when cargo is dropped.
 
 ## The gap
 
