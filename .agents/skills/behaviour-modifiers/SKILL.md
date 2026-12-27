@@ -17,7 +17,7 @@ file says what each modifier **is**, so that a tag means the same thing in every
 | `#muse` | Offload the implementation stages (`/green`, `/code-restructuring`, `/validate-changes` + `/pr-wrap`, `/fix-pr`) to Muse Code run headless (`muse exec --json`, one session per stage continued with `--session-id`), driven by a Sonnet · low subagent, on this machine. Built for `/yolo-streak` (§ *Muse mode*); `/green-yolo` honours it too | [`muse-subagent`](../muse-subagent/SKILL.md) |
 | `#glm` (`#cursor-subagent` is the same tag) | Offload the same implementation stages to the Cursor agent CLI (`agent -p`, one session per stage continued with `--resume`) on the model `glm-5p3-flash` (`agent --model glm-5p3-flash`), driven by a Sonnet · low subagent, on this machine. Honoured wherever `#muse` is | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
 | `#composer` | The same offload on the newest Composer model. The **only** tag that selects Composer: `#glm` and `#cursor-subagent` never do | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
-| `#automerge` | Merge intent: `/green-yolo` runs its Phase D (posts the comment on a standalone PR only; on a registered-stack member it ends at READY, NOT MERGED and leaves `gh stack merge` to the orchestrator) | `.agents/commands/green-yolo.md` § *Phase D* |
+| `#automerge` | Merge intent: `/green-yolo` runs its Phase D (`gh pr merge --auto --squash`, on a standalone PR only; on a registered-stack member it ends at READY, NOT MERGED and leaves `gh stack merge` to the orchestrator) | `.agents/commands/green-yolo.md` § *Phase D* |
 
 **Implications**: `#glm` and `#cursor-subagent` are one modifier, on `glm-5p3-flash`; `#composer` implies
 neither and neither implies it. No other modifier implies another, and no command implies
@@ -44,8 +44,8 @@ A modifier never changes which model family a harness may run. The pairing is fi
 `#automerge` *as a PR comment*, `#forcemerge` and `#forcebuild` (a CI run on a draft PR, Bazel included) are **tokens read from a PR comment** by the merge bot or CI ([docs/dev/guides/ci.md](../../../docs/dev/guides/ci.md)). They act
 on GitHub, not on the agent, and are posted only where a command says so. Writing `#forcebuild`
 in an invocation does not post it, and an agent never posts one because a modifier was given — `#automerge`
-the modifier is the developer's merge intent, and `/green-yolo` Phase D decides whether the comment
-follows.
+the modifier is the developer's merge intent, on which `/green-yolo` Phase D lands the PR with `gh pr merge --auto
+--squash`. Agents do not post the comment: `master` gets no run for a PR it merges.
 
 The `#automerge` **comment** only lands a **standalone PR whose base is `master`**. On a PR that is a
 member of a registered `gh stack` it does nothing but fail with 😕 (GitHub: *"part of a stack and must be

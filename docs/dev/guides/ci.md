@@ -1025,6 +1025,26 @@ The same [`issue_comment` trap](#two-traps-in-the-implementation) as automerge a
 
 ## Automerge
 
+### Land with `gh pr merge --auto`, not with the comment
+
+```bash
+gh pr merge <N> --auto --squash
+gh pr view <N> --json state,autoMergeRequest   # MERGED, or autoMergeRequest is set
+```
+
+**A PR that `#automerge` merges gets no run on `master`.** The workflow acts with `GITHUB_TOKEN`, so GitHub makes the
+merge as `github-actions`, and it starts no workflow for what that token pushes. #1451 and #1454 landed that way
+without a Bazel run on `master`. The command merges under your own login, and the run starts.
+
+The change is not lost for good: the next push to `master` that does start a run is compared with the last commit whose
+run passed. Until then nothing has tested it on `master`.
+
+**After marking a draft ready, wait until its new run has started** (about 25 seconds), then run the command. It merges
+at once when GitHub sees nothing to wait for, and until then GitHub sees the draft's skipped checks, which it takes as
+passed.
+
+### The comments
+
 Three comment triggers, handled by `.github/workflows/automerge.yml`:
 
 | Comment | Effect | Reaction |
@@ -1033,7 +1053,7 @@ Three comment triggers, handled by `.github/workflows/automerge.yml`:
 | `#automerge-cancel` | Disarm it again | 👀 |
 | `#forcemerge` | Merge **now**, past red or still-running checks | 🎉 |
 
-**Use it on a standalone PR whose base is `master`, and nowhere else.** It cannot land a PR
+**`#automerge` works only on a standalone PR whose base is `master`.** It cannot land a PR
 that is a member of a registered `gh stack` — see
 [Registered stacks: `#automerge` does not apply](#registered-stacks-automerge-does-not-apply)
 below. A stack lands with `gh stack merge`.
@@ -1102,10 +1122,9 @@ wait for is an error rather than a no-op. The obvious source for that decision i
 `mergeStateStatus` — and it is the wrong one, because that field answers "is this
 blocked *for you*", and if the token's answer ever stopped being the ruleset's
 (a bypass actor, for instance), `#automerge` would quietly become `#forcemerge`.
-So the workflow runs `gh pr checks --required`,
-which reports the checks themselves: exit 0 when every required one has passed,
-non-zero while any is pending or failing. It correctly reads requirements from
-the ruleset and excludes the VM checks.
+So `scripts/automerge.ts` reads the ruleset's required checks and the last run of
+each on the head. Not `gh pr checks --required` either: it takes a skipped check
+as passed.
 
 The merge itself uses the repo's squash defaults (`COMMIT_OR_PR_TITLE` /
 `COMMIT_MESSAGES`), which is what produces the `... (#406)` subjects in
@@ -1138,7 +1157,7 @@ anything; it simply fails. The rule is therefore:
 
 | PR | Lands with |
 |---|---|
-| Standalone, base `master` (not in any registered stack) | `#automerge` (or `gh pr merge --squash`) |
+| Standalone, base `master` (not in any registered stack) | `gh pr merge <N> --auto --squash` |
 | Member of a registered stack | `gh stack merge [<PR#>] --yes --squash` — run it from the **orchestrator/operator**, never a worker. `<PR#>` merges everything from the bottom up to and including that PR, atomically (all or nothing); no argument merges the whole stack |
 
 What `gh stack merge` changes about the old per-PR loop:
