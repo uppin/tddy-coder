@@ -1,0 +1,11 @@
+[package]
+name = "tddy-task-idle"
+version = "0.1.0"
+edition = "2021"
+description = "Idle-timeout tracking: record activity and report when a resource has been idle long enough to tear down"
+
+[lib]
+name = "tddy_task_idle"
+path = "src/lib.rs"
+
+[dependencies]

@@ -112,6 +112,7 @@ members = [
     "packages/tddy-daemon-rpc/whole/wiring-tests",
     "packages/tddy-actions",
     "packages/tddy-task",
+    "packages/tddy-task/idle",
     "packages/tddy-lsp",
     "packages/tddy-code-analysis",
     "packages/tddy-code-restructuring",

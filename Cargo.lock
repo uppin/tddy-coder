@@ -13310,7 +13310,7 @@ dependencies = [
  "tddy-ssh-key",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
- "tddy-task",
+ "tddy-task-idle",
  "tddy-testing-commons",
  "tddy-users-file",
  "tempfile",
@@ -15457,6 +15457,7 @@ dependencies = [
  "serial_test",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-task-idle",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -15464,6 +15465,10 @@ dependencies = [
  "uuid",
  "vt100",
 ]
+
+[[package]]
+name = "tddy-task-idle"
+version = "0.1.0"
 
 [[package]]
 name = "tddy-tauri-rpc"
@@ -16069,7 +16074,7 @@ dependencies = [
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-ssh-key",
- "tddy-task",
+ "tddy-task-idle",
  "tddy-testing-commons",
  "tddy-workspace-bins",
  "tempfile",

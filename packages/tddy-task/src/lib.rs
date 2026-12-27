@@ -8,8 +8,8 @@
 //! - [`CaptureRecording`] — a capture's retained window on disk, for history after the process
 
 pub mod capture_recording;
-pub mod child_exit;
-pub mod idle;
+#[cfg(test)]
+mod child_exit;
 mod json_wire;
 pub mod logged_process;
 pub mod registry;
@@ -22,11 +22,15 @@ pub mod task_log;
 pub mod task_store;
 pub mod terminal_capture;
 
+// The interface: the `tddy_task_api` crate, built from the `api/` directory beside this file. The
+// implementation depends on it and re-exports it.
+pub use tddy_task_api::api;
+pub use tddy_task_api::api::{exit_channel, ChildExit, ExitReceiver, ExitSender, HolderGone};
+pub use tddy_task_idle::IdleTimeoutTracker;
+
 pub use crate::task_channel::AppliedOffset;
 pub use crate::task_channel::TaskChannel;
 pub use capture_recording::{CaptureRecording, RECORDING_INTERVAL};
-pub use child_exit::{exit_channel, ChildExit, ExitReceiver, ExitSender, HolderGone};
-pub use idle::IdleTimeoutTracker;
 pub use logged_process::LoggedProcess;
 pub use registry::{TaskFilter, TaskRegistry, TaskRegistryEvent, TaskState};
 pub use task::{
