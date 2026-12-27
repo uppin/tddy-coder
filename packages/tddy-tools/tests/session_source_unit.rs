@@ -71,6 +71,7 @@ fn an_explicit_socket_wins_over_the_pointer_and_the_environment() {
 
     // When
     let session = resolve_session(
+        &tddy_fs_testing::DiskFs,
         Some(Path::new("/run/tddy/from-arg.sock")),
         &worktree.nested(),
         &env,
@@ -97,7 +98,7 @@ fn the_environment_wins_over_the_pointer_above_the_cwd() {
     let env = an_env(&[("TDDY_SOCKET", "/run/tddy/from-env.sock")]);
 
     // When
-    let session = resolve_session(None, &worktree.nested(), &env);
+    let session = resolve_session(&tddy_fs_testing::DiskFs, None, &worktree.nested(), &env);
 
     // Then
     assert_eq!(
@@ -123,7 +124,7 @@ fn the_environment_is_read_only_when_no_argument_or_pointer_names_a_session() {
     ]);
 
     // When
-    let session = resolve_session(None, &worktree.nested(), &env);
+    let session = resolve_session(&tddy_fs_testing::DiskFs, None, &worktree.nested(), &env);
 
     // Then
     assert_eq!(
@@ -145,7 +146,12 @@ fn no_session_anywhere_is_an_error_naming_all_three_sources() {
     let worktree = a_worktree_without_a_pointer();
 
     // When
-    let missing = resolve_session(None, &worktree.nested(), &an_env(&[]));
+    let missing = resolve_session(
+        &tddy_fs_testing::DiskFs,
+        None,
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then
     assert_eq!(
@@ -171,9 +177,20 @@ fn a_pointer_that_does_not_parse_is_ignored_in_the_worktree_but_an_error_as_the_
     std::fs::write(&explicit_file, "not json").expect("a broken session file");
 
     // When
-    let from_cwd = resolve_session_with_file(None, None, &worktree.nested(), &an_env(&[]));
-    let from_file =
-        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
+    let from_cwd = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &an_env(&[]),
+    );
+    let from_file = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&explicit_file),
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then — the worktree file is never consulted; the explicit one fails naming itself
     assert_eq!(
@@ -313,9 +330,20 @@ fn a_pointer_whose_owner_is_gone_is_an_error_naming_the_pointer() {
     let (_home, explicit_file) = an_explicit_pointer_file(&socket.path(), Some(gone.clone()));
 
     // When
-    let from_cwd = resolve_session_with_file(None, None, &worktree.nested(), &an_env(&[]));
-    let refused =
-        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
+    let from_cwd = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &an_env(&[]),
+    );
+    let refused = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&explicit_file),
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then — the worktree pointer is ignored; the explicit one is refused naming the pointer
     let message = format!(
@@ -353,10 +381,20 @@ fn a_pointer_naming_a_missing_socket_is_an_error_but_an_explicit_socket_is_not_p
 
     // When
     let worktree = a_worktree_without_a_pointer();
-    let through_the_pointer =
-        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
-    let through_the_argument =
-        resolve_session_with_file(Some(&missing), None, &worktree.nested(), &an_env(&[]));
+    let through_the_pointer = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&explicit_file),
+        &worktree.nested(),
+        &an_env(&[]),
+    );
+    let through_the_argument = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        Some(&missing),
+        None,
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then
     assert_eq!(
@@ -383,8 +421,13 @@ fn a_pointer_without_an_owner_still_resolves() {
 
     // When
     let worktree = a_worktree_without_a_pointer();
-    let session =
-        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
+    let session = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&explicit_file),
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then
     assert_eq!(
@@ -403,8 +446,13 @@ fn a_pointer_owned_on_another_host_is_resolved_without_checking_its_pid_or_socke
 
     // When
     let worktree = a_worktree_without_a_pointer();
-    let session =
-        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
+    let session = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&explicit_file),
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then
     assert_eq!(
@@ -427,7 +475,13 @@ fn remote_session_id_in_env_resolves_from_env_even_when_a_dead_owner_pointer_sit
     ]);
 
     // When
-    let session = resolve_session_with_file(None, None, &worktree.nested(), &env);
+    let session = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &env,
+    );
 
     // Then — resolved from the environment without touching the dead pointer or adopting foreign fields
     assert_eq!(
@@ -453,8 +507,20 @@ fn sandbox_ipc_and_notify_session_id_in_env_skip_any_pointer_above_cwd() {
     let notify_env = an_env(&[("TDDY_SESSION_ID", "01a242ac-notify")]);
 
     // When
-    let from_sandbox = resolve_session_with_file(None, None, &worktree.nested(), &sandbox_env);
-    let from_notify = resolve_session_with_file(None, None, &worktree.nested(), &notify_env);
+    let from_sandbox = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &sandbox_env,
+    );
+    let from_notify = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &notify_env,
+    );
 
     // Then — both resolve from the environment without consulting the broken pointer
     assert_eq!(
@@ -476,7 +542,13 @@ fn socket_in_env_wins_over_a_pointer_above_cwd_without_adopting_pointer_fields()
     ]);
 
     // When
-    let session = resolve_session_with_file(None, None, &worktree.nested(), &env);
+    let session = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &env,
+    );
 
     // Then — the environment wins and does not import the pointer's `repo_dir` or `remote`
     assert_eq!(
@@ -499,7 +571,13 @@ fn whitespace_only_remote_env_is_treated_as_unset() {
     let env = an_env(&[("TDDY_REMOTE_SESSION_ID", "   "), ("TDDY_SOCKET", "\t ")]);
 
     // When
-    let result = resolve_session_with_file(None, None, &worktree.nested(), &env);
+    let result = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &env,
+    );
 
     // Then — treated as unset, returning `Nowhere`
     assert_eq!(
@@ -533,8 +611,13 @@ fn explicit_session_file_reads_that_pointer_directly_without_walking_cwd() {
     std::fs::write(worktree.pointer(), "not json").expect("broken cwd pointer");
 
     // When
-    let resolved =
-        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
+    let resolved = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&explicit_file),
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then
     assert_eq!(
@@ -569,7 +652,13 @@ fn explicit_session_file_whose_owner_is_gone_is_an_owner_gone_error() {
     .expect("stale explicit pointer");
 
     // When
-    let refused = resolve_session_with_file(None, Some(&explicit_file), home.path(), &an_env(&[]));
+    let refused = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&explicit_file),
+        home.path(),
+        &an_env(&[]),
+    );
 
     // Then
     assert_eq!(
@@ -588,7 +677,13 @@ fn explicit_session_file_that_does_not_exist_is_an_invalid_pointer_error() {
     let missing_file = home.path().join(SESSION_POINTER_FILENAME);
 
     // When
-    let refused = resolve_session_with_file(None, Some(&missing_file), home.path(), &an_env(&[]));
+    let refused = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        Some(&missing_file),
+        home.path(),
+        &an_env(&[]),
+    );
 
     // Then
     assert_eq!(
@@ -609,7 +704,13 @@ fn resolve_session_with_file_never_walks_upward_for_a_dot_tddy_session_json() {
     let worktree = a_worktree_with_a_pointer();
 
     // When
-    let result = resolve_session_with_file(None, None, &worktree.nested(), &an_env(&[]));
+    let result = resolve_session_with_file(
+        &tddy_fs_testing::DiskFs,
+        None,
+        None,
+        &worktree.nested(),
+        &an_env(&[]),
+    );
 
     // Then — returns `Nowhere` without consulting `.tddy/session.json`
     assert!(

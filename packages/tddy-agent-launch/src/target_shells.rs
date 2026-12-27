@@ -54,7 +54,7 @@ mod tests {
     #[tokio::test]
     async fn an_ssh_target_is_reached_through_its_host_alias() {
         // Given
-        let shells = SessionTargetShells::new(Arc::new(ALockedVault));
+        let shells = SessionTargetShells::new(tddy_fs_testing::disk_fs(), Arc::new(ALockedVault));
 
         // When
         let shell = shells
@@ -68,7 +68,7 @@ mod tests {
     #[tokio::test]
     async fn a_coder_target_behind_a_locked_vault_is_refused_as_a_failed_precondition() {
         // Given
-        let shells = SessionTargetShells::new(Arc::new(ALockedVault));
+        let shells = SessionTargetShells::new(tddy_fs_testing::disk_fs(), Arc::new(ALockedVault));
         let target = SessionTarget::coder("coder-1@coder.example.com", "ada", "remote-dev");
 
         // When

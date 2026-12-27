@@ -53,7 +53,7 @@ pub(crate) async fn resolve(
     subject: &str,
     sessions_base: &Path,
     tddy_data_dir: &Path,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     coder_credentials: &dyn tddy_host_service::coder_workspaces::CoderCredentialSource,
     progress: &AttachmentProgressSink,
     worktree_budget: Duration,
@@ -155,7 +155,8 @@ pub(crate) async fn resolve(
                 named.display()
             ))
         })?;
-        if !matches!(fs.metadata_follow(&canonical), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+        if !matches!(fs.metadata_follow(&canonical), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir)
+        {
             return Err(Status::invalid_argument(format!(
                 "repo_path {} is not a directory",
                 canonical.display()
@@ -193,14 +194,14 @@ pub(crate) async fn resolve(
 /// session's `repo_path` compares against, so a path through a symlink is recorded the way it
 /// actually opens.
 fn canonicalized_directory(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     field: &str,
 ) -> Result<PathBuf, Status> {
     let canonical = fs.canonicalize(path).map_err(|e| {
         Status::internal(format!("{field} {} did not resolve: {e}", path.display()))
     })?;
-    if !matches!(fs.metadata_follow(&canonical), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+    if !matches!(fs.metadata_follow(&canonical), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir) {
         return Err(Status::internal(format!(
             "{field} {} is not a directory",
             canonical.display()
@@ -244,7 +245,7 @@ async fn the_target_users_home(
 /// The cut `tddy-session-split`'s target arm calls: [`remote_worktree_through`] with the start's
 /// own fields, through the shell the placement resolved.
 struct TheTargetCut {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     shell: Arc<dyn tddy_remote_shell::RemoteShell>,
     session_dir: PathBuf,
     sessions_base: PathBuf,
@@ -266,7 +267,7 @@ struct TheTargetCut {
 impl TheTargetCut {
     #[allow(clippy::too_many_arguments)]
     fn of(
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         shell: Arc<dyn tddy_remote_shell::RemoteShell>,
         session_id: &str,
         os_user: &str,

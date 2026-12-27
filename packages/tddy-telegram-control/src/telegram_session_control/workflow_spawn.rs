@@ -407,18 +407,20 @@ pub(super) fn telegram_git_environment(
     if !project.local_gh {
         return Vec::new();
     }
-    SessionAccountAccess::none()
-        .with_github_cli(github_cli.clone())
-        .project_session_identity(
-            // Names the start in the log lines the resolution writes; a Telegram start has no
-            // session id yet.
-            &format!("telegram start of project {}", project.project_id),
-            Some(ProjectGithub::LocalGh {
-                os_user,
-                git_url: &project.git_url,
-            }),
-        )
-        .git_environment
+    SessionAccountAccess::none(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+    )
+    .with_github_cli(github_cli.clone())
+    .project_session_identity(
+        // Names the start in the log lines the resolution writes; a Telegram start has no
+        // session id yet.
+        &format!("telegram start of project {}", project.project_id),
+        Some(ProjectGithub::LocalGh {
+            os_user,
+            git_url: &project.git_url,
+        }),
+    )
+    .git_environment
 }
 
 /// What a Telegram-started session's chat is told when its project acts as a GitHub account: that

@@ -147,7 +147,7 @@ fn session_action_stdout_stderr_paths_default_and_override_round_trip() {
 
     // When
     run_primary_action_with_capture_paths_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session,
         Path::new("/bin/sh"),
         &["-c".into(), "printf 'hello'".into()],
@@ -167,7 +167,7 @@ fn session_action_stdout_stderr_paths_default_and_override_round_trip() {
     let def_stderr = session.join("capture").join("stderr.default.txt");
     fs::create_dir_all(def_stderr.parent().expect("parent")).expect("mkdir capture");
     run_primary_action_with_capture_paths_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session,
         Path::new("/bin/sh"),
         &["-c".into(), "printf 'err1err2' >&2".into()],

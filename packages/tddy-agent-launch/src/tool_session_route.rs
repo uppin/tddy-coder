@@ -46,12 +46,13 @@ pub fn tool_session_route_json(
 /// `.session.yaml`, re-resolved against the owner's vault as it stands now. `None` when the start
 /// chose the vendor.
 pub fn resumed_tool_session_route_json(
+    fs: &dyn tddy_fs_contract::Fs,
     access: &SessionAccountAccess,
     agents: Option<&HostCodingAgents>,
     agent: &str,
     session_dir: &Path,
 ) -> Result<Option<String>, Status> {
-    let (sources, model) = route_sources_on_resume(session_dir)?;
+    let (sources, model) = route_sources_on_resume(fs, session_dir)?;
     let Some(model) = model else {
         return Ok(None);
     };

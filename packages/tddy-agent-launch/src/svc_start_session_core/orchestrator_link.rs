@@ -40,7 +40,7 @@ impl LaunchSessions {
     /// The orchestrator a session's changeset records, when it runs on this daemon: what a resume
     /// of the session reports to, as its start did.
     fn resumed_orchestrator_link(&self, session_dir: &std::path::Path) -> Option<OrchestratorLink> {
-        let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir).ok()?;
+        let changeset = tddy_core::read_changeset_on(&*self.fs, session_dir).ok()?;
         OrchestratorLink::of_request(
             changeset
                 .orchestrator_session_id
@@ -66,7 +66,7 @@ impl LaunchSessions {
     ) -> Option<crate::back_channel::ReportsTo<'_>> {
         let orchestrator = orchestrator.filter(|link| link.daemon_instance_id.is_none())?;
         let session_type = tddy_core::read_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &tddy_core::session_lifecycle::unified_session_dir_path(
                 sessions_base,
                 &orchestrator.session_id,

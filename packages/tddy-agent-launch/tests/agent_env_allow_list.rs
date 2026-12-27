@@ -135,6 +135,7 @@ async fn a_pty_agent_sees_no_unlisted_daemon_variable() {
 
     // When
     let _handle = launch_host_pty(
+        &tddy_fs_testing::DiskFs,
         &a_lark_agent(&stub.program()),
         &TemplateParams::new(),
         &RenderedSlots::default(),
@@ -173,6 +174,7 @@ async fn a_pty_agent_sees_its_pass_env_its_launch_env_and_the_base_set() {
 
     // When
     let _handle = launch_host_pty(
+        &tddy_fs_testing::DiskFs,
         &a_lark_agent(&stub.program()),
         &TemplateParams::new(),
         &RenderedSlots::default(),

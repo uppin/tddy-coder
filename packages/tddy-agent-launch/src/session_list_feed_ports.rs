@@ -28,6 +28,7 @@ use crate::session_list_starts::{spawn_start_nudger, RegistryStartLister, StartL
 /// This host's sessions for one OS user, as the feed lists them.
 pub struct OwnSessionLister {
     git: GitResolver,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference:
@@ -55,6 +56,7 @@ impl SessionLister for OwnSessionLister {
         let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
         read_and_enrich_own_sessions(
             &git,
+            &self.fs,
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),
             Arc::clone(&self.session_agent_inference),
@@ -265,6 +267,7 @@ impl LaunchSessions {
         let cli_manager = Arc::clone(&self.cli_manager);
         let sandbox_manager = Arc::clone(&self.sandbox_manager);
         let tab_jails = Arc::clone(&self.tab_jails);
+        let fs = self.fs.clone();
         let peer_routing = self.peer_routing.clone();
         let os_user_owned = os_user.to_string();
         let starts: Arc<dyn StartLister> = Arc::new(RegistryStartLister {
@@ -279,6 +282,7 @@ impl LaunchSessions {
                 .get_or_create_with(os_user, session_token, move |token| {
                     let own: Arc<dyn SessionLister> = Arc::new(OwnSessionLister {
                         git,
+                        fs,
                         sessions_base,
                         local_daemon_id: local_daemon_id.clone(),
                         session_agent_inference,
@@ -331,6 +335,7 @@ impl LaunchSessions {
         let live = self.live_sessions().await;
         read_and_enrich_own_sessions(
             &self.git_program()?,
+            &self.fs,
             sessions_base,
             local_instance_id_for_config(&self.config),
             Arc::clone(&self.session_agent_inference),

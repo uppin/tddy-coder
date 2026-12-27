@@ -36,7 +36,10 @@ pub struct SpawnConversationCancelArgs {
     pub data: Option<String>,
 }
 
-pub async fn run_spawn_conversation(args: SpawnConversationArgs) -> Result<()> {
+pub async fn run_spawn_conversation(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: SpawnConversationArgs,
+) -> Result<()> {
     let json_str = read_input(&args.data, false)?;
     let start: tddy_tool_engine::start_session_args::StartSessionArgs =
         serde_json::from_str(&json_str).map_err(|e| {
@@ -44,24 +47,33 @@ pub async fn run_spawn_conversation(args: SpawnConversationArgs) -> Result<()> {
             anyhow::anyhow!("invalid spawn_conversation arguments")
         })?;
     relay_conversation_request(
+        fs,
         "spawn_conversation",
         serde_json::json!({ "type": "start-conversation", "args": start }),
     )
     .await
 }
 
-pub async fn run_spawn_conversation_status(args: SpawnConversationStatusArgs) -> Result<()> {
+pub async fn run_spawn_conversation_status(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: SpawnConversationStatusArgs,
+) -> Result<()> {
     let start_id = start_id_of(&args.data)?;
     relay_conversation_request(
+        fs,
         "spawn_conversation_status",
         crate::server::conversation_start_request_json("conversation-start-status", &start_id),
     )
     .await
 }
 
-pub async fn run_spawn_conversation_cancel(args: SpawnConversationCancelArgs) -> Result<()> {
+pub async fn run_spawn_conversation_cancel(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: SpawnConversationCancelArgs,
+) -> Result<()> {
     let start_id = start_id_of(&args.data)?;
     relay_conversation_request(
+        fs,
         "spawn_conversation_cancel",
         crate::server::conversation_start_request_json("conversation-start-cancel", &start_id),
     )
@@ -86,10 +98,14 @@ fn start_id_of(data: &Option<String>) -> Result<String> {
 }
 
 /// Relay `request` to the daemon over `TDDY_SOCKET` and print its answer.
-async fn relay_conversation_request(tool: &str, request: serde_json::Value) -> Result<()> {
+async fn relay_conversation_request(
+    fs: &dyn tddy_fs_contract::Fs,
+    tool: &str,
+    request: serde_json::Value,
+) -> Result<()> {
     let Some(socket_path) = std::env::var_os("TDDY_SOCKET") else {
         output_error(
-            &format!("{tool} not relayed: {}", crate::cli::no_session_message()),
+            &format!("{tool} not relayed: {}", crate::cli::no_session_message(fs)),
             1,
         );
         return Ok(());

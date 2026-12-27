@@ -55,6 +55,7 @@ pub struct HarnessTmuxLaunch<'a> {
 /// terminal to it; with `on_exit`, the hook source is registered
 /// ([`CliSessionManager::run_exit_hook_on_agent_exit`]).
 pub async fn start_harness_in_tmux(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: &CliSessionManager,
     launch: HarnessTmuxLaunch<'_>,
 ) -> Result<TmuxLaunched, Status> {
@@ -73,7 +74,7 @@ pub async fn start_harness_in_tmux(
     let remain_on_exit = on_exit.is_some();
     let roster_dir = session_dir.clone();
     let pane_pid = AgentTmuxStart {
-        fs: std::sync::Arc::new(tddy_fs::DiskFs),
+        fs: fs.clone(),
         os_user,
         name: &name,
         worktree: &worktree_path,
@@ -176,6 +177,7 @@ async fn attach_and_record_main(
 /// so it is ended and the resume starts afresh. A re-attach-only resume (`#live-truth` 2/5)
 /// refuses instead of starting afresh, so the mode never relaunches the agent.
 pub async fn resume_harness_in_tmux(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: &CliSessionManager,
     launch: HarnessTmuxLaunch<'_>,
     reattach_only: bool,
@@ -219,7 +221,7 @@ pub async fn resume_harness_in_tmux(
                         "could not clear the leftover tmux session {name:?}: {e}"
                     ))
                 })?;
-            start_harness_in_tmux(manager, launch).await
+            start_harness_in_tmux(fs, manager, launch).await
         }
     }
 }
@@ -299,6 +301,7 @@ pub struct RecordedHarness<'a> {
 /// while no daemon watched it, in which case the exit hook runs now on the pane's final screen and
 /// ends the tmux session.
 pub async fn reattach_recorded_harness(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: &CliSessionManager,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
     recorded: RecordedHarness<'_>,
@@ -312,7 +315,7 @@ pub async fn reattach_recorded_harness(
     } = recorded;
     let name = agent_tmux_session_name(session_id);
     let state = probe_pane_state(os_user, &name).await?;
-    let on_exit = recorded_exit_hook(agents, session_type, session_dir)?;
+    let on_exit = recorded_exit_hook(fs, agents, session_type, session_dir)?;
     match (state, on_exit) {
         (PaneState::Running, on_exit) => {
             let running = RunningHarness {
@@ -351,12 +354,13 @@ pub async fn reattach_recorded_harness(
 /// as it exits; an agent resumed by its worktree (claude, cursor) registers none. The session's
 /// metadata is already on disk, so the recorder is armed at once.
 fn recorded_exit_hook(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
     session_type: &str,
     session_dir: &Path,
 ) -> Result<Option<ExitHook>, Status> {
     let adapter = crate::harness_from_spec::recorded_resume_token_adapter(agents, session_type)?;
-    let (hook, arm) = resume_token_recorder(session_dir.to_path_buf(), adapter);
+    let (hook, arm) = resume_token_recorder(fs, session_dir.to_path_buf(), adapter);
     arm.arm();
     Ok(hook)
 }
@@ -366,6 +370,7 @@ fn recorded_exit_hook(
 /// the recorded resume token, so it continues the conversation that run printed. Nothing for a
 /// running agent, a gone tmux session or a harness with no exit hook.
 pub(crate) async fn settle_unwatched_agent_exit(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: &CliSessionManager,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
     os_user: &str,
@@ -373,7 +378,7 @@ pub(crate) async fn settle_unwatched_agent_exit(
     session_type: &str,
     session_dir: &Path,
 ) -> Result<(), Status> {
-    let Some(on_exit) = recorded_exit_hook(agents, session_type, session_dir)? else {
+    let Some(on_exit) = recorded_exit_hook(fs, agents, session_type, session_dir)? else {
         return Ok(());
     };
     let name = agent_tmux_session_name(session_id);
@@ -472,8 +477,12 @@ mod tests {
         };
 
         // When the harness is started in tmux
-        let _ = start_harness_in_tmux(&CliSessionManager::new(tddy_fs_testing::disk_fs()), launch)
-            .await;
+        let _ = start_harness_in_tmux(
+            &tddy_fs_testing::disk_fs(),
+            &CliSessionManager::new(tddy_fs_testing::disk_fs()),
+            launch,
+        )
+        .await;
 
         // Then its pane environment was written by the user, through their shell, and nothing
         // was put in the daemon's session directory

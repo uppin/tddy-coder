@@ -459,9 +459,13 @@ impl LaunchSessions {
             return Err(Status::invalid_argument("project_id is required"));
         }
 
-        let (_, project) =
-            service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id_req)?;
-        service_util::project_repo_root_for_user(&project, os_user).await?;
+        let (_, project) = service_util::find_registered_project(
+            &*self.fs,
+            &self.tddy_data_dir,
+            os_user,
+            project_id_req,
+        )?;
+        service_util::project_repo_root_for_user(&self.fs, &project, os_user).await?;
 
         let result = self
             .spawn_tool_session(req, progress, os_user, agent_def, livekit, &project)

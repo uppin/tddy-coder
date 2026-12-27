@@ -26,6 +26,7 @@ use crate::service_util::{
 /// 2. Project config [`ProjectData::remote_name`].
 /// 3. `"origin"` last resort.
 pub async fn effective_remote_name_for_project_via_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
     projects_dir: &Path,
     project_id: &str,
@@ -38,7 +39,7 @@ pub async fn effective_remote_name_for_project_via_shell(
     {
         return Ok(detected);
     }
-    let project = project_storage::find_project_on(&tddy_fs::DiskFs, projects_dir, project_id)?
+    let project = project_storage::find_project_on(fs, projects_dir, project_id)?
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     if let Some(configured) = project
         .remote_name
@@ -55,19 +56,26 @@ pub async fn effective_remote_name_for_project_via_shell(
 /// supervised cross-user host, otherwise [`project_storage::effective_remote_name_for_project`].
 pub async fn effective_remote_name_for_project_as_user(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
     os_user: &str,
 ) -> anyhow::Result<String> {
-    match supervised_shell_for_user(os_user) {
+    match supervised_shell_for_user(fs, os_user) {
         Some(shell) => {
-            effective_remote_name_for_project_via_shell(&shell, projects_dir, project_id, repo_root)
-                .await
+            effective_remote_name_for_project_via_shell(
+                &**fs,
+                &shell,
+                projects_dir,
+                project_id,
+                repo_root,
+            )
+            .await
         }
         None => project_storage::effective_remote_name_for_project(
             git,
-            &tddy_fs::DiskFs,
+            &**fs,
             projects_dir,
             project_id,
             repo_root,
@@ -78,6 +86,7 @@ pub async fn effective_remote_name_for_project_as_user(
 /// Check repository existence, resolve the default remote, and list recent remote branches for
 /// `project` through `shell`.
 pub async fn list_project_branches_via_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
     projects_dir: &Path,
     project: &ProjectData,
@@ -85,6 +94,7 @@ pub async fn list_project_branches_via_shell(
 ) -> Result<(Vec<String>, String), Status> {
     let repo_root = project_repo_root_for_user_via_shell(shell, project).await?;
     let remote = effective_remote_name_for_project_via_shell(
+        fs,
         shell,
         projects_dir,
         &project.project_id,
@@ -106,16 +116,17 @@ pub async fn list_project_branches_via_shell(
 /// keeps the in-process blocking path otherwise.
 pub async fn list_project_branches_as_user(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     timeout: Duration,
     projects_dir: &Path,
     project: &ProjectData,
     limit: usize,
 ) -> Result<(Vec<String>, String), Status> {
-    if let Some(shell) = supervised_shell_for_user(os_user) {
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return match tokio::time::timeout(
             timeout,
-            list_project_branches_via_shell(&shell, projects_dir, project, limit),
+            list_project_branches_via_shell(&**fs, &shell, projects_dir, project, limit),
         )
         .await
         {
@@ -140,7 +151,7 @@ pub async fn list_project_branches_as_user(
     }
     let remote = project_storage::effective_remote_name_for_project(
         git,
-        &tddy_fs::DiskFs,
+        &**fs,
         projects_dir,
         &project.project_id,
         &repo_root,

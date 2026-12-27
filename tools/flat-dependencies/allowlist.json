@@ -1983,11 +1983,6 @@
       "to": "tddy-actions"
     },
     {
-      "row": "P418",
-      "from": "tddy-agent-launch",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P421",
       "from": "tddy-agent-launch",
       "to": "tddy-pty"
@@ -2051,11 +2046,6 @@
       "row": "P441",
       "from": "tddy-coder",
       "to": "tddy-actions"
-    },
-    {
-      "row": "P442",
-      "from": "tddy-coder",
-      "to": "tddy-fs"
     },
     {
       "row": "P443",
@@ -2293,11 +2283,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P533",
-      "from": "tddy-session-split",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P535",
       "from": "tddy-session-split",
       "to": "tddy-sandbox"
@@ -2366,11 +2351,6 @@
       "row": "P561",
       "from": "tddy-tool-engine",
       "to": "tddy-task"
-    },
-    {
-      "row": "P564",
-      "from": "tddy-tools",
-      "to": "tddy-fs"
     },
     {
       "row": "P568",

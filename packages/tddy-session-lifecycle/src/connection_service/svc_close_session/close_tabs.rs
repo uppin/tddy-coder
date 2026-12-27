@@ -138,7 +138,7 @@ impl DaemonSessionHost {
         );
         self.registries
             .remote_hook_followers
-            .stop_and_remove_log(session_id)
+            .stop_and_remove_log(&tddy_fs::DiskFs, session_id)
             .await;
     }
 

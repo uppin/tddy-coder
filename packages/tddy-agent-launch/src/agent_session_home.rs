@@ -165,11 +165,12 @@ impl AgentSessionHome {
 /// Refused when the host is supervised and `os_user` names no account with a home directory: the
 /// agent's files are never put back in the daemon's directory instead.
 pub fn agent_session_home_for(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     session_id: &str,
     daemon_session_dir: &Path,
 ) -> Result<AgentSessionHome, Status> {
-    let Some(shell) = crate::cli_agent_steps::conversation::session_user_shell(os_user) else {
+    let Some(shell) = crate::cli_agent_steps::conversation::session_user_shell(fs, os_user) else {
         return Ok(AgentSessionHome::Daemon(daemon_session_dir.to_path_buf()));
     };
     let user_home = tddy_daemon_kernel::user_paths::home_dir_for_user(os_user).ok_or_else(|| {

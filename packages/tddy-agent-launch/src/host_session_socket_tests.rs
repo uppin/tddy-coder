@@ -91,7 +91,8 @@ fn mode_of(path: &Path) -> u32 {
 async fn the_socket_is_owner_only_inside_an_owner_only_directory() {
     // Given a daemon serving this OS user
     let data = a_data_dir();
-    let sockets = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let sockets =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     let user = this_os_user();
 
     // When its host-session socket is bound
@@ -118,7 +119,8 @@ async fn the_socket_is_owner_only_inside_an_owner_only_directory() {
 async fn the_path_is_deterministic_per_os_user_inside_the_data_dir() {
     // Given a data dir
     let data = a_data_dir();
-    let sockets = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let sockets =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     let user = this_os_user();
 
     // When the socket is bound, and the path is computed independently
@@ -134,7 +136,8 @@ async fn the_path_is_deterministic_per_os_user_inside_the_data_dir() {
 async fn two_sessions_of_one_user_share_one_socket_and_each_gets_its_own_token() {
     // Given two sessions of one OS user registered with different accounts' tokens
     let data = a_data_dir();
-    let sockets = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let sockets =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     let user = this_os_user();
     sockets
         .registry()
@@ -163,7 +166,8 @@ async fn two_sessions_of_one_user_share_one_socket_and_each_gets_its_own_token()
 async fn a_session_of_another_os_user_is_refused_over_this_users_socket() {
     // Given this user's socket and a session registered as another user's
     let data = a_data_dir();
-    let sockets = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let sockets =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     let user = this_os_user();
     sockets
         .registry()
@@ -185,7 +189,8 @@ async fn a_session_of_another_os_user_is_refused_over_this_users_socket() {
 async fn an_unregistered_session_is_refused() {
     // Given a bound socket and a session that was registered and then deleted
     let data = a_data_dir();
-    let sockets = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let sockets =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     let user = this_os_user();
     sockets
         .registry()
@@ -229,7 +234,8 @@ async fn a_stale_socket_file_is_replaced_and_keeps_its_permissions() {
     let _keeps_the_inode = KeptLink::to(&path, &data.path().join("stale-socket-link"));
 
     // When a daemon binds the user's socket
-    let sockets = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let sockets =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     sockets
         .registry()
         .register("s1", a_session_of(&user, "ghp_ada_token"));
@@ -261,7 +267,7 @@ async fn a_directory_left_with_wider_permissions_is_narrowed_before_the_socket_e
     .unwrap();
 
     // When the socket is bound
-    let bound = HostSessionSockets::new(tddy_stdio_testing::framing())
+    let bound = HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs())
         .ensure_bound(&user, data.path())
         .await
         .unwrap();
@@ -275,7 +281,7 @@ async fn a_live_socket_is_not_stolen() {
     // Given one daemon serving the user's socket
     let data = a_data_dir();
     let user = this_os_user();
-    let first = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let first = HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     first
         .registry()
         .register("s1", a_session_of(&user, "ghp_first_token"));
@@ -283,7 +289,8 @@ async fn a_live_socket_is_not_stolen() {
     let inode = std::fs::metadata(&path).unwrap().ino();
 
     // When a second daemon process tries to bind the same user's socket
-    let second = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let second =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     let outcome = second.ensure_bound(&user, data.path()).await;
 
     // Then it is refused, and the first is still the one answering at the same inode
@@ -306,9 +313,10 @@ async fn a_file_that_is_not_a_socket_is_never_removed() {
     std::fs::write(&path, "precious").unwrap();
 
     // When the socket is bound
-    let outcome = HostSessionSockets::new(tddy_stdio_testing::framing())
-        .ensure_bound(&user, data.path())
-        .await;
+    let outcome =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs())
+            .ensure_bound(&user, data.path())
+            .await;
 
     // Then it is refused and the file is untouched
     assert!(outcome.unwrap_err().to_string().contains("not a socket"));
@@ -320,7 +328,8 @@ async fn a_socket_whose_file_was_removed_is_bound_again() {
     // Given a bound socket whose file something deleted (a tmp cleaner, an operator)
     let data = a_data_dir();
     let user = this_os_user();
-    let sockets = HostSessionSockets::new(tddy_stdio_testing::framing());
+    let sockets =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     sockets
         .registry()
         .register("s1", a_session_of(&user, "ghp_ada_token"));
@@ -348,9 +357,10 @@ async fn an_account_this_daemon_cannot_give_the_socket_to_is_refused_and_leaves_
     let other = "root";
 
     // When it is asked to serve that account
-    let outcome = HostSessionSockets::new(tddy_stdio_testing::framing())
-        .ensure_bound(other, data.path())
-        .await;
+    let outcome =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs())
+            .ensure_bound(other, data.path())
+            .await;
 
     // Then it refuses, saying why and what topology it is — rather than leaving a socket the
     // account cannot use or others can
@@ -378,9 +388,10 @@ async fn a_path_too_long_for_a_unix_socket_is_refused() {
     std::fs::create_dir_all(&deep).unwrap();
 
     // When the socket is bound under it
-    let outcome = HostSessionSockets::new(tddy_stdio_testing::framing())
-        .ensure_bound(&this_os_user(), &deep)
-        .await;
+    let outcome =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs())
+            .ensure_bound(&this_os_user(), &deep)
+            .await;
 
     // Then it says why, instead of a bare "invalid argument"
     assert!(outcome.unwrap_err().to_string().contains("too long"));
@@ -392,9 +403,10 @@ async fn a_user_name_that_could_escape_the_directory_is_refused() {
     let data = a_data_dir();
 
     // When an OS user name holds a path separator
-    let outcome = HostSessionSockets::new(tddy_stdio_testing::framing())
-        .ensure_bound("../evil", data.path())
-        .await;
+    let outcome =
+        HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs())
+            .ensure_bound("../evil", data.path())
+            .await;
 
     // Then nothing is bound
     assert!(outcome.is_err());

@@ -28,6 +28,7 @@ pub(crate) const AGENT_END_GRACE: Duration = Duration::from_secs(5);
 /// A tmux session that is already gone is not an error, and leaves nothing to signal. A tmux that
 /// refuses the kill is the [`TmuxError`].
 pub(crate) async fn end_tmux_run_agent(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     name: &str,
     recorded: Option<ProcessStart>,
@@ -43,7 +44,7 @@ pub(crate) async fn end_tmux_run_agent(
     match pane {
         Ok((pid, read_before_the_kill)) => {
             let agent_start = recorded.unwrap_or(read_before_the_kill);
-            end_process_started_at(os_user, pid, agent_start, grace).await;
+            end_process_started_at(fs, os_user, pid, agent_start, grace).await;
         }
         // No pane to read: the session is gone, or has no process — nothing to signal.
         Err(error) => log::debug!("tmux session {name:?} has no pane process to end: {error}"),
@@ -61,9 +62,21 @@ async fn kill_tmux_session_once(os_user: &str, name: &str) -> Result<(), TmuxErr
 /// SIGTERM `pid`, then SIGKILL it once `grace` has passed, each only while it is still the process
 /// that started at `start`. On a supervised cross-user host, signals route through `os_user`'s
 /// `OsUserShell` so the daemon does not hit `EPERM`.
-async fn end_process_started_at(os_user: &str, pid: u32, start: ProcessStart, grace: Duration) {
-    if !crate::supervised_signal::signal_user_process_if_still(os_user, pid, start, libc::SIGTERM)
-        .await
+async fn end_process_started_at(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    os_user: &str,
+    pid: u32,
+    start: ProcessStart,
+    grace: Duration,
+) {
+    if !crate::supervised_signal::signal_user_process_if_still(
+        fs,
+        os_user,
+        pid,
+        start,
+        libc::SIGTERM,
+    )
+    .await
     {
         return;
     }
@@ -74,8 +87,14 @@ async fn end_process_started_at(os_user: &str, pid: u32, start: ProcessStart, gr
         }
         tokio::time::sleep(POLL).await;
     }
-    if crate::supervised_signal::signal_user_process_if_still(os_user, pid, start, libc::SIGKILL)
-        .await
+    if crate::supervised_signal::signal_user_process_if_still(
+        fs,
+        os_user,
+        pid,
+        start,
+        libc::SIGKILL,
+    )
+    .await
     {
         log::warn!(
             "the agent pid={pid} of a deleted tmux session outlived its grace period; killed it"

@@ -21,19 +21,22 @@ impl crate::launch_ports::LaunchSessions {
         let tab_jail_spawn = self.tab_jail_spawn();
         let subject = (self.user_resolver)(&req.session_token).unwrap_or_default();
         let tab_target_shell = self.tab_target_shell();
-        restore_tab_roster(RosterRestore {
-            session_id: &req.session_id,
-            session_dir,
-            worktree,
-            os_user,
-            subject: &subject,
-            cli_manager: &self.cli_manager,
-            coding_agents: &self.coding_agents,
-            roster_store: self.cli_manager.tab_rosters(),
-            tab_jails: &self.tab_jails,
-            tab_jail_spawn: &*tab_jail_spawn,
-            tab_target_shell: std::sync::Arc::clone(&tab_target_shell),
-        })
+        restore_tab_roster(
+            &self.fs,
+            RosterRestore {
+                session_id: &req.session_id,
+                session_dir,
+                worktree,
+                os_user,
+                subject: &subject,
+                cli_manager: &self.cli_manager,
+                coding_agents: &self.coding_agents,
+                roster_store: self.cli_manager.tab_rosters(),
+                tab_jails: &self.tab_jails,
+                tab_jail_spawn: &*tab_jail_spawn,
+                tab_target_shell: std::sync::Arc::clone(&tab_target_shell),
+            },
+        )
         .await
     }
 }

@@ -44,11 +44,11 @@ impl ToolHost for EveryBinaryAt {
     }
 
     fn is_executable_file(&self, path: &Path) -> bool {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).is_executable_file(path)
+        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).canonicalize(path)
+        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).canonicalize(path)
     }
 }
 
@@ -78,14 +78,17 @@ fn adas_vault_by_subject(
     accounts: &[tddy_accounts::ProviderAccount],
 ) -> (tempfile::TempDir, SessionAccountAccess) {
     let (dir, vaults) = adas_vaults_holding(accounts, true);
-    (dir, SessionAccountAccess::for_subject(Some(vaults), ADA))
+    (
+        dir,
+        SessionAccountAccess::for_subject(&tddy_fs_testing::disk_fs(), Some(vaults), ADA),
+    )
 }
 
 /// A session directory whose start recorded Ada's Meta account.
 fn a_session_dir_on_the_meta_account() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -103,9 +106,14 @@ fn a_tab_jail_of_a_routed_session_is_lowered_on_its_route_host() {
     let session_dir = a_session_dir_on_the_meta_account();
 
     // When the tab's route is resolved
-    let route = tab_route(&access, &the_claude_session_agent(), session_dir.path())
-        .expect("the route resolves")
-        .expect("a route, not the vendor");
+    let route = tab_route(
+        &tddy_fs_testing::DiskFs,
+        &access,
+        &the_claude_session_agent(),
+        session_dir.path(),
+    )
+    .expect("the route resolves")
+    .expect("a route, not the vendor");
 
     // Then the tab's egress admits the route's host, as the main jail's does
     assert_eq!(
@@ -122,8 +130,13 @@ fn a_tab_jail_of_a_session_on_its_vendor_has_no_route() {
 
     // When / Then the tab is lowered on the agent's own egress
     assert_eq!(
-        tab_route(&access, &the_claude_session_agent(), session_dir.path())
-            .expect("no record resolves to no route"),
+        tab_route(
+            &tddy_fs_testing::DiskFs,
+            &access,
+            &the_claude_session_agent(),
+            session_dir.path()
+        )
+        .expect("no record resolves to no route"),
         None
     );
 }
@@ -135,8 +148,13 @@ fn a_tab_jail_whose_sessions_account_was_removed_is_refused_not_run_on_the_vendo
     let session_dir = a_session_dir_on_the_meta_account();
 
     // When the tab's route is resolved
-    let refusal = tab_route(&access, &the_claude_session_agent(), session_dir.path())
-        .expect_err("a removed account refuses the tab, as it refuses the resume");
+    let refusal = tab_route(
+        &tddy_fs_testing::DiskFs,
+        &access,
+        &the_claude_session_agent(),
+        session_dir.path(),
+    )
+    .expect_err("a removed account refuses the tab, as it refuses the resume");
 
     // Then
     assert_eq!(refusal.code(), Code::NotFound);

@@ -130,6 +130,7 @@ impl CliManagerTerminalRoster {
         let name = agent_tab_tmux_session_name(session_id, &terminal_id);
         tab.tmux_session = Some(name.clone());
         launch_agent_tab_on_target(
+            &tddy_fs::DiskFs,
             &self.manager,
             session_id,
             &terminal_id,

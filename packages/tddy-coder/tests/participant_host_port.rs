@@ -55,6 +55,7 @@ async fn a_session_participant_serves_once_under_its_session_identity_with_its_t
     let host = Arc::new(RecordingHost::default());
     let tool_calls = tempfile::tempdir().unwrap();
     let opts = SessionParticipantOptions {
+        fs: tddy_fs_testing::disk_fs(),
         session_id: "1780828020298-abc".to_string(),
         daemon_instance_id: "host".to_string(),
         session_token: "a-session-token".to_string(),

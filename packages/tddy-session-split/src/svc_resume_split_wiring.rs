@@ -90,6 +90,7 @@ impl SplitSessions {
         // right before any stream frame has arrived.
         let roster_seed = crate::split_session::roster_seed_env_pairs(&roster);
         let wiring = crate::split_session::prepare_split_agent_wiring(
+            &*self.fs,
             &agent_spec,
             self.split_rooms.as_ref(),
             &self.config,

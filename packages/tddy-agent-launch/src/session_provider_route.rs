@@ -170,9 +170,10 @@ pub fn pty_route_env(route: &HarnessRoute) -> Vec<(String, String)> {
 /// (`provider-account.yaml`), as the session-level choice; the vendor when nothing was recorded.
 /// The key is not in the record — [`resolve_session_route`] reads it from the vault again.
 pub fn route_sources_on_resume(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<(RouteSources, Option<String>), Status> {
-    let recorded = read_session_provider_account_on(&tddy_fs::DiskFs, session_dir)
+    let recorded = read_session_provider_account_on(fs, session_dir)
         .map_err(|e| Status::internal(format!("provider-account record unreadable: {e}")))?;
     Ok(match recorded {
         Some(SessionProviderAccount { account_id, model }) => (
@@ -197,8 +198,12 @@ pub struct StartRoute {
 
 impl StartRoute {
     /// Record the account beside the session's `.session.yaml`, so a resume re-applies it.
-    pub fn record_in(&self, session_dir: &Path) -> Result<(), Status> {
-        write_session_provider_account_on(&tddy_fs::DiskFs, session_dir, &self.account)
+    pub fn record_in(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        session_dir: &Path,
+    ) -> Result<(), Status> {
+        write_session_provider_account_on(fs, session_dir, &self.account)
             .map_err(|e| Status::internal(format!("failed to record the provider account: {e}")))
     }
 }
@@ -227,11 +232,12 @@ pub fn start_route(
 /// The route a resumed session runs on: the account its start recorded, re-resolved against the
 /// owner's vault as it stands now. `None` for a session on its vendor.
 pub fn resume_route(
+    fs: &dyn tddy_fs_contract::Fs,
     access: &SessionAccountAccess,
     agent: RouteAgent<'_>,
     session_dir: &Path,
 ) -> Result<Option<HarnessRoute>, Status> {
-    let (sources, model) = route_sources_on_resume(session_dir)?;
+    let (sources, model) = route_sources_on_resume(fs, session_dir)?;
     let Some(model) = model else {
         return Ok(None);
     };
@@ -241,33 +247,19 @@ pub fn resume_route(
 /// The environment a resumed PTY session is relaunched with: the route its start recorded,
 /// re-resolved against the owner's vault as it stands now. Empty for a session on its vendor.
 pub fn resume_route_env(
+    fs: &dyn tddy_fs_contract::Fs,
     access: &SessionAccountAccess,
     agent: RouteAgent<'_>,
     session_dir: &Path,
 ) -> Result<Vec<(String, String)>, Status> {
-    Ok(resume_route(access, agent, session_dir)?
+    Ok(resume_route(fs, access, agent, session_dir)?
         .map(|route| pty_route_env(&route))
         .unwrap_or_default())
 }
 
-/// The route a sandboxed start of `agent` on `model` runs on; `None` when no account was chosen.
-///
-/// The route is resolved before `session_dir` is created, so a refusal leaves nothing on disk. The
-/// account and model it runs on are then recorded in `session_dir` (never the key), so a resume
-/// re-applies them. The jail receives the route through its secret files and environment.
-pub fn sandboxed_start_route(
-    access: &SessionAccountAccess,
-    agent: RouteAgent<'_>,
-    sources: &RouteSources,
-    model: &str,
-    session_dir: &Path,
-) -> Result<Option<HarnessRoute>, Status> {
-    sandboxed_start_route_on(&tddy_fs::DiskFs, access, agent, sources, model, session_dir)
-}
-
 /// [`sandboxed_start_route`] through the filesystem port.
 pub fn sandboxed_start_route_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     access: &SessionAccountAccess,
     agent: RouteAgent<'_>,
     sources: &RouteSources,
@@ -281,7 +273,7 @@ pub fn sandboxed_start_route_on(
     fs.create_dir_all(session_dir)
         .map_err(|e| Status::internal(format!("failed to create session dir: {e}")))?;
     write_session_provider_account_on(
-        &tddy_fs::DiskFs,
+        fs,
         session_dir,
         &SessionProviderAccount {
             account_id,

@@ -41,6 +41,7 @@ impl CloneBackend {
     /// `on_started` once git runs. Blocks.
     pub(crate) fn clone_repo(
         &self,
+        fs: &dyn tddy_fs_contract::Fs,
         git_url: &str,
         dest: &Path,
         env: &BTreeMap<String, String>,
@@ -52,7 +53,7 @@ impl CloneBackend {
                 .runtime
                 .block_on(
                     tddy_spawn::supervisor_spawn::clone_repo_via_supervisor_with_progress(
-                        &tddy_fs::DiskFs,
+                        fs,
                         socket_path,
                         &self.os_user,
                         (git_url, dest),
@@ -63,7 +64,7 @@ impl CloneBackend {
                 )
                 .map_err(|e| format!("{e:#}")),
             SpawnBackendChoice::ForkedWorker => {
-                self.clone_in_worker(git_url, dest, env, on_started, on_progress)
+                self.clone_in_worker(fs, git_url, dest, env, on_started, on_progress)
             }
         }
     }
@@ -71,6 +72,7 @@ impl CloneBackend {
     /// [`Self::clone_repo`] on the forked spawn worker, or in this process when there is none.
     fn clone_in_worker(
         &self,
+        fs: &dyn tddy_fs_contract::Fs,
         git_url: &str,
         dest: &Path,
         env: &BTreeMap<String, String>,
@@ -108,7 +110,7 @@ impl CloneBackend {
                 let git = (self.git)().map_err(|e| e.to_string())?;
                 clone_run::clone_with_progress(
                     &git,
-                    &tddy_fs::DiskFs,
+                    fs,
                     &clone_run::CloneSpec {
                         os_user: &self.os_user,
                         git_url,

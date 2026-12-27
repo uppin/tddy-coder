@@ -225,6 +225,7 @@ impl ExecToolRpcHandler {
             projects_dir: store.projects_dir().to_path_buf(),
             os_user,
             identity: SessionAccountAccess::new(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                 self.project_home_host.credential_vaults.clone(),
                 self.user_resolver.clone(),
                 &req.session_token,

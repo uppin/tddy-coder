@@ -121,8 +121,12 @@ pub fn claude_cli_participant_metadata(
 /// changeset is logged rather than swallowed — the branch it holds is what the whole link is keyed
 /// on, so losing it silently is the failure this function exists to prevent.
 #[must_use]
-pub fn spawned_branch_of_session(session_dir: &Path, requested_branch: &str) -> String {
-    match tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir) {
+pub fn spawned_branch_of_session(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    requested_branch: &str,
+) -> String {
+    match tddy_core::read_changeset_on(fs, session_dir) {
         Ok(cs) => cs
             .branch
             .map(|b| b.trim().to_string())

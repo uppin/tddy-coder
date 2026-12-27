@@ -17,7 +17,10 @@ use tddy_session_split::split_ports::SplitSessionPointers;
 
 /// [`SplitSessionPointers`] on this host: [`crate::cli_session_pointer::place_session_pointer_locally`]
 /// and [`crate::cli_session_pointer::removing_session_pointer_on_exit`].
-pub struct HostSplitSessionPointers;
+pub struct HostSplitSessionPointers {
+    /// The filesystem the pointer is placed and removed through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
 
 impl SplitSessionPointers for HostSplitSessionPointers {
     fn place(
@@ -27,8 +30,7 @@ impl SplitSessionPointers for HostSplitSessionPointers {
         real_tddy_tools: &Path,
         on_exit: Option<ExitHook>,
     ) -> Result<Option<ExitHook>, Status> {
-        let path =
-            place_session_pointer_locally(&tddy_fs::DiskFs, pointer, session_dir, real_tddy_tools)?;
+        let path = place_session_pointer_locally(&*self.fs, pointer, session_dir, real_tddy_tools)?;
         let placed = PlacedSessionPointer {
             bin_dir: Some(crate::cli_session_pointer::session_tools_bin_dir(
                 session_dir,
@@ -37,7 +39,7 @@ impl SplitSessionPointers for HostSplitSessionPointers {
             host: PointerHost::Local,
         };
         Ok(removing_session_pointer_on_exit(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            self.fs.clone(),
             on_exit,
             Some(placed),
             false,
@@ -45,7 +47,7 @@ impl SplitSessionPointers for HostSplitSessionPointers {
     }
 
     fn remove(&self, session_dir: &Path) {
-        remove_pointer_file(&tddy_fs::DiskFs, &session_pointer_path(session_dir));
+        remove_pointer_file(&*self.fs, &session_pointer_path(session_dir));
     }
 }
 

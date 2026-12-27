@@ -71,7 +71,12 @@ fn github_source(_env: &OpEnv) -> GithubSource {
         projects_dir: PathBuf::from("/nonexistent-projects"),
         project_id: PROJECT.to_string(),
         os_user: "testdev".to_string(),
-        identity: SessionAccountAccess::new(None, Arc::new(|_: &str| None), OWNER),
+        identity: SessionAccountAccess::new(
+            &tddy_fs_testing::disk_fs(),
+            None,
+            Arc::new(|_: &str| None),
+            OWNER,
+        ),
         github_cli: tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
             tddy_fs::DiskFs,
         )),

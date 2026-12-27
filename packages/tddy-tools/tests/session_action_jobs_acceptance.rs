@@ -133,7 +133,7 @@ fn session_action_blocking_matches_legacy_semantics() {
 
     // When
     let outcome = invoke_session_action(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &session_dir,
         repo.as_deref(),
         "sleep-touch",
@@ -171,7 +171,7 @@ fn session_action_async_returns_job_and_log_paths() {
 
     // When / Then
     match invoke_session_action(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &session_dir,
         None,
         "sleep-touch",
@@ -234,7 +234,7 @@ fn session_action_wait_until_complete_without_timeout() {
     let session_dir = held.dir.clone();
 
     let job_id = match invoke_session_action(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &session_dir,
         None,
         "sleep-touch",
@@ -249,7 +249,7 @@ fn session_action_wait_until_complete_without_timeout() {
 
     // When the job is released and waited for
     held.release();
-    let wait_out = wait_session_action_job(&tddy_fs::DiskFs, &session_dir, &job_id, None)
+    let wait_out = wait_session_action_job(&tddy_fs_testing::DiskFs, &session_dir, &job_id, None)
         .expect("wait(jobId) without timeout must complete");
 
     // Then
@@ -279,7 +279,7 @@ fn session_action_wait_times_out_while_running() {
     let session_dir = held.dir.clone();
 
     let job_id = match invoke_session_action(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &session_dir,
         None,
         "sleep-touch",
@@ -293,7 +293,7 @@ fn session_action_wait_times_out_while_running() {
     };
 
     // When / Then
-    match wait_session_action_job(&tddy_fs::DiskFs, &session_dir, &job_id, Some(20))
+    match wait_session_action_job(&tddy_fs_testing::DiskFs, &session_dir, &job_id, Some(20))
         .expect("bounded wait API must succeed")
     {
         SessionActionWaitOutcome::TimedOut { still_running } => {
@@ -308,7 +308,7 @@ fn session_action_wait_times_out_while_running() {
     // Second wait, once the job is released, observes it drain to a terminal state.
     held.release();
     let subsequent = wait_session_action_job(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &job_id,
         Some(A_JOB_HAS_TIME_TO_DRAIN_MS),
@@ -332,7 +332,7 @@ fn session_action_stop_cancels_running_job() {
     let session_dir = held.dir.clone();
 
     let (job_id, stdout_path) = match invoke_session_action(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &session_dir,
         None,
         "sleep-touch",
@@ -346,7 +346,7 @@ fn session_action_stop_cancels_running_job() {
     };
 
     // When
-    let stop_out = stop_session_action_job(&tddy_fs::DiskFs, &session_dir, &job_id)
+    let stop_out = stop_session_action_job(&tddy_fs_testing::DiskFs, &session_dir, &job_id)
         .expect("stop must succeed API-wise");
 
     // Then
@@ -355,7 +355,7 @@ fn session_action_stop_cancels_running_job() {
         "stop on running job must report Stopped; got {stop_out:?}"
     );
 
-    match wait_session_action_job(&tddy_fs::DiskFs, &session_dir, &job_id, Some(2500))
+    match wait_session_action_job(&tddy_fs_testing::DiskFs, &session_dir, &job_id, Some(2500))
         .expect("post-stop wait")
     {
         SessionActionWaitOutcome::TimedOut { still_running } if still_running => {
@@ -377,7 +377,7 @@ fn session_action_stop_idempotent_after_terminal() {
     let session_dir = held.dir.clone();
 
     let job_id = match invoke_session_action(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &session_dir,
         None,
         "sleep-touch",
@@ -394,7 +394,7 @@ fn session_action_stop_idempotent_after_terminal() {
     // below meet a job that is terminal, not one still running on a loaded host
     held.release();
     let settled = wait_session_action_job(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &job_id,
         Some(A_JOB_HAS_TIME_TO_DRAIN_MS),
@@ -408,9 +408,9 @@ fn session_action_stop_idempotent_after_terminal() {
         "precondition: the released job reached a terminal state; got {settled:?}"
     );
 
-    let first = stop_session_action_job(&tddy_fs::DiskFs, &session_dir, &job_id)
+    let first = stop_session_action_job(&tddy_fs_testing::DiskFs, &session_dir, &job_id)
         .expect("first stop succeeds");
-    let second = stop_session_action_job(&tddy_fs::DiskFs, &session_dir, &job_id)
+    let second = stop_session_action_job(&tddy_fs_testing::DiskFs, &session_dir, &job_id)
         .expect("second stop must not crash");
 
     // Then
@@ -439,7 +439,7 @@ fn session_action_unknown_job_returns_structured_error() {
 
     // When
     let err = stop_session_action_job(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         "definitely-not-a-registered-job-id",
     )

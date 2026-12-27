@@ -137,19 +137,21 @@ pub(super) fn claude_cli_hooks_with_token(
 /// Record the wait `hooks` were written with beside the session in `session_dir`, so
 /// `AwaitQuestionAnswer` holds the agent's hook for as long as the agent was told to wait.
 pub(crate) fn record_hook_answer_wait(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     hooks: &ClaudeCliHooks,
 ) -> Result<(), Status> {
-    record_answer_wait_secs(session_dir, hooks.answer_wait_secs)
+    record_answer_wait_secs(fs, session_dir, hooks.answer_wait_secs)
 }
 
 /// Record a hook wait of `answer_wait_secs` beside the session in `session_dir`.
 pub(crate) fn record_answer_wait_secs(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     answer_wait_secs: u64,
 ) -> Result<(), Status> {
     tddy_session_activity::answer_wait::record_answer_wait_on(
-        &tddy_fs::DiskFs,
+        fs,
         session_dir,
         std::time::Duration::from_secs(answer_wait_secs),
     )
@@ -158,21 +160,38 @@ pub(crate) fn record_answer_wait_secs(
 
 /// The notify wiring a claude-cli start and resume apply — see [`crate::notify_env`].
 pub use crate::notify_env::{
-    agent_notify_launch, resumed_agent_notify_launch, AgentNotifyLaunch, AgentNotifyWiring,
+    agent_notify_launch_on, resumed_agent_notify_launch, AgentNotifyLaunch, AgentNotifyWiring,
+    ResumedSession,
 };
+
+/// What a session with a standing role records before its agent is spawned.
+pub(super) struct StandingRole<'a> {
+    pub session_id: &'a str,
+    pub project_id: &'a str,
+    /// Empty for a session with no standing role: nothing is recorded early.
+    pub session_role: &'a str,
+    /// The record's session type.
+    pub session_type: &'a str,
+    pub worktree_path: &'a Path,
+    pub managed_codebase: bool,
+}
 
 /// Record a session's standing role in its `.session.yaml` before its agent is spawned, so there is
 /// no moment in which the agent runs and the daemon reads the session as ordinary. A session without
-/// a role has nothing to record early. `session_type` is the record's.
+/// a role has nothing to record early.
 pub(super) fn record_role_of_session_type_before_spawn(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
-    session_id: &str,
-    project_id: &str,
-    session_role: &str,
-    session_type: &str,
-    worktree_path: &Path,
-    managed_codebase: bool,
+    standing: &StandingRole<'_>,
 ) -> Result<(), Status> {
+    let &StandingRole {
+        session_id,
+        project_id,
+        session_role,
+        session_type,
+        worktree_path,
+        managed_codebase,
+    } = standing;
     if session_role.is_empty() {
         return Ok(());
     }
@@ -182,7 +201,7 @@ pub(super) fn record_role_of_session_type_before_spawn(
         session_role: Some(session_role.to_string()),
         ..service_util::starting_session_metadata(session_id, project_id, session_type)
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+    tddy_core::write_session_metadata_on(fs, session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to record the session's role: {e}")))
 }
 

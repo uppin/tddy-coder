@@ -26,6 +26,7 @@ impl DaemonSessionHost {
         child_session_id: &str,
     ) -> Result<(), tddy_rpc::Status> {
         LaunchSessions::link_work_item_to_spawned_branch(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             sessions_base,
             work_queue_parent,
             new_branch_name,

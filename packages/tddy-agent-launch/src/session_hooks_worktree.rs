@@ -29,7 +29,7 @@ use crate::cli_session_pointer::{inside_a_git_checkout, PointerHost};
 /// `as_user` (the session's user's shell on a supervised host) does it as that user.
 pub(crate) async fn prepare_worktree_for_session_hooks(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &CodingAgentSpec,
     worktree: &Path,
     slots: &RenderedSlots,
@@ -94,7 +94,7 @@ fn exclude_patterns(worktree: &Path, slots: &RenderedSlots) -> Vec<String> {
 
 fn prepare_locally(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree: &Path,
     patterns: &[String],
     legacy: Option<&Path>,
@@ -102,7 +102,7 @@ fn prepare_locally(
 ) -> Result<(), Status> {
     if inside_a_git_checkout(git, worktree)? {
         for pattern in patterns {
-            tddy_core::turn_files::exclude_from_git_on(git, &tddy_fs::DiskFs, worktree, pattern)
+            tddy_core::turn_files::exclude_from_git_on(git, fs, worktree, pattern)
                 .map_err(|e| Status::internal(e.to_string()))?;
         }
     }
@@ -121,7 +121,7 @@ fn prepare_locally(
     };
     match release(&bytes) {
         LegacyRelease::Keep => return Ok(()),
-        LegacyRelease::Rewrite(bytes) => tddy_fs::write_atomic(legacy, bytes),
+        LegacyRelease::Rewrite(bytes) => fs.write_atomic(legacy, bytes.as_ref(), None),
         LegacyRelease::Remove => fs.remove_file(legacy),
     }
     .map_err(|e| {

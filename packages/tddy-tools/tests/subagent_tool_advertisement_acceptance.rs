@@ -100,7 +100,7 @@ fn publish(agents: Vec<SessionAgentEntry>) {
 
 /// The conversation tools a freshly-built server advertises — the exact set `tools/list` reports.
 fn advertised_conversation_tools() -> Vec<String> {
-    PermissionServer::new()
+    PermissionServer::new(tddy_fs_testing::disk_fs())
         .tool_names()
         .into_iter()
         .filter(|name| CONVERSATION_TOOLS.contains(&name.as_str()))
@@ -114,7 +114,10 @@ fn advertised_conversation_tools() -> Vec<String> {
 /// `#[serial]` tests only.
 fn exec_tools_withheld_from_the_main_agent() -> Vec<String> {
     std::env::set_var(IPC_SOCKET_ENV, "/tmp/tddy-roster-advertisement-ipc.sock");
-    let advertised: HashSet<String> = PermissionServer::new().tool_names().into_iter().collect();
+    let advertised: HashSet<String> = PermissionServer::new(tddy_fs_testing::disk_fs())
+        .tool_names()
+        .into_iter()
+        .collect();
     std::env::remove_var(IPC_SOCKET_ENV);
 
     let mut withheld: Vec<String> = exec_tool_catalog()
@@ -139,7 +142,7 @@ fn exec_tools_refused_on_a_direct_call() -> Vec<String> {
 
 /// The `agent` parameter of the advertised `subagent_new_session` tool, as `tools/list` reports it.
 fn the_advertised_agent_parameter() -> serde_json::Value {
-    let advertised = PermissionServer::new().advertised_tools();
+    let advertised = PermissionServer::new(tddy_fs_testing::disk_fs()).advertised_tools();
     let tool = advertised
         .into_iter()
         .find(|tool| tool.name == "subagent_new_session")

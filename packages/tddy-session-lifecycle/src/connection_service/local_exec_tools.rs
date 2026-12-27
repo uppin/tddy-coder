@@ -303,20 +303,23 @@ impl LocalExecTools {
         dead: &Arc<dyn WorkspaceSandbox>,
         reason: &str,
     ) -> ExecuteToolResponse {
-        let rebuilt =
-            match workspace_session::workspace_sandbox_spec(sessions_base, &req.session_id) {
-                Ok(spec) => {
-                    self.jail_relaunch
-                        .rebuild(
-                            &self.workspace_sandboxes,
-                            self.workspace_sandbox_provisioner.as_ref(),
-                            &spec,
-                            dead,
-                        )
-                        .await
-                }
-                Err(status) => Err(status.message().to_string()),
-            };
+        let rebuilt = match workspace_session::workspace_sandbox_spec(
+            &tddy_fs::DiskFs,
+            sessions_base,
+            &req.session_id,
+        ) {
+            Ok(spec) => {
+                self.jail_relaunch
+                    .rebuild(
+                        &self.workspace_sandboxes,
+                        self.workspace_sandbox_provisioner.as_ref(),
+                        &spec,
+                        dead,
+                    )
+                    .await
+            }
+            Err(status) => Err(status.message().to_string()),
+        };
         let rebuilt = match rebuilt {
             Ok(jail) => jail,
             Err(e) => {
