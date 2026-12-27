@@ -372,7 +372,9 @@ legally carry `_` (`collect::<Vec<_>>()`), which is why `extract_variable`'s bin
 ## The compile gate
 
 Every **writing** `apply`, on both apply paths (`runner::apply` for the CLI, and the index daemon's
-`apply_plan`), is bracketed by `cargo check --all-targets --message-format short -p …`:
+`apply_plan`), is bracketed by `cargo check --all-targets --message-format short -p …`. In a Bazel
+workspace every compile this document names is a `bazel build` instead
+([bazel-workspaces.md](bazel-workspaces.md)).
 
 - **Baseline, before anything is written.** `refuse_a_broken_baseline` checks the packages
   `baseline_packages` returns: those owning every file the plan names (snapshot and anchors), and the

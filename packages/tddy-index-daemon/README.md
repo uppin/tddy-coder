@@ -42,8 +42,8 @@ subcommand nor a transport is an error rather than a default.
 - **Root progress**: each root's rust-analyzer progress is folded from its first notification for the
   server's whole life (`graph.rs`). `WatchRoot` follows it without ever starting a server (`IDLE` /
   `LOADING` / `READY` / `FAILED`, with every running phase); `Warm` starts the server and follows it until
-  the crate graph is loaded. `is_rust_workspace` (a `Cargo.toml` at the root) is the crate's one test of
-  what it can serve.
+  the crate graph is loaded. `is_rust_workspace` (a `Cargo.toml` at the root, or a `MODULE.bazel` there
+  that depends on rules_rust) is the crate's one test of what Rust it can serve.
 - **Contract, warm-state model and refusal classes**:
   [`docs/code-index-service.md`](docs/code-index-service.md)
 - **Product documentation**:

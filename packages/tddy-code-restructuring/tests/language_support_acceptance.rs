@@ -10,21 +10,26 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tddy_code_restructuring::backends::rust::{discard, RustSupport};
+use tddy_code_restructuring::bazel::project::BazelProject;
 use tddy_code_restructuring::registry::Workspace;
 use tddy_code_restructuring::{
     client_capabilities, server_settings, LiveServer, Overlay, RefactorKind, RestructureError,
     ServerHandle, SupportRegistry,
 };
 use tddy_lsp::client::LspClient;
-use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
+use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, RootSettings};
 use tddy_task::TaskRegistry;
 use tokio_util::sync::CancellationToken;
 
-/// The rust-analyzer launch `restructure_cli.rs` built by hand before the registry existed.
+/// The rust-analyzer launch `restructure_cli.rs` built by hand before the registry existed, and since
+/// then the root settings that describe a Bazel workspace to it.
 fn the_launch_the_cli_used_to_build() -> LaunchSpec {
     LaunchSpec::new("rust-analyzer")
         .with_capabilities(client_capabilities())
         .with_initialization_options(server_settings())
+        .with_root_settings(RootSettings::new(BazelProject::new(
+            tddy_fs_testing::disk_fs(),
+        )))
         .with_language_id("rust")
 }
 

@@ -68,11 +68,24 @@ pub const CODE_INDEX_SERVICE: &str = "code_index.CodeIndexService";
 /// index serves.
 pub const RUST_WORKSPACE_MANIFEST: &str = "Cargo.toml";
 
+/// The file that makes a tree a Bazel workspace.
+pub const BAZEL_MODULE_FILE: &str = "MODULE.bazel";
+
 /// Whether `root` is a Rust workspace this index can serve: it has a [`RUST_WORKSPACE_MANIFEST`]
-/// at its top. Callers ask before warming a root or dialling the index daemon for it.
+/// at its top, or a [`BAZEL_MODULE_FILE`] that depends on rules_rust. Callers ask before warming a
+/// root or dialling the index daemon for it.
 #[must_use]
-pub fn is_rust_workspace(root: &std::path::Path) -> bool {
-    root.join(RUST_WORKSPACE_MANIFEST).is_file()
+pub fn is_rust_workspace(fs: &dyn tddy_fs_contract::Fs, root: &std::path::Path) -> bool {
+    fs.metadata_follow(&root.join(RUST_WORKSPACE_MANIFEST))
+        .is_ok_and(|manifest| manifest.kind == tddy_fs_contract::FsKind::File)
+        || builds_rust_with_bazel(fs, root)
+}
+
+/// Whether `root` is a Bazel workspace that builds Rust: its module depends on rules_rust, which is
+/// also what describes it to rust-analyzer.
+fn builds_rust_with_bazel(fs: &dyn tddy_fs_contract::Fs, root: &std::path::Path) -> bool {
+    fs.read_to_string(&root.join(BAZEL_MODULE_FILE))
+        .is_ok_and(|module| module.contains("rules_rust"))
 }
 
 /// Whether this index can serve `root`: a Rust workspace ([`is_rust_workspace`]), or a tree holding
@@ -96,7 +109,7 @@ pub fn serves_workspace(
 ) -> bool {
     // Today's answer stays reachable while the walk is a contract: a Rust worktree is served, and
     // with no extension language registered nothing else is.
-    if is_rust_workspace(root) {
+    if is_rust_workspace(fs, root) {
         return true;
     }
     let Some(supports) = supports else {
@@ -118,7 +131,7 @@ pub fn languages_served_at(
     root: &std::path::Path,
     supports: Option<&tddy_code_restructuring::SupportRegistry>,
 ) -> Vec<tddy_lsp::LanguageId> {
-    if is_rust_workspace(root) {
+    if is_rust_workspace(fs, root) {
         return vec![tddy_lsp::LanguageId::RUST];
     }
     let Some(supports) = supports else {
@@ -323,6 +336,32 @@ mod tests {
     }
 
     #[test]
+    fn a_bazel_workspace_that_builds_rust_is_a_rust_workspace_with_no_manifest_at_its_top() {
+        // Given a module that depends on rules_rust, and one that does not
+        let rust = tempfile::tempdir().expect("a tree");
+        std::fs::write(
+            rust.path().join(BAZEL_MODULE_FILE),
+            "bazel_dep(name = \"rules_rust\", version = \"0.75.0\")\n",
+        )
+        .expect("the module file");
+        let other = tempfile::tempdir().expect("a tree");
+        std::fs::write(
+            other.path().join(BAZEL_MODULE_FILE),
+            "module(name = \"docs\")\n",
+        )
+        .expect("the module file");
+
+        // When each is asked about
+        let served = (
+            is_rust_workspace(&tddy_fs_testing::DiskFs, rust.path()),
+            is_rust_workspace(&tddy_fs_testing::DiskFs, other.path()),
+        );
+
+        // Then only the first is one
+        assert_eq!(served, (true, false));
+    }
+
+    #[test]
     fn a_tree_whose_files_a_server_launching_support_claims_is_served() {
         // Given an extension-only tree, and a support with a server that claims its TOML file
         let tree = an_extension_only_tree();
@@ -332,7 +371,7 @@ mod tests {
 
         // When the index is asked whether it serves the tree
         let served = (
-            is_rust_workspace(tree.path()),
+            is_rust_workspace(&tddy_fs_testing::DiskFs, tree.path()),
             serves_workspace(&tddy_fs_testing::DiskFs, tree.path(), Some(&supports)),
         );
 

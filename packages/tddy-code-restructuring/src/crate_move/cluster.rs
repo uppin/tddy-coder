@@ -132,10 +132,12 @@ pub(crate) fn resolved_cluster(
     workspace: &Workspace<'_>,
     cluster: &MovingCluster,
 ) -> Result<(WorkspaceEdit, Vec<VisibilityChange>)> {
-    match &cluster.creates {
+    let (edit, report) = match &cluster.creates {
         None => widened_cluster(engine, workspace, cluster),
         Some(creation) => creating(engine, workspace, cluster, creation),
-    }
+    }?;
+    // A Bazel workspace's build files say what each crate depends on, as its manifest does.
+    Ok((super::bazel_deps::declared(workspace, edit)?, report))
 }
 
 /// [`resolve_cluster`] for a set that moves into a crate it creates: the creation is refused where

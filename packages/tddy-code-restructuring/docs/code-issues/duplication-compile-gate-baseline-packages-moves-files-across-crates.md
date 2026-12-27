@@ -1,7 +1,7 @@
 # duplication: "this operation moves files across crates" spelled out twice
 
-**Location:** `packages/tddy-code-restructuring/src/runner/compile_gate.rs:60` — `baseline_packages`;
-`packages/tddy-code-restructuring/src/runner/rehearsal.rs:169` — `untracked_move_anchors`
+**Location:** `packages/tddy-code-restructuring/src/runner/compile_gate.rs:66` — `baseline_packages`;
+`packages/tddy-code-restructuring/src/runner/rehearsal.rs:171` — `untracked_move_anchors`
 **Category:** duplication
 **Detected:** 2026-10-17 by `/analyze-clean-code` on #607 (`#reshape` 9/19); re-derive with
 `grep -rn 'moves_across_crates() || .*MoveTestBinaryToCrate' packages/tddy-code-restructuring/src`
@@ -15,6 +15,7 @@
 | Run | Copies | Note |
 |---|---|---|
 | 2026-10-17 | 2 | first detection; both introduced by #607 (the destination baseline and the static untracked-move check) |
+| 2026-12-26 | 2 | unchanged by #1405, which touched `compile_gate.rs` (the check moved to `compile_gate/build_check.rs`); neither copy moved |
 
 ## What the tool found
 

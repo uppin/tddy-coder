@@ -10,7 +10,7 @@ use std::path::Path;
 const REDACTED: &str = "<redacted>";
 
 /// The programs whose ordinary arguments the record may carry.
-const ALLOW_LIST: [&str; 9] = [
+const ALLOW_LIST: [&str; 11] = [
     "git",
     // The git a run names through `TDDY_GIT_BIN` when it runs against the stub: a git by contract, so
     // its argv is recorded — and redacted — exactly as git's is. Under Bazel `tddy_rust_crate`
@@ -18,6 +18,9 @@ const ALLOW_LIST: [&str; 9] = [
     "tddy-git-stub",
     "bin-tddy-git-stub",
     "cargo",
+    // What a Bazel workspace is checked with, as `TDDY_BAZEL` or the `PATH` names it.
+    "bazel",
+    "bazelisk",
     "rustfmt",
     "rust-analyzer",
     "nix",

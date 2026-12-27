@@ -8,6 +8,8 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 
+use crate::root_settings::RootSettings;
+
 /// A programming language, decoupled from any specific server binary.
 ///
 /// Open rather than an enum: a built-in language and one an installed extension brings are told
@@ -70,6 +72,9 @@ pub struct LaunchSpec {
     /// Null by default — every item answered null, which is what every server got before this
     /// field existed, and what Rust's launch still sends (`#reshape` extension-language-server, R4).
     pub workspace_configuration: Value,
+    /// What makes `initialization_options` for the root a server is started at. `None` sends them as
+    /// they are to every root.
+    pub root_settings: Option<RootSettings>,
 }
 
 impl LaunchSpec {
@@ -83,6 +88,7 @@ impl LaunchSpec {
             initialization_options: Value::Null,
             language_id: String::new(),
             workspace_configuration: Value::Null,
+            root_settings: None,
         }
     }
 
@@ -101,6 +107,12 @@ impl LaunchSpec {
     /// Answer the server's `workspace/configuration` requests from `settings`.
     pub fn with_workspace_configuration(mut self, settings: Value) -> Self {
         self.workspace_configuration = settings;
+        self
+    }
+
+    /// Make `initialization_options` for each root with `settings`.
+    pub fn with_root_settings(mut self, settings: RootSettings) -> Self {
+        self.root_settings = Some(settings);
         self
     }
 

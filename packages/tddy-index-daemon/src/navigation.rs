@@ -97,11 +97,13 @@ async fn locations_at(
     query: Query,
 ) -> Result<(Vec<CodeLocation>, IndexState), Status> {
     let asked = asked_document(index, root, file, position).await?;
-    let answered = match query {
-        Query::Definition => asked.client.definition(&asked.uri, asked.at).await,
-        Query::References => asked.client.references(&asked.uri, asked.at).await,
-    }
-    .map_err(|failure| status_of_lsp(&failure))?;
+    let request = async {
+        match query {
+            Query::Definition => asked.client.definition(&asked.uri, asked.at).await,
+            Query::References => asked.client.references(&asked.uri, asked.at).await,
+        }
+    };
+    let answered = index.answer_of(root, &asked.client, request).await?;
     let locations = answered
         .iter()
         .map(|location| code_location(root, location))
@@ -116,11 +118,8 @@ async fn hover_at(
     position: Option<SourcePosition>,
 ) -> Result<HoverResponse, Status> {
     let asked = asked_document(index, root, file, position).await?;
-    let markdown = asked
-        .client
-        .hover(&asked.uri, asked.at)
-        .await
-        .map_err(|failure| status_of_lsp(&failure))?;
+    let request = asked.client.hover(&asked.uri, asked.at);
+    let markdown = index.answer_of(root, &asked.client, request).await?;
     Ok(HoverResponse {
         markdown,
         state: index_state_of(&asked.client, asked.readiness) as i32,

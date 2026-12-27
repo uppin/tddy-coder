@@ -59,6 +59,9 @@ pub fn status_of(error: &RestructureError) -> Status {
         // was written or started, and the same request fails until the file or setting is added.
         | RestructureError::UntrackedMoveSource { .. }
         | RestructureError::ServerNotConfigured { .. }
+        // The workspace's build system cannot check the tree — a package no BUILD.bazel declares, or
+        // no Bazel to run: the same request fails until the tree or the host is put right.
+        | RestructureError::BuildUnavailable(_)
         // The server offered no single action with an edit for this range: the same request is
         // refused identically until the code or the plan's selector changes.
         | RestructureError::CodeActionRefused(_) => Status::failed_precondition(refusal),

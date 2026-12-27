@@ -75,14 +75,14 @@ pub(crate) async fn serve_check(
     let index = index.clone();
 
     tokio::spawn(async move {
-        let Some(_queued) = hold_saying_so(&index, &root, &events).await else {
+        let Some(queued) = hold_saying_so(&index, &root, &events).await else {
             activity.cancelled();
             return;
         };
         // A shallow check is answered from the text alone, so it neither waits for an index nor
         // needs a server — which is what makes it worth having separately from an apply.
         let client = if deep {
-            match index.client_for(&root).await {
+            match index.client_for_turn(&root, &queued).await {
                 Ok(client) => Some(client),
                 Err(refusal) => {
                     activity.refused(&refusal);
@@ -197,7 +197,7 @@ pub(crate) async fn serve_apply(
     let index = index.clone();
 
     tokio::spawn(async move {
-        let Some(_queued) = hold_saying_so(&index, &root, &events).await else {
+        let Some(queued) = hold_saying_so(&index, &root, &events).await else {
             activity.cancelled();
             return;
         };
@@ -211,14 +211,15 @@ pub(crate) async fn serve_apply(
                 return;
             }
         };
-        let (client, options) = match servers_for_a_run(&index, &root, &held, options).await {
-            Ok(served) => served,
-            Err(refusal) => {
-                activity.refused(&refusal);
-                let _ = events.send(Err(refusal)).await;
-                return;
-            }
-        };
+        let (client, options) =
+            match servers_for_a_run(&index, &root, &queued, &held, options).await {
+                Ok(served) => served,
+                Err(refusal) => {
+                    activity.refused(&refusal);
+                    let _ = events.send(Err(refusal)).await;
+                    return;
+                }
+            };
 
         let cancel = CancellationToken::new();
         let progress = progress_into(events.clone(), cancel.clone());

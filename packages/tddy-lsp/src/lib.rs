@@ -13,6 +13,7 @@ pub mod client;
 pub mod error;
 pub mod protocol;
 pub mod registry;
+pub mod root_settings;
 pub mod server_body;
 pub mod spawn_observer;
 mod stderr_tail;
@@ -26,6 +27,7 @@ pub use client::{
 };
 pub use error::LspError;
 pub use registry::{DocumentSource, LspKey, LspRegistry, LspService};
+pub use root_settings::{RootSettings, RootSettingsSource};
 pub use server_body::LspServerBody;
 pub use spawn_observer::{
     OperationContext, ProcessOutcome, ProcessStart, ProcessToken, SpawnObserver,

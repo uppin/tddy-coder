@@ -1,17 +1,20 @@
-//! The compiler's `--message-format json` output, read as far as a tidy needs it.
+//! The compiler's json diagnostics, read as far as the gate and the tidy need them: cargo's
+//! `--message-format json` lines, or rustc's own, as Bazel prints and files them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
 /// One `compiler-message`: where it points, what it says, and the edits it offers.
-pub(super) struct Diagnostic {
+pub(in crate::runner) struct Diagnostic {
     pub code: Option<String>,
     pub level: String,
     pub message: String,
     /// The first primary span: `(file, line)`. `None` for a summary line such as "1 warning
     /// emitted".
     pub location: Option<(String, u64)>,
+    /// The column of that span, counted from one; 0 with no location.
+    pub column: u64,
     /// Every primary span — one per thing the message is about.
     pub primaries: Vec<Span>,
     /// The machine-applicable replacements its children suggest.
@@ -24,7 +27,7 @@ pub(super) struct Diagnostic {
 
 /// Bytes `start..end` of `file`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct Span {
+pub(in crate::runner) struct Span {
     pub file: String,
     pub start: usize,
     pub end: usize,
@@ -32,7 +35,7 @@ pub(super) struct Span {
 
 /// Replace `start..end` of `file` with `replacement`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct Fix {
+pub(in crate::runner) struct Fix {
     pub file: String,
     pub start: usize,
     pub end: usize,
@@ -48,7 +51,7 @@ impl Fix {
 
 /// Every diagnostic in a check's stdout. Lines that are not compiler messages — artifacts, the
 /// build summary — are not diagnostics and are skipped.
-pub(super) fn parse(stdout: &str) -> Vec<Diagnostic> {
+pub(in crate::runner) fn parse(stdout: &str) -> Vec<Diagnostic> {
     let lines: Vec<Value> = stdout
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -62,6 +65,54 @@ pub(super) fn parse(stdout: &str) -> Vec<Diagnostic> {
             diagnostic_of(&line["message"], units.get(root).copied().unwrap_or(1))
         })
         .collect()
+}
+
+/// Every diagnostic among `said`'s lines as rustc itself writes them (`--error-format json`): the
+/// `.rustc-output` file of one compiled output, or a failed action's stderr as Bazel passes it on. Each
+/// is from one of the `units` compilation units of its crate root. Lines that are not diagnostics, and
+/// rustc's closing summaries, are skipped.
+pub(in crate::runner) fn parse_rustc(said: &str, units: usize) -> Vec<Diagnostic> {
+    said.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|message| message["$message_type"] == "diagnostic" && !is_a_summary(message))
+        .map(|message| in_the_workspace(diagnostic_of(&message, units)))
+        .collect()
+}
+
+/// Whether rustc is counting what it already said, not saying something.
+fn is_a_summary(message: &Value) -> bool {
+    let text = message["message"].as_str().unwrap_or_default();
+    message["level"] == "failure-note"
+        || (array_of(&message["spans"]).is_empty()
+            && (text.starts_with("aborting due to")
+                || text.ends_with("warning emitted")
+                || text.ends_with("warnings emitted")))
+}
+
+/// `diagnostic` with its files named as the workspace names them. A crate that mixes generated sources with
+/// its own is compiled from a copy under `bazel-out/<configuration>/bin/`.
+fn in_the_workspace(mut diagnostic: Diagnostic) -> Diagnostic {
+    let named = |file: &mut String| {
+        if let Some((_, path)) = file
+            .strip_prefix("bazel-out/")
+            .and_then(|rest| rest.split_once("/bin/"))
+        {
+            *file = path.to_string();
+        }
+    };
+    diagnostic
+        .location
+        .iter_mut()
+        .for_each(|(file, _)| named(file));
+    diagnostic
+        .primaries
+        .iter_mut()
+        .for_each(|span| named(&mut span.file));
+    diagnostic
+        .fixes
+        .iter_mut()
+        .for_each(|fix| named(&mut fix.file));
+    diagnostic
 }
 
 /// How many units finished per target source path: every unit ends with one `compiler-artifact`.
@@ -88,6 +139,10 @@ fn diagnostic_of(message: &Value, units: usize) -> Diagnostic {
         level: text_of(&message["level"]),
         message: text_of(&message["message"]),
         location: primary.first().map(|span| location_of(span)),
+        column: primary
+            .first()
+            .and_then(|span| span["column_start"].as_u64())
+            .unwrap_or(0),
         primaries: primary.iter().map(|span| span_of(span)).collect(),
         fixes: array_of(&message["children"])
             .iter()
@@ -132,4 +187,52 @@ fn fix_of(span: &Value) -> Option<Fix> {
         end: span["byte_end"].as_u64()? as usize,
         replacement: span["suggested_replacement"].as_str()?.to_string(),
     })
+}
+
+/// `file:line: error[code]: message` for each error among `diagnostics`, or `None` when none is one.
+pub(in crate::runner) fn errors_of(diagnostics: &[Diagnostic]) -> Option<String> {
+    let lines: Vec<String> = diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.level == "error")
+        .map(|diagnostic| {
+            let (file, line) = diagnostic.location.clone().unwrap_or_default();
+            format!(
+                "{file}:{line}: error{}: {}",
+                code_of(diagnostic),
+                diagnostic.message
+            )
+        })
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// Each of `diagnostics` as rustc's `short` format writes it — `file:line:col: level[code]: message` —
+/// once, however many units said it.
+pub(in crate::runner) fn short_lines(diagnostics: &[Diagnostic]) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    diagnostics
+        .iter()
+        .map(|diagnostic| {
+            let place = diagnostic
+                .location
+                .as_ref()
+                .map(|(file, line)| format!("{file}:{line}:{}: ", diagnostic.column))
+                .unwrap_or_default();
+            format!(
+                "{place}{}{}: {}",
+                diagnostic.level,
+                code_of(diagnostic),
+                diagnostic.message
+            )
+        })
+        .filter(|line| seen.insert(line.clone()))
+        .collect()
+}
+
+fn code_of(diagnostic: &Diagnostic) -> String {
+    diagnostic
+        .code
+        .as_ref()
+        .map(|code| format!("[{code}]"))
+        .unwrap_or_default()
 }

@@ -1,0 +1,54 @@
+# Bazel workspaces
+
+A workspace root holding a `MODULE.bazel` is a Bazel workspace (`rust_build::RustBuild`). There the
+compile gates, the tidy, the dependencies a move declares and what rust-analyzer is told all come from
+Bazel, and no cargo is run. Neither build system stands in for the other: a touched package with no
+`BUILD.bazel` or `BUILD` is refused before anything is written.
+
+## Which Bazel
+
+`bazel::Bazel` names the program: the one a caller gives (`Options::bazel`, which a test fills with a
+stand-in), else `TDDY_BAZEL`, else `bazel` or `bazelisk` on a fixed clean `PATH`. Every command carries
+`--nohome_rc` (a different startup option would restart Bazel's server), runs in an environment holding
+only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `TERM` and that `PATH`, and takes `USE_BAZEL_VERSION` from
+`.bazelversion`.
+
+## The check (`runner::compile_gate::build_check`)
+
+- **Targets.** `//<dir>/...` for each touched package (`//...` for one at the root): every target of the
+  package, those of a Bazel package nested in it (a contract's `api/`) among them.
+- **Diagnostics.** The build prints and files rustc's own json
+  (`--@rules_rust//rust/settings:error_format=json`, `rustc_output_diagnostics`,
+  `--output_groups=rustc_output`). A failed action's diagnostics are on Bazel's stderr. A passing build
+  prints nothing for an action it did not run again, so they are read from each compile's
+  `<output>.rustc-output`, found with `aquery`; the number of compile actions sharing a crate root is the
+  number of compilation units the tidy needs.
+- **`manual` targets** are left out of the query, as `build` leaves them out.
+- **What was not compiled.** After a passing apply, a `query` lists the sources of everything the build
+  compiles; each `.rs` file the run wrote that is not among them is named `not checked: …`. A test a
+  build file excludes is the common one. The run succeeds: the file is named, not judged.
+
+## Moves
+
+- `crate_move::bazel_deps` mirrors into build files what a cross-crate move adds to manifests: `deps`,
+  `proc_macro_deps`, `dev_deps`, `build_deps` of the package's crate rule (or of its `rust_test` /
+  `cargo_build_script` for the plain rules). A workspace crate is named by its label; a registry crate by
+  the label the crate the code left lists for it, and by nothing where the build derives it from the
+  manifest. A created crate gets a `BUILD.bazel` calling the origin's rule.
+- `crate_move::build_file` reads and edits a build file as far as that needs. It is not a Starlark parser:
+  it tracks strings, comments and brackets.
+- A test-binary move refuses a test the origin's build file names, and notes the settings that file gives
+  every test ([test-binary-moves.md](test-binary-moves.md)).
+
+## What rust-analyzer is told (`bazel::project`)
+
+`BazelProject` is the launch's `RootSettingsSource` (`tddy-lsp`). Where a server starts in a Bazel root it
+runs rules_rust's `discover_bazel_rust_project` and links the project inline (`linkedProjects`), drops the
+project's `runnables` (rust-analyzer 1.94 rejects one rules_rust 0.75 writes, and the project with it),
+turns `checkOnSave` off, and starts the server with `CARGO` and `CARGO_HOME` naming nothing. A project
+whose standard library is missing leaves the server's health at `warning`, which the run refuses.
+
+The server holds that description until it is given another. After an operation that changes what is built
+(a manifest, a build file, a new crate root), the next operation's resolution first has the settings made
+again and the server told (`LspClient::describe_root_again`), and waits for it to load them
+(`backends/rust/projection/redescription.rs`). A rehearsal writes nothing, so it tells nothing.

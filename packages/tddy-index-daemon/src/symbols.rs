@@ -19,7 +19,6 @@ use crate::proto::code_index::{
     CodeDiagnostic, CodeSymbol, DiagnosticsRequest, DiagnosticsResponse, SourceRange,
     SymbolsRequest, SymbolsResponse,
 };
-use crate::status::status_of_lsp;
 
 /// The symbols of the request's file, or the root's symbols matching its `query`.
 pub(crate) async fn serve_symbols(
@@ -48,19 +47,16 @@ async fn symbols_of(
     query: Option<&str>,
 ) -> Result<SymbolsResponse, Status> {
     let answered = match query {
-        Some(query) => index
-            .client_for(root)
-            .await?
-            .workspace_symbols(query)
-            .await
-            .map_err(|failure| status_of_lsp(&failure))?,
+        Some(query) => {
+            let client = index.client_for(root).await?;
+            index
+                .answer_of(root, &client, client.workspace_symbols(query))
+                .await?
+        }
         None => {
             let path = served_source(root, file)?;
             let (client, uri) = synced_document(index, root, &path, file).await?;
-            client
-                .symbols(&uri)
-                .await
-                .map_err(|failure| status_of_lsp(&failure))?
+            index.answer_of(root, &client, client.symbols(&uri)).await?
         }
     };
     let symbols = answered
@@ -77,10 +73,9 @@ async fn diagnostics_of(
 ) -> Result<DiagnosticsResponse, Status> {
     let path = served_source(root, file)?;
     let (client, uri) = synced_document(index, root, &path, file).await?;
-    let answered = client
-        .diagnostics(&uri)
-        .await
-        .map_err(|failure| status_of_lsp(&failure))?;
+    let answered = index
+        .answer_of(root, &client, client.diagnostics(&uri))
+        .await?;
     let diagnostics = answered
         .into_iter()
         .map(|diagnostic| CodeDiagnostic {

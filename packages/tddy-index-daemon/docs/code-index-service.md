@@ -292,7 +292,15 @@ daemon path cannot drift from the cold one. See
 - **`Apply` is bracketed by `cargo check --all-targets`** over the packages it touches. The baseline
   runs after the cheap read-only refusals and before `.restructure/` is created; the result check runs
   before the outcome event is emitted, so a stream never ends with "applied N of N" over a tree that
-  does not compile. Both checks are killed when the request's cancellation token fires.
+  does not compile. Both checks are killed when the request's cancellation token fires. In a Bazel
+  workspace these are `bazel build`s
+  ([bazel-workspaces.md](../../tddy-code-restructuring/docs/bazel-workspaces.md)).
+- **A Bazel root's server is replaced** when a file its build is described in has changed since the
+  previous request (`index/serving.rs`): it was told the project when it started. A request that does not
+  have the root's turn keeps the server while an operation holds the turn; an operation asks with
+  `WorkspaceIndex::client_for_turn`. `WorkspaceIndex::answer_of` puts a navigation or symbol request to
+  a server and fails it as `unavailable` as soon as that server is replaced, rather than waiting out the
+  request bound.
 
 ### Transactional groups
 

@@ -157,3 +157,137 @@ async fn tells_a_warm_server_of_each_change_once() {
         vec![a_change(&root, "src/clock_face.rs", CREATED)]
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replaces_a_bazel_root_s_server_when_a_build_file_has_changed() {
+    // Given a warm Bazel root, and a crate then given a new target behind its server
+    let index = an_index_over_fake_language_servers();
+    let (_workspace, root) = a_crate_on_disk();
+    std::fs::write(root.join("MODULE.bazel"), "").expect("the module file");
+    std::fs::write(root.join("BUILD.bazel"), "").expect("the build file");
+    let first = index.client_for(&root).await.expect("a warm server");
+    std::fs::write(
+        root.join("BUILD.bazel"),
+        "rust_library(name = \"subject\")\n",
+    )
+    .expect("the new target");
+
+    // When the next request reaches the root
+    let second = index.client_for(&root).await.expect("a server");
+
+    // Then it is a new server, which reads the tree for itself
+    assert!(!Arc::ptr_eq(&first, &second), "the server was kept");
+    assert_eq!(
+        changes_the_server_was_told(&second).await,
+        Vec::<Value>::new()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn keeps_a_bazel_root_s_server_when_only_sources_have_changed() {
+    // Given a warm Bazel root whose source then changes
+    let index = an_index_over_fake_language_servers();
+    let (_workspace, root) = a_crate_on_disk();
+    std::fs::write(root.join("MODULE.bazel"), "").expect("the module file");
+    let first = index.client_for(&root).await.expect("a warm server");
+    std::fs::write(root.join("src/runtime.rs"), "pub fn boot_all() {}\n").expect("the source");
+
+    // When the next request reaches the root
+    let second = index.client_for(&root).await.expect("the same server");
+
+    // Then the server is the one it had, told of the change
+    assert!(Arc::ptr_eq(&first, &second), "the server was replaced");
+    assert_eq!(
+        changes_the_server_was_told(&second).await,
+        vec![a_change(&root, "src/runtime.rs", CHANGED)]
+    );
+}
+
+/// A Bazel root with a build file that is then changed behind its server.
+fn a_bazel_crate_on_disk() -> (tempfile::TempDir, PathBuf) {
+    let (directory, root) = a_crate_on_disk();
+    std::fs::write(root.join("MODULE.bazel"), "").expect("the module file");
+    std::fs::write(root.join("BUILD.bazel"), "").expect("the build file");
+    (directory, root)
+}
+
+fn declaring_a_new_target(root: &Path) {
+    std::fs::write(
+        root.join("BUILD.bazel"),
+        "rust_library(name = \"subject\")\n",
+    )
+    .expect("the new target");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn keeps_the_server_an_operation_is_using_and_replaces_it_once_the_operation_is_done() {
+    // Given an operation that has a Bazel root's turn and its server, and a build file it writes
+    let index = an_index_over_fake_language_servers();
+    let (_workspace, root) = a_bazel_crate_on_disk();
+    let turn = index.hold(&root).await;
+    let in_use = index
+        .client_for_turn(&root, &turn)
+        .await
+        .expect("a warm server");
+    declaring_a_new_target(&root);
+
+    // When another request reaches the root meanwhile, and again once the turn is given up
+    let meanwhile = index.client_for(&root).await.expect("a server");
+    drop(turn);
+    let afterwards = index.client_for(&root).await.expect("a server");
+
+    // Then the operation keeps its server, which the later request replaces
+    assert!(
+        Arc::ptr_eq(&in_use, &meanwhile),
+        "the server was taken away"
+    );
+    assert!(!Arc::ptr_eq(&in_use, &afterwards), "the change was lost");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replaces_the_server_for_the_next_operation_that_takes_the_turn() {
+    // Given a warm Bazel root whose build file then changes
+    let index = an_index_over_fake_language_servers();
+    let (_workspace, root) = a_bazel_crate_on_disk();
+    let first = index.client_for(&root).await.expect("a warm server");
+    declaring_a_new_target(&root);
+
+    // When an operation takes the root's turn and asks for its server
+    let turn = index.hold(&root).await;
+    let second = index.client_for_turn(&root, &turn).await.expect("a server");
+
+    // Then it is a new one
+    assert!(!Arc::ptr_eq(&first, &second), "the server was kept");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn fails_a_request_in_flight_saying_its_server_was_replaced() {
+    // Given a request the server of a Bazel root has not answered
+    let index = an_index_over_fake_language_servers();
+    let (_workspace, root) = a_bazel_crate_on_disk();
+    let first = index.client_for(&root).await.expect("a warm server");
+    let in_flight = tokio::spawn({
+        let (index, root, client) = (index.clone(), root.clone(), Arc::clone(&first));
+        async move {
+            let request = client.request_raw("tddy/neverAnswers", Value::Null);
+            index.answer_of(&root, &client, request).await
+        }
+    });
+
+    // When the server is replaced
+    declaring_a_new_target(&root);
+    index.client_for(&root).await.expect("a new server");
+
+    // Then the request fails at once, saying why
+    let refusal = tokio::time::timeout(Duration::from_secs(30), in_flight)
+        .await
+        .expect("the request does not wait out its bound")
+        .expect("the task ran")
+        .expect_err("a dropped server answers nothing");
+    assert_eq!(refusal.code(), tddy_rpc::Code::Unavailable);
+    assert!(
+        refusal.message().ends_with("was replaced: ask again"),
+        "{}",
+        refusal.message()
+    );
+}

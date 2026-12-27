@@ -2,12 +2,15 @@
 //! it — a pending request, the diagnostics cache, the notification sink, or a reply the server is
 //! blocked on.
 
+use std::sync::Arc;
+
 use bytes::Bytes;
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 use super::commands::{apply_edit_answer, ApplyEditCapture};
 use super::parse::parse_diagnostics;
+use super::reconfigure::Configuration;
 use super::{DiagnosticsCache, Notifications, Pending, Response, ResponseError};
 use crate::protocol::{encode_message, FrameReader};
 
@@ -20,7 +23,7 @@ pub(super) struct Routes {
     pub(super) diagnostics: DiagnosticsCache,
     pub(super) notifications: Notifications,
     pub(super) stdin: mpsc::UnboundedSender<Bytes>,
-    pub(super) workspace_configuration: Value,
+    pub(super) configuration: Arc<Configuration>,
     pub(super) apply_edits: ApplyEditCapture,
 }
 
@@ -63,8 +66,10 @@ pub(super) async fn read_loop(
 
 /// Answer what the server asks of this client, and hand everything else to [`dispatch`].
 fn route(message: &Value, routes: &Routes) {
-    if let Some(reply) = configuration_reply(message, &routes.workspace_configuration) {
+    if let Some(reply) = configuration_reply(message, &routes.configuration.settings()) {
         let _ = routes.stdin.send(Bytes::from(encode_message(&reply)));
+        // After the reply is queued: whoever waits for this may write its next request.
+        routes.configuration.note_answered();
         return;
     }
     if let Some(reply) = apply_edit_reply(message, &routes.apply_edits) {

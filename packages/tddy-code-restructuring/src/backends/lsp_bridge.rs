@@ -142,6 +142,32 @@ impl LspClientBridge {
         })
     }
 
+    /// [`LspClient::describe_root_again`], giving up as soon as the run is cancelled, telling
+    /// `on_heartbeat` each time it has taken another [`Self::wait_heartbeat`].
+    pub(super) fn describe_root_again(&self, mut on_heartbeat: impl FnMut()) -> Result<bool> {
+        let handle = tokio::runtime::Handle::current();
+        let describing = async {
+            tokio::select! {
+                told = self.client.describe_root_again() => told.map_err(|error| match error {
+                    // The workspace could not be described, or the server would not take it.
+                    LspError::Protocol(reason) => RestructureError::ServerDefect(reason),
+                    other => map_lsp_error(other),
+                }),
+                () = self.cancel.cancelled() => Err(map_lsp_error(LspError::Abandoned)),
+            }
+        };
+        tokio::pin!(describing);
+        loop {
+            let slice = handle.block_on(async {
+                tokio::time::timeout(self.wait_heartbeat, &mut describing).await
+            });
+            match slice {
+                Ok(outcome) => return outcome,
+                Err(_still_waiting) => on_heartbeat(),
+            }
+        }
+    }
+
     /// Send a notification.
     pub fn notify(&self, method: &str, params: Value) -> Result<()> {
         tokio::runtime::Handle::current()

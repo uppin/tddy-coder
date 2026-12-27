@@ -16,7 +16,8 @@
 //! deleted since. rust-analyzer re-reads each one from disk; a document some request holds open is
 //! unaffected, because an open document's text is the client's, not the disk's.
 //!
-//! **What is compared.** Every `*.rs`, `Cargo.toml` and `Cargo.lock` under the root, by modification
+//! **What is compared.** Every `*.rs`, `Cargo.toml` and `Cargo.lock` under the root, and every file a
+//! Bazel build is described in (`BUILD.bazel`, `BUILD`, `MODULE.bazel`, `*.bzl`), by modification
 //! time and length. Directories named `target` or `node_modules`, and every hidden one (`.git`,
 //! `.restructure`, nested `.worktrees`), are not entered; symbolic links are not followed. A walk of
 //! this repository (about 1,850 such files) takes a fifth of a second, paid once per request.
@@ -146,7 +147,23 @@ fn is_skipped_directory(name: &str) -> bool {
 }
 
 fn is_source_file(name: &str) -> bool {
-    name.ends_with(".rs") || name == "Cargo.toml" || name == "Cargo.lock"
+    name.ends_with(".rs") || is_cargo_file(name) || is_bazel_file(name)
+}
+
+fn is_cargo_file(name: &str) -> bool {
+    name == "Cargo.toml" || name == "Cargo.lock"
+}
+
+fn is_bazel_file(name: &str) -> bool {
+    matches!(name, "BUILD.bazel" | "BUILD" | "MODULE.bazel") || name.ends_with(".bzl")
+}
+
+/// Whether a change to `path` changes what Bazel builds: the targets and their dependencies, or the
+/// registry crates they come from.
+pub(crate) fn describes_a_bazel_build(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| is_cargo_file(name) || is_bazel_file(name))
 }
 
 #[cfg(test)]
@@ -238,6 +255,28 @@ mod tests {
                 (root.join("Cargo.toml"), FileChange::Changed),
             ]
         );
+    }
+
+    #[test]
+    fn the_files_a_bazel_build_is_described_in_are_told_from_the_sources() {
+        // Given a tree, and then a build file and a source written
+        let (_directory, root) = a_tree();
+        let earlier =
+            TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root).expect("the tree reads");
+        write(&root, "BUILD.bazel", "");
+        write(&root, "src/a.rs", "pub fn a() {}\n");
+
+        // When the changes that alter the build are picked out
+        let build: Vec<PathBuf> = TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root)
+            .expect("the tree reads")
+            .changes_since(&earlier)
+            .into_iter()
+            .map(|(path, _)| path)
+            .filter(|path| describes_a_bazel_build(path))
+            .collect();
+
+        // Then only the build file is one
+        assert_eq!(build, vec![root.join("BUILD.bazel")]);
     }
 
     #[test]

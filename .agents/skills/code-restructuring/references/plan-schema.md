@@ -40,8 +40,9 @@ checkpoints the coordinate ledger to `.restructure/ledger.json`.
 ### Transactional groups
 
 An operation may carry `"group": "<name>"`. **Consecutive** operations sharing a name are one group:
-`cargo check --all-targets` runs once at the group's end, over the packages the group touched, instead of
-only at the end of the run. A group that does not compile is rolled back byte for byte (edited files
+`cargo check --all-targets` (in a Bazel workspace, `bazel build //<dir>/...`, as for every compile this
+page names) runs once at the group's end, over the packages the group touched, instead of only at the end
+of the run. A group that does not compile is rolled back byte for byte (edited files
 restored, created files removed, renames undone) and the run stops naming the group and the compiler's
 errors; everything before the group stays applied. Use a group when the operations break the build
 between them and only compile together (a change followed by the edits that adapt to it). Members that are

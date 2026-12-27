@@ -292,7 +292,7 @@ fn an_extension_only_worktree_has_an_index_state() {
 
     // When the index is asked whether it serves the worktree
     let served = (
-        is_rust_workspace(workspace.path()),
+        is_rust_workspace(&tddy_fs_testing::DiskFs, workspace.path()),
         serves_workspace(&tddy_fs_testing::DiskFs, workspace.path(), Some(&supports)),
     );
 

@@ -1366,9 +1366,7 @@ impl RustBackend {
                 "moving test binary `{}` to {}",
                 moving.name, moving.destination.package
             ));
-            return Ok(Resolution::of(crate_move::resolve_test_binary_move(
-                workspace, &moving,
-            )?));
+            return crate_move::test_binary_resolution(workspace, &moving);
         }
 
         // The signature and call-site operations are edits this backend writes to the one
