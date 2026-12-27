@@ -48,7 +48,10 @@ async fn next_question(remote: &mut RemoteStream) -> String {
     loop {
         if let Event::ModeChanged(changed) = remote.next_event().await {
             if let Some(Variant::Select(select)) = changed.mode.and_then(|mode| mode.variant) {
-                return select.question.expect("a question carries its question").header;
+                return select
+                    .question
+                    .expect("a question carries its question")
+                    .header;
             }
         }
     }

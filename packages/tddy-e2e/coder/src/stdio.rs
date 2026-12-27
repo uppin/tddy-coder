@@ -140,16 +140,15 @@ where
     if length == 0 {
         return Err("an empty frame".to_string());
     }
-    let mut body = vec![0; length];
-    from_server
-        .read_exact(&mut body)
-        .await
-        .map_err(|error| format!("reading a frame: {error}"))?;
-    let kind = body[0];
+    let cut = |error: std::io::Error| format!("reading a frame: {error}");
+    // Checked before the body is awaited: the "length" of a stray line of text is in the gigabytes.
+    let kind = from_server.read_u8().await.map_err(cut)?;
     if kind != RESPONSE {
         return Err(format!("not a response frame: kind byte {kind}"));
     }
-    RpcResponse::decode(&body[1..])
+    let mut payload = vec![0; length - 1];
+    from_server.read_exact(&mut payload).await.map_err(cut)?;
+    RpcResponse::decode(payload.as_slice())
         .map(Some)
         .map_err(|error| format!("not an RpcResponse: {error}"))
 }
@@ -316,13 +315,34 @@ mod tests {
         call.requests.send(b"hello".to_vec()).await.unwrap();
         server.received_request().await;
 
-        // When — a stray line on stdout, as a log or a terminal write would leave it
+        // When — a whole frame whose kind is no response
         server.channel.write_all(b"\0\0\0\x05oops!").await.unwrap();
 
         // Then
         assert_eq!(
             call.responses.recv().await,
             Some(Err("not a response frame: kind byte 111".to_string()))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stray_line_of_text_is_named_at_once() {
+        // Given
+        let (mut server, mut call) = AServer::with_a_call_to("a.Service", "Talk");
+        call.requests.send(b"hello".to_vec()).await.unwrap();
+        server.received_request().await;
+
+        // When — a line on stdout, as a log or a terminal write would leave it, with nothing after it
+        server.channel.write_all(b"warning: x\n").await.unwrap();
+
+        // Then
+        let reported =
+            tokio::time::timeout(std::time::Duration::from_secs(5), call.responses.recv())
+                .await
+                .expect("the stray line is reported without waiting for more bytes");
+        assert_eq!(
+            reported,
+            Some(Err("not a response frame: kind byte 105".to_string()))
         );
     }
 }

@@ -19,7 +19,7 @@ use crate::stdio;
 /// How long a start or a connect may take before it fails.
 const WAIT: Duration = Duration::from_secs(10);
 const ANNOUNCEMENT: &str = "gRPC server listening on ";
-/// The variable Bazel and cargo set to the program under test.
+/// The variable Bazel sets to the program under test.
 const PROGRAM_ENV: &str = "CARGO_BIN_EXE_tddy-coder";
 /// The git program the workflow runs: a stub, never the host's git.
 const GIT_ENV: &str = "TDDY_GIT_BIN";
@@ -182,7 +182,7 @@ impl CoderProcess {
 /// `CARGO_BIN_EXE_*` and `TDDY_GIT_BIN` are relative to the start directory of the test; the child runs in another one.
 fn absolute_from_env(name: &str) -> PathBuf {
     let value = std::env::var_os(name).unwrap_or_else(|| {
-        panic!("{name} is unset: the suite must run under Bazel or cargo, which name the binary")
+        panic!("{name} is unset: the suite runs under Bazel, which names the binary")
     });
     let path = PathBuf::from(value);
     if path.is_absolute() {
@@ -235,7 +235,7 @@ async fn announced_grpc_port(child: &mut Child, log: &Path, stderr: &Path) -> u1
                 );
             }
             let contents = tokio::fs::read_to_string(log).await.unwrap_or_default();
-            if let Some(port) = contents.lines().find_map(announced_port) {
+            if let Some(port) = announced_port_in(&contents) {
                 return port;
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -251,6 +251,14 @@ async fn announced_grpc_port(child: &mut Child, log: &Path, stderr: &Path) -> u1
     })
 }
 
+/// The port in the first complete line that announces one. A line still being written is left for the next look, as half
+/// of a port number reads as another port.
+fn announced_port_in(log: &str) -> Option<u16> {
+    log.split_inclusive('\n')
+        .filter(|line| line.ends_with('\n'))
+        .find_map(announced_port)
+}
+
 fn announced_port(line: &str) -> Option<u16> {
     let address = line.split(ANNOUNCEMENT).nth(1)?.trim();
     address
@@ -261,4 +269,34 @@ fn announced_port(line: &str) -> Option<u16> {
 
 fn read_text(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn the_announced_port_is_read_from_a_complete_line() {
+        // Given
+        let log = "INFO starting\nINFO gRPC server listening on 0.0.0.0:40123\n";
+
+        // When
+        let port = announced_port_in(log);
+
+        // Then
+        assert_eq!(port, Some(40123));
+    }
+
+    #[test]
+    fn a_half_written_announcement_is_not_read_yet() {
+        // Given a line the program is still writing
+        let log = "INFO gRPC server listening on 0.0.0.0:4012";
+
+        // When
+        let port = announced_port_in(log);
+
+        // Then
+        assert_eq!(port, None);
+    }
 }

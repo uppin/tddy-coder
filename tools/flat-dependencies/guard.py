@@ -1,13 +1,15 @@
 """Compares the dependencies between the targets of packages/ with docs/dev/guides/flat-dependencies.md.
 
-`edges` reads what Bazel says (the `genquery` //:flat_dependency_rules), `classes` and `allowlist` read
-crates.json and allowlist.json, and `problems` says in plain words what breaks the rule and what to do
-about it. Ported from tinker-studio `tools/flat-dependencies/guard.py`. Python 3.9+ standard library only.
+`edges` (graph.py) reads what Bazel says (the `genquery` //:flat_dependency_rules), `classes` and
+`allowlist` read crates.json and allowlist.json, and `problems` says in plain words what breaks the rule
+and what to do about it. Ported from tinker-studio `tools/flat-dependencies/guard.py`. Python 3.9+ standard library only.
 """
 
 from __future__ import annotations
 
 from typing import NamedTuple, Optional, Tuple
+
+from graph import API, PRODUCTION, TEST_ONLY, by_crate, crate_of, edges, members, node_of, reached_from
 
 POLICY = "docs/dev/guides/flat-dependencies.md"
 CLASSES_FILE = "tools/flat-dependencies/crates.json"
@@ -17,7 +19,6 @@ LOCK = "MAY_STAY in tools/flat-dependencies/guard_test.py"
 LEAF, INTERFACE, DEEP, WIRING = "library or contract", "interface", "deep module", "wiring node"
 FOR_TESTS = "library for tests"
 WIRE, RIG = "wire-protocol target", "e2e rig"
-PRODUCTION, TEST_ONLY = "production", "test-only"
 
 # The class of a row of crates.json, as the rule judges it.
 CLASS_WORDS = {
@@ -32,22 +33,10 @@ CLASS_WORDS = {
     "e2e_rig": RIG,
 }
 SUFFIX = "-interface"
-API = ":api"
 KINDS = {"P": PRODUCTION, "T": TEST_ONLY}
 # Targets outside packages/ that hold no code: texts and files (the root package, //docs) and build tools.
 TEXTS = ("//:", "//docs/")
 TOOLS = ("//bazel:protoc", "//bazel:rust-analyzer")
-
-# Rule classes the guard reads edges from and to. A binary is judged as its package when it is the
-# source; as a target it is dropped, because the query cannot tell a `data` runfile from a `deps`
-# edge and a test that starts another package's binary is no edge between implementations. Files,
-# build scripts and generated rules are no target the rule judges either. A filegroup is: the tests
-# read the sibling's sources through its `<crate>-cargo-files`, and the allowlist holds `T` rows for
-# exactly those test-only edges.
-SOURCE_KINDS = frozenset(
-    {"rust_library", "rust_test", "rust_binary", "alias", "cargo_build_script", "rust_proc_macro"}
-)
-TARGET_KINDS = frozenset({"rust_library", "rust_test", "alias", "filegroup"})
 
 
 class Allowed(NamedTuple):
@@ -57,175 +46,6 @@ class Allowed(NamedTuple):
     kind: str
     edge: Tuple[str, str]
     waits_for: Optional[str] = None
-
-
-def _split(label):
-    """(package, target) of a label below packages/, or None when it is in no package there."""
-    if not label.startswith("//packages/"):
-        return None
-    rest = label[len("//packages/") :]
-    package, _, target = rest.partition(":")
-    return package, target
-
-
-def crate_of(label):
-    """The package of a label below packages/, or None when it is in no package there. A part of a crate is a
-    package of its own (`tddy-daemon-rpc/sessions`); the subpackage `api/` belongs to its crate."""
-    split = _split(label)
-    if split is None:
-        return None
-    package, _ = split
-    parts = package.split("/")
-    if parts and parts[-1] == "api":
-        parts = parts[:-1]
-    crate = "/".join(parts)
-    return crate or None
-
-
-def _is_file_target(target):
-    """A target name with a slash or a dot names a file, never a rule."""
-    return "/" in target or "." in target
-
-
-def node_of(label):
-    """What the rule judges as one: the target `api` of a package (`//packages/tddy-a/api:api` is `tddy-a:api`),
-    or all else in the package (`tddy-a`)."""
-    split = _split(label)
-    if split is None:
-        return None
-    package, target = split
-    if target == "api" and package.split("/")[-1] == "api":
-        return crate_of(label) + API
-    return crate_of(label)
-
-
-def _kind_of(rule):
-    """Production, unless the rule is a test or a testonly target."""
-    if rule.get("ruleClass") == "rust_test":
-        return TEST_ONLY
-    for attribute in rule.get("attribute", []):
-        if attribute.get("name") == "testonly" and attribute.get("booleanValue"):
-            return TEST_ONLY
-    return PRODUCTION
-
-
-def edges(lines):
-    """The packages in Bazel's rules, and {(from, to): kind} for every edge that the rule judges.
-
-    `from` and `to` are targets of this repository, in two packages. Of the edges inside a package it is those
-    between two libraries of a program, and those from or to its API. An edge of a `*_test` rule or of a
-    `testonly` target is test-only. An `alias` is a rule like any other: its edge goes to what it stands for.
-    """
-    import json
-
-    rules = {}
-    order = []
-    for line in lines:
-        rule = json.loads(line)["rule"]
-        name = rule["name"]
-        if crate_of(name) is None:
-            continue
-        rules[name] = rule
-        order.append(name)
-    crates = {crate_of(name) for name in order}
-
-    found = {}
-    for name in order:
-        rule = rules[name]
-        if rule.get("ruleClass") not in SOURCE_KINDS:
-            continue
-        kind = _kind_of(rule)
-        from_node = node_of(name)
-        from_crate = crate_of(name)
-        plain_lib = rule.get("ruleClass") == "rust_library" and kind == PRODUCTION
-        for input in rule.get("ruleInput", []):
-            if input.startswith("@") or input == name:
-                continue
-            split = _split(input)
-            if split is None:
-                if crate_of(name) is not None:
-                    found[(name, input)] = kind
-                continue
-            _, target = split
-            if _is_file_target(target):
-                continue
-            to_crate = crate_of(input)
-            to_node = node_of(input)
-            to_kind = rules[input].get("ruleClass") if input in rules else None
-            if to_crate != from_crate:
-                if to_kind is not None and to_kind not in TARGET_KINDS:
-                    continue
-                found[(name, input)] = kind
-            elif to_node != from_node:
-                if to_kind is not None and to_kind not in TARGET_KINDS:
-                    continue
-                if to_kind == "filegroup" and to_crate == from_crate:
-                    continue
-                found[(name, input)] = kind
-            elif plain_lib and (to_kind is None or to_kind in ("rust_library", "alias")):
-                found[(name, input)] = kind
-    return crates, found
-
-
-def by_crate(found):
-    """{(node, other node): (kind, its edges between targets)}; test-only when only tests have it."""
-    kinds = {}
-    lists = {}
-    for (source, target), kind in found.items():
-        key = (node_of(source), node_of(target))
-        kinds.setdefault(key, set()).add(kind)
-        lists.setdefault(key, []).append((source, target))
-    return {
-        key: (PRODUCTION if PRODUCTION in kinds[key] else TEST_ONLY, lists[key]) for key in kinds
-    }
-
-
-def reached_from(crate, found):
-    """Every package that `crate` depends on, directly or through others. What their tests alone have does not
-    count, but what its own tests have does."""
-    by = by_crate(found)
-    reached = set()
-    visited = {crate}
-    queue = [crate]
-    while queue:
-        node = queue.pop(0)
-        for (from_node, to_node), (kind, _) in by.items():
-            if from_node != node or to_node is None:
-                continue
-            package = to_node.split(":")[0]
-            if package == crate:
-                continue
-            if kind == TEST_ONLY and node != crate:
-                continue
-            if package not in reached:
-                reached.add(package)
-                if to_node not in visited:
-                    visited.add(to_node)
-                    queue.append(to_node)
-    return reached
-
-
-def members(cargo_toml):
-    """The workspace members of the root Cargo.toml, as packages below packages/ (`tddy-desktop/src-tauri`)."""
-    found = set()
-    lines = cargo_toml.splitlines()
-    i = 0
-    while i < len(lines):
-        code = lines[i].split("#", 1)[0]
-        if code.strip().startswith("members") and "=" in code:
-            buf = code.split("=", 1)[1]
-            while "]" not in buf and i + 1 < len(lines):
-                i += 1
-                buf += " " + lines[i].split("#", 1)[0]
-            if "[" not in buf:
-                break
-            for part in buf.split("[", 1)[1].split("]")[0].split(","):
-                part = part.strip().strip('"').strip("'")
-                if part.startswith("packages/"):
-                    found.add(part[len("packages/") :])
-            break
-        i += 1
-    return found
 
 
 def classes(config):
@@ -259,8 +79,9 @@ def _is_text_or_tool(label):
 def _holds(from_class, to_class, kind):
     """Whether a row may hold the edge: no row may hold an edge from a library, a contract, a library
     for tests or an interface to an implementation, an edge from a deep module to a wiring node, an
-    edge of a program or library to a library for tests, or an edge of a wire-protocol target, of an e2e rig
-    to anything but a wire-protocol target or a rig, or of a crate that is no rig to either."""
+    edge of a program or library to a library for tests, any edge of a wire-protocol target, an edge of
+    an e2e rig that is not testonly or leads to anything but a wire-protocol target or a rig, or an edge
+    to either from a crate that is no rig."""
     if from_class in (LEAF, INTERFACE) and to_class in (DEEP, WIRING, FOR_TESTS):
         return False
     if from_class == DEEP and to_class == WIRING:
