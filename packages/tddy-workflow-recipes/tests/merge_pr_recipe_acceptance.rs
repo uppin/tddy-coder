@@ -27,11 +27,13 @@ fn merge_pr_recipe_registers_with_resolver() {
     let (merge_pr, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "merge-pr",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
     let (tdd, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "tdd",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("tdd must resolve");
 
@@ -56,7 +58,8 @@ fn merge_pr_recipe_registers_with_resolver() {
     assert!(
         workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            "garbage-merge-pr-name"
+            "garbage-merge-pr-name",
+            tddy_fs_testing::disk_fs()
         )
         .is_err(),
         "unknown CLI names must not resolve"
@@ -69,10 +72,11 @@ fn merge_pr_graph_has_ordered_goals() {
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "merge-pr",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
     let backend = Arc::new(StubBackend::new());
-    let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
+    let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
 
     // Then
@@ -143,6 +147,7 @@ fn merge_pr_skips_github_when_no_token() {
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "merge-pr",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
 
@@ -175,10 +180,11 @@ fn merge_pr_merges_pr_when_token_present() {
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "merge-pr",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
     let backend = Arc::new(StubBackend::new());
-    let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
+    let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
 
     // Then
@@ -217,6 +223,7 @@ fn merge_pr_sync_requires_session_worktree_for_conflict_hooks() {
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "merge-pr",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
 
@@ -255,6 +262,7 @@ fn merge_pr_analyze_submit_key_targets_dedicated_goal_for_worktree_suggestion() 
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "merge-pr",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
 

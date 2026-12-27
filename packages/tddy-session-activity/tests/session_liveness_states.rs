@@ -9,7 +9,7 @@ use std::path::Path;
 use tddy_core::agent_run_record::{record_agent_ended_on, record_agent_running_on};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::a_session_metadata;
-use tddy_core::write_session_metadata;
+use tddy_core::write_session_metadata_on;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_session_activity::session_reader::{
     list_sessions_in_dir, DaemonSessionListing, SessionLiveness,
@@ -23,7 +23,12 @@ fn a_sessions_base_where(run: impl Fn(&Path)) -> tempfile::TempDir {
     let base = tempfile::tempdir().unwrap();
     let dir = base.path().join(SESSIONS_SUBDIR).join(SESSION);
     std::fs::create_dir_all(&dir).unwrap();
-    write_session_metadata(&dir, &a_session_metadata().with_session_id(SESSION).build()).unwrap();
+    write_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &dir,
+        &a_session_metadata().with_session_id(SESSION).build(),
+    )
+    .unwrap();
     run(&dir);
     base
 }

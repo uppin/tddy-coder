@@ -197,7 +197,11 @@ fn plan_action(
 ) -> Result<SandboxPlan, BuildError> {
     let (egress, oauth_inbound) = lower_network(tools);
     refuse_hosts(tools, &egress)?;
-    let grants = lower_tools(tools, &jail.bin_dir(), &HostBinaryLibraries);
+    let grants = lower_tools(
+        tools,
+        &jail.bin_dir(),
+        &HostBinaryLibraries(std::sync::Arc::new(tddy_fs::DiskFs)),
+    );
 
     let cwd = spec
         .working_dir
@@ -230,29 +234,32 @@ fn plan_action(
     let mut env = spec.env.clone();
     env.extend(jail_env);
 
-    let mut plan = build_process_plan(ProcessPlanRequest {
-        project_root: jail.root.clone(),
-        scratch_dir: jail.scratch.clone(),
-        egress_dir: jail.out.clone(),
-        profile_path: jail.profile.clone(),
-        command: launcher_argv(&spec.command, &jail.stdout(), &jail.stderr()),
-        env,
-        // FIXME(build-tools): the backend also grants `process-exec` on every writable mount, so an
-        // output the action wrote is executable inside the same jail. A write grant without an exec
-        // grant would close that; the plan has no such grant yet.
-        mounts: spec
-            .outputs
-            .iter()
-            .map(|output| MountSpec::read_write(output.host_path.clone()))
-            .collect(),
-        // The shell recipe is the baseline every confined command runs in: the OS's own binaries
-        // are executable, and the closure's binaries are the only addition.
-        recipe: SandboxRecipe::Shell,
-        host_home: None,
-        cwd: Some(cwd),
-        extra_reads,
-        stdin: None,
-    })
+    let mut plan = build_process_plan(
+        &tddy_fs::DiskFs,
+        ProcessPlanRequest {
+            project_root: jail.root.clone(),
+            scratch_dir: jail.scratch.clone(),
+            egress_dir: jail.out.clone(),
+            profile_path: jail.profile.clone(),
+            command: launcher_argv(&spec.command, &jail.stdout(), &jail.stderr()),
+            env,
+            // FIXME(build-tools): the backend also grants `process-exec` on every writable mount, so an
+            // output the action wrote is executable inside the same jail. A write grant without an exec
+            // grant would close that; the plan has no such grant yet.
+            mounts: spec
+                .outputs
+                .iter()
+                .map(|output| MountSpec::read_write(output.host_path.clone()))
+                .collect(),
+            // The shell recipe is the baseline every confined command runs in: the OS's own binaries
+            // are executable, and the closure's binaries are the only addition.
+            recipe: SandboxRecipe::Shell,
+            host_home: None,
+            cwd: Some(cwd),
+            extra_reads,
+            stdin: None,
+        },
+    )
     .map_err(|e| jail_error(&spec.id, e))?;
     plan.symlinks.extend(grants.symlinks);
     // A plan's network defaults to any egress, so the closure's own policy is set explicitly.

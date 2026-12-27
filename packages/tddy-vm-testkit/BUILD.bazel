@@ -4,6 +4,8 @@ tddy_rust_crate(
     name = "tddy-vm-testkit",
     testonly = True,
     deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-vm",
     ],
     # The suites that boot a guest (their tests are `#[ignore]`d): non-hermetic qemu targets, run by

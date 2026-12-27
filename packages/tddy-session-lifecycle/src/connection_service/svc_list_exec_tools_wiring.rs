@@ -98,12 +98,13 @@ pub(crate) fn list_exec_tools_from_jail(
             bound.session_id, req.session_id
         )));
     }
-    let metadata = tddy_core::read_session_metadata(&bound.session_dir).map_err(|e| {
-        Status::not_found(format!(
-            "session {}: cannot read its record to tell which tools it is offered ({e})",
-            bound.session_id
-        ))
-    })?;
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &bound.session_dir)
+        .map_err(|e| {
+            Status::not_found(format!(
+                "session {}: cannot read its record to tell which tools it is offered ({e})",
+                bound.session_id
+            ))
+        })?;
     let role = tddy_agent_launch::conversation_spawn::session_tool_role(&metadata);
     let catalogue = session_offered_catalog_for(role, choices);
     // The work tools follow the queue alone — the queue reads on this host, and with them the
@@ -144,7 +145,8 @@ mod tests {
                 "workspace",
             )
         };
-        tddy_core::write_session_metadata(dir.path(), &metadata).expect("the record is written");
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, dir.path(), &metadata)
+            .expect("the record is written");
         let bound = BoundJailSession {
             session_id: session_id.to_string(),
             session_dir: dir.path().to_path_buf(),
@@ -203,7 +205,7 @@ mod tests {
     #[test]
     fn a_stack_node_jail_is_answered_status_and_read_for_its_stack() {
         // Given an orchestrator whose node n1 is bound to a session that runs in a jail
-        let host = a_stack_host();
+        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
         let orch = host.orchestrator(
             "orch",
             WorkQueue {
@@ -217,9 +219,10 @@ mod tests {
                 ..Default::default()
             },
         );
-        let mut meta = tddy_core::read_session_metadata(&orch).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &orch).unwrap();
         meta.session_role = Some("orchestrator".to_string());
-        tddy_core::session_metadata::write_session_metadata(&orch, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &orch, &meta)
+            .unwrap();
         let child = host.session(
             "child",
             Changeset {

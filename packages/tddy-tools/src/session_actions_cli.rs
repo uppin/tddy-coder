@@ -11,8 +11,8 @@ use std::path::Path;
 use log::{debug, info};
 
 use tddy_core::session_actions::{
-    classify_session_actions_exit_code, invoke_action_in_session_dir, list_actions_in_session_dir,
-    DiscoveryQuery,
+    classify_session_actions_exit_code, invoke_action_in_session_dir_on,
+    list_actions_in_session_dir, DiscoveryQuery,
 };
 
 /// Local (non-relay) `list-actions` implementation.
@@ -34,7 +34,8 @@ pub fn run_list_actions(
         limit,
         offset,
     };
-    let out = list_actions_in_session_dir(session_dir, &query).map_err(anyhow::Error::from)?;
+    let out = list_actions_in_session_dir(&tddy_fs::DiskFs, session_dir, &query)
+        .map_err(anyhow::Error::from)?;
     println!("{}", serde_json::to_string(&out)?);
     Ok(())
 }
@@ -52,7 +53,7 @@ pub fn run_invoke_action(
         session_dir.display()
     );
 
-    match invoke_action_in_session_dir(session_dir, action_id, data_json) {
+    match invoke_action_in_session_dir_on(&tddy_fs::DiskFs, session_dir, action_id, data_json) {
         Ok(v) => {
             println!("{}", serde_json::to_string(&v)?);
             Ok(())

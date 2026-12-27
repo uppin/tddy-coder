@@ -295,16 +295,8 @@ pub struct InitialToolSessionMetadataOpts {
 ///
 /// `session_id` is taken from `session_dir`'s final path segment so it stays aligned with the
 /// on-disk layout (`…/sessions/<id>/`).
-pub fn write_initial_tool_session_metadata(
-    session_dir: &Path,
-    opts: InitialToolSessionMetadataOpts,
-) -> Result<(), crate::WorkflowError> {
-    write_initial_tool_session_metadata_on(&tddy_fs::DiskFs, session_dir, opts)
-}
-
-/// [`write_initial_tool_session_metadata`] through the filesystem port.
 pub fn write_initial_tool_session_metadata_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     opts: InitialToolSessionMetadataOpts,
 ) -> Result<(), crate::WorkflowError> {
@@ -370,16 +362,8 @@ pub fn write_initial_tool_session_metadata_on(
 /// Goes through the port's atomic write: a session whose `.session.yaml` is
 /// truncated is a session the daemon and the web can no longer see, even while its agent process
 /// is alive, so a failed rewrite must leave the previous file standing rather than empty it.
-pub fn write_session_metadata(
-    session_dir: &Path,
-    metadata: &SessionMetadata,
-) -> Result<(), crate::WorkflowError> {
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, metadata)
-}
-
-/// [`write_session_metadata`] through the filesystem port.
 pub fn write_session_metadata_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     metadata: &SessionMetadata,
 ) -> Result<(), crate::WorkflowError> {
@@ -396,16 +380,8 @@ pub fn write_session_metadata_on(
 /// and writes it back. All other fields are preserved.
 ///
 /// Used by the `ReportSessionStatus` gRPC handler to record the latest hook-reported status.
-pub fn update_activity_status(
-    session_dir: &Path,
-    status: &str,
-) -> Result<(), crate::WorkflowError> {
-    update_activity_status_on(&tddy_fs::DiskFs, session_dir, status)
-}
-
-/// [`update_activity_status`] through the filesystem port.
 pub fn update_activity_status_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     status: &str,
 ) -> Result<(), crate::WorkflowError> {
@@ -421,16 +397,8 @@ pub fn update_activity_status_on(
 /// Writes only when the flag changes: a status report that leaves it alone — nearly all of them —
 /// does not rewrite the file. Used by the `ReportSessionStatus` handler alongside the pending
 /// question it records or clears (`#home-inbox` 3/8).
-pub fn set_pending_elicitation(
-    session_dir: &Path,
-    pending: bool,
-) -> Result<(), crate::WorkflowError> {
-    set_pending_elicitation_on(&tddy_fs::DiskFs, session_dir, pending)
-}
-
-/// [`set_pending_elicitation`] through the filesystem port.
 pub fn set_pending_elicitation_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     pending: bool,
 ) -> Result<(), crate::WorkflowError> {
@@ -444,13 +412,8 @@ pub fn set_pending_elicitation_on(
 }
 
 /// Read session metadata from the session directory.
-pub fn read_session_metadata(session_dir: &Path) -> Result<SessionMetadata, crate::WorkflowError> {
-    read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_session_metadata`] through the filesystem port.
 pub fn read_session_metadata_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<SessionMetadata, crate::WorkflowError> {
     let path = session_dir.join(SESSION_METADATA_FILENAME);
@@ -475,11 +438,11 @@ pub fn read_session_metadata_on(
 /// session directory points git at a path that is not a repository, which is how a merged PR came to
 /// read as "no PR exists" (PRD: docs/ft/coder/pr-stack-live-status.md, C3/D8).
 #[must_use]
-pub fn repo_root_for_session(session_dir: &Path) -> Option<PathBuf> {
-    crate::read_changeset(session_dir)
+pub fn repo_root_for_session(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> Option<PathBuf> {
+    crate::read_changeset_on(fs, session_dir)
         .ok()
         .and_then(|changeset| changeset.repo_path)
-        .or_else(|| read_session_metadata(session_dir).ok()?.repo_path)
+        .or_else(|| read_session_metadata_on(fs, session_dir).ok()?.repo_path)
         .map(PathBuf::from)
 }
 
@@ -534,10 +497,12 @@ mod tests {
         };
 
         // When its record is written and read back
-        write_session_metadata(dir.path(), &metadata).expect("the record is written");
+        write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &metadata)
+            .expect("the record is written");
         let file = fs::read_to_string(dir.path().join(SESSION_METADATA_FILENAME))
             .expect("the record is on disk");
-        let read = read_session_metadata(dir.path()).expect("the record reads back");
+        let read = read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("the record reads back");
 
         // Then the file names the target's kind and host, and the target survives
         assert!(
@@ -561,10 +526,12 @@ mod tests {
         };
 
         // When its record is written and read back
-        write_session_metadata(dir.path(), &metadata).expect("the record is written");
+        write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &metadata)
+            .expect("the record is written");
         let file = fs::read_to_string(dir.path().join(SESSION_METADATA_FILENAME))
             .expect("the record is on disk");
-        let read = read_session_metadata(dir.path()).expect("the record reads back");
+        let read = read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("the record reads back");
 
         // Then the owner subject survives, named in the file
         assert!(file.contains("owner_subject: ada-on-github"), "{file}");
@@ -606,7 +573,8 @@ mod tests {
         let session_dir = tmp.join("sessions").join(sid);
         fs::create_dir_all(&session_dir).unwrap();
 
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "proj-1".to_string(),
@@ -627,7 +595,7 @@ mod tests {
         )
         .unwrap();
 
-        let read = read_session_metadata(&session_dir).unwrap();
+        let read = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
         assert_eq!(read.session_id, sid);
         assert_eq!(read.project_id, "proj-1");
         assert_eq!(read.status, "active");
@@ -654,7 +622,8 @@ mod tests {
         let session_dir = tmp.join("sessions").join(sid);
         fs::create_dir_all(&session_dir).unwrap();
 
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "proj-claude".to_string(),
@@ -675,7 +644,7 @@ mod tests {
         )
         .unwrap();
 
-        let read = read_session_metadata(&session_dir).unwrap();
+        let read = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
         assert_eq!(
             read.session_type.as_deref(),
             Some("claude-cli"),
@@ -725,7 +694,8 @@ status: active
             .join("019f243a-8e31-7203-81dd-53f5ef8b9352");
         fs::create_dir_all(&session_dir).unwrap();
 
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "proj-prstack".to_string(),
@@ -737,7 +707,7 @@ status: active
         .unwrap();
 
         // When the metadata is read back (as resume does)
-        let read = read_session_metadata(&session_dir).unwrap();
+        let read = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then both the agent and the recipe survive the round-trip
         assert_eq!(
@@ -790,7 +760,8 @@ status: active
         let session_dir = tmp.join("sessions").join("sess-act-rt");
         fs::create_dir_all(&session_dir).unwrap();
 
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "proj-rt".to_string(),
@@ -803,7 +774,7 @@ status: active
         )
         .unwrap();
 
-        let read = read_session_metadata(&session_dir).unwrap();
+        let read = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
         assert_eq!(
             read.activity_status.as_deref(),
             Some("Running"),
@@ -821,7 +792,8 @@ status: active
         let session_dir = tmp.join("sessions").join("sess-ht-none");
         fs::create_dir_all(&session_dir).unwrap();
 
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "proj-ht".to_string(),
@@ -878,7 +850,8 @@ status: active
         let _ = fs::remove_dir_all(&tmp);
         let session_dir = tmp.join("sessions").join("sess-nospace");
         fs::create_dir_all(&session_dir).unwrap();
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "proj-nospace".to_string(),
@@ -892,8 +865,9 @@ status: active
         // root ignores permission bits, leaving nothing for this case to observe.
         let unwritable = std::fs::File::create(session_dir.join(".probe")).is_err();
 
-        let result = update_activity_status(&session_dir, "WaitingForInput");
-        let after = read_session_metadata(&session_dir);
+        let result =
+            update_activity_status_on(&tddy_fs_testing::DiskFs, &session_dir, "WaitingForInput");
+        let after = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir);
         fs::set_permissions(&session_dir, fs::Permissions::from_mode(0o755)).unwrap();
         let _ = fs::remove_dir_all(&tmp);
 
@@ -922,7 +896,8 @@ status: active
         fs::create_dir_all(&session_dir).unwrap();
 
         let original_updated_at = "2026-06-13T10:00:00Z";
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "proj-upd".to_string(),
@@ -934,15 +909,16 @@ status: active
         .unwrap();
         // Manually set a known `updated_at` for comparison.
         {
-            let mut meta = read_session_metadata(&session_dir).unwrap();
+            let mut meta =
+                read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
             meta.updated_at = original_updated_at.to_string();
-            write_session_metadata(&session_dir, &meta).unwrap();
+            write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
         }
 
-        update_activity_status(&session_dir, "WaitingForInput")
+        update_activity_status_on(&tddy_fs_testing::DiskFs, &session_dir, "WaitingForInput")
             .expect("update_activity_status must succeed");
 
-        let updated = read_session_metadata(&session_dir).unwrap();
+        let updated = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
         assert_eq!(
             updated.activity_status.as_deref(),
             Some("WaitingForInput"),

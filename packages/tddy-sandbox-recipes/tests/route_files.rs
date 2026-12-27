@@ -26,22 +26,25 @@ fn a_route_with_a_config_file(name: &str) -> HarnessRoute {
 }
 
 fn a_routed_plan(scratch: &Path, route: Option<HarnessRoute>) -> Result<SandboxPlan, SandboxError> {
-    build_runner_plan(RunnerPlanRequest {
-        project_root: scratch.join("repo"),
-        scratch_dir: scratch.join("scratch"),
-        egress_dir: scratch.join("egress"),
-        profile_path: scratch.join("profile.sb"),
-        runner_argv: vec!["/opt/tddy-sandbox-runner".to_string()],
-        env: BTreeMap::new(),
-        loopback_allow_ports: Vec::new(),
-        ipc_socket: None,
-        mounts: Vec::new(),
-        recipe: None,
-        host_home: None,
-        route,
-        context_dir: None,
-        stdio: false,
-    })
+    build_runner_plan(
+        &tddy_fs_testing::DiskFs,
+        RunnerPlanRequest {
+            project_root: scratch.join("repo"),
+            scratch_dir: scratch.join("scratch"),
+            egress_dir: scratch.join("egress"),
+            profile_path: scratch.join("profile.sb"),
+            runner_argv: vec!["/opt/tddy-sandbox-runner".to_string()],
+            env: BTreeMap::new(),
+            loopback_allow_ports: Vec::new(),
+            ipc_socket: None,
+            mounts: Vec::new(),
+            recipe: None,
+            host_home: None,
+            route,
+            context_dir: None,
+            stdio: false,
+        },
+    )
 }
 
 fn mode_of(path: &Path) -> u32 {

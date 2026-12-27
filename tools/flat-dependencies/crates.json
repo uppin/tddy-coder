@@ -616,6 +616,11 @@
       "class": "deep_module",
       "note": "A subagent conversation's own branch and worktree: lazy creation, one commit per mutating call, and the hand-over to the caller"
     },
+    "tddy-subagent-worktree-whole-wiring-tests": {
+      "path": "packages/tddy-subagent-worktree/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-subagent-worktree that drive its per-call rule with tddy-tool-engine's executor"
+    },
     "tddy-supervisor": {
       "path": "packages/tddy-supervisor",
       "class": "deep_module",

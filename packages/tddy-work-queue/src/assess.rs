@@ -5,6 +5,7 @@ use std::path::Path;
 
 use tddy_core::changeset::WorkQueue;
 use tddy_core::workflow::ids::WorkflowState;
+use tddy_fs_contract::Fs;
 
 use tddy_github::pr_api::GithubPrApi;
 
@@ -70,13 +71,14 @@ pub fn effective_base_ref(node_id: &str, views: &[NodeView], default_branch: &st
 
 /// Assemble NodeView list from orchestrator changeset + child changesets + live GitHub.
 pub fn assemble_views(
+    fs: &dyn Fs,
     parent_dir: &Path,
     sessions_root: &Path,
     stack: &WorkQueue,
     gh: &dyn GithubPrApi,
     _default_branch: &str,
 ) -> Result<Vec<NodeView>, tddy_core::WorkflowError> {
-    assemble_views_with(parent_dir, sessions_root, stack, |branch| {
+    assemble_views_with(fs, parent_dir, sessions_root, stack, |branch| {
         Ok(gh
             .get_open_pr(branch)?
             .map(|pr| (pr.number, pr.base_branch)))
@@ -88,12 +90,13 @@ pub fn assemble_views(
 /// only part that reads GitHub, so a caller that reads through the inbox answers it from rows it has
 /// already fetched (see `inbox_reads`).
 pub(crate) fn assemble_views_with(
+    fs: &dyn Fs,
     parent_dir: &Path,
     sessions_root: &Path,
     stack: &WorkQueue,
     mut open_pr_of: impl FnMut(&str) -> Result<Option<(u64, String)>, tddy_core::WorkflowError>,
 ) -> Result<Vec<NodeView>, tddy_core::WorkflowError> {
-    use tddy_core::changeset::{read_changeset, resolve_stack_node_branch};
+    use tddy_core::changeset::{read_changeset_on, resolve_stack_node_branch};
     use tddy_core::session_lifecycle::unified_session_dir_path;
 
     let order = stack.topo_order()?;
@@ -110,11 +113,11 @@ pub(crate) fn assemble_views_with(
         // The branch a node stands on, hydrated from its child session when the node itself never
         // recorded one. Empty means "this node owns no branch yet" — never a fabricated name, which
         // would make the view claim a ref that does not exist.
-        let branch = resolve_stack_node_branch(sessions_root, node).unwrap_or_default();
+        let branch = resolve_stack_node_branch(fs, sessions_root, node).unwrap_or_default();
 
         let (child_state, child_phase) = if let Some(ref session_id) = node.session_id {
             let child_dir = unified_session_dir_path(sessions_root, session_id);
-            match read_changeset(&child_dir) {
+            match read_changeset_on(fs, &child_dir) {
                 Ok(cs) => {
                     let state = cs.state.current.clone();
                     let phase = workflow_state_to_child_phase(&state);

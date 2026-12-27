@@ -13,7 +13,8 @@ const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-0000000000a1";
 
 fn a_host_with_a_project_at(git_url: &str) -> (DaemonSessionHost, tempfile::TempDir) {
     let data = tempfile::tempdir().expect("data tempdir");
-    crate::project_storage::write_projects(
+    crate::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &data.path().join("projects"),
         &[crate::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

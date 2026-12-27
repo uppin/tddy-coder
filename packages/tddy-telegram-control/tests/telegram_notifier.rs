@@ -61,7 +61,7 @@ fn write_config(yaml: &str) -> DaemonConfig {
     std::fs::write(&path, yaml).unwrap();
     // Every load needs a users.yaml beside the config; this daemon maps nobody.
     std::fs::write(dir.path().join("users.yaml"), "[]\n").unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 fn telegram_enabled_config() -> DaemonConfig {

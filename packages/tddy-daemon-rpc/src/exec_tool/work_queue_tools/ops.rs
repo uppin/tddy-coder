@@ -165,8 +165,9 @@ pub(super) fn run(env: &OpEnv, github: &GithubSource, op: WorkQueueOp) -> Result
             // the staged path taught us to avoid. The queue id is the owner session's, whose
             // directory holds the files.
             if let Some(queue_id) = &env.queue_id {
-                if let Err(e) = tddy_core::session_work_queue_files::SessionWorkQueueFiles::new(
+                if let Err(e) = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
                     env.sessions_base.join("sessions"),
+                    std::sync::Arc::new(tddy_fs::DiskFs),
                 )
                 .remove_item(queue_id, &node_id)
                 {
@@ -310,7 +311,7 @@ pub(super) fn status_answer(env: &OpEnv, refresh_error: Option<String>) -> Resul
             let (wave, binding_needs) = waves_ops::wave_and_needs(derived.as_ref(), &n.node_id);
             // The item's actual branch: what it records, else a linked session's, else its PR's.
             // Resolved for display only — a fallback-derived branch is never written back.
-            let branch = resolve_stack_node_branch(&env.sessions_base, n)
+            let branch = resolve_stack_node_branch(&tddy_fs::DiskFs, &env.sessions_base, n)
                 .or_else(|| n.pr.as_ref().map(|pr| pr.head_branch.clone()));
             json!({
                 "wave": wave,

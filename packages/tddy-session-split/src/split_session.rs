@@ -530,8 +530,11 @@ mod tests {
 
     fn an_agent_host() -> AnAgentHost {
         let home = tempfile::tempdir().unwrap();
-        let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE))
-            .expect("the agent host generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &home.path().join(SIGNING_KEY_FILE),
+        )
+        .expect("the agent host generates its keypair");
         let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
         AnAgentHost {
             key,

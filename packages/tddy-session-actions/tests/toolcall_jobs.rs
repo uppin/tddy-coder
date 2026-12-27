@@ -50,7 +50,7 @@ fn job_registry_round_trip_load_and_terminal_transition() {
     let session = unique_jobs_session_root("registry");
 
     // When / Then
-    SessionActionJobRegistry::load(session.as_path())
+    SessionActionJobRegistry::load(&tddy_fs_testing::DiskFs, session.as_path())
         .expect("job registry load must succeed and return a typed handle");
 }
 
@@ -61,7 +61,7 @@ fn job_registry_timeout_bookkeeping_exposes_bounded_wait_deadline() {
     let session = unique_jobs_session_root("timeout_bookkeeping");
 
     // When / Then
-    SessionActionJobRegistry::load(session.as_path())
+    SessionActionJobRegistry::load(&tddy_fs_testing::DiskFs, session.as_path())
         .expect("registry must initialize timeout metadata for bounded wait operations");
 }
 
@@ -74,6 +74,7 @@ fn invoke_blocking_returns_ok_with_exit_code_payload() {
 
     // When
     let outcome = invoke_session_action(
+        tddy_fs_testing::disk_fs(),
         session.as_path(),
         None,
         "unit-action",
@@ -101,6 +102,7 @@ fn wait_without_timeout_returns_completed_disposition() {
     let session = unique_jobs_session_root("wait_unit");
     write_fixture_unit_action(&session);
     let job_id = match invoke_session_action(
+        tddy_fs_testing::disk_fs(),
         session.as_path(),
         None,
         "unit-action",
@@ -114,7 +116,7 @@ fn wait_without_timeout_returns_completed_disposition() {
     };
 
     // When
-    let out = wait_session_action_job(session.as_path(), &job_id, None)
+    let out = wait_session_action_job(&tddy_fs_testing::DiskFs, session.as_path(), &job_id, None)
         .expect("wait API must surface terminal disposition once jobs run");
 
     // Then
@@ -134,7 +136,12 @@ fn stop_unknown_job_id_returns_structured_unknown_job_error() {
     let session = unique_jobs_session_root("stop_unknown_unit");
 
     // When
-    let err = stop_session_action_job(session.as_path(), "not-a-registered-job").unwrap_err();
+    let err = stop_session_action_job(
+        &tddy_fs_testing::DiskFs,
+        session.as_path(),
+        "not-a-registered-job",
+    )
+    .unwrap_err();
 
     // Then
     assert!(

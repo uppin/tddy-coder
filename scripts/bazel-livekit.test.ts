@@ -1,0 +1,177 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { acceptanceLines, excludedUnder } from "./fixtures/acceptance-lists";
+import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
+
+/** The LiveKit suites run under Bazel against one server, not one container per test. */
+
+const ROOT = join(import.meta.dir, "..");
+const SCRIPT = join(import.meta.dir, "bazel-livekit.sh");
+const SUITE = "//packages/tddy-livekit-testkit:nonhermetic-test-livekit_testkit_integration";
+const RUNNING_SERVER = "ws://127.0.0.1:17880";
+
+/** A `docker` that records its commands, and a `curl` that finds every server up. */
+function aHostWithDocker(options: { rmFails?: boolean } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "docker-"));
+  const log = join(dir, "calls");
+  const rmBody = options.rmFails
+    ? `echo "Error response from daemon: cannot remove container: driver failure" >&2\nexit 1`
+    : `echo "$*" >> '${log}'`;
+  writeFileSync(join(dir, "docker"), `#!/bin/bash\ncase "$1" in\n  rm) ${rmBody} ;;\n  *) echo "$*" >> '${log}' ;;\nesac\n`);
+  writeFileSync(join(dir, "curl"), "#!/bin/bash\nexit 0\n");
+  chmodSync(join(dir, "docker"), 0o755);
+  chmodSync(join(dir, "curl"), 0o755);
+  return {
+    path: `${dir}:${process.env.PATH}`,
+    dockerCalls: () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []),
+  };
+}
+
+function runSuite(bazel: FakeBazel, host: ReturnType<typeof aHostWithDocker>, env: Record<string, string> = {}) {
+  const result = spawnSync("bash", [SCRIPT, SUITE], {
+    cwd: ROOT,
+    env: { PATH: host.path, HOME: process.env.HOME, ...bazel.env, ...env },
+    encoding: "utf8",
+  });
+  return { status: result.status, stderr: result.stderr };
+}
+
+describe("bazel-livekit.sh", () => {
+  test("uses a running server and leaves it running", () => {
+    // Given
+    const bazel = aFakeBazel();
+    const host = aHostWithDocker();
+
+    // When
+    const { status } = runSuite(bazel, host, { LIVEKIT_TESTKIT_WS_URL: RUNNING_SERVER });
+
+    // Then
+    expect(status).toBe(0);
+    expect(bazel.callsOf("test")).toEqual([
+      expect.arrayContaining([
+        "--config=livekit",
+        `--test_env=LIVEKIT_TESTKIT_WS_URL=${RUNNING_SERVER}`,
+        SUITE,
+      ]),
+    ]);
+    expect(host.dockerCalls()).toEqual([]);
+  });
+
+  test("starts a server when none is named, and stops it afterwards", () => {
+    // Given
+    const bazel = aFakeBazel();
+    const host = aHostWithDocker();
+
+    // When
+    const { status } = runSuite(bazel, host);
+
+    // Then
+    expect(status).toBe(0);
+    expect(bazel.callsOf("test").flat()).toContainEqual(
+      expect.stringMatching(/^--test_env=LIVEKIT_TESTKIT_WS_URL=ws:\/\/127\.0\.0\.1:\d+$/),
+    );
+    expect(host.dockerCalls()[0]).toStartWith("run ");
+    expect(host.dockerCalls().at(-1)).toStartWith("rm ");
+  });
+
+  test("stops the server it started when a test fails, and returns the failure", () => {
+    // Given
+    const bazel = aFakeBazel({ failing: [SUITE] });
+    const host = aHostWithDocker();
+
+    // When
+    const { status } = runSuite(bazel, host);
+
+    // Then
+    expect(status).toBe(1);
+    expect(host.dockerCalls().at(-1)).toStartWith("rm ");
+  });
+
+  test("says when stopping the server it started failed, removes its temporary file, and still returns the run's failure", () => {
+    // Given
+    const bazel = aFakeBazel({ failing: [SUITE] });
+    const host = aHostWithDocker({ rmFails: true });
+    const tmp = mkdtempSync(join(tmpdir(), "bazel-livekit-tmp-"));
+
+    // When
+    const { status, stderr } = runSuite(bazel, host, { TMPDIR: tmp });
+
+    // Then
+    expect(status).toBe(1);
+    expect(stderr).toContain("stopping the server it started failed");
+    expect(readdirSync(tmp)).toEqual([]);
+  });
+});
+
+describe("the LiveKit suites", () => {
+  test("are not left out of Bazel", () => {
+    expect(
+      excludedUnder(
+        "packages/tddy-daemon",
+        "packages/tddy-livekit-compat-tests",
+        "packages/tddy-livekit-testkit",
+        "packages/tddy-session-lifecycle/tests/session_room_acceptance.rs",
+        "packages/tddy-session-lifecycle/whole",
+        "packages/tddy-worktree-service/tests/real_git_interop.rs",
+        "packages/tddy-worktree-service/tests/remote_git_livekit_acceptance.rs",
+      ),
+    ).toEqual([]);
+  });
+
+  test("are all 37 of them `livekit` tests", () => {
+    // When
+    const suites = acceptanceLines().filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit");
+
+    // Then
+    expect(suites).toHaveLength(37);
+  });
+
+  test("and no other suite are selected by the LiveKit filterset, so every suite runs in one place", async () => {
+    // Given the LiveKit filterset, the workspace's integration-test binaries, and each acceptance
+    // label's package name read from the workspace.
+    const { parseFilterset, matches } = await import("./nextest-filterset");
+    const { testBinaries, workspacePackages } = await import("./nextest-serial-groups");
+
+    const packageOf = new Map(
+      workspacePackages(ROOT).map(({ name, dir }) => [dir.slice(ROOT.length + 1), name]),
+    );
+    const labels = acceptanceLines()
+      .filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit")
+      .map(([, , label]) => label);
+    const expected = labels.map((label) => {
+      const [, path, binary] = label.match(/^\/\/(packages\/[^:]+):nonhermetic-test-(.+)$/)!;
+      return `${packageOf.get(path)}::${binary}`;
+    });
+
+    // When the filterset is evaluated against the real workspace.
+    const filter = parseFilterset(await Bun.file(join(ROOT, ".config/rust-livekit-e2e.filterset")).text());
+    const selected = testBinaries(ROOT)
+      .filter((binary) => matches(filter, binary))
+      .map((binary) => `${binary.package}::${binary.binary}`);
+
+    // Then it names exactly the 37 suites the acceptance lists run through scripts/bazel-livekit.sh —
+    // no guard suite that needs no server (it runs in `Rust tests`), no same-named suite of another
+    // package (a bare binary() term would drop it from the cargo legs).
+    expect(selected.sort()).toEqual([...expected].sort());
+  });
+});
+
+describe("the Rust LiveKit e2e tests check", () => {
+  test("runs scripts/bazel-livekit.sh and no cargo", () => {
+    // Given
+    const { jobs } = Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      jobs: Record<string, { name?: string; steps?: { run?: string }[] }>;
+    };
+
+    // When
+    const check = Object.values(jobs).find((job) => job.name === "Rust LiveKit e2e tests");
+    const commands = (check?.steps ?? []).map((step) => step.run ?? "").join("\n");
+
+    // Then
+    expect(commands).toContain("scripts/bazel-livekit.sh");
+    expect(commands).not.toContain("cargo");
+  });
+});

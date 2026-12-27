@@ -247,8 +247,12 @@ async fn accepts_ssh_as_the_policy_user_with_the_generated_per_vm_key() {
 
     // Given a guest whose cloud-init seed authorized a freshly generated per-VM keypair
     let dir = tempdir().unwrap();
-    let keys = tddy_vm::library::generate_vm_ssh_keypair(dir.path(), "ssh-login")
-        .expect("per-VM keypair must be generatable");
+    let keys = tddy_vm::library::generate_vm_ssh_keypair_on(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        "ssh-login",
+    )
+    .expect("per-VM keypair must be generatable");
 
     let mut user_data = a_console_loginable_user_data("ssh-login");
     user_data.users[0].ssh_authorized_keys =

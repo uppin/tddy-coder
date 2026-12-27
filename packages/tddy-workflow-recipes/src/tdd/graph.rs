@@ -23,7 +23,7 @@ pub const TDD_INTERVIEW_GRAPH_HANDOFF_VERSION: u32 = 2;
 pub fn build_tdd_workflow_graph(
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Graph {
     let interview = Arc::new(BackendInvokeTask::from_recipe(
         "interview",
@@ -32,7 +32,7 @@ pub fn build_tdd_workflow_graph(
         backend.clone(),
         fs.clone(),
     ));
-    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone()));
+    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone(), fs.clone()));
     let acc = Arc::new(BackendInvokeTask::from_recipe(
         "acceptance-tests",
         GoalId::new("acceptance-tests"),
@@ -79,7 +79,7 @@ pub fn build_tdd_workflow_graph(
 pub fn build_full_tdd_workflow_graph(
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Graph {
     let interview = Arc::new(BackendInvokeTask::from_recipe(
         "interview",
@@ -88,7 +88,7 @@ pub fn build_full_tdd_workflow_graph(
         backend.clone(),
         fs.clone(),
     ));
-    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone()));
+    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone(), fs.clone()));
     let acc = Arc::new(BackendInvokeTask::from_recipe(
         "acceptance-tests",
         GoalId::new("acceptance-tests"),

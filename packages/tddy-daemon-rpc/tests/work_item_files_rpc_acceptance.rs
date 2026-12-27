@@ -36,7 +36,10 @@ fn a_host_holding_a_queue_with_one_item() -> (Host, WorkQueueAddress) {
 }
 
 fn queue_address(host: &Host) -> WorkQueueAddress {
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
         .expect("the owner gets its queue");
@@ -156,7 +159,8 @@ fn staged_copy(staging_id: &str, file_name: &str) -> Option<Vec<u8>> {
 }
 
 fn project_repo_of(host: &Host) -> std::path::PathBuf {
-    let project = tddy_projects::project_storage::find_project(
+    let project = tddy_projects::project_storage::find_project_on(
+        &tddy_fs_testing::DiskFs,
         &host.sessions.path().join("projects"),
         THIS_PROJECT,
     )

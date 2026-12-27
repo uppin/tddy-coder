@@ -30,6 +30,7 @@ use tokio_util::sync::CancellationToken;
 
 mod chatter;
 mod code_action_op;
+mod construction;
 mod declarations;
 pub mod detach_method;
 mod documents;
@@ -43,6 +44,7 @@ mod inline_paths;
 mod introduced;
 mod item_move;
 mod item_path;
+mod loading;
 mod module_reparent;
 mod nested_modules;
 mod prelude_shadow;
@@ -272,12 +274,12 @@ fn negotiated_encoding(handshake: &Value) -> &str {
 /// dozen separate declarations, and which of them merge depends on the order the names came back in.
 /// Asking for crate-level grouping, enforced, makes the result both tidier and the same every run.
 pub fn server_settings() -> Value {
-    json!({
-        "imports": {
-            "granularity": { "group": "crate", "enforce": true },
-            "merge": { "glob": false }
-        }
-    })
+    let mut settings = tddy_lsp::rust_analyzer_settings();
+    settings["imports"] = json!({
+        "granularity": { "group": "crate", "enforce": true },
+        "merge": { "glob": false }
+    });
+    settings
 }
 
 /// The declaration an assist leaves behind for the client to rename, split so the identifier's
@@ -459,7 +461,7 @@ pub struct RustBackend {
     /// What the server has said while this client was waiting on an answer.
     chatter: ServerChatter,
     /// The filesystem port file reads run through.
-    pub(crate) fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// How a wait learns that its caller has stopped waiting.
     ///
     /// This is the only thing that ends a wait other than the server becoming ready. There is no
@@ -553,39 +555,6 @@ use server_process::without_hollow_imports;
 pub use support::RustSupport;
 
 impl RustBackend {
-    pub fn new(
-        binary: impl Into<PathBuf>,
-        cargo_home: impl Into<PathBuf>,
-        rustup_home: impl Into<PathBuf>,
-    ) -> Self {
-        Self {
-            binary: binary.into(),
-            cargo_home: cargo_home.into(),
-            rustup_home: rustup_home.into(),
-            server: None,
-            bridge: None,
-            next_id: 0,
-            environment: String::from("<server not started>"),
-            chatter: ServerChatter::default(),
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
-            cancel: CancellationToken::new(),
-            progress: discard(),
-            trace: discard_line,
-            indexed: false,
-            unresolved_token: None,
-            doc_version: 1,
-            claimed: Vec::new(),
-            opened: Vec::new(),
-            projection: projection::PlanProjection::default(),
-            staged_projection: Vec::new(),
-            root: None,
-            document_language: RUST_LANGUAGE.as_str().to_string(),
-            spawns: SpawnRecorder::discard(),
-            wait_heartbeat: WAIT_HEARTBEAT,
-            silence_bounds: SilenceBounds::default(),
-        }
-    }
-
     /// Send progress somewhere. Without this the indexing wait is silent, which is the state the
     /// field report spent two hours in.
     pub fn with_progress(mut self, sink: ProgressSink) -> Self {
@@ -652,51 +621,6 @@ impl RustBackend {
     pub fn with_silence_bounds(mut self, bounds: SilenceBounds) -> Self {
         self.silence_bounds = bounds;
         self
-    }
-
-    /// Attach to an already-initialized rust-analyzer session from `tddy-lsp`.
-    ///
-    /// No child process is spawned; [`LspClientBridge`] forwards requests through the shared
-    /// client via `Handle::current().block_on`.
-    ///
-    /// `cancel` is the caller's own token where it has one — a host serving requests takes it from
-    /// the task it is serving. `None` says nothing but readiness will end a wait, which is what a
-    /// single-shot caller whose process *is* the operation means; [`RustBackend::with_cancellation`]
-    /// attaches one to a backend built elsewhere.
-    pub fn from_lsp_client(
-        client: Arc<LspClient>,
-        cancel: Option<CancellationToken>,
-        progress: ProgressSink,
-    ) -> Self {
-        Self {
-            binary: PathBuf::new(),
-            cargo_home: PathBuf::new(),
-            rustup_home: PathBuf::new(),
-            server: None,
-            bridge: Some(LspClientBridge::new(
-                client,
-                cancel.clone().unwrap_or_default(),
-            )),
-            next_id: 0,
-            environment: String::from("external tddy-lsp client"),
-            chatter: ServerChatter::default(),
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
-            cancel: cancel.unwrap_or_default(),
-            progress,
-            trace: discard_line,
-            indexed: false,
-            unresolved_token: None,
-            doc_version: 1,
-            claimed: Vec::new(),
-            opened: Vec::new(),
-            projection: projection::PlanProjection::default(),
-            staged_projection: Vec::new(),
-            root: None,
-            document_language: RUST_LANGUAGE.as_str().to_string(),
-            spawns: SpawnRecorder::discard(),
-            wait_heartbeat: WAIT_HEARTBEAT,
-            silence_bounds: SilenceBounds::default(),
-        }
     }
 
     /// The workspace root this backend's server is rooted at, which a workspace-relative path in a
@@ -922,11 +846,7 @@ impl RustBackend {
             // The self-spawned transport folds progress in as it reads the stream; a bridged one
             // never sees the stream, so it collects what arrived and folds it in here. Without
             // this the whole load is silent and a timeout cannot say where the server got to.
-            for notification in bridge.notifications_to_fold() {
-                if let Some(line) = self.chatter.absorb(&notification) {
-                    (self.progress)(&line);
-                }
-            }
+            self.fold_what_the_server_sent();
             // A request the run's own token ended is the caller having stopped, and it is reported
             // as the incomplete index it is — folded *after* the drain above, so `how_far` names
             // the furthest the load actually got rather than where it stood one request ago. Not
@@ -975,6 +895,9 @@ impl RustBackend {
     fn request_settled(&mut self, method: &str, params: Value) -> Result<Value> {
         let started = Instant::now();
         for _ in 0..CONTENT_MODIFIED_RETRIES {
+            // Before every send, not only the first: a server cancels what is in flight when it
+            // notices an edit it has to reload for, and the re-send would reach it loading.
+            self.wait_out_a_load_before(method)?;
             let id = self.take_id();
             match self.request(id, method, params.clone()) {
                 Err(RestructureError::ServerCatchingUp) => {
@@ -1556,10 +1479,8 @@ impl RustBackend {
         self.did_open(&uri, &text)?;
         self.ensure_indexed(&uri)?;
 
-        let symbols = self.request_settled(
-            "textDocument/documentSymbol",
-            json!({ "textDocument": { "uri": uri } }),
-        )?;
+        // An empty outline here says the module declares nothing anybody outside can name.
+        let symbols = self.settled_outline(&uri)?;
 
         let mut found = Vec::new();
         for declared in declarations::declarations_within(&symbols) {
@@ -1760,54 +1681,6 @@ impl RustBackend {
             seam_survey::refuse_unsurveyed_range(&declared, &file, range, &items)?;
         }
         Ok(items)
-    }
-
-    /// The document's outline, once the server is able to give one.
-    ///
-    /// Until the server has loaded the workspace it may answer `documentSymbol` for an open document
-    /// with no symbols at all, which reads exactly like a file that defines nothing. That is how
-    /// `restructure anchors` came to refuse every item of every file: it took the first answer.
-    /// (`readiness.rs` notes the server otherwise answers this request from the syntax tree, so
-    /// *whether* a loading server answers early-empty is an unreproduced hypothesis here.)
-    ///
-    /// What *is* reproduced is the opposite hazard, which the original wait had: it looped while the
-    /// outline was empty and `indexed` unset, and nothing on the anchors path sets `indexed`, so a
-    /// file that genuinely defines nothing never returned — against a live rust-analyzer it ran
-    /// until the caller's token fired (180s in the acceptance harness).
-    ///
-    /// An outline with items in it is the server's real answer whenever it arrives. An empty one is
-    /// believed only once the graph has been *observed* loaded — [`Self::outline_is_the_servers_answer`]
-    /// — so a file that genuinely defines nothing (a `mod.rs` of `use` lines, a comments-only file)
-    /// is answered as soon as the server reports itself quiescent, and a degraded index refuses
-    /// rather than vouching for the emptiness. The wait is otherwise ended only by the caller's
-    /// cancellation, as for every other wait here, and then names where the index got to.
-    fn settled_outline(&mut self, uri: &str) -> Result<Value> {
-        let started = Instant::now();
-        let file = relative_to(uri, &self.workspace_root()?)?;
-        let mut waiting = Waiting::begin(
-            WaitStage::the_outline_of(&file),
-            self.wait_heartbeat,
-            started,
-        );
-        loop {
-            let symbols = self.request_settled(
-                "textDocument/documentSymbol",
-                json!({ "textDocument": { "uri": uri } }),
-            )?;
-            if self.outline_is_the_servers_answer(&symbols) {
-                self.refuse_degraded_index()?;
-                return Ok(symbols);
-            }
-            if !self.keep_waiting(Some(&mut waiting), INDEXING_POLL) {
-                return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
-            }
-        }
-    }
-
-    /// Whether `symbols` is an answer about the file rather than the silence of a server still
-    /// loading: it has items, or the server has been seen to finish loading.
-    fn outline_is_the_servers_answer(&self, symbols: &Value) -> bool {
-        !outline_is_empty(symbols) || self.indexed || self.chatter.quiescent()
     }
 
     /// The members of an `impl` the seam cuts through rather than around, with the lines their
@@ -2316,10 +2189,10 @@ impl RustBackend {
             if let Some(position) = find_symbol(&symbols, name) {
                 return Ok(position);
             }
-            if self.indexed || !outline_is_empty(&symbols) {
+            if self.outline_is_the_servers_answer(&symbols) {
                 return Err(failure(format!("`{name}` is not declared in this file")));
             }
-            if !self.keep_waiting(Some(&mut waiting), INDEXING_POLL) {
+            if !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)? {
                 return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
             }
         }
@@ -4337,7 +4210,12 @@ use tddy_service::proto::session::{StartSessionResponse};\n",
     /// A backend with no server behind it. Every wait in this file is decided before a request is
     /// sent, so what ends one is answerable without a language server at all.
     fn a_backend() -> RustBackend {
-        RustBackend::new("/usr/bin/rust-analyzer", "/tmp", "/tmp")
+        RustBackend::new(
+            "/usr/bin/rust-analyzer",
+            "/tmp",
+            "/tmp",
+            tddy_fs_testing::disk_fs(),
+        )
     }
 
     fn a_server_status_saying_quiescent(quiescent: bool) -> Value {

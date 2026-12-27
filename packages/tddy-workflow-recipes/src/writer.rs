@@ -8,13 +8,8 @@ use tddy_core::error::WorkflowError;
 use tddy_workflow::session_artifacts_root;
 
 /// Inject a "Related Documents" section with relative links to peer .md files in `peer_scan_root`.
-pub fn inject_cross_references(content: &str, peer_scan_root: &Path, self_name: &str) -> String {
-    inject_cross_references_on(&tddy_fs::DiskFs, content, peer_scan_root, self_name)
-}
-
-/// [`inject_cross_references`] through the filesystem port.
 pub fn inject_cross_references_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     content: &str,
     peer_scan_root: &Path,
     self_name: &str,
@@ -73,25 +68,10 @@ fn slugify(s: &str, max_len: usize) -> String {
     out.trim_matches('-').to_string()
 }
 
-/// Write the session ID to `.session` in the output directory.
-pub fn write_session_file(output_dir: &Path, session_id: &str) -> Result<(), WorkflowError> {
-    write_session_file_on(&tddy_fs::DiskFs, output_dir, session_id)
-}
-
-/// Read the session ID from `.session` in the plan directory.
-pub fn read_session_file(session_dir: &Path) -> Result<String, WorkflowError> {
-    read_session_file_on(&tddy_fs::DiskFs, session_dir)
-}
-
 /// Write the implementation session ID to `.impl-session` in the plan directory.
 /// Used by the red goal so the green goal can resume the same session.
-pub fn write_impl_session_file(session_dir: &Path, session_id: &str) -> Result<(), WorkflowError> {
-    write_impl_session_file_on(&tddy_fs::DiskFs, session_dir, session_id)
-}
-
-/// [`write_impl_session_file`] through the filesystem port.
 pub fn write_impl_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_id: &str,
 ) -> Result<(), WorkflowError> {
@@ -101,13 +81,8 @@ pub fn write_impl_session_file_on(
 }
 
 /// Read the implementation session ID from `.impl-session` in the plan directory.
-pub fn read_impl_session_file(session_dir: &Path) -> Result<String, WorkflowError> {
-    read_impl_session_file_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_impl_session_file`] through the filesystem port.
 pub fn read_impl_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<String, WorkflowError> {
     let session_path = session_dir.join(".impl-session");
@@ -118,17 +93,8 @@ pub fn read_impl_session_file_on(
 /// Write the primary planning document under `session_dir/artifacts/<prd_basename>`.
 /// PRD must include ## TODO section (parser/agent responsibility).
 /// Injects cross-references to peer documents in the same `artifacts/` directory.
-pub fn write_artifacts(
-    output_dir: &Path,
-    planning: &PlanningOutput,
-    prd_basename: &str,
-) -> Result<(), WorkflowError> {
-    write_artifacts_on(&tddy_fs::DiskFs, output_dir, planning, prd_basename)
-}
-
-/// [`write_artifacts`] through the filesystem port.
 pub fn write_artifacts_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     output_dir: &Path,
     planning: &PlanningOutput,
     prd_basename: &str,
@@ -178,16 +144,8 @@ pub const EXPLORATION_BASENAME: &str = "exploration.md";
 ///
 /// Callers pass the raw exploration markdown body (already confirmed non-blank). Used by the plan
 /// step (`write_artifacts`) and by the bugfix analyze step.
-pub fn write_exploration_file(
-    artifacts_root: &Path,
-    exploration: &str,
-) -> Result<(), WorkflowError> {
-    write_exploration_file_on(&tddy_fs::DiskFs, artifacts_root, exploration)
-}
-
-/// [`write_exploration_file`] through the filesystem port.
 pub fn write_exploration_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     artifacts_root: &Path,
     exploration: &str,
 ) -> Result<(), WorkflowError> {
@@ -205,7 +163,7 @@ pub fn write_exploration_file_on(
 }
 
 fn write_atomic_string(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     content: &str,
 ) -> Result<(), WorkflowError> {
@@ -216,15 +174,10 @@ fn write_atomic_string(
 /// Write demo-plan.md to the plan directory.
 ///
 /// Embeds a JSON front-matter block (`<!-- tddy-demo-recipe: {...} -->`) so that
-/// [`read_demo_plan_file`] can round-trip the full [`DemoPlan`] including the new structured
+/// [`read_demo_plan_file_on`] can round-trip the full [`DemoPlan`] including the new structured
 /// recipe fields (`mode`, `hostfwd`, `deploy_steps`, `verify_command`, `build_target`).
-pub fn write_demo_plan_file(session_dir: &Path, demo: &DemoPlan) -> Result<(), WorkflowError> {
-    write_demo_plan_file_on(&tddy_fs::DiskFs, session_dir, demo)
-}
-
-/// [`write_demo_plan_file`] through the filesystem port.
 pub fn write_demo_plan_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     demo: &DemoPlan,
 ) -> Result<(), WorkflowError> {
@@ -251,17 +204,8 @@ pub fn write_demo_plan_file_on(
 }
 
 /// Write demo-results.md to the plan directory.
-pub fn write_demo_results_file(
-    session_dir: &Path,
-    summary: &str,
-    steps_completed: u32,
-) -> Result<(), WorkflowError> {
-    write_demo_results_file_on(&tddy_fs::DiskFs, session_dir, summary, steps_completed)
-}
-
-/// [`write_demo_results_file`] through the filesystem port.
 pub fn write_demo_results_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     summary: &str,
     steps_completed: u32,
@@ -275,16 +219,8 @@ pub fn write_demo_results_file_on(
 }
 
 /// Write acceptance-tests.md to the plan directory.
-pub fn write_acceptance_tests_file(
-    session_dir: &Path,
-    output: &AcceptanceTestsOutput,
-) -> Result<(), WorkflowError> {
-    write_acceptance_tests_file_on(&tddy_fs::DiskFs, session_dir, output)
-}
-
-/// [`write_acceptance_tests_file`] through the filesystem port.
 pub fn write_acceptance_tests_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &AcceptanceTestsOutput,
 ) -> Result<(), WorkflowError> {
@@ -299,13 +235,8 @@ pub fn write_acceptance_tests_file_on(
 }
 
 /// Write red-output.md to the plan directory.
-pub fn write_red_output_file(session_dir: &Path, output: &RedOutput) -> Result<(), WorkflowError> {
-    write_red_output_file_on(&tddy_fs::DiskFs, session_dir, output)
-}
-
-/// [`write_red_output_file`] through the filesystem port.
 pub fn write_red_output_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &RedOutput,
 ) -> Result<(), WorkflowError> {
@@ -317,13 +248,8 @@ pub fn write_red_output_file_on(
 
 /// Write progress.md to the plan directory. Unfilled checkboxes for failed tests and skeletons.
 /// Next goal uses this to mark items as done, skipped, or failed.
-pub fn write_progress_file(session_dir: &Path, output: &RedOutput) -> Result<(), WorkflowError> {
-    write_progress_file_on(&tddy_fs::DiskFs, session_dir, output)
-}
-
-/// [`write_progress_file`] through the filesystem port.
 pub fn write_progress_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &RedOutput,
 ) -> Result<(), WorkflowError> {
@@ -334,13 +260,8 @@ pub fn write_progress_file_on(
 
 /// Update progress.md in the plan directory with green goal results.
 /// Overwrites with updated checkboxes: [x] for passing, [!] for failing.
-pub fn update_progress_file(session_dir: &Path, output: &GreenOutput) -> Result<(), WorkflowError> {
-    update_progress_file_on(&tddy_fs::DiskFs, session_dir, output)
-}
-
-/// [`update_progress_file`] through the filesystem port.
 pub fn update_progress_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &GreenOutput,
 ) -> Result<(), WorkflowError> {
@@ -351,16 +272,8 @@ pub fn update_progress_file_on(
 
 /// Update acceptance-tests.md in the plan directory with green goal results.
 /// Replaces "failing" with "passing" for tests that now pass.
-pub fn update_acceptance_tests_file(
-    session_dir: &Path,
-    output: &GreenOutput,
-) -> Result<(), WorkflowError> {
-    update_acceptance_tests_file_on(&tddy_fs::DiskFs, session_dir, output)
-}
-
-/// [`update_acceptance_tests_file`] through the filesystem port.
 pub fn update_acceptance_tests_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &GreenOutput,
 ) -> Result<(), WorkflowError> {
@@ -377,16 +290,8 @@ pub fn update_acceptance_tests_file_on(
 
 /// Write evaluation-report.md to session_dir (not working_dir).
 /// Called by the evaluate-changes workflow after a successful backend invocation.
-pub fn write_evaluation_report(
-    session_dir: &Path,
-    output: &EvaluateOutput,
-) -> Result<(), WorkflowError> {
-    write_evaluation_report_on(&tddy_fs::DiskFs, session_dir, output)
-}
-
-/// [`write_evaluation_report`] through the filesystem port.
 pub fn write_evaluation_report_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &EvaluateOutput,
 ) -> Result<(), WorkflowError> {
@@ -474,20 +379,18 @@ pub fn write_evaluation_report_on(
 pub use tddy_core::output::{default_tddy_data_dir, SESSIONS_SUBDIR};
 
 /// Create a session directory at `{base}/sessions/{uuid}/` and return its path.
-pub fn create_session_dir_in(base: &Path) -> Result<PathBuf, WorkflowError> {
+pub fn create_session_dir_in_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    base: &Path,
+) -> Result<PathBuf, WorkflowError> {
     use uuid::Uuid;
     let id = Uuid::now_v7();
-    create_session_dir_with_id(base, &id.to_string())
+    create_session_dir_with_id_on(fs, base, &id.to_string())
 }
 
 /// Create a session directory at `{base}/sessions/{id}/` using the given session id.
-pub fn create_session_dir_with_id(base: &Path, session_id: &str) -> Result<PathBuf, WorkflowError> {
-    create_session_dir_with_id_on(&tddy_fs::DiskFs, base, session_id)
-}
-
-/// [`create_session_dir_with_id`] through the filesystem port.
 pub fn create_session_dir_with_id_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     base: &Path,
     session_id: &str,
 ) -> Result<PathBuf, WorkflowError> {
@@ -498,14 +401,9 @@ pub fn create_session_dir_with_id_on(
     Ok(session_dir)
 }
 
-/// Same layout as [`create_session_dir_with_id`]: `{base}/sessions/{id}/`.
-pub fn create_session_dir_under(base: &Path, session_id: &str) -> Result<PathBuf, WorkflowError> {
-    create_session_dir_with_id(base, session_id)
-}
-
-/// [`create_session_dir_under`] through the filesystem port.
+/// Same layout as [`create_session_dir_with_id_on`]: `{base}/sessions/{id}/`.
 pub fn create_session_dir_under_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     base: &Path,
     session_id: &str,
 ) -> Result<PathBuf, WorkflowError> {
@@ -514,7 +412,7 @@ pub fn create_session_dir_under_on(
 
 /// Read and parse `demo-plan.md` from `session_dir`, reconstructing a [`DemoPlan`].
 ///
-/// The markdown written by [`write_demo_plan_file`] is re-parsed. Structured recipe fields
+/// The markdown written by [`write_demo_plan_file_on`] is re-parsed. Structured recipe fields
 /// (`mode`, `hostfwd`, `deploy_steps`, `verify_command`, `build_target`) are embedded as a
 /// JSON front-matter block (HTML comment) by `write_demo_plan_file` so they round-trip losslessly.
 /// If the front-matter is absent (legacy files), the function returns a `DemoPlan` with default
@@ -522,13 +420,8 @@ pub fn create_session_dir_under_on(
 ///
 /// # Errors
 /// Returns [`WorkflowError::WriteFailed`] if the file cannot be read.
-pub fn read_demo_plan_file(session_dir: &Path) -> Result<DemoPlan, WorkflowError> {
-    read_demo_plan_file_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_demo_plan_file`] through the filesystem port.
 pub fn read_demo_plan_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<DemoPlan, WorkflowError> {
     let path = session_dir.join("demo-plan.md");
@@ -585,9 +478,9 @@ fn extract_markdown_section(content: &str, heading: &str) -> Option<String> {
     }
 }
 
-/// [`write_session_file`] through the filesystem port.
+/// Write the session ID to `.session` in the output directory.
 pub fn write_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     output_dir: &Path,
     session_id: &str,
 ) -> Result<(), WorkflowError> {
@@ -596,9 +489,9 @@ pub fn write_session_file_on(
         .map_err(|e| WorkflowError::WriteFailed(e.to_string()))
 }
 
-/// [`read_session_file`] through the filesystem port.
+/// Read the session ID from `.session` in the plan directory.
 pub fn read_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<String, WorkflowError> {
     let session_path = session_dir.join(".session");
@@ -609,7 +502,7 @@ pub fn read_session_file_on(
 #[cfg(test)]
 mod exploration_artifact_tests {
     use super::*;
-    use crate::parser::parse_planning_response;
+    use crate::parser::parse_planning_response_on;
 
     fn temp_output_dir(label: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -626,11 +519,13 @@ mod exploration_artifact_tests {
     fn write_artifacts_writes_exploration_md_under_the_artifacts_root() {
         // Given
         let json = r##"{"goal":"plan","prd":"# PRD\n## TODO\n- [ ] t","exploration":"# Exploration\n\n## Code Map\n\n- `src/lib.rs:10:1` — entry point"}"##;
-        let planning = parse_planning_response(json).expect("plan response should parse");
+        let planning = parse_planning_response_on(&tddy_fs_testing::DiskFs, json)
+            .expect("plan response should parse");
         let output_dir = temp_output_dir("writes");
 
         // When
-        write_artifacts(&output_dir, &planning, "PRD.md").expect("write_artifacts");
+        write_artifacts_on(&tddy_fs_testing::DiskFs, &output_dir, &planning, "PRD.md")
+            .expect("write_artifacts");
 
         // Then
         let exploration_path = output_dir.join("artifacts").join("exploration.md");
@@ -653,11 +548,13 @@ mod exploration_artifact_tests {
     fn write_artifacts_skips_exploration_md_when_the_field_is_absent() {
         // Given
         let json = r##"{"goal":"plan","prd":"# PRD\n## TODO\n- [ ] t"}"##;
-        let planning = parse_planning_response(json).expect("plan response should parse");
+        let planning = parse_planning_response_on(&tddy_fs_testing::DiskFs, json)
+            .expect("plan response should parse");
         let output_dir = temp_output_dir("skips");
 
         // When
-        write_artifacts(&output_dir, &planning, "PRD.md").expect("write_artifacts");
+        write_artifacts_on(&tddy_fs_testing::DiskFs, &output_dir, &planning, "PRD.md")
+            .expect("write_artifacts");
 
         // Then
         assert!(

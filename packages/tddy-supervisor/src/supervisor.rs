@@ -906,14 +906,7 @@ mod tests {
 
     /// The account this test process runs as.
     fn this_account() -> String {
-        // SAFETY: `getpwuid` points into static storage that is read at once.
-        unsafe {
-            let entry = libc::getpwuid(libc::geteuid());
-            assert!(!entry.is_null(), "the test account has a passwd entry");
-            std::ffi::CStr::from_ptr((*entry).pw_name)
-                .to_string_lossy()
-                .into_owned()
-        }
+        tddy_testing_commons::os_user::this_os_user().name
     }
 
     /// A supervisor config whose one service, running as this account, serves users: it writes

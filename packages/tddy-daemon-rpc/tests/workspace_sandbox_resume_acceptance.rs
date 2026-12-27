@@ -151,7 +151,8 @@ fn a_git_repo_with_origin() -> tempfile::TempDir {
 }
 
 fn register_project(sessions_base: &Path, repo_path: &Path) {
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join("projects"),
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -236,7 +237,8 @@ impl CodebaseHost {
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
         let dir = unified_session_dir_path(self.sessions.path(), session_id);
-        tddy_core::read_session_metadata(&dir).expect(".session.yaml must be readable")
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            .expect(".session.yaml must be readable")
     }
 
     /// The same sessions base served by a **fresh** daemon with a fresh provisioner: a restart.

@@ -14,7 +14,7 @@ use std::path::Path;
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, MAIN_TERMINAL_ID};
 use tddy_cli_sessions::process_start::ProcessStart;
 use tddy_core::tab_roster::{
-    read_tab_roster, LaunchNode, TabEntry, HARNESS_PROPERTY, START_PROPERTY, TMUX_KIND,
+    read_tab_roster_on, LaunchNode, TabEntry, HARNESS_PROPERTY, START_PROPERTY, TMUX_KIND,
 };
 use tddy_core::SessionMetadata;
 
@@ -51,7 +51,7 @@ pub(crate) async fn record_tmux_main(
 /// `None` for a session whose roster has no tmux main, or whose tmux main was recorded without a
 /// start. A start that is not a number of seconds is an error, never read as none.
 pub fn recorded_tmux_main_start(session_dir: &Path) -> anyhow::Result<Option<ProcessStart>> {
-    let roster = read_tab_roster(session_dir)?;
+    let roster = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)?;
     let Some(recorded) = roster
         .tabs
         .iter()
@@ -74,15 +74,19 @@ pub(crate) fn main_ran_in_tmux(
     session_dir: &Path,
     metadata: &SessionMetadata,
 ) -> anyhow::Result<bool> {
-    let in_roster = read_tab_roster(session_dir)?.tabs.iter().any(|tab| {
-        tab.terminal_id == MAIN_TERMINAL_ID && tab.launch.iter().any(|node| node.kind == TMUX_KIND)
-    });
+    let in_roster = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)?
+        .tabs
+        .iter()
+        .any(|tab| {
+            tab.terminal_id == MAIN_TERMINAL_ID
+                && tab.launch.iter().any(|node| node.kind == TMUX_KIND)
+        });
     Ok(in_roster || metadata.tmux_session.is_some())
 }
 
 #[cfg(test)]
 mod tests {
-    use tddy_core::tab_roster::{write_tab_roster, TabRoster};
+    use tddy_core::tab_roster::{write_tab_roster_on, TabRoster};
 
     use super::*;
 
@@ -100,7 +104,7 @@ mod tests {
             tabs: vec![TabEntry::new(MAIN_TERMINAL_ID, vec![tmux])],
             ..Default::default()
         };
-        write_tab_roster(dir.path(), &roster).unwrap();
+        write_tab_roster_on(&tddy_fs::DiskFs, dir.path(), &roster).unwrap();
         dir
     }
 

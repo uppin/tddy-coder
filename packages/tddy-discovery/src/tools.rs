@@ -22,7 +22,7 @@ pub struct ToolOutput {
 /// Read/Glob/Grep executor with local and remote modes.
 pub enum ToolExecutor {
     /// Execute against the local filesystem, through the filesystem port.
-    Local(std::sync::Arc<dyn tddy_fs::Fs>),
+    Local(std::sync::Arc<dyn tddy_fs_contract::Fs>),
     /// Execute via the relay → `ExecuteTool` RPC against a remote worktree.
     ///
     /// Boxed: `RemoteToolEnv` carries eight optional strings and is far larger than the dataless
@@ -59,10 +59,13 @@ struct ExecuteToolResponse {
 
 impl ToolExecutor {
     /// Construct an executor from an `InvokeRequest`: Remote when `remote` is Some, Local otherwise.
-    pub fn from_invoke_request(req: &InvokeRequest) -> Self {
+    pub fn from_invoke_request(
+        req: &InvokeRequest,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         match req.remote.clone() {
             Some(env) => ToolExecutor::Remote(Box::new(env)),
-            None => ToolExecutor::Local(std::sync::Arc::new(tddy_fs::DiskFs)),
+            None => ToolExecutor::Local(fs),
         }
     }
 
@@ -114,7 +117,7 @@ impl ToolExecutor {
                     };
                     for entry in entries {
                         match fs.metadata(&entry).map(|m| m.kind) {
-                            Ok(tddy_fs::FsKind::Dir) => pending.push(entry),
+                            Ok(tddy_fs_contract::FsKind::Dir) => pending.push(entry),
                             Ok(_) => {
                                 if matcher.matches_path(&entry) {
                                     if let Some(s) = entry.to_str() {
@@ -152,7 +155,7 @@ impl ToolExecutor {
                 let search_path = path.unwrap_or(".");
                 let is_file = fs
                     .metadata_follow(std::path::Path::new(search_path))
-                    .map(|m| m.kind == tddy_fs::FsKind::File)
+                    .map(|m| m.kind == tddy_fs_contract::FsKind::File)
                     .unwrap_or(false);
 
                 if is_file {
@@ -216,7 +219,7 @@ impl ToolExecutor {
     }
 
     fn grep_file(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         re: &Regex,
         path: &str,
         matches: &mut Vec<serde_json::Value>,
@@ -238,7 +241,12 @@ impl ToolExecutor {
         }
     }
 
-    fn grep_dir(fs: &dyn tddy_fs::Fs, re: &Regex, dir: &str, matches: &mut Vec<serde_json::Value>) {
+    fn grep_dir(
+        fs: &dyn tddy_fs_contract::Fs,
+        re: &Regex,
+        dir: &str,
+        matches: &mut Vec<serde_json::Value>,
+    ) {
         let Ok(entries) = fs.read_dir(std::path::Path::new(dir)) else {
             return;
         };
@@ -247,8 +255,8 @@ impl ToolExecutor {
                 continue;
             };
             match fs.metadata(&path).map(|m| m.kind) {
-                Ok(tddy_fs::FsKind::File) => Self::grep_file(fs, re, path_str, matches),
-                Ok(tddy_fs::FsKind::Dir) => Self::grep_dir(fs, re, path_str, matches),
+                Ok(tddy_fs_contract::FsKind::File) => Self::grep_file(fs, re, path_str, matches),
+                Ok(tddy_fs_contract::FsKind::Dir) => Self::grep_dir(fs, re, path_str, matches),
                 _ => continue,
             }
         }
@@ -296,7 +304,7 @@ mod tests {
         let path_str = tmp.to_str().unwrap();
 
         // When
-        let output = ToolExecutor::Local(std::sync::Arc::new(tddy_fs::DiskFs))
+        let output = ToolExecutor::Local(tddy_fs_testing::disk_fs())
             .read(path_str, None, None)
             .await
             .expect("local READ must succeed for an existing file");
@@ -323,7 +331,7 @@ mod tests {
         let pattern = format!("{}/*.txt", dir.display());
 
         // When
-        let output = ToolExecutor::Local(std::sync::Arc::new(tddy_fs::DiskFs))
+        let output = ToolExecutor::Local(tddy_fs_testing::disk_fs())
             .glob(&pattern)
             .await
             .expect("local GLOB must succeed");
@@ -357,7 +365,7 @@ mod tests {
         let path_str = tmp.to_str().unwrap();
 
         // When
-        let output = ToolExecutor::Local(std::sync::Arc::new(tddy_fs::DiskFs))
+        let output = ToolExecutor::Local(tddy_fs_testing::disk_fs())
             .grep("fn authenticate", Some(path_str))
             .await
             .expect("local GREP must succeed");
@@ -551,7 +559,7 @@ mod tests {
             ..InvokeRequest::default()
         };
 
-        let executor = ToolExecutor::from_invoke_request(&req);
+        let executor = ToolExecutor::from_invoke_request(&req, tddy_fs_testing::disk_fs());
 
         // Then — variant is Remote
         assert!(
@@ -572,7 +580,7 @@ mod tests {
             ..InvokeRequest::default()
         };
 
-        let executor = ToolExecutor::from_invoke_request(&req);
+        let executor = ToolExecutor::from_invoke_request(&req, tddy_fs_testing::disk_fs());
 
         // Then — variant is Local
         assert!(

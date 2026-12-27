@@ -45,22 +45,25 @@ pub struct SandboxRunnerSpawn {
 pub fn build_sandbox_plan(params: SandboxRunnerSpawn) -> Result<SandboxPlan, SandboxError> {
     use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
 
-    let mut plan = build_runner_plan(RunnerPlanRequest {
-        project_root: params.project_root,
-        scratch_dir: params.scratch_dir,
-        egress_dir: params.egress_dir,
-        profile_path: params.profile_path,
-        runner_argv: params.runner_argv.clone(),
-        env: params.env,
-        loopback_allow_ports: params.loopback_allow_ports,
-        ipc_socket: params.ipc_socket,
-        mounts: params.mounts,
-        recipe: None,
-        host_home: params.host_home,
-        route: params.route,
-        context_dir: params.context_dir,
-        stdio: params.stdio,
-    })?;
+    let mut plan = build_runner_plan(
+        &tddy_fs::DiskFs,
+        RunnerPlanRequest {
+            project_root: params.project_root,
+            scratch_dir: params.scratch_dir,
+            egress_dir: params.egress_dir,
+            profile_path: params.profile_path,
+            runner_argv: params.runner_argv.clone(),
+            env: params.env,
+            loopback_allow_ports: params.loopback_allow_ports,
+            ipc_socket: params.ipc_socket,
+            mounts: params.mounts,
+            recipe: None,
+            host_home: params.host_home,
+            route: params.route,
+            context_dir: params.context_dir,
+            stdio: params.stdio,
+        },
+    )?;
     plan.cgroup = params.cgroup;
     #[cfg(target_os = "macos")]
     let plan = {

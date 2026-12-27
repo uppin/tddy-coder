@@ -215,8 +215,11 @@ impl FacilitatingDaemon {
             format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
         )
         .unwrap();
-        let config = tddy_daemon_kernel::config::DaemonConfig::load(&config_path)
-            .expect("daemon.yaml must load");
+        let config = tddy_daemon_kernel::config::DaemonConfig::load_on(
+            &tddy_fs_testing::DiskFs,
+            &config_path,
+        )
+        .expect("daemon.yaml must load");
 
         let sessions = tempfile::tempdir().unwrap();
         register_project(&sessions.path().join("projects"), repo_dir.path());
@@ -298,7 +301,7 @@ impl FacilitatingDaemon {
 
     fn worktree_of(&self, session_id: &str) -> PathBuf {
         let dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .unwrap_or_else(|e| panic!("session metadata for {session_id} must be readable: {e}"));
         PathBuf::from(
             metadata

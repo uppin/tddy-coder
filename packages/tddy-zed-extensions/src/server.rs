@@ -66,7 +66,8 @@ pub enum ServerChoice {
         /// `settings` as its `workspace_configuration`; [`client_capabilities`]; and the
         /// manifest's `language_ids` entry for the language as its `language_id`, empty when it
         /// has none (the allow-list then opens documents as the support's id).
-        launch: LaunchSpec,
+        /// Boxed, being several times the size of what any other choice carries.
+        launch: Box<LaunchSpec>,
     },
 }
 
@@ -123,7 +124,7 @@ impl ServerChoice {
             .collect();
         ServerChoice::Configured {
             server: id.clone(),
-            launch,
+            launch: Box::new(launch),
         }
     }
 
@@ -180,12 +181,13 @@ pub(crate) fn code_action_kinds(
 pub(crate) type Served = (ExtensionLanguage, ServerChoice, Vec<String>);
 
 /// Each of `languages` — an installed extension's, beside its manifest — with what serves it, from
-/// the settings under `dir`, read once ([`ExtensionSettings::load`]).
+/// the settings under `dir`, read once ([`ExtensionSettings::load_on`]).
 pub(crate) fn served(
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
     languages: Vec<(ExtensionManifest, ExtensionLanguage)>,
 ) -> Result<Vec<Served>, ExtensionError> {
-    let settings = ExtensionSettings::load(dir)?;
+    let settings = ExtensionSettings::load_on(fs, dir)?;
     let settings_file = ExtensionSettings::file(dir);
     Ok(languages
         .into_iter()
@@ -323,7 +325,7 @@ mod tests {
             choice,
             ServerChoice::Configured {
                 server: "fake-ls".into(),
-                launch,
+                launch: Box::new(launch),
             }
         );
     }

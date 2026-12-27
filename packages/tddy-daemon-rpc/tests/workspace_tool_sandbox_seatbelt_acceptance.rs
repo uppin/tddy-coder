@@ -72,7 +72,8 @@ fn a_git_repo_with_origin() -> tempfile::TempDir {
 }
 
 fn register_project(sessions_base: &Path, repo_path: &Path) {
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join("projects"),
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -142,7 +143,8 @@ async fn a_sandboxed_workspace_session() -> JailedWorkspace {
         .into_inner();
 
     let session_dir = unified_session_dir_path(sessions.path(), &started.session_id);
-    let metadata = tddy_core::read_session_metadata(&session_dir).expect("session metadata");
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata");
 
     // The fixture's own premise, asserted before any test builds on it: a session that came up
     // unsandboxed would still serve every tool below, from the bare host, and each assertion after

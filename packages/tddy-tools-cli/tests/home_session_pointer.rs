@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 use tddy_core::session_pointer::{
-    prepend_path_entry, write_session_tools_wrapper, SessionPointerOwner, SESSION_POINTER_FILENAME,
-    SESSION_TOOLS_BIN_SUBDIR,
+    prepend_path_entry, write_session_tools_wrapper_on, SessionPointerOwner,
+    SESSION_POINTER_FILENAME, SESSION_TOOLS_BIN_SUBDIR,
 };
 
 fn an_exited_process_on_this_host() -> SessionPointerOwner {
@@ -90,8 +90,13 @@ async fn per_session_wrapper_on_path_reaches_the_session_from_any_cwd_with_no_td
     let real_tddy_tools = PathBuf::from(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_tddy-tools"
     )));
-    let _wrapper = write_session_tools_wrapper(&bin_dir, &real_tddy_tools, &pointer_path)
-        .expect("write per-session tddy-tools wrapper");
+    let _wrapper = write_session_tools_wrapper_on(
+        &tddy_fs_testing::DiskFs,
+        &bin_dir,
+        &real_tddy_tools,
+        &pointer_path,
+    )
+    .expect("write per-session tddy-tools wrapper");
 
     let unrelated_cwd = tempfile::tempdir().expect("unrelated cwd");
     let payload =

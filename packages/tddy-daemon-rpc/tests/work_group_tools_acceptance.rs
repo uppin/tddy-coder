@@ -27,7 +27,7 @@ use tddy_github::pr_api::{
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery, PrState,
 };
 use tddy_github::stacks::{GithubStack, GithubStackApi, StackPull};
-use tddy_projects::project_storage::{read_projects, write_projects};
+use tddy_projects::project_storage::{read_projects_on, write_projects_on};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
@@ -184,7 +184,7 @@ async fn a_world_whose_queue_holds(items: Vec<WorkItem>) -> World {
     let peers = Arc::new(InProcessPeers::default());
     let host = a_host_as_current_user_with_gh_at(HOST_A, &peers, &gh);
     let projects_dir = host.sessions.path().join("projects");
-    let rows = read_projects(&projects_dir)
+    let rows = read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
         .unwrap()
         .into_iter()
         .map(|mut row| {
@@ -195,12 +195,15 @@ async fn a_world_whose_queue_holds(items: Vec<WorkItem>) -> World {
             row
         })
         .collect::<Vec<_>>();
-    write_projects(&projects_dir, &rows).unwrap();
+    write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &rows).unwrap();
     host.daemon
         .handlers()
         .attach_stack_github(Arc::new(AutomationsGithub));
     let orchestrator = a_workspace_in(&host.daemon, THIS_PROJECT).await;
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(&orchestrator, THIS_PROJECT, 0)
         .expect("the orchestrator gets its queue");
@@ -241,10 +244,13 @@ impl World {
     }
 
     fn queue(&self) -> WorkQueue {
-        WorkQueueStore::new(self.host.sessions.path())
-            .read(THIS_PROJECT, &self.orchestrator)
-            .unwrap()
-            .stack
+        WorkQueueStore::with_fs(
+            self.host.sessions.path(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .read(THIS_PROJECT, &self.orchestrator)
+        .unwrap()
+        .stack
     }
 }
 

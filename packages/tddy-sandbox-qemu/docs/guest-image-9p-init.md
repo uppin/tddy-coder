@@ -6,7 +6,7 @@ reserved 9p shares to `tddy-sandbox-runner`. Buildroot images built without this
 + overlay **cannot** be used as a `tddy-sandbox-qemu` `--image` — they have no way to reach
 `plan.json` or the injected runner binary.
 
-This is a documentation-only deliverable: `build_image`/`build_vm_image_from_spec`
+This is a documentation-only deliverable: `build_image_on`/`build_vm_image_from_spec`
 (`packages/tddy-vm/src/build.rs`) take a caller-supplied Buildroot `.config` spec as an
 opaque string and don't currently bundle extra files (kernel fragments, rootfs overlays)
 into the pipeline themselves. Until that's added, a caller assembling a spec for a
@@ -15,7 +15,7 @@ this directory by their absolute path on the build host.
 
 ## 1. Buildroot spec additions
 
-Add to the `.config` spec passed to `tddy-vm-build`/`build_image`:
+Add to the `.config` spec passed to `tddy-vm-build`/`build_image_on`:
 
 ```
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="/absolute/path/to/tddy-coder/packages/tddy-sandbox-qemu/guest/linux-9p.fragment"

@@ -45,11 +45,12 @@ fn reject_non_read_only_tool_for_project_home(
 ) -> Result<(), Status> {
     let (session_id, tool_name) = (&req.session_id, &req.tool_name);
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-        Status::failed_precondition(format!(
-            "tool {tool_name} is refused: session {session_id}'s metadata cannot be read ({e})"
-        ))
-    })?;
+    let metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
+            Status::failed_precondition(format!(
+                "tool {tool_name} is refused: session {session_id}'s metadata cannot be read ({e})"
+            ))
+        })?;
     if metadata
         .session_role
         .as_deref()

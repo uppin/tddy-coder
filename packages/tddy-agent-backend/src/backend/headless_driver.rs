@@ -85,6 +85,8 @@ pub struct HeadlessCommand {
 /// One headless conversation: its CLI, and the CLI's own session id once the first turn named it.
 #[derive(Debug)]
 pub struct HeadlessDriver {
+    /// The filesystem each turn's registration files and usage tap are written through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     command: HeadlessCommand,
     session_id: Mutex<Option<String>>,
     /// The turn in flight, if any. At most one: a second prompt is refused, never queued.
@@ -100,9 +102,10 @@ struct RunningTurn {
 }
 
 impl HeadlessDriver {
-    /// A conversation run as `command` says.
-    pub fn new(command: HeadlessCommand) -> Self {
+    /// A conversation run as `command` says, writing its files through `fs`.
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>, command: HeadlessCommand) -> Self {
         Self {
+            fs,
             command,
             session_id: Mutex::new(None),
             running: Mutex::new(None),
@@ -212,7 +215,7 @@ impl HeadlessDriver {
                 invocation.adapter.name()
             ))
         })?;
-        write_rendered_files(&invocation.files)?;
+        write_rendered_files(&*self.fs, &invocation.files)?;
         let self_exe = std::env::current_exe().map_err(|e| {
             BackendError::InvocationFailed(format!("this executable cannot be named: {e}"))
         })?;
@@ -276,7 +279,11 @@ impl HeadlessDriver {
             .take()
             .map(|stderr| tokio::spawn(drain_stderr(stderr)));
         let mut lines = BufReader::new(stdout).lines();
-        let mut usage_tap = self.command.usage_tap.clone().map(UsageTap::open);
+        let mut usage_tap = self
+            .command
+            .usage_tap
+            .clone()
+            .map(|spec| UsageTap::open_on(Arc::clone(&self.fs), spec));
         let deadline = self.command.turn_deadline.unwrap_or(DEFAULT_TURN_DEADLINE);
         let overrun = tokio::time::sleep(deadline);
         tokio::pin!(overrun);

@@ -65,7 +65,7 @@ default remote for the project when the main worktree's upstream cannot be detec
 - **`effective_integration_base_ref_for_project`** returns the stored ref, or the live-resolved
   ref for legacy rows.
 - **`set_project_default_branch`** updates a project's stored ref (validated before any YAML write);
-  **`add_project`** rejects invalid `main_branch_ref` values before any YAML write.
+  **`add_project_on`** rejects invalid `main_branch_ref` values before any YAML write.
 
 ### Validation
 
@@ -97,7 +97,7 @@ still governs the per-session `selected_integration_base_ref` override.)
 
 - [Project concept](../daemon/project-concept.md) — projects registry and session `project_id`.
 - **tddy-core** `worktree` module — `fetch_integration_base`, `setup_worktree_for_session_with_integration_base`, `resolve_default_integration_base_ref`, `resolve_default_integration_base_ref_with_remote`, `detect_default_remote_name`, `local_branch_name_for_remote`, `setup_worktree_for_session`.
-- **tddy-daemon** `project_storage` — `effective_integration_base_ref_for_project`, `effective_remote_name_for_project`, `add_project`.
+- **tddy-daemon** `project_storage` — `effective_integration_base_ref_for_project`, `effective_remote_name_for_project`, `add_project_on`.
 - **Changeset workflow** — When **`changeset.yaml`** **`workflow`** includes **`branch_worktree_intent`** (**`new_branch_from_base`** or **`work_on_selected_branch`**), worktree creation follows that intent together with **`selected_integration_base_ref`**, **`new_branch_name`**, and **`selected_branch_to_work_on`** as validated by the **`changeset-workflow`** schema. See [Workflow JSON schemas — Changeset workflow](workflow-json-schemas.md#changeset-workflow-persist-changeset-workflow) and [Workflow recipes — TDD](workflow-recipes.md#developer-reference-shipped-recipes).
 
 ## Chain PR optional base (multi-segment `origin/...`)
@@ -135,7 +135,7 @@ A child session spawned with a **`work_queue_parent`** bases its worktree off th
 
 ### Parent kinds
 
-**Code-session parent** — a regular session that owns a git branch. **`resolve_chain_integration_base_ref_from_parent_session(sessions_root, parent_session_id, child_project_repo)`** reads the parent session directory under **`{sessions_root}/sessions/{parent_session_id}/`**, loads **`changeset.yaml`**, takes the persisted **branch** or **branch suggestion**, resolves the child project's default remote via **`detect_default_remote_name(child_project_repo)`** (→ project config → `origin` last resort), builds **`<remote>/<trimmed-path>`**, validates with **`validate_chain_pr_integration_base_ref`**, and compares canonical **`repo_path`** on the parent changeset with the child project repository when **`repo_path`** is present. When the parent names a branch (or branch suggestion), **`repo_path`** on the parent **`changeset.yaml`** is **required**; without it, resolution fails as **`WorkflowError::ChangesetInvalid`** before repository alignment. A branchless code-session parent is an error, not a default-base fallback.
+**Code-session parent** — a regular session that owns a git branch. **`resolve_chain_integration_base_ref_from_parent_session_on(sessions_root, parent_session_id, child_project_repo)`** reads the parent session directory under **`{sessions_root}/sessions/{parent_session_id}/`**, loads **`changeset.yaml`**, takes the persisted **branch** or **branch suggestion**, resolves the child project's default remote via **`detect_default_remote_name(child_project_repo)`** (→ project config → `origin` last resort), builds **`<remote>/<trimmed-path>`**, validates with **`validate_chain_pr_integration_base_ref`**, and compares canonical **`repo_path`** on the parent changeset with the child project repository when **`repo_path`** is present. When the parent names a branch (or branch suggestion), **`repo_path`** on the parent **`changeset.yaml`** is **required**; without it, resolution fails as **`WorkflowError::ChangesetInvalid`** before repository alignment. A branchless code-session parent is an error, not a default-base fallback.
 
 **PR-stack orchestrator parent** — a session whose changeset names a stack (`queue_id`) and that has no branch of its own. **`parent_owns_a_work_queue`** identifies it; **`work_item_for_spawn`** locates the planned node the child materializes (matching the branch the child is about to create, by **`branch`** then **`branch_suggestion`**). The child bases off that node's effective base — its nearest non-merged ancestor's **`<remote>/<branch>`**, else the stack default — via **`Stack::base_ref_for_spawn`**, enforcing bottom-up ordering. A branch matching no planned node resolves to **`Ok(None)`** (the stack/default base), not an error.
 

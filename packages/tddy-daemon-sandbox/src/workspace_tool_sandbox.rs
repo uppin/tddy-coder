@@ -178,7 +178,7 @@ pub fn build_workspace_tool_plan(
     let grants = tddy_sandbox_recipes::lower_tools(
         &tools,
         &layout.scratch_dir.join("bin"),
-        &tddy_sandbox_recipes::HostBinaryLibraries,
+        &tddy_sandbox_recipes::HostBinaryLibraries(std::sync::Arc::new(tddy_fs::DiskFs)),
     );
     // The declared tools' network (`#agent-tools 3/12`): one policy for the whole jail, the union of
     // their `network:` sections. A `none` jail starts no shim, so it picks no port for one.
@@ -237,8 +237,9 @@ pub fn build_workspace_tool_plan(
     }
 
     let plan_worktree = worktree_path.clone();
-    let mut plan =
-        tddy_sandbox_recipes::build_runner_plan(tddy_sandbox_recipes::RunnerPlanRequest {
+    let mut plan = tddy_sandbox_recipes::build_runner_plan(
+        &tddy_fs::DiskFs,
+        tddy_sandbox_recipes::RunnerPlanRequest {
             project_root: layout.sandbox_root.clone(),
             scratch_dir: layout.scratch_dir.clone(),
             egress_dir: layout.egress_dir.clone(),
@@ -263,7 +264,8 @@ pub fn build_workspace_tool_plan(
             route: None,
             context_dir: Some(layout.context_dir.clone()),
             stdio: true,
-        })?;
+        },
+    )?;
     // The policy and the OAuth callback come from the tools, not the recipe: a plan built from
     // tools declares its own network.
     plan.network.egress = egress;

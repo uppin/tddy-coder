@@ -169,7 +169,7 @@ fn the_journal_of(fixture: &AFixtureWorkspace, plan: &Path) -> PathBuf {
 
 /// The group records in the journal of `plan`'s run, in the order they were written.
 fn the_group_records_of(fixture: &AFixtureWorkspace, plan: &Path) -> Vec<(OpStatus, String)> {
-    Journal::load(&the_journal_of(fixture, plan))
+    Journal::load_on(&tddy_fs_testing::DiskFs, &the_journal_of(fixture, plan))
         .expect("the journal loads")
         .records
         .into_iter()
@@ -210,13 +210,15 @@ fn a_crash_after_the_first_member_of(fixture: &AFixtureWorkspace, plan: &Path) {
     let first = OpId("op-1".to_string());
     let mut journal = Journal::default();
     journal
-        .append(
+        .append_on(
+            &tddy_fs_testing::DiskFs,
             &journal_path,
             JournalRecord::group_started(0, "renames".to_string(), vec![0, 1]),
         )
         .expect("group_started is journalled");
     journal
-        .append(
+        .append_on(
+            &tddy_fs_testing::DiskFs,
             &journal_path,
             JournalRecord::pre_imaged(
                 0,
@@ -230,7 +232,7 @@ fn a_crash_after_the_first_member_of(fixture: &AFixtureWorkspace, plan: &Path) {
         )
         .expect("the pre-image is journalled");
     runner::commit_operation(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         0,
         Some(&first),
         &Resolution::of(the_rename_of_level_to_tier()),
@@ -244,7 +246,8 @@ fn a_crash_after_the_first_member_of(fixture: &AFixtureWorkspace, plan: &Path) {
     let written = Plan::parse(&std::fs::read_to_string(plan).expect("the plan reads"))
         .expect("the plan parses");
     journal
-        .append(
+        .append_on(
+            &tddy_fs_testing::DiskFs,
             &journal_path,
             JournalRecord::plan_synced(
                 0,
@@ -268,12 +271,13 @@ fn assert_rolled_back_for_not_compiling(refusal: &str, group: &str) {
 /// The checkpoint the run of `plan` left beside its journal, if it left one.
 fn the_ledger_checkpoint_of(fixture: &AFixtureWorkspace, plan: &Path) -> Option<LedgerCheckpoint> {
     let beside_the_journal = the_journal_of(fixture, plan).with_file_name("ledger.json");
-    LedgerCheckpoint::load(&beside_the_journal).expect("the checkpoint reads")
+    LedgerCheckpoint::load_on(&tddy_fs_testing::DiskFs, &beside_the_journal)
+        .expect("the checkpoint reads")
 }
 
 /// Every pre-image the journal of `plan`'s run holds for `group`, in the order written.
 fn the_pre_images_of(fixture: &AFixtureWorkspace, plan: &Path, group: &str) -> Vec<PreImage> {
-    Journal::load(&the_journal_of(fixture, plan))
+    Journal::load_on(&tddy_fs_testing::DiskFs, &the_journal_of(fixture, plan))
         .expect("the journal loads")
         .group_pre_images(group)
 }

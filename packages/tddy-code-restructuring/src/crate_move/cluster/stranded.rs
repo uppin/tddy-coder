@@ -252,7 +252,7 @@ fn modules_the_plan_moves(workspace: &Workspace<'_>, ops: &[RefactorOp]) -> Vec<
             let workspace = &Workspace {
                 root: workspace.root,
                 overlay: &overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: workspace.fs,
             };
             let earlier = super::super::moved_by_earlier_operations(workspace, ops, index, anchor);
             super::super::move_preconditions(
@@ -444,7 +444,7 @@ fn segments_at(text: &str) -> Vec<String> {
 /// A directory that cannot be read contributes nothing: the scan is over a crate's own `src/`, and
 /// a crate whose sources are unreadable is refused by the move itself with the file it could not
 /// read named, which is a better report than this one could give.
-fn rust_files_under(fs: &dyn tddy_fs::Fs, root: &Path, relative: &str) -> Vec<String> {
+fn rust_files_under(fs: &dyn tddy_fs_contract::Fs, root: &Path, relative: &str) -> Vec<String> {
     let Ok(entries) = fs.read_dir(&root.join(relative)) else {
         return Vec::new();
     };
@@ -461,7 +461,7 @@ fn rust_files_under(fs: &dyn tddy_fs::Fs, root: &Path, relative: &str) -> Vec<St
         let path = format!("{relative}/{name}");
         if fs
             .metadata(&entry_path)
-            .map(|m| m.kind == tddy_fs::FsKind::Dir)
+            .map(|m| m.kind == tddy_fs_contract::FsKind::Dir)
             .unwrap_or(false)
         {
             files.extend(rust_files_under(fs, root, &path));

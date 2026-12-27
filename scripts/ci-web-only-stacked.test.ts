@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { classificationFiles, classifyChangedFiles } from "./ci-web-only";
-import { readWorkspace } from "./web-affected";
+import { classificationFiles, classifyChangedFiles, readRepository } from "./ci-web-only";
 
 /**
  * Stacked-PR classification (#snapshot-only 2/3): a PR is classified on the cumulative
@@ -11,7 +10,7 @@ import { readWorkspace } from "./web-affected";
  */
 
 const REPO_ROOT = join(import.meta.dir, "..");
-const workspace = readWorkspace(REPO_ROOT);
+const workspace = readRepository(REPO_ROOT);
 
 describe("classificationFiles", () => {
   test("returns the cumulative files from the merge-base with master to the head", () => {

@@ -146,7 +146,7 @@ Telegram reaches the daemon's core as its **operator channel**: one port
 implementation is **`TelegramDaemonHooks`** (`tddy_telegram_control::telegram_session_subscriber`);
 the daemon installs it on the session host and registers it on the **session-notification bus**,
 which **`tddy_session_activity`'s `report_session_status`** publishes to after
-`update_activity_status` succeeds. A daemon without Telegram installs the port's null object, and
+`update_activity_status_on` succeeds. A daemon without Telegram installs the port's null object, and
 nothing else changes for it: the drawer indicator still lights on every daemon, because the rule for
 "this presenter mode waits on a human" is the core's, not Telegram's.
 

@@ -29,30 +29,30 @@ qemu-test //packages/tddy-e2e:nonhermetic-test-vm_workspace_tool_sandbox_accepta
 build //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests
 test  //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests-unit
 test  //packages/tddy-livekit-compat-tests:test-livekit_test_placement
-excluded packages/tddy-livekit-compat-tests/tests/acp_session_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/broadcast_and_room_metadata.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/coder_publishes_session_metadata_to_participant.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/coder_serves_connection_service_from_participant.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/common_room_duplicate_identity_repro.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/common_room_integration_status.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/common_room_rpc_participant_rejoin_repro.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/common_room_set_metadata_handshake_repro.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/failed_join_signalling.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/forward_to_peer_shared_registry.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/forwarded_rpc_is_stamped_by_the_receiver.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/livekit_integration_status.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/livekit_peer_daemons_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/livekit_terminal_rpc.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/participant_metadata_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/room_connector.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/room_roster_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/rpc_client_factory.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/rpc_scenarios.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/rpc_three_participant_forward.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/session_room_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/terminal_service_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/token_generation_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/token_service_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
-excluded packages/tddy-livekit-compat-tests/tests/webrtc_runtime_bounded.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-acp_session_livekit
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-broadcast_and_room_metadata
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-coder_publishes_session_metadata_to_participant
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-coder_serves_connection_service_from_participant
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-common_room_duplicate_identity_repro
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-common_room_integration_status
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-common_room_rpc_participant_rejoin_repro
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-common_room_set_metadata_handshake_repro
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-failed_join_signalling
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-forward_to_peer_shared_registry
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-forwarded_rpc_is_stamped_by_the_receiver
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-livekit_integration_status
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-livekit_peer_daemons_acceptance
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-livekit_terminal_rpc
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-participant_metadata_acceptance
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-room_connector
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-room_roster_livekit
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-rpc_client_factory
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-rpc_scenarios
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-rpc_three_participant_forward
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-session_room_livekit_acceptance
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-terminal_service_livekit
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-token_generation_livekit
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-token_service_livekit
+nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-webrtc_runtime_bounded
 test  //tools/flat-dependencies:guard_test
 test  //tools/flat-dependencies:lines_test

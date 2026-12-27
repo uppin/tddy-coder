@@ -10,5 +10,5 @@ pub use tddy_session_store::session_actions::*;
 mod session_dir;
 
 pub use session_dir::{
-    invoke_action_in_session_dir, list_actions_in_session_dir, ListActionsResponse,
+    invoke_action_in_session_dir_on, list_actions_in_session_dir, ListActionsResponse,
 };

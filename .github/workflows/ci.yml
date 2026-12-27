@@ -16,13 +16,6 @@ on:
     branches: [master]
   workflow_dispatch:
     inputs:
-      kill_livekit_after_seconds:
-        description: >-
-          Hang-protection drill: remove the e2e leg's shared LiveKit server this many seconds after
-          nextest starts. The leg must then fail within minutes, naming a test. Leave empty for a
-          normal run.
-        required: false
-        default: ""
       profile:
         description: >-
           Build profile, `debug` or `release`. Leave empty for the usual one: release on master,
@@ -125,11 +118,13 @@ jobs:
   #                         takes it or its complement. It runs as shards (`rust-e2e-shard`) from an
   #                         archive of just its test targets (`rust-test-build`), and `rust-e2e` is
   #                         the one check that stands for all of them.
-  #   Rust LiveKit e2e tests  the LiveKit adapter contract suites only
-  #                         (`tddy-livekit-compat-tests` plus the testkit's own), selected by
-  #                         .config/rust-livekit-e2e.filterset against one shared LiveKit server.
-  #                         Both other legs exclude that set, so no suite runs twice and no logic
-  #                         suite pays for a container.
+  #   Rust LiveKit e2e tests  every suite that joins a LiveKit server — the 37 `livekit` targets the
+  #                         acceptance lists name (tddy-livekit-compat-tests, the testkit's own, and
+  #                         the daemon, session-lifecycle and worktree-service suites) — through
+  #                         scripts/bazel-livekit.sh: Bazel builds and runs them against one shared
+  #                         LiveKit server the script starts and stops. Both other legs exclude that
+  #                         set (.config/rust-livekit-e2e.filterset), so no suite runs twice and no
+  #                         logic suite pays for a container.
   #
   # An archive of every test target is tens of GB and does not fit a runner (ENOSPC while archiving
   # 983 binaries), so only the e2e targets — about a tenth — are archived.
@@ -138,7 +133,7 @@ jobs:
   # also the target/ subdirectory): PRs and #forcebuild dispatches build and test debug, a push to
   # or a dispatch on master builds and tests release — see docs/dev/guides/ci.md § Master builds
   # release. One exception: the unit-test shards always build debug (their own PROFILE), on master
-  # too — only the e2e legs (this archive, the e2e/LiveKit shards, the web shards' backend) and the
+  # too — only the e2e legs (this archive, the e2e shards, the web shards' backend) and the
   # shipped set run release there, so a master run no longer recompiles the whole unit workspace
   # optimized just to test it. A release run keeps no cargo cache at all (restore or save); the
   # check-less `Cache feed` jobs at the bottom write the debug caches pull requests restore.
@@ -478,18 +473,8 @@ jobs:
           ls -lh nextest-archive.tar.zst
           df -h /
 
-      # The shard's LiveKit tests share one pinned server (see docs/dev/guides/ci.md) instead of
-      # starting a container each. The script exports LIVEKIT_TESTKIT_WS_URL through $GITHUB_ENV.
-      # One server per shard: each shard is its own runner.
-      - name: Start shared LiveKit server
-        timeout-minutes: 5
-        run: scripts/livekit-ci-server.sh start
-
-      - name: Drill — remove the shared LiveKit server mid-run
-        if: ${{ inputs.kill_livekit_after_seconds != '' }}
-        env:
-          KILL_AFTER: ${{ inputs.kill_livekit_after_seconds }}
-        run: scripts/livekit-ci-server.sh stop-after "$KILL_AFTER"
+      # The LiveKit suites are not in this leg's set (.config/rust-e2e.filterset): they run once,
+      # under Bazel in `Rust LiveKit e2e tests`, against one server of its own.
 
       - name: cargo nextest
         id: nextest
@@ -501,11 +486,6 @@ jobs:
             --extract-to "$PWD" --extract-overwrite --workspace-remap "$PWD" \
             --partition "hash:${{ matrix.shard }}/${{ strategy.job-total }}" \
             --profile ci -E "$(cat .config/rust-e2e.filterset)"
-
-      - name: Stop shared LiveKit server
-        if: ${{ always() }}
-        timeout-minutes: 2
-        run: scripts/livekit-ci-server.sh stop
 
       # This shard's run phase on its summary page, from the JUnit nextest just wrote, so it costs
       # nothing. Skipped only when nextest wrote none; a script error is not swallowed.
@@ -602,20 +582,20 @@ jobs:
             fi
           done
 
-  # The LiveKit compatibility leg: its own check, on purpose. It runs only the suites whose job is
-  # to prove a LiveKit adapter connects and honours the RPC contract — `tddy-livekit-compat-tests`,
-  # plus the testkit's own suites — selected by `.config/rust-livekit-e2e.filterset`, against one
-  # shared LiveKit server. No product logic is tested here: the crates that own the logic run their
-  # suites over cheap transports in `Rust tests`, so a LiveKit failure in this check is attributable
-  # to the adapter, and a logic change does not pay for a container. It builds its own test targets
-  # (no archive): the set is one package, not a tenth of the workspace.
+  # The LiveKit leg: its own check, on purpose. It runs only the suites whose job is
+  # to prove a LiveKit adapter connects and honours the RPC contract — the 37 `livekit` targets the
+  # acceptance lists name — through scripts/bazel-livekit.sh: Bazel builds and runs them
+  # against one shared LiveKit server the script starts and stops. No product logic is tested here:
+  # the crates that own the logic run their suites over cheap transports in `Rust tests`, so a
+  # LiveKit failure in this check is attributable to the adapter, and a logic change does not pay
+  # for a container.
   rust-livekit-e2e:
     name: Rust LiveKit e2e tests
     needs: gate
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    env:
-      PROFILE: ${{ needs.gate.outputs.profile }}
+    # Bazel delivers its own C/C++ toolchain and media sysroot (#1369), as in the Bazel check
+    # (.github/workflows/bazel.yml), which runs on this image too.
+    runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
@@ -626,63 +606,46 @@ jobs:
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
           df -h /
 
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
+      - uses: oven-sh/setup-bun@v2
 
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: false # rust-build is the sole writer; see the comment there
+      # pkg-config and the Bazel repository cache, as the other Bazel jobs do; the action is
+      # what .github/actions/bazel-setup owns. Docker and curl, which scripts/bazel-livekit.sh
+      # starts the server with, are on the image.
+      - uses: ./.github/actions/bazel-setup
 
-      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
-      - uses: ./.github/actions/webrtc-prebuilt
-
-      # Read-only restore of the shared dependency graph, as the e2e archive job does. Debug runs
-      # only, like every cargo cache in a profile-bearing job.
-      - uses: Swatinem/rust-cache@v2
-        if: ${{ needs.gate.outputs.profile == 'debug' }}
-        with:
-          shared-key: test-shard-1
-          save-if: false
-
-      # One suite (`terminal_service_livekit`) spawns the real `tddy-coder` binary by path from
-      # the profile's target directory; nextest builds only test targets, so the binary is built
-      # explicitly here.
-      - name: Build the tddy-coder fixture binary
+      - name: Bazel is the image's bazelisk
         run: |
-          if [ "$PROFILE" = release ]; then profile_flags="--release"; else profile_flags=""; fi
-          ./dev cargo build $profile_flags -p tddy-coder-cli -p tddy-git-stub --locked
-          echo "TDDY_GIT_BIN=$PWD/target/${PROFILE}/tddy-git-stub" >> "$GITHUB_ENV"
+          set -euo pipefail
+          clean_path=/usr/local/bin:/usr/bin
+          bazel_bin="$(PATH="$clean_path" command -v bazel || PATH="$clean_path" command -v bazelisk || true)"
+          if [ -z "$bazel_bin" ]; then
+            echo "::error::neither bazel nor bazelisk is on $clean_path — the runner image no longer ships bazelisk"
+            exit 1
+          fi
+          echo "Bazel launcher: $bazel_bin"
+          USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
 
-      # One shared pinned server for the whole leg (see docs/dev/guides/ci.md); the script exports
-      # LIVEKIT_TESTKIT_WS_URL through $GITHUB_ENV.
-      - name: Start shared LiveKit server
-        timeout-minutes: 5
-        run: scripts/livekit-ci-server.sh start
-
-      - name: cargo nextest
-        id: nextest
-        # Keep going on failure so the JUnit still publishes; the last step of this job fails it.
+      # The 37 `livekit` targets, through the script the developers run: it starts one shared
+      # pinned server, runs the set against it and stops what it started — a failed run included.
+      # Keep going so the JUnit still publishes; the last step of this job fails it.
+      - name: Run the LiveKit suites
+        id: livekit
         continue-on-error: true
-        run: |
-          if [ "$PROFILE" = release ]; then profile_flags="--cargo-profile release"; else profile_flags=""; fi
-          ./dev cargo nextest run $profile_flags --profile ci --locked \
-            -p tddy-livekit-compat-tests -p tddy-livekit-testkit \
-            -E "$(cat .config/rust-livekit-e2e.filterset)"
+        run: scripts/bazel-livekit.sh
 
-      - name: Stop shared LiveKit server
-        if: ${{ always() }}
-        timeout-minutes: 2
-        run: scripts/livekit-ci-server.sh stop
+      # Bazel's own test.xml has one case per target; this one names the Rust tests. It runs after a
+      # red run too: the failed tests are what the report is for.
+      - name: Convert the test logs to JUnit
+        if: ${{ !cancelled() }}
+        run: >-
+          bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+          --summary "$RUNNER_TEMP/bazel-report/livekit.txt"
 
       - name: Publish test report
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@v6
         with:
-          report_paths: target/nextest/ci/junit.xml
+          report_paths: junit.xml
           check_name: Rust LiveKit e2e tests
           detailed_summary: true
           fail_on_failure: true
@@ -693,12 +656,12 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: junit-rust-livekit-e2e
-          path: target/nextest/ci/junit.xml
+          path: junit.xml
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Fail the leg if nextest failed
-        if: ${{ steps.nextest.outcome == 'failure' }}
+      - name: Fail the leg if the run failed
+        if: ${{ steps.livekit.outcome == 'failure' }}
         run: exit 1
 
   # Manual only. Compiles every test target cold with `--timings` (20+ minutes) to answer one
@@ -1664,6 +1627,7 @@ jobs:
           ./scripts/stage-release-set.test.ts
           ./scripts/master-release-ci.test.ts
           ./scripts/bazel-bins.test.ts
+          ./scripts/bazel-excluded-tests.test.ts
           ./scripts/bazel-test-script.test.ts
           ./scripts/dev-scripts-bazel.test.ts
           ./scripts/release-build-ci.test.ts
@@ -1677,18 +1641,23 @@ jobs:
           ./scripts/snapshot-desktop.test.ts
           ./scripts/ci-web-only.test.ts
           ./scripts/ci-web-only-ci.test.ts
+          ./scripts/ci-web-only-stacked.test.ts
           ./scripts/bazel-affected.test.ts
           ./scripts/bazel-capabilities.test.ts
           ./scripts/bazel-vm-tests.test.ts
+          ./scripts/bazel-livekit.test.ts
           ./scripts/bazel-ci.test.ts
           ./scripts/forcebazel.test.ts
+          ./scripts/rust-analyzer-pin.test.ts
           ./scripts/bazel-cache.test.ts
           ./scripts/bazel-cache-ci.test.ts
+          ./scripts/bazel-lint.test.ts
           ./scripts/bazel-shards.test.ts
           ./scripts/bazel-junit.test.ts
           ./scripts/bazel-shards-ci.test.ts
           ./scripts/ci-status.test.ts
           ./scripts/bazel-release-check.test.ts
+          ./scripts/bazel-coverage-check.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check

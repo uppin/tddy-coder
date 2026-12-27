@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_host_roster::activity::SessionOwners;
 use tddy_host_roster::ConfiguredSessionOwners;
 
@@ -48,8 +48,12 @@ impl TheOwners {
             .join(session_id);
         std::fs::create_dir_all(&dir).expect("the session dir");
         if let Some(display_name) = display_name {
-            write_session_metadata(&dir, &a_session_metadata(session_id, display_name))
-                .expect("the session's .session.yaml");
+            write_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &dir,
+                &a_session_metadata(session_id, display_name),
+            )
+            .expect("the session's .session.yaml");
         }
         self.bases.push((os_user, self.base_of(os_user)));
         self

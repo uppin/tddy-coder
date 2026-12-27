@@ -17,7 +17,7 @@ use super::super::{seam_refusal, uri_of, RustBackend};
 use super::reading::Reparent;
 use super::survey::Survey;
 use crate::edit::VisibilityChange;
-use crate::item_anchor::module_path_of;
+use crate::item_anchor::module_path_of_on;
 use crate::registry::Workspace;
 use crate::Result;
 use serde_json::Value;
@@ -141,7 +141,8 @@ impl RustBackend {
                 continue;
             };
             // Only a module that is a file of its own has root items that are the file's.
-            if module_path_of(workspace.root, &found.file)?.split_off(1) != module {
+            if module_path_of_on(workspace.fs, workspace.root, &found.file)?.split_off(1) != module
+            {
                 continue;
             }
             let text = workspace.read(&found.file)?;

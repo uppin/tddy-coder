@@ -37,7 +37,9 @@ use support::{
     a_host_as_current_user_with_gh_at, a_host_running_claude_as_with_gh_at, a_workspace_in, git,
     git_stdout, session_started_by, Host, InProcessPeers, HOST_A, HOST_B, THIS_PROJECT,
 };
-use tddy_core::changeset::{read_changeset, write_changeset, GithubPrStatus, WorkItem, WorkQueue};
+use tddy_core::changeset::{
+    read_changeset_on, write_changeset_on, GithubPrStatus, WorkItem, WorkQueue,
+};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::work_queue_store::WorkQueueStore;
@@ -47,7 +49,7 @@ use tddy_github::pr_api::{
     CheckRun, GithubPrApi, GithubPrInsightApi, PrDetail, PrFile, PrIssueComment, PrLookupOutcome,
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery,
 };
-use tddy_projects::project_storage::{read_projects, write_projects};
+use tddy_projects::project_storage::{read_projects_on, write_projects_on};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
@@ -335,17 +337,20 @@ impl Host {
     }
 
     fn stacks(&self) -> WorkQueueStore {
-        WorkQueueStore::new(self.sessions.path())
+        WorkQueueStore::with_fs(self.sessions.path(), std::sync::Arc::new(tddy_fs::DiskFs))
     }
 
     /// The project's main repository on this host: the checkout its session worktrees hang off.
     fn project_repo(&self) -> PathBuf {
-        read_projects(&self.sessions.path().join("projects"))
-            .unwrap()
-            .into_iter()
-            .find(|row| row.project_id == THIS_PROJECT)
-            .map(|row| PathBuf::from(row.main_repo_path))
-            .expect("the project is registered")
+        read_projects_on(
+            &tddy_fs_testing::DiskFs,
+            &self.sessions.path().join("projects"),
+        )
+        .unwrap()
+        .into_iter()
+        .find(|row| row.project_id == THIS_PROJECT)
+        .map(|row| PathBuf::from(row.main_repo_path))
+        .expect("the project is registered")
     }
 
     /// The project's repository loses `origin` and gains a bare `upstream`, which the project's row
@@ -383,7 +388,7 @@ impl Host {
 
     fn edit_project_row(&self, edit: impl Fn(&mut tddy_projects::project_storage::ProjectData)) {
         let projects_dir = self.sessions.path().join("projects");
-        let rows = read_projects(&projects_dir)
+        let rows = read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
             .unwrap()
             .into_iter()
             .map(|mut row| {
@@ -393,14 +398,17 @@ impl Host {
                 row
             })
             .collect::<Vec<_>>();
-        write_projects(&projects_dir, &rows).unwrap();
+        write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &rows).unwrap();
     }
 
     /// A work queue of the project held by this host, owned by the session `owner`, its items
     /// `planned`. A queue's id is its owner's; answers it. A second call for the same owner
     /// replaces that queue's items.
     fn holds_a_stack(&self, owner: &str, planned: Vec<WorkItem>) -> String {
-        let queues = SessionWorkQueues::new(self.sessions.path().join("sessions"));
+        let queues = SessionWorkQueues::with_fs(
+            self.sessions.path().join("sessions"),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         if queues.read(owner).unwrap().is_none() {
             queues.create_for_session(owner, THIS_PROJECT, 0).unwrap();
         }
@@ -453,9 +461,9 @@ impl Host {
         fork_from: Option<&str>,
     ) -> NodeWorktree {
         let dir = self.session_dir(session_id);
-        let mut changeset = read_changeset(&dir).unwrap_or_default();
+        let mut changeset = read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.to_string());
-        write_changeset(&dir, &changeset).unwrap();
+        write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
         let worktree = self.worktree_of(session_id);
         let branch = git_stdout(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"]);
         let base = fork_from
@@ -515,16 +523,17 @@ impl Host {
     async fn session_is_running(&self, session_id: &str, session_type: &str) {
         let _main = self.daemon.holds_a_main_agent(session_id).await;
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_type = Some(session_type.to_string());
         meta.status = "active".to_string();
         meta.activity_status = Some("Running".to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 
     /// Whether the session's changeset names `orchestrator` as its orchestrator.
     fn orchestrator_of(&self, session_id: &str) -> Option<String> {
-        read_changeset(&self.session_dir(session_id))
+        read_changeset_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|c| c.orchestrator_session_id)
     }
@@ -1189,8 +1198,9 @@ async fn spawn_child_from_main_starts_the_nodes_session_linked_to_main() {
 /// The item's files live under the queue owner's own session directory — the same tree
 /// `work-queue.yaml` sits in.
 fn a_files_store_of(host: &Host) -> tddy_core::session_work_queue_files::SessionWorkQueueFiles {
-    tddy_core::session_work_queue_files::SessionWorkQueueFiles::new(
+    tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
         host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )
 }
 

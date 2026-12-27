@@ -785,7 +785,11 @@ async fn a_close_of_another_session_starts_while_one_is_running() {
         CloseEvents::read_to_end(first),
         CloseEvents::read_to_end(second)
     );
-    assert_eq!((first.outcome().ok, second.outcome().ok), (true, true));
+    assert_eq!(
+        (first.outcome().ok, second.outcome().ok),
+        (true, true),
+        "{first:?}\n{second:?}"
+    );
 }
 
 #[tokio::test]

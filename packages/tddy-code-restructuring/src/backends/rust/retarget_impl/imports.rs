@@ -25,7 +25,7 @@ pub(super) fn the_use(
     let Some(named) = ToType::parse(to_type) else {
         return Ok(None);
     };
-    let package = package_of(workspace.root, file)?;
+    let package = package_of(workspace.fs, workspace.root, file)?;
 
     // The file that declares the new type needs no import of it.
     let mut declaring = vec![package.crate_name.clone()];

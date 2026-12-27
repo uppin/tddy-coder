@@ -40,24 +40,24 @@ pub struct InheritedAgentToolSocket {
 ///
 /// Call it once, before anything else reads or clears the `LISTEN_*` variables — the daemon's own
 /// listener adoption removes them.
-pub fn adopt_user_sockets_from_environment() -> Vec<InheritedAgentToolSocket> {
+pub fn adopt_user_sockets_from_environment(
+    fs: &dyn tddy_fs_contract::Fs,
+) -> Vec<InheritedAgentToolSocket> {
     let variable = |name: &str| std::env::var(name).ok();
-    adopt_user_descriptors(user_socket_fds(
-        std::process::id(),
-        variable("LISTEN_PID").as_deref(),
-        variable("LISTEN_FDS").as_deref(),
-        variable("LISTEN_FDNAMES").as_deref(),
-    ))
+    adopt_user_descriptors_on(
+        fs,
+        user_socket_fds(
+            std::process::id(),
+            variable("LISTEN_PID").as_deref(),
+            variable("LISTEN_FDS").as_deref(),
+            variable("LISTEN_FDNAMES").as_deref(),
+        ),
+    )
 }
 
 /// Adopt each `(os user, descriptor)` that is that user's one daemon socket; close the rest.
-pub fn adopt_user_descriptors(descriptors: Vec<(String, RawFd)>) -> Vec<InheritedAgentToolSocket> {
-    adopt_user_descriptors_on(&tddy_fs::DiskFs, descriptors)
-}
-
-/// [`adopt_user_descriptors`] through the filesystem port.
 pub fn adopt_user_descriptors_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     descriptors: Vec<(String, RawFd)>,
 ) -> Vec<InheritedAgentToolSocket> {
     descriptors
@@ -75,7 +75,7 @@ pub fn adopt_user_descriptors_on(
 }
 
 pub(super) fn acquire_agent_tool_socket_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     data_dir: &Path,
     inherited: Option<Option<InheritedAgentToolSocket>>,
@@ -121,7 +121,9 @@ pub(super) fn acquire_agent_tool_socket_on(
 /// Bind this embedded instance's next socket ([`crate::next_embedded_socket_path`]), owner-only,
 /// once the sockets of instances that are gone are cleared. The path is this instance's alone, so a
 /// file already there is one a dead process with this pid left — cleared only if nothing listens.
-fn bind_embedded_socket_on(fs: &dyn tddy_fs::Fs) -> anyhow::Result<(PathBuf, UnixListener)> {
+fn bind_embedded_socket_on(
+    fs: &dyn tddy_fs_contract::Fs,
+) -> anyhow::Result<(PathBuf, UnixListener)> {
     crate::agent_tool_socket::clear_dead_instances_sockets_on(fs);
     let path = crate::next_embedded_socket_path();
     if path.as_os_str().len() > MAX_SOCKET_PATH_BYTES {

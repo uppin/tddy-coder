@@ -42,7 +42,7 @@ fn assert_uuid_v7(label: &str, s: &str) {
 #[tokio::test]
 async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     let base = std::env::temp_dir().join(format!("tddy-v7-engine-sid-{}", std::process::id()));
@@ -60,11 +60,12 @@ async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-v7-engine-storage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = HashMap::new();
@@ -102,7 +103,7 @@ async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
 #[tokio::test]
 async fn plan_task_allocated_session_dir_basename_is_uuid_v7() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     let base = std::env::temp_dir().join(format!("tddy-v7-plan-dirname-{}", std::process::id()));
@@ -122,11 +123,12 @@ async fn plan_task_allocated_session_dir_basename_is_uuid_v7() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = HashMap::new();
@@ -190,6 +192,7 @@ async fn before_acceptance_tests_hook_sets_uuid_v7_session_id_in_context() {
         tddy_workspace_bins::git_stub::git_program(),
         tdd_recipe(),
         tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
@@ -224,6 +227,7 @@ async fn before_red_hook_sets_uuid_v7_session_id_in_context() {
         tddy_workspace_bins::git_stub::git_program(),
         tdd_recipe(),
         tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
@@ -248,8 +252,8 @@ fn recipes_create_session_dir_in_uses_uuid_v7_dirname() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let session_dir =
-        tddy_workflow_recipes::create_session_dir_in(&base).expect("create_session_dir_in");
+    let session_dir = tddy_workflow_recipes::create_session_dir_in_on(&tddy_fs::DiskFs, &base)
+        .expect("create_session_dir_in");
     let name = session_dir
         .file_name()
         .and_then(|n| n.to_str())

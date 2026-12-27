@@ -159,8 +159,13 @@ impl BootedGuest {
         // attaches a 64 MiB vars store — the aarch64 `virt` pflash convention —
         // which QEMU rejects on x86, where combined system firmware is capped
         // at 8 MiB.
-        let firmware = uefi_firmware_for(manifest.run.arch, &vm_dir, &manifest.name)
-            .context("resolving UEFI firmware")?;
+        let firmware = uefi_firmware_for(
+            &tddy_fs_testing::DiskFs,
+            manifest.run.arch,
+            &vm_dir,
+            &manifest.name,
+        )
+        .context("resolving UEFI firmware")?;
 
         let config = VmConfig {
             qcow2_path: overlay.display().to_string(),
@@ -203,7 +208,7 @@ impl BootedGuest {
     pub async fn boot_config(config: &VmConfig) -> Result<Self> {
         let qemu = QemuVm::new();
         let booted = qemu
-            .boot_with_serial_console(config)
+            .boot_with_serial_console(&tddy_fs_testing::DiskFs, config)
             .await
             .map_err(|e| anyhow!("booting a guest on port {}: {e}", config.ssh_host_port))?;
 

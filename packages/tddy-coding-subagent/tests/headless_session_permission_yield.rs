@@ -175,9 +175,13 @@ async fn a_headless_turn_yields_a_permission_request_parked_on_its_session_and_r
 ) {
     // Given
     let claude = a_fake_claude(&claude_stream("cl-1", "Fixed it."), 2);
-    let mut session = CodingAgentSession::start_headless(claude.command(), "sonnet".to_string())
-        .await
-        .expect("the headless session starts");
+    let mut session = CodingAgentSession::start_headless(
+        tddy_fs_testing::disk_fs(),
+        claude.command(),
+        "sonnet".to_string(),
+    )
+    .await
+    .expect("the headless session starts");
     let permissions = session.permissions();
     let asking = tokio::spawn(async move {
         tokio::time::sleep(REQUEST_DELAY).await;

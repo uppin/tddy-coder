@@ -151,8 +151,8 @@ async fn two_daemons() -> TwoDaemons {
 
     let (config_a_dir, path_a) = write_daemon_yaml(None, &os_user);
     let (config_b_dir, path_b) = write_daemon_yaml(Some(PEER_INSTANCE_ID), &os_user);
-    let config_a = DaemonConfig::load(&path_a).unwrap();
-    let config_b = DaemonConfig::load(&path_b).unwrap();
+    let config_a = DaemonConfig::load_on(&tddy_fs::DiskFs, &path_a).unwrap();
+    let config_b = DaemonConfig::load_on(&tddy_fs::DiskFs, &path_b).unwrap();
 
     let user_resolver: UserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));

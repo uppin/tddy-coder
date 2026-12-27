@@ -30,12 +30,13 @@ impl DaemonBaseFreshness {
     /// The caller's home worktree and the trunk ref of its project.
     fn home_and_trunk(&self, caller: &HomeCaller) -> Result<(PathBuf, String), String> {
         let dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let home = tddy_core::read_session_metadata(&dir)
+        let home = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
             .map_err(|e| format!("session {}'s record cannot be read: {e}", caller.session_id))?
             .repo_path
             .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
         let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &tddy_fs::DiskFs,
             &self.projects_dir,
             &caller.project_id,
         )

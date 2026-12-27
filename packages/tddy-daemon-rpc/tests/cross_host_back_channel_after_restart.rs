@@ -151,10 +151,10 @@ fn records_its_orchestrator(
     orchestrator_host: Option<&str>,
 ) {
     let dir = session_dir(host, started);
-    let mut changeset = tddy_core::read_changeset(&dir).unwrap_or_default();
+    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(orchestrator.to_string());
     changeset.orchestrator_daemon_instance_id = orchestrator_host.map(str::to_string);
-    tddy_core::write_changeset(&dir, &changeset).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
 }
 
 async fn call_on(host: &Host, caller: &str, tool: &str, args: Value) -> ExecuteToolResponse {

@@ -24,7 +24,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tddy_code_analysis::complexity_cache::InMemoryComplexityCache;
-use tddy_code_restructuring::plan_store::{FlushPolicy, PlanStore};
 use tddy_code_restructuring::spawn_record::SpawnRecorder;
 use tddy_code_restructuring::SupportRegistry;
 use tddy_lsp::client::LspClient;
@@ -36,9 +35,9 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 use crate::activity::reaped_line;
 use crate::graph::GraphLoad;
 use crate::plan_flush::flush_eventually;
+use crate::plan_flush::shared_plan_store;
 use crate::plan_flush::PlanStores;
 use crate::plan_flush::SharedPlanStore;
-use crate::plan_flush::PLAN_FLUSH_DEBOUNCE;
 use crate::plan_upkeep::reresolve_loaded_plans;
 use crate::proto::code_index::WarmWorkspace;
 use crate::readiness::Readiness;
@@ -115,12 +114,12 @@ pub struct WorkspaceIndex {
     /// says otherwise: `verify` compares Rust files only, as before.
     verified_languages: Arc<Vec<tddy_zed_extensions::ExtensionSupport>>,
     /// The filesystem port tree snapshots and file reads run through.
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl WorkspaceIndex {
     #[must_use]
-    pub fn new(servers: LspRegistry) -> Self {
+    pub fn new(servers: LspRegistry, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
@@ -131,15 +130,8 @@ impl WorkspaceIndex {
             signals: RootSignals::default(),
             supports: Arc::new(SupportRegistry::new()),
             verified_languages: Arc::new(Vec::new()),
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs,
         }
-    }
-
-    /// The same index, running its file I/O through `fs` instead of the disk.
-    #[must_use]
-    pub fn with_fs(mut self, fs: Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
     }
 
     /// Verify the changed files of `languages` by what each language knows of them: its server's
@@ -208,14 +200,11 @@ impl WorkspaceIndex {
     pub async fn plans_of(&self, root: &Path) -> SharedPlanStore {
         let store = {
             let mut stores = self.plans.lock().expect("the table of plan stores");
-            Arc::clone(stores.entry(root.to_path_buf()).or_insert_with(|| {
-                Arc::new(std::sync::Mutex::new(PlanStore::new(
-                    root,
-                    FlushPolicy {
-                        debounce: PLAN_FLUSH_DEBOUNCE,
-                    },
-                )))
-            }))
+            Arc::clone(
+                stores
+                    .entry(root.to_path_buf())
+                    .or_insert_with(|| shared_plan_store(root, self.fs_arc())),
+            )
         };
         self.flusher.call_once(|| {
             tokio::spawn(flush_eventually(Arc::downgrade(&self.plans)));
@@ -255,12 +244,12 @@ impl WorkspaceIndex {
     /// synchronous — and a borrow could not cross into one.
     #[must_use]
     /// The filesystem port this index runs its file I/O through.
-    pub fn fs(&self) -> &dyn tddy_fs::Fs {
+    pub fn fs(&self) -> &dyn tddy_fs_contract::Fs {
         &*self.fs
     }
 
     /// The index's filesystem port as a shareable handle (for `spawn_blocking` closures).
-    pub fn fs_arc(&self) -> Arc<dyn tddy_fs::Fs> {
+    pub fn fs_arc(&self) -> Arc<dyn tddy_fs_contract::Fs> {
         self.fs.clone()
     }
 
@@ -274,7 +263,10 @@ impl WorkspaceIndex {
     /// is no process directory to resolve it against — which is the whole reason every request
     /// carries a root. A path that is not a reachable directory is a `FailedPrecondition`, because
     /// the tree is wrong rather than the request.
-    pub fn workspace_root_of(fs: &dyn tddy_fs::Fs, requested: &str) -> Result<PathBuf, Status> {
+    pub fn workspace_root_of(
+        fs: &dyn tddy_fs_contract::Fs,
+        requested: &str,
+    ) -> Result<PathBuf, Status> {
         if requested.trim().is_empty() {
             return Err(Status::invalid_argument(
                 "the request names no workspace_root",
@@ -289,7 +281,7 @@ impl WorkspaceIndex {
         }
         if fs
             .metadata_follow(named)
-            .map(|m| m.kind != tddy_fs::FsKind::Dir)
+            .map(|m| m.kind != tddy_fs_contract::FsKind::Dir)
             .unwrap_or(true)
         {
             return Err(Status::failed_precondition(format!(
@@ -334,7 +326,7 @@ impl WorkspaceIndex {
     /// The tree is read before the server is reached, so a server spawned here loads a tree no older
     /// than the one the next request is compared against.
     pub async fn client_for(&self, root: &Path) -> Result<Arc<LspClient>, Status> {
-        let tree = read_tree(root).await?;
+        let tree = read_tree(self.fs_arc(), root).await?;
         let key = LspKey {
             root: root.to_path_buf(),
             language: LanguageId::RUST,
@@ -361,7 +353,7 @@ impl WorkspaceIndex {
                 .map_err(|failure| status_of_lsp(&failure))?;
             // After the server knows, so what the store asks it reads the tree as it now is.
             let loaded = self.plans_of(root).await;
-            reresolve_loaded_plans(loaded, root, &service.client, &changes).await?;
+            reresolve_loaded_plans(self.fs_arc(), loaded, root, &service.client, &changes).await?;
             log::info!(
                 target: "tddy_index_daemon::index",
                 "told the server for {} of {} file change(s) on disk since its last request",
@@ -480,9 +472,9 @@ impl WorkspaceIndex {
 }
 
 /// The source tree under `root`, read off the async runtime since it walks the whole tree.
-async fn read_tree(root: &Path) -> Result<TreeSnapshot, Status> {
+async fn read_tree(fs: Arc<dyn tddy_fs_contract::Fs>, root: &Path) -> Result<TreeSnapshot, Status> {
     let walked = root.to_path_buf();
-    tokio::task::spawn_blocking(move || TreeSnapshot::read_on(&tddy_fs::DiskFs, &walked))
+    tokio::task::spawn_blocking(move || TreeSnapshot::read_on(&*fs, &walked))
         .await
         .map_err(|join| Status::internal(format!("the tree walk did not finish: {join}")))?
         .map_err(|error| {
@@ -526,7 +518,7 @@ mod tests {
         let requested = "/nonexistent/workspace/root";
 
         // When it is read as a workspace root
-        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs::DiskFs, requested);
+        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs_testing::DiskFs, requested);
 
         // Then the tree is named as the thing that is wrong, not the request
         assert_eq!(
@@ -543,7 +535,7 @@ mod tests {
         let requested = "packages/tddy-index-daemon";
 
         // When it is read as a workspace root
-        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs::DiskFs, requested);
+        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs_testing::DiskFs, requested);
 
         // Then the request is named as the thing that is wrong
         assert_eq!(
@@ -570,7 +562,7 @@ mod tests {
 
         // When the worktree is named as a request's root
         let root = WorkspaceIndex::workspace_root_of(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             worktree.to_str().expect("a UTF-8 path"),
         );
 
@@ -584,7 +576,7 @@ mod tests {
         let requested = "   ";
 
         // When it is read as a workspace root
-        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs::DiskFs, requested);
+        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs_testing::DiskFs, requested);
 
         // Then the request is named as the thing that is wrong
         assert_eq!(

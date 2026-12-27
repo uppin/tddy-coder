@@ -35,6 +35,11 @@ Bazel runs the `qemu` targets in `vm-tests.yml` alone, which is not a required c
 also run in `Rust tests`, under cargo; dropping cargo takes them out of the required checks. See
 [the TODO](../todo/2026-12-26-drop-cargo-must-keep-the-qemu-img-tests-required.md).
 
+## Lint
+
+`vm_library_acceptance.rs` was the last Rust file no Bazel target declared. `scripts/bazel-lint.test.ts` now
+allows none, in place of a number per package.
+
 ## TODO entries resolved
 
 `2026-12-22-bazel-tests-tddy-vm`, `2026-12-22-bazel-tests-tddy-vm-build` and

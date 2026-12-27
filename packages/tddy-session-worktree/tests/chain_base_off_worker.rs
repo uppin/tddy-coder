@@ -92,6 +92,7 @@ impl AStackWhoseOriginNeverAnswers {
 
         let sessions_base = scratch.join("sessions");
         write_changeset_with_stack(
+            tddy_fs_testing::disk_fs(),
             &unified_session_dir_path(&sessions_base, ORCHESTRATOR),
             Changeset {
                 recipe: Some("pr-stack".to_string()),
@@ -149,6 +150,7 @@ async fn resolving_a_chain_base_off_the_worker_leaves_the_runtime_free_while_its
     let resolving = async {
         let resolved = resolve_chain_base_ref_off_worker(
             git_program(),
+            tddy_fs_testing::disk_fs(),
             stack.sessions_base.clone(),
             Some(ORCHESTRATOR.to_string()),
             stack.repo.clone(),

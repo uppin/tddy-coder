@@ -54,7 +54,7 @@ fn a_def(base_url: &str) -> SpecializedAgentDef {
 }
 
 fn a_local_config() -> SubagentConfig {
-    SubagentConfig::new(CodebaseAccess::local())
+    SubagentConfig::new(CodebaseAccess::local(tddy_fs_testing::disk_fs()))
 }
 
 async fn mount_always(server: &MockServer, body: serde_json::Value) {

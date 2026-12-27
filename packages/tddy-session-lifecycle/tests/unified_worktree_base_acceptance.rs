@@ -29,11 +29,7 @@ const TEST_PROJECT_ID: &str = "test-project";
 const ORCHESTRATOR_SESSION_ID: &str = "019f9dd5-716d-7071-96ac-464ff7b98c2a";
 
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 fn write_config_with_binary(
@@ -59,7 +55,7 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config, stub_binary.to_string(), command)
 }
 
@@ -238,6 +234,7 @@ fn write_orchestrator_with_materialized_parent(
     };
     let cs_stack = Some(stack);
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &orchestrator_dir,
         cs,
         cs_stack.clone(),
@@ -275,7 +272,8 @@ fn start_session_request(
 /// Read `effective_worktree_integration_base_ref` from the spawned session's changeset.
 fn effective_base_for_session(sessions_base: &std::path::Path, session_id: &str) -> String {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let cs = tddy_core::read_changeset(&session_dir).expect("changeset must exist");
+    let cs =
+        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset must exist");
     cs.effective_worktree_integration_base_ref
         .expect("effective_worktree_integration_base_ref must be set")
 }
@@ -484,6 +482,7 @@ fn write_orchestrator_with_externally_merged_parent(
     };
     let cs_stack = Some(stack);
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &orchestrator_dir,
         cs,
         cs_stack.clone(),

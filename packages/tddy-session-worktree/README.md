@@ -28,7 +28,7 @@ production lines.
 | `worktree` | `setup_worktree_for_session*`, and `pub use tddy_git::*` |
 | `base_sync` | behind/ahead and conflict probe against a base, without touching repository state |
 | `session_chain` | chain integration base from a parent session |
-| `git_head` | `read_head_commit` from the filesystem |
+| `git_head` | `read_head_commit_on` from the filesystem |
 
 ## Relationship to `tddy-core`
 

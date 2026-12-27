@@ -31,14 +31,18 @@ fn add_or_get_project_appends_and_reports_created_when_the_id_is_absent() {
     let dir = tempfile::tempdir().unwrap();
 
     // When
-    let (stored, created) =
-        project_storage::add_or_get_project(dir.path(), a_project("alpha", "/repos/alpha"))
-            .expect("add_or_get_project succeeds");
+    let (stored, created) = project_storage::add_or_get_project_on(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        a_project("alpha", "/repos/alpha"),
+    )
+    .expect("add_or_get_project succeeds");
 
     // Then
     assert!(created, "a brand-new project_id must report created = true");
     assert_eq!(stored.project_id, PROJECT_ID);
-    let rows = project_storage::read_projects(dir.path()).expect("read registry");
+    let rows = project_storage::read_projects_on(&tddy_fs_testing::DiskFs, dir.path())
+        .expect("read registry");
     assert_eq!(rows.len(), 1);
 }
 
@@ -46,13 +50,20 @@ fn add_or_get_project_appends_and_reports_created_when_the_id_is_absent() {
 fn add_or_get_project_returns_the_existing_row_without_duplicating_when_the_id_is_present() {
     // Given — the id already exists with its original name/path
     let dir = tempfile::tempdir().unwrap();
-    project_storage::add_project(dir.path(), a_project("alpha", "/repos/alpha"))
-        .expect("seed existing project");
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        a_project("alpha", "/repos/alpha"),
+    )
+    .expect("seed existing project");
 
     // When — a second add with the same id but different fields
-    let (stored, created) =
-        project_storage::add_or_get_project(dir.path(), a_project("alpha-renamed", "/repos/other"))
-            .expect("add_or_get_project succeeds");
+    let (stored, created) = project_storage::add_or_get_project_on(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        a_project("alpha-renamed", "/repos/other"),
+    )
+    .expect("add_or_get_project succeeds");
 
     // Then — the original row is returned unchanged and not duplicated
     assert!(
@@ -64,7 +75,8 @@ fn add_or_get_project_returns_the_existing_row_without_duplicating_when_the_id_i
         "existing row must be returned, not overwritten"
     );
     assert_eq!(stored.main_repo_path, "/repos/alpha");
-    let rows = project_storage::read_projects(dir.path()).expect("read registry");
+    let rows = project_storage::read_projects_on(&tddy_fs_testing::DiskFs, dir.path())
+        .expect("read registry");
     assert_eq!(
         rows.len(),
         1,

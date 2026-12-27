@@ -4,8 +4,8 @@ use std::fs;
 
 use tddy_core::workflow::context::Context;
 use tddy_workflow_recipes::tdd::interview::{
-    apply_staged_interview_handoff_to_plan_context, interview_handoff_path,
-    persist_interview_handoff_for_plan,
+    apply_staged_interview_handoff_to_plan_context_on, interview_handoff_path,
+    persist_interview_handoff_for_plan_on,
 };
 
 #[test]
@@ -17,7 +17,7 @@ fn persist_interview_handoff_writes_relay_file() {
     let marker = "TDD_INTERVIEW_RELAY_UNIT_XYZZY";
 
     // When
-    persist_interview_handoff_for_plan(&tmp, marker).unwrap();
+    persist_interview_handoff_for_plan_on(&tddy_fs_testing::DiskFs, &tmp, marker).unwrap();
 
     // Then
     let p = interview_handoff_path(&tmp);
@@ -40,7 +40,8 @@ fn apply_staged_interview_handoff_sets_answers_on_context() {
     let ctx = Context::new();
 
     // When
-    apply_staged_interview_handoff_to_plan_context(&tmp, &ctx).unwrap();
+    apply_staged_interview_handoff_to_plan_context_on(&tddy_fs_testing::DiskFs, &tmp, &ctx)
+        .unwrap();
 
     // Then
     assert_eq!(
@@ -59,7 +60,8 @@ fn apply_staged_when_relay_missing_leaves_context_unchanged() {
     let ctx = Context::new();
 
     // When
-    apply_staged_interview_handoff_to_plan_context(&tmp, &ctx).unwrap();
+    apply_staged_interview_handoff_to_plan_context_on(&tddy_fs_testing::DiskFs, &tmp, &ctx)
+        .unwrap();
 
     // Then
     assert!(
@@ -78,7 +80,8 @@ fn apply_staged_when_relay_empty_does_not_set_answers() {
     let ctx = Context::new();
 
     // When
-    apply_staged_interview_handoff_to_plan_context(&tmp, &ctx).unwrap();
+    apply_staged_interview_handoff_to_plan_context_on(&tddy_fs_testing::DiskFs, &tmp, &ctx)
+        .unwrap();
 
     // Then
     assert!(
@@ -102,8 +105,10 @@ fn relay_paths_are_independent_per_session_dir() {
     let ctx_b = Context::new();
 
     // When
-    apply_staged_interview_handoff_to_plan_context(&a, &ctx_a).unwrap();
-    apply_staged_interview_handoff_to_plan_context(&b, &ctx_b).unwrap();
+    apply_staged_interview_handoff_to_plan_context_on(&tddy_fs_testing::DiskFs, &a, &ctx_a)
+        .unwrap();
+    apply_staged_interview_handoff_to_plan_context_on(&tddy_fs_testing::DiskFs, &b, &ctx_b)
+        .unwrap();
 
     // Then
     assert_eq!(

@@ -34,7 +34,7 @@ pub fn test_config() -> DaemonConfig {
         USERS_YAML.as_bytes(),
     )
     .expect("write test users");
-    DaemonConfig::load(&path).expect("load test config")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("load test config")
 }
 
 /// The standard test token resolver: [`TEST_TOKEN`] is [`TEST_USER`], everything else is nobody.

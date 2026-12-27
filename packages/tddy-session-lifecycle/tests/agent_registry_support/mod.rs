@@ -31,8 +31,10 @@ use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::pending_question::{write_pending_question, PendingQuestion};
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -251,11 +253,7 @@ pub fn tddy_tools_binary() -> PathBuf {
 /// The OS user the test process runs as — a real, resolvable user, so a host spawn needs no
 /// privilege drop.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A stub agent: touches `marker`, reports its argv, cwd and the route variables
@@ -536,7 +534,8 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config_without_agent_sections();
-    let registry = CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the coding-agent registry loads");
     let vault_dir = spec.meta_account.then(|| tempfile::tempdir().unwrap());
     let vaults = vault_dir
         .as_ref()
@@ -830,7 +829,7 @@ impl ARegistryDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata(&session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
     }
 
     /// What `ReportSessionStatus` answers when `session_id`'s hook reports `Running`.
@@ -859,8 +858,8 @@ impl ARegistryDaemon {
     pub fn restart_with_tool(mut self, name: &str, yaml: &str) -> Self {
         let tools_dir = self.tddy_home.join("tools");
         std::fs::write(tools_dir.join(name), yaml).unwrap();
-        self.registry =
-            CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+        self.registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+            .expect("the coding-agent registry loads");
         self.manager = Arc::new(CliSessionManager::new());
         self.service = a_running_daemon(
             &self.config,
@@ -885,17 +884,19 @@ impl ARegistryDaemon {
             .expect("the orchestrating acme-cli session starts on the host");
         self.stub_report(&orchestrator).await;
         let child_dir = self.session_dir(child);
-        let mut changeset = tddy_core::read_changeset(&child_dir).unwrap_or_default();
+        let mut changeset =
+            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.clone());
         changeset.orchestrator_daemon_instance_id = None;
-        tddy_core::write_changeset(&child_dir, &changeset).unwrap();
+        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset).unwrap();
         orchestrator
     }
 
     /// `session_id`'s agent asks for permission to run `cargo publish` as [`PERMISSION_REQUEST_ID`],
     /// as `#home-inbox` 3/8 records it.
     pub fn asks_for_a_permission(&self, session_id: &str) {
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(session_id),
             &PendingQuestion {
                 kind: "permission".to_string(),
@@ -958,7 +959,8 @@ impl ARegistryDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id)).expect("the session records metadata")
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session records metadata")
     }
 
     /// The stub's path as the host resolves it.
@@ -1063,7 +1065,7 @@ fn a_daemon_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig)
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -1075,7 +1077,8 @@ fn this_daemons_session_tokens() -> &'static tddy_daemon_auth::SessionTokens {
         std::sync::OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");

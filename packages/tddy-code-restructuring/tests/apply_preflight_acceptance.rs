@@ -36,7 +36,7 @@ fn git_add(fixture: &harness::AFixtureWorkspace, relative: &str) {
 fn the_records_of_the_plans_journal(fixture: &harness::AFixtureWorkspace) -> usize {
     let state = state_directory_for_plan(fixture.path(), &fixture.path().join("plan.jsonl"))
         .expect("the plan has a state directory");
-    Journal::load(&state.join("journal.jsonl"))
+    Journal::load_on(&tddy_fs_testing::DiskFs, &state.join("journal.jsonl"))
         .expect("the journal loads")
         .records
         .len()

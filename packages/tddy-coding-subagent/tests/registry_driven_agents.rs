@@ -38,7 +38,8 @@ impl AHost {
     }
 
     fn registry(&self) -> CodingAgentRegistry {
-        CodingAgentRegistry::load(self.tools.path()).expect("the registry loads")
+        CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, self.tools.path())
+            .expect("the registry loads")
     }
 }
 

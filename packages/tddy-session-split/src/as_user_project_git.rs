@@ -38,7 +38,7 @@ pub async fn effective_remote_name_for_project_via_shell(
     {
         return Ok(detected);
     }
-    let project = project_storage::find_project(projects_dir, project_id)?
+    let project = project_storage::find_project_on(&tddy_fs::DiskFs, projects_dir, project_id)?
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     if let Some(configured) = project
         .remote_name
@@ -67,6 +67,7 @@ pub async fn effective_remote_name_for_project_as_user(
         }
         None => project_storage::effective_remote_name_for_project(
             git,
+            &tddy_fs::DiskFs,
             projects_dir,
             project_id,
             repo_root,
@@ -139,6 +140,7 @@ pub async fn list_project_branches_as_user(
     }
     let remote = project_storage::effective_remote_name_for_project(
         git,
+        &tddy_fs::DiskFs,
         projects_dir,
         &project.project_id,
         &repo_root,

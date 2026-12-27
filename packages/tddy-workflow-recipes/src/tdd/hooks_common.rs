@@ -25,7 +25,7 @@ use crate::SessionArtifactManifest;
 
 /// Read primary planning document using recipe basename and migration-aware resolution.
 pub(crate) fn read_primary_session_document(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     manifest: &dyn SessionArtifactManifest,
 ) -> Result<String, Box<dyn Error + Send + Sync>> {
@@ -48,7 +48,7 @@ pub(crate) fn read_primary_session_document(
 }
 
 pub(crate) fn read_primary_session_document_optional(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     manifest: &dyn SessionArtifactManifest,
 ) -> Option<String> {
@@ -65,7 +65,7 @@ pub(crate) fn recipe_default_models_str(recipe: &dyn WorkflowRecipe) -> BTreeMap
 }
 
 pub(crate) fn resolve_agent_session_id(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<String, Box<dyn Error + Send + Sync>> {
     let changeset = read_changeset_on(fs, session_dir)
@@ -91,7 +91,7 @@ pub(crate) fn resolve_agent_session_id(
 
 /// Persist `changeset.yaml`; on failure log a warning (hooks historically ignored errors to avoid breaking the TUI turn).
 pub(crate) fn write_changeset_logged(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     cs: &Changeset,
     operation: &'static str,
@@ -108,7 +108,7 @@ pub(crate) fn write_changeset_logged(
 }
 
 pub(crate) fn before_plan(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context: &Context,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     let dir: PathBuf = resolve_existing_session_dir_for_plan(context).map_err(|e| {
@@ -138,7 +138,7 @@ pub(crate) fn before_plan(
 /// `log_label` prefixes stub-backend and error logs for traceability.
 pub(crate) fn ensure_worktree_for_session(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     event_tx: Option<&mpsc::Sender<WorkflowEvent>>,
@@ -179,6 +179,7 @@ pub(crate) fn ensure_worktree_for_session(
     let chain_base = cs.worktree_integration_base_ref.as_deref();
     match setup_worktree_for_session_with_optional_chain_base(
         git,
+        fs,
         &repo_root,
         session_dir,
         chain_base,
@@ -206,7 +207,7 @@ pub(crate) fn ensure_worktree_for_session(
 }
 
 pub(crate) fn before_green(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     recipe: &dyn WorkflowRecipe,
@@ -263,6 +264,7 @@ pub(crate) fn before_green(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),

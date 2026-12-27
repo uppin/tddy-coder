@@ -82,7 +82,7 @@ fn write_session_metadata(session_dir: &std::path::Path, repo_path: Option<&str>
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(session_dir, &meta).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
 }
 
 /// AC(hd-1) — SESSION_ARTIFACT resolves under the caller's os_user data root.
@@ -143,7 +143,8 @@ fn read_host_document_resolves_project_repo_scope_under_the_projects_main_repo_p
     let data = tempfile::tempdir().unwrap();
     let repo = tempfile::tempdir().unwrap();
     std::fs::write(repo.path().join("README.md"), b"repo doc").unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &data.path().join("projects"),
         &[project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

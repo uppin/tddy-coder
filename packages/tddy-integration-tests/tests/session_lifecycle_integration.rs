@@ -15,7 +15,7 @@ use common::{
     write_changeset_with_state,
 };
 use std::sync::Arc;
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::ids::WorkflowState;
@@ -34,9 +34,9 @@ fn changeset_state_has_session_id_field() {
 
     let mut cs = Changeset::default();
     cs.state.session_id = Some("019ce2c2-e1e1-7141-a2e5-e0165407b553".to_string());
-    write_changeset(&dir, &cs).expect("write");
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &cs).expect("write");
 
-    let read = read_changeset(&dir).expect("read");
+    let read = read_changeset_on(&tddy_fs::DiskFs, &dir).expect("read");
     assert_eq!(
         read.state.session_id,
         Some("019ce2c2-e1e1-7141-a2e5-e0165407b553".to_string()),
@@ -58,13 +58,14 @@ async fn changeset_exists_before_workflow_starts() {
         initial_prompt: Some("Feature X".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&session_dir, &init_cs).expect("write changeset before workflow");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs)
+        .expect("write changeset before workflow");
 
     assert!(
         session_dir.join("changeset.yaml").exists(),
         "changeset.yaml must exist before workflow starts"
     );
-    let cs = read_changeset(&session_dir).expect("read");
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("read");
     assert_eq!(cs.state.current, WorkflowState::new("Init"));
     assert_eq!(cs.initial_prompt.as_deref(), Some("Feature X"));
 
@@ -84,7 +85,7 @@ async fn acceptance_tests_creates_fresh_session_no_crash() {
     .expect("PRD");
     write_changeset_with_state(&session_dir, "Planned", "plan-session-id-12345");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -92,11 +93,12 @@ async fn acceptance_tests_creates_fresh_session_no_crash() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -143,9 +145,9 @@ async fn green_resumes_from_state_session_id() {
         created_at: "2026-03-12T10:00:00Z".to_string(),
         system_prompt_file: None,
     });
-    write_changeset(&session_dir, &cs).expect("write");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(GREEN_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -153,11 +155,12 @@ async fn green_resumes_from_state_session_id() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_green(session_dir.clone(), None, false);

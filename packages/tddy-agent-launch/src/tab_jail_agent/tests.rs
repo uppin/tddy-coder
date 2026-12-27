@@ -42,8 +42,11 @@ struct ASandboxedSession {
 
 /// The built-in coding agents, with `claude` and `tddy-tools` answered by stubs in `dir`.
 fn coding_agents_with_stubs(dir: &Path) -> HostCodingAgents {
-    let registry = tddy_coding_agent_specs::load_agent_registry(Path::new("/nonexistent/tools"))
-        .expect("the built-in coding agents load");
+    let registry = tddy_coding_agent_specs::load_agent_registry(
+        &tddy_fs_testing::DiskFs,
+        Path::new("/nonexistent/tools"),
+    )
+    .expect("the built-in coding agents load");
     let env = ["claude", "tddy-tools"]
         .into_iter()
         .map(|id| {
@@ -80,7 +83,7 @@ fn a_sandboxed_claude_session() -> ASandboxedSession {
         .build();
     metadata.sandbox = Some(true);
     metadata.session_role = Some("project-home".to_string());
-    write_session_yaml(&session_dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
     ASandboxedSession {
         session_dir,
         worktree,

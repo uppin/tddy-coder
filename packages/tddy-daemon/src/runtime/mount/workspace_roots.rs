@@ -87,11 +87,12 @@ fn operator_workspace_roots(
     // own registry names — including per-host checkouts of the same project.
     let mut roots = vec![sessions_base.join("sessions")];
     let projects =
-        tddy_session_lifecycle::project_storage::read_projects(&projects_dir).map_err(|e| {
-            ModelRegistryError::InvalidWorkspace(format!(
-                "could not read this operator's projects: {e}"
-            ))
-        })?;
+        tddy_session_lifecycle::project_storage::read_projects_on(&tddy_fs::DiskFs, &projects_dir)
+            .map_err(|e| {
+                ModelRegistryError::InvalidWorkspace(format!(
+                    "could not read this operator's projects: {e}"
+                ))
+            })?;
     for project in projects {
         roots.push(std::path::PathBuf::from(&project.main_repo_path));
         roots.extend(

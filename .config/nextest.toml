@@ -37,14 +37,14 @@ status-level = "slow"
 final-status-level = "flaky"
 
 # A test running longer than this is reported as slow, live. No `terminate-after`: this is
-# visibility, not a bound. The LiveKit override at the end of this file sets its own period with a
-# `terminate-after`, and takes precedence for those binaries. A rust-analyzer test takes ~5 s cold, so
+# visibility, not a bound. A rust-analyzer test takes ~5 s cold, so
 # a minute marks the genuinely slow ones.
 slow-timeout = { period = "60s" }
 
 # Retried tests are reported as "flaky", not hidden. Retries were added for a port race between
-# per-test LiveKit containers, which is gone: the e2e leg runs every LiveKit test against one shared
-# server (LIVEKIT_TESTKIT_WS_URL). They stay because this profile also runs the `Rust tests` leg and
+# per-test LiveKit containers, which is gone: the LiveKit suites left nextest for the
+# `Rust LiveKit e2e tests` Bazel leg (#bazel-only-rust 13/16). They stay because this profile also
+# runs the `Rust tests` leg and
 # the suite still has known load-sensitive tests (docs/dev/todo/, and the FIXME(flaky) in
 # session_agent_remote_acceptance). Measured with the LiveKit tests in parallel: three e2e runs,
 # 1140 test executions, 0 retries. Lower or remove them once those are fixed.
@@ -158,47 +158,3 @@ package(tddy-code-restructuring) and (
 )
 """
 test-group = "rust-analyzer"
-
-# The binaries that bring up (or join) a LiveKit server, for the `slow-timeout` below. They run in
-# parallel: each test joins the one shared server under a unique room, so there is no port race left
-# for a serial group to prevent. No LiveKit test belongs in any serial test-group (one with
-# `max-threads = 1`): the script test `scripts/nextest-serial-groups.test.ts` (the
-# `Generated code` job runs it) fails if a binary that starts
-# `tddy-livekit-testkit` is put in one, or if a serial group names a binary or package that does
-# not exist.
-#
-# The binaries listed by name alone at the end of the filter either moved out of the package named
-# in their entry when the daemon was carved up (so a qualified entry matches nothing) or were never
-# listed. `.config/rust-e2e.filterset` carries the same names.
-[[profile.ci.overrides]]
-filter = """
-(
-    package(tddy-livekit-compat-tests)
-    or package(tddy-livekit-testkit)
-    or (package(tddy-daemon) and (
-        binary(remote_git_livekit_acceptance)
-        or binary(remote_managed_worktree_cross_host_acceptance)
-        or binary(session_agent_remote_acceptance)
-        or binary(session_room_acceptance)
-        or binary(session_room_cross_host_acceptance)
-        or binary(split_session_resume_acceptance)
-    ))
-    or binary(common_room_duplicate_identity_repro)
-    or binary(common_room_set_metadata_handshake_repro)
-    or binary(common_room_key_trust_acceptance)
-    or binary(forward_to_peer_shared_registry)
-    or binary(forwarded_rpc_is_stamped_by_the_receiver)
-    or binary(livekit_peer_daemons_acceptance)
-    or binary(remote_git_livekit_acceptance)
-    or binary(runtime_signing_identity_acceptance)
-    or binary(session_room_acceptance)
-    or binary(session_room_livekit_acceptance)
-    or binary(session_sync_livekit_acceptance)
-    or (package(tddy-daemon) and binary(first_login_enrolment_acceptance))
-)
-"""
-# A test blocked on a LiveKit server that died stops being slow and starts being stuck; without this
-# it waits for the job's 150-minute limit. Terminated tests are reported by name.
-# Sized from a green e2e run's JUnit (run 37222869563, 820f86aa): the slowest single test took 39.8 s
-# and the next 20.2 s, so a test still running after 3 minutes (4.5x the slowest) is stuck, not slow.
-slow-timeout = { period = "60s", terminate-after = 3 }
