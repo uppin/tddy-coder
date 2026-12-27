@@ -207,20 +207,52 @@ describe("the Bazel workflow", () => {
   });
 
   const cacheStep = (of: Job, action: string) => steps(of).findIndex((step) => step.uses?.startsWith(`actions/cache/${action}@`) && step.with?.path === CACHE);
+  /** What a script step of the compile job does, with the programs it starts replaced by a print of their arguments. */
+  const ranBy = (pattern: RegExp, env: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "compile-"));
+    const script = `bun() { echo "bun $@"; }; nohup() { :; }; curl() { :; }\n${stepRunning(job("bazel-changed"), pattern)?.run}`;
+    const { stdout } = spawnSync("bash", ["-c", script], {
+      cwd: dir,
+      env: { PATH: process.env.PATH, HOME: dir, RUNNER_TEMP: "/t", GITHUB_OUTPUT: join(dir, "output"), RUNNER_OS: "Linux", RUNNER_ARCH: "X64", ImageOS: "u24", GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "1", ...env },
+      encoding: "utf8",
+    });
+    return { stdout, output: existsSync(join(dir, "output")) ? readFileSync(join(dir, "output"), "utf8") : "" };
+  };
 
-  test("everything the compile job compiled is saved, with the selection, under a key of its own run", () => {
+  test("the compile job starts from the newest entry of master, and on a branch from that of its own run before too", () => {
     // Given
     const changed = job("bazel-changed");
-    const serve = indexRunning(changed, /bazel-results-cache\.ts/);
+    const restores = steps(changed).filter((step) => step.uses?.startsWith("actions/cache/restore@") && step.with?.path === CACHE);
+    const names = (onMaster: string) => ranBy(/id=/, { ON_MASTER: onMaster }).output;
+
+    // Then: GitHub gives a pull request the entries of master and its own, so the second is never another one's
+    expect(restores.map((step) => step.with?.["restore-keys"])).toEqual(["${{ steps.compiled.outputs.master }}", "${{ steps.compiled.outputs.branch }}"]);
+    expect(restores[1].if).toBe("steps.scope.outputs.scope != 'none' && env.ON_MASTER != 'true'");
+    expect(steps(changed).indexOf(restores[1])).toBeLessThan(indexRunning(changed, /bazel-results-cache\.ts/));
+    const prefixes = "master=bazel-changed-v2-Linux-X64-u24-master-\nbranch=bazel-changed-v2-Linux-X64-u24-branch-\n";
+    expect(names("true")).toBe(`${prefixes}key=bazel-changed-v2-Linux-X64-u24-master-7-1\n`);
+    expect(names("false")).toBe(`${prefixes}key=bazel-changed-v2-Linux-X64-u24-branch-7-1\n`);
+  });
+
+  test.each([
+    ["a push to master compiles everything, so that its entry is whole", "true", ["bun scripts/bazel-affected.ts --all --query /t/bazel-query.jsonl --changed-out /t/everything", "bun scripts/bazel-changed.ts build --selection /t/everything"]],
+    ["any other run compiles what its lint and tests need", "false", ["bun scripts/bazel-changed.ts build --selection /t/changed"]],
+  ])("%s", (_, onMaster, commands) => {
+    expect(ranBy(/bazel-changed\.ts build/, { ON_MASTER: onMaster }).stdout.trim().split("\n")).toEqual(commands);
+  });
+
+  test("the entry holds what this run used and the selection, under a key of its own run", () => {
+    // Given
+    const changed = job("bazel-changed");
+    const tidy = indexRunning(changed, /-X DELETE http:\/\/127\.0\.0\.1:8917\/unused/);
     const saved = cacheStep(changed, "save");
 
-    // Then
-    expect(serve).toBeGreaterThan(indexRunning(changed, /bazel-affected\.ts/));
-    expect(serve).toBeLessThan(indexRunning(changed, /bazel-changed\.ts build/));
-    expect(saved).toBeGreaterThan(indexRunning(changed, /bazel-changed\.ts build/));
-    expect(stepRunning(changed, /bazel-affected\.ts/)?.run).toContain("--changed-out ~/.cache/bazel-changed/selection");
+    // Then: Bazel fetches every result it finds, so the ones it did not fetch are the ones it did not use
+    expect(stepRunning(changed, /remote_cache/)?.run).toContain("common --remote_download_outputs=all");
+    expect(tidy).toBeGreaterThan(indexRunning(changed, /bazel-changed\.ts build/));
+    expect(steps(changed)[tidy].run).toContain('cp -r "$RUNNER_TEMP/changed" ~/.cache/bazel-changed/selection');
+    expect(saved).toBeGreaterThan(tidy);
     expect(steps(changed)[saved].with?.key).toBe("${{ steps.compiled.outputs.key }}");
-    expect(steps(changed).find((step) => step.id === "compiled")?.run).toContain("${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}");
     expect(changed.outputs?.compiled).toBe("${{ steps.compiled.outputs.key }}");
   });
 

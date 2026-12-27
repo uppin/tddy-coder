@@ -26,9 +26,16 @@ does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate t
 longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests
 (tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of the host (tag `external`).
 
-**The cache entry** (`bazel-changed-v1-…`) belongs to one run: its key ends in the run's id. The jobs reach it through a
-small HTTP cache on the runner (`scripts/bazel-results-cache.ts`), which the last two only read. A `--disk_cache` would
-keep a second copy of every test program. **No run starts from the entry of an earlier one yet.**
+**The cache entries** (`bazel-changed-v2-…`) are one per run: the key ends in the run's id. The compile job starts from
+the newest one a push to `master` left, and in a pull request also from that of its own run before, so it compiles
+only what neither holds. Bazel looks a result up by
+everything it is made from, so an older entry misses what changed and is never wrong. A push to `master` compiles
+everything, most of it from the entry before, so that its entry is whole. A pull request's entry holds only what its
+run used, and GitHub shows it to no other pull request.
+
+The jobs reach the entry through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). The compile job
+drops from it what it did not use, so entries do not grow. The other two only read it. A `--disk_cache` would keep a
+second copy of every test program.
 
 Every other check on this page is switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as

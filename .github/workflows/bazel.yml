@@ -372,6 +372,8 @@ jobs:
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
       compiled: ${{ steps.compiled.outputs.key }}
+    env:
+      ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     steps:
       # The full history, which the diff needs.
       - uses: actions/checkout@v7
@@ -403,7 +405,7 @@ jobs:
             range=(--master origin/master --head "$HEAD")
           fi
           bun scripts/bazel-affected.ts "${range[@]}" --query "$RUNNER_TEMP/bazel-query.jsonl" \
-            --changed-out ~/.cache/bazel-changed/selection >> "$GITHUB_OUTPUT"
+            --changed-out "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
 
       - name: No Rust code changed
         if: steps.scope.outputs.scope == 'none'
@@ -422,22 +424,65 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           df -h /
 
-      - name: Collect what Bazel compiles
+      # One entry per run. Master's hold everything, those of a branch what its run used.
+      - name: Name the cache entries
         id: compiled
+        if: steps.scope.outputs.scope != 'none'
+        run: |
+          id="bazel-changed-v2-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}"
+          echo "master=$id-master-" >> "$GITHUB_OUTPUT"
+          echo "branch=$id-branch-" >> "$GITHUB_OUTPUT"
+          [ "$ON_MASTER" = true ] && from=master || from=branch
+          echo "key=$id-$from-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      # Bazel looks a result up by everything it is made from, so an older entry misses what changed and is never wrong.
+      - name: Take what master compiled last
+        if: steps.scope.outputs.scope != 'none'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ steps.compiled.outputs.key }}
+          restore-keys: ${{ steps.compiled.outputs.master }}
+
+      # Into the same directory. GitHub shows a pull request no entry of another one.
+      - name: Add what this branch compiled last
+        if: steps.scope.outputs.scope != 'none' && env.ON_MASTER != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ steps.compiled.outputs.key }}
+          restore-keys: ${{ steps.compiled.outputs.branch }}
+
+      - name: Serve it to Bazel, and collect what Bazel compiles
         if: steps.scope.outputs.scope != 'none'
         run: |
           set -euo pipefail
           nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
-          echo "key=bazel-changed-v1-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo 'common --remote_download_outputs=all' >> user.bazelrc
 
+      # On master everything, most of it from the entry before: the next runs start from what this one leaves.
       - name: Compile what the lint and the tests need
         if: steps.scope.outputs.scope != 'none'
-        run: bun scripts/bazel-changed.ts build --selection ~/.cache/bazel-changed/selection
+        run: |
+          set -euo pipefail
+          selection="$RUNNER_TEMP/changed"
+          if [ "$ON_MASTER" = true ]; then
+            selection="$RUNNER_TEMP/everything"
+            bun scripts/bazel-affected.ts --all --query "$RUNNER_TEMP/bazel-query.jsonl" --changed-out "$selection"
+          fi
+          bun scripts/bazel-changed.ts build --selection "$selection"
 
-      # With the selection, which lies in the same directory.
-      - name: Keep it for the tests and the lint
+      - name: Leave only what this run used, and the selection
+        if: steps.scope.outputs.scope != 'none'
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail -X DELETE http://127.0.0.1:8917/unused
+          rm -rf ~/.cache/bazel-changed/selection
+          cp -r "$RUNNER_TEMP/changed" ~/.cache/bazel-changed/selection
+
+      - name: Keep it for the tests and the lint, and from master for later runs
         if: steps.scope.outputs.scope != 'none'
         uses: actions/cache/save@v6
         with:

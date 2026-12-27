@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serveResults } from "./bazel-results-cache";
@@ -14,7 +14,7 @@ const aCache = (dir = mkdtempSync(join(tmpdir(), "results-"))) => {
   const server = serveResults(dir, 0);
   servers.push(server);
   const at = (path: string) => new URL(path, server.url);
-  return { dir, get: (path: string) => fetch(at(path)), put: (path: string, body: string) => fetch(at(path), { method: "PUT", body }) };
+  return { dir, get: (path: string) => fetch(at(path)), put: (path: string, body: string) => fetch(at(path), { method: "PUT", body }), dropUnused: () => fetch(at("/unused"), { method: "DELETE" }) };
 };
 
 describe("the results cache", () => {
@@ -61,5 +61,28 @@ describe("the results cache", () => {
 
   test.each(["/", "/cas/short", `/other/${HASH}`, `/cas/${HASH}/more`])("refuses %s, which is no cache entry", async (path) => {
     expect((await aCache().put(path, "x")).status).toBe(400);
+  });
+
+  test("drops what this run neither read nor stored, and keeps everything else in the directory", async () => {
+    // Given: an earlier run left three entries, and this one reads the first and stores a fourth
+    const [READ, UNUSED, STORED] = ["b", "c", "d"].map((digit) => digit.repeat(64));
+    const earlier = aCache();
+    await earlier.put(`/ac/${READ}`, "a result");
+    await earlier.put(`/cas/${READ}`, "its file");
+    await earlier.put(`/cas/${UNUSED}`, "a file of code that is gone");
+    writeFileSync(join(earlier.dir, "note.txt"), "not an entry");
+    const cache = aCache(earlier.dir);
+    await cache.get(`/ac/${READ}`);
+    await cache.get(`/cas/${READ}`);
+    await cache.put(`/cas/${STORED}`, "a new file");
+
+    // When
+    const answer = await cache.dropUnused();
+
+    // Then
+    expect(await answer.text()).toBe("dropped 1, kept 3\n");
+    expect(readdirSync(join(earlier.dir, "ac"))).toEqual([READ]);
+    expect(readdirSync(join(earlier.dir, "cas")).sort()).toEqual([READ, STORED]);
+    expect(readdirSync(earlier.dir)).toContain("note.txt");
   });
 });
