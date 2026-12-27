@@ -64,8 +64,8 @@ holds no pipe open. A test passes when its process ends with 0 **and** reported 
 
 - [x] Create changeset
 - [x] Write the failing tests
-- [ ] TDD Green — the runner, `.bazelrc`, the macro
-- [ ] Prove it on the unfixed host-shim test: fails without, passes with
-- [ ] Measure the cost on a few large suites
-- [ ] Update the guides
+- [x] TDD Green — the runner, `.bazelrc`, the macro
+- [x] Prove it on the unfixed host-shim test: fails without, passes with
+- [x] Measure the cost on a few large suites
+- [x] Update the guides
 - [ ] Validate changes, wrap the documents
