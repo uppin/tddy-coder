@@ -280,6 +280,9 @@ def tddy_rust_crate(
     test_env = dict(rustc_env)
     test_env["CARGO_MANIFEST_DIR"] = native.package_name()
     run_env = dict(test_run_env)
+    # Every test the macro declares runs through //bazel/test_runner, which gives each test a
+    # process of its own, as cargo nextest does (bazel/test_runner/src/main.rs).
+    run_env["TDDY_PROCESS_PER_TEST"] = "1"
     bin_data = []
     bin_dirs = {}
     for bin_name, bin_label in test_bins.items():
