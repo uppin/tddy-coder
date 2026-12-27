@@ -178,7 +178,7 @@ describe("the Bazel workflow", () => {
     expect(run.split(/\s+/)).toContain("zsh");
   });
 
-  test.each(BUILDS)("%s reclaims runner disk before the build, as the cargo jobs do", (key, build) => {
+  test.each(BUILDS.filter(([key]) => key !== "bazel-lint"))("%s reclaims runner disk before the build", (key, build) => {
     // Given
     const of = job(key);
 
@@ -188,6 +188,22 @@ describe("the Bazel workflow", () => {
     // Then
     expect(reclaim).toBeGreaterThanOrEqual(0);
     expect(reclaim).toBeLessThan(indexRunning(of, build));
+  });
+
+  test("the lint selects before it sets up, and prepares the runner only when there is something to lint", () => {
+    // Given
+    const lint = job("bazel-lint");
+
+    // When
+    const select = indexRunning(lint, /scripts\/bazel-affected\.ts/);
+    const install = indexRunning(lint, /apt-get install/);
+
+    // Then
+    expect(select).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThan(select);
+    expect(steps(lint)[install].if).toBe("steps.scope.outputs.lint != 'none'");
+    expect(steps(lint)[install].run).toMatch(/--no-install-recommends pkg-config\s*$/);
+    expect(indexRunning(lint, /rm -rf/)).toBe(-1);
   });
 
   test("checks out the full history, which the cumulative diff from origin/master needs", () => {
