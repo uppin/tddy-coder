@@ -4,8 +4,9 @@ Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped c
 `./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
 and **the developer commands**: `./test`, `./verify`, the binaries `./web-dev`, `./desktop-dev` and
 `./run-index-daemon` start, and `./snapshot-mode build-local`
-([§ Tests and launchers](#tests-and-launchers)). Cargo still builds the desktop application (`tauri build`,
-`tauri dev`) and runs CI's tests and lint. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
+([§ Tests and launchers](#tests-and-launchers)). Bazel lints too ([§ Lint](#lint)). Cargo still builds the desktop
+application (`tauri build`, `tauri dev`) and runs CI's tests and the required lint. `Cargo.toml` and `Cargo.lock`
+stay the source of the crate graph
 (crate_universe reads them). Bazel needs no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
@@ -92,6 +93,52 @@ in the nix dev shell. `./claude-sandbox` stages `tddy-sandbox-app`, `tddy-tools`
 
 In a [snapshot-mode worktree](ci.md#snapshot-only-worktree-mode), `scripts/bazel-run.sh` and
 `scripts/bazel-acceptance.sh` refuse with the same error as cargo.
+
+## Lint
+
+```bash
+scripts/bazel-lint.sh                             # clippy and rustfmt over everything
+scripts/bazel-lint.sh //packages/tddy-core/...    # over part of it
+scripts/bazel-lint.sh --fix-format [<label>...]   # rewrite the formatting, then lint
+scripts/bazel-lint.sh --list-uncovered            # the files clippy cannot see (no Bazel run)
+```
+
+`.bazelrc` defines the two configs the script builds with: `lint` (the clippy aspect, `-Dwarnings`) and `format`
+(the rustfmt aspect). The `Bazel lint` job runs the script over everything ([ci.md § Bazel check](ci.md#bazel-check)).
+
+**A lint by hand can pass while checking nothing.** An aspect's checks are outputs of their own. Without
+`--output_groups=clippy_checks` (or `rustfmt_checks`) Bazel applies the aspect, never runs the tool, and reports
+success. Passing any `clippy_flags` replaces the aspect's default `-Dwarnings`. So use the script, which guards
+against each way of passing on nothing:
+
+- **Canaries.** `tools/lint-canary` holds one violation each, listed in `canaries.txt`: a rustc warning in a
+  library, a warning only clippy raises, one in a test, one in `cfg(target_os)` code, one in `cfg(tddy_bazel_api)`
+  code, and an unformatted file. Each is linted alone first and must be rejected for that one finding.
+- **No wildcard build.** The script builds the Rust rules `bazel cquery` lists, the canaries apart. `//...` skips
+  `manual` targets, and every `cargo_build_script`'s binary is one.
+- **Targets this host cannot build** (`target_compatible_with`) are named and left out. Bazel skips them and
+  reports success, so a run that can build none of its targets fails.
+- **Skipping tags.** rules_rust's aspects pass over a target tagged `no-clippy`, `no-lint`, `no-rustfmt` or
+  `no-format`. `scripts/bazel-lint.test.ts` fails on such a tag.
+- **rustfmt over the crate roots.** A run over everything also format-checks every workspace member's
+  `tests/*.rs`, `examples/*.rs`, `benches/*.rs` and `build.rs`, following their modules, so a test file no target
+  declares is checked too.
+
+`--fix-format` rewrites the `srcs` of the targets, not the files they only hold as data. `tests/fixtures/` is such
+data: it is left out of the test targets' `srcs`, and `cargo fmt` does not format it either. Do not use
+`@rules_rust//:rustfmt` here: it rewrites data too.
+
+**Not linted:**
+
+- Files no target declares: the `excluded_tests` of the BUILD files, and support modules only they reach. The run
+  prints the count. `scripts/bazel-lint.test.ts` holds a ceiling per package.
+- Code for another platform (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty. cargo's CI
+  lint runs on Linux only too.
+- `cfg(not(tddy_bazel_api))`: the cargo branch of an `:api` dispatch.
+
+rustfmt is the one `rules_rust` pins (a dated nightly), not cargo's stable one.
+
+A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compiles those tests.
 
 ## Files
 
@@ -191,10 +238,15 @@ repository's `.bazelrc` alone. Run by hand, use `bazel --nohome_rc …` for the 
 `~/.cargo/config.toml` on this host replaces crates.io with the local caching proxy on
 `127.0.0.1:3080`. Bazel does not see that file:
 
-- **Resolution** — crate_universe runs cargo with an isolated `CARGO_HOME`, so the splicing
-  `cargo metadata` reads the crates.io index directly. Turning the isolation off
+- **Resolution** — crate_universe runs cargo with an isolated, empty `CARGO_HOME`, so its splice
+  (`cargo fetch`) reads the crates.io index and downloads **every crate in `Cargo.lock`** (about 1,400)
+  directly from crates.io, not through the proxy. Turning the isolation off
   (`--repo_env=CARGO_BAZEL_ISOLATED=false`) does not help: cargo-bazel then fails with "Failed to get
-  crate index config" on the replaced source. It is one index read per resolution.
+  crate index config" on the replaced source. Every resolution pays for it — a checkout's first
+  build, and one after a manifest or `Cargo.lock` change, because that `CARGO_HOME` is deleted afterwards — and
+  Bazel prints next to nothing meanwhile: about 45 minutes at 100 KB/s. `.bazelrc` therefore sets `CARGO_BAZEL_TIMEOUT` to four
+  hours for every host. rules_rust's own 600 s ends it with `cargo-bazel … splice … failed with exit code 256`,
+  which is how Bazel reports a timeout.
 - **Downloads** — each crate is an `http_archive` with a `https://static.crates.io/crates/<name>/<version>/download`
   URL, fetched by Bazel itself. A host with the proxy routes them through it with a downloader
   rewrite in the uncommitted `user.bazelrc`:
@@ -214,7 +266,8 @@ repository's `.bazelrc` alone. Run by hand, use `bazel --nohome_rc …` for the 
   proxy. The checksums come from `Cargo.lock`, so a proxied archive is verified like a direct one.
   With the shared repository cache, each archive is downloaded once per host either way.
 
-Nothing machine-specific is committed: a host without the proxy builds straight from crates.io.
+Nothing machine-specific is committed: a host without the proxy builds straight from crates.io, and needs no
+`user.bazelrc`.
 
 ## Bazel's lockfile is not committed
 
@@ -256,12 +309,17 @@ the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been
 5. `scripts/bazel-release-check.sh` builds the list's `build` lines with `-c opt`, the configuration master ships,
    after proving on `//tools/release-canary` that code which only breaks there fails.
 
+The shard whose share builds `tddy-tools` also runs `scripts/bazel-coverage-check.ts`, a real coverage capture
+through Bazel ([rust-code-analysis.md](../../ft/coder/rust-code-analysis.md#coverage-capture)). It is what keeps the
+`coverage-harness` config in `.bazelrc` working: the config instruments the test targets of the package a capture
+names, into an output tree of its own.
+
 The scripts that run Bazel themselves do so through `scripts/bazel-run.sh`: the committed version, an empty
 environment, no nix directory on `PATH`, no `~/.bazelrc`.
 
 Each job that runs Bazel writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
-plain progress output and a longer crate_universe splice timeout (`CARGO_BAZEL_TIMEOUT`: the splice reads the
-crates.io index and rules_rust's default of 600 s is too short on a slow link — this host's first query hit it).
+plain progress output and a crate_universe splice timeout of 30 minutes (`CARGO_BAZEL_TIMEOUT`), shorter than the
+four hours every other host gets (see [The crates proxy](#the-crates-proxy)), because a runner's link is fast.
 It does not retry tests: a test that fails once fails the check.
 
 **The cache**: on a `master` push one job fetches what every target needs (`build --nobuild //...`) and saves one
@@ -630,10 +688,31 @@ workspace, or reads sibling crates, takes their cargo files as `test_data` (next
 
 A test whose code runs `cargo` or `rustfmt` **by name** (the restructure engine's compile gate and tidy —
 `tddy-code-restructuring`'s unit and integration suites and `tddy-index-daemon`'s plan-apply tests) sets
-`test_toolchain = True`: the toolchain's `cargo`, `rustc`, std and `rustfmt` join the test data, and the test calls
+`test_toolchain = True`: the toolchain's `cargo`, `cargo clippy`, `rustc`, `rustdoc`, std and `rustfmt` join the test data, and the test calls
 `tddy_workspace_bins::toolchain::toolchain_on_path()` once before it starts the code, which makes their directories
 absolute, puts them first on `PATH` and gives cargo a `CARGO_HOME` under `TEST_TMPDIR`. Never the host's cargo.
 Lesson 57 and Lesson 60.
+
+A test that drives a **live rust-analyzer** (the restructure engine's acceptance suites) also sets
+`test_rust_analyzer = True`. `bazel/rust_analyzer.bzl` pins three things by SHA-256, all of the Rust release
+`MODULE.bazel` names (`scripts/rust-analyzer-pin.test.ts` fails when the two versions drift): the `rust-analyzer`
+component for the four host platforms, `rust-src`, and the crates the standard library depends on. None of the three
+comes from the host, and no test needs the network:
+
+- **rust-analyzer** is staged beside the libraries of the toolchain's rustc (`//bazel:rust-analyzer`): the component is
+  built to be installed into that sysroot and loads `librustc_driver` through `$ORIGIN/../lib`. The proc-macro server is
+  the sysroot's own `libexec/rust-analyzer-proc-macro-srv`, so it cannot differ from rustc.
+- **rust-src** is not in the toolchain's sysroot; `toolchain_on_path()` sets `RUST_SRC_PATH`.
+- **std's dependencies**: rust-analyzer runs `cargo metadata` over the standard library's workspace, which makes cargo
+  download them from crates.io. The repository rule fetches them instead, by the checksums of the library's own
+  `Cargo.lock`, and the test's cargo home replaces crates.io with that directory and sets `net.offline`.
+
+Raising the toolchain version means raising `RUST_ANALYZER_VERSION` and recomputing the five checksums in that file.
+
+**What a live suite reserves.** A rust-analyzer suite runs one test at a time and is tagged `cpu:2` and
+`resources:memory:3000` (`per_test_attrs` in the crate's `BUILD.bazel`), so a machine of four CPUs runs two at a time.
+The list there records the longest each suite was seen to take on four CPUs, and a suite's timeout is at least four times
+that (`moderate`, else `long`). A new live suite joins the list with its own measurement.
 
 **Cargo files of sibling crates.** `tddy_rust_crate` declares `<name>-cargo-files` for every crate (its `Cargo.toml`,
 `build.rs` and the `src`, `tests`, `benches` and `examples` trees). The root `BUILD.bazel` lists the workspace members twice:

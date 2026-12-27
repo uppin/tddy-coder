@@ -38,12 +38,7 @@ pub struct HarnessProfile {
 /// Every harness profile in `dir`, by file; a file that is not a profile (no `harness:` key) is
 /// skipped silently, and a malformed profile is skipped with a warning naming it.
 #[must_use]
-pub fn load_harness_profiles(dir: &Path) -> Vec<HarnessProfile> {
-    load_harness_profiles_on(&tddy_fs::DiskFs, dir)
-}
-
-/// [`load_harness_profiles`] through the filesystem port.
-pub fn load_harness_profiles_on(fs: &dyn tddy_fs::Fs, dir: &Path) -> Vec<HarnessProfile> {
+pub fn load_harness_profiles_on(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Vec<HarnessProfile> {
     let entries = match fs.read_dir(dir) {
         Ok(entries) => entries,
         Err(_) => return Vec::new(),
@@ -66,7 +61,7 @@ pub fn load_harness_profiles_on(fs: &dyn tddy_fs::Fs, dir: &Path) -> Vec<Harness
         };
         match names_a_harness(&contents) {
             Ok(true) => {}
-            // An OpenAI-loop definition: `load_agent_defs` reads it.
+            // An OpenAI-loop definition: `load_agent_defs_on` reads it.
             Ok(false) => continue,
             Err(e) => {
                 log::warn!("harness_profile: failed to parse {}: {e}", path.display());

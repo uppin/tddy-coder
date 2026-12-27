@@ -81,7 +81,7 @@ pub fn read_session_metadata(
     session_id: &str,
     session_dir: &Path,
 ) -> Result<tddy_core::SessionMetadata, Status> {
-    tddy_core::read_session_metadata(session_dir).map_err(|e| {
+    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|e| {
         Status::not_found(format!(
             "session '{session_id}' has no readable metadata at {}: {e}",
             session_dir.display()

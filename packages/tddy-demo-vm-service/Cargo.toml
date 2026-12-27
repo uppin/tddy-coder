@@ -9,6 +9,7 @@ async-trait = "0.1"
 log = "0.4"
 tddy-core = { path = "../tddy-core" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
 tddy-session-activity = { path = "../tddy-session-activity" }

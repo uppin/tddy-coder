@@ -61,12 +61,16 @@ fn a_registry_with(files: &[(&str, String)]) -> CodingAgentRegistry {
     for (name, yaml) in files {
         std::fs::write(tools.path().join(name), yaml).unwrap();
     }
-    CodingAgentRegistry::load(tools.path()).expect("the fixture registry loads")
+    CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, tools.path())
+        .expect("the fixture registry loads")
 }
 
 fn the_builtins() -> CodingAgentRegistry {
-    CodingAgentRegistry::load(Path::new("/nonexistent-tddy-home/tools"))
-        .expect("the built-in agents load")
+    CodingAgentRegistry::load(
+        &tddy_fs_testing::DiskFs,
+        Path::new("/nonexistent-tddy-home/tools"),
+    )
+    .expect("the built-in agents load")
 }
 
 fn spec<'r>(registry: &'r CodingAgentRegistry, id: &str) -> &'r CodingAgentSpec {

@@ -139,7 +139,7 @@ fn a_service_with_no_store(sessions_dir: &std::path::Path) -> ScreenSharingServi
     let user_resolver: UserResolverFn =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
 
-    ScreenSharingServiceImpl::new(user_resolver, sessions_base)
+    ScreenSharingServiceImpl::new(tddy_fs_testing::disk_fs(), user_resolver, sessions_base)
 }
 
 fn session_dir(base: &std::path::Path) -> PathBuf {
@@ -361,13 +361,14 @@ async fn a_desktop_cannot_be_added_with_no_credential_store_wired() {
 #[tokio::test]
 async fn opening_a_desktop_returns_the_coordinates_a_viewer_needs() {
     use tddy_core::session_metadata::{
-        write_initial_tool_session_metadata, InitialToolSessionMetadataOpts,
+        write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
     };
 
     // Given a session holding a desktop
     let tmp = tempfile::tempdir().unwrap();
     let session_dir_path = session_dir(tmp.path());
-    write_initial_tool_session_metadata(
+    write_initial_tool_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir_path,
         InitialToolSessionMetadataOpts {
             project_id: "proj-ss-1".to_string(),

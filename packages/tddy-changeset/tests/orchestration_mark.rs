@@ -5,7 +5,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_changeset::{
-    clear_a_paused_mark, read_session_metadata, write_session_metadata, OrchestrationMark,
+    clear_a_paused_mark, read_session_metadata_on, write_session_metadata_on, OrchestrationMark,
     OrchestrationMarkKind, SessionMetadata,
 };
 
@@ -41,9 +41,9 @@ fn a_mark_round_trips_through_session_yaml_under_its_lowercase_word() {
     let session = marked(OrchestrationMarkKind::Blocked);
 
     // When it is written and read back
-    write_session_metadata(dir.path(), &session).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &session).unwrap();
     let yaml = std::fs::read_to_string(dir.path().join(".session.yaml")).unwrap();
-    let read = read_session_metadata(dir.path()).unwrap();
+    let read = read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
 
     // Then the file spells the mark `blocked`, and the mark reads back whole
     assert!(yaml.contains("mark: blocked"), "{yaml}");
@@ -56,7 +56,7 @@ fn an_unmarked_session_writes_no_mark_key() {
     let dir = tempfile::tempdir().unwrap();
 
     // When it is written
-    write_session_metadata(dir.path(), &a_session()).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &a_session()).unwrap();
 
     // Then its file reads exactly as one written before marks existed
     let yaml = std::fs::read_to_string(dir.path().join(".session.yaml")).unwrap();

@@ -9,7 +9,7 @@
 > mechanism described below are still current; the criteria marked ~~struck through~~ are not.
 >
 > What changed, in one list:
-> - `builtin_fastcontext_def()` / `builtin_agent_defs()` are **gone**. `resolve_agent_defs(dir)`
+> - `builtin_fastcontext_def()` / `builtin_agent_defs()` are **gone**. `resolve_agent_defs(fs, dir)`
 >   returns exactly what the directory holds; an empty `<tddyhome>/agents/` offers no agents.
 > - `base_url` is **required** — there is no default endpoint.
 > - `FastContextBackend` is `SpecializedAgentBackend`, built only from a def, reporting the def's
@@ -122,7 +122,7 @@ rest of `<tddyhome>/agents/` (or the builtin fastcontext def) from loading.
 
 The standalone `tddy-sandbox-app` CLI and the `tddy-coder` workflow backend (`create_workflow_backend`) resolve
 the same `SpecializedAgentDef` set independently (no daemon in the loop for those two paths) via
-`tddy_discovery::agent_def::load_agent_defs(<tddyhome>/agents)` + `builtin_fastcontext_def()`.
+`tddy_discovery::agent_def::resolve_agent_defs(fs, <tddyhome>/agents)`.
 
 ## User Story
 
@@ -135,10 +135,10 @@ of being limited to the single hardcoded FastContext discovery agent and CLI fla
 
 ### Agent definitions (`tddy-discovery::agent_def`)
 
-1. `load_agent_defs(dir)` parses every `*.yaml` file in `dir` into a `SpecializedAgentDef`; a
+1. `load_agent_defs_on(fs, dir)` parses every `*.yaml` file in `dir` into a `SpecializedAgentDef`; a
    malformed file is skipped (logged), not a panic and not a silent empty result for the whole dir.
 2. ~~`builtin_fastcontext_def()` returns a def…~~ **Superseded (2026-08-17).** There is no builtin.
-   `resolve_agent_defs(dir)` returns exactly what `dir` holds, and a missing directory yields an
+   `resolve_agent_defs(fs, dir)` returns exactly what `dir` holds, and a missing directory yields an
    empty list. Pinned by `packages/tddy-discovery/tests/no_builtin_agents_acceptance.rs`, which also
    scans `packages/*/src/**.rs` so the name and the shipped model id cannot return.
 3. ~~A user-defined `fastcontext.yaml` overrides the builtin…~~ **Superseded.** A def named

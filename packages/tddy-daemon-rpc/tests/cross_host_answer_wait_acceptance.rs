@@ -29,7 +29,7 @@ use support::{
     THIS_PROJECT,
 };
 use tddy_core::pending_question::{
-    write_pending_question, PendingQuestion, PendingQuestionItem, PendingQuestionOption,
+    write_pending_question_on, PendingQuestion, PendingQuestionItem, PendingQuestionOption,
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport, Status};
@@ -109,19 +109,22 @@ impl Host {
         orchestrator_host: Option<&str>,
     ) {
         let dir = self.session_dir(child);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_type = Some("claude-cli".to_string());
         meta.hook_token = Some(HOOK_TOKEN.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
-        let mut changeset = tddy_core::read_changeset(&dir).unwrap_or_default();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
+        let mut changeset =
+            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.to_string());
         changeset.orchestrator_daemon_instance_id = orchestrator_host.map(str::to_string);
-        tddy_core::write_changeset(&dir, &changeset).unwrap();
+        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
     }
 
     /// `child`'s agent asks for a permission to run `cargo publish`, as `#home-inbox` 3/8 records it.
     fn asks_for_a_permission(&self, child: &str) {
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(child),
             &PendingQuestion {
                 kind: "permission".to_string(),
@@ -141,7 +144,8 @@ impl Host {
             label: label.to_string(),
             description: String::new(),
         };
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(child),
             &PendingQuestion {
                 kind: "select".to_string(),

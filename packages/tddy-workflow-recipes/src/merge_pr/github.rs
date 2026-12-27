@@ -23,18 +23,11 @@ fn temp_response_path(prefix: &str) -> std::path::PathBuf {
 ///
 /// `token` is the credential of the account the project is assigned. It is a plain parameter and
 /// never an `Option`: a blank one is refused, and nothing is read from the process environment.
-pub fn merge_open_pr_for_branch(
-    params: MergePrGithubParams,
-    token: &str,
-) -> Result<String, String> {
-    merge_open_pr_for_branch_on(&tddy_fs::DiskFs, params, token)
-}
-
-/// [`merge_open_pr_for_branch`] through the filesystem port. The temp files are handed to
-/// `curl` by path, so the port here is the disk one; the seam exists so the reads and
-/// cleanups are the port's, not raw `std::fs`.
+///
+/// The temp files are handed to `curl` by path, so the port here is the disk one; the seam
+/// exists so the reads and cleanups are the port's, not raw `std::fs`.
 pub fn merge_open_pr_for_branch_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     params: MergePrGithubParams,
     token: &str,
 ) -> Result<String, String> {

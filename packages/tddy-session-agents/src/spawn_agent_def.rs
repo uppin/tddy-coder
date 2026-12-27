@@ -18,7 +18,9 @@ pub async fn agent_def_for_spawn(
         }
     }
     let agents_dir = state.tddy_data_dir.join("agents");
-    Ok(tddy_discovery::agent_def::resolve_agent_defs(&agents_dir)
-        .into_iter()
-        .find(|d| d.name == agent))
+    Ok(
+        tddy_discovery::agent_def::resolve_agent_defs(&tddy_fs::DiskFs, &agents_dir)
+            .into_iter()
+            .find(|d| d.name == agent),
+    )
 }

@@ -44,6 +44,11 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   `runner::tidy` and its non-`rust-analyzer` integration suites, and `tddy-index-daemon`'s plan-apply suites) receive
   the Bazel Rust toolchain's own binaries on `PATH` through `test_toolchain = True`, and `tddy-git-clone`'s
   `clone_helper` suite runs its binary against `tddy-git-stub` through `test_bins`.
+- The restructure engine's live suites (58 `tests/*.rs` of `tddy-code-restructuring`) run against a real rust-analyzer
+  that Bazel pins by SHA-256 from the same Rust release as its compiler (`test_rust_analyzer = True`), with that
+  release's `rust-src` and the crates the standard library depends on. No host needs a rust-analyzer installed, and the
+  suites need no network. Each suite reserves CPU and memory, so Bazel does not start more language servers than the
+  machine holds.
 - The LiveKit SDK builds too: `tddy-livekit` and `tddy-livekit-testkit` link a prebuilt libwebrtc that Bazel pins by SHA-256
   for the four host platforms (a Bun test fails when the pin drifts from `Cargo.lock`), so no build downloads it behind
   Bazel's back. On Linux, `bazel_cc_hermetic` delivers Clang + Debian Bullseye sysroots (`linux-x86_64` Chromium Clang 24,
@@ -96,8 +101,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 
 ## What stays out
 
-Tauri packaging (`tauri build`), and tests needing external binaries (such as live `rust-analyzer`
-in `tddy-code-restructuring`'s 58 remaining integration suites), containers — a LiveKit server excepted:
+Tauri packaging (`tauri build`), and tests needing external binaries, containers — a LiveKit server excepted:
 the 37 suites that join one are `livekit` targets (`#bazel-only-rust` 13/16) —, Linux-sandbox-incompatible
 facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
@@ -115,6 +119,10 @@ own, so two runs of one test can be alive at once.
 - Every `bazel/acceptance/<node>.txt` list passes with `scripts/bazel-acceptance.sh` on a host with
   no nix on `PATH`.
 - Every test left out of Bazel is named, with its reason, in a `docs/dev/todo/` file.
-- `./test`, the lint and the Rust test jobs still build with cargo.
+- `./test`, the required lint and the Rust test jobs still build with cargo.
+- `scripts/bazel-lint.sh` runs clippy with every warning denied, and rustfmt, over every Rust target and format-checks
+  every test, example and build script root; it fails when any of its known violations is accepted, or when this host can
+  build none of the targets asked for
+  ([bazel.md § Lint](../../dev/guides/bazel.md#lint)).
 
 Technical reference: [docs/dev/guides/bazel.md](../../dev/guides/bazel.md).

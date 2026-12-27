@@ -56,11 +56,12 @@ fn engine_with_backend(backend: Arc<MockBackend>, label: &str) -> WorkflowEngine
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    WorkflowEngine::new(
+    WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )
 }
 
@@ -82,7 +83,7 @@ async fn plan_submit_with_exploration_writes_exploration_md_under_artifacts() {
         std::env::temp_dir().join(format!("tddy-exploration-plan-out-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(plan_json_with_exploration());
     let engine = engine_with_backend(backend, "plan-writes");
 
@@ -124,7 +125,7 @@ async fn plan_submit_without_exploration_writes_no_exploration_md() {
     ));
     let _ = std::fs::remove_dir_all(&output_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(plan_json_without_exploration());
     let engine = engine_with_backend(backend, "plan-skips");
 
@@ -159,7 +160,7 @@ async fn acceptance_tests_prompt_header_lists_exploration_md_when_present() {
     write_exploration_artifact(&session_dir);
     common::write_changeset_for_session(&session_dir, "sess-exploration-at");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
     let engine = engine_with_backend(backend.clone(), "hdr-at");
 
@@ -218,7 +219,7 @@ async fn red_prompt_header_lists_exploration_md_when_present() {
     .expect("write acceptance-tests.md");
     write_exploration_artifact(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     let engine = engine_with_backend(backend.clone(), "hdr-red");
 
@@ -257,7 +258,7 @@ async fn green_prompt_starts_with_context_header_listing_exploration_md() {
     .expect("write acceptance-tests.md");
     write_exploration_artifact(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);

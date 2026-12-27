@@ -4,6 +4,9 @@ Rust code analysis library: cyclomatic complexity (`syn`), CRAP scoring, llvm-co
 
 **Feature doc:** [docs/ft/coder/rust-code-analysis.md](../../docs/ft/coder/rust-code-analysis.md)
 
+A crate's instrumented test harnesses come from Bazel when the crate is a Bazel package and from cargo otherwise
+(`harness_source`); everything after that works on the harness binaries.
+
 Complexity is scored through a `ComplexityCache` keyed by a hash of the **content** scored, so a
 long-lived host does not rescore an unchanged file and always rescores a changed one. The command
 line installs a pass-through cache that keeps nothing.
@@ -23,6 +26,7 @@ Exposed via `tddy-tools analyze`:
 ```
 coverage/
   rust-coverage-final.json
+  capture-notes.json
   report.html
   per-test/<id>.meta.json
   per-test/<id>.rust.json

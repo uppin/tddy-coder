@@ -411,7 +411,7 @@ pub fn run_get_schema(args: GetSchemaArgs) -> Result<()> {
         }
     };
     if let Some(ref out_path) = args.output {
-        if let Err(e) = schema::write_schema_to_path(&args.goal, out_path) {
+        if let Err(e) = schema::write_schema_to_path_on(&tddy_fs::DiskFs, &args.goal, out_path) {
             output_error(&format!("failed to write schema: {}", e), 1);
         }
     } else {

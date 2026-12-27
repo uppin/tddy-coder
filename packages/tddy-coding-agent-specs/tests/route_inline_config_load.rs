@@ -54,7 +54,7 @@ impl AToolsDir {
 
 /// The rejection `load_agent_registry` answers for `tools`, which must be a `coding_agent` one.
 fn the_refusal_of(tools: &AToolsDir) -> (PathBuf, String) {
-    let refused = match load_agent_registry(tools.path()) {
+    let refused = match load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()) {
         Ok(_) => panic!("the registry loads, but the override should be refused"),
         Err(refused) => refused,
     };
@@ -76,7 +76,8 @@ fn opencode_declares_its_route_inline_in_opencode_config_content() {
     let tools = a_tools_dir();
 
     // When
-    let registry = load_agent_registry(tools.path()).expect("the built-ins load");
+    let registry =
+        load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).expect("the built-ins load");
     let opencode =
         CodingAgentSpec::of(registry.get("opencode").expect("opencode is built in")).expect("spec");
 
@@ -149,7 +150,8 @@ fn a_json_config_file_route_still_loads_with_its_variable_and_directory() {
     );
 
     // When
-    let registry = load_agent_registry(tools.path()).expect("a file route loads");
+    let registry =
+        load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).expect("a file route loads");
 
     // Then
     let opencode = CodingAgentSpec::of(registry.get("opencode").expect("opencode")).expect("spec");

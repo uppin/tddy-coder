@@ -127,7 +127,7 @@ impl ADaemonHoldingTheProject {
 
     /// The defaults this host's registry file holds for `PROJECT`.
     fn stored_defaults(&self) -> Option<project_storage::OrchestratorDefaults> {
-        project_storage::find_project(&self.projects_dir(), PROJECT)
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &self.projects_dir(), PROJECT)
             .expect("read registry")
             .expect("the project is registered")
             .orchestrator_defaults
@@ -136,16 +136,13 @@ impl ADaemonHoldingTheProject {
 
 /// The OS user the test process runs as — the config must map a real user.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 fn a_daemon_holding_the_project() -> ADaemonHoldingTheProject {
     let data_dir = tempfile::tempdir().expect("data dir");
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &data_dir.path().join("projects"),
         &[project_storage::ProjectData {
             project_id: PROJECT.to_string(),

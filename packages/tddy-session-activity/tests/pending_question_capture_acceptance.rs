@@ -13,9 +13,9 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use rstest::rstest;
 use tddy_core::pending_question::{
-    read_pending_question, PendingQuestion, PendingQuestionItem, PendingQuestionOption,
+    read_pending_question_on, PendingQuestion, PendingQuestionItem, PendingQuestionOption,
 };
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::session_notification::{
     QuestionNotice, QuestionNoticeItem, QuestionNoticeOption,
 };
@@ -137,19 +137,20 @@ impl AnActivityHost {
 
     /// The question the session's directory says it waits on.
     fn pending_question(&self) -> Option<PendingQuestion> {
-        read_pending_question(&self.session_dir()).expect("the pending question file is readable")
+        read_pending_question_on(&tddy_fs::DiskFs, &self.session_dir())
+            .expect("the pending question file is readable")
     }
 
     /// The `pending_elicitation` flag in the session's `.session.yaml`.
     fn pending_elicitation(&self) -> bool {
-        tddy_core::read_session_metadata(&self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
             .expect("the session's .session.yaml")
             .pending_elicitation
     }
 
     /// The `activity_status` in the session's `.session.yaml`.
     fn activity_status(&self) -> Option<String> {
-        tddy_core::read_session_metadata(&self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
             .expect("the session's .session.yaml")
             .activity_status
     }
@@ -207,7 +208,8 @@ fn write_session(sessions_base: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 // ---------------------------------------------------------------------------

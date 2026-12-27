@@ -231,7 +231,7 @@ impl ToolDaemon {
             RecordedPid::OfTheUnrelatedProcess => builder.with_pid(self.unrelated.pid()).build(),
             RecordedPid::None => builder.without_pid().build(),
         };
-        write_session_yaml(&session_dir, &metadata);
+        write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
     }
 
     async fn resumes(&self, session_id: &str) {

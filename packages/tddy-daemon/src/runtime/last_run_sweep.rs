@@ -41,7 +41,8 @@ pub(super) fn sweep_what_the_last_run_left(config: &DaemonConfig, tddy_data_dir:
         log::warn!("session pointer sweep warning: {warning}");
     }
     sweep_headless_files(config, tddy_data_dir);
-    match tddy_core::session_work_queue::drop_old_project_stack_records(
+    match tddy_core::session_work_queue::drop_old_project_stack_records_on(
+        &tddy_fs::DiskFs,
         &tddy_data_dir.join("projects"),
     ) {
         Ok(0) => {}

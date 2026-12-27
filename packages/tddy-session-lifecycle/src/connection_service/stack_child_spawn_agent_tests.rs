@@ -134,8 +134,11 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
             let no_overrides = tempfile::tempdir().expect("an empty tools dir");
             host.with_coding_agents(Arc::new(
                 tddy_agent_launch::spec_launch::HostCodingAgents::new(
-                    tddy_coding_agent_specs::load_agent_registry(no_overrides.path())
-                        .expect("the built-in coding agents load"),
+                    tddy_coding_agent_specs::load_agent_registry(
+                        &tddy_fs_testing::DiskFs,
+                        no_overrides.path(),
+                    )
+                    .expect("the built-in coding agents load"),
                     Arc::new(
                         a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                             .with_home(stubs.clone())
@@ -186,6 +189,7 @@ impl AnOrchestrator {
         )
         .expect("write orchestrator metadata");
         tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &dir,
             Changeset {
                 ..Changeset::default()
@@ -224,7 +228,7 @@ impl AnOrchestrator {
 
     /// The session type a spawned child's `.session.yaml` records.
     fn session_type_of(&self, session_id: &str) -> Option<String> {
-        tddy_core::read_session_metadata(&self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect("the child records its metadata")
             .session_type
     }

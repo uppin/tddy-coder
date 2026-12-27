@@ -7,7 +7,9 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_core::pending_question::{read_pending_question, write_pending_question, PendingQuestion};
+use tddy_core::pending_question::{
+    read_pending_question_on, write_pending_question_on, PendingQuestion,
+};
 use tddy_session_activity::answers::clear_answered_pending_question;
 
 const ANSWERED: &str = "req-cargo-publish";
@@ -24,12 +26,13 @@ fn a_permission_question(request_id: &str) -> PendingQuestion {
 
 fn a_session_waiting_on(question: &PendingQuestion) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a session dir");
-    write_pending_question(dir.path(), question).expect("the pending question");
+    write_pending_question_on(&tddy_fs::DiskFs, dir.path(), question)
+        .expect("the pending question");
     dir
 }
 
 fn pending_in(dir: &Path) -> Option<PendingQuestion> {
-    read_pending_question(dir).expect("the pending question file is readable")
+    read_pending_question_on(&tddy_fs::DiskFs, dir).expect("the pending question file is readable")
 }
 
 #[test]

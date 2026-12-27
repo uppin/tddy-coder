@@ -132,14 +132,18 @@ pub fn find_git_root(dir: &Path) -> PathBuf {
 
 /// Recursively copy `src` directory to `dst`. Used for cross-device moves (R4).
 #[allow(dead_code)] // Used by relocate_session_dir; will be used when PlanTask implements plan_dir_suggestion
-fn copy_dir_recursive(fs: &dyn tddy_fs::Fs, src: &Path, dst: &Path) -> std::io::Result<()> {
+fn copy_dir_recursive(
+    fs: &dyn tddy_fs_contract::Fs,
+    src: &Path,
+    dst: &Path,
+) -> std::io::Result<()> {
     fs.create_dir_all(dst)?;
     for src_path in fs.read_dir(src)? {
         let file_name = src_path
             .file_name()
             .ok_or_else(|| std::io::Error::other("read_dir entry without a file name"))?;
         let dst_path = dst.join(file_name);
-        if fs.metadata_follow(&src_path)?.kind == tddy_fs::FsKind::Dir {
+        if fs.metadata_follow(&src_path)?.kind == tddy_fs_contract::FsKind::Dir {
             copy_dir_recursive(fs, &src_path, &dst_path)?;
         } else {
             fs.copy(&src_path, &dst_path)?;
@@ -160,7 +164,7 @@ fn copy_dir_recursive(fs: &dyn tddy_fs::Fs, src: &Path, dst: &Path) -> std::io::
 /// and returns `Ok(staging.to_path_buf())` — it never returns `Err` for validation failures.
 #[allow(dead_code)] // Used by relocation_tests; will be used when PlanTask implements plan_dir_suggestion
 fn relocate_session_dir(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staging: &Path,
     suggestion: &str,
     dir_name: &str,
@@ -245,21 +249,12 @@ fn relocate_session_dir(
     Ok(target)
 }
 
-/// Build the context header string listing absolute paths to existing `.md` artifacts
-/// in the session directory, and optionally `repo_dir` (the current working directory for the agent).
+/// The context header for a turn: the artifacts of `session_dir` named by `artifact_basenames` and
+/// the repository `repo_dir`, read through `fs`.
 ///
-/// `artifact_basenames` is typically from [`WorkflowRecipe::context_header_session_artifact_filenames`].
 /// Returns an empty string when both the session dir and `repo_dir` yield no content.
-pub fn build_context_header(
-    session_dir: Option<&Path>,
-    repo_dir: Option<&Path>,
-    artifact_basenames: &[&str],
-) -> String {
-    build_context_header_on(&tddy_fs::DiskFs, session_dir, repo_dir, artifact_basenames)
-}
-
 pub fn build_context_header_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: Option<&Path>,
     repo_dir: Option<&Path>,
     artifact_basenames: &[&str],
@@ -319,12 +314,13 @@ pub fn build_context_header_on(
 
 /// Prepend the context header to `prompt`. When the header is empty, returns `prompt` unchanged.
 pub fn prepend_context_header(
+    fs: &dyn tddy_fs_contract::Fs,
     prompt: String,
     session_dir: Option<&Path>,
     repo_dir: Option<&Path>,
     artifact_basenames: &[&str],
 ) -> String {
-    let header = build_context_header(session_dir, repo_dir, artifact_basenames);
+    let header = build_context_header_on(fs, session_dir, repo_dir, artifact_basenames);
     if header.is_empty() {
         log::debug!("[prepend_context_header] no header — prompt unchanged");
         return prompt;
@@ -358,7 +354,7 @@ mod relocation_tests {
 
         // When
         let result = relocate_session_dir(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &staging,
             "docs/plans/",
             dir_name,
@@ -394,7 +390,7 @@ mod relocation_tests {
 
         // When
         let result = relocate_session_dir(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &staging,
             "/tmp/evil",
             dir_name,
@@ -421,7 +417,7 @@ mod relocation_tests {
 
         // When
         let result = relocate_session_dir(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &staging,
             "../../outside",
             dir_name,
@@ -447,8 +443,14 @@ mod relocation_tests {
         fs::create_dir_all(&staging).unwrap();
 
         // When
-        let result = relocate_session_dir(&tddy_fs::DiskFs, &staging, "   ", dir_name, &output_dir)
-            .expect("whitespace suggestion should fall back, not error");
+        let result = relocate_session_dir(
+            &tddy_fs_testing::DiskFs,
+            &staging,
+            "   ",
+            dir_name,
+            &output_dir,
+        )
+        .expect("whitespace suggestion should fall back, not error");
 
         // Then
         assert_eq!(
@@ -472,9 +474,14 @@ mod relocation_tests {
         fs::create_dir_all(&staging).unwrap();
 
         // When
-        let result =
-            relocate_session_dir(&tddy_fs::DiskFs, &staging, "output/", dir_name, &output_dir)
-                .expect("same-path suggestion should be a noop, not error");
+        let result = relocate_session_dir(
+            &tddy_fs_testing::DiskFs,
+            &staging,
+            "output/",
+            dir_name,
+            &output_dir,
+        )
+        .expect("same-path suggestion should be a noop, not error");
 
         // Then
         assert_eq!(result, staging, "same-path should return staging unchanged");
@@ -544,7 +551,12 @@ mod context_header_tests {
         fs::write(dir.join("SessionDoc.md"), "# Doc").unwrap();
 
         // When
-        let header = build_context_header(Some(&dir), None, CTX_TEST_PRIMARY_DOC);
+        let header = build_context_header_on(
+            &tddy_fs_testing::DiskFs,
+            Some(&dir),
+            None,
+            CTX_TEST_PRIMARY_DOC,
+        );
 
         // Then
         assert!(
@@ -568,7 +580,12 @@ mod context_header_tests {
         fs::write(dir.join("SessionDoc.md"), "# Doc").unwrap();
 
         // When
-        let header = build_context_header(Some(&dir), None, CTX_TEST_PRIMARY_DOC_AND_AT);
+        let header = build_context_header_on(
+            &tddy_fs_testing::DiskFs,
+            Some(&dir),
+            None,
+            CTX_TEST_PRIMARY_DOC_AND_AT,
+        );
 
         // Then
         assert!(
@@ -590,7 +607,12 @@ mod context_header_tests {
         let dir = temp_session_dir("empty-dir");
 
         // When
-        let header = build_context_header(Some(&dir), None, CTX_TEST_PRIMARY_DOC);
+        let header = build_context_header_on(
+            &tddy_fs_testing::DiskFs,
+            Some(&dir),
+            None,
+            CTX_TEST_PRIMARY_DOC,
+        );
 
         // Then
         assert!(
@@ -606,7 +628,8 @@ mod context_header_tests {
     #[test]
     fn context_header_is_empty_when_session_dir_is_none() {
         // When
-        let header = build_context_header(None, None, CTX_TEST_PRIMARY_DOC);
+        let header =
+            build_context_header_on(&tddy_fs_testing::DiskFs, None, None, CTX_TEST_PRIMARY_DOC);
 
         // Then
         assert!(
@@ -624,7 +647,12 @@ mod context_header_tests {
         fs::write(dir.join("SessionDoc.md"), "# Doc").unwrap();
 
         // When
-        let header = build_context_header(Some(&dir), None, CTX_TEST_PRIMARY_DOC);
+        let header = build_context_header_on(
+            &tddy_fs_testing::DiskFs,
+            Some(&dir),
+            None,
+            CTX_TEST_PRIMARY_DOC,
+        );
 
         // Then
         let doc_line = header
@@ -655,8 +683,13 @@ mod context_header_tests {
         let original = "Do the task.".to_string();
 
         // When
-        let result =
-            prepend_context_header(original.clone(), Some(&dir), None, CTX_TEST_PRIMARY_DOC);
+        let result = prepend_context_header(
+            &tddy_fs_testing::DiskFs,
+            original.clone(),
+            Some(&dir),
+            None,
+            CTX_TEST_PRIMARY_DOC,
+        );
 
         // Then
         assert!(
@@ -691,8 +724,13 @@ mod context_header_tests {
         fs::write(dir.join("SessionDoc.md"), "# Doc").unwrap();
 
         // When
-        let result =
-            prepend_context_header("Task.".to_string(), Some(&dir), None, CTX_TEST_PRIMARY_DOC);
+        let result = prepend_context_header(
+            &tddy_fs_testing::DiskFs,
+            "Task.".to_string(),
+            Some(&dir),
+            None,
+            CTX_TEST_PRIMARY_DOC,
+        );
 
         // Then
         assert!(
@@ -725,7 +763,12 @@ mod context_header_tests {
         .unwrap();
 
         // When
-        let header = build_context_header(Some(&dir), None, CTX_TEST_REFACTOR);
+        let header = build_context_header_on(
+            &tddy_fs_testing::DiskFs,
+            Some(&dir),
+            None,
+            CTX_TEST_REFACTOR,
+        );
 
         // Then
         assert!(
@@ -746,8 +789,13 @@ mod context_header_tests {
         let original = "Do the task.".to_string();
 
         // When
-        let result =
-            prepend_context_header(original.clone(), Some(&dir), None, CTX_TEST_PRIMARY_DOC);
+        let result = prepend_context_header(
+            &tddy_fs_testing::DiskFs,
+            original.clone(),
+            Some(&dir),
+            None,
+            CTX_TEST_PRIMARY_DOC,
+        );
 
         // Then
         assert_eq!(

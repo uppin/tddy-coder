@@ -74,7 +74,12 @@ fn write_unit_changeset(session_dir: &std::path::Path, recipe: Option<&str>) {
         recipe: recipe.map(str::to_string),
         ..Changeset::default()
     };
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(session_dir, changeset, None);
+    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        session_dir,
+        changeset,
+        None,
+    );
 }
 
 /// Give the session a work queue it owns (the shape `require_a_stack` admits).
@@ -89,6 +94,7 @@ fn write_unit_changeset_naming_a_store_stack(
         ..Changeset::default()
     };
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         session_dir,
         changeset,
         Some(tddy_core::changeset::WorkQueue::default()),
@@ -132,7 +138,11 @@ async fn add_work_item_rejects_a_session_whose_recipe_is_not_pr_stack() {
         err.message()
     );
     assert_eq!(
-        tddy_core::changeset::read_session_stack(&session_dir).unwrap(),
+        tddy_core::changeset::read_session_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &session_dir
+        )
+        .unwrap(),
         None,
         "the rejected session must not gain a queue"
     );
@@ -217,9 +227,12 @@ async fn add_work_item_succeeds_for_a_pr_stack_orchestrator_session() {
     assert_eq!(parsed["nodes"][0]["title"], "Add auth middleware");
     assert_eq!(parsed["nodes"][0]["parents"], serde_json::json!([]));
     assert_eq!(
-        tddy_changeset::work_queue_fixtures::stack_on_disk(&session_dir)
-            .nodes
-            .len(),
+        tddy_changeset::work_queue_fixtures::stack_on_disk(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &session_dir
+        )
+        .nodes
+        .len(),
         1
     );
 }

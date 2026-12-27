@@ -17,7 +17,7 @@ use super::close_task;
 
 /// The base the session's worktree was cut from, as its changeset recorded it.
 pub(super) fn recorded_base(session_dir: &Path) -> Option<String> {
-    tddy_core::read_changeset(session_dir)
+    tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
         .ok()?
         .effective_worktree_integration_base_ref
         .filter(|base| !base.trim().is_empty())
@@ -25,7 +25,7 @@ pub(super) fn recorded_base(session_dir: &Path) -> Option<String> {
 
 /// The branch the session's changeset records — what a worktree no longer on disk was on.
 pub(super) fn recorded_branch(session_dir: &Path) -> String {
-    tddy_core::read_changeset(session_dir)
+    tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
         .ok()
         .and_then(|changeset| changeset.branch)
         .unwrap_or_default()

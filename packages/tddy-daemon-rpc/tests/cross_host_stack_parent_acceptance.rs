@@ -146,11 +146,7 @@ impl ADaemonInTheCommonRoom {
 /// The OS user the test process runs as — the config must map a real user, because a request that
 /// got past the refusal under test would spawn as that user.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon in the common room, holding the project's repository and whatever sessions
@@ -330,7 +326,12 @@ fn a_session(
     (changeset, stack): (Changeset, Option<WorkQueue>),
 ) {
     let dir = unified_session_dir_path(data_dir, session_id);
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(&dir, changeset, stack);
+    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &dir,
+        changeset,
+        stack,
+    );
 }
 
 /// A repository with a real `origin/master` and `branch` pushed to it: the base resolver fetches the

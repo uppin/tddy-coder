@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_core::tab_roster::{read_tab_roster, write_tab_roster, TabEntry, TabRoster};
+use tddy_core::tab_roster::{read_tab_roster_on, write_tab_roster_on, TabEntry, TabRoster};
 
 /// Records and forgets the tabs of every session this daemon serves, one rewrite at a time per
 /// session.
@@ -64,11 +64,11 @@ impl TabRosterStore {
             Arc::clone(locks.entry(session_dir.to_path_buf()).or_default())
         };
         let _held = lock.lock().await;
-        let mut roster = read_tab_roster(session_dir)?;
+        let mut roster = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)?;
         if !change(&mut roster) {
             return Ok(());
         }
-        write_tab_roster(session_dir, &roster)
+        write_tab_roster_on(&tddy_fs::DiskFs, session_dir, &roster)
     }
 }
 
@@ -77,7 +77,7 @@ mod tests {
     use std::sync::Arc;
 
     use pretty_assertions::assert_eq;
-    use tddy_core::tab_roster::{read_tab_roster, LaunchNode, TabEntry};
+    use tddy_core::tab_roster::{read_tab_roster_on, LaunchNode, TabEntry};
 
     use super::TabRosterStore;
 
@@ -89,7 +89,7 @@ mod tests {
     }
 
     fn the_recorded_terminal_ids(session_dir: &std::path::Path) -> Vec<String> {
-        let mut ids: Vec<String> = read_tab_roster(session_dir)
+        let mut ids: Vec<String> = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)
             .expect("the roster reads")
             .tabs
             .into_iter()
@@ -175,7 +175,7 @@ mod tests {
 
         // Then the roster holds it once, as last recorded
         assert_eq!(
-            read_tab_roster(session_dir.path())
+            read_tab_roster_on(&tddy_fs::DiskFs, session_dir.path())
                 .expect("the roster reads")
                 .tabs,
             vec![relaunched]

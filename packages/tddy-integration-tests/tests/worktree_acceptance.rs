@@ -10,9 +10,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset, ChangesetState};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset, ChangesetState};
 use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::{build_context_header, prepend_context_header};
+use tddy_core::workflow::{build_context_header_on, prepend_context_header};
 use tddy_core::{create_worktree_on, setup_worktree_for_session};
 
 /// A directory of this run's own, removed on drop: runs of one test at once must not share a fixture.
@@ -87,7 +87,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
         worktree_suggestion: Some("feature-auth".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
 
     // PRD from plan output
     let prd = r#"# Auth Feature
@@ -98,6 +98,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
     );
@@ -119,7 +120,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
         "worktree path should be under .worktrees"
     );
 
-    let cs_after = read_changeset(&session_dir).unwrap();
+    let cs_after = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert!(
         cs_after.worktree.is_some(),
         "changeset should have worktree path"
@@ -147,7 +148,12 @@ fn context_header_includes_repo_dir() {
     let repo_dir = dir.path().join("repo");
     fs::create_dir_all(&repo_dir).unwrap();
 
-    let header = build_context_header(Some(dir.path()), Some(&repo_dir), &["PRD.md"]);
+    let header = build_context_header_on(
+        &tddy_fs::DiskFs,
+        Some(dir.path()),
+        Some(&repo_dir),
+        &["PRD.md"],
+    );
 
     assert!(
         !header.is_empty(),
@@ -176,6 +182,7 @@ fn prepend_context_header_includes_repo_dir() {
     fs::create_dir_all(&repo_dir).unwrap();
 
     let prompt = prepend_context_header(
+        &tddy_fs::DiskFs,
         "Hello".to_string(),
         Some(dir.path()),
         Some(&repo_dir),
@@ -256,11 +263,12 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
         worktree_suggestion: Some("feature-auth".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] Do").unwrap();
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
     );
@@ -272,7 +280,7 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
     let worktree_path = result.unwrap();
     assert!(worktree_path.exists());
 
-    let cs_after = read_changeset(&session_dir).unwrap();
+    let cs_after = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     let branch = cs_after.branch.as_deref().unwrap();
     assert!(
         branch.starts_with("feature/auth-"),
@@ -427,11 +435,12 @@ fn worktree_uses_configured_project_base_ref() {
         worktree_suggestion: Some("feature-main-default".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] Do").unwrap();
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
     );

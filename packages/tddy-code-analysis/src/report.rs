@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::capture_notes::load_capture_notes_on;
 use crate::complexity_cache::{cached_file_complexity, ComplexityCache};
 use crate::coverage::TestMeta;
 use crate::crap::{join_rust_function_metrics, FunctionMetric, JoinResult};
@@ -52,7 +53,7 @@ pub fn generate_report_on(
     }
 
     let joined = join_rust_function_metrics(&rust_final, &complexity_by_file);
-    let html = render_coverage_html(&joined);
+    let html = render_coverage_html(&joined, &load_capture_notes_on(fs, coverage_dir)?);
     fs.write(&report_path(coverage_dir), html.as_bytes())?;
 
     // What the join amounted to is returned rather than printed: a front end renders it (the
@@ -68,7 +69,20 @@ pub fn report_path(coverage_dir: &Path) -> std::path::PathBuf {
     coverage_dir.join("report.html")
 }
 
-fn render_coverage_html(joined: &JoinResult) -> String {
+/// What the capture noted, above the leaderboard it qualifies.
+fn render_capture_notes(notes: &[String]) -> String {
+    if notes.is_empty() {
+        return String::new();
+    }
+    let items: String = notes
+        .iter()
+        .map(|note| format!("<li>{}</li>\n", html_escape(note)))
+        .collect();
+    format!("<h1>Notes of the capture</h1>\n<ul>\n{items}</ul>\n")
+}
+
+fn render_coverage_html(joined: &JoinResult, notes: &[String]) -> String {
+    let notes = render_capture_notes(notes);
     let mut rows = String::new();
     for metric in joined.functions.iter().take(50) {
         rows.push_str(&format!(
@@ -85,7 +99,7 @@ fn render_coverage_html(joined: &JoinResult) -> String {
 <html><head><meta charset="utf-8"><title>Rust Coverage Report</title>
 <style>body{{font-family:system-ui;margin:2rem}}table{{border-collapse:collapse}}td,th{{border:1px solid #ccc;padding:.4rem .6rem}}</style>
 </head><body>
-<h1>Highest CRAP</h1>
+{notes}<h1>Highest CRAP</h1>
 <table><thead><tr><th>CRAP</th><th>File</th><th>Line</th><th>Function</th><th>Complexity</th></tr></thead>
 <tbody>{rows}</tbody></table>
 </body></html>"#
@@ -184,4 +198,70 @@ fn _test_meta_line(_meta: &TestMeta) -> Option<u32> {
 #[allow(dead_code)]
 fn _function_metric_crap(m: &FunctionMetric) -> f64 {
     m.crap
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::complexity_cache::PassThroughComplexityCache;
+    use tddy_fs_contract::Fs;
+
+    /// A capture of nothing, with the notes `notes` holds.
+    fn a_capture_noting(notes: &str) -> std::sync::Arc<dyn Fs> {
+        let fs = tddy_fs_testing::mem_fs();
+        fs.create_dir_all(Path::new("/coverage/per-test"))
+            .expect("the artifacts' directory");
+        fs.create_dir_all(Path::new("/crate")).expect("the crate");
+        for (file, contents) in [
+            ("/coverage/rust-coverage-final.json", "{}"),
+            (
+                "/coverage/per-test/1.meta.json",
+                r#"{"id":"1","name":"t","full_name":"t","spec":"s","line":null,"status":"passed","durationMs":0,"lang":"rust"}"#,
+            ),
+            ("/coverage/capture-notes.json", notes),
+        ] {
+            fs.write(Path::new(file), contents.as_bytes())
+                .expect("an artifact");
+        }
+        fs
+    }
+
+    fn html_reported_on(fs: &dyn Fs) -> String {
+        generate_report_on(
+            fs,
+            Path::new("/coverage"),
+            Path::new("/crate"),
+            &PassThroughComplexityCache,
+        )
+        .expect("a report");
+        fs.read_to_string(Path::new("/coverage/report.html"))
+            .expect("the page")
+    }
+
+    #[test]
+    fn the_report_says_what_its_capture_did_not_run() {
+        // Given
+        let capture = a_capture_noting(r#"["not run: <tests/slow.rs>"]"#);
+
+        // When
+        let html = html_reported_on(capture.as_ref());
+
+        // Then
+        assert!(
+            html.contains("<li>not run: &lt;tests/slow.rs&gt;</li>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn the_report_of_a_capture_with_nothing_to_note_has_no_notes() {
+        // Given
+        let capture = a_capture_noting("[]");
+
+        // When
+        let html = html_reported_on(capture.as_ref());
+
+        // Then
+        assert!(!html.contains("Notes of the capture"), "{html}");
+    }
 }

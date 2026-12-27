@@ -153,7 +153,7 @@ fn a_recorded_session(sessions_base: &Path, worktree: &Path, pid: Option<u32>) {
         Some(pid) => builder.with_pid(pid).build(),
         None => builder.without_pid().build(),
     };
-    write_session_yaml(&dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
 }
 
 impl LivenessDaemon {
@@ -345,11 +345,7 @@ async fn is_listed_active_on(host: &DaemonSessionHost) -> bool {
 /// The account running the test. A session's tabs run as its `os_user`, so the users mapping must
 /// name an account that exists on this host.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 fn a_config() -> (tempfile::TempDir, DaemonConfig) {

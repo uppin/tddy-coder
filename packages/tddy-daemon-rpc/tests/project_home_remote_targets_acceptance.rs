@@ -18,7 +18,7 @@ use tddy_daemon_extensions::PeerForwarder;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::session::{
@@ -253,7 +253,7 @@ impl Host {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata(&dir)
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -265,9 +265,10 @@ impl Host {
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 }
 
@@ -275,7 +276,8 @@ fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
     let sessions = tempfile::tempdir().unwrap();
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),
@@ -600,7 +602,8 @@ impl TwoHosts {
             self.a.sessions.path(),
             &self.on_a,
         );
-        let mut meta = tddy_core::read_session_metadata(&model).expect("session metadata");
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &model)
+            .expect("session metadata");
         meta.session_id = SPLIT_AGENT_HALF.to_string();
         meta.session_type = Some("claude-cli".to_string());
         meta.repo_path = None;
@@ -613,7 +616,8 @@ impl TwoHosts {
             SPLIT_AGENT_HALF,
         );
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
         SPLIT_AGENT_HALF.to_string()
     }
 }
@@ -704,9 +708,9 @@ async fn a_session_with_no_worktree_and_no_codebase_is_still_refused_by_worktree
         world.a.sessions.path(),
         &world.on_a,
     );
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.repo_path = None;
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 
     // When the home session diffs it
     let diff = world

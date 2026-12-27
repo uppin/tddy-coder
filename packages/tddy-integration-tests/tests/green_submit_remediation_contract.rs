@@ -37,7 +37,7 @@ async fn missing_submit_is_followed_by_retry_invoke_carrying_error_and_successfu
     ));
     setup_session_ready_for_green(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_without_submit("Implemented code but did not call tddy-tools submit.");
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
@@ -46,11 +46,12 @@ async fn missing_submit_is_followed_by_retry_invoke_carrying_error_and_successfu
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx_green = common::ctx_green(session_dir.clone(), None, false);

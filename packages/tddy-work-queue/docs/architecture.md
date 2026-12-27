@@ -16,7 +16,7 @@ through the project stack view and the daemon's `pr_*` tools.
 
 | Crate | What this crate takes from it |
 |---|---|
-| `tddy-core` | `changeset::{Stack, WorkItem, Changeset}`, `read_changeset`, `read_session_stack`, `update_stack_atomic`, `work_queue_store::WorkQueueStore`, `WorkflowError` |
+| `tddy-core` | `changeset::{Stack, WorkItem, Changeset}`, `read_changeset_on`, `read_session_stack`, `update_stack_atomic`, `work_queue_store::WorkQueueStore`, `WorkflowError` |
 | `tddy-git` | `detect_default_remote_name`, `worktree_path_for_branch`, `local_branch_name_for_remote`, `checked_out_branch_name` |
 | `tddy-github` | the PR REST client, `tddy_github::pr_api` (`GithubPrApi`, `GithubPrInsightApi`, `RealGithubPrApi`, `PrState`, `owner_repo_from_remote_url`) |
 | `tddy-workflow` | `session_artifacts_root`, which `docs::node_doc_paths` resolves the per-node document root from |

@@ -7,8 +7,10 @@ use anyhow::{bail, Context};
 use clap::{Args, Parser, Subcommand};
 
 use crate::dir::ExtensionsDir;
-use crate::index::set_wasm_enabled;
-use crate::install::{install_from_path, install_from_registry, list, remove, InstallOutcome};
+use crate::index::set_wasm_enabled_on;
+use crate::install::{
+    install_from_path_on, install_from_registry_on, list_on, remove_on, InstallOutcome,
+};
 use crate::registry::Registry;
 
 #[derive(Parser)]
@@ -56,9 +58,12 @@ pub struct WasmArgs {
 }
 
 /// Resolves the extensions dir and registry from the environment and runs the command.
-pub async fn run(args: ExtensionsArgs) -> anyhow::Result<()> {
+pub async fn run(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    args: ExtensionsArgs,
+) -> anyhow::Result<()> {
     let dir = ExtensionsDir::resolve()?;
-    for line in execute(&dir, &Registry::from_env(), args.command).await? {
+    for line in execute(fs, &dir, &Registry::from_env(), args.command).await? {
         println!("{line}");
     }
     Ok(())
@@ -66,6 +71,7 @@ pub async fn run(args: ExtensionsArgs) -> anyhow::Result<()> {
 
 /// Runs `command` against `dir` and `registry`, returning the lines `run` prints.
 pub async fn execute(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     dir: &ExtensionsDir,
     registry: &Registry,
     command: ExtensionsCommand,
@@ -73,19 +79,19 @@ pub async fn execute(
     Ok(match command {
         ExtensionsCommand::Install(install) => {
             let outcome = match install.path {
-                Some(path) => install_from_path(dir, &path)?,
+                Some(path) => install_from_path_on(fs.clone(), dir, &path)?,
                 None => {
                     let spec = install
                         .spec
                         .context("expected <id>[@<version>], or --path <dir>")?;
                     let (id, version) = split_spec(&spec)?;
-                    install_from_registry(dir, registry, id, version).await?
+                    install_from_registry_on(fs.clone(), dir, registry, id, version).await?
                 }
             };
             vec![describe_outcome(&outcome)]
         }
         ExtensionsCommand::List => {
-            let installed = list(dir)?;
+            let installed = list_on(&*fs, dir)?;
             if installed.is_empty() {
                 vec!["no extensions installed".to_string()]
             } else {
@@ -93,14 +99,17 @@ pub async fn execute(
             }
         }
         ExtensionsCommand::Remove(remove_args) => {
-            vec![format!("removed {}", remove(dir, &remove_args.id)?.id)]
+            vec![format!(
+                "removed {}",
+                remove_on(&*fs, dir, &remove_args.id)?.id
+            )]
         }
         ExtensionsCommand::EnableWasm(wasm) => {
-            let entry = set_wasm_enabled(dir, &wasm.id, true)?;
+            let entry = set_wasm_enabled_on(&*fs, dir, &wasm.id, true)?;
             vec![format!("{}: extension.wasm enabled", entry.id)]
         }
         ExtensionsCommand::DisableWasm(wasm) => {
-            let entry = set_wasm_enabled(dir, &wasm.id, false)?;
+            let entry = set_wasm_enabled_on(&*fs, dir, &wasm.id, false)?;
             vec![format!("{}: extension.wasm disabled", entry.id)]
         }
     })

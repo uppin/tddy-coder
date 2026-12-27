@@ -23,9 +23,9 @@ Log targets keep their `tddy_core::session_actions::…`, `tddy_core::session_ac
   [`tddy-session-store`](../../tddy-session-store/docs/architecture.md#session-actions-session_actions),
   and every `tddy_core::session_actions::…` path resolves through this module.
 - **`session_dir`**: **`list_actions_in_session_dir`**,
-  **`invoke_action_in_session_dir`** and **`ListActionsResponse`** list and invoke a session's
+  **`invoke_action_in_session_dir_on`** and **`ListActionsResponse`** list and invoke a session's
   actions from a session directory alone. They take the repo root from the session's
-  `changeset.yaml` through **`read_changeset`** (matching **`WorkflowError::ChangesetMissing`**),
+  `changeset.yaml` through **`read_changeset_on`** (matching **`WorkflowError::ChangesetMissing`**),
   and the action store from the tddy data directory. The result has the same JSON shape a relayed
   `list-actions` answers with. `tddy_tools::session_actions_cli` wraps them in the CLI's argument
   parsing, stdout and exit codes. Logs go under **`tddy_core::session_actions::session_dir`**. This
@@ -41,7 +41,7 @@ Log targets keep their `tddy_core::session_actions::…`, `tddy_core::session_ac
 - **wait_session_action_job**: Polls subprocess exit via **`waitpid`** (**`WNOHANG`**) while **`job.json`** reflects **`running`**; **`timeout_ms: None`** or **`0`** means unbounded wait; a positive bound yields **`TimedOut { still_running }`** when the deadline elapses first.
 - **stop_session_action_job**: Sends **`SIGKILL`** to the process group on Unix, reaps the child, persists **`cancelled`** state, returns **`UnknownJob`** when the job directory is absent, and **`AlreadyFinished`** when the job is already terminal. **`stable_code`** on **`SessionActionJobsError::UnknownJob`** is **`unknown_job`**.
 - **Platform notes**: Async **`wait` / `stop` / `reap`** use **`libc`** on Unix targets; non-Unix builds surface **`JobState`** errors for those entry points.
-- **Runtime access**: the runner drives manifests through `tddy_session_store::session_actions::runtime` (`block_on`, `write_channel_logs`, the per-session task registry). That module is `#[doc(hidden)] pub` only so this runner can cross the crate boundary. It is not API. The runner lives here, not in the store, because it needs `read_changeset`.
+- **Runtime access**: the runner drives manifests through `tddy_session_store::session_actions::runtime` (`block_on`, `write_channel_logs`, the per-session task registry). That module is `#[doc(hidden)] pub` only so this runner can cross the crate boundary. It is not API. The runner lives here, not in the store, because it needs `read_changeset_on`.
 - **Tests**: **`toolcall_jobs`** (this crate), **`session_action_jobs_acceptance`** (tddy-tools).
 
 ## Session action pipeline (`session_action_pipeline`)

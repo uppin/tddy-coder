@@ -17,7 +17,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use chrono::{DateTime, Utc};
 use tddy_core::{
-    format_elapsed_compact, read_changeset, read_session_metadata, Changeset,
+    format_elapsed_compact, read_changeset_on, read_session_metadata_on, Changeset,
     SessionEntry as CsSessionEntry,
 };
 use tddy_service::proto::session::{
@@ -98,7 +98,10 @@ fn owned_queue(session_dir: &Path) -> OwnedQueue {
         queue_id: String::new(),
         json: String::new(),
     };
-    let stack = match tddy_core::changeset::read_session_stack(session_dir) {
+    let stack = match tddy_core::changeset::read_session_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        session_dir,
+    ) {
         Ok(Some(stack)) => stack,
         Ok(None) => return none(),
         Err(e) => {
@@ -193,19 +196,22 @@ pub fn session_list_status_from_session_dir(
     let Some(meta) = read_or_log(
         ".session.yaml",
         session_dir,
-        read_session_metadata(session_dir),
+        read_session_metadata_on(&tddy_fs::DiskFs, session_dir),
     ) else {
         return Ok(SessionListStatusDisplay::all_placeholders());
     };
 
     let session_type = meta.session_type.as_deref().unwrap_or_default();
     if runs_no_workflow(agents, session_type) {
-        let changeset = read_changeset(session_dir).ok();
+        let changeset = read_changeset_on(&tddy_fs::DiskFs, session_dir).ok();
         return Ok(cli_harness_row(session_dir, &meta, session_type, changeset));
     }
 
-    let Some(changeset) = read_or_log("changeset.yaml", session_dir, read_changeset(session_dir))
-    else {
+    let Some(changeset) = read_or_log(
+        "changeset.yaml",
+        session_dir,
+        read_changeset_on(&tddy_fs::DiskFs, session_dir),
+    ) else {
         return Ok(SessionListStatusDisplay::all_placeholders());
     };
 
@@ -386,7 +392,7 @@ pub fn holds_worktree(
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     session_dir: &Path,
 ) -> bool {
-    let Ok(meta) = tddy_core::read_session_metadata(session_dir) else {
+    let Ok(meta) = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
         return false;
     };
     let session_type = meta.session_type.as_deref().unwrap_or_default();
@@ -458,7 +464,7 @@ mod tests {
     use super::*;
     use std::fs;
 
-    use tddy_core::read_changeset;
+    use tddy_core::read_changeset_on;
     use tempfile::tempdir;
 
     #[test]
@@ -550,7 +556,7 @@ state:
 ",
         )
         .unwrap();
-        let cs = read_changeset(session_dir).expect("fixture changeset");
+        let cs = read_changeset_on(&tddy_fs::DiskFs, session_dir).expect("fixture changeset");
         let got = elapsed_display_for_changeset(&cs);
         assert_ne!(got, "—");
         assert!(got.contains('m') || got.contains('s') || got.contains('h'));
@@ -573,7 +579,7 @@ state:
 ",
         )
         .unwrap();
-        let cs = read_changeset(session_dir).expect("fixture changeset");
+        let cs = read_changeset_on(&tddy_fs::DiskFs, session_dir).expect("fixture changeset");
         assert_eq!(
             resolve_model_label_for_tag(&cs, "acceptance-tests").as_deref(),
             Some("sonnet-4")
@@ -917,7 +923,7 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
         // Intentionally NO changeset.yaml — claude-cli sessions started without a worktree have none.
 
         let got = session_list_status_from_session_dir(
@@ -995,7 +1001,7 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
         let got = session_list_status_from_session_dir(
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
@@ -1058,7 +1064,7 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
         let got = session_list_status_from_session_dir(
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
@@ -1121,7 +1127,7 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
         std::fs::write(
             session_dir.join("changeset.yaml"),
@@ -1204,7 +1210,7 @@ sessions:
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
         let mut proto = ProtoSessionEntry {
             display_name: String::new(),
@@ -1310,7 +1316,7 @@ sessions:
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
         assert!(
             crate::pending_elicitation::pending_elicitation_for_session_dir(&session_dir),
             "pending_elicitation in .session.yaml must map to the Connection list flag"
@@ -2254,14 +2260,20 @@ state:
     ) -> tddy_core::work_queue_store::WorkQueueRecord {
         let session_dir = dir.join("sessions").join(session_id);
         fs::create_dir_all(&session_dir).unwrap();
-        let queues = tddy_core::session_work_queue::SessionWorkQueues::new(dir.join("sessions"));
+        let queues = tddy_core::session_work_queue::SessionWorkQueues::with_fs(
+            dir.join("sessions"),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         queues
             .create_for_session(session_id, project_id, 0)
             .unwrap();
         queues.update(session_id, |q| *q = queue).unwrap();
-        tddy_core::work_queue_store::WorkQueueStore::new(dir)
-            .read(project_id, session_id)
-            .unwrap()
+        tddy_core::work_queue_store::WorkQueueStore::with_fs(
+            dir,
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .read(project_id, session_id)
+        .unwrap()
     }
 
     /// A session of project `proj-stack-id` in `<dir>/sessions/<session_id>`, owning no queue.
@@ -2275,7 +2287,8 @@ state:
             ),
         )
         .unwrap();
-        tddy_core::changeset::write_changeset(
+        tddy_core::changeset::write_changeset_on(
+            &tddy_fs::DiskFs,
             &session_dir,
             &tddy_core::changeset::Changeset::default(),
         )

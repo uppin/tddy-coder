@@ -9,13 +9,8 @@ use log::info;
 use std::path::Path;
 
 /// Read changeset from plan directory.
-pub fn read_changeset(session_dir: &Path) -> Result<Changeset, WorkflowError> {
-    read_changeset_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_changeset`] through the filesystem port.
 pub fn read_changeset_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<Changeset, WorkflowError> {
     let path = session_dir.join("changeset.yaml");
@@ -34,16 +29,11 @@ pub fn read_changeset_on(
 
 /// Write changeset to plan directory.
 ///
-/// Atomic, like [`write_changeset_atomic`] — both names now mean the same guarantee, because a
+/// Atomic, like [`write_changeset_atomic_on`] — both names now mean the same guarantee, because a
 /// half-written `changeset.yaml` is unreadable to every later goal in the session and there is no
 /// call site that wants the truncating variant.
-pub fn write_changeset(session_dir: &Path, changeset: &Changeset) -> Result<(), WorkflowError> {
-    write_changeset_atomic(session_dir, changeset)
-}
-
-/// [`write_changeset`] through the filesystem port.
 pub fn write_changeset_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     changeset: &Changeset,
 ) -> Result<(), WorkflowError> {
@@ -53,13 +43,8 @@ pub fn write_changeset_on(
 /// Ensures the session's changeset carries `recipe_name` — creates changeset.yaml with this
 /// recipe if none exists yet, fills in `recipe` if the existing changeset has it unset, and
 /// leaves an already-set (possibly different) recipe untouched.
-pub fn ensure_changeset_recipe(session_dir: &Path, recipe_name: &str) -> Result<(), WorkflowError> {
-    ensure_changeset_recipe_on(&tddy_fs::DiskFs, session_dir, recipe_name)
-}
-
-/// [`ensure_changeset_recipe`] through the filesystem port.
 pub fn ensure_changeset_recipe_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     recipe_name: &str,
 ) -> Result<(), WorkflowError> {
@@ -77,16 +62,8 @@ pub fn ensure_changeset_recipe_on(
 
 /// Atomically replace `changeset.yaml` (write swap file + rename) so readers never see a partial
 /// file, and a write that runs out of disk leaves the previous changeset standing.
-pub fn write_changeset_atomic(
-    session_dir: &Path,
-    changeset: &Changeset,
-) -> Result<(), WorkflowError> {
-    write_changeset_atomic_on(&tddy_fs::DiskFs, session_dir, changeset)
-}
-
-/// [`write_changeset_atomic`] through the filesystem port.
 pub fn write_changeset_atomic_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     changeset: &Changeset,
 ) -> Result<(), WorkflowError> {
@@ -114,10 +91,12 @@ mod ensure_changeset_recipe_tests {
         let dir = tempdir().expect("tempdir");
 
         // When
-        ensure_changeset_recipe(dir.path(), "plan-pr-stack").expect("ensure_changeset_recipe");
+        ensure_changeset_recipe_on(&tddy_fs_testing::DiskFs, dir.path(), "plan-pr-stack")
+            .expect("ensure_changeset_recipe");
 
         // Then
-        let cs = read_changeset(dir.path()).expect("changeset.yaml must now exist");
+        let cs = read_changeset_on(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("changeset.yaml must now exist");
         assert_eq!(cs.recipe, Some("plan-pr-stack".to_string()));
     }
 
@@ -126,7 +105,8 @@ mod ensure_changeset_recipe_tests {
         // Given — a changeset already on disk (e.g. written by the daemon's session-metadata
         // step) that has no recipe set, but does carry other real data.
         let dir = tempdir().expect("tempdir");
-        write_changeset(
+        write_changeset_on(
+            &tddy_fs_testing::DiskFs,
             dir.path(),
             &Changeset {
                 initial_prompt: Some("plan a 3-PR todo app stack".to_string()),
@@ -137,10 +117,11 @@ mod ensure_changeset_recipe_tests {
         .expect("write_changeset");
 
         // When
-        ensure_changeset_recipe(dir.path(), "plan-pr-stack").expect("ensure_changeset_recipe");
+        ensure_changeset_recipe_on(&tddy_fs_testing::DiskFs, dir.path(), "plan-pr-stack")
+            .expect("ensure_changeset_recipe");
 
         // Then
-        let cs = read_changeset(dir.path()).expect("read_changeset");
+        let cs = read_changeset_on(&tddy_fs_testing::DiskFs, dir.path()).expect("read_changeset");
         assert_eq!(cs.recipe, Some("plan-pr-stack".to_string()));
         assert_eq!(
             cs.initial_prompt,
@@ -153,7 +134,8 @@ mod ensure_changeset_recipe_tests {
     fn does_not_overwrite_an_already_set_different_recipe() {
         // Given — a resumed session whose changeset already has a (different) recipe recorded.
         let dir = tempdir().expect("tempdir");
-        write_changeset(
+        write_changeset_on(
+            &tddy_fs_testing::DiskFs,
             dir.path(),
             &Changeset {
                 recipe: Some("tdd".to_string()),
@@ -163,10 +145,11 @@ mod ensure_changeset_recipe_tests {
         .expect("write_changeset");
 
         // When
-        ensure_changeset_recipe(dir.path(), "plan-pr-stack").expect("ensure_changeset_recipe");
+        ensure_changeset_recipe_on(&tddy_fs_testing::DiskFs, dir.path(), "plan-pr-stack")
+            .expect("ensure_changeset_recipe");
 
         // Then — the existing recipe is left untouched, not clobbered by the new call.
-        let cs = read_changeset(dir.path()).expect("read_changeset");
+        let cs = read_changeset_on(&tddy_fs_testing::DiskFs, dir.path()).expect("read_changeset");
         assert_eq!(cs.recipe, Some("tdd".to_string()));
     }
 }

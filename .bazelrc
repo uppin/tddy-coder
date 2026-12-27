@@ -24,10 +24,26 @@ common --experimental_disk_cache_gc_max_age=2d
 # downloaded once per host, checksum-verified, so a new worktree's first fetch is local.
 common --repository_cache=~/.cache/bazel-repository-cache
 
+# crate_universe's splice runs `cargo fetch` in an empty CARGO_HOME of its own, so every resolution
+# (a checkout's first build, a changed manifest) downloads every crate in Cargo.lock before anything compiles. rules_rust stops it after 600 s, reported only
+# as "failed with exit code 256"; at 100 KB/s it takes about 45 minutes. Four hours, on every host.
+common --repo_env=CARGO_BAZEL_TIMEOUT=14400
+
 # No bazel-* symlinks in the tree: repository-walking tests and tools would descend into them.
 common --experimental_convenience_symlinks=ignore
 
 test --test_output=errors
+
+# Lint, on request only: `scripts/bazel-lint.sh` turns both on. An aspect's checks are outputs of their own,
+# outside a target's default outputs: without `--output_groups` Bazel applies the aspect, runs neither
+# clippy nor rustfmt, and reports success (the recorded miss of #1376). Naming the groups also drops the
+# default outputs, so a lint links no binary.
+build:lint --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect
+build:lint --output_groups=clippy_checks
+# Every warning is an error. Passing any clippy flag replaces the aspect's own default of the same.
+build:lint --@rules_rust//rust/settings:clippy_flags=-Dwarnings
+build:format --aspects=@rules_rust//rust:defs.bzl%rustfmt_aspect
+build:format --output_groups=rustfmt_checks
 
 # Non-hermetic qemu tests (`nonhermetic-test-*`, tagged external/no-sandbox/qemu): they spawn the
 # qemu of the nix dev shell (flake.nix ships pkgs.qemu), which Bazel must never fetch. Run them
@@ -75,9 +91,21 @@ test:livekit --test_arg=--test-threads=1
 test:host-tools --test_env=PATH
 test:host-tools --test_tag_filters=host-tools
 
+# What `tddy-tools analyze coverage` builds a crate's tests with (packages/tddy-code-analysis, which adds
+# `--instrumentation_filter` for the one crate under analysis). rules_rust compiles with `-Cinstrument-coverage`
+# only what Bazel's coverage instrumentation selects: the targets the filter matches, tests among them
+# (`--instrument_test_targets`: a harness that is not instrumented writes no profile of its own code). The
+# Rust toolchain's `llvm-cov` and `llvm-profdata` then come with each test, as `RUST_LLVM_COV` and
+# `RUST_LLVM_PROFDATA`. The output tree has a name of its own (`bazel-out/<cpu>-<mode>-coverage-harness`), so a
+# capture never overwrites what an ordinary build made; the runfiles trees are what the harnesses run from.
+build:coverage-harness --collect_code_coverage
+build:coverage-harness --instrument_test_targets
+build:coverage-harness --platform_suffix=coverage-harness
+build:coverage-harness --build_runfile_links
+
 # CI only: the Bazel workflow (.github/workflows/bazel.yml) turns this on through user.bazelrc.
-# Retry flaky downloads, plain log output, and a longer crate_universe splice timeout — the splice
-# reads the crates.io index, and rules_rust's default of 600 s is too short on a cold runner.
+# Retry flaky downloads, plain log output, and a shorter crate_universe splice timeout than the default
+# above: a runner's link is fast, so a splice still running after 30 minutes is stuck.
 common:ci --experimental_repository_downloader_retries=5
 common:ci --curses=no
 common:ci --color=yes

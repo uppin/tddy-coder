@@ -141,7 +141,8 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
 
     let projects_dir = projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -173,7 +174,8 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         ),
     )
     .unwrap();
-    tddy_core::write_changeset(
+    tddy_core::write_changeset_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             name: Some("probe".to_string()),

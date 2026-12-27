@@ -72,32 +72,35 @@ pub enum SessionActionStopOutcome {
 /// When `options.async_start` is false, behavior must match today's blocking `invoke-action` JSON.
 /// When true, response must be immediate with `jobId`, paths, and initial `running` status.
 pub fn invoke_session_action(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     repo_root: Option<&Path>,
     action_id: &str,
     args: &Value,
     options: SessionActionInvokeOptions,
 ) -> Result<SessionActionInvokeOutcome, SessionActionJobsError> {
-    runner::invoke_session_action(session_dir, repo_root, action_id, args, options)
+    runner::invoke_session_action(fs, session_dir, repo_root, action_id, args, options)
 }
 
 /// Block until the job reaches a terminal state, or until `timeout_ms` elapses (PRD §2).
 ///
 /// `timeout_ms`: `None` or `Some(0)` → unbounded; `Some(n)` for `n > 0` → bounded wait.
 pub fn wait_session_action_job(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     job_id: &str,
     timeout_ms: Option<u64>,
 ) -> Result<SessionActionWaitOutcome, SessionActionJobsError> {
-    runner::wait_session_action_job(session_dir, job_id, timeout_ms)
+    runner::wait_session_action_job(fs, session_dir, job_id, timeout_ms)
 }
 
 /// Request cooperative cancellation / stop (PRD §3).
 pub fn stop_session_action_job(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     job_id: &str,
 ) -> Result<SessionActionStopOutcome, SessionActionJobsError> {
-    runner::stop_session_action_job(session_dir, job_id)
+    runner::stop_session_action_job(fs, session_dir, job_id)
 }
 
 /// Handle tied to `<session_dir>/session_action_jobs` layout (PRD job table root).
@@ -108,8 +111,11 @@ pub struct SessionActionJobRegistry {
 
 impl SessionActionJobRegistry {
     /// Prepares `session_action_jobs/` and `jobs/` under the session directory.
-    pub fn load(session_dir: &Path) -> Result<Self, SessionActionJobsError> {
-        runner::ensure_jobs_layout(session_dir)?;
+    pub fn load(
+        fs: &dyn tddy_fs_contract::Fs,
+        session_dir: &Path,
+    ) -> Result<Self, SessionActionJobsError> {
+        runner::ensure_jobs_layout_on(fs, session_dir)?;
         Ok(Self {
             _session_dir: session_dir.to_path_buf(),
         })

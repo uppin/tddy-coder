@@ -13,6 +13,7 @@ pub mod registry;
 pub mod resize;
 pub mod runtime;
 pub mod terminal_variables;
+pub mod terminal_writer;
 
 #[cfg(unix)]
 pub use adopted::{AdoptedPtyMaster, AdoptedPtySpec};
@@ -24,3 +25,4 @@ pub use runtime::{
     PtyEnvBase, PtyExitHook, PtyReady, PtyRuntime, PtySpawnSpec, DEFAULT_TERM_COLS,
     DEFAULT_TERM_ROWS,
 };
+pub use terminal_writer::terminal_writer;

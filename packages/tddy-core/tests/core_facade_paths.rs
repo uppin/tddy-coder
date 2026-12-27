@@ -8,7 +8,7 @@
 
 use tddy_core::agent_skills::DiscoveredSkill;
 use tddy_core::backend::CodingBackend;
-use tddy_core::changeset::{read_changeset, Changeset, WorkQueue};
+use tddy_core::changeset::{read_changeset_on, Changeset, WorkQueue};
 use tddy_core::log_backend::{init_tddy_logger, LogConfig};
 use tddy_core::presenter::{Presenter, PresenterEvent};
 use tddy_core::session_action_jobs::{invoke_session_action, SessionActionInvokeOptions};
@@ -58,7 +58,7 @@ fn the_public_paths_consumers_use_still_resolve() {
     names_type::<tddy_core::WorkflowEngine>();
     names_type::<tddy_core::WorkQueueParentRoute>();
     names_type::<tddy_core::SessionActivityStatus>();
-    resolves(read_changeset);
+    resolves(read_changeset_on);
     resolves(init_tddy_logger);
     resolves(invoke_session_action);
     resolves(take_submit_result_for_goal);

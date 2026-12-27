@@ -77,7 +77,9 @@ pub struct CodeNavigationServiceImpl {
 /// extension's language), so the two cannot disagree on which worktrees have an index. For
 /// [`CodeNavigationServiceImpl::with_supports`], and the warm-up observer's.
 pub fn host_supports() -> anyhow::Result<Arc<SupportRegistry>> {
-    Ok(Arc::new(tddy_index_daemon::host_supports()?))
+    Ok(Arc::new(tddy_index_daemon::host_supports(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )?))
 }
 
 /// An authorised request, ready to be asked of the index: a client on the index daemon's channel
@@ -397,9 +399,12 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
 /// The worktree `session_dir`'s `.session.yaml` records, or `None` while it records none — a session
 /// whose worktree does not exist yet has no index to follow.
 fn session_worktree(session_dir: &Path) -> Result<Option<std::path::PathBuf>, Status> {
-    let metadata = tddy_core::read_session_metadata(session_dir).map_err(|err| {
-        Status::failed_precondition(format!("the session's .session.yaml cannot be read: {err}"))
-    })?;
+    let metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|err| {
+            Status::failed_precondition(format!(
+                "the session's .session.yaml cannot be read: {err}"
+            ))
+        })?;
     Ok(metadata.repo_path.map(std::path::PathBuf::from))
 }
 

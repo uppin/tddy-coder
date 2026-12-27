@@ -6,7 +6,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use tddy_core::changeset::{read_changeset, write_changeset, BranchWorktreeIntent, Changeset};
+use tddy_core::changeset::{
+    read_changeset_on, write_changeset_on, BranchWorktreeIntent, Changeset,
+};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
@@ -496,7 +498,7 @@ fn create_fake_sessions(base: &std::path::Path, count: usize) -> Vec<String> {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
         ids.push(id);
     }
     ids
@@ -782,10 +784,11 @@ fn an_agent_session(
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
     // The worktree is one the daemon cut for the session, as its changeset records it — the
     // record a delete's worktree removal acts on.
-    tddy_core::write_changeset(
+    tddy_core::write_changeset_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             worktree: Some(worktree.to_string_lossy().into_owned()),
@@ -904,7 +907,7 @@ async fn telegram_intent_pick_shown_after_recipe() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (mut harness, sender) =
         harness_with_sender(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf());
@@ -959,7 +962,7 @@ async fn telegram_intent_persists_to_changeset() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, _sender) = harness_with_sender(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf());
 
@@ -991,7 +994,8 @@ async fn telegram_intent_then_project_pick_continues_flow() {
     std::fs::create_dir_all(&projects_dir).unwrap();
     let repo_path = tmp.path().join("fake-repo");
     std::fs::create_dir_all(&repo_path).unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1017,7 +1021,7 @@ async fn telegram_intent_then_project_pick_continues_flow() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, sender) = harness_with_workflow_projects(
         vec![AUTHORIZED_CHAT],
@@ -1061,7 +1065,8 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
     let clone = init_repo_with_n_origin_branches(tmp.path(), 11);
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1087,7 +1092,7 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, sender) = harness_with_workflow_projects(
         vec![AUTHORIZED_CHAT],
@@ -1130,7 +1135,8 @@ async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
     let clone = init_repo_with_n_origin_branches(tmp.path(), 10);
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1156,7 +1162,7 @@ async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, sender) = harness_with_workflow_projects(
         vec![AUTHORIZED_CHAT],
@@ -1390,7 +1396,8 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
 
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1417,7 +1424,7 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
         recipe: Some("merge-pr".to_string()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let dummy_agent = AllowedAgent {
         id: "claude".to_string(),
@@ -1448,7 +1455,8 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
         .expect("branch callback");
 
     // Then
-    let cs = read_changeset(&session_dir).expect("read changeset after branch callback");
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("read changeset after branch callback");
 
     assert!(
         cs.workflow
@@ -1485,7 +1493,8 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
 
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1512,7 +1521,7 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let dummy_agent = AllowedAgent {
         id: "claude".to_string(),
@@ -1541,7 +1550,8 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
         .expect("branch callback default integration base");
 
     // Then
-    let cs = read_changeset(&session_dir).expect("read changeset after branch callback");
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("read changeset after branch callback");
     let wf = cs.workflow.as_ref().expect("workflow block");
     assert_eq!(
         wf.selected_integration_base_ref.as_deref(),

@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
@@ -141,8 +141,11 @@ async fn a_daemon_with_a_sandboxed_session() -> ADaemonWithASandboxedSession {
         .expect("a sandboxed cursor-cli session starts")
         .into_inner()
         .session_id;
-    let metadata = read_session_metadata(&sessions_dir.path().join("sessions").join(&session_id))
-        .expect("the session is recorded");
+    let metadata = read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &sessions_dir.path().join("sessions").join(&session_id),
+    )
+    .expect("the session is recorded");
     let worktree = PathBuf::from(
         metadata
             .repo_path
@@ -306,7 +309,8 @@ fn a_session_host(
     let tools_dir = sessions_base.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
     let registry =
-        tddy_coding_agent_specs::load_agent_registry(&tools_dir).expect("the agent registry loads");
+        tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, &tools_dir)
+            .expect("the agent registry loads");
     let tool_bin = sessions_base.join("tool-bin");
     std::fs::create_dir_all(&tool_bin).unwrap();
     std::os::unix::fs::symlink(tddy_tools_binary(), tool_bin.join("tddy-tools")).unwrap();

@@ -29,7 +29,10 @@ const ITEM: &str = "n1";
 
 fn a_host_holding_a_queue_with_one_item() -> (Host, WorkQueueAddress) {
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
         .expect("the owner gets its queue");
@@ -67,7 +70,8 @@ fn a_session_in(host: &Host, session_id: &str, project_id: &str) {
         .with_session_id(session_id)
         .with_project_id(project_id)
         .build();
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).expect("metadata");
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+        .expect("metadata");
 }
 
 /// A file a user uploaded to `session_id`, as `uploads/<upload_id>/<file_name>`.

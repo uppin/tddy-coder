@@ -74,16 +74,8 @@ Continue the interview for: {feature}"#,
 }
 
 /// Write relay file so **plan** can recover content after `after_task` clears `answers` / `prompt`.
-pub fn persist_interview_handoff_for_plan(
-    session_dir: &Path,
-    handoff_text: &str,
-) -> std::io::Result<()> {
-    persist_interview_handoff_for_plan_on(&tddy_fs::DiskFs, session_dir, handoff_text)
-}
-
-/// [`persist_interview_handoff_for_plan`] through the filesystem port.
 pub fn persist_interview_handoff_for_plan_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     handoff_text: &str,
 ) -> std::io::Result<()> {
@@ -102,16 +94,8 @@ pub fn persist_interview_handoff_for_plan_on(
 }
 
 /// Load relay into context for [`PlanTask`](super::PlanTask) (`answers` / follow-up prompt path).
-pub fn apply_staged_interview_handoff_to_plan_context(
-    session_dir: &Path,
-    context: &Context,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    apply_staged_interview_handoff_to_plan_context_on(&tddy_fs::DiskFs, session_dir, context)
-}
-
-/// [`apply_staged_interview_handoff_to_plan_context`] through the filesystem port.
 pub fn apply_staged_interview_handoff_to_plan_context_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

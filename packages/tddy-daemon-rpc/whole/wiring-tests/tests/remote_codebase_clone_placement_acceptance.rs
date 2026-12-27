@@ -116,7 +116,8 @@ fn write_workspace_session(sessions_base: &Path, worktree: &Path) {
     }))
     .expect("metadata");
     metadata.repo_path = Some(worktree.display().to_string());
-    tddy_core::write_session_metadata(&session_dir, &metadata).expect("write metadata");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        .expect("write metadata");
 }
 
 /// A daemon named `instance_id` whose sessions live under `sessions_base`, routing by `peers`.

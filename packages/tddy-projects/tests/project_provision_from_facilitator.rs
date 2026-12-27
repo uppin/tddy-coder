@@ -75,7 +75,8 @@ fn a_host() -> Host {
 impl Host {
     /// Registers the project with its working copy at `repos/alpha`, which is not created.
     fn with_registered_project(self) -> Self {
-        project_storage::add_project(
+        project_storage::add_project_on(
+            &tddy_fs_testing::DiskFs,
             &self.projects_dir,
             ProjectData {
                 project_id: PROJECT_ID.to_string(),
@@ -128,6 +129,7 @@ impl Host {
         cloner: &RecordingCloner,
     ) -> Result<ProjectData, Status> {
         ensure_project_available_from_facilitator(
+            &tddy_fs_testing::DiskFs,
             &self.projects_dir,
             PROJECT_ID,
             repos_base,
@@ -141,7 +143,8 @@ impl Host {
     }
 
     fn stored_row(&self) -> Option<ProjectData> {
-        project_storage::find_project(&self.projects_dir, PROJECT_ID).expect("read registry")
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &self.projects_dir, PROJECT_ID)
+            .expect("read registry")
     }
 }
 
