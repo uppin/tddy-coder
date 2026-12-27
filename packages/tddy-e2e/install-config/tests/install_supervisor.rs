@@ -12,6 +12,7 @@ fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
+        .join("..")
 }
 
 /// An install tree containing the script, its config templates, and fake release binaries.
@@ -97,7 +98,7 @@ impl InstallTree {
         let mut command = Command::new("bash");
         command
             .current_dir(&self.root)
-            .env("PATH", tddy_e2e::test_util::path_without_relative_entries())
+            .env("PATH", tddy_e2e_scripts::path_without_relative_entries())
             .arg(self.root.join("install"))
             .arg("--systemd");
         self.apply_env(&mut command);
@@ -112,7 +113,7 @@ impl InstallTree {
         let mut command = Command::new("bash");
         command
             .current_dir(&self.root)
-            .env("PATH", tddy_e2e::test_util::path_without_relative_entries())
+            .env("PATH", tddy_e2e_scripts::path_without_relative_entries())
             .arg("-c")
             .arg("umask 000 && exec bash \"$0\" --systemd")
             .arg(self.root.join("install"));

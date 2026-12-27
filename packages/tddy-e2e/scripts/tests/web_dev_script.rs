@@ -1,21 +1,22 @@
 //! Acceptance tests for `web-dev` (PRD: web-dev daemon-only refactor).
 //! Static contract checks — no servers. See PRD Testing Plan.
 //!
-//! Integration layer: delegates to [`tddy_e2e::web_dev_contract`] for static contract checks.
+//! Integration layer: delegates to [`tddy_e2e_scripts::web_dev_contract`] for static contract checks.
 
 use std::fs;
 use std::path::PathBuf;
 
-use tddy_e2e::dev_script_contract::{
+use tddy_e2e_scripts::dev_script_contract::{
     verify_build_flag_stages_the_dev_set, verify_declares_and_consumes_new_flags,
     verify_private_repo_flag_delegates_to_local_registry,
 };
-use tddy_e2e::web_dev_contract::{
+use tddy_e2e_scripts::web_dev_contract::{
     verify_daemon_binary_only, verify_default_dev_daemon_config, verify_syntax_and_no_legacy_branch,
 };
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("..")
         .join("..")
 }

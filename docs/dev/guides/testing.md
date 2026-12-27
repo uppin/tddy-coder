@@ -437,6 +437,24 @@ result instead of running it again, so repeat the measurement with
 
 From the repository root, use **`./test -p <pkg>`** (or **`./verify`** for every hermetic test, which is a CI-sized job). Both run the tests with **Bazel**, which builds the binaries a suite starts (`test_bins`) with it, and write the output to **`.verify-result.txt`**. What they take and what they leave out: [Bazel guide § Tests and launchers](bazel.md#tests-and-launchers). Non-hermetic suites (tagged `nonhermetic`) are left out of both; run them by label with their `--config`, as [bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests) shows.
 
+## Where a suite lives decides what it links
+
+Bazel gives every `tests/*.rs` target all the dependencies of its package (`tddy_rust_crate`, `bazel/rust.bzl`), so a
+suite that reads only a shell script links whatever its neighbours need. A suite is lean only in a lean package of its
+own. Under `packages/tddy-e2e` there are three:
+
+| Package | Holds | Workspace crates it depends on |
+|---|---|---|
+| [`scripts`](../../../packages/tddy-e2e/scripts/README.md) (`tddy-e2e-scripts`) | contract tests of the root scripts and their shared checks | none |
+| [`install-config`](../../../packages/tddy-e2e/install-config/README.md) (`tddy-e2e-install-config`) | what `./install` leaves, read by the supervisor's own parser | `tddy-e2e-scripts`, `tddy-supervisor`, `tddy-daemon-kernel` |
+| [`vm`](../../../packages/tddy-e2e/vm/README.md) (`tddy-e2e-vm`) | the suites that boot a QEMU guest | `tddy-vm-testkit` |
+
+A new script test goes in `scripts`. A test that needs a crate of this repository is an integration test, not an e2e
+test, and goes in a package that declares that crate.
+
+CI runs the suites of `scripts` and `install-config`. It builds and lints those of `packages/tddy-e2e` itself without
+running them (tag `e2e`, see [ci.md](./ci.md)), and the `vm` suites are `external` targets that `./vm-tests` runs.
+
 ## LiveKit and gRPC terminal RPC E2E
 
 End-to-end tests for `StreamTerminalIO`, `VirtualTui`, and Ghostty live in `packages/tddy-e2e`. The suites that start `tddy-coder` and drive it over gRPC and stdio live in `packages/tddy-e2e/coder`, the e2e rig `tddy-e2e-coder`, which links only the wire protocol in `packages/tddy-e2e/wire` (see [flat-dependencies.md](./flat-dependencies.md#the-classes)). For protocol behavior, assertion strategies, flaky-test notes, and source references, see [livekit-terminal-rpc-e2e.md](./livekit-terminal-rpc-e2e.md).

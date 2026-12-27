@@ -248,6 +248,21 @@
       "class": "wire_protocol",
       "note": "Client types of the protocols the e2e rigs speak, generated from the .proto files"
     },
+    "tddy-e2e-install-config": {
+      "path": "packages/tddy-e2e/install-config",
+      "class": "wiring_tests_only",
+      "note": "Integration test: ./install leaves a configuration the supervisor accepts"
+    },
+    "tddy-e2e-scripts": {
+      "path": "packages/tddy-e2e/scripts",
+      "class": "wiring_tests_only",
+      "note": "Contract tests of the root scripts; depends on no crate of this repository"
+    },
+    "tddy-e2e-vm": {
+      "path": "packages/tddy-e2e/vm",
+      "class": "wiring_tests_only",
+      "note": "Production tests that boot a QEMU guest"
+    },
     "tddy-fs": {
       "path": "packages/tddy-fs",
       "class": "deep_module",

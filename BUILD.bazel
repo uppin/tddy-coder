@@ -24,7 +24,7 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# What `tddy-e2e`'s script-contract tests read from the repository root (`CARGO_MANIFEST_DIR/../..`).
+# What `tddy-e2e-scripts` and `tddy-e2e-install-config` read from the repository root (`CARGO_MANIFEST_DIR/../../..`).
 filegroup(
     name = "e2e-root-files",
     testonly = True,
@@ -238,6 +238,9 @@ filegroup(
         "//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files",
         "//packages/tddy-e2e/coder:tddy-e2e-coder-cargo-files",
         "//packages/tddy-e2e/wire:tddy-e2e-wire-cargo-files",
+        "//packages/tddy-e2e/install-config:tddy-e2e-install-config-cargo-files",
+        "//packages/tddy-e2e/scripts:tddy-e2e-scripts-cargo-files",
+        "//packages/tddy-e2e/vm:tddy-e2e-vm-cargo-files",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract-cargo-files",
         "//packages/tddy-fs/contract:tddy-fs-contract-cargo-files",
         "//packages/tddy-fs/mem:tddy-fs-mem-cargo-files",
@@ -267,6 +270,9 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-desktop/src-tauri",
     "tddy-e2e/coder",
     "tddy-e2e/wire",
+    "tddy-e2e/install-config",
+    "tddy-e2e/scripts",
+    "tddy-e2e/vm",
     "tddy-git-exec/contract",
     "tddy-fs/contract",
     "tddy-fs/mem",

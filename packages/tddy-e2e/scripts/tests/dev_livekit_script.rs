@@ -14,13 +14,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use pretty_assertions::assert_eq;
-use tddy_e2e::dev_script_contract::shell_code_lines;
+use tddy_e2e_scripts::dev_script_contract::shell_code_lines;
 use tempfile::TempDir;
 
 const SCRIPT: &str = "scripts/dev-livekit.sh";
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("..")
         .join("..")
 }
@@ -270,7 +271,7 @@ fn pinned_image() -> String {
 /// error there kills the launcher before the daemon starts.
 #[test]
 fn dev_livekit_script_bash_syntax_is_valid() {
-    tddy_e2e::dev_script_contract::verify_syntax(&repo_root().join(SCRIPT));
+    tddy_e2e_scripts::dev_script_contract::verify_syntax(&repo_root().join(SCRIPT));
 }
 
 /// No credentials in the environment → a container of the pinned image is started in `--dev` mode

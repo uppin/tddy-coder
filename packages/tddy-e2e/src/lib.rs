@@ -21,11 +21,8 @@ use tddy_workflow_recipes::{resolve_workflow_recipe_from_cli_name, TddRecipe};
 
 use crate::test_util::temp_dir_with_git_repo;
 
-pub mod dev_script_contract;
-pub mod install_contract;
 pub use tddy_tui_testkit::input_encoding as rpc_frontend;
 pub mod test_util;
-pub mod web_dev_contract;
 
 /// `connect_view` callback used by VirtualTui and terminal services.
 pub type ViewConnectionFactory = Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync>;

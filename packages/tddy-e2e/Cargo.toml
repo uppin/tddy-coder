@@ -7,7 +7,7 @@ description = "E2E tests for tddy-coder TUI using gRPC and PTY"
 [features]
 default = []
 # LiveKit E2E tests — requires webrtc-sys build (can fail on some macOS/Nix setups)
-livekit = ["dep:tddy-livekit", "dep:livekit", "dep:serial_test"]
+livekit = ["dep:tddy-livekit", "dep:livekit"]
 
 [lib]
 name = "tddy_e2e"
@@ -27,7 +27,6 @@ log = "0.4"
 livekit = { version = "0.12", optional = true }
 prost = "0.13"
 ratatui = "0.30"
-serial_test = { version = "3", optional = true }
 termwright = "0.2"
 strip-ansi-escapes = "0.2"
 clap = { version = "4", features = ["derive"] }
@@ -40,18 +39,3 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
-tempfile = "3"
-pretty_assertions = { workspace = true }
-# install_supervisor.rs loads the supervisor.yaml an install leaves with the supervisor's own parser
-# and validator, so a rendered block is proved to be one the supervisor accepts. A leaf for this
-# crate: tddy-supervisor depends on nothing tddy-e2e builds.
-tddy-supervisor = { path = "../tddy-supervisor" }
-# install_supervisor.rs sizes the installed shutdown grace against a session stop's worst case
-# (`#hard-stop` 3/5).
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
-# The VM-backed cgroups production tests. `tddy-vm-testkit` depends on neither the daemon
-# nor the supervisor, so this creates no cycle — which is exactly why these tests live here
-# and not in `packages/tddy-supervisor/tests/`, where the client side would need
-# `tddy-daemon` and the cycle would be real.
-tddy-vm-testkit = { path = "../tddy-vm-testkit" }
-serial_test = "3"

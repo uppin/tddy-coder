@@ -20,29 +20,13 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
     ],
     dev_deps = [
-        "//packages/tddy-daemon-kernel",
-        "//packages/tddy-supervisor",
-        "//packages/tddy-vm-testkit",
         "//packages/tddy-workspace-bins",
     ],
     examples = {"rpc_demo": "examples/rpc_demo.rs"},
-    # The VM suites (`#[ignore]`d, they boot guests): non-hermetic qemu targets, run by
-    # `scripts/bazel-vm-tests.sh`.
-    nonhermetic_tests = [
-        "tests/tddy_image_chain_acceptance.rs",
-        "tests/vm_cgroups_acceptance.rs",
-        "tests/vm_workspace_tool_sandbox_acceptance.rs",
-    ],
     # The PTY tests start `tddy-demo`, the stdio one `tddy-coder` (`CARGO_BIN_EXE_tddy-coder`; another package's binary).
     test_bins = {
         "tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder",
         "tddy-demo": "//packages/tddy-demo",
     },
     stage_test_bins = True,
-    # The script-contract tests read the shipped root scripts and templates, found as `CARGO_MANIFEST_DIR/../..`.
-    test_data = ["//:e2e-root-files"],
-    per_test_data = {
-        # Checks that the installed supervisor config names no coding agent, by the spec file names.
-        "tests/install_supervisor.rs": ["//packages/tddy-coding-agent-specs:specs"],
-    },
 )

@@ -2,7 +2,7 @@
  * Compiles everything the lint and the tests of the changed Rust code need, runs its tests, and lints it.
  *
  *   bun scripts/bazel-changed.ts build --selection <dir>
- *   bun scripts/bazel-changed.ts test --selection <dir> [--discard-tested]
+ *   bun scripts/bazel-changed.ts test --selection <dir> [--discard-tested] [--failed-tests <file>]
  *   bun scripts/bazel-changed.ts lint --selection <dir>
  *
  * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. In CI each command is a job, and the last two
@@ -13,11 +13,15 @@
  *
  * `--discard-tested` deletes each test's program as soon as the test is done, because all of them together may not
  * fit on a runner beside the rest. Bazel links them again in the next run, so this is for CI only.
+ *
+ * `--failed-tests` writes the labels of the tests that failed to a file, one a line. A test that did not finish is not
+ * among them.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 
 /** The fields of one line of Bazel's `--build_event_json_file` this script reads. */
 export type BuildEvent = {
@@ -157,12 +161,13 @@ async function eventsOfTesting(targets: string, tests: string[], discardsTested:
   return lines.map((line) => JSON.parse(line) as BuildEvent);
 }
 
-async function test(selection: string, discardsTested: boolean): Promise<boolean> {
+async function test(selection: string, discardsTested: boolean, failedTests?: string): Promise<boolean> {
   const targets = join(selection, "tests.txt");
   const tests = labelsOf(targets);
   console.error(`bazel-changed: running ${tests.length} test target(s)`);
   if (tests.length === 0) return true;
   const verdict = verdictOf(await eventsOfTesting(targets, tests, discardsTested), tests);
+  if (failedTests) writeFileSync(failedTests, verdict.failedTests.map((label) => `${label}\n`).join(""));
   const report = (what: string, labels: string[]) => {
     if (labels.length > 0) console.error(`bazel-changed: ${what}:\n${labels.map((label) => `  ${label}`).join("\n")}`);
   };
@@ -185,14 +190,28 @@ function lint(selection: string): boolean {
   return canaries && clean;
 }
 
-if (import.meta.main) {
-  const [command, flag, selection, discard, ...rest] = process.argv.slice(2);
-  const discards = discard === "--discard-tested" && command === "test";
-  if (!["build", "test", "lint"].includes(command) || flag !== "--selection" || !selection || (discard && !discards) || rest.length > 0) {
-    console.error("usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, and for test [--discard-tested]");
-    process.exit(2);
+const USAGE = "usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, and for test [--discard-tested] [--failed-tests <file>]";
+
+function argumentsOf(args: string[]) {
+  try {
+    const { positionals, values } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { selection: { type: "string" }, "discard-tested": { type: "boolean" }, "failed-tests": { type: "string" } },
+    });
+    const [command, ...rest] = positionals;
+    const { selection, "discard-tested": discards = false, "failed-tests": failedTests } = values;
+    const known = command === "test" || (["build", "lint"].includes(command) && !discards && !failedTests);
+    if (known && selection && rest.length === 0) return { command, selection: resolve(selection), discards, failedTests };
+  } catch {
+    // an option there is none of
   }
-  const dir = resolve(selection);
-  const passed = command === "build" ? build(dir) : command === "lint" ? lint(dir) : await test(dir, discards);
+  console.error(USAGE);
+  process.exit(2);
+}
+
+if (import.meta.main) {
+  const { command, selection, discards, failedTests } = argumentsOf(process.argv.slice(2));
+  const passed = command === "build" ? build(selection) : command === "lint" ? lint(selection) : await test(selection, discards, failedTests);
   process.exit(passed ? 0 : 1);
 }

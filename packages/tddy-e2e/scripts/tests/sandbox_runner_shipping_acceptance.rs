@@ -17,13 +17,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tddy_e2e::dev_script_contract::{release_builds, shell_code_lines};
+use tddy_e2e_scripts::dev_script_contract::{release_builds, shell_code_lines};
 
 /// The binary under discussion.
 const RUNNER: &str = "tddy-sandbox-runner";
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("..")
         .join("..")
 }
@@ -133,7 +134,7 @@ fn the_install_script_puts_the_sandbox_runner_beside_the_daemon() {
     // When
     let status = Command::new("bash")
         .current_dir(root)
-        .env("PATH", tddy_e2e::test_util::path_without_relative_entries())
+        .env("PATH", tddy_e2e_scripts::path_without_relative_entries())
         .arg(root.join("install"))
         .arg("--systemd")
         .env("INSTALL_NO_SYSTEMCTL", "1")

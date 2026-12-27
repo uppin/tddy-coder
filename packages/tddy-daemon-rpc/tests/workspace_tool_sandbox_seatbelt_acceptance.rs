@@ -8,7 +8,7 @@
 //! the kernel's claim, and only a real one can: these tests run the production provisioner, spawn a
 //! genuine Seatbelt jail, and ask it for files it must not be able to reach.
 //!
-//! The Linux cgroups half of the same claim is `tddy-e2e/tests/vm_workspace_tool_sandbox_acceptance.rs`.
+//! The Linux cgroups half of the same claim is `tddy-e2e/vm/tests/vm_workspace_tool_sandbox_acceptance.rs`.
 
 #![cfg(target_os = "macos")]
 

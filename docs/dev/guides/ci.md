@@ -52,9 +52,12 @@ in the same way. So a run repeats only what failed or changed:
 - **The programs of the tests are not kept,** only their digests: together they take about 73 GB. Bazel finds the pass of
   a test by the digest, and links a program again only when its test has to run (`--rewind_lost_inputs`).
 - **A failure is never kept.** Bazel stores only what succeeded, and no test is tried twice.
-- **A flaky test does not turn into a pass.** A test that passes with exactly the inputs it failed with before is named in
-  a warning on the job, and its pass is not kept: it runs in every run until its inputs change. A flaky test that passed
-  the first time is not noticed. The push to `master` runs it again, because a pull request's results are not `master`'s.
+- **A flaky test is red.** A test that passes with exactly the inputs it failed with in an earlier run of the pull request
+  or of `master` fails `Test changed Rust code`. The error names the test and both runs. Its pass is not kept, so it
+  runs, and is red, in every run until its inputs change: fix its race. If the failure came from the runner itself, such
+  as a full disk, delete the entry it is remembered in (`gh cache delete <key>`).
+- **What this does not notice:** a flaky test that passes the first time, and a failure in a run that was cancelled. The
+  push to `master` runs the test again, because a pull request's results are not `master`'s.
 
 The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
 only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.

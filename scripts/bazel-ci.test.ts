@@ -317,7 +317,7 @@ describe("the Bazel workflow", () => {
   const resultsSteps = (of: Job, action: string) => steps(of).filter((step) => step.uses?.startsWith(`actions/cache/${action}@`) && step.with?.path === RESULTS);
 
   test.each([
-    ["bazel-changed-tests", "tests", " --tests"],
+    ["bazel-changed-tests", "tests", " --tests --run 7-2"],
     ["bazel-changed-lint", "lint", ""],
   ])("%s starts from the results of master and of the branch's own runs, and adds to those", (key, kind, flags) => {
     // Given
@@ -329,7 +329,7 @@ describe("the Bazel workflow", () => {
     // When
     const { stdout } = spawnSync("bash", ["-c", `nohup() { echo "$@" >&3; }; curl() { :; }\n${serve}\nwait`], {
       cwd: dir,
-      env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind },
+      env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind, GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2" },
       stdio: ["ignore", "pipe", "pipe", 1],
       encoding: "utf8",
     });
@@ -349,16 +349,42 @@ describe("the Bazel workflow", () => {
     // Given
     const follower = job(key);
     const work = steps(follower).findIndex((step) => step.id === "work");
-    const finish = indexRunning(follower, /finish\?above=2000000000\$FAILURES/);
+    const finish = indexRunning(follower, /finish\?above=2000000000/);
     const [saved] = resultsSteps(follower, "save");
 
-    // Then: of a cancelled run, what was still running has not failed
+    // Then
     expect(steps(follower)[work].run).toContain("scripts/bazel-changed.ts");
     expect(finish).toBeGreaterThan(work);
     expect(steps(follower).indexOf(saved)).toBeGreaterThan(finish);
     for (const step of [steps(follower)[finish], saved]) expect(step.if).toBe("${{ always() && steps.work.outcome != 'skipped' }}");
-    expect(steps(follower)[finish].env?.FAILURES).toBe("${{ steps.work.outcome != 'cancelled' && '&failures=keep' || '' }}");
     expect(saved.with?.key).toEndWith("-${{ github.run_id }}-${{ github.run_attempt }}");
+  });
+
+  test("a flaky test turns the check red, and its name is printed", async () => {
+    // Given: the tests hand over which of them failed, and the results cache answers that one is flaky
+    const follower = job("bazel-changed-tests");
+    const finish = stepRunning(follower, /finish\?above/)?.run ?? "";
+    const dir = mkdtempSync(join(tmpdir(), "finish-"));
+    writeFileSync(join(dir, "failed-tests.txt"), "//p:a\n");
+    let handedOver = "";
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        handedOver = await request.text();
+        return new Response("::error::flaky: p/b\n", { status: 409 });
+      },
+    });
+
+    // When
+    const step = Bun.spawn(["bash", "-e", "-c", finish.replace("127.0.0.1:8917", `127.0.0.1:${server.port}`)], { env: { PATH: process.env.PATH, HOME: dir, RUNNER_TEMP: dir }, stdout: "pipe", stderr: "pipe" });
+    const [exitCode, stdout] = [await step.exited, await new Response(step.stdout).text()];
+    server.stop(true);
+
+    // Then
+    expect(steps(follower).find((step) => step.id === "work")?.run).toContain('--failed-tests "$RUNNER_TEMP/failed-tests.txt"');
+    expect(handedOver).toBe("//p:a\n");
+    expect(stdout).toContain("::error::flaky: p/b\n");
+    expect(exitCode).not.toBe(0);
   });
 
   test("the tests' programs are not fetched, but linked again when a test has to run", () => {

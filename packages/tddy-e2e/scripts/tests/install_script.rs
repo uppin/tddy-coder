@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tddy_e2e::install_contract::{
+use tddy_e2e_scripts::install_contract::{
     verify_build_flag_invokes_release, verify_desktop_config_template, verify_desktop_flag_support,
     verify_env_override_references, verify_headless_flag_support, verify_install_script_contracts,
     verify_no_systemctl_support, verify_requires_systemd_flag, verify_root_check, verify_syntax,
@@ -13,6 +13,7 @@ use tddy_e2e::install_contract::{
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("..")
         .join("..")
 }
@@ -223,7 +224,7 @@ fn run_install_args_in(
 ) -> std::process::ExitStatus {
     let mut cmd = Command::new("bash");
     cmd.current_dir(root);
-    cmd.env("PATH", tddy_e2e::test_util::path_without_relative_entries());
+    cmd.env("PATH", tddy_e2e_scripts::path_without_relative_entries());
     cmd.arg(root.join("install"));
     cmd.args(args);
     for (k, v) in env {
@@ -592,7 +593,7 @@ fn install_user_mode_writes_user_service_and_config() {
     // When
     let mut cmd = Command::new("bash");
     cmd.current_dir(root);
-    cmd.env("PATH", tddy_e2e::test_util::path_without_relative_entries());
+    cmd.env("PATH", tddy_e2e_scripts::path_without_relative_entries());
     cmd.arg(root.join("install"));
     cmd.args(["--systemd", "--user"]);
     cmd.env("INSTALL_NO_SYSTEMCTL", "1");
@@ -660,7 +661,7 @@ fn install_user_mode_puts_the_git_ssh_shim_on_the_user_bin_path() {
     // When
     let mut cmd = Command::new("bash");
     cmd.current_dir(root);
-    cmd.env("PATH", tddy_e2e::test_util::path_without_relative_entries());
+    cmd.env("PATH", tddy_e2e_scripts::path_without_relative_entries());
     cmd.arg(root.join("install"));
     cmd.args(["--systemd", "--user"]);
     cmd.env("INSTALL_NO_SYSTEMCTL", "1");

@@ -13642,24 +13642,18 @@ dependencies = [
  "env_logger",
  "livekit",
  "log",
- "pretty_assertions",
  "prost 0.13.5",
  "ratatui",
- "serial_test",
  "strip-ansi-escapes",
  "tddy-core",
- "tddy-daemon-kernel",
  "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-livekit",
  "tddy-service",
- "tddy-supervisor",
  "tddy-tui",
  "tddy-tui-testkit",
- "tddy-vm-testkit",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
- "tempfile",
  "termwright",
  "tokio",
  "tokio-stream",
@@ -13678,6 +13672,35 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tonic 0.12.3",
+]
+
+[[package]]
+name = "tddy-e2e-install-config"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "tddy-daemon-kernel",
+ "tddy-e2e-scripts",
+ "tddy-supervisor",
+ "tempfile",
+]
+
+[[package]]
+name = "tddy-e2e-scripts"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "pretty_assertions",
+ "tempfile",
+]
+
+[[package]]
+name = "tddy-e2e-vm"
+version = "0.1.0"
+dependencies = [
+ "serial_test",
+ "tddy-vm-testkit",
+ "tokio",
 ]
 
 [[package]]
