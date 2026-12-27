@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** The `Bazel` check is the sum of its shards, and each shard says which Rust tests it ran. */
+/** The `Rust tests` check is the sum of its shards, and each shard says which Rust tests it ran. */
 
 type Step = { id?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 type Job = {
@@ -41,7 +41,7 @@ describe("the Bazel check", () => {
     const [key] = shards();
 
     // When
-    const sum = Object.values(jobs()).find((job) => job.name === "Bazel");
+    const sum = Object.values(jobs()).find((job) => job.name === "Rust tests");
 
     // Then
     expect([sum?.needs].flat()).toContain(key);

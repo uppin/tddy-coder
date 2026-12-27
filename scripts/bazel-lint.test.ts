@@ -454,7 +454,7 @@ describe(".bazelrc", () => {
   });
 });
 
-describe("the Bazel lint check", () => {
+describe("the Rust lint check", () => {
   type Job = { name?: string; needs?: string | string[]; steps?: { run?: string }[] };
   const jobs = () =>
     (Bun.YAML.parse(read(".github/workflows/bazel.yml")) as { jobs: Record<string, Job> }).jobs;
@@ -463,19 +463,21 @@ describe("the Bazel lint check", () => {
 
   test("runs scripts/bazel-lint.sh over everything and no cargo", () => {
     // When
-    const commands = commandsOf("Bazel lint");
+    const commands = commandsOf("Rust lint");
 
     // Then
     expect(commands).toMatch(/^\s*scripts\/bazel-lint\.sh\s*$/m);
     expect(commands).not.toContain("cargo");
   });
 
-  test("is counted by the closing Bazel check", () => {
+  test("is its own check, outside the Rust tests sum", () => {
     // When
-    const needs = jobs()[keyOf("Bazel")]?.needs;
+    const needs = ([] as string[]).concat(jobs()[keyOf("Rust tests")]?.needs ?? []);
 
     // Then
-    expect(needs).toContain(keyOf("Bazel lint"));
+    expect(needs).not.toContain(keyOf("Rust lint"));
+    expect(needs).toContain("bazel-shard");
+    expect(needs).toContain("bazel-release-check");
   });
 
   test("finds what the lint downloads in the cache master saves", () => {

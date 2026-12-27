@@ -3,10 +3,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The `Bazel` check: a workflow of its own that builds and tests the Bazel targets on an Ubuntu
- * runner, through the same acceptance runner developers use. It runs on master pushes, and on a pull
- * request only when a `#forcebazel` comment asks for it (operator decision, 2026-12-26). One job selects the targets, shards build and test them, and `Bazel` is their sum. It is not a required
- * check and never holds the snapshot release; cargo stays the build of record.
+ * The `Rust tests` and `Rust lint` checks: a workflow of its own that builds and tests the Bazel
+ * targets on an Ubuntu runner, through the same acceptance runner developers use. Bazel is the
+ * only thing that builds this repository's Rust, so this workflow runs on every pull request, and
+ * its sum and lint carry the two names the ruleset requires. One job selects the targets, shards
+ * build and test them, and `Rust tests` is their sum.
  *
  * These assertions read the workflows as data (Bun.YAML), so they pin properties, not step text.
  *
@@ -67,14 +68,15 @@ const indexRunning = (of: Job, pattern: RegExp) => steps(of).findIndex((step) =>
 const stepRunning = (of: Job, pattern: RegExp) => steps(of).find((step) => pattern.test(step.run ?? ""));
 
 describe("the Bazel workflow", () => {
-  test("is its own workflow, named Bazel, on master pushes and dispatches, and never on its own on a pull request", () => {
+  test("is its own workflow, named Bazel, on pull requests, master pushes and dispatches", () => {
     // When
     const wf = bazel();
 
     // Then
     expect(wf.name).toBe("Bazel");
-    expect(Object.keys(wf.on).sort()).toEqual(["push", "workflow_dispatch"]);
+    expect(wf.on.pull_request).toEqual(workflow("ci.yml").on.pull_request);
     expect(wf.on.push).toEqual({ branches: ["master"] });
+    expect(Object.keys(wf.on)).toContain("workflow_dispatch");
   });
 
   test("starts with the build gate, as every other check does", () => {
@@ -110,7 +112,7 @@ describe("the Bazel workflow", () => {
 
   test("a run the gate does not build leaves the check skipped, not green", () => {
     // When
-    const [sum] = Object.values(bazel().jobs).filter((of) => of.name === "Bazel");
+    const [sum] = Object.values(bazel().jobs).filter((of) => of.name === "Rust tests");
 
     // Then
     expect(sum.needs).toContain("gate");
@@ -235,7 +237,7 @@ describe("the Bazel workflow", () => {
     expect(select?.run).toContain("--master origin/master");
   });
 
-  test("keeps one run per branch, so a second #forcebazel replaces the first (master pushes queue instead)", () => {
+  test("keeps one run per branch: a new push to a pull request cancels the run in flight, a master push queues", () => {
     // When
     const { concurrency } = bazel();
 
@@ -244,7 +246,7 @@ describe("the Bazel workflow", () => {
     expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
   });
 
-  test("asks for no more than read access, plus a dispatched run's statuses", () => {
+  test("asks for no more than read access, plus the retention job's actions write", () => {
     // When
     const { permissions, jobs } = bazel();
     const widened = Object.entries(jobs).flatMap(([key, of]) => (of.permissions ? [[key, of.permissions]] : []));
@@ -252,7 +254,6 @@ describe("the Bazel workflow", () => {
     // Then
     expect(permissions).toEqual({ contents: "read", "pull-requests": "read" });
     expect(Object.fromEntries(widened)).toEqual({
-      report: { actions: "read", statuses: "write" },
       "bazel-cache-retention": { actions: "write", contents: "read" },
     });
   });
@@ -285,12 +286,12 @@ describe("the Bazel workflow", () => {
 });
 
 describe("around the Bazel workflow", () => {
-  test("the snapshot release does not wait on it", () => {
+  test("the snapshot release waits for it, and publishes the CI run of the same commit", () => {
     // When
     const trigger = workflow("snapshot.yml").on.workflow_run as { workflows: string[] };
 
     // Then
-    expect(trigger.workflows).not.toContain("Bazel");
+    expect(trigger.workflows).toContain("Bazel");
   });
 
   /** The workflows a comment-driven workflow dispatches, in order. */
@@ -299,32 +300,8 @@ describe("around the Bazel workflow", () => {
       .flatMap(steps)
       .flatMap((step) => [...(step.run ?? "").matchAll(/^\s*gh workflow run (\S+)/gm)].map((match) => match[1]));
 
-  test("a #forcebazel comment dispatches it, and nothing else, on the pull request's head branch", () => {
-    // When
-    const forcebazel = workflow("forcebazel.yml");
-    const job = forcebazel.jobs.forcebazel;
-
-    // Then
-    expect(Object.keys(forcebazel.on)).toContain("issue_comment");
-    expect(job.if).toContain("github.event.issue.pull_request");
-    expect(job.if).toContain("contains(github.event.comment.body, '#forcebazel')");
-    expect(dispatchedBy("forcebazel.yml")).toEqual(["bazel.yml"]);
-    expect(stepRunning(job, /gh workflow run/)?.run).toContain('--ref "$head"');
-  });
-
-  test("#forcebazel asks for the same permission as #forcebuild, before it dispatches", () => {
-    // When
-    const bazelJob = workflow("forcebazel.yml").jobs.forcebazel;
-    const [buildJob] = Object.values(workflow("forcebuild.yml").jobs);
-
-    // Then
-    expect(steps(bazelJob)[0]).toEqual(steps(buildJob)[0]);
-    expect(steps(bazelJob)[0].run).toContain("lacks write access");
-    expect(indexRunning(bazelJob, /gh workflow run/)).toBeGreaterThan(0);
-  });
-
-  test("#forcebuild leaves Bazel out: it dispatches CI, then the VM tests", () => {
-    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "vm-tests.yml"]);
+  test("#forcebuild starts it with the rest: CI, Bazel, then the VM tests", () => {
+    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "bazel.yml", "vm-tests.yml"]);
   });
 
   test("CI's script tests run the Bazel check's tests", () => {

@@ -37,13 +37,13 @@ const uploadsOf = (job: Job) => (job.steps ?? []).filter((step) => (step.uses ??
 const packagingJob = (triple: string) => Object.values(workflow("ci.yml").jobs).find((job) => job.name === `Snapshot package (${triple})`);
 
 describe("snapshot publisher workflow", () => {
-  test("the publisher runs only after CI or Web completes on master, or by hand", () => {
+  test("the publisher runs only after CI, Web or Bazel completes on master, or by hand", () => {
     // Given
     const triggers = workflow("snapshot.yml").on;
 
     // Then
     expect(Object.keys(triggers).sort()).toEqual(["workflow_dispatch", "workflow_run"]);
-    expect(triggers.workflow_run).toEqual({ workflows: ["CI", "Web"], types: ["completed"], branches: ["master"] });
+    expect(triggers.workflow_run).toEqual({ workflows: ["CI", "Web", "Bazel"], types: ["completed"], branches: ["master"] });
   });
 
   test("the publisher is serialised and never cancels a publish in flight", () => {

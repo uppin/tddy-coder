@@ -129,32 +129,24 @@ describe("the LiveKit suites", () => {
     expect(suites).toHaveLength(37);
   });
 
-  test("and no other suite are selected by the LiveKit filterset, so every suite runs in one place", async () => {
-    // Given the LiveKit filterset, the workspace's integration-test binaries, and each acceptance
-    // label's package name read from the workspace.
-    const { parseFilterset, matches } = await import("./nextest-filterset");
-    const { testBinaries, workspacePackages } = await import("./nextest-serial-groups");
+  test("and no other suite are selected by the check's default, so every suite runs in one place", () => {
+    // Given the script's default selection — every `livekit` test of the acceptance lists —
+    // which the script itself runs when no label is named.
+    const script = readFileSync(join(ROOT, "scripts", "bazel-livekit.sh"), "utf8");
+    expect(script).toContain(`awk '$1 == "nonhermetic-test" && $2 == "livekit" { print $3 }' "$ROOT"/bazel/acceptance/*.txt`);
 
-    const packageOf = new Map(
-      workspacePackages(ROOT).map(({ name, dir }) => [dir.slice(ROOT.length + 1), name]),
-    );
-    const labels = acceptanceLines()
+    // When that selection runs over the acceptance lists.
+    const selected = spawnSync(
+      "bash",
+      ["-c", `awk '$1 == "nonhermetic-test" && $2 == "livekit" { print $3 }' "${ROOT}"/bazel/acceptance/*.txt | sort -u`],
+      { cwd: ROOT, encoding: "utf8" },
+    ).stdout.trim().split("\n");
+
+    // Then it names exactly the 37 suites — no guard suite that needs no server, and no suite of
+    // another package that a bare name would sweep in.
+    const expected = acceptanceLines()
       .filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit")
       .map(([, , label]) => label);
-    const expected = labels.map((label) => {
-      const [, path, binary] = label.match(/^\/\/(packages\/[^:]+):nonhermetic-test-(.+)$/)!;
-      return `${packageOf.get(path)}::${binary}`;
-    });
-
-    // When the filterset is evaluated against the real workspace.
-    const filter = parseFilterset(await Bun.file(join(ROOT, ".config/rust-livekit-e2e.filterset")).text());
-    const selected = testBinaries(ROOT)
-      .filter((binary) => matches(filter, binary))
-      .map((binary) => `${binary.package}::${binary.binary}`);
-
-    // Then it names exactly the 37 suites the acceptance lists run through scripts/bazel-livekit.sh —
-    // no guard suite that needs no server (it runs in `Rust tests`), no same-named suite of another
-    // package (a bare binary() term would drop it from the cargo legs).
     expect(selected.sort()).toEqual([...expected].sort());
   });
 });
