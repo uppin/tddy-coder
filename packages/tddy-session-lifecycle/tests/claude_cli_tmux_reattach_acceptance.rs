@@ -146,7 +146,7 @@ fn a_config_running(stub_agent: &Path) -> (tempfile::TempDir, AConfigAndItsAgent
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("claude", stub_agent)],
@@ -243,7 +243,7 @@ impl TmuxAgentDaemon {
     }
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        tddy_core::read_session_metadata(&self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -681,7 +681,12 @@ impl TmuxAgentDaemon {
     fn forgets_the_session_type_of(&self, session_id: &str) {
         let mut meta = self.metadata_of(session_id);
         meta.session_type = None;
-        tddy_core::write_session_metadata(&self.session_dir(session_id), &meta).unwrap();
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.session_dir(session_id),
+            &meta,
+        )
+        .unwrap();
     }
 }
 

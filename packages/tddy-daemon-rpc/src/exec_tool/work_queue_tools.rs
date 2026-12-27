@@ -92,11 +92,19 @@ pub struct RealWorkQueueGithubClients;
 
 impl WorkQueueGithubClients for RealWorkQueueGithubClients {
     fn client_for(&self, repo: &str, token: &str) -> Box<dyn WorkQueueGithub> {
-        Box::new(RealGithubPrApi::with_token(repo, token))
+        Box::new(RealGithubPrApi::with_token(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            repo,
+            token,
+        ))
     }
 
     fn stacks_for(&self, repo: &str, token: &str) -> Box<dyn GithubStackApi> {
-        Box::new(RealGithubPrApi::with_token(repo, token))
+        Box::new(RealGithubPrApi::with_token(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            repo,
+            token,
+        ))
     }
 }
 
@@ -239,6 +247,7 @@ pub(super) fn work_queue_caller_of(
     session_id: &str,
 ) -> Result<Option<(WorkQueueCaller, WorkQueueAccess)>, Status> {
     tddy_tool_engine::work_queue_tools::caller_records::work_queue_caller_from_records(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         sessions_base,
         session_id,
     )

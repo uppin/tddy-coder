@@ -6,6 +6,7 @@ pub mod agent_output_log_merge;
 pub mod agent_session_runner;
 mod events;
 mod intent;
+mod post_workflow_rounds;
 mod presenter_events;
 mod presenter_impl;
 #[cfg(test)]

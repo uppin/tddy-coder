@@ -3,8 +3,8 @@
 //! Some refactors cannot compile step by step — change a type, then adapt every use — so a plan
 //! marks consecutive operations as one group. Ungrouped operations keep the end-of-run gate
 //! ([`super::refuse_a_broken_result`]) and its leave-on-disk contract; a group is judged at its own
-//! end instead, by `cargo check --all-targets` over the packages its members touched, and a group
-//! that fails there is rolled back exactly from the pre-images its members journalled
+//! end instead, by a compile check of every target of the packages its members touched (with the
+//! workspace's own build system, [`crate::RustBuild`]), and a group that fails there is rolled back exactly from the pre-images its members journalled
 //! ([`crate::journal::PreImage`]): contents rewritten, created files removed, renames undone.
 //! Everything before the group stays applied.
 //!
@@ -23,8 +23,8 @@ use crate::journal::{Journal, JournalRecord, OpStatus, PreImage};
 use crate::spawn_record::SpawnRecorder;
 use crate::{LedgerCheckpoint, OpId, Plan, Resolution, RestructureError, Result};
 
-use super::compile_gate::{failing_check, owning_packages};
-use super::StatePaths;
+use super::compile_gate::{failing_check, owning_packages, Checking};
+use super::{Options, StatePaths};
 
 /// A group being applied by a run: what an apply loop carries from its first member to its last.
 ///
@@ -138,14 +138,12 @@ impl GroupRun {
     /// group stays open in the journal, which a resume rolls back before it runs anything.
     pub fn finish(
         self,
-        fs: &dyn tddy_fs_contract::Fs,
-        root: &Path,
-        paths: &StatePaths,
+        gate: &GroupGate<'_>,
         journal: &mut Journal,
-        cancel: &CancellationToken,
         spawns: &SpawnRecorder,
     ) -> Result<Vec<(usize, Resolution)>> {
-        match gate_group(fs, root, &self.group, journal, cancel, spawns) {
+        let (root, paths, fs) = (gate.root, gate.paths, &*gate.options.fs);
+        match gate_group(gate, &self.group, journal, spawns) {
             Ok(()) => {
                 journal.append_on(
                     fs,
@@ -181,7 +179,13 @@ impl GroupRun {
         match outcome {
             Err(failure) if !matches!(failure, RestructureError::CallerStopped) => {
                 if let Some(open) = slot.take() {
-                    roll_back_group(gate.fs, gate.root, open.name(), gate.paths, journal)?;
+                    roll_back_group(
+                        &*gate.options.fs,
+                        gate.root,
+                        open.name(),
+                        gate.paths,
+                        journal,
+                    )?;
                 }
                 Err(failure)
             }
@@ -195,8 +199,9 @@ pub struct GroupGate<'a> {
     pub root: &'a Path,
     pub paths: &'a StatePaths,
     pub cancel: &'a CancellationToken,
-    /// The filesystem port the group's journalling, pre-images and rollback go through.
-    pub fs: &'a dyn tddy_fs_contract::Fs,
+    /// The run's: the filesystem port the group's journalling, pre-images and rollback go through,
+    /// and the Bazel a Bazel workspace's group is checked with.
+    pub options: &'a Options,
 }
 
 /// What committing one operation left for the plan store to refresh.
@@ -222,12 +227,18 @@ impl GroupRun {
         journal: &mut Journal,
     ) -> Result<()> {
         if slot.is_none() {
-            *slot = GroupRun::begin(gate.fs, plan, index, gate.paths, journal)?;
+            *slot = GroupRun::begin(&*gate.options.fs, plan, index, gate.paths, journal)?;
         }
         match slot.as_mut() {
-            Some(open) => {
-                open.pre_image(gate.fs, index, id, resolved, gate.root, gate.paths, journal)
-            }
+            Some(open) => open.pre_image(
+                &*gate.options.fs,
+                index,
+                id,
+                resolved,
+                gate.root,
+                gate.paths,
+                journal,
+            ),
             None => Ok(()),
         }
     }
@@ -258,15 +269,7 @@ impl GroupRun {
         }
         on_check(open.name());
         let spawns = spawns.for_group(open.name());
-        open.finish(
-            gate.fs,
-            gate.root,
-            gate.paths,
-            journal,
-            gate.cancel,
-            &spawns,
-        )
-        .map(Settled::Ready)
+        open.finish(gate, journal, &spawns).map(Settled::Ready)
     }
 }
 
@@ -279,11 +282,9 @@ impl GroupRun {
 /// [`crate::RestructureError::GroupDoesNotCompile`] naming the group and the compiler's errors. The
 /// caller rolls the group back ([`roll_back_group`]) before returning it.
 pub fn gate_group(
-    fs: &dyn tddy_fs_contract::Fs,
-    root: &Path,
+    gate: &GroupGate<'_>,
     group: &str,
     journal: &Journal,
-    cancel: &CancellationToken,
     spawns: &SpawnRecorder,
 ) -> Result<()> {
     let touched: BTreeSet<String> = journal
@@ -293,14 +294,23 @@ pub fn gate_group(
         .filter_map(|record| record.edit.as_ref())
         .flat_map(touched_paths)
         .collect();
-    let packages = owning_packages(fs, root, touched.into_iter())?;
+    let packages = owning_packages(&*gate.options.fs, gate.root, touched.into_iter())?;
     // The group gate has no progress sink in scope: it is reached from the apply loop through
     // `GroupRun::finish`, which carries only the root, the paths and the token. Its check is
     // therefore run silently.
     // TODO(apply-heartbeat): carry the run's sink and cadence into `GroupGate` so a group's check
     // that blocks is narrated like the baseline's.
     let silent = discard();
-    match failing_check(root, &packages, spawns, cancel, &silent, WAIT_HEARTBEAT)? {
+    let checking = Checking {
+        root: gate.root,
+        fs: &*gate.options.fs,
+        bazel: &gate.options.bazel,
+        spawns,
+        cancel: gate.cancel,
+        progress: &silent,
+        wait_heartbeat: WAIT_HEARTBEAT,
+    };
+    match failing_check(&checking, &packages)? {
         None => Ok(()),
         Some(rejection) => Err(RestructureError::GroupDoesNotCompile {
             group: group.to_string(),
@@ -390,6 +400,7 @@ pub fn roll_back_an_open_group(
 mod tests {
     use super::*;
     use crate::edit::{FileEdit, Position, Range, TextEdit, WorkspaceEdit};
+    use std::sync::Arc;
 
     const THE_MEMBER: &str = concat!(
         "{\"v\":1,\"snapshot\":{}}\n",
@@ -491,7 +502,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            fs: &tddy_fs_testing::DiskFs,
+            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
         };
 
         // When the next member fails to resolve
@@ -533,7 +544,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            fs: &tddy_fs_testing::DiskFs,
+            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
         };
 
         // When the caller stops waiting
@@ -575,14 +586,14 @@ mod tests {
         let open = slot.expect("the member opened the group");
 
         // When the group is judged at its end
-        let outcome = open.finish(
-            &tddy_fs_testing::DiskFs,
-            root.path(),
-            &paths,
-            &mut journal,
-            &CancellationToken::new(),
-            &SpawnRecorder::discard(),
-        );
+        let cancel = CancellationToken::new();
+        let gate = GroupGate {
+            root: root.path(),
+            paths: &paths,
+            cancel: &cancel,
+            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
+        };
+        let outcome = open.finish(&gate, &mut journal, &SpawnRecorder::discard());
 
         // Then the failure is the unreadable manifest's, not "does not compile", and the group is
         // undone

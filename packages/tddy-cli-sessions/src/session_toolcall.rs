@@ -111,6 +111,7 @@ pub fn start_session_toolcall_listener(
                 Err(_) => break,
             };
             let service = ToolcallRpcService::with_transition_handler(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 tx.clone(),
                 Arc::clone(&session_dir),
                 Arc::clone(&repo_root),
@@ -222,6 +223,7 @@ fn build_managed_workflow(
 
     let (event_tx, event_rx) = std::sync::mpsc::channel::<WorkflowEvent>();
     let controller = Arc::new(WorkflowController::new_at(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         recipe.clone(),
         graph,
         Some(session_dir.to_path_buf()),

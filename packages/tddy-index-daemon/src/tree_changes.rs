@@ -16,7 +16,8 @@
 //! deleted since. rust-analyzer re-reads each one from disk; a document some request holds open is
 //! unaffected, because an open document's text is the client's, not the disk's.
 //!
-//! **What is compared.** Every `*.rs`, `Cargo.toml` and `Cargo.lock` under the root, by modification
+//! **What is compared.** Every `*.rs`, `Cargo.toml` and `Cargo.lock` under the root, and every file a
+//! Bazel build is described in (`BUILD.bazel`, `BUILD`, `MODULE.bazel`, `*.bzl`), by modification
 //! time and length. Directories named `target` or `node_modules`, and every hidden one (`.git`,
 //! `.restructure`, nested `.worktrees`), are not entered; symbolic links are not followed. A walk of
 //! this repository (about 1,850 such files) takes a fifth of a second, paid once per request.
@@ -56,7 +57,7 @@ impl TreeSnapshot {
     /// what it became. Any other failure to read the tree is returned, because a server told nothing
     /// about a directory this could not read would be served a tree nobody can vouch for.
     /// Read every source file under `root`, through the filesystem port.
-    pub(crate) fn read_on(fs: &dyn tddy_fs::Fs, root: &Path) -> io::Result<Self> {
+    pub(crate) fn read_on(fs: &dyn tddy_fs_contract::Fs, root: &Path) -> io::Result<Self> {
         let mut files = BTreeMap::new();
         let mut pending = vec![root.to_path_buf()];
         while let Some(directory) = pending.pop() {
@@ -69,13 +70,13 @@ impl TreeSnapshot {
                 let kind = fs.metadata(&path)?.kind;
                 let name = path.file_name().unwrap_or_default();
                 let name = name.to_string_lossy();
-                if kind == tddy_fs::FsKind::Dir {
+                if kind == tddy_fs_contract::FsKind::Dir {
                     if !is_skipped_directory(&name) {
                         pending.push(path);
                     }
                     continue;
                 }
-                if kind != tddy_fs::FsKind::File || !is_source_file(&name) {
+                if kind != tddy_fs_contract::FsKind::File || !is_source_file(&name) {
                     continue;
                 }
                 match fs.metadata_follow(&path) {
@@ -146,7 +147,23 @@ fn is_skipped_directory(name: &str) -> bool {
 }
 
 fn is_source_file(name: &str) -> bool {
-    name.ends_with(".rs") || name == "Cargo.toml" || name == "Cargo.lock"
+    name.ends_with(".rs") || is_cargo_file(name) || is_bazel_file(name)
+}
+
+fn is_cargo_file(name: &str) -> bool {
+    name == "Cargo.toml" || name == "Cargo.lock"
+}
+
+fn is_bazel_file(name: &str) -> bool {
+    matches!(name, "BUILD.bazel" | "BUILD" | "MODULE.bazel") || name.ends_with(".bzl")
+}
+
+/// Whether a change to `path` changes what Bazel builds: the targets and their dependencies, or the
+/// registry crates they come from.
+pub(crate) fn describes_a_bazel_build(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| is_cargo_file(name) || is_bazel_file(name))
 }
 
 #[cfg(test)]
@@ -173,13 +190,14 @@ mod tests {
         // Given a tree, and then one file written, one rewritten and one removed
         let (_directory, root) = a_tree();
         write(&root, "src/gone.rs", "fn gone() {}\n");
-        let earlier = TreeSnapshot::read_on(&tddy_fs::DiskFs, &root).expect("the tree reads");
+        let earlier =
+            TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root).expect("the tree reads");
         write(&root, "src/a.rs", "pub fn a() {}\n");
         write(&root, "src/lib.rs", "pub mod a;\npub mod b;\n");
         std::fs::remove_file(root.join("src/gone.rs")).expect("removed");
 
         // When the tree is read again and compared
-        let changes = TreeSnapshot::read_on(&tddy_fs::DiskFs, &root)
+        let changes = TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root)
             .expect("the tree reads")
             .changes_since(&earlier);
 
@@ -198,7 +216,8 @@ mod tests {
     fn reads_no_change_in_a_build_directory_a_hidden_one_or_a_file_that_is_not_source() {
         // Given a tree, and then files written where no server reads source
         let (_directory, root) = a_tree();
-        let earlier = TreeSnapshot::read_on(&tddy_fs::DiskFs, &root).expect("the tree reads");
+        let earlier =
+            TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root).expect("the tree reads");
         write(&root, "target/debug/build/out/generated.rs", "fn g() {}\n");
         write(&root, ".restructure/journal.rs", "fn j() {}\n");
         write(&root, ".worktrees/other/src/lib.rs", "fn o() {}\n");
@@ -206,7 +225,7 @@ mod tests {
         write(&root, "README.md", "# a crate\n");
 
         // When the tree is read again and compared
-        let changes = TreeSnapshot::read_on(&tddy_fs::DiskFs, &root)
+        let changes = TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root)
             .expect("the tree reads")
             .changes_since(&earlier);
 
@@ -218,12 +237,13 @@ mod tests {
     fn reads_a_changed_manifest_and_lock_file() {
         // Given a tree, and then its manifest rewritten and a lock file written
         let (_directory, root) = a_tree();
-        let earlier = TreeSnapshot::read_on(&tddy_fs::DiskFs, &root).expect("the tree reads");
+        let earlier =
+            TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root).expect("the tree reads");
         write(&root, "Cargo.toml", "[package]\nname = \"a\"\n");
         write(&root, "Cargo.lock", "version = 4\n");
 
         // When the tree is read again and compared
-        let changes = TreeSnapshot::read_on(&tddy_fs::DiskFs, &root)
+        let changes = TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root)
             .expect("the tree reads")
             .changes_since(&earlier);
 
@@ -235,6 +255,28 @@ mod tests {
                 (root.join("Cargo.toml"), FileChange::Changed),
             ]
         );
+    }
+
+    #[test]
+    fn the_files_a_bazel_build_is_described_in_are_told_from_the_sources() {
+        // Given a tree, and then a build file and a source written
+        let (_directory, root) = a_tree();
+        let earlier =
+            TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root).expect("the tree reads");
+        write(&root, "BUILD.bazel", "");
+        write(&root, "src/a.rs", "pub fn a() {}\n");
+
+        // When the changes that alter the build are picked out
+        let build: Vec<PathBuf> = TreeSnapshot::read_on(&tddy_fs_testing::DiskFs, &root)
+            .expect("the tree reads")
+            .changes_since(&earlier)
+            .into_iter()
+            .map(|(path, _)| path)
+            .filter(|path| describes_a_bazel_build(path))
+            .collect();
+
+        // Then only the build file is one
+        assert_eq!(build, vec![root.join("BUILD.bazel")]);
     }
 
     #[test]

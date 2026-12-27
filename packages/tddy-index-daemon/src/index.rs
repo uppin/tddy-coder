@@ -17,20 +17,21 @@
 
 mod reaping;
 pub(crate) mod routing;
+mod serving;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use tddy_code_analysis::complexity_cache::InMemoryComplexityCache;
 use tddy_code_restructuring::spawn_record::SpawnRecorder;
 use tddy_code_restructuring::SupportRegistry;
 use tddy_lsp::client::LspClient;
-use tddy_lsp::registry::LspKey;
 use tddy_lsp::{LanguageId, LspRegistry};
 use tddy_rpc::Status;
 use tokio::sync::{Mutex, OwnedMutexGuard};
+use tokio_util::sync::CancellationToken;
 
 use crate::activity::reaped_line;
 use crate::graph::GraphLoad;
@@ -38,11 +39,9 @@ use crate::plan_flush::flush_eventually;
 use crate::plan_flush::shared_plan_store;
 use crate::plan_flush::PlanStores;
 use crate::plan_flush::SharedPlanStore;
-use crate::plan_upkeep::reresolve_loaded_plans;
 use crate::proto::code_index::WarmWorkspace;
 use crate::readiness::Readiness;
-use crate::status::status_of_lsp;
-use crate::tree_changes::{watched_files_params, FileChange, TreeSnapshot};
+use crate::tree_changes::{FileChange, TreeSnapshot};
 use crate::watch_root::RootSignals;
 
 /// How long one LSP request may go unanswered before the transport gives up on it.
@@ -81,6 +80,9 @@ struct RootState {
     /// The languages beyond Rust a server was reached for at this root — what "does the registry
     /// still hold a server for this root?" must also ask after.
     languages: HashSet<LanguageId>,
+    /// What tells a request the server it was put to has been replaced, per server still held by
+    /// anyone ([`WorkspaceIndex::answer_of`]).
+    replacements: Vec<(Weak<LspClient>, CancellationToken)>,
 }
 
 /// The roots this process holds an index for, and their queues.
@@ -114,12 +116,12 @@ pub struct WorkspaceIndex {
     /// says otherwise: `verify` compares Rust files only, as before.
     verified_languages: Arc<Vec<tddy_zed_extensions::ExtensionSupport>>,
     /// The filesystem port tree snapshots and file reads run through.
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl WorkspaceIndex {
     #[must_use]
-    pub fn new(servers: LspRegistry) -> Self {
+    pub fn new(servers: LspRegistry, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
@@ -130,15 +132,8 @@ impl WorkspaceIndex {
             signals: RootSignals::default(),
             supports: Arc::new(SupportRegistry::new()),
             verified_languages: Arc::new(Vec::new()),
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs,
         }
-    }
-
-    /// The same index, running its file I/O through `fs` instead of the disk.
-    #[must_use]
-    pub fn with_fs(mut self, fs: Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
     }
 
     /// Verify the changed files of `languages` by what each language knows of them: its server's
@@ -251,12 +246,12 @@ impl WorkspaceIndex {
     /// synchronous — and a borrow could not cross into one.
     #[must_use]
     /// The filesystem port this index runs its file I/O through.
-    pub fn fs(&self) -> &dyn tddy_fs::Fs {
+    pub fn fs(&self) -> &dyn tddy_fs_contract::Fs {
         &*self.fs
     }
 
     /// The index's filesystem port as a shareable handle (for `spawn_blocking` closures).
-    pub fn fs_arc(&self) -> Arc<dyn tddy_fs::Fs> {
+    pub fn fs_arc(&self) -> Arc<dyn tddy_fs_contract::Fs> {
         self.fs.clone()
     }
 
@@ -270,7 +265,10 @@ impl WorkspaceIndex {
     /// is no process directory to resolve it against — which is the whole reason every request
     /// carries a root. A path that is not a reachable directory is a `FailedPrecondition`, because
     /// the tree is wrong rather than the request.
-    pub fn workspace_root_of(fs: &dyn tddy_fs::Fs, requested: &str) -> Result<PathBuf, Status> {
+    pub fn workspace_root_of(
+        fs: &dyn tddy_fs_contract::Fs,
+        requested: &str,
+    ) -> Result<PathBuf, Status> {
         if requested.trim().is_empty() {
             return Err(Status::invalid_argument(
                 "the request names no workspace_root",
@@ -285,7 +283,7 @@ impl WorkspaceIndex {
         }
         if fs
             .metadata_follow(named)
-            .map(|m| m.kind != tddy_fs::FsKind::Dir)
+            .map(|m| m.kind != tddy_fs_contract::FsKind::Dir)
             .unwrap_or(true)
         {
             return Err(Status::failed_precondition(format!(
@@ -303,7 +301,7 @@ impl WorkspaceIndex {
     ///
     /// Every operation that reads the tree or writes `.restructure/` takes this, so two clients on
     /// one root queue rather than edit one tree at once (the journal is keyed by plan, so this is
-    /// about the tree), and the reaper keeps a held root's servers. Loading and listing plans do
+    /// about the tree), and the reaper keeps a held root's servers, as [`Self::client_for`] does. Loading and listing plans do
     /// not take it, nor do [`Self::client_for`] and [`Self::warm_workspaces`]: none touches the
     /// tree or the journal, and queueing "which plans are held?" or "is this root warm?" behind a
     /// seven-minute apply would leave them unanswerable for as long as it runs.
@@ -318,64 +316,6 @@ impl WorkspaceIndex {
             )
         };
         gate.lock_owned().await
-    }
-
-    /// The warm language server for `root`, spawning one if this process holds none yet.
-    ///
-    /// Concurrent cold callers on one root are the registry's problem and it solves them: its
-    /// per-key spawn gate hands every one of them the single server it started.
-    ///
-    /// A server this process already held is first told of every source file created, changed or
-    /// deleted under `root` since the previous request was handed it (see [`crate::tree_changes`]).
-    /// The tree is read before the server is reached, so a server spawned here loads a tree no older
-    /// than the one the next request is compared against.
-    pub async fn client_for(&self, root: &Path) -> Result<Arc<LspClient>, Status> {
-        let tree = read_tree(root).await?;
-        let key = LspKey {
-            root: root.to_path_buf(),
-            language: LanguageId::RUST,
-        };
-        let service = self.servers.get_or_spawn(key).await.map_err(|failure| {
-            let refusal = status_of_lsp(&failure);
-            self.signals.failed(root, refusal.message());
-            refusal
-        })?;
-        service
-            .client
-            .set_request_timeout(REQUEST_BOUND_ABOVE_ANY_COLD_INDEX);
-        let changes = self
-            .record_use(root, &service.client, Readiness::ServerStatus, Some(tree))
-            .await;
-        if !changes.is_empty() {
-            service
-                .client
-                .notify_raw(
-                    "workspace/didChangeWatchedFiles",
-                    watched_files_params(&changes),
-                )
-                .await
-                .map_err(|failure| status_of_lsp(&failure))?;
-            // After the server knows, so what the store asks it reads the tree as it now is.
-            let loaded = self.plans_of(root).await;
-            reresolve_loaded_plans(self.fs_arc(), loaded, root, &service.client, &changes).await?;
-            log::info!(
-                target: "tddy_index_daemon::index",
-                "told the server for {} of {} file change(s) on disk since its last request",
-                root.display(),
-                changes.len()
-            );
-            log::debug!(
-                target: "tddy_index_daemon::index",
-                "changes told for {}: {}",
-                root.display(),
-                described(&changes)
-            );
-        }
-        log::debug!(
-            target: "tddy_index_daemon::index",
-            "serving {} from the warm index", root.display()
-        );
-        Ok(Arc::clone(&service.client))
     }
 
     /// The roots this process currently holds an index for.
@@ -475,30 +415,6 @@ impl WorkspaceIndex {
     }
 }
 
-/// The source tree under `root`, read off the async runtime since it walks the whole tree.
-async fn read_tree(root: &Path) -> Result<TreeSnapshot, Status> {
-    let walked = root.to_path_buf();
-    tokio::task::spawn_blocking(move || TreeSnapshot::read_on(&tddy_fs::DiskFs, &walked))
-        .await
-        .map_err(|join| Status::internal(format!("the tree walk did not finish: {join}")))?
-        .map_err(|error| {
-            Status::failed_precondition(format!(
-                "the tree under `{}` could not be read to tell its language server what changed \
-                 on disk: {error}",
-                root.display()
-            ))
-        })
-}
-
-/// The changes, as a log line can carry them.
-fn described(changes: &[(PathBuf, FileChange)]) -> String {
-    changes
-        .iter()
-        .map(|(path, change)| format!("{change:?} {}", path.display()))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
 impl RootState {
     fn new() -> Self {
         Self {
@@ -507,6 +423,7 @@ impl RootState {
             graph: None,
             tree: None,
             languages: HashSet::new(),
+            replacements: Vec::new(),
         }
     }
 }
@@ -522,7 +439,7 @@ mod tests {
         let requested = "/nonexistent/workspace/root";
 
         // When it is read as a workspace root
-        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs::DiskFs, requested);
+        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs_testing::DiskFs, requested);
 
         // Then the tree is named as the thing that is wrong, not the request
         assert_eq!(
@@ -539,7 +456,7 @@ mod tests {
         let requested = "packages/tddy-index-daemon";
 
         // When it is read as a workspace root
-        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs::DiskFs, requested);
+        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs_testing::DiskFs, requested);
 
         // Then the request is named as the thing that is wrong
         assert_eq!(
@@ -566,7 +483,7 @@ mod tests {
 
         // When the worktree is named as a request's root
         let root = WorkspaceIndex::workspace_root_of(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             worktree.to_str().expect("a UTF-8 path"),
         );
 
@@ -580,7 +497,7 @@ mod tests {
         let requested = "   ";
 
         // When it is read as a workspace root
-        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs::DiskFs, requested);
+        let outcome = WorkspaceIndex::workspace_root_of(&tddy_fs_testing::DiskFs, requested);
 
         // Then the request is named as the thing that is wrong
         assert_eq!(

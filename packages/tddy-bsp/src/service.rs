@@ -87,7 +87,8 @@ impl BspServiceImpl {
 
     /// Open + populate a fresh catalog handle (re-scans `BUILD.yaml`).
     async fn open_catalog(&self) -> Result<Arc<SessionCatalog>, Status> {
-        SessionCatalog::open_and_populate(
+        SessionCatalog::open_and_populate_on(
+            Arc::clone(&self.fs),
             &self.session_dir,
             Some(&self.repo_root),
             &self.tddy_data_dir,

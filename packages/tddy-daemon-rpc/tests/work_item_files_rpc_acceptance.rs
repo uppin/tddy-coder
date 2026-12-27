@@ -21,7 +21,7 @@ use tddy_service::proto::work_queue::{
     AttachWorkItemFileRequest, DetachWorkItemFileRequest, WorkQueueAddress, WorkQueueFileSource,
     WorkQueueService,
 };
-use tddy_session_files::session_attachment_staging::{staging_root_for, write_staged_chunk};
+use tddy_session_files::session_attachment_staging::{staging_root_for, write_staged_chunk_on};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const OWNER: &str = "queue-owner-files";
@@ -36,7 +36,10 @@ fn a_host_holding_a_queue_with_one_item() -> (Host, WorkQueueAddress) {
 }
 
 fn queue_address(host: &Host) -> WorkQueueAddress {
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
         .expect("the owner gets its queue");
@@ -69,7 +72,7 @@ fn a_completed_staged_upload(_host: &Host, file_name: &str, bytes: &[u8]) -> Str
         OS_USER,
         &tddy_session_files::session_attachment_staging::default_staging_base_dir(),
     );
-    write_staged_chunk(&root, &staging_id, file_name, bytes, true)
+    write_staged_chunk_on(&tddy_fs::DiskFs, &root, &staging_id, file_name, bytes, true)
         .expect("the final chunk writes the file and its marker");
     staging_id
 }
@@ -156,7 +159,8 @@ fn staged_copy(staging_id: &str, file_name: &str) -> Option<Vec<u8>> {
 }
 
 fn project_repo_of(host: &Host) -> std::path::PathBuf {
-    let project = tddy_projects::project_storage::find_project(
+    let project = tddy_projects::project_storage::find_project_on(
+        &tddy_fs_testing::DiskFs,
         &host.sessions.path().join("projects"),
         THIS_PROJECT,
     )
@@ -269,7 +273,15 @@ async fn an_upload_that_never_completed_is_refused_and_nothing_is_written() {
         &tddy_session_files::session_attachment_staging::default_staging_base_dir(),
     );
     let staging_id = format!("staging-{}", uuid::Uuid::new_v4());
-    write_staged_chunk(&root, &staging_id, "partial.md", b"half", false).expect("chunk");
+    write_staged_chunk_on(
+        &tddy_fs::DiskFs,
+        &root,
+        &staging_id,
+        "partial.md",
+        b"half",
+        false,
+    )
+    .expect("chunk");
 
     // When
     let refusal = attach(

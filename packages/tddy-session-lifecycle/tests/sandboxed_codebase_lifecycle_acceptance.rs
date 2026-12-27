@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::{read_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::workspace_tool_sandbox::RUNNER_PID_FILE;
@@ -54,8 +54,11 @@ fn this_daemons_session_tokens() -> &'static SessionTokens {
     static TOKENS: OnceLock<SessionTokens> = OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = DaemonSigningKey::load_or_generate(&home.path().join("signing_key.pem"))
-            .expect("the daemon generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &home.path().join("signing_key.pem"),
+        )
+        .expect("the daemon generates its keypair");
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory))
     })
 }
@@ -81,11 +84,7 @@ fn a_caller_token() -> &'static str {
 /// resolve during the claude-cli spawn, and these are the first sandboxed-codebase suites that
 /// actually complete one. Same pattern as `claude_cli_session_acceptance.rs`.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
@@ -122,7 +121,8 @@ fn a_git_repo_with_origin_at(path: &Path) {
 }
 
 fn register_project(sessions_base: &Path, repo_path: &Path) {
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join("projects"),
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -213,8 +213,11 @@ fn a_sandboxed_codebase_request() -> StartSessionRequest {
 }
 
 fn metadata_of(sessions_base: &Path, session_id: &str) -> SessionMetadata {
-    read_session_metadata(&unified_session_dir_path(sessions_base, session_id))
-        .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
+    read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &unified_session_dir_path(sessions_base, session_id),
+    )
+    .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
 }
 
 fn checkout_session_of(sessions_base: &Path, agent_session_id: &str) -> String {
@@ -279,10 +282,10 @@ async fn a_jailed_codebase_session_started_by_an_orchestrator_records_it_in_its_
         .into_inner();
 
     // Then the agent half's changeset names the orchestrator and its host
-    let recorded = tddy_core::read_changeset(&unified_session_dir_path(
-        sessions_tmp.path(),
-        &started.session_id,
-    ))
+    let recorded = tddy_core::read_changeset_on(
+        &tddy_fs::DiskFs,
+        &unified_session_dir_path(sessions_tmp.path(), &started.session_id),
+    )
     .expect("the agent half has a changeset");
     assert_eq!(
         (

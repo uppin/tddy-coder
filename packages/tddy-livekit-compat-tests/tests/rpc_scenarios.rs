@@ -405,8 +405,12 @@ async fn a_livekit_server() -> Result<LiveKitTestkit> {
         .parse_default_env()
         .is_test(true)
         .build();
-    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap(&rpc_log_dir, Box::new(inner))
-        .expect("RPC traffic collector init");
+    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap_on(
+        &rpc_log_dir,
+        Box::new(inner),
+        tddy_fs_testing::disk_fs(),
+    )
+    .expect("RPC traffic collector init");
     let _ = collector.install();
     log::debug!(
         "rpc_scenarios: RPC traffic log at {:?}",
@@ -422,15 +426,27 @@ async fn an_echo_harness(livekit: &LiveKitTestkit, scenario: &str) -> Result<Tes
 
 /// One unary `Echo` of `message` over the harness's connection.
 async fn echo(harness: &TestHarness, message: &str, context: &str) -> Result<EchoResponse> {
+    echo_over(&harness.rpc_client, message, context).await
+}
+
+/// One unary `Echo` of `message` over `rpc_client`.
+async fn echo_over(rpc_client: &RpcClient, message: &str, context: &str) -> Result<EchoResponse> {
     let request = EchoRequest {
         message: message.to_string(),
     };
-    let response_bytes = harness
-        .rpc_client
+    let response_bytes = rpc_client
         .call_unary("test.EchoService", "Echo", request.encode_to_vec())
         .await
         .map_err(|e| anyhow::anyhow!("{}: {}", context, e))?;
     Ok(EchoResponse::decode(&response_bytes[..])?)
+}
+
+/// Makes both participants connect the side they send on, which LiveKit does only at a participant's
+/// first packet and which takes seconds. A scenario that bounds how soon an echo arrives calls this
+/// first, so its bound measures the stream and not that connection.
+async fn both_sides_have_sent(rpc_client: &RpcClient) -> Result<()> {
+    echo_over(rpc_client, "connect", "connect both sides").await?;
+    Ok(())
 }
 
 /// The `message` of every echoed frame until the stream ends, skipping the empty end-of-stream
@@ -799,9 +815,10 @@ async fn bidi_stream_echoes_each_message() -> Result<()> {
 #[tokio::test]
 #[serial]
 async fn realtime_bidi_delivers_before_the_stream_closes() -> Result<()> {
-    // Given an echo server and a client in a room of their own
+    // Given an echo server and a client in a room of their own, both already sending
     let livekit = a_livekit_server().await?;
     let harness = an_echo_harness(&livekit, "realtime-stream-scenarios").await?;
+    both_sides_have_sent(&harness.rpc_client).await?;
     log::debug!("scenario: real-time bidi stream - send one, receive echo, send next");
 
     // When the client sends one message and the stream stays open
@@ -1179,8 +1196,12 @@ async fn bidi_stream_survives_delay_without_app_reconnect() -> Result<()> {
         .is_test(true)
         .build();
     let rpc_log_dir = std::env::temp_dir().join("tddy-livekit-test-logs-refresh");
-    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap(&rpc_log_dir, Box::new(inner))
-        .expect("RPC traffic collector init");
+    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap_on(
+        &rpc_log_dir,
+        Box::new(inner),
+        tddy_fs_testing::disk_fs(),
+    )
+    .expect("RPC traffic collector init");
     let _ = collector.install();
 
     // When sending a message, waiting 2 seconds, then sending another message
@@ -1229,6 +1250,7 @@ async fn bidi_stream_survives_delay_without_app_reconnect() -> Result<()> {
     let rpc_events = client_room.subscribe();
     wait_for_participant(&client_room, &mut client_events, SERVER_IDENTITY).await?;
     let rpc_client = RpcClient::new(client_room, SERVER_IDENTITY.to_string(), rpc_events);
+    both_sides_have_sent(&rpc_client).await?;
 
     let (mut sender, mut rx) = rpc_client
         .start_bidi_stream("test.EchoService", "EchoBidiStream")

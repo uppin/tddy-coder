@@ -10,7 +10,7 @@ The repo root script **`./web-dev`** starts **`tddy-daemon`** (RPC backend) and 
 
 `./web-dev` builds Rust with Bazel (`scripts/bazel-bins.sh`; see the [Bazel guide](../../dev/guides/bazel.md#tests-and-launchers)) and copies each binary into `target/debug`; the daemon and Vite run in the nix dev shell.
 
-`./web-dev` consumes the flags below itself; **every other argument is passed through to `tddy-daemon`** (`-c`, `--github-stub`, …). `./desktop-dev` — the Tddy Desktop counterpart — takes the same `--build` and `--resolve-private-repo`, and passes the rest to `tauri dev`.
+`./web-dev` consumes the flags below itself; **every other argument is passed through to `tddy-daemon`** (`-c`, `--github-stub`, …). `./desktop-dev` — the Tddy Desktop counterpart — takes the same `--build` and `--resolve-private-repo`, and passes the rest to the application binary.
 
 | Flag | What it does |
 |------|--------------|

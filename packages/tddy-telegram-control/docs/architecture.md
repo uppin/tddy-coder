@@ -62,7 +62,7 @@ A **Local gh** project needs no vault, so its Telegram start does carry an ident
 as the OS user (`ProjectGithub::LocalGh`) into the same four pairs and `TDDY_GITHUB_SOURCE` a dashboard
 start carries, and `account_identity_unavailable_notice` returns `None` for it: nothing is
 unavailable, so the "start from the web dashboard" notice is not sent. A project that is not Local gh
-keeps the behaviour above. Limit: the `GithubCli` is built here (`GithubCli::on_spawn_child_path()`),
+keeps the behaviour above. Limit: the `GithubCli` is built here (`GithubCli::on_spawn_child_path(fs)`),
 so the host's injected one does not reach it; see
 [the open TODO](../../../docs/dev/todo/2026-10-15-local-gh-child-sessions-and-telegram-gh.md).
 This crate depends on `tddy-host-service` for it.

@@ -60,7 +60,7 @@ A second unary RPC on the same service removes a single uploaded file, addressed
 
 - Both segments are untrusted client input and are validated as safe basenames, then a
   canonicalize-and-contain guard confirms the target resolves inside the session's uploads root —
-  the same guard `write_upload_chunk` already applies (shared helper).
+  the same guard `write_upload_chunk_on` already applies (shared helper).
 - Removes the single file. If its `upload_id` folder is now empty, the empty folder is pruned too so
   the uploads root does not accumulate stale directories.
 - Deleting a file that does not exist returns `NotFound`.
@@ -165,9 +165,9 @@ message DeleteSessionUploadResponse {}
 
 - `tddy-session-files`'s `session_uploads` module (sibling of `session_file_upload`), reusing that
   module's segment-validation + canonicalize-and-contain guard (a shared helper):
-  - `list_uploads(sessions_base, session_id) -> Result<Vec<UploadEntry>, Status>` — walks
+  - `list_uploads_on(fs, sessions_base, session_id) -> Result<Vec<UploadEntry>, Status>` — walks
     `uploads/*/*`, one level deep per `upload_id`; missing root ⇒ empty vec; sorted newest-first.
-  - `delete_upload(sessions_base, session_id, upload_id, file_name) -> Result<(), Status>` —
+  - `delete_upload_on(fs, sessions_base, session_id, upload_id, file_name) -> Result<(), Status>` —
     validates both segments, removes the file, prunes the emptied `upload_id` folder; `NotFound` for
     a missing file; `InvalidArgument` for an unsafe segment (writing/removing nothing outside root).
 - `SessionFilesServiceImpl` (`packages/tddy-session-files/src/service.rs`) serves the

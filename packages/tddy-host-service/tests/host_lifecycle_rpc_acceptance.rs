@@ -167,11 +167,16 @@ fn a_host_service(data: &tempfile::TempDir, bin: &tempfile::TempDir) -> HostServ
     let coder_cli = bin.path().join("coder");
     std::fs::write(&coder_cli, "#!/bin/sh\necho \"coder $*\"\n").expect("write the stub");
     std::fs::set_permissions(&coder_cli, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-    HostServiceImpl::new(this_daemons_config(), data.path(), test_user_resolver())
-        .with_host_lifecycles(Arc::new(HostLifecycles::new(Arc::new(TheDevboxKind {
-            coder_cli,
-        }))))
-        .with_task_registry(TaskRegistry::new())
+    HostServiceImpl::new(
+        this_daemons_config(),
+        data.path(),
+        test_user_resolver(),
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_host_lifecycles(Arc::new(HostLifecycles::new(Arc::new(TheDevboxKind {
+        coder_cli,
+    }))))
+    .with_task_registry(TaskRegistry::new())
 }
 
 fn an_op_on(host_id: &str) -> Request<HostLifecycleOpRequest> {

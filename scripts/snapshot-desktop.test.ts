@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type CheckRun,
@@ -14,13 +15,14 @@ import {
 
 /**
  * The rolling `snapshot` pre-release carries the Linux desktop app: a `.deb` and an AppImage per
- * platform, built by `tauri build` on master's release runs as `Snapshot desktop (<triple>)` checks,
- * which the publisher requires like every other packaging check.
+ * platform, built by Bazel and `scripts/bundle-desktop.sh` on master's release runs as
+ * `Snapshot desktop (<triple>)` checks, which the publisher requires like every other packaging
+ * check.
  *
  * Plan: docs/dev/changesets/2026-12-04-snapshot-desktop-linux.md (#snapshot 4/4)
  */
 
-type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
+type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
 type Job = { name?: string; if?: string; steps?: Step[] };
 type Workflow = { jobs: Record<string, Job> };
 
@@ -96,14 +98,51 @@ describe("desktop snapshot workflows", () => {
       // Then
       expect(job?.if ?? "").toContain("needs.gate.outputs.profile == 'release'");
       expect(text(job)).toContain("tddy-web-dist");
+      // The app is built the way every other shipped binary is (bazel/binaries.tsv, set
+      // `desktop`), and the bundles are wrapped from the built binary — the job compiles nothing
+      // of its own and runs no tauri build.
+      expect(text(job)).toContain("scripts/bazel-bins.sh");
       expect(text(job)).toMatch(/--bundles deb,appimage/);
-      // The job runs outside nix, so it must install every host tool the build
-      // shells out to — a current protoc (prost/tonic build scripts; Ubuntu
-      // 22.04's 3.12 rejects proto3 optional), pkg-config (webkit/soup sys
-      // crates) and cmake (aws-lc-sys) included.
-      expect(text(job)).toContain("Install a current protoc");
+      expect(text(job)).toContain("scripts/bundle-desktop.sh");
+      // Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
+      // development libraries and pkg-config for the build, so no Rust toolchain is installed and
+      // none of the compile-time tools the old cargo build probed the host for (clang, cmake,
+      // protoc, the app's own -dev packages). What stays is the WebKitGTK stack the AppImage
+      // bundles: linuxdeploy walks the binary's shared libraries on the host.
+      expect(text(job)).toContain("./.github/actions/bazel-setup");
+      expect(text(job)).toContain("libwebkit2gtk-4.1-dev");
       expect(text(job)).toContain("pkg-config");
-      expect(text(job)).toContain("cmake");
+      expect(text(job)).not.toMatch(/dtolnay\/rust-toolchain|webrtc-prebuilt/);
+      expect(text(job)).not.toMatch(/clang-21|protobuf|cmake|libxdo|libssl-dev|patchelf/);
+    }
+  });
+
+  // A commit can have two Web runs: a pull request's own (debug, no bundle) and a dispatched release
+  // run. Only the one started the way this CI run was started carries this run's bundle.
+  test("a dispatched release run embeds the dispatched Web run's bundle, not the pull request's", () => {
+    for (const { triple } of PLATFORMS) {
+      // Given
+      const dir = mkdtempSync(join(tmpdir(), "web-run-"));
+      try {
+        writeFileSync(
+          join(dir, "gh"),
+          `#!/bin/bash\ncase "$*" in *"run list"*"--event workflow_dispatch"*) echo 111 ;; *"run list"*) echo 222 ;; esac\n`,
+          { mode: 0o755 },
+        );
+        const output = join(dir, "output");
+        const step = desktopJob(triple)?.steps?.find((candidate) => candidate.id === "web-dist");
+
+        // When
+        const run = Bun.spawnSync(["bash", "-c", step?.run ?? "exit 1"], {
+          env: { PATH: `${dir}:${process.env.PATH}`, GITHUB_SHA: SHA, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_OUTPUT: output },
+        });
+
+        // Then
+        expect(run.exitCode).toBe(0);
+        expect(readFileSync(output, "utf8")).toBe("run_id=111\n");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     }
   });
 

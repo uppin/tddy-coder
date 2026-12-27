@@ -107,6 +107,14 @@ impl LspClientBridge {
         notifications
     }
 
+    /// What a wait on the shared client's server is refused with once that server has exited, and
+    /// `None` while it can still answer.
+    pub(super) fn exit_refusal(&self) -> Option<RestructureError> {
+        self.client
+            .how_it_ended()
+            .map(|how| map_lsp_error(LspError::ServerExited(how)))
+    }
+
     /// The workspace root the shared client's server was initialized against, as a `file://` uri.
     pub fn root_uri(&self) -> &str {
         self.client.root_uri()
@@ -132,6 +140,32 @@ impl LspClientBridge {
                 () = self.cancel.cancelled() => Err(map_lsp_error(LspError::Abandoned)),
             }
         })
+    }
+
+    /// [`LspClient::describe_root_again`], giving up as soon as the run is cancelled, telling
+    /// `on_heartbeat` each time it has taken another [`Self::wait_heartbeat`].
+    pub(super) fn describe_root_again(&self, mut on_heartbeat: impl FnMut()) -> Result<bool> {
+        let handle = tokio::runtime::Handle::current();
+        let describing = async {
+            tokio::select! {
+                told = self.client.describe_root_again() => told.map_err(|error| match error {
+                    // The workspace could not be described, or the server would not take it.
+                    LspError::Protocol(reason) => RestructureError::ServerDefect(reason),
+                    other => map_lsp_error(other),
+                }),
+                () = self.cancel.cancelled() => Err(map_lsp_error(LspError::Abandoned)),
+            }
+        };
+        tokio::pin!(describing);
+        loop {
+            let slice = handle.block_on(async {
+                tokio::time::timeout(self.wait_heartbeat, &mut describing).await
+            });
+            match slice {
+                Ok(outcome) => return outcome,
+                Err(_still_waiting) => on_heartbeat(),
+            }
+        }
     }
 
     /// Send a notification.
@@ -170,6 +204,10 @@ pub(super) fn map_lsp_error(error: LspError) -> RestructureError {
         // has gone is the opposite of what cancelling meant. It is also not a failure of the
         // server, so it must not read as one.
         LspError::Abandoned => RestructureError::CallerStopped,
+        // The server is gone. Waiting for it is pointless, and the plan is not at fault.
+        LspError::ServerExited(how) => RestructureError::ServerDefect(format!(
+            "rust-analyzer exited before it answered: {how}"
+        )),
         // The server's handler panicked. Reading it as a malformed plan sends the author to edit a
         // plan that was correct.
         LspError::Server {
@@ -185,6 +223,28 @@ pub(super) fn map_lsp_error(error: LspError) -> RestructureError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A server that died is not a defect of the plan, and nothing is gained by waiting for it: the
+    /// report is the server's own exit, so that nobody goes and edits anchors that were right.
+    #[test]
+    fn reports_a_server_that_exited_as_the_servers_defect_saying_how_it_ended() {
+        // Given a request whose server exited under it
+        let exited = LspError::ServerExited("exit status: 101".to_string());
+
+        // When it is classified
+        let error = map_lsp_error(exited);
+
+        // Then it is the server's defect, with the exit in it
+        assert_eq!(
+            format!("{error:?}"),
+            format!(
+                "{:?}",
+                RestructureError::ServerDefect(
+                    "rust-analyzer exited before it answered: exit status: 101".to_string()
+                )
+            )
+        );
+    }
 
     /// A request that outlived its wait is a slow index, not a defective plan. Reporting it as
     /// `MalformedPlan` sends the reader to rewrite anchors that were never wrong, and — because

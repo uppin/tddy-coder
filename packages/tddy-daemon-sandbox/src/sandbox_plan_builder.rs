@@ -152,20 +152,23 @@ pub fn build_action_sandbox_plan(
     );
     env.extend(extra_env);
 
-    build_process_plan(ProcessPlanRequest {
-        project_root: layout.project_root.clone(),
-        scratch_dir: layout.scratch_dir.clone(),
-        egress_dir: sandbox.output_dir.clone(),
-        profile_path: layout.profile_path.clone(),
-        command: spec.command.clone(),
-        env,
-        mounts,
-        recipe,
-        host_home: std::env::var_os("HOME").map(PathBuf::from),
-        cwd: Some(cwd),
-        extra_reads: extra_read_specs(&sandbox.extra_read_paths),
-        stdin: sandbox.stdin.as_ref().map(|s| s.as_bytes().to_vec()),
-    })
+    build_process_plan(
+        &tddy_fs::DiskFs,
+        ProcessPlanRequest {
+            project_root: layout.project_root.clone(),
+            scratch_dir: layout.scratch_dir.clone(),
+            egress_dir: sandbox.output_dir.clone(),
+            profile_path: layout.profile_path.clone(),
+            command: spec.command.clone(),
+            env,
+            mounts,
+            recipe,
+            host_home: std::env::var_os("HOME").map(PathBuf::from),
+            cwd: Some(cwd),
+            extra_reads: extra_read_specs(&sandbox.extra_read_paths),
+            stdin: sandbox.stdin.as_ref().map(|s| s.as_bytes().to_vec()),
+        },
+    )
 }
 
 /// Assemble a sandbox-runner [`SandboxPlan`] for PTY-mode actions.
@@ -244,23 +247,26 @@ pub fn build_action_runner_plan(
         runner_argv.push(grpc_socket.to_string_lossy().into_owned());
     }
 
-    let plan = build_runner_plan(RunnerPlanRequest {
-        project_root: project_root.clone(),
-        scratch_dir: scratch_dir.clone(),
-        egress_dir: egress_dir.clone(),
-        profile_path: layout.profile_path.clone(),
-        runner_argv,
-        env,
-        loopback_allow_ports: vec![grpc_port, shim_port],
-        ipc_socket: Some(tool_ipc_socket),
-        mounts,
-        recipe: Some(recipe),
-        host_home: std::env::var_os("HOME").map(PathBuf::from),
-        // The jail runs an action's command and hosts no agent, so it takes no provider route.
-        route: None,
-        context_dir: Some(context_dir.clone()),
-        stdio: false,
-    })?;
+    let plan = build_runner_plan(
+        &tddy_fs::DiskFs,
+        RunnerPlanRequest {
+            project_root: project_root.clone(),
+            scratch_dir: scratch_dir.clone(),
+            egress_dir: egress_dir.clone(),
+            profile_path: layout.profile_path.clone(),
+            runner_argv,
+            env,
+            loopback_allow_ports: vec![grpc_port, shim_port],
+            ipc_socket: Some(tool_ipc_socket),
+            mounts,
+            recipe: Some(recipe),
+            host_home: std::env::var_os("HOME").map(PathBuf::from),
+            // The jail runs an action's command and hosts no agent, so it takes no provider route.
+            route: None,
+            context_dir: Some(context_dir.clone()),
+            stdio: false,
+        },
+    )?;
 
     Ok(ActionRunnerArtifacts {
         plan,

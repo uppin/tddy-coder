@@ -32,7 +32,7 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
 use tddy_projects::project_storage::{self, ProjectData};
@@ -355,7 +355,7 @@ impl LaunchSessions {
         progress: &AttachmentProgressSink,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(&scope.sessions_base, &stopped.session_id);
-        let metadata = read_session_metadata(&session_dir)
+        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| Status::internal(format!("home session metadata: {e}")))?;
         let home = metadata.repo_path.map(PathBuf::from).ok_or_else(|| {
             Status::failed_precondition("the home session has no worktree to resume in")
@@ -414,6 +414,7 @@ pub(crate) fn main_branch_ref_of(
 ) -> Result<String, Status> {
     tddy_projects::project_storage::effective_integration_base_ref_for_project(
         git,
+        &tddy_fs::DiskFs,
         projects_dir,
         &project.project_id,
     )
@@ -447,6 +448,11 @@ fn record_main(
     project_id: &str,
     session_id: Option<&str>,
 ) -> Result<(), Status> {
-    project_storage::set_project_home_session(projects_dir, project_id, session_id)
-        .map_err(|e| Status::internal(format!("recording project {project_id}'s main: {e}")))
+    project_storage::set_project_home_session(
+        &tddy_fs::DiskFs,
+        projects_dir,
+        project_id,
+        session_id,
+    )
+    .map_err(|e| Status::internal(format!("recording project {project_id}'s main: {e}")))
 }

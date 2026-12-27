@@ -25,7 +25,7 @@ use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry;
 use tddy_github::GitHubUser;
 use tddy_host_service::multi_host::EligibleDaemonSource;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_room_testkit::{
     HubCommonRoomConnectors, HubEligibleDaemonSource, HubPeerForwarder, RoomHub,
 };
@@ -369,7 +369,7 @@ impl ABuiltDaemon {
 
     /// An access token for `login`, signed by the key this daemon keeps in its data directory.
     fn a_token_of_its_own_for(&self, login: &str) -> String {
-        load_signing_key(&self.config)
+        load_signing_key(&self.config, &tddy_fs::DiskFs)
             .expect("the daemon's signing key is loadable")
             .signer()
             .mint_access(&a_github_user(login))
@@ -455,8 +455,11 @@ impl AnInMemoryCommonRoom {
 
     fn a_peer_daemon(&self) -> APeerDaemon {
         let dir = tempfile::tempdir().expect("a temporary directory");
-        let key = DaemonSigningKey::load_or_generate(&dir.path().join("signing_key.pem"))
-            .expect("the peer generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &dir.path().join("signing_key.pem"),
+        )
+        .expect("the peer generates its keypair");
         let config: Arc<DaemonConfig> = Arc::new(
             serde_yaml::from_str(&format!(
                 "daemon_instance_id: {THE_PEER}\nlisten:\n  web_port: 1\n"
@@ -615,7 +618,8 @@ fn a_github_user(login: &str) -> GitHubUser {
 }
 
 fn register_the_project(dir: &TempDir, repo: &TempDir) {
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &dir.path().join("tddy").join("projects"),
         &[ProjectData {
             project_id: THIS_PROJECT.to_string(),

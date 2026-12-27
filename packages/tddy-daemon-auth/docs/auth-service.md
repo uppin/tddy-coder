@@ -15,7 +15,7 @@ boundary in fact and not only in name.
 | `auth` | `build_auth_entries_with` (a daemon with a signing identity), `build_auth_entries_admitting` (the same, with a `LoginAdmission`) and `build_auth_entries` (one without); `GitHubAuthFlow` and `github_auth_flow`; the `auth.AuthService` and `auth.LiveKitTokenService` handlers, `session_token_authenticator`, `build_token_service_entry` |
 | `auth::entry_parts` | the pieces `build_auth_entries_admitting` assembles: `provider_auth_entry` (the `auth.AuthService` entry for the provider `github_provider_kind` chose), `probed_credential_vaults` (the `auth_storage` probe, the looser-than-`0700` warning and the vaults), `session_user_resolver` and `livekit_token_service_entry`. `build_auth_entries_admitting` takes the web address as one `(host, port)` value, the redirect fallback both providers derive their callback from |
 | `first_login_admission` | `FirstLoginEnrolment` — a desktop's first-login enrolment, the `LoginAdmission` an embedded host is built with |
-| `signing_key` | `DaemonSigningKey`, `load_signing_key` / `signing_key_path`, the `KeyDirectory` port and `StandaloneKeyDirectory`, `DirectorySessionTokenVerifier`, `SessionTokens`, `auth_storage_looser_than_owner_only` |
+| `signing_key` | `DaemonSigningKey`, `load_signing_key` / `signing_key_path`, the `KeyDirectory` port and `StandaloneKeyDirectory`, `DirectorySessionTokenVerifier`, `SessionTokens`, `auth_storage_looser_than_owner_only_on` |
 | `agent_token_renewal` | `SessionTokens::renew_agent` — re-minting a session agent's still-valid own token for a fresh `tddy_github::AGENT_TOKEN_TTL`, and `AgentTokenRenewalRefusal`, the four ways a renewal is refused (below) |
 | `vault_lifetimes` | `credential_vaults_in` — the credential vaults over `auth_storage`, holding a pending sign-in for `github.pending_login_ttl_seconds` and an unused open vault for `github.open_vault_idle_ttl_seconds`; `spawn_credential_sweep` and `sweep_period` |
 | `account_linking_provider` | `github_account_linking_provider` — the device-flow-only `GitHubOAuthProvider` an account link runs on, built from the login `client_id` (a public-client provider; the secret is never sent), or `None` for a stub or a `github:` block that serves no sign-in. It has no notion of a session, so nothing built on it can mint one. Used by `tddy-daemon`'s `account_linking` — [account-linking.md](../../tddy-accounts/docs/account-linking.md) |
@@ -197,7 +197,8 @@ session whether or not it is mapped, and each token-gated RPC refuses an unmappe
 `permission_denied: user not mapped to OS user`. A desktop install has nobody to write `users.yaml`,
 so its **first** login from its own window is written down as it completes.
 
-`FirstLoginEnrolment::new(users, config_path, os_user)` implements `tddy_github::LoginAdmission`,
+`FirstLoginEnrolment::new(users, config_path, os_user, fs)` (`fs` is the `Arc<dyn Fs>` port the write
+goes through) implements `tddy_github::LoginAdmission`,
 which `AuthServiceImpl` asks before it retains or mints anything:
 
 ```rust
@@ -255,7 +256,7 @@ at-rest posture and the way a peer's key is found are this crate's.
 `signing_key_path(config)` — `auth_storage/signing_key.pem` when `auth_storage` is set, else
 `<tddy_data_dir>/auth/signing_key.pem` — and **refuses** a config naming neither, rather than
 repeating the runtime's data-directory rule (`runtime::build` pins its resolved `tddy_data_dir`
-before asking). `DaemonSigningKey::load_or_generate`:
+before asking). `DaemonSigningKey::load_or_generate_on`:
 
 - **loads** an existing key and never regenerates over it — a present but unusable file is a
   damaged or exposed identity, and replacing it would destroy the only copy every peer learned;
@@ -365,7 +366,7 @@ that has two consequences worth stating rather than discovering:
 1. An **existing** storage directory does not have `0o700` re-imposed on every write, so the
    daemon never overrules an operator's deliberate `chmod`. An `auth_storage` more permissive than
    `0700` is instead **warned about once, at startup**, by `build_auth_entries_admitting`
-   (`auth_storage_looser_than_owner_only`), and left as it is. A directory's mode governs listing
+   (`auth_storage_looser_than_owner_only_on`), and left as it is. A directory's mode governs listing
    and traversal, not the contents of the `0600` files inside it, so the signing key and the credential
    vaults are protected by their own modes even in a loose directory.
 2. The mode applies to **every** directory the call creates, not just the leaf. With

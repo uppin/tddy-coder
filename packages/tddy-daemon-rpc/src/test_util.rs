@@ -52,6 +52,7 @@ fn a_bare_host_service(
         config.clone(),
         tddy_data_dir,
         user_resolver,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ))
 }
 

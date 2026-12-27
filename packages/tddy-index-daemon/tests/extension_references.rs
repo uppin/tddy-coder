@@ -106,7 +106,10 @@ fn the_supports_installed_under(data: &Path) -> SupportRegistry {
         tddy_fs_testing::disk_fs(),
     ));
     let failures = supports
-        .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
+        .with_installed_extensions(
+            tddy_fs_testing::disk_fs(),
+            &ExtensionsDir::under_data_dir(data),
+        )
         .expect("the extensions register");
     assert!(
         failures.is_empty(),
@@ -124,6 +127,7 @@ fn a_host_over(supports: SupportRegistry) -> tddy_rpc::ServiceEntry {
     );
     build_code_index_entry_with_supports(
         CodeIndexPorts {
+            fs: tddy_fs_testing::disk_fs(),
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },
@@ -288,8 +292,8 @@ fn an_extension_only_worktree_has_an_index_state() {
 
     // When the index is asked whether it serves the worktree
     let served = (
-        is_rust_workspace(workspace.path()),
-        serves_workspace(workspace.path(), Some(&supports)),
+        is_rust_workspace(&tddy_fs_testing::DiskFs, workspace.path()),
+        serves_workspace(&tddy_fs_testing::DiskFs, workspace.path(), Some(&supports)),
     );
 
     // Then it is no Rust workspace, and served all the same — it gets an index, not `NONE`

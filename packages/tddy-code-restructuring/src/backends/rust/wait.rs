@@ -28,6 +28,14 @@ pub const WAIT_HEARTBEAT: Duration = Duration::from_secs(30);
 pub(super) struct WaitStage(String);
 
 impl WaitStage {
+    pub(super) fn describing_the_workspace_again() -> Self {
+        WaitStage("describing the workspace to rust-analyzer again".to_string())
+    }
+
+    pub(super) fn loading_the_new_description() -> Self {
+        WaitStage("rust-analyzer to load the new description of the workspace".to_string())
+    }
+
     pub(super) fn warming_the_crate_index() -> Self {
         WaitStage("warming the crate index".to_string())
     }
@@ -48,6 +56,14 @@ impl WaitStage {
 
     pub(super) fn locating(name: &str, file: &str) -> Self {
         WaitStage(format!("locating {name} in {file}"))
+    }
+
+    pub(super) fn the_load_before_closing(file: &str) -> Self {
+        WaitStage(format!("the server to load before closing {file}"))
+    }
+
+    pub(super) fn the_load_before_asking(method: &str) -> Self {
+        WaitStage(format!("the server to load before asking {method}"))
     }
 
     pub(super) fn a_request_in_flight(method: &str) -> Self {

@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_core::changeset::{write_changeset, Changeset};
+use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_core::toolcall::{dispatch_toolcall, GithubCredentialHandler};
 use tddy_session_lifecycle::session_toolcall::{set_up_managed_workflow, ManagedWorkflow};
 use tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name;
@@ -32,13 +32,17 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
     let worktree = tempfile::tempdir().unwrap();
     let tddy_data = tempfile::tempdir().unwrap();
     let socket_dir = tempfile::tempdir().unwrap();
-    write_changeset(session_dir.path(), &Changeset::default()).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, session_dir.path(), &Changeset::default()).unwrap();
     let handler: Option<Arc<dyn GithubCredentialHandler>> =
         credential.map(|c| Arc::new(FixedCredential(c)) as Arc<dyn GithubCredentialHandler>);
     let workflow = set_up_managed_workflow(
         "github-token-session",
-        resolve_workflow_recipe_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd")
-            .expect("recipe must resolve"),
+        resolve_workflow_recipe_from_cli_name(
+            &tddy_workspace_bins::git_stub::git_program(),
+            "tdd",
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .expect("recipe must resolve"),
         session_dir.path(),
         worktree.path(),
         tddy_data.path(),

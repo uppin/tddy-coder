@@ -13,16 +13,21 @@ pub mod client;
 pub mod error;
 pub mod protocol;
 pub mod registry;
+pub mod root_settings;
 pub mod server_body;
 pub mod spawn_observer;
+mod stderr_tail;
 
-pub use allowlist::{language_for_target_type, LanguageId, LaunchSpec, LspAllowList};
+pub use allowlist::{
+    language_for_target_type, rust_analyzer_settings, LanguageId, LaunchSpec, LspAllowList,
+};
 pub use client::{
     ActivityHook, Diagnostic, ExecutedCommand, Location, LspClient, NotificationEvent,
     NotificationStream, Position, Range, ResponseError, SymbolInfo,
 };
 pub use error::LspError;
 pub use registry::{DocumentSource, LspKey, LspRegistry, LspService};
+pub use root_settings::{RootSettings, RootSettingsSource};
 pub use server_body::LspServerBody;
 pub use spawn_observer::{
     OperationContext, ProcessOutcome, ProcessStart, ProcessToken, SpawnObserver,

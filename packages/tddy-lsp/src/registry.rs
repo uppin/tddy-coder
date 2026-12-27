@@ -51,6 +51,9 @@ pub struct DocumentSource {
     pub text: String,
 }
 
+/// How a server ended whose task went away without reporting to the registry.
+const SAID_NOTHING: &str = "its task ended without saying why";
+
 /// Per-`(root, language)` registry with lazy get-or-spawn and idle teardown.
 #[derive(Clone)]
 pub struct LspRegistry {
@@ -173,6 +176,10 @@ impl LspRegistry {
             .launch_spec(&key.language)
             .cloned()
             .ok_or_else(|| LspError::LanguageNotAllowed(key.language.as_str().to_string()))?;
+        // Before the handshake is timed: what this root's settings are made with may build the tree.
+        let spec = spec
+            .settled_at(&key.root, self.spawn_observer.as_deref())
+            .await?;
 
         let channel = TaskChannel::output_only("0", "lsp", ChannelKind::Combined);
         let (client_tx, client_rx) = oneshot::channel();
@@ -203,7 +210,7 @@ impl LspRegistry {
             // The body went away without a word, which only a defect in it can do.
             Ok(Err(_)) => {
                 self.task_registry.cancel_task(&handle.id).await;
-                return Err(LspError::ServerExited);
+                return Err(LspError::ServerExited(SAID_NOTHING.to_string()));
             }
             Err(_) => {
                 self.task_registry.cancel_task(&handle.id).await;
@@ -287,6 +294,14 @@ impl LspRegistry {
             }
         }
         reaped
+    }
+
+    /// Cancel and drop `key`'s server, so the next caller starts a fresh one: for a host that knows
+    /// what the server was started with no longer describes its root.
+    pub async fn release(&self, key: &LspKey) {
+        if let Some((service, _)) = self.services.lock().await.remove(key) {
+            self.task_registry.cancel_task(&service.task_id).await;
+        }
     }
 
     /// The live service for `key`, if one is currently running.

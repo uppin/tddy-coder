@@ -49,11 +49,7 @@ const CUT_BRANCH: &str = "session-start-deadline-cut";
 const A_START_THAT_HANGS: Duration = Duration::from_secs(60);
 
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// The daemon config: the current user mapped, and a one-second session start deadline.
@@ -71,7 +67,10 @@ fn a_config_with_a_one_second_start_deadline() -> (tempfile::TempDir, DaemonConf
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    (dir, DaemonConfig::load(&path).expect("the config parses"))
+    (
+        dir,
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the config parses"),
+    )
 }
 
 fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessionHost {

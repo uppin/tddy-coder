@@ -4,16 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tauri dev",
-    "build": "tauri build",
-    "e2e:build": "cargo build -p tddy-desktop --features wdio",
+    "e2e:build": "bash ../../scripts/bazel-bins.sh --profile debug --set desktop-e2e --out ../../target/debug",
     "e2e": "bun run e2e:build && wdio run ./wdio.conf.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.11.4",
     "@wdio/cli": "9.31.2",
     "@wdio/local-runner": "9.31.2",
     "@wdio/mocha-framework": "9.31.2",

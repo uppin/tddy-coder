@@ -45,7 +45,8 @@ async fn a_local_cli_session_records_its_callers_owner_subject_in_session_metada
     // Then the session's persisted metadata records the caller as its owner_subject
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(world.home.data.path(), &session_id);
-    let meta = tddy_core::read_session_metadata(&session_dir).expect("session metadata exists");
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata exists");
     assert_eq!(meta.owner_subject, Some(caller_login()));
 }
 
@@ -68,9 +69,11 @@ async fn a_resumed_local_cli_session_without_an_owner_backfills_owner_subject_fr
     world.stop(&session_id).await;
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(world.home.data.path(), &session_id);
-    let mut meta = tddy_core::read_session_metadata(&session_dir).expect("session metadata");
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata");
     meta.owner_subject = None;
-    tddy_core::write_session_metadata(&session_dir, &meta).expect("clear owner_subject");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("clear owner_subject");
 
     // When the caller resumes the local session
     world
@@ -85,6 +88,7 @@ async fn a_resumed_local_cli_session_without_an_owner_backfills_owner_subject_fr
         .expect("the local session resumes");
 
     // Then the resumed metadata backfills owner_subject with the resume caller
-    let updated = tddy_core::read_session_metadata(&session_dir).expect("updated session metadata");
+    let updated = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("updated session metadata");
     assert_eq!(updated.owner_subject, Some(caller_login()));
 }

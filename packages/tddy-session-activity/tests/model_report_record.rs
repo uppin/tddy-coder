@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
@@ -166,7 +166,7 @@ impl AnActivityHost {
 
     /// The model `.session.yaml` records, which a resume relaunches the agent with.
     fn recorded_model(&self) -> Option<String> {
-        tddy_core::read_session_metadata(&self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
             .expect("the session's .session.yaml")
             .model
     }
@@ -214,7 +214,7 @@ fn write_session(data_dir: &Path, session_type: &str, agent: &str, model: &str) 
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).expect("the session record");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).expect("the session record");
 }
 
 // ── Cursor: every hook event names the model ─────────────────────────────────────────────────

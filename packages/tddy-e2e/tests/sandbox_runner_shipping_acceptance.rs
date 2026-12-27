@@ -4,9 +4,8 @@
 //!
 //! Every jail this project spawns runs `tddy-sandbox-runner` inside itself — the sandboxed
 //! `claude-cli` and `cursor-cli` sessions today, and the workspace tool jail this changeset adds.
-//! `./release` builds six binaries and this is not one of them; `./install` ships five and
-//! `publish.sh` packages five, and it is in neither. On a developer checkout the gap is invisible,
-//! because `target/debug/tddy-sandbox-runner` is always there and
+//! A runner that `./release` does not build, or that `./install` or `publish.sh` leaves behind, is
+//! invisible on a developer checkout, because `target/debug/tddy-sandbox-runner` is always there and
 //! `sandbox_session::resolve_sandbox_runner_path` finds it as a sibling of `current_exe()`. On a
 //! freshly installed host that fallback resolves to the bare name `"tddy-sandbox-runner"`, and the
 //! first sandboxed start fails on a missing executable.

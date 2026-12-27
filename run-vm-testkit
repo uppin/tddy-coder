@@ -6,7 +6,7 @@
 #
 #   images/01-base/<supplied>          the cloud image you point it at
 #     └── 02-prepared-base/tddy-nix-base    Nix + flakes, the tddy and alice accounts
-#           ├── tddy-builder                + 9p kernel, + warmed workspace dev shell
+#           ├── tddy-builder                + 9p kernel, + what ./release needs
 #           └── tddy-test-host              + tddy-clients group, stock -cloud kernel
 #
 # Baking all three takes hours the first time and nothing at all afterwards. A layer counts
@@ -42,7 +42,8 @@ fi
 
 LIBRARY_ROOT="$(pwd)/tmp/.tddy"
 PREPARED_BASE_DIR="${LIBRARY_ROOT}/images/02-prepared-base"
-DIST_DIR="${LIBRARY_ROOT}/dist/linux-aarch64"
+# The guest is the host's architecture, spelled as `uname -m` does on Linux.
+DIST_DIR="${LIBRARY_ROOT}/dist/linux-$(uname -m | sed 's/^arm64$/aarch64/')"
 
 report_status() {
   echo "VM testkit cache under ${LIBRARY_ROOT}:" >&2
@@ -93,19 +94,18 @@ echo >&2
 
 # Driving this through the build test rather than a bespoke binary keeps one code path:
 # whatever the tests do to prepare their images is exactly what gets warmed here.
-./dev cargo test -p tddy-e2e --test vm_cgroups_acceptance \
-  builds_deployable_linux_binaries_on_a_host_that_cannot_compile_them \
-  -- --ignored --nocapture --test-threads=1 >&2
+./dev scripts/bazel-vm-tests.sh vm_cgroups_acceptance --expect 1 \
+  --filter builds_deployable_linux_binaries_on_a_host_that_cannot_compile_them >&2
 
 echo >&2
 report_status
 echo >&2
 echo "run-vm-testkit: cache warm. Run the full suite with:" >&2
-echo "  ./dev cargo test -p tddy-e2e --test vm_cgroups_acceptance -- --ignored --test-threads=1" >&2
+echo "  ./dev scripts/bazel-vm-tests.sh vm_cgroups_acceptance" >&2
 echo >&2
 
 # The only line on stdout, so `eval $(./run-vm-testkit | grep '^export ')` works the way it
 # does for run-livekit-testkit-server. Unlike LIVEKIT_TESTKIT_WS_URL this is a convenience
 # for the caller, not an input the testkit reads: the testkit derives the same directory
-# from its own compile-time manifest path, so a shell can cd there without guessing.
+# from the repository root, so a shell can cd there without guessing.
 echo "export TDDY_VM_TESTKIT_DIST_DIR=${DIST_DIR}"

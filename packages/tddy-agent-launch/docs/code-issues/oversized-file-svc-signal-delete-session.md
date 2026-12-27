@@ -19,6 +19,8 @@ per-cause dispatch, a `/code-restructuring` job of its own
 | 2026-12-18 | 740 → 736 | **better by 4** in #1246 (`#session-isolation` 4/5): exit/delete removal takes the pointer and wrapper from the session dir instead of the worktree. Better, not clean — the file stays over budget and the split still waits for the post-stack follow-up (the dependent #1247 touches it too) |
 | 2026-12-26 | 742 → 744 | grew by 2 in #1375 (`#flat-deps` 5/15): `OsCapturer` carries the process reader. Not split: this host has no cargo for the restructure engine |
 | 2026-12-26 | 744 → 745 | **worse** by 1: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
+| 2026-12-26 | 745 | unchanged (745 → 745): touched by `#flat-deps` 9/15 (#1379) (arguments of calls that now take the `Fs` port). Still over budget |
+| 2026-12-26 | 746 | **worse** by 1 (745 → 746): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

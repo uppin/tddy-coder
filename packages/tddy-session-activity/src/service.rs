@@ -188,7 +188,7 @@ impl ActivityServiceImpl {
         &self,
         session_dir: &std::path::Path,
     ) -> Result<tddy_core::SessionMetadata, Status> {
-        tddy_core::read_session_metadata(session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .map_err(|_| Status::not_found(SESSION_NOT_REGISTERED_YET))
     }
 

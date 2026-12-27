@@ -42,7 +42,7 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// Build a service wired to `sessions_base`, with an injected instant calculator persisting under
@@ -62,13 +62,14 @@ fn test_service(sessions_base: PathBuf, os_user: &str, calc_root: PathBuf) -> Wo
         calc_root,
         2,
         sizer,
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     ));
     WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
         config,
         tddy_data_dir,
         user_resolver,
+        tddy_fs_testing::disk_fs(),
     )
     .with_worktree_size_calculator(calculator)
 }
@@ -134,7 +135,8 @@ fn a_project_with_a_secondary_worktree() -> Fixture {
 
     let main_repo_path = repo.canonicalize().unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),

@@ -8,6 +8,8 @@ explicit failure, with its class and the reason, instead of a run that reports s
 | Mechanism | Where | Refuses as |
 |---|---|---|
 | Readiness waits on quiescence | `backends/rust/readiness.rs`, `backends/rust/chatter.rs` | (waits; `ServerNotSettled` / `CallerStopped` if it ends early) |
+| Nothing typed asked of a loading server; an empty outline not believed | `backends/rust/loading.rs` | (waits; `ServerStalled`, `ServerDefect` for a server that exited) |
+| Closes held for a loading server | `backends/rust/documents.rs` (`hold_the_closes_until_loaded`) | (refuses nothing; closes anyway when the wait ends early) |
 | A wait ended by the server's own diagnostics | `readiness.rs` (`wait_until_answerable`) | `SeamRefused` for an operation at inactive code or in a file no module tree reaches |
 | Documents closed after each entry point | `backends/rust/documents.rs` (`closing_what_it_opens`) | (refuses nothing; stops a shared server answering from a finished run's text) |
 | Health gate | `readiness.rs` (`refuse_degraded_index`), `ServerChatter::degraded` | `ServerDefect` |
@@ -36,7 +38,38 @@ writes `req: _`.
 the last status said `quiescent: false`, and both waits keep polling while it holds. A server that
 never sends the extension still gets through on hover alone. `client_capabilities()` advertises
 `serverStatusNotification`, and `server_settings()` leaves `cargo.buildScripts.enable` and
-`procMacro.enable` at their defaults, which are on.
+`procMacro.enable` at their defaults, which are on. It starts from `tddy_lsp::rust_analyzer_settings()`,
+which turns `cachePriming.enable` off.
+
+**Cache priming is off.** When priming ends, rust-analyzer 1.94.1 frees memory, which cancels whatever
+is running without anything having changed. A type query cancelled inside a cycle is then refused with
+`ContentModified` until the next edit, so no wait can get past it. Unprimed caches are filled by the
+first query that needs them.
+
+### Nothing that needs types is asked of a loading server
+
+A loading server answers from what it has read so far: an outline it has not read is `null`, and a
+reference search or a rename can miss callers. `backends/rust/loading.rs` holds both cases.
+
+- **Typed requests.** `REQUESTS_THAT_NEED_TYPES` (hover, rename, code actions and their resolve,
+  references, semantic tokens, pull diagnostics) are held by `wait_out_a_load_before`, which
+  `request_settled` calls before every send. That covers a reload after an edited manifest, and a
+  re-send after `ContentModified`. The readiness waits read a hover through `hover_once_loaded`, which
+  asks nothing while the server is loading.
+- **Empty outlines.** An empty `documentSymbol` answer is believed only of a server that is not saying
+  it is loading (`outline_is_the_servers_answer`), in `settled_outline` and `locate_symbol`. An outline
+  with items is the answer whenever it arrives. A server that never reports a status is taken at its
+  word.
+
+Every one of these waits ends: the server says it has loaded, the server exits, it says nothing new for
+`SilenceBounds::loading`, or the caller stops waiting. A shared client's server is sent nothing while
+it is waited for, so its exit is read off the client (`LspClientBridge::exit_refusal`). A server this
+backend spawned is only heard while an answer is read, so the wait asks it for an outline, which needs
+no types.
+
+**A server that exits fails the request.** `tddy-lsp` answers a pending request, and every later one on
+that client, with `LspError::ServerExited`, which carries how the process ended and the last of its
+stderr, a panic message included.
 
 A status is sent only on a **transition**, and `drain_notifications` is destructive and capped, so a
 second backend on a warm, already-drained client would never see one. `tddy-lsp` therefore keeps the
@@ -126,8 +159,10 @@ rewrites and the extraction probes. The crate-index warm-up is `ensure_indexed`.
 
 Neither bound limits total time; cancellation is still the only bound on how long a wait lasts, and
 `wait_heartbeat_acceptance::a_wait_has_no_deadline_however_many_beats_pass` pins that. The waits
-outside these two (`settled_outline`, `locate_symbol`, `offered_assist`) end by cancellation or by
-the server's answer only. `tddy-index-daemon`'s `status_of` maps `ServerStalled` to
+for the outline and the load (`settled_outline`, `locate_symbol`, `wait_out_the_load`) poll through
+`keep_waiting_unless_stalled` too, so the loading bound ends them; a server that is not loading and
+gives no answer is waited for until the caller cancels. The assist wait (`offered_assist`) ends by
+cancellation or by the server's answer. `tddy-index-daemon`'s `status_of` maps `ServerStalled` to
 `DeadlineExceeded`.
 
 **Why there is a loading bound at all.** `#carve` 17 stage B2 had a one-op `rename_symbol` sit at
@@ -152,7 +187,14 @@ correct seams.
 So `backends/rust/documents.rs` owns `did_open`, records each document a backend opens, and closes
 all of them when an entry point ends, whatever it ended with. `resolve` and
 `outside_references` each run their body through `closing_what_it_opens`. When the entry point and
-the close both fail, the entry point's error is the one returned. The live test is
+the close both fail, the entry point's error is the one returned.
+
+**The closes wait for the load when an open document is not on disk.** rust-analyzer 1.94.1 exits on a
+`didClose` that reaches it during its load for a file that is not there
+([rust-lang/rust-analyzer#19406](https://github.com/rust-lang/rust-analyzer/issues/19406)), such as a
+plan's projected file. `hold_the_closes_until_loaded` waits for the load first, and closes anyway when
+that wait ends early (a caller that stopped waiting, a silent or exited server). Documents that are on
+disk are closed at once. The live test is
 `import_pass_acceptance::imports_the_parent_s_type_on_a_server_an_earlier_check_rehearsed_its_parent_on`:
 a real `check --deep` of two seams on a settled server, then a seam naming the parent's type through
 `super`, resolved on a fresh backend on the same server.
@@ -330,7 +372,9 @@ legally carry `_` (`collect::<Vec<_>>()`), which is why `extract_variable`'s bin
 ## The compile gate
 
 Every **writing** `apply`, on both apply paths (`runner::apply` for the CLI, and the index daemon's
-`apply_plan`), is bracketed by `cargo check --all-targets --message-format short -p …`:
+`apply_plan`), is bracketed by `cargo check --all-targets --message-format short -p …`. In a Bazel
+workspace every compile this document names is a `bazel build` instead
+([bazel-workspaces.md](bazel-workspaces.md)).
 
 - **Baseline, before anything is written.** `refuse_a_broken_baseline` checks the packages
   `baseline_packages` returns: those owning every file the plan names (snapshot and anchors), and the

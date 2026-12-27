@@ -97,7 +97,7 @@ A group that fails its gate ends the stream as `FailedPrecondition`.
 
 | RPC | Shape | Notes |
 |---|---|---|
-| `Warm` | server-streaming | Loads a root and reports progress. Idempotent. Every phase the server reports reaches the stream; only the printed console is throttled |
+| `Warm` | server-streaming | Loads a root, searches its symbols and reports progress. Idempotent. Every phase the server reports reaches the stream; only the printed console is throttled |
 | `Check` | server-streaming | Every finding in a plan, no writes. Streams one `Finding` per finding |
 | `Apply` | server-streaming | Executes a plan. Streams indexing, per-operation (each naming its group, if any) and outcome events. Beside the root's rust-analyzer it reaches the server of every installed extension language a file of the plan belongs to, so an extension language's `rename_symbol` is applied through its own server |
 | `Snapshot` | unary | Rewrites a plan's snapshot header to the tree as it stands and answers `{paths, rewritten, stale}`: how many files the header names, whether it differed and was replaced, and the operations of an item-anchored plan whose item changed or went (each left as written). A language server is acquired from the root's warm index **only** for a plan with item anchors, to re-resolve them; a plan with none is hashed without one, because waiting for an index the answer never consults would make a cheap command as slow as a cold one. Serialized per root, since it writes the plan file and reads the tree |
@@ -133,9 +133,22 @@ nowhere else to go; and a stream is the only back-channel a handler gets, so **a
 dropped receiver is how the service learns its caller has gone away** and cancels the work. A unary
 handler has no way to find that out.
 
-`Warm.ready` is the stream's final message and means the root's crate graph is loaded and queryable: a
-per-root latch fed by rust-analyzer's own `experimental/serverStatus` says so, and a second `Warm` of a
-loaded root is immediate.
+`Warm.ready` is the stream's final message and means the root's crate graph is loaded and queryable, and,
+for a Rust root, that the next reference search is fast. A per-root latch fed by rust-analyzer's own
+`experimental/serverStatus` says the graph is loaded; the warm then searches the workspace's symbols and its
+dependencies' itself, and fails if either search is not answered. rust-analyzer is started with cache priming
+off ([why](rust-code-restructuring.md#waiting)), so without those searches the first reference search computes
+what they would have. A second `Warm` of a loaded root searches again, which the server answers from what it
+holds.
+
+Measured on this repository (2760 crates in the project, a developer host, 2026-12-26), seconds from starting
+the server:
+
+| | graph loaded | warming searches | first find-references | first rename | second find-references |
+|---|---|---|---|---|---|
+| priming on, no searches | 45-53 | - | 38-42 | 0.5-1.5 | 2-3 |
+| priming off, no searches | 4-6 | - | 114-115 | 5 | 26-27 |
+| priming off, both searches (what `Warm` does) | 4 | 42 | 47 | 0.4 | 2 |
 
 ### Refusals
 
@@ -254,6 +267,15 @@ index_daemon:
     # CARGO, RUSTC, RUST_SRC_PATH, RUSTUP_TOOLCHAIN — any variable rust-analyzer reads
 ```
 
+For a **Bazel workspace** the daemon needs Bazel rather than cargo: `TDDY_BAZEL` in `env`, or `bazel` /
+`bazelisk` on `/usr/local/bin`, `/opt/homebrew/bin` or the system directories. rust-analyzer is told what
+Bazel builds, by a project generated when the server starts
+([Cargo and Bazel workspaces](rust-code-restructuring.md#cargo-and-bazel-workspaces)). When a
+`BUILD.bazel`, `BUILD`, `MODULE.bazel`, `*.bzl`, `Cargo.toml` or `Cargo.lock` under the root has changed
+since the previous request, that request replaces the server and pays its load again — unless an operation
+has the root's turn, whose server is kept and replaced by a later request. A request in flight on a
+replaced server fails at once as unavailable, saying so; ask it again.
+
 Without `rust_analyzer_path` the index daemon runs `rust-analyzer` from its own `PATH`. `env` is added to
 the daemon's own environment, overriding a variable of the same name, and is one environment for every
 workspace root the index daemon serves. A rust-analyzer that cannot be found is refused as
@@ -296,7 +318,8 @@ is never read as "no definition"; an agent's `Lsp*` call answered while loading 
 **A root's language servers are the ones its code needs.** `Warm` starts the servers
 `languages_served_at(root, supports)` names:
 
-- rust-analyzer alone for a Rust workspace (a `Cargo.toml` at the root), even when it holds files of
+- rust-analyzer alone for a Rust workspace (a `Cargo.toml` at the root, or a `MODULE.bazel` there
+  that depends on rules_rust), even when it holds files of
   an extension language: those servers start on their first request, which navigation routes by file;
 - otherwise the server of each installed extension language that has one and whose files the root
   holds (the walk skips `.git` and `target`), reported `ready` once those servers are up;
@@ -325,6 +348,12 @@ path that exists without a daemon installed.
 - Package: [`packages/tddy-index-daemon/docs/code-index-service.md`](../../../packages/tddy-index-daemon/docs/code-index-service.md)
 
 ## Known limitations
+
+- **Replacing a Bazel root's server interrupts a request already using it.** Navigation and symbol
+  requests do not queue behind a root's tree operations, so one in flight when a build file change
+  replaces the server fails as unavailable and is answered when asked again. While an operation runs on
+  the root they are answered from the server it uses, which reads the build files as they were when it was
+  started or last told.
 
 - **`Warm.ready` waits for the graph to be loaded, and a degraded index still ends it.** A root whose
   index rust-analyzer reports as degraded is `ready` too; the first operation on that root is refused,

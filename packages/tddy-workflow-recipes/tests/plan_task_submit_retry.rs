@@ -18,14 +18,18 @@ async fn plan_task_retries_with_remediation_then_succeeds_on_second_invoke() {
         std::env::temp_dir().join(format!("tddy-plan-retry-ok-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create output dir");
-    let session_dir =
-        create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
-    let backend = Arc::new(MockBackend::new());
+    let session_dir = create_session_dir_in_on(&tddy_fs_testing::DiskFs, &output_dir)
+        .expect("pre-create session dir");
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     backend.push_ok_without_submit("agent finished without submit");
     backend.push_ok(VALID_PLAN_JSON);
     let task = PlanTask::new(
         backend.clone(),
-        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+        Arc::new(TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        )),
+        tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Feature X SKIP_QUESTIONS");
@@ -64,15 +68,19 @@ async fn plan_task_fails_after_eight_invokes_without_submit() {
         std::env::temp_dir().join(format!("tddy-plan-retry-fail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create output dir");
-    let session_dir =
-        create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
-    let backend = Arc::new(MockBackend::new());
+    let session_dir = create_session_dir_in_on(&tddy_fs_testing::DiskFs, &output_dir)
+        .expect("pre-create session dir");
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     for _ in 0..8 {
         backend.push_ok_without_submit("still no submit");
     }
     let task = PlanTask::new(
         backend.clone(),
-        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+        Arc::new(TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        )),
+        tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Feature Y SKIP_QUESTIONS");

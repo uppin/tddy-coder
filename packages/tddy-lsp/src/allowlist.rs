@@ -3,10 +3,12 @@
 //! maps a build-target type to a [`LanguageId`] (pure), and [`LspAllowList`] decides policy
 //! (which languages are permitted, and how to launch them).
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
+
+use crate::root_settings::RootSettings;
 
 /// A programming language, decoupled from any specific server binary.
 ///
@@ -70,6 +72,9 @@ pub struct LaunchSpec {
     /// Null by default — every item answered null, which is what every server got before this
     /// field existed, and what Rust's launch still sends (`#reshape` extension-language-server, R4).
     pub workspace_configuration: Value,
+    /// What makes `initialization_options` for the root a server is started at. `None` sends them as
+    /// they are to every root.
+    pub root_settings: Option<RootSettings>,
 }
 
 impl LaunchSpec {
@@ -83,6 +88,7 @@ impl LaunchSpec {
             initialization_options: Value::Null,
             language_id: String::new(),
             workspace_configuration: Value::Null,
+            root_settings: None,
         }
     }
 
@@ -101,6 +107,12 @@ impl LaunchSpec {
     /// Answer the server's `workspace/configuration` requests from `settings`.
     pub fn with_workspace_configuration(mut self, settings: Value) -> Self {
         self.workspace_configuration = settings;
+        self
+    }
+
+    /// Make `initialization_options` for each root with `settings`.
+    pub fn with_root_settings(mut self, settings: RootSettings) -> Self {
+        self.root_settings = Some(settings);
         self
     }
 
@@ -148,9 +160,24 @@ impl LspAllowList {
     /// The default production allow-list: Rust via `rust-analyzer` on PATH.
     pub fn rust_only() -> Self {
         let mut allow = Self::new();
-        allow.allow(LanguageId::RUST, LaunchSpec::new("rust-analyzer"));
+        allow.allow(
+            LanguageId::RUST,
+            LaunchSpec::new("rust-analyzer").with_initialization_options(rust_analyzer_settings()),
+        );
         allow
     }
+}
+
+/// The settings every rust-analyzer is started with, as its `initializationOptions`.
+///
+/// Cache priming is off. When priming ends rust-analyzer 1.94.1 frees memory, which cancels whatever
+/// is running, its own diagnostics of an open document included, without anything having changed. A
+/// query cancelled inside a cycle is then refused with `ContentModified` until the next edit (its
+/// log says `Propagating panic for cycle head that panicked in an earlier execution in that
+/// revision`), so no client can wait it out. Unprimed caches are filled by the first query that
+/// needs them.
+pub fn rust_analyzer_settings() -> Value {
+    json!({ "cachePriming": { "enable": false } })
 }
 
 /// Map a build-target `config.type` to the language whose server should serve it.
@@ -201,6 +228,23 @@ mod tests {
 
         // Then there is none
         assert_eq!(language, None);
+    }
+
+    #[test]
+    fn the_default_rust_server_is_told_not_to_prime_its_caches() {
+        // Given the default allow-list
+        let allow = LspAllowList::rust_only();
+
+        // When rust-analyzer is launched from it
+        let spec = allow
+            .launch_spec(&LanguageId::RUST)
+            .expect("rust is allowed");
+
+        // Then it is told to leave its caches unprimed
+        assert_eq!(
+            spec.initialization_options.pointer("/cachePriming/enable"),
+            Some(&Value::Bool(false))
+        );
     }
 
     #[test]

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_projects::project_storage;
 use tddy_remote_shell::RemoteShell;
@@ -38,7 +38,7 @@ pub async fn delete_session_directory_via_shell(
         ));
     }
 
-    let metadata = read_session_metadata(&session_dir).ok();
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).ok();
     let session_worktree = metadata
         .as_ref()
         .filter(|m| {
@@ -53,7 +53,11 @@ pub async fn delete_session_directory_via_shell(
 
     let repo_root = projects_dir
         .zip(metadata.as_ref().map(|m| m.project_id.as_str()))
-        .and_then(|(pd, pid)| project_storage::find_project(pd, pid).ok().flatten())
+        .and_then(|(pd, pid)| {
+            project_storage::find_project_on(&tddy_fs::DiskFs, pd, pid)
+                .ok()
+                .flatten()
+        })
         .map(|project| project.main_repo_path);
 
     let in_session_dir_worktree = session_worktree

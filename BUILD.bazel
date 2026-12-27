@@ -10,6 +10,18 @@ exports_files([
     "supervisor.yaml.production",
 ])
 
+# The built `tddy-web` dashboard, which the production Tddy Desktop binary embeds at compile time
+# (`generate_context!` reads `packages/tddy-web/dist` through tauri.conf.json's `frontendDist`). Made
+# by bun (`./release --desktop`, the Snapshot desktop jobs). Before it is built this target is incompatible
+# (packages/tddy-web/BUILD.bazel), so naming the production binary fails; the development targets need none of it.
+# The glob lives in //packages/tddy-web: `dist/` is inside that package (its BUILD.bazel ends the
+# root package), so a root-package glob stopped seeing the files when the package got one.
+alias(
+    name = "tddy-web-dist",
+    actual = "//packages/tddy-web:dist",
+    visibility = ["//visibility:public"],
+)
+
 # What `tddy-e2e`'s script-contract tests read from the repository root (`CARGO_MANIFEST_DIR/../..`).
 filegroup(
     name = "e2e-root-files",
@@ -35,6 +47,18 @@ filegroup(
         "//packages/tddy-daemon-rpc:BUILD.bazel",
     ],
     visibility = ["//visibility:public"],
+)
+
+# The manifest of every JavaScript package that has no BUILD.bazel of its own, for a test that asserts which
+# packages exist (`tddy-tool-engine`'s `work_queue_vocabulary`): without them a directory that must be absent
+# is absent from the runfiles whether or not the checkout has it.
+# A package with a BUILD.bazel is a Bazel package of its own, which this glob does not enter:
+# `scripts/bazel-excluded-tests.test.ts` asks the checkout itself that the forbidden names are not there.
+filegroup(
+    name = "js-package-manifests",
+    testonly = True,
+    srcs = glob(["packages/*/package.json"]),
+    visibility = ["//packages/tddy-tool-engine:__pkg__"],
 )
 
 # Tests that read the workspace as cargo sees it (`cargo metadata` over every member, a scan of every
@@ -219,6 +243,7 @@ filegroup(
         "//packages/tddy-process-capture/whole:tddy-process-capture-whole-cargo-files",
         "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
         "//packages/tddy-session-lifecycle/whole/tools-cli-tests:tddy-session-lifecycle-whole-tools-cli-tests-cargo-files",
+        "//packages/tddy-subagent-worktree/whole/wiring-tests:tddy-subagent-worktree-whole-wiring-tests-cargo-files",
         "//packages/tddy-tools/whole:tddy-tools-whole-cargo-files",
         "//packages/tddy-vnc/whole:tddy-vnc-whole-cargo-files",
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
@@ -248,6 +273,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-session-lifecycle/whole/tools-cli-tests",
     "tddy-session-tool-client/api",
     "tddy-stdio/contract",
+    "tddy-subagent-worktree/whole/wiring-tests",
     "tddy-telegram-control/api",
     "tddy-telegram/api",
     "tddy-tools/whole",

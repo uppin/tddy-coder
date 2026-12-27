@@ -9,7 +9,7 @@ use tddy_core::{CodingBackend, MockBackend};
 #[tokio::test]
 async fn mock_backend_invoke_is_async() {
     // Given
-    let backend = MockBackend::new();
+    let backend = MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs));
     backend.push_ok("test output");
 
     let req = common::stub_invoke_request("test", "plan");

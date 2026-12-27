@@ -27,17 +27,18 @@ async fn prompt_includes_context_header_when_prd_exists() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
     write_changeset_for_session(&session_dir, "sess-ctx-hdr-1");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-ctx-hdr-at-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -75,17 +76,18 @@ async fn prompt_header_lists_prd_md_with_absolute_path() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
     write_changeset_for_session(&session_dir, "sess-ctx-hdr-2");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-ctx-hdr-at-abs-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -133,7 +135,7 @@ async fn prompt_header_omits_missing_artifacts() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
     write_changeset_for_session(&session_dir, "sess-ctx-hdr-3");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -141,11 +143,12 @@ async fn prompt_header_omits_missing_artifacts() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -180,7 +183,7 @@ async fn prompt_header_is_separated_from_body_by_a_blank_line() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
     write_changeset_for_session(&session_dir, "sess-ctx-hdr-blank");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -188,11 +191,12 @@ async fn prompt_header_is_separated_from_body_by_a_blank_line() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -246,17 +250,18 @@ async fn prompt_includes_context_header_when_multiple_artifacts_are_present() {
     )
     .expect("write acceptance-tests.md");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_JSON_VALID);
 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-ctx-hdr-red-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -301,17 +306,18 @@ async fn prompt_has_no_context_header_when_output_dir_is_empty() {
         std::env::temp_dir().join(format!("tddy-ctx-hdr-plan-empty-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON);
 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-ctx-hdr-plan-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When

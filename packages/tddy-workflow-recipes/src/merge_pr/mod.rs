@@ -40,11 +40,15 @@ const MERGE_PR_REPORT_BASENAME: &str = "merge-pr-report.json";
 pub struct MergePrRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
+    /// The filesystem port its document reads and hooks go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl MergePrRecipe {
-    pub fn new(git: GitProgram) -> Self {
-        Self { git }
+    /// The recipe running `git` over `fs`, which its hooks and document reads use.
+    #[must_use]
+    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { git, fs }
     }
 }
 
@@ -53,7 +57,11 @@ impl WorkflowRecipe for MergePrRecipe {
         "merge-pr"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
         log::info!("MergePrRecipe::build_graph: analyze -> sync-main -> finalize -> end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         let analyze = Arc::new(BackendInvokeTask::from_recipe(
@@ -91,7 +99,11 @@ impl WorkflowRecipe for MergePrRecipe {
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        Arc::new(MergePrWorkflowHooks::new(self.git.clone(), event_tx))
+        Arc::new(MergePrWorkflowHooks::new(
+            self.git.clone(),
+            event_tx,
+            self.fs.clone(),
+        ))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {

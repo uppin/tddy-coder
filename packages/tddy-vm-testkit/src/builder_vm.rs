@@ -23,7 +23,7 @@ use crate::layout::{TestkitLayout, BUILDER_IMAGE_NAME, NIX_BASE_IMAGE_NAME};
 use crate::recipes::{
     builder_release_commands, builder_sync_command, builder_user_data, deployed_binaries,
     install_bundle_paths, nix_base_user_data, DIST_MOUNT_TAG, GUEST_CHECKOUT_DIR, GUEST_DIST_MOUNT,
-    GUEST_SOURCE_MOUNT, SOURCE_MOUNT_TAG, SOURCE_NIX_PROFILE, TDDY_SERVICE_USERNAME,
+    GUEST_SOURCE_MOUNT, SOURCE_MOUNT_TAG, TDDY_SERVICE_USERNAME,
 };
 
 /// The name the developer-supplied cloud image is imported under.
@@ -40,8 +40,8 @@ const BUILDER_RUN_PORT: u16 = 2252;
 /// dominates it.
 const NIX_BASE_BAKE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 
-/// How long the builder bake gets. It swaps the kernel (with a reboot) and then realises
-/// the flake's whole dev shell, which is a large download on a cold store.
+/// How long the builder bake gets. It swaps the kernel (with a reboot) and installs what
+/// `./release` needs.
 const BUILDER_BAKE_TIMEOUT: Duration = Duration::from_secs(3 * 60 * 60);
 
 /// How long one `./release` in the guest gets. A warm, incremental build is minutes; a
@@ -163,7 +163,8 @@ impl BuilderVm {
     pub async fn ensure_images(&self, progress: &(dyn Fn(&str) + Sync)) -> Result<PathBuf> {
         let nix_base_output = ensure_nix_base(&self.layout, progress).await?;
 
-        // The builder bake mounts the working copy so `./dev true` has a flake to realise.
+        // The builder bake mounts the working copy, which shows that the new kernel can mount
+        // it before the image is sealed.
         let source_share = read_only_share(self.layout.repo_root(), SOURCE_MOUNT_TAG);
         ensure_prepared_base(
             &self.layout,
@@ -246,18 +247,6 @@ impl BuilderVm {
 
         progress("running ./release in the guest (incremental against the kept Bazel output base)");
         guest.run_on_console(&release, RELEASE_TIMEOUT).await?;
-
-        // A sandbox spawn execs the jailed payload, so a jail fails without it on disk.
-        progress("building tddy-sandbox-runner");
-        guest
-            .run_on_console(
-                &format!(
-                    "cd {GUEST_CHECKOUT_DIR} && {SOURCE_NIX_PROFILE} && ./dev cargo build \
-                     --release -p tddy-sandbox-runner"
-                ),
-                RELEASE_TIMEOUT,
-            )
-            .await?;
 
         progress("copying the binaries and install bundle out over the writable share");
         for binary in deployed_binaries() {

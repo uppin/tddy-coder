@@ -7,17 +7,20 @@
 # tmp/.tddy so a dev run never touches an installed app's state.
 #
 # Usage: ./desktop-dev                   # dev.desktop.yaml at the repo root
-#        ./desktop-dev --release         # extra CLI for `tauri dev` (pass-through)
+#        ./desktop-dev <app args>        # passed through to the application binary
 #
-# Every binary the app can INVOKE is built by default, before anything starts. `tauri dev` builds
-# only tddy-desktop; the daemon it hosts then resolves the session worker, the tool binary, the
-# sandbox runner, the index daemon, the git shim and the worktree mirror as siblings of that binary
-# in target/debug, and falls back to a bare name on PATH with no existence check. Leaving that to a
-# flag meant the common case was a stack missing a sibling — surfacing much later as a session that
-# will not start, or as a dev run silently driving whatever ./install last put on PATH. The build is
-# incremental and costs nothing when the binaries are current, so it is no longer opt-in.
-# They are the `dev` set of bazel/binaries.tsv, built with Bazel (scripts/bazel-bins.sh) and copied
-# into target/debug; tddy-desktop itself is still built by `tauri dev`.
+# The application itself is the Bazel-built development binary
+# (`//packages/tddy-desktop/src-tauri:bin-tddy-desktop`, staged into target/debug beside the
+# siblings), not something this script builds with cargo. It reads TDDY_DESKTOP_DEV_URL at start.
+#
+# Every binary the app can INVOKE is built by default, before anything starts. The daemon the app
+# hosts resolves the session worker, the tool binary, the sandbox runner, the index daemon, the git
+# shim and the worktree mirror as siblings of that binary in target/debug, and falls back to a bare
+# name on PATH with no existence check. Leaving that to a flag meant the common case was a stack
+# missing a sibling — surfacing much later as a session that will not start, or as a dev run
+# silently driving whatever ./install last put on PATH. The build is incremental and costs nothing
+# when the binaries are current, so it is no longer opt-in. They are the `dev` set of
+# bazel/binaries.tsv, built with Bazel (scripts/bazel-bins.sh) and copied into target/debug.
 #
 #        ./desktop-dev --build           # the default; accepted so an existing habit or script
 #                                          keeps working, and to say the build is wanted explicitly.
@@ -31,13 +34,14 @@
 #                                          with no public registry access; it rewrites node_modules,
 #                                          so it is opt-in rather than automatic.
 #
-# All of these flags are consumed here; every other argument is passed through to `tauri dev`,
-# which accepts none of them.
+# All of these flags are consumed here; every other argument is passed through to the application
+# binary.
 #
 # Environment variables:
 #   VITE_PORT       — Port for the Vite dev server (default: 5173)
 #   VITE_URL        — Origin the app loads its UI from (default: http://localhost:<VITE_PORT>).
-#                     `tauri dev` is told to wait on this, so a non-default port works.
+#                     Exported to the app as TDDY_DESKTOP_DEV_URL, which the development binary
+#                     reads at start.
 #   TDDY_DAEMON_CONFIG — YAML for the embedded tddy-daemon (default: dev.desktop.yaml at repo root).
 #   TDDY_DATA_DIR   — Where sessions and daemon state live (default: tmp/.tddy in the checkout).
 #                     An installed app defaults to ~/.tddy; this keeps a dev run out of it.
@@ -61,7 +65,7 @@ export VITE_URL="${VITE_URL:-http://localhost:${VITE_PORT}}"
 
 cd "$PROJECT_ROOT"
 
-# The toolchain `tauri dev` and Vite need — bun, cargo, tauri — comes from the nix dev shell. This
+# The toolchain the build and Vite need — bun and Bazel — comes from the nix dev shell. This
 # script did not always enter it, so a plain `./desktop-dev` from an ordinary shell died on `bun:
 # command not found` at the first Vite line, which is not what its own usage block promises. Re-exec
 # through the GC-rooted profile ./dev uses, unless the toolchain is already on PATH — so running it
@@ -70,14 +74,13 @@ cd "$PROJECT_ROOT"
 #
 # The sentinel makes the re-exec once-only: if the shell comes up still missing bun, fail with that
 # error instead of spawning nix forever.
-if [[ -z "${TDDY_DESKTOP_DEV_RESHELLED:-}" ]] \
-  && { ! command -v bun >/dev/null 2>&1 || ! command -v cargo >/dev/null 2>&1; }; then
+if [[ -z "${TDDY_DESKTOP_DEV_RESHELLED:-}" ]] && ! command -v bun >/dev/null 2>&1; then
   export TDDY_DESKTOP_DEV_RESHELLED=1
   exec nix develop --profile ./.nix-profile -c "$SCRIPT_DIR/desktop-dev" "$@"
 fi
 
 # Flags this script owns, parsed after the re-exec above so that exec still forwards the original
-# argv. Consumed here; everything else is passed through to `tauri dev`.
+# argv. Consumed here; everything else is passed through to the application binary.
 # Default: build the runtime-invocable siblings. See the usage header for why this is not opt-in.
 WANT_BUILD=true
 RESOLVE_PRIVATE_REPO=false
@@ -111,8 +114,8 @@ if [[ -f .env ]]; then
   done < .env
 fi
 
-# The app resolves the repo root from cwd / TDDY_WORKSPACE_ROOT. `cargo tauri dev` runs from
-# packages/tddy-desktop/src-tauri, so name it here rather than relying on the upward walk.
+# The app resolves the repo root from cwd / TDDY_WORKSPACE_ROOT. The Bazel-built binary runs from
+# target/debug, so name it here rather than relying on the upward walk.
 export TDDY_WORKSPACE_ROOT="${TDDY_WORKSPACE_ROOT:-$PROJECT_ROOT}"
 
 # Sessions and daemon state stay inside the checkout, so a dev run never writes into the ~/.tddy an
@@ -176,11 +179,25 @@ if snapshot_sha="$(snapshot_mode_read_sha "$PROJECT_ROOT")"; then
   echo "Snapshot mode: Rust binaries from ${TDDY_WORKSPACE_BIN_DIR} (snapshot ${snapshot_sha}); Rust builds are refused"
 fi
 
+# The development app itself is a Bazel build (//packages/tddy-desktop/src-tauri:bin-tddy-desktop,
+# staged into target/debug below) and no snapshot carries it: a snapshot is the release binaries
+# only. With the build above skipped, target/debug/tddy-desktop could be missing or whatever an
+# older run left there, so say so and stop before anything starts.
+if [[ -n "$snapshot_sha" ]]; then
+  echo "desktop-dev: snapshot mode stages no development tddy-desktop — the app is a Bazel build" >&2
+  echo "desktop-dev: (//packages/tddy-desktop/src-tauri:bin-tddy-desktop), and a snapshot holds the" >&2
+  echo "desktop-dev: release binaries only. Turn ./snapshot-mode off, or run this in a worktree" >&2
+  echo "desktop-dev: that is not in snapshot mode, so the app is built with the siblings." >&2
+  exit 1
+fi
+
 if [[ "$WANT_BUILD" == true && -z "$snapshot_sha" ]]; then
-  # tddy-desktop itself is left to `tauri dev`, which owns its build; these are the siblings it
-  # resolves at runtime and never builds.
-  echo "Building (debug): the dev set of bazel/binaries.tsv ..."
-  "$PROJECT_ROOT/scripts/bazel-bins.sh" --profile debug --set dev --out "${CARGO_TARGET_DIR:-target}/debug"
+  # The dev set (the siblings the hosted daemon resolves at runtime and never builds) and the
+  # application binary itself, staged by label so the launcher names what it starts.
+  echo "Building (debug): the dev set of bazel/binaries.tsv and //packages/tddy-desktop/src-tauri:bin-tddy-desktop ..."
+  "$PROJECT_ROOT/scripts/bazel-bins.sh" --profile debug --set dev \
+    --label "tddy-desktop=//packages/tddy-desktop/src-tauri:bin-tddy-desktop" \
+    --out "${CARGO_TARGET_DIR:-target}/debug"
 fi
 
 echo "Starting tddy-web Vite dev server on port ${VITE_PORT} ..."
@@ -202,7 +219,10 @@ if [[ "$ready" -ne 1 ]]; then
   exit 1
 fi
 
-# `devUrl` in tauri.conf.json is the 5173 default; override it here so `tauri dev` waits on the
-# server this script actually started when VITE_PORT / VITE_URL point somewhere else.
-echo "Starting Tddy Desktop (VITE_URL=${VITE_URL}) ..."
-bun run --filter tddy-desktop dev --config "{\"build\":{\"devUrl\":\"${VITE_URL}\"}}" "$@"
+# `devUrl` in tauri.conf.json is the 5173 default; the binary reads the server this script actually
+# started from TDDY_DESKTOP_DEV_URL at start and puts it into the Tauri context before the app is
+# built, so a non-default VITE_PORT / VITE_URL works without a pinned port — two checkouts can run
+# desktop development at once.
+export TDDY_DESKTOP_DEV_URL="$VITE_URL"
+echo "Starting Tddy Desktop (TDDY_DESKTOP_DEV_URL=${TDDY_DESKTOP_DEV_URL}) ..."
+"${CARGO_TARGET_DIR:-target}/debug/tddy-desktop" "$@"

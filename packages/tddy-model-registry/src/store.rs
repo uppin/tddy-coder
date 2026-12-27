@@ -98,7 +98,7 @@ pub struct ModelRegistryStore {
     /// written after this daemon started is resolvable the moment the file lands, so a snapshot
     /// taken at open time would admit exactly the collision this guard exists to refuse.
     agents_dir: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl ModelRegistryStore {
@@ -110,28 +110,11 @@ impl ModelRegistryStore {
     /// against: a store opened without it would hand out assistant names that silently shadow an
     /// operator's YAML def, and a name guard nobody remembered to switch on is worse than none.
     /// The directory need not exist.
-    pub async fn open(
-        db_path: &Path,
-        daemon_instance_id: &str,
-        agents_dir: &Path,
-    ) -> Result<Self, ModelRegistryError> {
-        Self::open_on(
-            db_path,
-            daemon_instance_id,
-            agents_dir,
-            std::sync::Arc::new(tddy_fs::DiskFs),
-        )
-        .await
-    }
-
-    /// [`ModelRegistryStore::open`] with the filesystem port the store's own files
-    /// (everything but the SQLite database itself, which is SQLite's to open) run
-    /// through.
     pub async fn open_on(
         db_path: &Path,
         daemon_instance_id: &str,
         agents_dir: &Path,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Self, ModelRegistryError> {
         if let Some(parent) = db_path.parent() {
             if !parent.as_os_str().is_empty() {
@@ -187,6 +170,11 @@ impl ModelRegistryStore {
     pub fn reserving_coding_agent_ids(mut self, ids: impl IntoIterator<Item = String>) -> Self {
         self.reserved_coding_agent_ids = ids.into_iter().collect();
         self
+    }
+
+    /// The filesystem port this store was opened on — what a chat's tools read and write through.
+    pub(crate) fn fs(&self) -> std::sync::Arc<dyn tddy_fs_contract::Fs> {
+        std::sync::Arc::clone(&self.fs)
     }
 
     // --- Providers ---------------------------------------------------------
@@ -737,7 +725,7 @@ impl ModelRegistryStore {
     /// The file of the `<tddyhome>/agents` def `name` already resolves to, or `None` when no def
     /// answers to it.
     ///
-    /// Whether a def answers is decided by [`load_agent_defs`] — the same call
+    /// Whether a def answers is decided by [`load_agent_defs_on`] — the same call
     /// `DaemonSessionHost::resolvable_agent_defs` makes — so this guard and the resolver can
     /// never disagree about what `--agent <name>` means. A malformed YAML file therefore reserves
     /// nothing: it resolves to no agent, so no name is taken by it.
@@ -1001,7 +989,10 @@ fn io_failure(what: &str, e: std::io::Error) -> ModelRegistryError {
 /// (a zero-length file is a valid empty SQLite database, which is what `create_if_missing` would
 /// have made anyway).
 #[cfg(unix)]
-fn precreate_owner_only(fs: &dyn tddy_fs::Fs, db_path: &Path) -> Result<(), ModelRegistryError> {
+fn precreate_owner_only(
+    fs: &dyn tddy_fs_contract::Fs,
+    db_path: &Path,
+) -> Result<(), ModelRegistryError> {
     // The port's exclusive create with a mode is exactly the `create_new` + `mode`
     // open this rolled by hand.
     match fs.create_new_with_mode(db_path, &[], OWNER_ONLY_FILE) {
@@ -1012,7 +1003,10 @@ fn precreate_owner_only(fs: &dyn tddy_fs::Fs, db_path: &Path) -> Result<(), Mode
 }
 
 #[cfg(not(unix))]
-fn precreate_owner_only(_fs: &dyn tddy_fs::Fs, _db_path: &Path) -> Result<(), ModelRegistryError> {
+fn precreate_owner_only(
+    _fs: &dyn tddy_fs_contract::Fs,
+    _db_path: &Path,
+) -> Result<(), ModelRegistryError> {
     Ok(())
 }
 
@@ -1023,7 +1017,10 @@ fn precreate_owner_only(_fs: &dyn tddy_fs::Fs, _db_path: &Path) -> Result<(), Mo
 /// alone deliberately: `models.db` lives in the shared `tddy-data-dir`, which session processes
 /// running as other uids read (`projects/`, the session bases), so tightening it to `0700` would
 /// break them — and a `0600` file inside a `0755` directory is already unreadable by them.
-fn restrict_to_owner(fs: &dyn tddy_fs::Fs, db_path: &Path) -> Result<(), ModelRegistryError> {
+fn restrict_to_owner(
+    fs: &dyn tddy_fs_contract::Fs,
+    db_path: &Path,
+) -> Result<(), ModelRegistryError> {
     let mut paths = vec![db_path.to_path_buf()];
     for suffix in SIBLING_SUFFIXES {
         let mut name = db_path.as_os_str().to_os_string();
@@ -1048,7 +1045,10 @@ fn restrict_to_owner(fs: &dyn tddy_fs::Fs, db_path: &Path) -> Result<(), ModelRe
 }
 
 #[cfg(not(unix))]
-fn restrict_to_owner(_fs: &dyn tddy_fs::Fs, _db_path: &Path) -> Result<(), ModelRegistryError> {
+fn restrict_to_owner(
+    _fs: &dyn tddy_fs_contract::Fs,
+    _db_path: &Path,
+) -> Result<(), ModelRegistryError> {
     Ok(())
 }
 

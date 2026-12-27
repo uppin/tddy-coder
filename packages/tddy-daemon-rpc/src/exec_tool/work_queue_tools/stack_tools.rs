@@ -102,6 +102,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         queue_id: &str,
     ) -> Result<WorkQueueAccess, String> {
         tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             &self.sessions_base,
             caller,
             queue_id,
@@ -160,7 +161,8 @@ impl WorkQueueToolPort for DaemonStackTools {
         // reads and schedules ask nobody; an owner the token does not name, or a project the
         // row cannot name, fails inside, as before.
         if let Some((tool, operation)) = vault_gate_of(&op) {
-            if let Ok(Some(project)) = tddy_projects::project_storage::find_project(
+            if let Ok(Some(project)) = tddy_projects::project_storage::find_project_on(
+                &tddy_fs::DiskFs,
                 &self.store.projects_dir(),
                 &scope.project_id,
             ) {
@@ -208,7 +210,7 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
     ) -> DaemonStackTools {
         DaemonStackTools {
-            store: WorkQueueStore::new(sessions_base),
+            store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs)),
             sessions_base: sessions_base.to_path_buf(),
             os_user,
             daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(

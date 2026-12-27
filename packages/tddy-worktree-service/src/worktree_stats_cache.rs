@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 pub(crate) fn build_worktree_stat_snapshots(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     rows: &[WorktreeListRow],
 ) -> Vec<WorktreeStatSnapshot> {
     let mut snapshots = Vec::with_capacity(rows.len());
@@ -38,7 +38,7 @@ pub(crate) fn build_worktree_stat_snapshots(
 }
 
 pub(crate) fn write_worktree_stats_cache_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     snapshots: Vec<WorktreeStatSnapshot>,
 ) {
@@ -58,13 +58,13 @@ pub(crate) fn write_worktree_stats_cache_file(
 /// Tracks expensive git/stat work; used by acceptance tests to ensure list RPC does not re-diff.
 pub struct WorktreeStatsCache {
     root: PathBuf,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     /// Simulates `git diff` / stat work invoked during refresh.
     pub test_git_diff_invocations: AtomicU64,
 }
 
 impl WorktreeStatsCache {
-    pub fn new(root: PathBuf, fs: Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn new(root: PathBuf, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         info!("WorktreeStatsCache::new root={:?}", root);
         Self {
             root,

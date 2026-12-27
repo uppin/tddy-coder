@@ -76,7 +76,7 @@ pub fn verify_syntax(path: &Path) {
 ///
 /// Usage lines are the only place a developer looks for a flag, and both scripts pass unrecognised
 /// arguments straight through to the process they launch — so an undocumented flag is invisible
-/// *and* silently reinterpreted by the daemon or by `tauri dev`.
+/// *and* silently reinterpreted by the daemon or by the desktop launcher.
 pub fn documents_flag_in_usage(contents: &str, flag: &str) -> bool {
     let documented = contents
         .lines()
@@ -96,7 +96,7 @@ pub fn consumes_flag(contents: &str, flag: &str) -> bool {
 }
 
 /// PRD: `--build` and `--resolve-private-repo` are documented, parsed, and consumed by the script
-/// itself — never appended to the arguments handed to `tddy-daemon` or to `tauri dev`.
+/// itself — never appended to the arguments handed to `tddy-daemon` or to the application binary.
 pub fn verify_declares_and_consumes_new_flags(contents: &str, label: &str) {
     log::info!("verify_declares_and_consumes_new_flags: start label={label}");
     for flag in ["--build", "--resolve-private-repo"] {

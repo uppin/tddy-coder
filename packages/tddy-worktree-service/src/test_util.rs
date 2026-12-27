@@ -11,7 +11,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_fs::Fs as _;
+use tddy_fs_contract::Fs as _;
 
 use crate::service::WorktreeServiceImpl;
 
@@ -28,16 +28,17 @@ pub const TEST_USER: &str = "testuser";
 pub fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
     let dir = tempfile::tempdir().expect("create temp dir for test config");
     let path = dir.path().join("config.yaml");
-    tddy_fs::DiskFs
-        .write(&path, b"")
-        .expect("write test config");
-    tddy_fs::DiskFs
-        .write(
-            &dir.path().join("users.yaml"),
-            format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n").as_bytes(),
-        )
-        .expect("write test users");
-    DaemonConfig::load(&path).expect("load test config")
+    // The config is read once, here, so it needs no disk: an in-memory tree at the same paths.
+    let fs = tddy_fs_mem::MemFs::new();
+    fs.create_dir_all(dir.path())
+        .expect("create the test config directory");
+    fs.write(&path, b"").expect("write test config");
+    fs.write(
+        &dir.path().join("users.yaml"),
+        format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n").as_bytes(),
+    )
+    .expect("write test users");
+    DaemonConfig::load_on(&fs, &path).expect("load test config")
 }
 
 /// The standard test token resolver: [`TEST_TOKEN`] is [`TEST_USER`], everything else is nobody.
@@ -52,12 +53,18 @@ pub fn test_user_resolver() -> SessionUserResolver {
 }
 
 /// A [`WorktreeServiceImpl`] rooted at `tddy_data_dir`, serving `os_user`.
-pub fn test_service(git: GitProgram, tddy_data_dir: PathBuf, os_user: &str) -> WorktreeServiceImpl {
+pub fn test_service(
+    git: GitProgram,
+    tddy_data_dir: PathBuf,
+    os_user: &str,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+) -> WorktreeServiceImpl {
     WorktreeServiceImpl::new(
         git,
         test_config_for_os_user(os_user),
         tddy_data_dir,
         test_user_resolver(),
+        fs,
     )
 }
 

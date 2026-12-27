@@ -47,13 +47,15 @@ use tddy_testing_commons::wait::eventually_awaiting;
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
-/// The common room both daemons meet in, named afresh for each run of this suite. The LiveKit
-/// server is shared with every other checkout running these suites against the same testkit
-/// container, and daemons with this suite's fixed instance ids in a fixed room would discover — and
-/// collide with — another run's.
-fn the_common_room() -> &'static str {
-    static NAME: OnceLock<String> = OnceLock::new();
-    NAME.get_or_init(|| format!("session-room-split-lobby-{}", uuid::Uuid::new_v4()))
+/// The common room both daemons meet in, named afresh for each fixture — not once per process.
+/// The LiveKit server is shared with every other checkout running these suites against the same
+/// testkit container, and daemons with this suite's fixed instance ids in a fixed room would
+/// discover — and collide with — another run's. Bazel runs the `#[serial]` tests of one binary in
+/// one process (nextest gave each its own), so four daemon generations would otherwise reuse one
+/// lobby and fight over the same two identities: a generation's participant leaving as the next
+/// joins is a duplicate-identity fight the peer registry reads as the peer's departure.
+fn a_common_room() -> String {
+    format!("session-room-split-lobby-{}", uuid::Uuid::new_v4())
 }
 /// The daemon that runs the agent — this session's facilitating daemon, and its room's host.
 const AGENT_INSTANCE_ID: &str = "session-room-agent-host";
@@ -73,8 +75,11 @@ const POLL_INTERVAL_MS: u64 = 200;
 fn the_signing_key_of(instance_id: &str) -> DaemonSigningKey {
     static KEYS: OnceLock<tempfile::TempDir> = OnceLock::new();
     let keys = KEYS.get_or_init(|| tempfile::tempdir().expect("a directory for this run's keys"));
-    DaemonSigningKey::load_or_generate(&keys.path().join(format!("{instance_id}-signing_key.pem")))
-        .expect("a daemon generates its keypair")
+    DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &keys.path().join(format!("{instance_id}-signing_key.pem")),
+    )
+    .expect("a daemon generates its keypair")
 }
 
 /// The credential the browser presents on every call here, signed by the agent's daemon — the one
@@ -240,11 +245,11 @@ fn write_daemon_yaml(
     ws_url: &str,
     instance_id: &str,
     os_user: &str,
+    common_room: &str,
 ) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("daemon.yaml");
     let true_path = true_bin();
-    let common_room = the_common_room();
     let yaml = format!(
         r#"
 daemon_instance_id: {instance_id}
@@ -283,9 +288,10 @@ async fn a_daemon(
     os_user: &str,
     repo: &Path,
     claude_binary: &str,
+    common_room: &str,
 ) -> Daemon {
-    let (config_dir, config_path) = write_daemon_yaml(ws_url, instance_id, os_user);
-    let config = tddy_daemon_kernel::config::DaemonConfig::load(&config_path)
+    let (config_dir, config_path) = write_daemon_yaml(ws_url, instance_id, os_user, common_room);
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
         .expect("daemon.yaml must load");
 
     let sessions = tempfile::tempdir().unwrap();
@@ -371,9 +377,10 @@ async fn serve_rpc_participant(
     ws_url: &str,
     instance_id: &str,
     service: Arc<DaemonSessionHost>,
+    common_room: &str,
 ) -> tokio::task::JoinHandle<()> {
     let token = livekit
-        .generate_token(the_common_room(), &rpc_identity(instance_id))
+        .generate_token(common_room, &rpc_identity(instance_id))
         .expect("LiveKit token for a daemon's RPC participant");
     daemon_rpc_participant::serve_daemon_rpc_participant(ws_url, &token, &service).await
 }
@@ -431,12 +438,14 @@ impl SplitSession {
             .build();
         let claude_stub = claude_stub.to_str().expect("stub path is valid UTF-8");
 
+        let common_room = a_common_room();
         let codebase = a_daemon(
             &ws_url,
             CODEBASE_INSTANCE_ID,
             &os_user,
             repo_dir.path(),
             claude_stub,
+            &common_room,
         )
         .await;
         let agent = a_daemon(
@@ -445,6 +454,7 @@ impl SplitSession {
             &os_user,
             repo_dir.path(),
             claude_stub,
+            &common_room,
         )
         .await;
 
@@ -453,11 +463,17 @@ impl SplitSession {
             &ws_url,
             CODEBASE_INSTANCE_ID,
             codebase.service.clone(),
+            &common_room,
         )
         .await;
-        let agent_rpc =
-            serve_rpc_participant(&livekit, &ws_url, AGENT_INSTANCE_ID, agent.service.clone())
-                .await;
+        let agent_rpc = serve_rpc_participant(
+            &livekit,
+            &ws_url,
+            AGENT_INSTANCE_ID,
+            agent.service.clone(),
+            &common_room,
+        )
+        .await;
 
         wait_until_discovered(&agent.service, a_caller_token(), CODEBASE_INSTANCE_ID).await;
         // Asked with a credential the codebase daemon issued itself: until it has discovered the
@@ -485,19 +501,19 @@ impl SplitSession {
             .expect("a split session must start")
             .into_inner();
 
-        let agent_meta = tddy_core::read_session_metadata(&unified_session_dir_path(
-            &agent.sessions_base,
-            &started.session_id,
-        ))
+        let agent_meta = tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &unified_session_dir_path(&agent.sessions_base, &started.session_id),
+        )
         .expect("the agent session's metadata must be readable");
         let codebase_session_id = agent_meta
             .codebase_session_id
             .expect("a split session records the workspace session holding its codebase");
         let worktree = PathBuf::from(
-            tddy_core::read_session_metadata(&unified_session_dir_path(
-                &codebase.sessions_base,
-                &codebase_session_id,
-            ))
+            tddy_core::read_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &unified_session_dir_path(&codebase.sessions_base, &codebase_session_id),
+            )
             .expect("the workspace session's metadata must be readable")
             .repo_path
             .expect("the workspace session records its worktree"),

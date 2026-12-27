@@ -79,6 +79,7 @@ pub fn a_project_with_a_session_on_its_worktree() -> AProjectWithASession {
         tddy_workspace_bins::git_stub::git_program(),
         data_dir.path().to_path_buf(),
         &os_user,
+        tddy_fs_testing::disk_fs(),
     );
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("a projects directory");
@@ -115,7 +116,8 @@ pub fn a_project_with_a_session_on_its_worktree() -> AProjectWithASession {
     );
 
     let project_id = "code-index-project".to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -142,7 +144,8 @@ pub fn a_project_with_a_session_on_its_worktree() -> AProjectWithASession {
         .join(tddy_core::output::SESSIONS_SUBDIR)
         .join(THE_SESSION);
     std::fs::create_dir_all(&session_dir).expect("the session's directory");
-    tddy_core::write_session_metadata(
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &a_session_metadata()
             .with_session_id(THE_SESSION)
@@ -178,7 +181,8 @@ impl AProjectWithASession {
     /// created.
     #[allow(dead_code)] // code_index_watch_acceptance only
     pub fn whose_session_has_no_worktree_yet(self) -> Self {
-        tddy_core::write_session_metadata(
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
             &self.session_dir,
             &a_session_metadata()
                 .with_session_id(THE_SESSION)

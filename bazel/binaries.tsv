@@ -17,6 +17,11 @@ tddy-index-daemon	//packages/tddy-index-daemon:bin-tddy-index-daemon	release,dis
 tddy-ios-emulator	//packages/tddy-ios-emulator/whole:tddy-ios-emulator-whole	release,dist,dev
 tddy-git-clone	//packages/tddy-git-clone:tddy-git-clone	release,dist,dev
 tddy-sandbox-app	//packages/tddy-sandbox-app:bin-tddy-sandbox-app	release
+# The Tddy Desktop application: the production binary `./release --desktop` stages and the Snapshot
+# desktop jobs bundle (the development and e2e binaries the launchers stage by label, so the label
+# each starts is named where it is started — see `desktop-dev` and `packages/tddy-desktop/package.json`).
+tddy-desktop	//packages/tddy-desktop/src-tauri:tddy-desktop-production	desktop
+tddy-desktop-e2e	//packages/tddy-desktop/src-tauri:bin-tddy-desktop-wdio	desktop-e2e
 tddy-demo	//packages/tddy-demo:tddy-demo	fixtures
 tddy-demo-tui	//packages/tddy-demo-tui:tddy-demo-tui	fixtures
 tddy-acp-stub	//packages/tddy-acp-stub:tddy-acp-stub	fixtures

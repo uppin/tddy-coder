@@ -42,7 +42,7 @@ pub fn record_turn(
     at_unix_ms: i64,
 ) -> io::Result<()> {
     for frame in whole_turn_frames(prompt, outcome, at_unix_ms) {
-        append_conversation_frame(session_dir, conversation_id, &frame)?;
+        append_conversation_frame(&tddy_fs::DiskFs, session_dir, conversation_id, &frame)?;
     }
     Ok(())
 }

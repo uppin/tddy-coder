@@ -70,8 +70,9 @@ pub trait HostUserFiles: Send + Sync {
 }
 
 /// The live reader: passwd for the home directory, a child process for the read.
-#[derive(Default)]
 pub struct SpawnedHostUserFiles {
+    /// The filesystem port `cat` and `find` are looked up through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The brokered runner the reads run through on a supervised host; `None` spawns directly.
     user_runner: Option<std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
 }
@@ -105,6 +106,15 @@ pub fn format_brokered_capture_output(
 }
 
 impl SpawnedHostUserFiles {
+    /// A reader spawning in-process, its programs looked up through `fs`.
+    #[must_use]
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
+            fs,
+            user_runner: None,
+        }
+    }
+
     /// Run this reader's as-user commands through `runner` — the supervisor's brokered
     /// spawn on a supervised host — instead of spawning them in-process.
     #[must_use]
@@ -146,8 +156,11 @@ impl HostUserFiles for SpawnedHostUserFiles {
         // Resolved before spawning, exactly as node 4's probes resolve `git` and `gh`:
         // `run_capture_as_user` anchors a relative program to the daemon's own toolchain root and
         // never consults `PATH`, so a bare "cat" would try to exec `<daemon-cwd>/cat`.
-        let cat = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("cat")
-            .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
+        let cat = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            self.fs.as_ref(),
+            "cat",
+        )
+        .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
         // An OpenSSH private key is ASCII armour, so a lossy decode cannot alter one. A file that
         // is not one fails the parse, which is the same refusal a missing file gets.
         self.capture(os_user, &cat, &[path.display().to_string()])
@@ -169,8 +182,11 @@ impl HostUserFiles for SpawnedHostUserFiles {
     /// their own.
     #[cfg(unix)]
     fn list_files_as_user(&self, os_user: &str, dir: &Path) -> Result<Vec<PathBuf>, String> {
-        let find = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("find")
-            .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
+        let find = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            self.fs.as_ref(),
+            "find",
+        )
+        .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
         let listed = self.capture(
             os_user,
             &find,

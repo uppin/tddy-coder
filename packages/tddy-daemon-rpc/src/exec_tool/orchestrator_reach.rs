@@ -25,7 +25,7 @@ use tddy_daemon_kernel::user_paths::{home_dir_for_user, projects_path_for_user};
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::path_grants::{PathGrantMode, PathGrantStore};
-use tddy_tool_engine::reach::{execute_in_reach, is_reach_tool, ReadReach};
+use tddy_tool_engine::reach::{execute_in_reach_on, is_reach_tool, ReadReach};
 
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
@@ -83,7 +83,7 @@ pub(super) fn granted_write_path(session_dir: &Path, path: &str) -> Option<Grant
 /// Whether the session whose directory is `session_dir` records an orchestrator role; an unreadable
 /// record is not one.
 fn is_orchestrator_session(session_dir: &Path) -> bool {
-    tddy_core::read_session_metadata(session_dir)
+    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
         .ok()
         .and_then(|metadata| metadata.session_role)
         .as_deref()
@@ -128,7 +128,8 @@ impl ExecToolRpcHandler {
         let reach = self
             .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
             .await?;
-        let outcome = execute_in_reach(&reach, &req.tool_name, &req.args_json).await;
+        let outcome =
+            execute_in_reach_on(&tddy_fs::DiskFs, &reach, &req.tool_name, &req.args_json).await;
         let response = ExecuteToolResponse {
             result_json: outcome.result_json,
             is_error: outcome.is_error,
@@ -255,17 +256,19 @@ fn project_worktrees(inputs: &ReachInputs) -> Vec<PathBuf> {
     let Some(projects_dir) = &inputs.projects_dir else {
         return Vec::new();
     };
-    let projects = match tddy_projects::project_storage::read_projects(projects_dir) {
-        Ok(projects) => projects,
-        Err(e) => {
-            log::warn!("orchestrator reach: cannot read the project list: {e}");
-            return Vec::new();
-        }
-    };
+    let projects =
+        match tddy_projects::project_storage::read_projects_on(&tddy_fs::DiskFs, projects_dir) {
+            Ok(projects) => projects,
+            Err(e) => {
+                log::warn!("orchestrator reach: cannot read the project list: {e}");
+                return Vec::new();
+            }
+        };
     projects
         .iter()
         .filter_map(|project| {
             tddy_projects::project_storage::main_repo_path_for_host(
+                &tddy_fs::DiskFs,
                 projects_dir,
                 &project.project_id,
                 &inputs.local_instance_id,

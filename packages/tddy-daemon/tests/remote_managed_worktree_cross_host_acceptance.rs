@@ -91,8 +91,11 @@ const TEST_PROJECT_ID: &str = "split-placement-proj";
 fn the_signing_key_of(instance_id: &str) -> DaemonSigningKey {
     static KEYS: OnceLock<tempfile::TempDir> = OnceLock::new();
     let keys = KEYS.get_or_init(|| tempfile::tempdir().expect("a directory for this run's keys"));
-    DaemonSigningKey::load_or_generate(&keys.path().join(format!("{instance_id}-signing_key.pem")))
-        .expect("a daemon generates its keypair")
+    DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &keys.path().join(format!("{instance_id}-signing_key.pem")),
+    )
+    .expect("a daemon generates its keypair")
 }
 
 /// The credential the browser presents on every call here, signed by the agent's daemon — the one
@@ -256,7 +259,8 @@ async fn a_daemon(
     codebase_provisioner: Option<Arc<dyn WorkspaceSandboxProvisioner>>,
 ) -> Daemon {
     let (config_dir, config_path) = write_livekit_daemon_yaml(ws_url, instance_id, os_user);
-    let config = tddy_daemon_kernel::config::DaemonConfig::load(&config_path).unwrap();
+    let config =
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).unwrap();
 
     let sessions = tempfile::tempdir().unwrap();
     register_project(&sessions.path().join("projects"), repo);
@@ -541,7 +545,7 @@ fn a_repo_linking_claude_skills_to_agents_skills(dir: &Path) {
 
 fn session_metadata_on(sessions_base: &Path, session_id: &str) -> tddy_core::SessionMetadata {
     let dir = unified_session_dir_path(sessions_base, session_id);
-    tddy_core::read_session_metadata(&dir)
+    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
         .unwrap_or_else(|e| panic!("session metadata for {session_id} must be readable: {e}"))
 }
 

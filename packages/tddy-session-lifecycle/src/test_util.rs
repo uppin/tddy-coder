@@ -61,7 +61,7 @@ fn config_from_mapping(yaml: &str, users_yaml: &str) -> DaemonConfig {
     tddy_fs::DiskFs
         .write(&dir.path().join("users.yaml"), users_yaml.as_bytes())
         .expect("write test users");
-    DaemonConfig::load(&path).expect("load test config")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("load test config")
 }
 
 fn new_connection_service(sessions_base: PathBuf) -> Arc<DaemonSessionHost> {
@@ -124,7 +124,7 @@ pub fn coding_agents_with_binaries_over(
     overrides_dir: &std::path::Path,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
-    let registry = tddy_coding_agent_specs::load_agent_registry(overrides_dir)
+    let registry = tddy_coding_agent_specs::load_agent_registry(&tddy_fs::DiskFs, overrides_dir)
         .expect("the coding agents and their overrides load");
     let env = binaries
         .iter()
@@ -491,6 +491,7 @@ pub async fn wait_until_peer_discovered(
         config,
         std::path::Path::new("/nonexistent-list-eligible-daemons-reads-no-files"),
         user_resolver,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )
     .with_eligible_daemon_source(eligible);
 

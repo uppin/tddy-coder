@@ -7,7 +7,8 @@
 use std::path::Path;
 
 use tddy_coding_subagent::launcher::{
-    claim_headless_conversation_dir, headless_conversation_dir, sweep_headless_dirs, HEADLESS_DIR,
+    claim_headless_conversation_dir_on, headless_conversation_dir, sweep_headless_dirs_on,
+    HEADLESS_DIR,
 };
 
 /// The durable instance id of the daemon sweeping.
@@ -18,7 +19,8 @@ const ANOTHER_DAEMON: &str = "dev";
 /// A conversation's headless files, as the daemon `owner` writes them.
 fn a_conversation_of(data_dir: &Path, owner: &str, conversation: &str) {
     let dir = headless_conversation_dir(data_dir, conversation);
-    claim_headless_conversation_dir(&dir, owner).expect("claim the conversation dir");
+    claim_headless_conversation_dir_on(&tddy_fs_testing::DiskFs, &dir, owner)
+        .expect("claim the conversation dir");
     std::fs::write(dir.join("mcp.json"), "{\"mcpServers\":{}}").expect("mcp config");
 }
 
@@ -44,7 +46,8 @@ fn the_sweep_removes_every_headless_conversation_this_daemon_left() {
     let data_dir = a_data_dir_left_by_a_stopped_daemon();
 
     // When
-    let mut swept = sweep_headless_dirs(data_dir.path(), THIS_DAEMON).expect("the sweep succeeds");
+    let mut swept = sweep_headless_dirs_on(&tddy_fs_testing::DiskFs, data_dir.path(), THIS_DAEMON)
+        .expect("the sweep succeeds");
 
     // Then
     swept.sort();
@@ -62,7 +65,8 @@ fn the_sweep_leaves_another_daemons_conversations_alone() {
     a_conversation_of(data_dir.path(), ANOTHER_DAEMON, "conv-theirs");
 
     // When this daemon sweeps
-    sweep_headless_dirs(data_dir.path(), THIS_DAEMON).expect("the sweep succeeds");
+    sweep_headless_dirs_on(&tddy_fs_testing::DiskFs, data_dir.path(), THIS_DAEMON)
+        .expect("the sweep succeeds");
 
     // Then the other daemon's conversation keeps its files
     let theirs = headless_conversation_dir(data_dir.path(), "conv-theirs");
@@ -81,7 +85,8 @@ fn the_sweep_leaves_a_directory_that_names_no_daemon_alone() {
     std::fs::create_dir_all(&unclaimed).expect("unclaimed dir");
 
     // When
-    sweep_headless_dirs(data_dir.path(), THIS_DAEMON).expect("the sweep succeeds");
+    sweep_headless_dirs_on(&tddy_fs_testing::DiskFs, data_dir.path(), THIS_DAEMON)
+        .expect("the sweep succeeds");
 
     // Then
     assert!(
@@ -96,7 +101,8 @@ fn the_sweep_leaves_the_rest_of_the_data_directory_alone() {
     let data_dir = a_data_dir_left_by_a_stopped_daemon();
 
     // When
-    sweep_headless_dirs(data_dir.path(), THIS_DAEMON).expect("the sweep succeeds");
+    sweep_headless_dirs_on(&tddy_fs_testing::DiskFs, data_dir.path(), THIS_DAEMON)
+        .expect("the sweep succeeds");
 
     // Then
     assert!(data_dir.path().join("agents/explorer.yaml").exists());
@@ -109,7 +115,7 @@ fn a_data_directory_with_no_headless_files_is_swept_without_error() {
     assert!(!data_dir.path().join(HEADLESS_DIR).exists());
 
     // When / Then
-    let swept = sweep_headless_dirs(data_dir.path(), THIS_DAEMON)
+    let swept = sweep_headless_dirs_on(&tddy_fs_testing::DiskFs, data_dir.path(), THIS_DAEMON)
         .expect("nothing to sweep is not an error");
     assert!(swept.is_empty());
 }

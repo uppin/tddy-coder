@@ -86,7 +86,11 @@ impl ExecToolRpcHandler {
         let os_user = self.os_user_of(session_token)?;
         let projects_dir = projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        tddy_projects::project_storage::refuse_if_project_deleted(&projects_dir, project_id)
+        tddy_projects::project_storage::refuse_if_project_deleted(
+            &tddy_fs::DiskFs,
+            &projects_dir,
+            project_id,
+        )
     }
 
     /// Run `req`'s tool on this host. The one place the exec-tool handlers reach the local runner,
@@ -294,7 +298,7 @@ impl ExecToolRpcHandler {
         let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
             Status::not_found(format!(
                 "session {session_id}: cannot read its record to tell which tools it is offered ({e})"
             ))
@@ -309,8 +313,13 @@ impl ExecToolRpcHandler {
                     .unwrap_or_else(|| empty_coding_agents()),
             ),
         );
-        with_work_and_group_session_tools_offered_to(catalogue, &sessions_base, session_id)
-            .map_err(|e| Status::permission_denied(format!("the work tools are refused: {e}")))
+        with_work_and_group_session_tools_offered_to(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            catalogue,
+            &sessions_base,
+            session_id,
+        )
+        .map_err(|e| Status::permission_denied(format!("the work tools are refused: {e}")))
     }
 
     /// The OS user `session_token` maps to, as the start path resolves it.

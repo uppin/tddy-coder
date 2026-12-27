@@ -402,9 +402,16 @@ pub(crate) mod source_scan;
 
 pub(crate) mod module_files;
 
+mod bazel_deps;
+
+mod build_file;
+
 mod carried;
 
 mod test_modules;
+
+mod moved_test;
+pub(crate) use moved_test::test_binary_resolution;
 
 pub(crate) mod survey;
 
@@ -428,6 +435,7 @@ mod test_binary;
 pub use test_binary::*;
 
 pub(crate) mod manifest_edits;
+pub(crate) use manifest_edits::normalized;
 
 pub(crate) mod use_group;
 

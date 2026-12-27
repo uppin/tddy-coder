@@ -31,7 +31,7 @@ impl WorktreeServiceImpl {
         if !session_dir.is_dir() {
             return Err(Status::not_found("session not found"));
         }
-        if crate::target_worktrees::target_session_in(&session_dir).is_some() {
+        if crate::target_worktrees::target_session_in(self.fs.as_ref(), &session_dir).is_some() {
             // TODO: no target-side sync-state reader yet —
             // docs/dev/todo/2026-11-22-target-session-inspector-has-no-sync-state-or-pr.md
             return Ok(Response::new(WorktreeSyncState {
@@ -40,7 +40,7 @@ impl WorktreeServiceImpl {
                 ..Default::default()
             }));
         }
-        let worktree = tddy_core::read_session_metadata(&session_dir)
+        let worktree = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| Status::internal(format!("session metadata: {e}")))?
             .repo_path
             .map(PathBuf::from)
@@ -96,7 +96,7 @@ impl WorktreeServiceImpl {
             return Err(Status::not_found("session not found"));
         }
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-        if crate::target_worktrees::target_session_in(&session_dir).is_some() {
+        if crate::target_worktrees::target_session_in(self.fs.as_ref(), &session_dir).is_some() {
             // TODO: a target session's branch lives on another host; its PR is not read from here —
             // docs/dev/todo/2026-11-22-target-session-inspector-has-no-sync-state-or-pr.md
             let view = SessionPullRequestView {
@@ -110,9 +110,9 @@ impl WorktreeServiceImpl {
             .pull_requests
             .get()
             .ok_or_else(|| Status::failed_precondition("this daemon reads no pull requests"))?;
-        let metadata = tddy_core::read_session_metadata(&session_dir)
+        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| Status::internal(format!("session metadata: {e}")))?;
-        let branch = tddy_core::read_changeset(&session_dir)
+        let branch = tddy_core::read_changeset_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| Status::internal(format!("session changeset: {e}")))?
             .branch
             .ok_or_else(|| Status::failed_precondition("the session records no branch"))?;

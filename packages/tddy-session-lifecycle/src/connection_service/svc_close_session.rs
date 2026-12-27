@@ -150,14 +150,18 @@ impl DaemonSessionHost {
         )
         .ok_or_else(|| "the projects of the session's user cannot be resolved".to_string())?;
         let project_id = ctx.metadata.project_id.clone();
-        let project = tddy_projects::project_storage::find_project(&projects_dir, &project_id)
-            .map_err(|e| format!("the projects cannot be read: {e:#}"))?
-            .ok_or_else(|| {
-                format!(
-                    "the session's project {project_id} is not registered on this daemon, so the \
+        let project = tddy_projects::project_storage::find_project_on(
+            &tddy_fs::DiskFs,
+            &projects_dir,
+            &project_id,
+        )
+        .map_err(|e| format!("the projects cannot be read: {e:#}"))?
+        .ok_or_else(|| {
+            format!(
+                "the session's project {project_id} is not registered on this daemon, so the \
                      clone its worktree belongs to is unknown"
-                )
-            })?;
+            )
+        })?;
         let (repo, worktree) = (
             PathBuf::from(project.main_repo_path),
             worktree.to_path_buf(),
@@ -173,8 +177,9 @@ impl DaemonSessionHost {
             )
             .await;
         }
-        let there = tddy_worktree_service::worktrees::path_is_present(&worktree)
-            .map_err(|error| error.to_string())?;
+        let there =
+            tddy_worktree_service::worktrees::path_is_present_on(&tddy_fs::DiskFs, &worktree)
+                .map_err(|error| error.to_string())?;
         if there && !planned_present {
             return Err(close_task::reappeared());
         }
@@ -182,7 +187,10 @@ impl DaemonSessionHost {
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::worktrees::force_remove_worktree_under_repo(
-                &git, &repo, &worktree,
+                &git,
+                &tddy_fs::DiskFs,
+                &repo,
+                &worktree,
             )
         })
         .await
@@ -226,7 +234,7 @@ fn held_session(session_dir: &Path) -> Result<SessionMetadata, Status> {
             tddy_session_agents::peer_session_answer::SESSION_NOT_HELD_HERE,
         ));
     }
-    tddy_core::read_session_metadata(session_dir).map_err(|error| {
+    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|error| {
         Status::internal(format!(
             "the record of the session in {} cannot be read: {error}",
             session_dir.display()

@@ -6,6 +6,7 @@
 //! [`Options`] without caring how it was read.
 
 use crate::backends::rust::{discard, ProgressSink, RustSupport, WAIT_HEARTBEAT};
+use crate::bazel::Bazel;
 use crate::language::SupportRegistry;
 use crate::spawn_record::SpawnRecorder;
 use crate::{RestructureError, Result};
@@ -122,10 +123,15 @@ pub struct Options {
     /// end rather than one per caller — the audience is whoever is working out why a seam behaved
     /// as it did, not the person waiting. Silent by default, like the other two.
     pub trace: fn(&str),
-    /// Where a record of every process this run starts goes: `git`, `cargo check`, `rustfmt`.
+    /// Where a record of every process this run starts goes: `git`, `cargo check` or `bazel build`,
+    /// `rustfmt`.
     ///
     /// Silent by default, like the three above. A failure to write the record never fails the run.
     pub spawns: SpawnRecorder,
+    /// The Bazel a Bazel workspace is checked with: `TDDY_BAZEL`'s, or `bazel` on a clean `PATH`.
+    ///
+    /// A collaborator, like the sinks above: no flag sets it, and a test names a stand-in.
+    pub bazel: Bazel,
     /// How often a wait that lasts says what it is waiting for, through [`Self::progress`].
     ///
     /// Not a budget: no wait ends at it, and a run still waits until the server is ready or its
@@ -190,6 +196,7 @@ impl Options {
             account: discard(),
             trace: untraced,
             spawns: SpawnRecorder::discard(),
+            bazel: Bazel::default(),
             wait_heartbeat: WAIT_HEARTBEAT,
             installed: Arc::new(SupportRegistry::new()),
             installed_clients: Vec::new(),

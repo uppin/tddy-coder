@@ -29,7 +29,7 @@ fn desktop_dev_bash_syntax_is_valid() {
 }
 
 /// `--build` and `--resolve-private-repo` must be documented and consumed by the script, not
-/// forwarded to `tauri dev` — which accepts neither and would fail on them.
+/// forwarded to the application binary — which accepts neither and would fail on them.
 #[test]
 fn desktop_dev_declares_build_and_private_repo_flags() {
     // Given
@@ -40,7 +40,7 @@ fn desktop_dev_declares_build_and_private_repo_flags() {
 }
 
 /// `--build` must stage the `dev` set, so the app's sibling binaries land in `target/debug` beside
-/// the `tddy-desktop` binary `tauri dev` produces.
+/// the `tddy-desktop` binary Bazel builds.
 #[test]
 fn desktop_dev_build_flag_stages_the_dev_set() {
     // Given

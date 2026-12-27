@@ -13,7 +13,15 @@ async fn read_lints_returns_the_stub_when_no_executor_is_registered() {
     let registry = TaskRegistry::new();
 
     // When ReadLints is invoked
-    let outcome = execute_tool(Path::new("/tmp"), "ReadLints", "{}", &registry, "session-1").await;
+    let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
+        Path::new("/tmp"),
+        "ReadLints",
+        "{}",
+        &registry,
+        "session-1",
+    )
+    .await;
 
     // Then it returns the empty no-linter stub rather than erroring
     assert!(

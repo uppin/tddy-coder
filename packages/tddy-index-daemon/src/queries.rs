@@ -54,7 +54,7 @@ async fn anchor_covering(
 ) -> Result<AnchorsResponse, Status> {
     let at = anchored_position(&request)?;
 
-    let _queued = index.hold(&root).await;
+    let queued = index.hold(&root).await;
     let options = Options {
         command: Command::Anchors,
         target: Some(PathBuf::from(&request.file)),
@@ -71,7 +71,7 @@ async fn anchor_covering(
     let client = if options.is_served_without_a_server(std::path::Path::new(&request.file)) {
         None
     } else {
-        Some(index.client_for(&root).await?)
+        Some(index.client_for_turn(&root, &queued).await?)
     };
 
     // A unary handler has no stream to learn its caller left through, but it is dropped when the
@@ -197,9 +197,9 @@ async fn snapshotted(
         ..Options::new(index.fs_arc())
     };
 
-    let _queued = index.hold(&root).await;
+    let queued = index.hold(&root).await;
     let client = if options.plan_item_anchors_need_a_server() {
-        Some(index.client_for(&root).await?)
+        Some(index.client_for_turn(&root, &queued).await?)
     } else {
         None
     };

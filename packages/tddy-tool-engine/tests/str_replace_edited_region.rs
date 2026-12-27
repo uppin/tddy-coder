@@ -50,6 +50,7 @@ fn numbered_lines(count: usize) -> String {
 
 async fn replace(worktree: &TempDir, old: &str, new: &str) -> serde_json::Value {
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         "StrReplace",
         &serde_json::json!({ "path": A_FILE, "old_string": old, "new_string": new }).to_string(),

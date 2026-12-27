@@ -126,7 +126,7 @@ allowed_tools:
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     DaemonSessionHost::new(
         config.clone(),
@@ -247,6 +247,7 @@ impl World {
         let session_dir = unified_session_dir_path(self.data_dir.path(), "resumed-session");
         std::fs::create_dir_all(&session_dir).unwrap();
         write_session_yaml(
+            &tddy_fs::DiskFs,
             &session_dir,
             &a_session_metadata()
                 .with_session_id("resumed-session")

@@ -172,11 +172,15 @@ impl DaemonSessionHost {
     /// The host's tmux, as the terminal surface asks it.
     fn session_tmux(&self) -> Arc<dyn TmuxHost> {
         tddy_cli_sessions::tmux::set_user_runner(
-            tddy_spawn::brokered_user_runner::BackendUserRunner::new(self.spawn_backend()),
+            tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                self.spawn_backend(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            ),
         );
         Arc::new(tmux_host::SessionTmux {
             user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 self.spawn_backend(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ),
             tddy_data_dir: self.tddy_data_dir.clone(),
             target_shell: self.launch_sessions().tab_target_shell(),

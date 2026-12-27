@@ -109,3 +109,6 @@ local.bun.lock
 # Bazel's lockfile is a per-worktree cache, not a pin: ~5 MB of generated crate_universe output that every
 # Cargo.lock change on master would make stale, with nothing on CI to refresh it (docs/dev/guides/bazel.md).
 /MODULE.bazel.lock
+
+# rules_rust's rust-analyzer project generator writes its warnings here (a restructure in this workspace runs it).
+.vscode/.rules_rust_analyzer/

@@ -4,10 +4,19 @@ tddy_rust_crate(
     name = "tddy-vm-testkit",
     testonly = True,
     deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-vm",
     ],
-    # The real-boot acceptance suites moved here from `tddy-vm`; `vm_library_acceptance` stays excluded as it was there.
-    excluded_tests = ["tests/vm_library_acceptance.rs"],
+    # The suites that boot a guest (their tests are `#[ignore]`d): non-hermetic qemu targets, run by
+    # `scripts/bazel-vm-tests.sh`. `vm_library_acceptance` also holds tests that boot nothing.
+    nonhermetic_tests = [
+        "tests/bake_provisioning_acceptance.rs",
+        "tests/cloud_init_acceptance.rs",
+        "tests/tddy_host_vm_acceptance.rs",
+        "tests/vm_boot_control_acceptance.rs",
+        "tests/vm_library_acceptance.rs",
+    ],
     # `deploys_every_binary_the_install_script_requires` reads the repository's `./install`, two levels above the package.
     test_data = ["//:install"],
 )

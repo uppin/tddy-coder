@@ -31,8 +31,13 @@ pub struct WorkflowRecipeResolver;
 impl WorkflowRecipeResolver {
     pub fn from_cli_name(git: &GitProgram, name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
         log::debug!("WorkflowRecipeResolver::from_cli_name(name={:?})", name);
-        resolve_workflow_recipe_from_cli_name(git, name)
+        disk_recipe(git, name)
     }
+}
+
+/// The recipe `name` (trimmed) names, running `git` over the real disk.
+pub(crate) fn disk_recipe(git: &GitProgram, name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
+    resolve_workflow_recipe_from_cli_name(git, name.trim(), Arc::new(tddy_fs::DiskFs))
 }
 
 #[cfg(test)]
@@ -44,6 +49,7 @@ mod tests {
         let a = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "tdd",
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .expect("tdd");
         let b = WorkflowRecipeResolver::from_cli_name(

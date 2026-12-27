@@ -54,7 +54,7 @@ fn a_daemon_whose_session_records(
         None => builder.build(),
     };
     metadata.target = target;
-    write_session_yaml(&session_dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
     ADaemon {
         session_dir,
         _dirs: vec![sessions_dir],

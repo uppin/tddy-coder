@@ -31,8 +31,10 @@ use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::pending_question::{write_pending_question, PendingQuestion};
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -251,11 +253,7 @@ pub fn tddy_tools_binary() -> PathBuf {
 /// The OS user the test process runs as — a real, resolvable user, so a host spawn needs no
 /// privilege drop.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A stub agent: touches `marker`, reports its argv, cwd and the route variables
@@ -536,7 +534,8 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config_without_agent_sections();
-    let registry = CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the coding-agent registry loads");
     let vault_dir = spec.meta_account.then(|| tempfile::tempdir().unwrap());
     let vaults = vault_dir
         .as_ref()
@@ -830,7 +829,7 @@ impl ARegistryDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata(&session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
     }
 
     /// What `ReportSessionStatus` answers when `session_id`'s hook reports `Running`.
@@ -859,8 +858,8 @@ impl ARegistryDaemon {
     pub fn restart_with_tool(mut self, name: &str, yaml: &str) -> Self {
         let tools_dir = self.tddy_home.join("tools");
         std::fs::write(tools_dir.join(name), yaml).unwrap();
-        self.registry =
-            CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+        self.registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+            .expect("the coding-agent registry loads");
         self.manager = Arc::new(CliSessionManager::new());
         self.service = a_running_daemon(
             &self.config,
@@ -885,17 +884,19 @@ impl ARegistryDaemon {
             .expect("the orchestrating acme-cli session starts on the host");
         self.stub_report(&orchestrator).await;
         let child_dir = self.session_dir(child);
-        let mut changeset = tddy_core::read_changeset(&child_dir).unwrap_or_default();
+        let mut changeset =
+            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.clone());
         changeset.orchestrator_daemon_instance_id = None;
-        tddy_core::write_changeset(&child_dir, &changeset).unwrap();
+        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset).unwrap();
         orchestrator
     }
 
     /// `session_id`'s agent asks for permission to run `cargo publish` as [`PERMISSION_REQUEST_ID`],
     /// as `#home-inbox` 3/8 records it.
     pub fn asks_for_a_permission(&self, session_id: &str) {
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(session_id),
             &PendingQuestion {
                 kind: "permission".to_string(),
@@ -958,7 +959,8 @@ impl ARegistryDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id)).expect("the session records metadata")
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session records metadata")
     }
 
     /// The stub's path as the host resolves it.
@@ -967,37 +969,12 @@ impl ARegistryDaemon {
     }
 
     /// What the stub of `session_id` reported, once it has reported all of it.
+    ///
+    /// Opened `FROM_OFFSET` 0: the whole retained output, then exactly what is written after it,
+    /// whenever the stream opens. A `TAIL` open replays the ring's tail and then resizes and drains
+    /// the broadcast by design, so what a stub prints around that moment is gone, `STUB-END`
+    /// included.
     pub async fn stub_report(&self, session_id: &str) -> AStubReport {
-        // The first open only waits for the stub to finish its report: a `Tail` open drops what the
-        // stub writes between the replayed last frame and the live subscription, so a report read
-        // from it can miss a line. Once `STUB-END` is on the terminal the stub writes nothing more
-        // (it sits on `cat`), and a `FromOffset(0)` open replays the whole report from the capture.
-        let finished = self
-            .terminal_output(session_id, StreamReplayMode::Tail, 200, 24)
-            .await;
-        assert!(
-            finished.contains("STUB-END"),
-            "the stub finished its report within {TERMINAL_OBSERVE:?}; it showed: {finished}"
-        );
-        let replayed = self
-            .terminal_output(session_id, StreamReplayMode::FromOffset, 0, 0)
-            .await;
-        assert!(
-            replayed.contains("STUB-END"),
-            "the terminal replays the stub's finished report; it replayed: {replayed}"
-        );
-        AStubReport::parse(&replayed)
-    }
-
-    /// What a `mode` open of `session_id`'s terminal shows until `STUB-END`, or until
-    /// [`TERMINAL_OBSERVE`] runs out.
-    async fn terminal_output(
-        &self,
-        session_id: &str,
-        mode: StreamReplayMode,
-        initial_cols: u32,
-        initial_rows: u32,
-    ) -> String {
         let mut stream = self
             .service
             .terminal_session_service()
@@ -1005,9 +982,9 @@ impl ARegistryDaemon {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
                 terminal_id: String::new(),
-                initial_cols,
-                initial_rows,
-                mode: mode as i32,
+                initial_cols: 0,
+                initial_rows: 0,
+                mode: StreamReplayMode::FromOffset as i32,
                 from_offset: 0,
                 control_token: String::new(),
             }))
@@ -1024,7 +1001,11 @@ impl ARegistryDaemon {
             }
         })
         .await;
-        seen
+        assert!(
+            seen.contains("STUB-END"),
+            "the stub finished its report within {TERMINAL_OBSERVE:?}; it showed: {seen}"
+        );
+        AStubReport::parse(&seen)
     }
 }
 
@@ -1063,7 +1044,7 @@ fn a_daemon_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig)
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -1075,7 +1056,8 @@ fn this_daemons_session_tokens() -> &'static tddy_daemon_auth::SessionTokens {
         std::sync::OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");

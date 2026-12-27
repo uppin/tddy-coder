@@ -12,7 +12,7 @@ use tddy_actions::tool::{
 };
 use tddy_sandbox::{MountSpec, SecretSource, SecretSpec, SymlinkSpec};
 use tddy_sandbox_recipes::{
-    lower_files, lower_home, lower_policy, lower_secrets, FileGrants, HomeGrant, JailPaths,
+    lower_files_on, lower_home, lower_policy, lower_secrets, FileGrants, HomeGrant, JailPaths,
 };
 
 const HOST_TOKEN: &str = "host-oauth-token";
@@ -127,7 +127,7 @@ fn a_persistent_home_is_lowered_to_homes_key_mounted_read_write() {
     };
 
     // When
-    let grant = lower_home(&section, &layout.paths());
+    let grant = lower_home(&tddy_fs_testing::DiskFs, &section, &layout.paths());
 
     // Then
     let home = layout.tddy_home.join("homes/claude");
@@ -154,7 +154,7 @@ fn a_path_home_is_the_operators_directory_mounted_read_write() {
     };
 
     // When
-    let grant = lower_home(&section, &layout.paths());
+    let grant = lower_home(&tddy_fs_testing::DiskFs, &section, &layout.paths());
 
     // Then
     assert_eq!(
@@ -172,7 +172,11 @@ fn a_session_home_is_the_jails_own_scratch_home_with_no_mount() {
     let layout = ALayout::new();
 
     // When
-    let grant = lower_home(&HomeSection::Session, &layout.paths());
+    let grant = lower_home(
+        &tddy_fs_testing::DiskFs,
+        &HomeSection::Session,
+        &layout.paths(),
+    );
 
     // Then
     assert_eq!(
@@ -192,7 +196,8 @@ fn a_seed_once_item_copies_the_host_file_into_a_home_that_lacks_it_readable_by_i
     let home = layout.session_home.clone();
 
     // When
-    let grants = lower_files(
+    let grants = lower_files_on(
+        &tddy_fs_testing::DiskFs,
         &[seed_once(
             ".claude/.credentials.json",
             ".claude/.credentials.json",
@@ -226,7 +231,8 @@ fn a_seed_once_item_leaves_a_file_the_home_already_holds() {
     let home = layout.a_home_holding(".claude/.credentials.json", "refreshed-in-the-jail");
 
     // When
-    lower_files(
+    lower_files_on(
+        &tddy_fs_testing::DiskFs,
         &[seed_once(
             ".claude/.credentials.json",
             ".claude/.credentials.json",
@@ -255,7 +261,8 @@ fn a_mirror_item_becomes_a_symlink_from_the_home_to_the_host_path() {
     };
 
     // When
-    let grants = lower_files(&[mirror], &home, &layout.paths()).expect("the files lower");
+    let grants = lower_files_on(&tddy_fs_testing::DiskFs, &[mirror], &home, &layout.paths())
+        .expect("the files lower");
 
     // Then
     assert_eq!(
@@ -285,7 +292,8 @@ fn an_overlay_item_sets_its_env_with_the_jails_tmp_joined_in() {
     ];
 
     // When
-    let grants = lower_files(&overlays, &home, &layout.paths()).expect("the files lower");
+    let grants = lower_files_on(&tddy_fs_testing::DiskFs, &overlays, &home, &layout.paths())
+        .expect("the files lower");
 
     // Then
     assert_eq!(

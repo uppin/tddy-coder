@@ -47,8 +47,12 @@ pub fn parse_authenticated_user(body: &str) -> Result<GitHubUser, String> {
 ///
 /// A blank token is refused before curl runs; any other failure carries the transport's reason
 /// as a plain sentence — no `WorkflowError` wrapper — for the derivation refusal to quote.
-pub fn fetch_authenticated_user(api_base: &str, token: &str) -> Result<GitHubUser, String> {
-    let body = curl_github_get_json_absolute_path(api_base, "user", &[], token)
+pub fn fetch_authenticated_user(
+    fs: &dyn tddy_fs_contract::Fs,
+    api_base: &str,
+    token: &str,
+) -> Result<GitHubUser, String> {
+    let body = curl_github_get_json_absolute_path(fs, api_base, "user", &[], token)
         .map_err(transport_reason)?;
     parse_authenticated_user(&body)
 }

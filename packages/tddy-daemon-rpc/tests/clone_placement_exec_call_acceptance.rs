@@ -180,7 +180,8 @@ fn a_managed_session() -> AManagedSession {
     .expect("metadata");
     metadata.repo_path = Some(worktree.display().to_string());
     metadata.managed_codebase = true;
-    tddy_core::write_session_metadata(&session_dir, &metadata).expect("write metadata");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        .expect("write metadata");
     let launcher = RecordingLauncher::new();
     let service =
         test_service_with_coding_agent_launcher(sessions.path().to_path_buf(), launcher.clone());

@@ -1,0 +1,6 @@
+# Bazel does not build this JavaScript package; it only hands files to the Rust tests that read them.
+# `tddy-tool-engine`'s `start_session_args_parity` reads the fields the start-session form is tested against.
+exports_files(
+    ["cypress/support/fixtures/start-session-tool-fields.json"],
+    visibility = ["//packages/tddy-tool-engine:__pkg__"],
+)

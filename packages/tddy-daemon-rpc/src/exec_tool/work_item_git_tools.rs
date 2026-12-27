@@ -204,7 +204,7 @@ impl ExecToolRpcHandler {
         let local_id =
             tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
         let home = self.project_home_port(req, os_user.clone(), sessions_base, None, local_id)?;
-        let store = WorkQueueStore::new(sessions_base);
+        let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs));
         Ok(DaemonStackGitTools {
             stacks,
             group_session_start: self
@@ -303,6 +303,7 @@ fn admit_the_queues_owner(
         .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?
         .ok_or_else(|| Status::permission_denied(format!("tool {tool} names no work queue")))?;
     let access = tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         sessions_base,
         caller,
         &queue_id,

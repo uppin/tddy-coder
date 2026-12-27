@@ -33,11 +33,15 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let mark = mark.cloned();
         let session_id = target.session_id.clone();
         tokio::task::spawn_blocking(move || {
-            let mut metadata = tddy_core::read_session_metadata(&session_dir)
+            let mut metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
                 .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
             metadata.orchestration_mark = mark;
-            tddy_core::session_metadata::write_session_metadata(&session_dir, &metadata)
-                .map_err(|e| format!("cannot record session {session_id}'s mark: {e}"))
+            tddy_core::session_metadata::write_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &session_dir,
+                &metadata,
+            )
+            .map_err(|e| format!("cannot record session {session_id}'s mark: {e}"))
         })
         .await
         .map_err(|e| format!("recording the mark failed: {e}"))?
@@ -52,9 +56,13 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let display_name = display_name.unwrap_or_default().to_string();
         let session_id = target.session_id.clone();
         tokio::task::spawn_blocking(move || {
-            tddy_core::session_display_name::rename_session(&session_dir, &display_name)
-                .map(|_| ())
-                .map_err(|e| format!("cannot name session {session_id}: {e}"))
+            tddy_core::session_display_name::rename_session(
+                &tddy_fs::DiskFs,
+                &session_dir,
+                &display_name,
+            )
+            .map(|_| ())
+            .map_err(|e| format!("cannot name session {session_id}: {e}"))
         })
         .await
         .map_err(|e| format!("recording the name failed: {e}"))?
@@ -168,23 +176,27 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let os_user = self.os_user.clone();
         tokio::task::spawn_blocking(move || {
             use tddy_host_service::ssh_agent::AgentSocketResolver as _;
-            let ssh_env =
-                match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(&os_user) {
-                    Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
-                    Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
-                    // A restore does not necessarily fetch over ssh at all, so a lookup that could
-                    // not be made falls back to the ambient environment rather than refusing it.
-                    Err(reason) => {
-                        log::warn!(
-                            "restore_worktree: could not look for {os_user}'s ssh-agent \
+            let ssh_env = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
+            .socket_for(&os_user)
+            {
+                Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
+                Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
+                // A restore does not necessarily fetch over ssh at all, so a lookup that could
+                // not be made falls back to the ambient environment rather than refusing it.
+                Err(reason) => {
+                    log::warn!(
+                        "restore_worktree: could not look for {os_user}'s ssh-agent \
                          ({reason}); fetching with the ambient environment"
-                        );
-                        tddy_core::GitRemoteSshEnv::ambient()
-                    }
-                };
+                    );
+                    tddy_core::GitRemoteSshEnv::ambient()
+                }
+            };
             let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
             tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
                 &git,
+                &tddy_fs::DiskFs,
                 &session_dir,
                 &main_repo,
                 &ssh_env,
@@ -192,6 +204,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
             .and_then(|base_ref| {
                 tddy_core::setup_worktree_for_session_with_integration_base_and_ssh_env(
                     &git,
+                    &tddy_fs::DiskFs,
                     &main_repo,
                     &session_dir,
                     &base_ref,
@@ -207,6 +220,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
 impl DaemonProjectHome {
     fn main_repo(&self, project_id: &str) -> Result<PathBuf, String> {
         project_main_repo_on_host(
+            &tddy_fs::DiskFs,
             &self.tddy_data_dir,
             &self.os_user,
             &self.daemon_instance_id,

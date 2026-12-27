@@ -102,9 +102,14 @@ fn host_service_with_livekit_discovery(
             room_slot.clone(),
         ),
     );
-    let service = HostServiceImpl::new(config, sessions_tmp.path(), user_resolver)
-        .with_eligible_daemon_source(eligible)
-        .with_common_room(common_room);
+    let service = HostServiceImpl::new(
+        config,
+        sessions_tmp.path(),
+        user_resolver,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_eligible_daemon_source(eligible)
+    .with_common_room(common_room);
     (service, sessions_tmp)
 }
 
@@ -168,7 +173,7 @@ async fn list_eligible_daemons_includes_discovered_peer_when_second_daemon_in_co
         .await
         .expect("LiveKit testkit (Docker or LIVEKIT_TESTKIT_WS_URL)");
     let (_cfg_dir, cfg_path) = write_livekit_config(&livekit.get_ws_url());
-    let config = DaemonConfig::load(&cfg_path).expect("daemon yaml");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).expect("daemon yaml");
     let (service, _sessions_tmp) = host_service_with_livekit_discovery(config);
     let _peer = join_second_daemon_participant(&livekit).await;
     wait_until_peer_listed(&service, PEER_INSTANCE_ID).await;
@@ -207,7 +212,7 @@ async fn list_eligible_daemons_local_exactly_one_is_local() {
         .await
         .expect("LiveKit testkit (Docker or LIVEKIT_TESTKIT_WS_URL)");
     let (_cfg_dir, cfg_path) = write_livekit_config(&livekit.get_ws_url());
-    let config = DaemonConfig::load(&cfg_path).expect("daemon yaml");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).expect("daemon yaml");
     let (service, _sessions_tmp) = host_service_with_livekit_discovery(config);
     let _peer = join_second_daemon_participant(&livekit).await;
     wait_until_peer_listed(&service, PEER_INSTANCE_ID).await;
@@ -246,7 +251,7 @@ async fn peer_list_removes_entry_after_simulated_disconnect() {
         .await
         .expect("LiveKit testkit (Docker or LIVEKIT_TESTKIT_WS_URL)");
     let (_cfg_dir, cfg_path) = write_livekit_config(&livekit.get_ws_url());
-    let config = DaemonConfig::load(&cfg_path).expect("daemon yaml");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).expect("daemon yaml");
     let (service, _sessions_tmp) = host_service_with_livekit_discovery(config);
     let peer_room = join_second_daemon_participant(&livekit).await;
     tokio::time::timeout(Duration::from_secs(30), async {

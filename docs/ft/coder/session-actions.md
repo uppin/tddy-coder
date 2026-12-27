@@ -103,9 +103,9 @@ The **`tddy_core::session_action_pipeline`** module provides library helpers for
 | Default env + invocation overrides | **`merge_session_action_env`** — override map wins on duplicate keys. |
 | Canonical JSON without a mapper | **`build_invocation_envelope_direct`** — object with **`args`** (string array) and **`env`** (string-valued map). |
 | Glob resolution under a base directory | **`resolve_output_globs_sorted`** — sorted, deduplicated file paths; patterns are relative to **`base`**. |
-| Channel manifest | **`build_extended_channel_manifest`** — resolves **`stdout`**, **`stderr`**, and **`logs`** under the session directory; optional path overrides for stdout/stderr. |
+| Channel manifest | **`build_extended_channel_manifest_on`** — resolves **`stdout`**, **`stderr`**, and **`logs`** under the session directory; optional path overrides for stdout/stderr. |
 | Input mapper | **`run_input_mapper_for_envelope`** — writes structured JSON to the child stdin; child receives **`TDDY_SESSION_CHANNEL_MANIFEST_JSON`** (JSON object of channel id → path). Expects a single JSON object on stdout with **only** **`args`** and **`env`** keys; rejects extra keys. |
-| Primary command | **`run_primary_action_with_capture_paths`** — **`Command::new(program).args(args)`** (no shell); **`env_clear`** then **`envs`** from the supplied map; captures stdout/stderr to resolved paths (defaults under **`session_dir/capture/`** when omitted). |
+| Primary command | **`run_primary_action_with_capture_paths_on`** — **`Command::new(program).args(args)`** (no shell); **`env_clear`** then **`envs`** from the supplied map; captures stdout/stderr to resolved paths (defaults under **`session_dir/capture/`** when omitted). |
 | Output transform | **`run_output_transform_and_validate`** — runs transform argv with null stdin and the same manifest env var; trims stdout and validates parsed JSON with **`jsonschema`** against the caller-supplied **`output_schema`**. |
 | Errors | **`SessionActionPipelineError`** — mapper/transform failures, envelope validation, glob paths, schema validation, I/O. |
 

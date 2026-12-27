@@ -8,6 +8,7 @@ use crate::checkout::switch_tree;
 use crate::config::{ConfigFile, Key};
 use crate::cx::Cx;
 use crate::fail::{Fail, R};
+use crate::fsutil;
 use crate::head::{self, Head};
 use crate::index;
 use crate::oid::Oid;
@@ -409,11 +410,22 @@ fn remove(cx: &Cx, args: &[String]) -> R<()> {
             "'{arg}' contains modified or untracked files, use --force to delete it"
         )));
     }
+    delete(wt)
+}
+
+/// Delete a worktree's checkout, then its registration.
+fn delete(wt: &Worktree) -> R<()> {
     if wt.path.exists() {
         fs::remove_dir_all(&wt.path)?;
     }
-    fs::remove_dir_all(&wt.git_dir)?;
-    Ok(())
+    unregister(wt)
+}
+
+/// Delete a worktree's registration, `<common>/worktrees/<name>`.
+fn unregister(wt: &Worktree) -> R<()> {
+    // A registration that is already gone is removed: another git's `worktree prune`
+    // drops it once the checkout is gone, and git's own remove goes on.
+    fsutil::remove_dir(&wt.git_dir)
 }
 
 fn is_dirty(cx: &Cx, wt: &Worktree) -> R<bool> {
@@ -455,8 +467,80 @@ fn prune(cx: &Cx, args: &[String]) -> R<()> {
             ));
         }
         if !dry_run {
-            fs::remove_dir_all(&wt.git_dir)?;
+            unregister(&wt)?;
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A linked worktree as `worktrees::list` read it, its checkout and registration on disk.
+    fn a_listed_worktree(root: &std::path::Path) -> Worktree {
+        let wt = Worktree {
+            path: root.join("checkout"),
+            git_dir: root.join("main/.git/worktrees/checkout"),
+            head: Head::Branch {
+                name: "refs/heads/feature".to_string(),
+                oid: None,
+            },
+            is_main: false,
+            bare: false,
+            locked: None,
+            prunable: false,
+        };
+        fs::create_dir_all(&wt.path).unwrap();
+        fs::create_dir_all(&wt.git_dir).unwrap();
+        fs::write(wt.git_dir.join("HEAD"), "ref: refs/heads/feature\n").unwrap();
+        wt
+    }
+
+    #[test]
+    fn a_removal_whose_registration_another_git_pruned_meanwhile_succeeds() {
+        // Given a worktree this git listed, whose registration another git's prune then dropped
+        let root = tempfile::tempdir().unwrap();
+        let wt = a_listed_worktree(root.path());
+        fs::remove_dir_all(&wt.git_dir).unwrap();
+
+        // When
+        let removed = delete(&wt);
+
+        // Then its checkout is gone too, and nothing failed
+        assert!(removed.is_ok(), "{removed:?}");
+        assert!(!wt.path.exists(), "the checkout was left behind");
+    }
+
+    #[test]
+    fn a_prune_of_a_registration_another_git_dropped_meanwhile_succeeds() {
+        // Given
+        let root = tempfile::tempdir().unwrap();
+        let wt = a_listed_worktree(root.path());
+        fs::remove_dir_all(&wt.git_dir).unwrap();
+
+        // When
+        let pruned = unregister(&wt);
+
+        // Then
+        assert!(pruned.is_ok(), "{pruned:?}");
+    }
+
+    #[test]
+    fn a_registration_that_cannot_be_deleted_fails_the_removal() {
+        // Given a registration that is there but is no directory
+        let root = tempfile::tempdir().unwrap();
+        let wt = a_listed_worktree(root.path());
+        fs::remove_dir_all(&wt.git_dir).unwrap();
+        fs::write(&wt.git_dir, "not a directory").unwrap();
+
+        // When
+        let removed = delete(&wt);
+
+        // Then
+        assert!(
+            removed.is_err(),
+            "a registration left behind was not reported"
+        );
+    }
 }

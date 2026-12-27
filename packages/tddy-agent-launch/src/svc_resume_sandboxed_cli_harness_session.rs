@@ -10,7 +10,7 @@ use std::time::Duration;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::provider_route::HarnessRoute;
-use tddy_core::{write_session_metadata, SessionAgentRecord, SessionMetadata};
+use tddy_core::{write_session_metadata_on, SessionAgentRecord, SessionMetadata};
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::session::{ResumeSessionRequest, ResumeSessionResponse};
 use tddy_session_agents::agent_roster;
@@ -68,9 +68,13 @@ fn recorded_managed_recipe(
     else {
         return Ok(None);
     };
-    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(git, name)
-        .map(Some)
-        .map_err(Status::invalid_argument)
+    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
+        git,
+        name,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .map(Some)
+    .map_err(Status::invalid_argument)
 }
 
 impl LaunchSessions {
@@ -154,7 +158,7 @@ impl LaunchSessions {
             cursor_chat_id: adopted_chat.or(metadata.cursor_chat_id.clone()),
             ..metadata
         };
-        write_session_metadata(session_dir, &updated)
+        write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
             .map_err(|e| Status::internal(format!("failed to update session metadata: {e}")))?;
 
         Ok(Response::new(ResumeSessionResponse {

@@ -44,6 +44,7 @@ mod inline_paths;
 mod introduced;
 mod item_move;
 mod item_path;
+mod loading;
 mod module_reparent;
 mod nested_modules;
 mod prelude_shadow;
@@ -273,12 +274,12 @@ fn negotiated_encoding(handshake: &Value) -> &str {
 /// dozen separate declarations, and which of them merge depends on the order the names came back in.
 /// Asking for crate-level grouping, enforced, makes the result both tidier and the same every run.
 pub fn server_settings() -> Value {
-    json!({
-        "imports": {
-            "granularity": { "group": "crate", "enforce": true },
-            "merge": { "glob": false }
-        }
-    })
+    let mut settings = tddy_lsp::rust_analyzer_settings();
+    settings["imports"] = json!({
+        "granularity": { "group": "crate", "enforce": true },
+        "merge": { "glob": false }
+    });
+    settings
 }
 
 /// The declaration an assist leaves behind for the client to rename, split so the identifier's
@@ -845,11 +846,7 @@ impl RustBackend {
             // The self-spawned transport folds progress in as it reads the stream; a bridged one
             // never sees the stream, so it collects what arrived and folds it in here. Without
             // this the whole load is silent and a timeout cannot say where the server got to.
-            for notification in bridge.notifications_to_fold() {
-                if let Some(line) = self.chatter.absorb(&notification) {
-                    (self.progress)(&line);
-                }
-            }
+            self.fold_what_the_server_sent();
             // A request the run's own token ended is the caller having stopped, and it is reported
             // as the incomplete index it is — folded *after* the drain above, so `how_far` names
             // the furthest the load actually got rather than where it stood one request ago. Not
@@ -898,6 +895,9 @@ impl RustBackend {
     fn request_settled(&mut self, method: &str, params: Value) -> Result<Value> {
         let started = Instant::now();
         for _ in 0..CONTENT_MODIFIED_RETRIES {
+            // Before every send, not only the first: a server cancels what is in flight when it
+            // notices an edit it has to reload for, and the re-send would reach it loading.
+            self.wait_out_a_load_before(method)?;
             let id = self.take_id();
             match self.request(id, method, params.clone()) {
                 Err(RestructureError::ServerCatchingUp) => {
@@ -1366,9 +1366,7 @@ impl RustBackend {
                 "moving test binary `{}` to {}",
                 moving.name, moving.destination.package
             ));
-            return Ok(Resolution::of(crate_move::resolve_test_binary_move(
-                workspace, &moving,
-            )?));
+            return crate_move::test_binary_resolution(workspace, &moving);
         }
 
         // The signature and call-site operations are edits this backend writes to the one
@@ -1479,10 +1477,8 @@ impl RustBackend {
         self.did_open(&uri, &text)?;
         self.ensure_indexed(&uri)?;
 
-        let symbols = self.request_settled(
-            "textDocument/documentSymbol",
-            json!({ "textDocument": { "uri": uri } }),
-        )?;
+        // An empty outline here says the module declares nothing anybody outside can name.
+        let symbols = self.settled_outline(&uri)?;
 
         let mut found = Vec::new();
         for declared in declarations::declarations_within(&symbols) {
@@ -1683,54 +1679,6 @@ impl RustBackend {
             seam_survey::refuse_unsurveyed_range(&declared, &file, range, &items)?;
         }
         Ok(items)
-    }
-
-    /// The document's outline, once the server is able to give one.
-    ///
-    /// Until the server has loaded the workspace it may answer `documentSymbol` for an open document
-    /// with no symbols at all, which reads exactly like a file that defines nothing. That is how
-    /// `restructure anchors` came to refuse every item of every file: it took the first answer.
-    /// (`readiness.rs` notes the server otherwise answers this request from the syntax tree, so
-    /// *whether* a loading server answers early-empty is an unreproduced hypothesis here.)
-    ///
-    /// What *is* reproduced is the opposite hazard, which the original wait had: it looped while the
-    /// outline was empty and `indexed` unset, and nothing on the anchors path sets `indexed`, so a
-    /// file that genuinely defines nothing never returned — against a live rust-analyzer it ran
-    /// until the caller's token fired (180s in the acceptance harness).
-    ///
-    /// An outline with items in it is the server's real answer whenever it arrives. An empty one is
-    /// believed only once the graph has been *observed* loaded — [`Self::outline_is_the_servers_answer`]
-    /// — so a file that genuinely defines nothing (a `mod.rs` of `use` lines, a comments-only file)
-    /// is answered as soon as the server reports itself quiescent, and a degraded index refuses
-    /// rather than vouching for the emptiness. The wait is otherwise ended only by the caller's
-    /// cancellation, as for every other wait here, and then names where the index got to.
-    fn settled_outline(&mut self, uri: &str) -> Result<Value> {
-        let started = Instant::now();
-        let file = relative_to(uri, &self.workspace_root()?)?;
-        let mut waiting = Waiting::begin(
-            WaitStage::the_outline_of(&file),
-            self.wait_heartbeat,
-            started,
-        );
-        loop {
-            let symbols = self.request_settled(
-                "textDocument/documentSymbol",
-                json!({ "textDocument": { "uri": uri } }),
-            )?;
-            if self.outline_is_the_servers_answer(&symbols) {
-                self.refuse_degraded_index()?;
-                return Ok(symbols);
-            }
-            if !self.keep_waiting(Some(&mut waiting), INDEXING_POLL) {
-                return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
-            }
-        }
-    }
-
-    /// Whether `symbols` is an answer about the file rather than the silence of a server still
-    /// loading: it has items, or the server has been seen to finish loading.
-    fn outline_is_the_servers_answer(&self, symbols: &Value) -> bool {
-        !outline_is_empty(symbols) || self.indexed || self.chatter.quiescent()
     }
 
     /// The members of an `impl` the seam cuts through rather than around, with the lines their
@@ -2239,10 +2187,10 @@ impl RustBackend {
             if let Some(position) = find_symbol(&symbols, name) {
                 return Ok(position);
             }
-            if self.indexed || !outline_is_empty(&symbols) {
+            if self.outline_is_the_servers_answer(&symbols) {
                 return Err(failure(format!("`{name}` is not declared in this file")));
             }
-            if !self.keep_waiting(Some(&mut waiting), INDEXING_POLL) {
+            if !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)? {
                 return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
             }
         }

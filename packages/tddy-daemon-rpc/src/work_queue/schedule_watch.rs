@@ -107,6 +107,7 @@ impl WatchInputs {
     fn trunk(&self) -> Result<String, String> {
         tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &tddy_fs::DiskFs,
             &self.store.projects_dir(),
             &self.address.project_id,
         )
@@ -277,8 +278,11 @@ impl super::WorkQueueRpcHandler {
 
     /// Every queue in `store` whose schedules `os_user` armed, across the registered projects.
     fn queues_armed_by(&self, store: &WorkQueueStore, os_user: &str) -> Vec<WorkQueueAddress> {
-        let projects = tddy_projects::project_storage::read_projects(&store.projects_dir())
-            .unwrap_or_default();
+        let projects = tddy_projects::project_storage::read_projects_on(
+            &tddy_fs::DiskFs,
+            &store.projects_dir(),
+        )
+        .unwrap_or_default();
         projects
             .iter()
             .flat_map(|project| store.list(&project.project_id).unwrap_or_default())
@@ -342,7 +346,8 @@ mod tests {
     }
 
     fn a_registered_project(projects_dir: &std::path::Path) {
-        tddy_projects::project_storage::add_project(
+        tddy_projects::project_storage::add_project_on(
+            &tddy_fs_testing::DiskFs,
             projects_dir,
             tddy_projects::project_storage::ProjectData {
                 project_id: A_PROJECT.to_string(),
@@ -366,7 +371,7 @@ mod tests {
     async fn after_a_restart_queues_armed_by_a_mapped_user_are_watched_again_as_that_user() {
         // Given a host whose users[] maps the test user to `dev`, with one queue armed by `dev`
         // and one armed by an OS user nobody maps
-        let stacks = a_stack_host();
+        let stacks = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
         a_registered_project(&stacks.projects_dir());
         stacks.orchestrator("owner", a_queue_armed_by("dev"));
         stacks.orchestrator("stranger", a_queue_armed_by("nobody-maps-me"));

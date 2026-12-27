@@ -54,7 +54,8 @@ async fn refuses_a_caller_holding_a_token_a_daemon_it_never_heard_of_signed() {
     // Given a token minted by a daemon whose key this deployment was never told
     let (config, _dir) = a_daemon_serving_a_common_room();
     let stranger_home = tempfile::tempdir().expect("a temporary directory");
-    let stranger = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+    let stranger = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+        &tddy_fs_testing::DiskFs,
         &stranger_home
             .path()
             .join(tddy_daemon_auth::SIGNING_KEY_FILE),
@@ -137,11 +138,14 @@ fn a_daemon_serving_a_common_room() -> (DaemonConfig, tempfile::TempDir) {
         format!("- github_user: \"{THE_LOGIN}\"\n  os_user: \"{THE_LOGIN}-os\"\n"),
     )
     .expect("the users file is written");
-    (DaemonConfig::load(&path).expect("the config loads"), dir)
+    (
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
+        dir,
+    )
 }
 
 fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
-    build_auth_entries(config, "127.0.0.1", 8080)
+    build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
         .expect("a configured daemon builds its auth entries")
         .entries
         .into_iter()
@@ -151,7 +155,7 @@ fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
 
 /// `token.TokenService`, gated by the identity function this crate produced.
 fn the_web_mint(config: &DaemonConfig) -> ServiceEntry {
-    let user_resolver = build_auth_entries(config, "127.0.0.1", 8080)
+    let user_resolver = build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
         .expect("a configured daemon builds its auth entries")
         .user_resolver
         .expect("a configured daemon has an identity function");

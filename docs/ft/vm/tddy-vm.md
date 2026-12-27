@@ -158,7 +158,7 @@ tddy-vm-build --spec <path-to-.config> --output <path> --format qcow2|raw
 - **Output:** `--format qcow2` (default) runs `qemu-img convert` as today; `--format raw`
   writes the Buildroot rootfs image unconverted.
 - **Core logic is shared, not duplicated:** the CLI calls a new pure
-  `tddy_vm::build::build_image(spec, output, format, progress)` function. The existing
+  `tddy_vm::build::build_image_on(fs, spec, output, format, progress)` function. The existing
   `build_vm_image_from_spec` (used by the `BuildVmImage` RPC) is refactored to call the
   same core with its gRPC progress channel as the `progress` sink — no behavior change to
   the RPC path.
@@ -166,7 +166,7 @@ tddy-vm-build --spec <path-to-.config> --output <path> --format qcow2|raw
 - **macOS builds route through Docker.** Buildroot's own dependency checker
   (`support/dependencies/dependencies.sh`) rejects Apple Clang's `gcc` trampoline and
   expects several Linux-only host tools. On macOS, `run_buildroot_pipeline` (shared by
-  `build_image` and `build_vm_image_from_spec`) transparently runs `make olddefconfig`/
+  `build_image_on` and `build_vm_image_from_spec`) transparently runs `make olddefconfig`/
   `make -j<nproc>` inside a small Linux container instead of natively, building the image
   from `packages/tddy-vm/docker/buildroot-host/Dockerfile`, which is compiled into the binary,
   on first use (cached thereafter via `docker image inspect`). `BUILDROOT_DIR`/the download
@@ -195,7 +195,7 @@ images/01-base/<supplied>.qcow2   the ONLY full image — sealed copy of the pri
 images/02-prepared-base/          ← one flat dir; links within it are bare basenames
   tddy-nix-base.qcow2             delta: Nix + flakes, tddy + alice accounts
     ↑ relative basename backing
-  tddy-builder.qcow2              delta: + 9p kernel, + warmed dev shell
+  tddy-builder.qcow2              delta: + 9p kernel, + pkg-config, bazelisk
   tddy-test-host.qcow2            delta: + tddy-clients group, stock kernel
 ```
 
@@ -214,7 +214,7 @@ reference the VM & Image Library's own chaining was modelled on.
 
 Because every layer is a delta, the shared Nix parent saves both bake time *and* disk.
 
-> `cloud_init::build_cloud_init_image` implements this for every layer alike: it chains a
+> `cloud_init::build_cloud_init_image_on` implements this for every layer alike: it chains a
 > delta directly onto whatever image it is given, whether that is the pristine import or an
 > already-provisioned layer. The backing reference is computed by `relative_backing_path`,
 > and the overlay is created at its final path — a relative reference resolves against the
@@ -247,7 +247,11 @@ honoured, `EBUSY` on a populated scope, `pids.max` refusing a fork, and a root s
 with an already-dropped daemon.
 
 **Running it.** `#[ignore]` + env-gated, so `./test` is unaffected. `./run-vm-testkit`
-warms the cache; `./run-vm-testkit --status` reports what is cached.
+warms the cache; `./run-vm-testkit --status` reports what is cached. `./vm-tests` runs every
+VM suite, with Bazel, through `scripts/bazel-vm-tests.sh` (see
+[ci.md § VM tests](../../dev/guides/ci.md#vm-tests-separate-workflow)). The test kit finds the
+repository through `TDDY_VM_REPO_ROOT`, which that script sets: Bazel compiles in a path that
+is gone when a test runs.
 
 ## QEMU sandbox backend (`tddy-sandbox-qemu`) (Added: 2026-07-01)
 
@@ -394,7 +398,7 @@ primitives instead of duplicating them:
   as pure, unit-testable builder functions (`relative_backing_path`, `overlay_create_argv`,
   `render_user_data`, `render_meta_data`, `completion_token`, `seed_iso_argv`,
   `iso_tool_command`, `cloud_init_boot_argv`, `classify_serial_line`), composed by an
-  async orchestrator `build_cloud_init_image`.
+  async orchestrator `build_cloud_init_image_on`.
 
 ### Migration note
 
@@ -488,7 +492,7 @@ intermediate.)
   relative backing reference. (Updated: 2026-08-14 — there is no second, flattened half;
   the overlay is created at this final path and never moved, because a relative reference
   resolves against the directory holding the image.) `tddy-vm-build
-  cloud-init` points the existing `build_cloud_init_image` pipeline at a per-image scratch
+  cloud-init` points the existing `build_cloud_init_image_on` pipeline at a per-image scratch
   subdirectory, `02-prepared-base/<name>/`, so every artifact it produces (seed ISO,
   `seed/nocloud/` sources, generated SSH keypair, boot log) lands there; once baking
   succeeds, only the finished qcow2 pair is moved out to the flat `02-prepared-base/`
@@ -496,7 +500,7 @@ intermediate.)
   stays valid), leaving the scratch artifacts behind in the subdirectory instead of
   cluttering `02-prepared-base/` with non-image files.
 - **Filesystem protection** — files placed into `01-base`/`02-prepared-base` are chmod
-  `0o444` (read-only) via `set_readonly_file`; the two directories stay `0755`. No
+  `0o444` (read-only) via `set_readonly_file_on`; the two directories stay `0755`. No
   download of any image is performed by this feature — tests reuse an already-built base
   image supplied via `TDDY_CLOUDINIT_BASE_IMAGE` (e.g. makers-lt's `debian-12-base.qcow2`).
 
@@ -550,6 +554,10 @@ expensive bake happens **once**, and many cheap VMs are created from its output.
 `StartVm` / `GetVmStatus` / `StopVm` / `RemoveVm` keep their existing signatures and cover the
 rest of the lifecycle. Both new methods require `session_token`, like every other method on
 this service.
+
+**Give the bake at least `8192M`** (`BuildTddyHostImage`'s `run.memory`): `./release` builds with Bazel in
+the guest, and a release build held 4.15 GB of anonymous memory at its peak with 2 CPUs, more than a
+4 GB guest has. The RPC does not enforce a minimum.
 
 **No `tddy-web` changes in this changeset** — the RPC surface only. The `/vms` page continues
 to work against the unchanged methods.
@@ -666,11 +674,11 @@ real guest. Needs a cloud-init-capable qcow2 **matching the host architecture**:
 
 ```bash
 TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-  ./dev cargo test -p tddy-vm-testkit --test vm_boot_control_acceptance -- --ignored --test-threads=1
+  ./dev scripts/bazel-vm-tests.sh vm_boot_control_acceptance
 ```
 
-`--test-threads=1` is not optional: the tests use fixed host ports (2231–2236), and
-`#[serial]` only orders tests within one binary. If a run is interrupted, clear any orphans
+The script runs one test and one target at a time, which is not optional: the tests use
+fixed host ports (2231–2236), and `#[serial]` only orders tests within one binary. If a run is interrupted, clear any orphans
 before the next one — a leaked QEMU still holding a forwarded port makes the next run fail
 for an unrelated reason:
 
@@ -682,15 +690,15 @@ pkill -f qemu-system-; rm -f /tmp/tddy-vm-monitor-*.sock
 
 The full `BuildTddyHostImage` path. Budget several hours: it installs a 9p-capable kernel,
 installs Nix, and runs a cold `./release` for the whole workspace — including `libwebrtc` —
-inside a 2-vCPU guest.
+inside a guest with 2 vCPUs and 8 GB.
 
 ```bash
 TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-  ./dev cargo test -p tddy-vm-testkit --test tddy_host_vm_acceptance -- --ignored --nocapture \
-  bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd
+  ./dev scripts/bazel-vm-tests.sh tddy_host_vm_acceptance \
+  --filter bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd
 ```
 
-`--nocapture` matters — it is the only way to watch the streamed serial console, which is
+The script streams the output (`--nocapture`), which matters — it is the only way to watch the streamed serial console, which is
 where a stalled `apt`, a failed Nix install, or a wedged `./release` becomes visible. The
 guest's full transcript is also written to `<output-dir>/<name>-boot.log`.
 
@@ -704,7 +712,7 @@ The two follow-on tests reuse that output instead of re-baking, and run in about
 
 ```bash
 TDDY_TDDY_HOST_PREPARED_BASE=<tddy-data-dir>/images/02-prepared-base/debian-12-tddy.qcow2 \
-  ./dev cargo test -p tddy-vm-testkit --test tddy_host_vm_acceptance -- --ignored --test-threads=1
+  ./dev scripts/bazel-vm-tests.sh tddy_host_vm_acceptance
 ```
 
 **When the bake is first run, check that** the LiveKit `api_secret` does not appear in

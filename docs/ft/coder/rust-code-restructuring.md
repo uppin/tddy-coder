@@ -810,6 +810,41 @@ returned `WorkspaceEdit` as the resolution — and [`apply_code_action`](#apply_
 extension's refusal) refuses every server operation with `ServerNotConfigured { language, reason }`
 (`FailedPrecondition` through the daemon) before any process starts.
 
+## Cargo and Bazel workspaces
+
+What a run builds with is decided by the workspace root (`RustBuild::of_workspace`): a root with a
+`MODULE.bazel` is a **Bazel workspace**, any other is a **cargo workspace**. There is no falling from
+one to the other. Where this page says `cargo check`, a Bazel workspace runs its Bazel build instead,
+and no cargo at all.
+
+| | Cargo workspace | Bazel workspace |
+|---|---|---|
+| Compile gates and the tidy | `cargo check --all-targets -p <pkg>…` | `bazel build //<dir>/...` over the same packages (a crate's `api/` package included), with rustc's JSON diagnostics |
+| A crate move's new dependencies | `Cargo.toml` | `Cargo.toml`, and `deps` / `dev_deps` / `build_deps` / `proc_macro_deps` of the package's crate rule in `BUILD.bazel`; a crate the move creates gets a `BUILD.bazel` |
+| What rust-analyzer is told | its own `cargo metadata` | the project rules_rust's `discover_bazel_rust_project` describes, inline as `linkedProjects`, with `checkOnSave` off |
+
+- **Which Bazel.** `TDDY_BAZEL` when it names one, otherwise `bazel` or `bazelisk` on
+  `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin`. It runs with `--nohome_rc`, a clean
+  environment and the version `.bazelversion` names, as `scripts/bazel-run.sh` runs it.
+- **What is refused, before anything is written:** no Bazel to run; a touched package with no
+  `BUILD.bazel` (or `BUILD`); a dependency a move adds that has no rule to be declared in.
+- **No cargo, rust-analyzer's included.** A Bazel root's server is started with `CARGO` and
+  `CARGO_HOME` naming nothing: given a project description rust-analyzer 1.94 still runs
+  `cargo metadata` on the standard library's sources, with the rustup `cargo` under `~/.cargo`
+  whatever its `PATH` holds. Unable to, it reads the library's layout itself and logs the failure.
+- **What the build did not read is said.** Bazel compiles the targets a package declares, so after a
+  passing apply each `.rs` file the run wrote that is a source of none of them (a test a build file leaves
+  out) is named: `not checked: …`. The run still succeeds.
+- **A moved test takes nothing from its build file.** A test the origin's `BUILD.bazel` names
+  (`excluded_tests`, `nonhermetic_tests`, `per_test_data`, a target of its own) is refused before anything
+  is written; settings that file gives every test (`test_data`, `test_run_env`, `git_stub`, …) are noted,
+  for the destination to say for itself.
+- **A later operation sees what an earlier one declared.** After an operation that changes what is built (a
+  manifest, a build file, a new crate root) the server is given the project again, before the next
+  operation is resolved.
+- **The workspace's rules_rust** provides the project generator, so a Bazel workspace without
+  rules_rust cannot start rust-analyzer: the run refuses with the generator's own words.
+
 ## LSP integration
 
 Restructuring reaches rust-analyzer through `tddy-lsp`'s registry, keyed by `(workspace root,
@@ -818,7 +853,9 @@ language id)`, so a host that outlives one request reuses one server per root.
 The allow-list it uses is **not** `LspAllowList::rust_only()`. That constructor advertises no client
 capabilities at all, and rust-analyzer returns no code actions and sends no `$/progress` to such a
 client — so the allow-list is built by `SupportRegistry::allow_list()` (see [Languages](#languages)),
-whose `RustSupport` launch attaches `client_capabilities()` and `server_settings()`. The CLI and the
+whose `RustSupport` launch attaches `client_capabilities()` and `server_settings()`, and
+`LaunchSpec::with_root_settings`, which makes the settings a root needs when a server is started there
+(the Bazel project above). The CLI and the
 index daemon both build it there, so the two cannot drift apart. The handshake is fixed at spawn, which is why a consumer needing assists cannot share a
 registry entry with one that only needs definitions.
 
@@ -917,8 +954,41 @@ not elapsed time**:
 
 The bounds are a collaborator a host or a test injects (`RustBackend::with_silence_bounds`,
 `SilenceBounds`), like the heartbeat; they are not configurable from the daemon's YAML or the command
-line. A total deadline stays rejected for the reason above. Other waits (an empty outline, a server
-that never sends `experimental/serverStatus`) end by cancellation only.
+line. A total deadline stays rejected for the reason above. Other waits (a server that never sends
+`experimental/serverStatus`) end by cancellation only.
+
+**An empty outline from a loading server is not an answer.** rust-analyzer answers `documentSymbol`
+with `null` for a file it has not loaded yet, which reads like a file that declares nothing. A move
+that believed it surveyed no callers and wrote the tree with every one of them still naming the old
+path. So an empty outline is believed only once the server is not saying it is loading: the wait is
+narrated, is bounded by the loading silence above, and nothing is written while it lasts. A file that
+really declares nothing is answered as soon as the server is loaded, and a server that never reports
+its loading is taken at its word.
+
+**rust-analyzer is started with cache priming off.** rust-analyzer 1.94.1 frees memory when priming ends, which
+cancels whatever is running without anything having changed, and a type query cancelled inside a cycle is then refused
+with `ContentModified` until the next edit, however long the client waits. Its own diagnostics of an open document are
+enough: in 303 replays of one recorded session 7 left the server unable to answer a code action, and none of 302 did
+with priming off. Every rust-analyzer the workspace starts is told so (`rust_analyzer_settings` in `tddy-lsp`). The
+caches priming filled ahead of time are filled by the first query that needs them: on this repository the first
+reference search on a server nobody warmed takes about two minutes instead of about 40 s. A one-shot restructure pays
+that inside its 600 s request limit. A [warm](warm-code-intelligence-daemon.md) daemon pays it before it says ready.
+
+**Nothing that needs types is asked of a loading server**, which answers from what it has read so far. Hover, rename,
+code actions, references, semantic tokens and pull diagnostics are held while the server says it is loading, before
+every send, which covers a reload after an edited manifest as well as the first load. The wait is narrated and bounded
+by the loading silence above.
+
+**Closing a document waits for the load when the document is not on disk.** rust-analyzer 1.94.1 exits
+on a `didClose` that reaches it during its load for a file that is not there, such as a plan's
+projected file ([rust-lang/rust-analyzer#19406](https://github.com/rust-lang/rust-analyzer/issues/19406)).
+The backend holds its closes until the server has loaded, and closes them anyway if the caller cancels
+or the server goes silent. Documents that are on disk are closed at once.
+
+**A server that exits fails its requests at once.** A request pending when the process ends, and every
+later one on that client, is refused with how it ended (`rust-analyzer exited before it answered: …`,
+with the panic message when there was one) instead of being waited on. The next command gets a new
+server.
 
 ### Refusal classes
 
@@ -1087,6 +1157,8 @@ that never came back.
   under a watcher shell rather than `exec`-ing it. And a cold CLI run killed before `.restructure/`
   exists leaves no record, because the record must not be the thing that makes a refusal's "nothing
   was written" false.
+- **A Bazel workspace** records `bazel` and `bazelisk` in place of `cargo`, the project generator's
+  run (`language-server-settings`) among them.
 - **Which operation started it.** A process started while an operation is committed (its `git`
   calls, the preflight's `git ls-files` included) carries `op` (the plan index) and, when the plan
   has ids, `op_id` on its `start` line; a group's end-of-group `cargo check` carries `group`. The
@@ -1359,6 +1431,11 @@ is not the file's own, without moving anything. See
 How the crate delivers this: [path-survey.md](../../../packages/tddy-code-restructuring/docs/path-survey.md).
 
 ## Known limitations
+
+- **The Bazel gate compiles the declared targets.** A source a build file leaves out is named as not
+  checked, not compiled; a cargo workspace compiles it.
+- **`rename_symbol` on an `items` or `item` anchor without a range** asks at the item's first column, where
+  rust-analyzer finds nothing to rename. Anchor the name with `symbol`, or give a range over it.
 
 - **`move_impl_members` leaves a stayed member in an inline module of an ancestor un-widened.** The members
   of an ancestor module are read from its file's top-level outline, so a block of the type written inside

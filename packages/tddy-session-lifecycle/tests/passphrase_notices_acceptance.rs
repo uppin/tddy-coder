@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::session_notification::{KeyOperation, PassphraseNotice};
 use tddy_daemon_kernel::SessionsBaseResolver;
 use tddy_host_service::host_prompts::{
@@ -145,7 +145,8 @@ fn a_session_record(sessions_base: &Path, session_id: &str, name: &str) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 #[tokio::test]
@@ -291,7 +292,10 @@ async fn a_vault_prompt_in_the_inbox_names_the_vault_and_the_daemon() {
     let keys = tempfile::tempdir().unwrap();
     let endpoint = AskpassEndpoint::new(
         host.prompts.clone(),
-        Arc::new(FileHostKeypair::new(keys.path())),
+        Arc::new(FileHostKeypair::with_fs(
+            keys.path(),
+            tddy_fs_testing::disk_fs(),
+        )),
     );
 
     // When the session's start asks ada for her locked vault's passphrase (and nobody answers

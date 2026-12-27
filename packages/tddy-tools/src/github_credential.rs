@@ -30,7 +30,7 @@ pub(crate) fn github_token_from(socket: Option<&Path>) -> Result<String, String>
 /// The token of the source the calling process's own session names: the host's `gh` for a Local gh
 /// session, the `TDDY_SOCKET` host otherwise. A malformed source is an error.
 pub(crate) fn github_token_for_session() -> Result<String, String> {
-    github_token_of(&SessionTokenSource::from_environment()?)
+    github_token_of(&SessionTokenSource::from_environment(&tddy_fs::DiskFs)?)
 }
 
 fn github_token_of(source: &SessionTokenSource) -> Result<String, String> {
@@ -57,6 +57,7 @@ pub(crate) fn github_api_for(
     socket: Option<&Path>,
 ) -> Result<RealGithubPrApi, String> {
     Ok(RealGithubPrApi::with_token(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         repo,
         github_token_from(socket)?,
     ))
@@ -102,6 +103,7 @@ mod tests {
                         break;
                     };
                     let service = ToolcallRpcService::new(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
                         tx.clone(),
                         Arc::new(None),
                         Arc::new(None),

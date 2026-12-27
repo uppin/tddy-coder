@@ -85,6 +85,7 @@ impl AdoptedSpawnBackend {
 pub fn spawn_worker_for(
     git: GitProgram,
     choice: &SpawnBackendChoice,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<Option<(crate::spawn_worker::SpawnClient, libc::pid_t)>> {
     match choice {
         SpawnBackendChoice::Supervisor { socket_path } => {
@@ -94,7 +95,7 @@ pub fn spawn_worker_for(
             );
             Ok(None)
         }
-        SpawnBackendChoice::ForkedWorker => crate::spawn_worker::fork_spawn_worker(git),
+        SpawnBackendChoice::ForkedWorker => crate::spawn_worker::fork_spawn_worker(git, fs),
     }
 }
 
@@ -102,8 +103,9 @@ pub fn spawn_worker_for(
 pub fn spawn_worker_for(
     git: GitProgram,
     _choice: &SpawnBackendChoice,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<Option<(crate::spawn_worker::SpawnClient, i32)>> {
-    crate::spawn_worker::fork_spawn_worker(git)
+    crate::spawn_worker::fork_spawn_worker(git, fs)
 }
 
 /// Connect to the supervisor.

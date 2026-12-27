@@ -29,7 +29,8 @@ Every writing `apply` ends with a **tidy** once the tree compiles: the imports r
 removed, an import only the parent's tests use is gated `#[cfg(test)]`, and every file written is
 formatted. See [docs/readiness-and-gates.md](docs/readiness-and-gates.md#the-tidy).
 
-Every writing `apply` is bracketed by `cargo check --all-targets` over the packages it touches. A
+Every writing `apply` is bracketed by `cargo check --all-targets` over the packages it touches (in a
+Bazel workspace, a `bazel build` of them: [docs/bazel-workspaces.md](docs/bazel-workspaces.md)). A
 tree that did not compile before the plan is refused with nothing written; a tree the plan's
 accepted operations left uncompilable fails the run, with the compiler's errors, the edits left on
 disk and the way to roll them back. `check --deep` does not run the compiler, so a clean deep check
@@ -84,7 +85,7 @@ requests reads the tree on disk again after each one. See
 
 ## What a run executes
 
-A run starts `git`, `cargo check`, `rustfmt` and, on the cold command line, a language server. Each
+A run starts `git`, `cargo check` or `bazel`, `rustfmt` and, on the cold command line, a language server. Each
 one goes through a `SpawnRecorder` (`src/spawn_record.rs`), which reports a start (argv, cwd, pid,
 the **names** of the environment it was given) and an end (exit code, terminating signal, or a
 spawn that failed) to a `SpawnObserver`. The default recorder tells nobody, as `Options::progress`

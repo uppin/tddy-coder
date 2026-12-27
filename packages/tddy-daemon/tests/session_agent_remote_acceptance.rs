@@ -214,7 +214,7 @@ impl Fleet {
     /// The roster daemon A persisted for one of its own sessions.
     fn roster_of(&self, session_id: &str) -> Vec<tddy_core::SessionAgentRecord> {
         let session_dir = unified_session_dir_path(self.sessions_a.path(), session_id);
-        tddy_core::read_session_metadata(&session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .expect("the started session has metadata on A")
             .agents
     }
@@ -318,8 +318,8 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         repos_bases.push(repos_base);
         let (cfg_dir, cfg_path, _cursor_binary) =
             write_daemon_yaml(&ws_url, Some(instance_id), &os_user, &repos_base_path);
-        let config =
-            tddy_daemon_kernel::config::DaemonConfig::load(&cfg_path).expect("peer config");
+        let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path)
+            .expect("peer config");
         configs.push(cfg_dir);
 
         let sessions = tempfile::tempdir().expect("peer sessions tempdir");
@@ -393,8 +393,8 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
     repos_bases.push(repos_base_a);
     let (cfg_dir_a, cfg_path_a, cursor_binary_a) =
         write_daemon_yaml(&ws_url, None, &os_user, &repos_base_path_a);
-    let config_a =
-        tddy_daemon_kernel::config::DaemonConfig::load(&cfg_path_a).expect("daemon A config");
+    let config_a = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path_a)
+        .expect("daemon A config");
     configs.push(cfg_dir_a);
 
     let sessions_a = tempfile::tempdir().expect("sessions A tempdir");
@@ -514,6 +514,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         user_resolver.clone(),
         remote_git_resolver,
         Arc::new(config_a.clone()),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let admission_server = SessionAdmissionServiceServer::new(
         tddy_daemon_livekit::session_admission_service::SessionAdmissionServiceImpl::new(
@@ -566,7 +567,8 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
     let session_id = LiveKitTestkit::unique_room("1780828020298-remote-roster");
     let session_dir = unified_session_dir_path(sessions_a.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata(
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &a_managed_session(&session_id, project.path()),
     )
@@ -603,6 +605,7 @@ impl Fleet {
             config,
             std::path::Path::new("/nonexistent-list-eligible-daemons-reads-no-files"),
             user_resolver,
+            tddy_fs_testing::disk_fs(),
         )
         .with_eligible_daemon_source(eligible);
         tokio::time::timeout(Duration::from_secs(45), async {
@@ -690,7 +693,8 @@ livekit:
 
 fn write_project_registry(tddy_data_dir: &Path, repo_path: &Path) {
     let projects_dir = tddy_data_dir.join("projects");
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

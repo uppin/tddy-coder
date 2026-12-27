@@ -236,6 +236,7 @@ async fn a_permission_answer_reaches_the_daemon_while_a_deferred_turn_holds_the_
     .await;
     register_turn("resp-deferred", "sub-withdraw-held").await;
     let deferred = tokio::spawn(run_turn(DeferredTurn {
+        fs: tddy_fs_testing::disk_fs(),
         response_id: "resp-deferred".to_string(),
         conversation_id: "sub-withdraw-held".to_string(),
         request: TurnRequest::resuming().deferring_permission_to_user("perm-1"),
@@ -251,6 +252,7 @@ async fn a_permission_answer_reaches_the_daemon_while_a_deferred_turn_holds_the_
     tokio::time::timeout(
         Duration::from_secs(2),
         run_turn(DeferredTurn {
+            fs: tddy_fs_testing::disk_fs(),
             response_id: "resp-answer".to_string(),
             conversation_id: "sub-withdraw-held".to_string(),
             request: an_answer_to("perm-1"),
@@ -296,6 +298,7 @@ async fn a_permission_answer_to_a_conversation_nothing_holds_takes_its_turn_thro
     tokio::time::timeout(
         Duration::from_secs(2),
         run_turn(DeferredTurn {
+            fs: tddy_fs_testing::disk_fs(),
             response_id: "resp-free".to_string(),
             conversation_id: "sub-withdraw-free".to_string(),
             request: an_answer_to("perm-1"),

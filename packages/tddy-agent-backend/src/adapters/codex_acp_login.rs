@@ -47,7 +47,7 @@ impl AcpHooksAdapter for CodexAcpLogin {
         if let Some(route) = launch.route {
             launch.command.args.extend(toml_route_overrides(route));
         }
-        let hooks = Arc::new(CodexLoginHooks::new(codex_cli_path.clone()));
+        let hooks = Arc::new(CodexLoginHooks::new(launch.fs, codex_cli_path.clone()));
         Ok(PreparedAcpHooks {
             hooks: hooks.clone(),
             opens: Some(hooks),
@@ -61,14 +61,16 @@ impl AcpHooksAdapter for CodexAcpLogin {
 /// reads back a login that failed: that failure is what the caller is told, since the session error
 /// it followed says only that the agent was not signed in.
 struct CodexLoginHooks {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     codex_cli_path: PathBuf,
     session_dir: tokio::sync::Mutex<Option<PathBuf>>,
     login_failure: tokio::sync::Mutex<Option<BackendError>>,
 }
 
 impl CodexLoginHooks {
-    fn new(codex_cli_path: PathBuf) -> Self {
+    fn new(fs: Arc<dyn tddy_fs_contract::Fs>, codex_cli_path: PathBuf) -> Self {
         Self {
+            fs,
             codex_cli_path,
             session_dir: tokio::sync::Mutex::new(None),
             login_failure: tokio::sync::Mutex::new(None),
@@ -101,7 +103,12 @@ impl AcpAgentHooks for CodexLoginHooks {
         if !acp_error_suggests_retry_oauth(message) {
             return SessionErrorVerdict::Fail;
         }
-        match run_oauth_login_via_codex_cli(self.codex_cli_path.clone(), session_dir).await {
+        let login = run_oauth_login_via_codex_cli(
+            Arc::clone(&self.fs),
+            self.codex_cli_path.clone(),
+            session_dir,
+        );
+        match login.await {
             Ok(()) => SessionErrorVerdict::RetryOnce,
             Err(error) => {
                 *self.login_failure.lock().await = Some(error);
@@ -146,6 +153,7 @@ mod tests {
         // When
         let refused = CodexAcpLogin
             .prepare(AcpHooksLaunch {
+                fs: tddy_fs_testing::disk_fs(),
                 command: &mut command,
                 route: None,
                 deps: &deps,

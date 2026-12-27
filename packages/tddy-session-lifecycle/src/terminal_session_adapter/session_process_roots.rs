@@ -39,8 +39,9 @@ pub enum PaneRootRefusal {
 /// is not tmux-run, `Ok(Some(pid))` when `.session.yaml`'s `pid` still names the process whose start
 /// `tabs.yaml` recorded. Never runs tmux.
 pub fn tmux_pane_root(session_dir: &Path) -> Result<Option<u32>, PaneRootRefusal> {
-    let metadata = tddy_core::session_metadata::read_session_metadata(session_dir)
-        .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
+    let metadata =
+        tddy_core::session_metadata::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+            .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
     let Some(_tmux_session) = metadata.tmux_session else {
         return Ok(None);
     };
@@ -79,7 +80,10 @@ impl DaemonTerminalSessionStore {
             .collect::<Vec<_>>()
         {
             let session_dir = tddy_data_dir.join("sessions").join(&session_id);
-            let metadata = match tddy_core::session_metadata::read_session_metadata(&session_dir) {
+            let metadata = match tddy_core::session_metadata::read_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &session_dir,
+            ) {
                 Ok(metadata) => metadata,
                 Err(error) => {
                     log::warn!(

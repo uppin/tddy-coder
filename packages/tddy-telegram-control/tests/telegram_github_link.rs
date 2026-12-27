@@ -52,14 +52,17 @@ fn telegram_link_persists_github_login_across_restart() {
     let github_login = "octocat";
 
     {
-        let mut store = TelegramGithubMappingStore::open(&path).expect("open store");
+        let mut store =
+            TelegramGithubMappingStore::open_on(&path, std::sync::Arc::new(tddy_fs::DiskFs))
+                .expect("open store");
         store
             .put(telegram_user_id, github_login)
             .expect("persist mapping");
     }
 
     // When
-    let store2 = TelegramGithubMappingStore::open(&path).expect("reopen after simulated restart");
+    let store2 = TelegramGithubMappingStore::open_on(&path, std::sync::Arc::new(tddy_fs::DiskFs))
+        .expect("reopen after simulated restart");
 
     // Then
     assert_eq!(
@@ -84,7 +87,9 @@ fn telegram_start_workflow_uses_os_user_from_github_mapping() {
 
     let tmp = tempfile::tempdir().expect("tempdir");
     let path = tmp.path().join("map.json");
-    let mut store = TelegramGithubMappingStore::open(&path).expect("open");
+    let mut store =
+        TelegramGithubMappingStore::open_on(&path, std::sync::Arc::new(tddy_fs::DiskFs))
+            .expect("open");
     store
         .put(42, "mapped-gh")
         .expect("link telegram user to github login");
@@ -154,7 +159,9 @@ fn stub_github_exchange_maps_stub_login_for_telegram() {
 
     let tmp = tempfile::tempdir().expect("tempdir");
     let path = tmp.path().join("map.json");
-    let mut store = TelegramGithubMappingStore::open(&path).expect("open");
+    let mut store =
+        TelegramGithubMappingStore::open_on(&path, std::sync::Arc::new(tddy_fs::DiskFs))
+            .expect("open");
     let telegram_user_id = 500u64;
 
     // When

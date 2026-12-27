@@ -59,7 +59,7 @@ pub trait SessionListing: Send + Sync {
 /// `fs` is the filesystem port this crate reaches disk through: both sides of the comparison are
 /// canonicalized through it.
 pub fn primary_checkout_holder(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects: &[tddy_projects::project_storage::ProjectData],
     live_sessions: &LiveSessions,
     listing: &dyn SessionListing,
@@ -157,7 +157,7 @@ mod tests {
         // When the holder is asked about the checkout's canonical spelling (macOS's temp
         // directory is reached through the `/var` symlink, so `dir.path()` is not canonical)
         let holder = primary_checkout_holder(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,
@@ -181,7 +181,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,
@@ -201,7 +201,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &projects,
             &LiveSessions::none(),
             &sessions,
@@ -221,7 +221,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &projects,
             &LiveSessions::of(["the-shell"]),
             &sessions,
@@ -243,7 +243,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &projects,
             &LiveSessions::of(["on-its-own-worktree"]),
             &sessions,
@@ -267,7 +267,7 @@ mod tests {
 
         // When the holder is asked about the checkout's canonical spelling
         let holder = primary_checkout_holder(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,

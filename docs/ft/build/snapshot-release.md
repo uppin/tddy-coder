@@ -38,8 +38,10 @@ https://github.com/uppin/tddy-coder/releases/download/snapshot/<asset>
 
 Asset file names never contain the commit, so `/releases/download/snapshot/<asset>`
 URLs stay stable; only the `.deb`'s *package version* does. The release notes
-state the glibc floor the smoke step measured — every shipped binary ran on
-stock Ubuntu 22.04 and 24.04 (floor: glibc 2.35).
+state the glibc floor of the command-line binaries, the newest glibc symbol any
+of them requires (2.25 as of 2026-12-26; at most 2.31, the sysroot's) — each
+of them ran on stock Ubuntu 22.04 and 24.04 — and that the desktop bundles need
+22.04's glibc 2.35.
 
 ## What master CI builds
 
@@ -52,21 +54,22 @@ stock Ubuntu 22.04 and 24.04 (floor: glibc 2.35).
   `target/debug/` path.
 - A check-less **cache feed** still compiles the debug workspace and test
   targets so PR runs restore warm caches. PR runs are unchanged.
-- `Snapshot package (<triple>)` makes the binaries portable (`patchelf`) and
-  smoke-runs them; `Snapshot desktop (<triple>)` builds the desktop bundles.
+- `Snapshot package (<triple>)` checks that the binaries are portable
+  (`scripts/check-portable-binary.sh`, no rewriting, no nix), packs them and
+  smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` builds the desktop bundles.
 
 ## The desktop bundles
 
-The desktop app links WebKitGTK/GTK, so it builds **outside the nix shell** on
-`ubuntu-22.04` / `ubuntu-22.04-arm` with apt's `libwebkit2gtk-4.1-dev` (Tauri's
-documented CI path): the `.deb` then depends on the distro's own
-`libwebkit2gtk-4.1-0` and the AppImage bundles a coherent Ubuntu 22.04 stack. A
-nix-linked build would need the host's WebKitGTK to match nix's ABI. The glibc
-floor of the desktop assets is 22.04's 2.35. rustup's stable is the dev shell's
-toolchain (`flake.nix` pins `rust-bin.stable.latest`), LiveKit's prebuilt
-libwebrtc comes from the same Actions cache the other jobs use, and the
-embedded dashboard is the Web workflow's `tddy-web-dist` artifact for the same
-commit — the app carries the bundle the publisher ships, not a rebuild.
+The desktop app is built the way every other shipped binary is: Bazel builds the production target
+(`//packages/tddy-desktop/src-tauri:tddy-desktop-production`, the `custom-protocol` build that
+embeds the dashboard) against its own sysroot of pinned Ubuntu 22.04 packages with WebKitGTK 4.1
+(`bazel/linux_desktop_sysroot.bzl`), so the job installs no Rust toolchain, no `-dev` packages and
+none of the protoc / cmake the old cargo build probed the host for. The glibc floor of the desktop
+assets is the sysroot's 2.35, as before. `scripts/bundle-desktop.sh` then wraps the built binary in
+the `.deb` and the AppImage — `dpkg-deb`, `linuxdeploy` and its GTK plugin (downloaded on first
+use, the releases tauri's own bundler fetches) — and compiles nothing. The embedded dashboard is
+the Web workflow's `tddy-web-dist` artifact for the same commit — the app carries the bundle the
+publisher ships, not a rebuild.
 
 ## What is checked before a publish
 

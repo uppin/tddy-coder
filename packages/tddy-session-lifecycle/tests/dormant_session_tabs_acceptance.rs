@@ -277,11 +277,7 @@ type AConfigAndItsAgents = (
 /// The account running the test. A session's tabs run as its `os_user`, so the users mapping must
 /// name an account that exists on this host.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 fn a_config_naming_muse(muse: &Path) -> (tempfile::TempDir, AConfigAndItsAgents) {
@@ -300,7 +296,7 @@ fn a_config_naming_muse(muse: &Path) -> (tempfile::TempDir, AConfigAndItsAgents)
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("muse", muse)],
