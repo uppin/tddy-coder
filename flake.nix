@@ -14,8 +14,10 @@
           inherit system;
           overlays = [ rust-overlay.overlays.default ];
         };
-        rustToolchain = pkgs.rust-bin.stable.latest.default.override {
-          extensions = [ "rustfmt" "clippy" "llvm-tools-preview" ];
+        # The release Bazel pins in MODULE.bazel (rules_rust resolves its own toolchain; this one is
+        # for rust-analyzer and the `./dev` users). One version, so the two never drift.
+        rustToolchain = pkgs.rust-bin.stable."1.94.1".default.override {
+          extensions = [ "rustfmt" "clippy" ];
         };
         # Buildroot 2024.02.6 (LTS) — not in nixpkgs; fetched from buildroot.org.
         # BUILDROOT_DIR is exported in shellHook so the VM image build daemon can find it.
@@ -89,13 +91,8 @@
           packages = [
             rustToolchain
             pkgs.rust-analyzer
-            # Test runner used by CI (.github/workflows/ci.yml) and available
-            # locally so a CI failure can be reproduced with the same command.
-            pkgs.cargo-nextest
             pkgs.buf
             pkgs.protobuf
-            # `cargo tauri dev` / `cargo tauri build` for packages/tddy-desktop.
-            pkgs.cargo-tauri
             pkgs.bzip2
             pkgs.git
             # `tddy-tool-engine`'s Grep spawns `rg` (src/lib.rs `tool_grep`, src/shell.rs
@@ -131,16 +128,6 @@
           shellHook = ''
             echo "tddy-coder dev shell: rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node, rg"
             export BUILDROOT_DIR="${buildrootSrc}"
-
-            # The `llvm-tools-preview` extension above ships llvm-cov / llvm-profdata
-            # inside the toolchain's rustlib tree, which is NOT on PATH by default.
-            # `tddy-tools analyze coverage` resolves both by name, so export the dir.
-            if _tddy_llvm_bin="$(rustc --print target-libdir 2>/dev/null)"; then
-              _tddy_llvm_bin="''${_tddy_llvm_bin%/lib}/bin"
-              if [[ -x "$_tddy_llvm_bin/llvm-profdata" ]]; then
-                export PATH="$_tddy_llvm_bin:$PATH"
-              fi
-            fi
           '' + pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
             export LIBCLANG_PATH="${pkgs.llvmPackages.libclang.lib}/lib"
           '' + ''
