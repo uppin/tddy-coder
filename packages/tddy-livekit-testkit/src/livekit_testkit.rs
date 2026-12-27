@@ -26,6 +26,8 @@ const API_READY_TIMEOUT: Duration = Duration::from_secs(15);
 const API_READY_INTERVAL: Duration = Duration::from_millis(200);
 /// How long a participant that was leaving when its removal arrived may still be listed.
 const PARTICIPANT_LEAVE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How often the room is re-listed while waiting for that participant to drop out.
+const PARTICIPANT_LEAVE_POLL_INTERVAL: Duration = Duration::from_millis(200);
 
 /// Bind to :0 to let the OS assign a free TCP port; returns that port.
 ///
@@ -327,8 +329,8 @@ impl LiveKitTestkit {
     /// (more than 12s on this server image). Since livekit 0.12 an aborted participant leaves
     /// promptly, so which of the two makes a test's "the daemon is gone" true depends on the
     /// participant's state — this strict removal, or [`Self::ensure_participant_absent`] when
-    /// already gone is good enough. A daemon has more than one participant in the room, so every
-    /// identity it joined with.
+    /// gone, or leaving on its own, is good enough. A daemon has more than one participant in
+    /// the room, so every identity it joined with.
     pub async fn remove_participant(&self, room: &str, identity: &str) -> Result<()> {
         let http_url = format!("http://{}", self.ws_url.trim_start_matches("ws://"));
         RoomClient::with_api_key(&http_url, DEV_API_KEY, DEV_API_SECRET)
@@ -337,14 +339,18 @@ impl LiveKitTestkit {
             .map_err(|e| anyhow::anyhow!("remove participant {identity} from {room}: {e}"))
     }
 
-    /// Make sure `identity` is not in `room`: remove it if it is there, and accept the server's
-    /// `not_found` as proof it already left. Every other error fails.
+    /// Make sure `identity` is not in `room`.
     ///
-    /// Since livekit 0.12 an aborted participant leaves the room on its own — the cancelled
-    /// signalling closes instead of lingering — so a caller whose intent is "this daemon is
-    /// gone" can find nobody to remove. That absence is the state it wants, not a failure to
-    /// hide; [`Self::remove_participant`] stays strict for callers that need the removal itself
-    /// to have happened.
+    /// The removal is sent once. The server's `not_found` is proof it already left. Its
+    /// `unavailable` — the answer a removal gets when the participant left the room after the
+    /// server looked the removal up, and so found nobody to answer it — means the participant is
+    /// on its way out on its own: the room is re-listed until no participant of any state carries
+    /// the identity, for at most [`PARTICIPANT_LEAVE_TIMEOUT`]. Still listed at that deadline is
+    /// an error naming the identity, the room and what the removal answered; a listing that fails
+    /// is an error too. Every other removal error fails at once.
+    ///
+    /// [`Self::remove_participant`] stays strict for callers that need the removal itself to have
+    /// happened.
     pub async fn ensure_participant_absent(&self, room: &str, identity: &str) -> Result<()> {
         self.ensure_participant_absent_within(room, identity, PARTICIPANT_LEAVE_TIMEOUT)
             .await
@@ -354,23 +360,49 @@ impl LiveKitTestkit {
         &self,
         room: &str,
         identity: &str,
-        // TODO: wait this long for a participant that is leaving
-        _leave_timeout: Duration,
+        leave_timeout: Duration,
     ) -> Result<()> {
         let http_url = format!("http://{}", self.ws_url.trim_start_matches("ws://"));
-        match RoomClient::with_api_key(&http_url, DEV_API_KEY, DEV_API_SECRET)
-            .remove_participant(room, identity)
-            .await
-        {
-            Ok(()) => Ok(()),
-            Err(ServiceError::Twirp(TwirpError::Twirp(code)))
-                if code.code == TwirpErrorCode::NOT_FOUND =>
-            {
-                Ok(())
+        let client = RoomClient::with_api_key(&http_url, DEV_API_KEY, DEV_API_SECRET);
+        let removal_error = match client.remove_participant(room, identity).await {
+            Ok(()) => return Ok(()),
+            Err(ServiceError::Twirp(twirp)) => {
+                let TwirpError::Twirp(code) = &twirp else {
+                    return Err(anyhow::anyhow!(
+                        "remove participant {identity} from {room}: {twirp}"
+                    ));
+                };
+                if code.code == TwirpErrorCode::NOT_FOUND {
+                    return Ok(());
+                }
+                if code.code != TwirpErrorCode::UNAVAILABLE {
+                    return Err(anyhow::anyhow!(
+                        "remove participant {identity} from {room}: {twirp}"
+                    ));
+                }
+                anyhow::anyhow!("remove participant {identity} from {room}: {twirp}")
             }
-            Err(e) => Err(anyhow::anyhow!(
-                "remove participant {identity} from {room}: {e}"
-            )),
+            Err(e) => anyhow::anyhow!("remove participant {identity} from {room}: {e}"),
+        };
+
+        let deadline = tokio::time::Instant::now() + leave_timeout;
+        loop {
+            match client.list_participants(room).await {
+                Ok(participants) if participants.iter().all(|p| p.identity != identity) => {
+                    return Ok(())
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    return Err(anyhow::anyhow!("list participants of {room}: {e}"));
+                }
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return Err(anyhow::anyhow!(
+                    "participant {identity} is still listed in {room} after \
+                     {leave_timeout:?} of waiting to leave: {removal_error}"
+                ));
+            }
+            tokio::time::sleep(PARTICIPANT_LEAVE_POLL_INTERVAL).await;
         }
     }
 

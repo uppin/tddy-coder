@@ -17,6 +17,7 @@ container and the shared CI server run the same server.
 | `get_ws_url()` | the server's WebSocket URL |
 | `generate_token(room, identity)` | an access token for one identity in one room |
 | `remove_participant(room, identity)` | removes a participant from a room |
+| `ensure_participant_absent(room, identity)` | removes a participant from a room, and accepts one that is already gone or leaving on its own |
 | `unique_room(prefix)` | a room name no other test uses |
 
 ## Room names
