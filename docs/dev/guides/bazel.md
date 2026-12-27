@@ -715,7 +715,7 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
   desktop builds on a Linux host of that architecture and does not cross-compile.
 
 **`webrtc-sys` (LiveKit's WebRTC FFI) links a prebuilt libwebrtc that its build script would download from GitHub; Bazel pins it instead.** `bazel/libwebrtc.bzl` declares the four host archives
-(`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`) by SHA-256;
+(`webrtc-a545de4`, the tag that `webrtc-sys-build` 0.3.21 hard-codes; `scripts/libwebrtc-pin.test.ts` fails when `Cargo.lock` moves to another version) by SHA-256;
 `//bazel:libwebrtc` selects the one for the host (`@platforms`) and exposes its directory as the make variable `WEBRTC_DIR`; the `webrtc-sys` annotation in `MODULE.bazel` hands it to the build script as
 `LK_CUSTOM_WEBRTC` and to the crate's own compile as `compile_data` (rustc bundles `libwebrtc.a` into the rlib, so it must not also be a link input of whatever depends on it). Also in the annotation:
 `CXXFLAGS=-std=c++20` (the toolchain's `-std=c++17` is placed before the build script's, and rules_rust appends this variable last), and a patch that drops two symlinks the `cxx` bridge leaves in `OUT_DIR`

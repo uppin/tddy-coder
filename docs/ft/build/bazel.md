@@ -1,8 +1,7 @@
 # Bazel build of the Rust crates
 
-**Status:** Complete — every crate of the workspace has a `BUILD.bazel` (as of `#bazel-rust-3` 10/12,
-`#1348`; `tddy-desktop`, the last, in `#bazel-only-rust` 15/16), no test is left out of Bazel, and Bazel
-is the only thing that builds the workspace's Rust.
+**Status:** Complete on Linux: every crate of the workspace has a `BUILD.bazel`, no test is left out, and
+Bazel is the only thing that builds the workspace's Rust. The macOS build of `tddy-desktop` has not been run.
 
 A build of the Rust workspace **without nix**. Bazel is the only thing that builds this repository's
 Rust: the shipped command-line binaries, what the developer commands run, and CI's tests and lint
@@ -54,7 +53,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   suites need no network. Each suite reserves CPU and memory, so Bazel does not start more language servers than the
   machine holds.
 - The LiveKit SDK builds too: `tddy-livekit` and `tddy-livekit-testkit` link a prebuilt libwebrtc that Bazel pins by SHA-256
-  for the four host platforms, so no build downloads it behind
+  for the four host platforms (a Bun test fails when `Cargo.lock` moves to another `webrtc-sys-build`), so no build downloads it behind
   Bazel's back. On Linux, `bazel_cc_hermetic` delivers Clang + Debian Bullseye sysroots (`linux-x86_64` Chromium Clang 24,
   `linux-aarch64` LLVM 21.1.8) with `common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`, and
   `//bazel:linux_sysroot` + `//bazel:libclang` deliver `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`, `libX11`,
@@ -97,8 +96,8 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 - `tddy-daemon` (the multi-user daemon's composition root: 45 workspace dependencies) builds and tests on Bazel:
   its library, `bin-tddy-daemon`, unit target and 41 integration suites hermetically, with no host tool. Its seven
   LiveKit-server suites are `livekit` targets.
-- `tddy-desktop` (Tauri Desktop, `packages/tddy-desktop/src-tauri`) builds and tests on Bazel on macOS and Linux, in dev
-  mode: its library, binary, unit target and four integration suites. It is the last workspace crate to get a
+- `tddy-desktop` (Tauri Desktop, `packages/tddy-desktop/src-tauri`) builds and tests on Bazel on Linux, in dev mode
+  (its macOS targets exist and have not been run): its library, binary, unit target and four integration suites. It is the last workspace crate to get a
   `BUILD.bazel`, so every Rust crate is on Bazel. On Linux it builds against a sysroot of its own, pinned Ubuntu 22.04
   packages with WebKitGTK 4.1, so building and testing it need no GTK or WebKit package on the host. The production
   binary and `scripts/bundle-desktop.sh`'s wrapping of it are on Bazel and bun too.
@@ -107,8 +106,8 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 ## What stays out
 
 Nothing is left out of Bazel: every `tests/*.rs` of the workspace is a target, hermetic or
-capability-tagged. A test a future change must leave out gets an `excluded_tests` entry named, with
-its reason, in a `docs/dev/todo/` file; there are none today.
+capability-tagged. A test that has to be left out gets an `excluded_tests` entry and a `docs/dev/todo/`
+file with the reason.
 
 A fixture owned by a web package is not a reason to stay out: the package exports the file from a file-only
 `BUILD.bazel`, and Bazel still builds none of the JavaScript. A change to such a file, deleting or renaming it

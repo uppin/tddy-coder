@@ -1,7 +1,7 @@
 # 2026-12-27 — Bazel is the only thing that builds the Rust
 
 **Type:** Feature (build infrastructure)
-**Branch:** `feature/bazel-only-rust/drop-cargo` (local preview of master; no pull request)
+**Branch:** `feature/bazel-only-rust/drop-cargo`
 
 - **The required checks are Bazel's.** `Rust tests` is `bazel.yml`'s sum: the affected selection
   built and tested in four shards plus a `-c opt` release build. `Rust lint` is its lint:
