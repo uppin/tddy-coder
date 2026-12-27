@@ -4,13 +4,15 @@ name: Forcebuild
 # it ready for review. See docs/dev/guides/ci.md § Draft PRs.
 #
 # Draft PRs skip CI (build-gate.yml). A comment is not a `pull_request` event,
-# so this workflow starts the build itself: it dispatches ci.yml and
-# vm-tests.yml on the PR's head branch. Their check runs attach to the head
-# commit, where scripts/ci-status.sh counts their tests; GitHub does not list a
-# dispatched run among the PR's own checks. The comment then stays on the PR, and build-gate.yml lets every
-# later push to the draft build as well.
+# so this workflow starts the build itself: it dispatches ci.yml, bazel.yml and
+# vm-tests.yml, in that order, on the PR's head branch. Their check runs attach
+# to the head commit, where scripts/ci-status.sh counts their tests; GitHub does
+# not list a dispatched run among the PR's own checks. The comment then stays on
+# the PR, and build-gate.yml lets every later push to the draft build as well.
 #
-# Bazel is not part of it: `#forcebazel` asks for that (forcebazel.yml).
+# Bazel needs no ask any more: it runs on every pull request (bazel.yml). The
+# dispatch here starts it too, so a forced build covers the Rust tests and lint
+# without waiting for the PR's own Bazel run.
 #
 # Like automerge.yml, this runs from the default branch — editing it on a PR
 # changes nothing until it is on master.
@@ -67,8 +69,9 @@ jobs:
           # CI first: the VM chain leg polls for CI's run on the same commit.
           # Dispatch is the one event GITHUB_TOKEN may start a workflow with.
           gh workflow run ci.yml --repo "$REPO" --ref "$head"
+          gh workflow run bazel.yml --repo "$REPO" --ref "$head"
           gh workflow run vm-tests.yml --repo "$REPO" --ref "$head"
-          echo "Dispatched CI and VM tests on $head for #$PR"
+          echo "Dispatched CI, Bazel and VM tests on $head for #$PR"
 
       - name: React to the comment
         if: always() && steps.dispatch.outcome != 'skipped'
