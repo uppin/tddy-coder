@@ -5,8 +5,8 @@
 **Source:** four CI attempts of [#651](https://github.com/uppin/tddy-coder/pull/651), plus the CI run of
 [#645](https://github.com/uppin/tddy-coder/pull/645)
 
-The `ci` nextest profile retries twice, so each of these ended green: `FLAKY 2/3`, passing on the second try. The
-profile reports them in its final status line, which is the only place they show.
+CI retried a failed test twice then, so each of these ended green on its second try. It retries nothing now: a
+recurrence turns `Rust tests` red.
 
 | Test | Seen |
 |---|---|
@@ -28,8 +28,6 @@ this is a lead, not a finding.
 
 ## What would close it
 
-Per test, when it recurs: the failing try's stderr from the job log (the first try's output is in the log even when
-the retry passes), then a local loop under load. [ci.md](../guides/ci.md) says to lower or remove the retries once the
-load-sensitive tests are fixed, so this list is also the list of what is keeping them.
+Per test, when it recurs: the failing test's output from the shard's log, then a local loop under load.
 
 **Why deferred:** each flaked once and recovered; there is nothing to act on without a second sighting.

@@ -25,6 +25,7 @@ the documents name Bazel.
 
 - `bazel.yml` as the required Rust test and lint checks; the cargo jobs, their caches, configuration and scripts removed
 - `scripts/cargo-free.ts`, the guard
+- `scripts/cargo-lock.ts`, which refuses a lock file that lags the manifests
 - the Rust entries of `flake.nix`
 - the policy in AGENTS.md, the guides, the skills and the commands
 
@@ -60,26 +61,38 @@ The three test files below, red, with this changeset.
 
 ## Prerequisites
 
-- ✅ RESOLVED HERE — [drop cargo after every build is on Bazel](../todo/2026-12-26-drop-cargo-after-every-build-is-on-bazel.md): the 15/16 half; the 16/16 half stays until that PR lands
-- ✅ RESOLVED HERE — [the Rust lint](../todo/2026-12-26-drop-cargo-takes-over-the-rust-lint.md)
-- ✅ RESOLVED HERE, by a decision — the coverage harness, `docs/dev/todo/2026-12-26-drop-cargo-takes-over-the-coverage-harness.md`: the cargo capture stays, because it serves users' projects
-- ✅ RESOLVED HERE — the compile timings summary, `docs/dev/todo/2026-10-04-confirm-compile-timings-summary-on-ci.md`, and the e2e leg's compile, `docs/dev/todo/2026-10-04-split-e2e-leg-compile-by-test-target.md`: the jobs are gone
-- ✅ RESOLVED HERE — Bazel 9 feasibility, `docs/dev/todo/2026-11-28-bazel9-feasibility.md`: answered by the operator's decision
+Closed here, their files deleted:
+
+- `2026-12-26-drop-cargo-takes-over-the-coverage-harness`: by a decision, below.
+- `2026-10-04-confirm-compile-timings-summary-on-ci`, `2026-10-04-split-e2e-leg-compile-by-test-target`: the jobs are gone.
+- `2026-10-04-rust-e2e-leg-shared-livekit-and-deadline-waits`: its job, time limit and nextest group are gone. Of its small
+  items, the divergence test waits for the report now, and the three fixed session ids name no LiveKit room.
+- `2026-11-28-bazel9-feasibility`: answered by the operator's decision.
+- `2026-08-15-echoes-a-message-over-sandbox-service…-is-skipped-in`: nextest's skip is gone, and the test passes in the shards.
+- `2026-12-26-the-capability-tests-have-not-run-on-ci`, `2026-12-24-bazel-linux-sandbox-gaps`: every hermetic,
+  `cgroups`, `host-tools` and `host-root` target passed on `master` at `89215ddf7` (run 52063332942).
+- `2026-12-26-the-sharded-bazel-check-is-unmeasured`: the times of that run are in ci.md; the saved cache is 1.1 GB of its 4.
+
+Narrowed:
+
+- [drop cargo after every build is on Bazel](../todo/2026-12-26-drop-cargo-after-every-build-is-on-bazel.md): 16/16's half stays.
+- [the Rust lint](../todo/2026-12-26-drop-cargo-takes-over-the-rust-lint.md): one gap of its guard stays.
 
 ## Acceptance tests
 
 - [ ] `scripts/rust-tests-ci.test.ts`: the required checks are Bazel's, and nothing of the cargo checks is left
 - [ ] `scripts/cargo-free.test.ts`: the guard finds a cargo build, and finds none in this repository
+- [ ] `scripts/cargo-lock.test.ts`: `Cargo.lock` matches the manifests
 - [ ] `scripts/bazel-policy-docs.test.ts`: the documents and the nix shell name one way to build
 
 ## TODO
 
 - [x] Create changeset
 - [x] Create failing acceptance tests
-- [ ] CI: the required checks on Bazel, the cargo jobs removed
-- [ ] The guard
-- [ ] The nix shell
-- [ ] AGENTS.md, guides, skills and commands
+- [x] CI: the required checks on Bazel, the cargo jobs removed
+- [x] The guard
+- [x] The nix shell
+- [x] AGENTS.md, guides, skills and commands
 - [ ] Compare the test names of nextest and Bazel on one commit
 - [ ] Validate and wrap
 
@@ -90,6 +103,11 @@ The three test files below, red, with this changeset.
 - **The release build stays behind `Rust tests` on a pull request.** It is the slowest Bazel job, but a failure that
   only `-c opt` shows would otherwise turn `master` red.
 - **The cargo capture of `tddy-tools analyze coverage` stays.** It serves users' cargo projects, as the restructure engine does.
+- **A lock file that lags the manifests is refused by a script.** Every cargo job passed `--locked`. Bazel resolves what
+  the lock file is missing by itself and says nothing, so without a check two builds of one commit could differ. The
+  script compares the manifests with the lock file; running cargo's resolver through Bazel was the alternative, and it
+  takes minutes.
+- **The rule against `CARGO_INCREMENTAL=0` (operator, 2026-12-05) leaves AGENTS.md** with the cargo builds it was about.
 - **macOS is unproven.** The Bazel build of `tddy-desktop` on macOS has not been run; the operator deferred that check
   on 2026-12-27, and it does not hold this change.
 - **The musl build of `tddy-sandbox-runner` is deleted** (`packages/tddy-sandbox-runner/docker/musl-cross`, a script and

@@ -8,8 +8,8 @@
 No file of `tddy-session-lifecycle` is left out of Bazel: every one is a target, and the files below are
 `nonhermetic` `host-tools` targets that run with `bazel test --config=host-tools <label>` (the host's `PATH`
 forwarded). They pass that way on Linux, and also inside the sandbox there, because `/usr/bin` is on the default
-test `PATH`. On macOS `tmux` lives in `/opt/homebrew/bin`, which is not. CI is `ubuntu-24.04`, so a CI run has not
-exercised them (see [the capability run entry](2026-12-26-the-capability-tests-have-not-run-on-ci.md)). The two
+test `PATH`. On macOS `tmux` lives in `/opt/homebrew/bin`, which is not. CI runs them on `ubuntu-24.04` in the
+shards' `host-tools` capability. The two
 LiveKit-container files of the original record became `livekit` targets (`#bazel-only-rust` 13/16, PR #1410) and
 run against one shared server.
 

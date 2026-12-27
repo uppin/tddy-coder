@@ -194,9 +194,10 @@ every ready pull request and on every push to `master`. A red run blocks a merge
   check's own files. The selection rules: [bazel.md § CI](bazel.md#ci). The `Bazel selection` log
   prints the list; each shard's log prints its share.
 - **Shards**: a package's targets stay on one shard; packages are weighed by their test targets and dealt heaviest
-  first. Shards share no build output, so a crate two shards depend on is compiled in both. As one job a full run
-  took 62 to 75 minutes (2026-12-26). **Four shards is a first count, not a measured one**: the count is the
-  `matrix` in `bazel.yml`, to be set from the time each shard of a full run takes.
+  first. Shards share no build output, so a crate two shards depend on is compiled in both. On a full run the shards
+  take 23 to 49 minutes, the release build 56 to 58 and the lint 43 to 47 (master, 2026-12-27; one job took 62 to
+  75). The release build is the longest, so a fifth shard would not make the check shorter. The count is the `matrix`
+  in `bazel.yml`.
 - **Capability tests**: each shard calls the runner with `--capabilities host-tools,host-root,cgroups,qemu`
   ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)). For the jail suites it sets
   `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs the step inside a
