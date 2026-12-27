@@ -644,19 +644,21 @@ gh stack merge <N> --yes --squash     # <N> and every PR below it, atomically; b
   atomically (all or nothing); the one-at-a-time loop is the default because a red check in PRₖ₊₁
   must not block PRₖ.
 
-**Standalone PR on `master`, or an unregistered chain: the `#automerge` comment.** The gate is a comment,
-handled by `.github/workflows/automerge.yml`
-([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)):
+**Standalone PR on `master`, or an unregistered chain: GitHub's auto-merge, armed under your own login.**
+
+```bash
+gh pr merge <N> --auto --squash
+```
+
+Do not post the `#automerge` comment for this: `master` gets no run for a PR it merges
+([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)). It is one of three comments
+`.github/workflows/automerge.yml` handles:
 
 | Comment | Effect | Reaction |
 |---|---|---|
 | `#automerge` | Merge — **squashed** — as soon as the four required checks pass. Already green → merges immediately; otherwise it arms GitHub's native auto-merge | 🚀 |
 | `#automerge-cancel` | Disarm it again | 👀 |
 | `#forcemerge` | Merge **now**, past red or still-running checks | 🎉 |
-
-```bash
-gh pr comment <N> --body '#automerge'
-```
 
 What the workflow's own header documents, stated honestly because a mis-set repo makes the trigger
 fail rather than merge:
@@ -688,7 +690,7 @@ gh pr merge <N> --squash --subject "<the PR title>  (#<N>)"
 ```
 
 Prefer it when the checks are already green and you want to observe the merge complete before
-touching the next branch — which is the normal Wave 3 situation. Prefer `#automerge` when checks are
+touching the next branch — which is the normal Wave 3 situation. Prefer `--auto` when checks are
 still running and you want the merge to happen when they settle. **Method is squash either way.**
 
 **Titles: the one thing you cannot fix afterwards.** The repo's squash defaults are

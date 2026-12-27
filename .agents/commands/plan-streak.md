@@ -947,8 +947,8 @@ unpushed first, then `git worktree remove --force <path> && git worktree prune`,
 
 Landing: each registered stack with **`/merge-pr-stack`** — the whole-stack comment sweep first, then
 the local-gated fix pass, then the CI gate, then **`gh stack merge`** (bottom-up, atomic; GitHub retargets
-the next PR itself, so there is no repoint). Each standalone PR lands on its own with `#automerge`, like
-any single PR. `/merge` and `/repoint` are the by-hand fallback for an *unregistered* chain.
+the next PR itself, so there is no repoint). Each standalone PR lands on its own with
+`gh pr merge <N> --auto --squash`, like any single PR. `/merge` and `/repoint` are the by-hand fallback for an *unregistered* chain.
 
 > **`#automerge` does not work on a registered-stack member.** Measured on a scratch stack: on the bottom,
 > the middle, and with a hand-run `gh pr merge --squash`/`--auto`, GitHub refuses with *"This pull request

@@ -303,7 +303,7 @@ The operator is only in your session. No worker relies on them reading its view.
 | Situation | Do |
 |---|---|
 | A former approval gate (a plan, tests, a link change, a deferral, a reply, a fork) | never ask, never park: take the recommended option — yours or the worker's — and record it in the PR's `## Decisions` ([AGENTS.md](../../../AGENTS.md#decisions--no-operator-approval-gates)) |
-| Ready to land (green and mergeable) | land it yourself, no approval: a standalone PR (base master) with an `#automerge` comment, a stack bottom-up with `gh stack merge`; never `#forcemerge` |
+| Ready to land (green and mergeable) | land it yourself, no approval: a standalone PR (base master) with `gh pr merge <N> --auto --squash` (not the `#automerge` comment: `master` gets no run for what it merges), a stack bottom-up with `gh stack merge`; never `#forcemerge` |
 | What truly needs the operator (a credential or login, a path grant, others' resources) | do not do it yourself; name it in your own reply's closing **Waiting on you** list — which task or PR, what to do, where to do it, since when — and keep everything else moving |
 | A hand move the tooling refused | not done by hand: record a TODO and continue |
 | Notifications | only on completion or a real block — never routine progress |

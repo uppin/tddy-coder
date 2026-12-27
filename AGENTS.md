@@ -227,8 +227,9 @@ work goes on.
   grant, a choice this file reserves for them) is named by the orchestrator in its own replies, with
   what to do and where.
 - **Landing is the orchestrator's, with no operator approval**: once green and mergeable, a
-  standalone PR (base master) lands with an `#automerge` comment, and a stack lands bottom-up with
-  `gh stack merge`. A worker never merges.
+  standalone PR (base master) lands with `gh pr merge <N> --auto --squash`, and a stack lands bottom-up
+  with `gh stack merge`. A worker never merges. Not with an `#automerge` comment: `master` gets no run for
+  what that merges ([ci.md § Automerge](docs/dev/guides/ci.md#land-with-gh-pr-merge---auto-not-with-the-comment)).
 - **Decide for the fastest safe path to master**: take your own recommendation, finish the work rather
   than defer it, and fix rather than park.
 - **The hard safety rules stay and are never decided away**: never `--no-verify`, never commit
