@@ -81,13 +81,13 @@ The suites start the program Bazel built once and speak its gRPC and stdio proto
 
 ## Scope
 
-- [ ] **Implementation**: the responsibilities above
-- [ ] **What the move leaves behind in `tddy-e2e`**: `spawn_presenter_with_grpc` goes (no suite calls it), and so does every dependency nothing there uses any more, `tddy-stdio` first
-- [ ] **References**: the comment in `packages/tddy-index-daemon/tests/dual_transport_acceptance.rs`, `docs/dev/guides/ci.md`, `docs/ft/coder/grpc-remote-control.md` and the TODO entry name the moved suites
-- [ ] **Policy**: the two classes in the table of `docs/dev/guides/flat-dependencies.md`
+- [x] **Implementation**: the responsibilities above
+- [x] **What the move leaves behind in `tddy-e2e`**: `spawn_presenter_with_grpc` goes (no suite calls it), and so does every dependency nothing there uses any more, `tddy-stdio` first
+- [x] **References**: the comment in `packages/tddy-index-daemon/tests/dual_transport_acceptance.rs`, `docs/dev/guides/ci.md`, `docs/ft/coder/grpc-remote-control.md` and the TODO entry name the moved suites
+- [x] **Policy**: the two classes in the table of `docs/dev/guides/flat-dependencies.md`
 - [ ] **Testing**: every suite named above passes
 - [ ] **Measured**: workspace libraries each moved suite links, and the minutes to rebuild and relink after a change in `tddy-core`, before and after
-- [ ] **Package Documentation**: `docs/dev/guides/testing.md` and the package's `README.md`
+- [x] **Package Documentation**: `docs/dev/guides/testing.md` and the package's `README.md` (`packages/tddy-e2e` has no README; `coder/README.md` and `wire/README.md` describe the rig)
 
 ## Decisions & Trade-offs
 
@@ -103,8 +103,8 @@ _Recorded in the PR under `## Decisions`._
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [ ] Run the touched packages' tests — verify 100% pass (the rig, wire and guard suites pass; `packages/tddy-e2e` targets were built and linted, not run)
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)

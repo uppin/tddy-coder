@@ -610,7 +610,7 @@ retry either.
 Parallel runs exposed two tests that had only ever passed because they ran alone, both fixed in their
 own packages: `session_agent_remote_acceptance` used one fixed session id, so concurrent fleets met in
 one `session-{id}` room under identical daemon identities and evicted each other; and
-`stdio_remote_control_acceptance` probed its gRPC port on `127.0.0.1` while `tddy-coder` binds
+`stdio_remote_control_acceptance` (now `packages/tddy-e2e/coder/tests/`) probed its gRPC port on `127.0.0.1` while `tddy-coder` binds
 `0.0.0.0`, which on Linux a LiveKit client's WebRTC TCP candidate on another address can already
 hold. **Anything a LiveKit test names on the shared server — a room, a session id that becomes a
 room — must be unique per process**, not just per test inside one process: `#[serial]` orders only

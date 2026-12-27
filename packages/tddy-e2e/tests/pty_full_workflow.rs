@@ -69,7 +69,7 @@ const EXPECTED_WITHOUT_DEMO: &[(&str, &str)] = &[
 async fn pty_full_workflow_asserts_each_state_transition() {
     // Given
     // None: do not auto-start the workflow — avoids broadcast events before the gRPC stream
-    // subscribes (same as grpc_full_workflow). Feature text is sent via SubmitFeatureInput below.
+    // subscribes (same as the gRPC suite `packages/tddy-e2e/coder/tests/grpc_full_workflow.rs`). Feature text is sent via SubmitFeatureInput below.
     let (_presenter_handle, port, shutdown, screen_buffer) =
         spawn_presenter_with_grpc_and_tui(None);
 
