@@ -1,23 +1,23 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { serveCrateCache } from "./bazel-crate-cache";
+import { serveResults } from "./bazel-results-cache";
 
-/** `scripts/bazel-crate-cache.ts` keeps the compiled third-party crates of a Bazel run in a directory. */
+/** `scripts/bazel-results-cache.ts` keeps what a Bazel run compiled in a directory. */
 
 const HASH = "a".repeat(64);
-const servers: ReturnType<typeof serveCrateCache>[] = [];
+const servers: ReturnType<typeof serveResults>[] = [];
 afterEach(() => servers.splice(0).forEach((server) => server.stop(true)));
 
-const aCache = (dir = mkdtempSync(join(tmpdir(), "crate-cache-"))) => {
-  const server = serveCrateCache(dir, 0);
+const aCache = (dir = mkdtempSync(join(tmpdir(), "results-"))) => {
+  const server = serveResults(dir, 0);
   servers.push(server);
   const at = (path: string) => new URL(path, server.url);
   return { dir, get: (path: string) => fetch(at(path)), put: (path: string, body: string) => fetch(at(path), { method: "PUT", body }) };
 };
 
-describe("the crate cache", () => {
+describe("the results cache", () => {
   test.each(["ac", "cas"])("gives back what Bazel stored under /%s", async (kind) => {
     // Given
     const cache = aCache();
@@ -61,19 +61,5 @@ describe("the crate cache", () => {
 
   test.each(["/", "/cas/short", `/other/${HASH}`, `/cas/${HASH}/more`])("refuses %s, which is no cache entry", async (path) => {
     expect((await aCache().put(path, "x")).status).toBe(400);
-  });
-});
-
-describe("our own targets", () => {
-  test("every rule the macro declares keeps its results out of the cache", () => {
-    // When
-    const macro = readFileSync(join(import.meta.dir, "..", "bazel/rust.bzl"), "utf8");
-
-    // Then: the rules are loaded under a private name, so only their tagged form can be used
-    for (const rule of ["cargo_build_script", "rust_binary", "rust_library", "rust_test"]) {
-      expect(macro).toContain(`${rule} = _own(_${rule})`);
-      expect(macro).toMatch(new RegExp(`load\\(.*\\b_?${rule} = "${rule}"`));
-    }
-    expect(macro).toContain('_OWN = ["no-remote-cache-upload"]');
   });
 });

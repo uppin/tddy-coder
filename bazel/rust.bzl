@@ -4,8 +4,8 @@ See docs/dev/guides/bazel.md and .agents/skills/migration-to-bazel/SKILL.md.
 """
 
 load("@crates//:defs.bzl", "all_crate_deps")
-load("@rules_rust//cargo:defs.bzl", _cargo_build_script = "cargo_build_script")
-load("@rules_rust//rust:defs.bzl", _rust_binary = "rust_binary", _rust_library = "rust_library", _rust_test = "rust_test")
+load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
 load(":bin_dir.bzl", "workspace_bin_dir")
 
 # Files of a package that are never build inputs.
@@ -16,13 +16,6 @@ _NOT_PACKAGE_FILES = [
     "node_modules/**",
 ]
 
-# On every target of this workspace: its results stay out of a remote cache. CI keeps the compiled third-party crates
-# in one between runs (scripts/bazel-crate-cache.ts), and our own code would fill it many times over.
-_OWN = ["no-remote-cache-upload"]
-
-def _own(rule):
-    return lambda **attrs: rule(**_with_tags(attrs, _OWN))
-
 def _e2e_tags(stem):
     """The `e2e` tag for an end-to-end test: one of `tddy-e2e`, or one whose file name says so.
 
@@ -32,11 +25,6 @@ def _e2e_tags(stem):
 
 def _with_tags(attrs, tags):
     return dict(attrs, tags = (attrs.get("tags") or []) + tags)
-
-cargo_build_script = _own(_cargo_build_script)
-rust_binary = _own(_rust_binary)
-rust_library = _own(_rust_library)
-rust_test = _own(_rust_test)
 
 def _without(files, removed):
     """`files` minus `removed`, in order (a dict lookup: a large package has thousands of files)."""

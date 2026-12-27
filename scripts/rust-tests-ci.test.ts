@@ -37,41 +37,39 @@ const theOnlyJobNamed = (name: string): [string, Job] => {
 
 describe("the required Rust checks run on Bazel", () => {
   test.each([
-    ["Rust build", "build"],
-    ["Rust tests", "tests"],
-    ["Rust lint", "lint"],
-  ])("%s is one job, which takes its result from the changed Rust code's `%s`", (name, output) => {
+    ["Rust build", "bazel-changed", ["gate", "bazel-changed"]],
+    ["Rust tests", "bazel-changed-tests", ["gate", "bazel-changed", "bazel-changed-tests"]],
+    ["Rust lint", "bazel-changed-lint", ["gate", "bazel-changed", "bazel-changed-lint"]],
+  ])("%s is one job, which takes its result from `%s` and waits for no other part", (name, part, needs) => {
     // When: a second job of the name, even one that is off, would pass for the check while the real one still runs
     const [id, check] = theOnlyJobNamed(name);
 
     // Then
     expect(id).toStartWith("bazel.yml:");
-    expect(needsOf(check)).toEqual(["gate", "bazel-changed"]);
+    expect(needsOf(check)).toEqual(needs);
     expect(check.if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
-    expect(check.env).toEqual({ OUTCOME: `\${{ needs.bazel-changed.outputs.${output} }}` });
-    expect(workflow("bazel.yml").jobs["bazel-changed"].outputs).toHaveProperty(output);
+    expect(check.env).toEqual({ OUTCOME: `\${{ needs.${part}.result }}` });
   });
 
   /** What the step of a required check does with what the other jobs reported. */
-  const checkWith = (env: { MODE: string; JOB: string; SCOPE: string; OUTCOME: string }) => {
+  const checkWith = (env: { MODE: string; BUILD: string; SCOPE: string; OUTCOME: string }) => {
     const [step] = stepsOf(theOnlyJobNamed("Rust tests")[1]);
     return spawnSync("bash", ["-e", "-c", step.run ?? ""], { env: { PATH: process.env.PATH, ...env } }).status;
   };
 
   test.each([
-    ["the part succeeded", { MODE: "full", JOB: "success", SCOPE: "changed", OUTCOME: "success" }],
-    ["the part succeeded and another failed", { MODE: "full", JOB: "failure", SCOPE: "changed", OUTCOME: "success" }],
-    ["no Rust code changed", { MODE: "full", JOB: "success", SCOPE: "none", OUTCOME: "" }],
-    ["the change is documentation only", { MODE: "docs-only", JOB: "skipped", SCOPE: "", OUTCOME: "" }],
+    ["the part succeeded", { MODE: "full", BUILD: "success", SCOPE: "changed", OUTCOME: "success" }],
+    ["no Rust code changed", { MODE: "full", BUILD: "success", SCOPE: "none", OUTCOME: "skipped" }],
+    ["the change is documentation only", { MODE: "docs-only", BUILD: "skipped", SCOPE: "", OUTCOME: "skipped" }],
   ])("a required check passes when %s", (_, env) => {
     expect(checkWith(env)).toBe(0);
   });
 
   test.each([
-    ["the part failed", { MODE: "full", JOB: "failure", SCOPE: "changed", OUTCOME: "failure" }],
-    ["the build failed, so the part never ran", { MODE: "full", JOB: "failure", SCOPE: "changed", OUTCOME: "" }],
-    ["the job was cancelled", { MODE: "full", JOB: "cancelled", SCOPE: "none", OUTCOME: "" }],
-    ["the gate failed", { MODE: "", JOB: "skipped", SCOPE: "", OUTCOME: "" }],
+    ["the part failed", { MODE: "full", BUILD: "success", SCOPE: "changed", OUTCOME: "failure" }],
+    ["the build failed, so the part never ran", { MODE: "full", BUILD: "failure", SCOPE: "changed", OUTCOME: "skipped" }],
+    ["the build was cancelled", { MODE: "full", BUILD: "cancelled", SCOPE: "none", OUTCOME: "skipped" }],
+    ["the gate failed", { MODE: "", BUILD: "skipped", SCOPE: "", OUTCOME: "skipped" }],
   ])("a required check fails when %s", (_, env) => {
     expect(checkWith(env)).toBe(1);
   });

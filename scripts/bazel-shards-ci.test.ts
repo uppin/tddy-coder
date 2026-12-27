@@ -94,7 +94,7 @@ describe("the Bazel check", () => {
     for (const step of after) expect(step.if).toContain("steps.shard.outcome == 'success'");
   });
 
-  test("saves each cache from one place: the downloads and the compiled third-party crates", () => {
+  test("saves each cache from one place: the downloads, and what the changed Rust code was compiled to", () => {
     // Given
     const [, sharded] = shards();
 
@@ -104,7 +104,7 @@ describe("the Bazel check", () => {
       .filter((step) => (step.uses ?? "").startsWith("actions/cache/save"));
 
     // Then
-    expect(saves.map((step) => step.with?.path).sort()).toEqual(["~/.cache/bazel-crate-cache", "~/.cache/bazel-repository-cache"]);
+    expect(saves.map((step) => step.with?.path).sort()).toEqual(["~/.cache/bazel-changed", "~/.cache/bazel-repository-cache"]);
     expect(stepsOf(sharded).filter((step) => (step.uses ?? "").startsWith("actions/cache/restore"))).toHaveLength(1);
   });
 });

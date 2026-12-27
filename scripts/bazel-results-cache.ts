@@ -1,12 +1,11 @@
 #!/usr/bin/env bun
 /**
- * A Bazel HTTP cache in one directory, for the compiled third-party crates CI keeps between runs.
+ * A Bazel HTTP cache in one directory: how one CI job hands what it compiled to the jobs after it.
  *
- *   bun scripts/bazel-crate-cache.ts --dir <directory> --port <port>
+ *   bun scripts/bazel-results-cache.ts --dir <directory> --port <port>
  *
- * Bazel sends it every result except those of this workspace's own targets, which carry the tag
- * `no-remote-cache-upload` (`_own` in bazel/rust.bzl). So the directory holds third-party code only, small
- * enough for GitHub's cache. A `--disk_cache` cannot do this: it stores every output, whatever its tags.
+ * Not a `--disk_cache`: Bazel always writes to one, so the job that runs the tests would keep a second copy of every
+ * test program. Of this one a job can only read, with `--noremote_upload_local_results`.
  */
 import { mkdirSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -14,7 +13,7 @@ import { join, resolve } from "node:path";
 /** `/ac/<sha256>` is the result of an action, `/cas/<sha256>` a file. */
 const ENTRY = /^\/(ac|cas)\/([0-9a-f]{64})$/;
 
-export function serveCrateCache(dir: string, port: number): ReturnType<typeof Bun.serve> {
+export function serveResults(dir: string, port: number): ReturnType<typeof Bun.serve> {
   for (const kind of ["ac", "cas"]) mkdirSync(join(dir, kind), { recursive: true });
   let writes = 0;
 
@@ -44,9 +43,9 @@ export function serveCrateCache(dir: string, port: number): ReturnType<typeof Bu
 if (import.meta.main) {
   const [dirFlag, dir, portFlag, port, ...rest] = process.argv.slice(2);
   if (dirFlag !== "--dir" || !dir || portFlag !== "--port" || !/^\d+$/.test(port ?? "") || rest.length > 0) {
-    console.error("usage: bazel-crate-cache.ts --dir <directory> --port <port>");
+    console.error("usage: bazel-results-cache.ts --dir <directory> --port <port>");
     process.exit(2);
   }
-  const server = serveCrateCache(resolve(dir), Number(port));
-  console.log(`bazel-crate-cache: ${resolve(dir)} at ${server.url}`);
+  const server = serveResults(resolve(dir), Number(port));
+  console.log(`bazel-results-cache: ${resolve(dir)} at ${server.url}`);
 }
