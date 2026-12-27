@@ -118,15 +118,7 @@ pub fn resolve_uefi_code_path(arch: VmArch) -> Result<PathBuf, VmError> {
 ///
 /// Idempotent — an existing store is left untouched, so a VM keeps its boot entries across
 /// restarts.
-pub fn ensure_uefi_vars_file(path: &Path) -> Result<(), VmError> {
-    ensure_uefi_vars_file_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`ensure_uefi_vars_file`] through the filesystem port.
-///
-/// The port has no truncate, so the store is materialised as its zero bytes; the
-/// bytes QEMU reads are the same as a `set_len` on a fresh file leaves.
-pub fn ensure_uefi_vars_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), VmError> {
+pub fn ensure_uefi_vars_file_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<(), VmError> {
     if fs.exists(path) {
         return Ok(());
     }
@@ -147,6 +139,7 @@ pub fn ensure_uefi_vars_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(),
 /// The aarch64 `virt` machine has no BIOS at all, so firmware there is mandatory and an
 /// unresolvable firmware image is an error rather than a guest that silently never boots.
 pub fn uefi_firmware_for(
+    fs: &dyn tddy_fs_contract::Fs,
     arch: VmArch,
     dir: &Path,
     name: &str,
@@ -154,14 +147,14 @@ pub fn uefi_firmware_for(
     if arch == VmArch::X86_64 {
         return Ok(None);
     }
-    tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, dir).map_err(|e| {
+    fs.create_dir_all(dir).map_err(|e| {
         VmError::BootFailed(format!(
             "failed to create the UEFI variables directory {}: {e}",
             dir.display()
         ))
     })?;
     let vars_path = dir.join(format!("{name}-vars.fd"));
-    ensure_uefi_vars_file(&vars_path)?;
+    ensure_uefi_vars_file_on(fs, &vars_path)?;
     Ok(Some(UefiFirmware {
         code_path: resolve_uefi_code_path(arch)?.display().to_string(),
         vars_path: vars_path.display().to_string(),
@@ -488,6 +481,7 @@ impl QemuVm {
     ///   means. Use [`wait_for_ssh_port`] explicitly when SSH is what is wanted.
     pub async fn boot_with_serial_console(
         &self,
+        fs: &dyn tddy_fs_contract::Fs,
         config: &VmConfig,
     ) -> Result<BootedWithConsole, VmError> {
         // The guest's console is mirrored to a file by QEMU as well as being driven over the
@@ -495,7 +489,7 @@ impl QemuVm {
         let console_log_path = QemuVmArgs::console_log_path(&config.qcow2_path);
         // QEMU will not create the directory, and refuses to start if it cannot open the log.
         if let Some(dir) = console_log_path.parent() {
-            let _ = tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, dir);
+            let _ = fs.create_dir_all(dir);
         }
         let args = QemuVmArgs::build_with_logged_stdio_serial(config, &console_log_path);
 

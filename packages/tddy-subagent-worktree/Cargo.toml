@@ -29,6 +29,3 @@ pretty_assertions = { workspace = true }
 rstest = { workspace = true }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "fs"] }
-# The real executor, so a `Write` in `run_in_conversation_acceptance` really writes.
-tddy-tool-engine = { path = "../tddy-tool-engine" }
-tddy-task = { path = "../tddy-task" }

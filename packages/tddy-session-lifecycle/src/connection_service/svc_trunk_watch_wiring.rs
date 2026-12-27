@@ -308,6 +308,7 @@ impl TrunkSource for HostTrunkSource {
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         let trunk_ref = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &git,
+            &tddy_fs::DiskFs,
             &projects_dir,
             &subscription.project_id,
         )

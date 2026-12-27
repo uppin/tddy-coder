@@ -1,0 +1,23 @@
+# oversized-file: service.rs
+
+**Location:** `packages/tddy-session-files/src/service.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-26 by the `/pr-wrap` step 3.5 file-length gate on #1383 (`#flat-deps` 13/15)
+**Metrics:** **590 production lines** (counted to the first `#[cfg(test)]`) · budget 500
+**Thresholds breached:** length 590 > 500
+**Restructure:** not designed
+**Status:** Open — **unclaimed**
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-26 | 590 | first record; 585 before #1383, +5 (the filesystem port). Split deferred: under the 5-line bound this streak restores |
+
+## What the tool found
+
+The module holds `SessionFilesServiceImpl` and its `SessionFilesService` trait implementation.
+
+## What would close it
+
+A measured count at or below 500, by moving the bodies of one group of RPCs (context files, or staged attachments) into a submodule, the trait impl keeping delegating stubs.

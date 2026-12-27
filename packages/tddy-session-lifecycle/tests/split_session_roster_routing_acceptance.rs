@@ -204,7 +204,7 @@ fn a_daemon_in_the_common_room(sessions: tempfile::TempDir) -> ADaemonInTheCommo
         "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("load daemon config");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("load daemon config");
 
     let sessions_base = sessions.path().to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver =
@@ -278,7 +278,8 @@ fn an_attached_explorer() -> SessionAgentRecord {
 fn write_session(sessions_base: &Path, session_id: &str, agents: Vec<SessionAgentRecord>) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata(
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &SessionMetadata {
             owner_subject: None,

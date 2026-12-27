@@ -67,12 +67,7 @@ impl DaemonConfig {
     }
 
     /// Load config from a YAML file.
-    pub fn load(path: &std::path::Path) -> anyhow::Result<Self> {
-        Self::load_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`Self::load`] through the filesystem port.
-    pub fn load_on(fs: &dyn tddy_fs::Fs, path: &std::path::Path) -> anyhow::Result<Self> {
+    pub fn load_on(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path) -> anyhow::Result<Self> {
         let contents = fs
             .read_to_string(path)
             .map_err(|e| anyhow::anyhow!("failed to read config {}: {}", path.display(), e))?;

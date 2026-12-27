@@ -121,11 +121,15 @@ pub enum SlotError {
 /// Every slot of `spec` filled from `inputs`. `argv_extra` is ordered: the append-system-prompt
 /// flag, the allow flags, the deny flags, the permission-prompt flag, the MCP flag — the order the
 /// hand-built launch used.
-pub fn render(spec: &CodingAgentSpec, inputs: &SlotInputs<'_>) -> Result<RenderedSlots, SlotError> {
+pub fn render(
+    fs: &dyn tddy_fs_contract::Fs,
+    spec: &CodingAgentSpec,
+    inputs: &SlotInputs<'_>,
+) -> Result<RenderedSlots, SlotError> {
     let agent = &spec.agent;
     let mut rendered = RenderedSlots::default();
 
-    render_instructions_slot(agent, inputs, &mut rendered)?;
+    render_instructions_slot(fs, agent, inputs, &mut rendered)?;
     render_all_tool_slots(spec, inputs, &mut rendered)?;
 
     if let Some(server) = &inputs.mcp_server {
@@ -171,6 +175,7 @@ fn push_flag_pair_dedup(argv_extra: &mut Vec<String>, flag: &str, value: &str) {
 }
 
 fn render_instructions_slot(
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &crate::CodingAgentSection,
     inputs: &SlotInputs<'_>,
     rendered: &mut RenderedSlots,
@@ -182,7 +187,7 @@ fn render_instructions_slot(
                 .argv_extra
                 .push(file.to_string_lossy().into_owned());
         } else if let Some(overlay) = &agent.instructions.overlay_file {
-            let bytes = instructions::read_overlay_prompt_file(file)?;
+            let bytes = instructions::read_overlay_prompt_file_on(fs, file)?;
             let expanded =
                 expand_overlay_dir_template(&overlay.dir_template, effective_session_id(inputs))?;
             let overlay_dir = inputs.workdir.join(expanded);
@@ -199,7 +204,8 @@ fn render_instructions_slot(
     if let Some(preamble) = &inputs.preamble {
         rendered
             .files
-            .extend(instructions::render_instruction_files(
+            .extend(instructions::render_instruction_files_on(
+                fs,
                 &agent.instructions,
                 &inputs.workdir,
                 preamble,
@@ -536,7 +542,7 @@ mod tests {
         };
 
         // When
-        let rendered = render(&a_claude_spec(), &inputs);
+        let rendered = render(&tddy_fs_testing::DiskFs, &a_claude_spec(), &inputs);
 
         // Then
         let config_path = scratch.path().join("claude-mcp-config.json");
@@ -578,7 +584,7 @@ mod tests {
         };
 
         // When
-        let rendered = render(&a_claude_spec(), &inputs);
+        let rendered = render(&tddy_fs_testing::DiskFs, &a_claude_spec(), &inputs);
 
         // Then
         assert_eq!(
@@ -616,7 +622,7 @@ mod tests {
         };
 
         // When
-        let rendered = render(&a_claude_spec(), &inputs);
+        let rendered = render(&tddy_fs_testing::DiskFs, &a_claude_spec(), &inputs);
 
         // Then
         assert_eq!(
@@ -642,7 +648,7 @@ mod tests {
         };
 
         // When
-        let rendered = render(&a_claude_spec(), &inputs);
+        let rendered = render(&tddy_fs_testing::DiskFs, &a_claude_spec(), &inputs);
 
         // Then
         assert_eq!(
@@ -671,7 +677,7 @@ mod tests {
         };
 
         // When
-        let rendered = render(&a_claude_spec(), &inputs);
+        let rendered = render(&tddy_fs_testing::DiskFs, &a_claude_spec(), &inputs);
 
         // Then
         assert_eq!(
@@ -707,7 +713,7 @@ mod tests {
         };
 
         // When
-        let rendered = render(&a_claude_spec(), &inputs);
+        let rendered = render(&tddy_fs_testing::DiskFs, &a_claude_spec(), &inputs);
 
         // Then the session's own hooks file is written, and the launch loads it
         let hooks_file = workdir
@@ -737,7 +743,7 @@ mod tests {
         inputs.denied_tools = strings(&["Bash"]);
 
         // When
-        let refused = render(&spec, &inputs).unwrap_err();
+        let refused = render(&tddy_fs_testing::DiskFs, &spec, &inputs).unwrap_err();
 
         // Then
         assert_eq!(
@@ -758,7 +764,12 @@ mod tests {
         spec.agent.tool_deny = ToolSlot::Unsupported(Unsupported::Unsupported);
 
         // When
-        let rendered = render(&spec, &no_inputs(dir.path(), dir.path())).unwrap();
+        let rendered = render(
+            &tddy_fs_testing::DiskFs,
+            &spec,
+            &no_inputs(dir.path(), dir.path()),
+        )
+        .unwrap();
 
         // Then
         assert_eq!(rendered.argv_extra, Vec::<String>::new());
@@ -782,7 +793,7 @@ mod tests {
         });
 
         // When
-        let refused = render(&spec, &inputs).unwrap_err();
+        let refused = render(&tddy_fs_testing::DiskFs, &spec, &inputs).unwrap_err();
 
         // Then
         assert_eq!(
@@ -804,7 +815,12 @@ mod tests {
         spec.agent.mcp = McpSlot::Unsupported;
 
         // When
-        let rendered = render(&spec, &no_inputs(dir.path(), dir.path())).unwrap();
+        let rendered = render(
+            &tddy_fs_testing::DiskFs,
+            &spec,
+            &no_inputs(dir.path(), dir.path()),
+        )
+        .unwrap();
 
         // Then
         assert_eq!(rendered, RenderedSlots::default());
@@ -838,7 +854,7 @@ mod tests {
         };
 
         // When
-        let rendered = render(&spec, &inputs).expect("argv hooks render");
+        let rendered = render(&tddy_fs_testing::DiskFs, &spec, &inputs).expect("argv hooks render");
 
         // Then
         assert!(rendered.files.is_empty(), "argv hooks write no file");
@@ -879,7 +895,7 @@ mod tests {
         };
 
         // When
-        let refused = render(&spec, &inputs);
+        let refused = render(&tddy_fs_testing::DiskFs, &spec, &inputs);
 
         // Then
         assert_eq!(refused, Err(SlotError::HooksUnsupported));
@@ -900,7 +916,8 @@ mod tests {
         };
 
         // When
-        let rendered = render(&spec, &inputs).expect("antigravity overlay renders");
+        let rendered =
+            render(&tddy_fs_testing::DiskFs, &spec, &inputs).expect("antigravity overlay renders");
 
         // Then
         let overlay_dir = workdir.join(".tddy/agy/sess-u1");
@@ -935,7 +952,7 @@ mod tests {
         };
 
         // When
-        let refused = render(&spec, &inputs);
+        let refused = render(&tddy_fs_testing::DiskFs, &spec, &inputs);
 
         // Then
         assert_eq!(

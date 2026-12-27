@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use tddy_core::backend::{
     ClarificationQuestion, CodingBackend, MockBackend, QuestionOption, StubBackend,
 };
-use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset, Changeset};
+use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset_on, Changeset};
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::action_cache::action_cache_file_path;
 use tddy_core::workflow::context::Context;
@@ -27,7 +27,7 @@ use tddy_core::workflow::task::{BackendInvokeTask, FailingTask, NextAction, Task
 use tddy_core::GoalId;
 use tddy_workflow_recipes::tdd::graph::{build_full_tdd_workflow_graph, build_tdd_workflow_graph};
 use tddy_workflow_recipes::{
-    parse_acceptance_tests_response, parse_green_response, parse_planning_response,
+    parse_acceptance_tests_response, parse_green_response, parse_planning_response_on,
     parse_red_response, parse_update_docs_response, PlanTask, PlanningOutput,
 };
 
@@ -237,7 +237,7 @@ async fn full_graph_green_routes_per_changeset_demo_intent() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("mkdir");
 
-    write_changeset(&dir, &Changeset::default()).expect("seed");
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default()).expect("seed");
     let path = dir.join("changeset.yaml");
     let mut doc: serde_yaml::Value =
         serde_yaml::from_str(&std::fs::read_to_string(&path).expect("read")).expect("yaml");
@@ -246,7 +246,7 @@ async fn full_graph_green_routes_per_changeset_demo_intent() {
     std::fs::write(&path, serde_yaml::to_string(&doc).expect("to")).expect("write");
 
     let ctx = Context::new();
-    merge_persisted_workflow_into_context(&dir, &ctx).expect("merge");
+    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx).expect("merge");
 
     assert_eq!(
         graph.next_task_id("green", &ctx),
@@ -269,7 +269,7 @@ async fn stub_backend_plan_returns_valid_structured_response() {
     let output = ch
         .take_for_goal("plan")
         .expect("stub stores plan via tool executor");
-    let parsed = parse_planning_response(&output).expect("should parse plan");
+    let parsed = parse_planning_response_on(&tddy_fs::DiskFs, &output).expect("should parse plan");
     assert!(!parsed.prd.is_empty());
 }
 
@@ -411,7 +411,7 @@ async fn backend_invoke_task_submit_takes_priority_over_questions() {
         allow_other: true,
     }];
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions(plan_json, "sess-1", stale_questions);
     // Pre-populate submit channel to simulate tddy-tools submit (agent submitted despite stale questions)
     backend
@@ -462,7 +462,7 @@ async fn stub_backend_fail_parse_returns_malformed() {
     let req = stub_invoke_request("Add auth FAIL_PARSE", "plan");
 
     let resp = backend.invoke(req).await.unwrap();
-    let result = parse_planning_response(&resp.output);
+    let result = parse_planning_response_on(&tddy_fs::DiskFs, &resp.output);
     assert!(result.is_err());
 }
 
@@ -552,7 +552,11 @@ async fn plan_task_run_writes_parsed_planning_to_context() {
         create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
 
     let backend = Arc::new(StubBackend::new());
-    let task = PlanTask::new(backend, common::tdd_recipe());
+    let task = PlanTask::new(
+        backend,
+        common::tdd_recipe(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
 
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Add user auth SKIP_QUESTIONS");
@@ -602,7 +606,7 @@ async fn flow_runner_tdd_full_sequence_completes() {
         initial_prompt: Some("Add a feature SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
     let session = Session::new_from_task(
         "full1".to_string(),
         "tdd_workflow".to_string(),
@@ -1095,18 +1099,19 @@ async fn engine_returns_elicitation_needed_to_caller() {
         initial_prompt: Some("Build auth SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-engine-elicit-storage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         tddy_core::SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = std::collections::HashMap::new();
@@ -1153,7 +1158,7 @@ async fn engine_run_workflow_from_returns_elicitation_needed() {
         initial_prompt: Some("Build auth SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let storage_dir = std::env::temp_dir().join(format!(
         "tddy-engine-wf-elicit-storage-{}",
@@ -1162,11 +1167,12 @@ async fn engine_run_workflow_from_returns_elicitation_needed() {
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         tddy_core::SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = std::collections::HashMap::new();

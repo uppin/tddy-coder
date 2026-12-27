@@ -102,7 +102,7 @@ mod tests {
         let (config, _dir) = a_daemon_with_no_github_block();
 
         // When the identity is built
-        let built = build_auth_entries(&config, "127.0.0.1", 8080)
+        let built = build_auth_entries(&config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
             .expect("a data directory is all the session identity needs");
 
         // Then the resolver is real — a token the daemon's own key minted resolves through it —
@@ -110,7 +110,7 @@ mod tests {
         let resolver = built
             .user_resolver
             .expect("no `github:` block means no sign-in, never no identity function");
-        let token = load_signing_key(&config)
+        let token = load_signing_key(&config, &tddy_fs_testing::DiskFs)
             .expect("the daemon's signing key loads")
             .signer()
             .mint_access(&a_github_user("operator"));
@@ -134,7 +134,8 @@ mod tests {
         .unwrap();
         std::fs::write(dir.path().join("users.yaml"), "[]\n").unwrap();
         (
-            tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap(),
+            tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+                .unwrap(),
             dir,
         )
     }
@@ -160,8 +161,11 @@ mod unbundle_local_token_tests {
     /// A signer over a key of its own, as the daemon's wiring layer would hold.
     fn a_daemons_signer() -> (Arc<SessionTokenSigner>, tempfile::TempDir) {
         let home = tempfile::tempdir().unwrap();
-        let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE))
-            .expect("a daemon generates a keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
+            &home.path().join(SIGNING_KEY_FILE),
+        )
+        .expect("a daemon generates a keypair");
         (Arc::new(key.signer()), home)
     }
 

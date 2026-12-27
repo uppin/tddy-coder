@@ -68,7 +68,7 @@ impl EpochTicker {
 pub struct WasmHost {
     /// The port the extension's `extension.wasm` is read through and the worktree imports answer
     /// over.
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     engine: Engine,
     linker: Linker<HostState>,
     /// Kept alive by every extension loaded too: without it a call has no deadline.
@@ -80,7 +80,7 @@ pub struct WasmHost {
 impl WasmHost {
     /// A host with the component model and epoch interruption on, every import of
     /// [`super::imports`] in its linker, and a [`CALL_DEADLINE`] deadline.
-    pub fn new(fs: std::sync::Arc<dyn tddy_fs::Fs>) -> wasmtime::Result<Self> {
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> wasmtime::Result<Self> {
         let mut config = crate::wasm_config::engine_config();
         config.wasm_component_model(true).epoch_interruption(true);
         let engine = Engine::new(&config)?;
@@ -395,7 +395,7 @@ mod tests {
     #[test]
     fn a_new_host_stops_a_call_after_ten_seconds() {
         // Given a host as production builds it
-        let host = WasmHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a host");
+        let host = WasmHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a host");
 
         // When its deadline is read
         let deadline = host.deadline();

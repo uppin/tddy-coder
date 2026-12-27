@@ -15,7 +15,10 @@ use tempfile::TempDir;
 /// An initialised library, plus the temp dir keeping it alive.
 fn a_library() -> (TempDir, VmLibrary) {
     let dir = TempDir::new().expect("a temp dir must be creatable");
-    let library = VmLibrary::new(dir.path().join("library"));
+    let library = VmLibrary::with_fs(
+        dir.path().join("library"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     library.init().expect("the library must initialise");
     (dir, library)
 }

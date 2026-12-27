@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, PtyHandle};
+use tddy_daemon_kernel::live_sessions::HeldSessions;
 use tddy_task::CaptureRecording;
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
@@ -167,4 +168,42 @@ async fn an_unregistered_session_is_never_recorded() {
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "capture"))
         .collect();
     assert!(written.is_empty(), "{written:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_session_stopped_for_its_delete_does_not_write_its_directory_back() {
+    // Given a running agent whose terminal is recorded in its session's directory
+    let scripts = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let session_dir = sessions.path().join(SESSION);
+    let recording = session_dir.join("terminals").join("main.capture");
+    let manager = CliSessionManager::new();
+    let main = start_main(
+        &manager,
+        scripts.path(),
+        &an_agent_printing(scripts.path(), "working", "unused"),
+    )
+    .await;
+    manager
+        .record_main_capture(SESSION, recording.clone())
+        .await;
+    recording_containing(&recording, "").await;
+
+    // When what the daemon holds of it is stopped, and its directory is deleted at once
+    HeldSessions::stop_session(&manager, SESSION).await;
+    std::fs::remove_dir_all(&session_dir).expect("nothing writes into the directory any more");
+
+    // Then the agent's exit leaves it deleted
+    eventually("the agent's task to end", OBSERVE, || {
+        if main.task_status().is_terminal() {
+            Ok(())
+        } else {
+            Err("the agent's task is still going".to_string())
+        }
+    })
+    .await;
+    assert!(
+        !session_dir.exists(),
+        "the exit wrote the deleted session's directory back"
+    );
 }

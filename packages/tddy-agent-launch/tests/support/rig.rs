@@ -42,7 +42,10 @@ pub struct CloneRig {
 /// A rig whose operator will type `answer` when asked for a passphrase.
 pub async fn a_clone_rig(sshd: SshdFixture, answer: &'static str) -> CloneRig {
     let keys = tempfile::tempdir().expect("a directory for the host keypair");
-    let keypair = Arc::new(FileHostKeypair::new(keys.path()));
+    let keypair = Arc::new(FileHostKeypair::with_fs(
+        keys.path(),
+        tddy_fs_testing::disk_fs(),
+    ));
     let prompts: Arc<dyn HostPromptRegistry> = Arc::new(InMemoryHostPromptRegistry::new());
     let operator = an_operator_answering(answer, OPERATOR, Arc::clone(&prompts), keypair.clone());
     let endpoint = AskpassEndpoint::new(prompts, keypair);
@@ -229,6 +232,7 @@ impl CloneRig {
         let shell = tddy_spawn::os_user_shell::OsUserShell::new(
             current_os_user(),
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .with_agent_socket(agent_socket);
         let url = self.sshd.clone_url();
@@ -290,6 +294,7 @@ impl CloneRig {
                 env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
             tddy_spawn::spawner::clone_as_user_with_env(
                 &tddy_workspace_bins::git_stub::git_program(),
+                &tddy_fs::DiskFs,
                 &current_os_user(),
                 &url,
                 &dest,

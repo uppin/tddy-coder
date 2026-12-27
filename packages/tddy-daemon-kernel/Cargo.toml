@@ -14,7 +14,7 @@ tddy-ssh-key = { path = "../tddy-ssh-key" }
 # `PassphraseNotice.vault_operation`: what a mid-session vault prompt is for (`#vault-prompt` 5/5).
 tddy-accounts = { path = "../tddy-accounts" }
 # `#fs-port`: the filesystem port every disk read and write goes through.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
 async-trait = "0.1"
 log = "0.4"
@@ -57,6 +57,8 @@ libc = "0.2"
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# `os_user::this_os_user`: the one, thread-safe passwd lookup the tests share.
+tddy-testing-commons = { path = "../tddy-testing-commons" }
 # `test-util`: `tokio::time::pause` drives the stream idle timeout without waiting it out.
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "test-util"] }
 rstest = { workspace = true }

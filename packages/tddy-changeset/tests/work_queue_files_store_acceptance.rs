@@ -24,25 +24,32 @@ struct AHost {
 
 fn a_host() -> AHost {
     let root = tempfile::tempdir().expect("temp data dir");
-    let files = SessionWorkQueueFiles::new(root.path().join("sessions"));
+    let files =
+        SessionWorkQueueFiles::with_fs(root.path().join("sessions"), tddy_fs_testing::disk_fs());
     AHost { root, files }
 }
 
 impl AHost {
     /// `owner` is started with a queue holding one item.
     fn starts_with_a_queue(&self) {
-        SessionWorkQueues::new(self.root.path().join("sessions"))
-            .create_for_session(OWNER, "proj-auth", 7)
-            .expect("created");
-        SessionWorkQueues::new(self.root.path().join("sessions"))
-            .update(OWNER, |queue| {
-                queue.nodes = vec![WorkItem {
-                    node_id: ITEM.to_string(),
-                    title: "Token store".to_string(),
-                    ..WorkItem::default()
-                }];
-            })
-            .expect("item added");
+        SessionWorkQueues::with_fs(
+            self.root.path().join("sessions"),
+            tddy_fs_testing::disk_fs(),
+        )
+        .create_for_session(OWNER, "proj-auth", 7)
+        .expect("created");
+        SessionWorkQueues::with_fs(
+            self.root.path().join("sessions"),
+            tddy_fs_testing::disk_fs(),
+        )
+        .update(OWNER, |queue| {
+            queue.nodes = vec![WorkItem {
+                node_id: ITEM.to_string(),
+                title: "Token store".to_string(),
+                ..WorkItem::default()
+            }];
+        })
+        .expect("item added");
     }
 
     fn session_dir(&self) -> std::path::PathBuf {
@@ -281,7 +288,10 @@ fn an_item_with_files_round_trips_through_the_queue_record() {
     // Given
     let host = a_host();
     host.starts_with_a_queue();
-    let sessions = SessionWorkQueues::new(host.root.path().join("sessions"));
+    let sessions = SessionWorkQueues::with_fs(
+        host.root.path().join("sessions"),
+        tddy_fs_testing::disk_fs(),
+    );
     sessions
         .update(OWNER, |queue| {
             queue.nodes[0].files = vec![

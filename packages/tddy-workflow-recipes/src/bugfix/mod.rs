@@ -28,11 +28,15 @@ use crate::SessionArtifactManifest;
 pub struct BugfixRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
+    /// The filesystem port its document reads and hooks go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BugfixRecipe {
-    pub fn new(git: GitProgram) -> Self {
-        Self { git }
+    /// The recipe running `git` over `fs`, which its hooks and document reads use.
+    #[must_use]
+    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { git, fs }
     }
 }
 
@@ -41,7 +45,11 @@ impl WorkflowRecipe for BugfixRecipe {
         "bugfix"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
         log::debug!("[bugfix recipe] build_graph: interview → analyze → reproduce → end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         let interview = Arc::new(BackendInvokeTask::from_recipe(
@@ -79,7 +87,11 @@ impl WorkflowRecipe for BugfixRecipe {
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        Arc::new(BugfixWorkflowHooks::new(self.git.clone(), event_tx))
+        Arc::new(BugfixWorkflowHooks::new(
+            self.git.clone(),
+            event_tx,
+            self.fs.clone(),
+        ))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {
@@ -198,7 +210,7 @@ impl WorkflowRecipe for BugfixRecipe {
 
     fn read_primary_session_document_utf8(&self, session_dir: &Path) -> Option<String> {
         self.primary_document_basename()
-            .and_then(|b| crate::read_session_artifact_utf8_on(&tddy_fs::DiskFs, session_dir, &b))
+            .and_then(|b| crate::read_session_artifact_utf8_on(&*self.fs, session_dir, &b))
     }
 
     fn goal_requires_tddy_tools_submit(&self, goal_id: &GoalId) -> bool {
@@ -252,8 +264,11 @@ mod tests {
     fn bugfix_graph_orders_analyze_before_reproduce() {
         // Given
         let backend = Arc::new(StubBackend::new());
-        let recipe = BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program());
-        let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
+        let recipe = BugfixRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
+        let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
         let ctx = Context::new();
 
         // When / Then
@@ -284,6 +299,7 @@ mod tests {
         // Given
         let r: std::sync::Arc<dyn WorkflowRecipe> = std::sync::Arc::new(BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
         ));
 
         // When / Then
@@ -307,7 +323,10 @@ mod tests {
     #[test]
     fn bugfix_reproduce_does_not_require_tddy_tools_submit() {
         // Given
-        let r = BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let r = BugfixRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When / Then
         assert!(
@@ -325,7 +344,10 @@ mod exploration_artifact_tests {
     #[test]
     fn bugfix_manifest_registers_the_exploration_artifact() {
         // Given
-        let recipe = BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let recipe = BugfixRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When / Then
         assert!(

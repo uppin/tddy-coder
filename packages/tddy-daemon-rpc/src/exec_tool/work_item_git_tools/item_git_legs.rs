@@ -72,9 +72,11 @@ impl DaemonStackGitTools {
         // closures inside read an open one (`#vault-prompt` 5/5). A tool that never reaches
         // GitHub asks nobody; a project the row cannot name fails inside, as before.
         if let Some((tool, operation)) = git_work::vault_gate_of(&work) {
-            if let Ok(Some(project)) =
-                tddy_projects::project_storage::find_project(&self.projects_dir, &caller.project_id)
-            {
+            if let Ok(Some(project)) = tddy_projects::project_storage::find_project_on(
+                &tddy_fs::DiskFs,
+                &self.projects_dir,
+                &caller.project_id,
+            ) {
                 super::super::vault_pre_gate::settle_before_github(
                     self.settle.as_ref(),
                     &project,
@@ -202,7 +204,7 @@ impl DaemonStackGitTools {
         // The caller's own type and model are the defaults; a caller held on another host has
         // no record here to read them from, so an unnamed model then stays the start's default.
         let caller_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let caller_meta = tddy_core::read_session_metadata(&caller_dir).ok();
+        let caller_meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir).ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

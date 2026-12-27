@@ -20,7 +20,7 @@ use std::sync::Arc;
 use futures_util::StreamExt as _;
 use pretty_assertions::assert_eq;
 use prost::Message as _;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::acp::{acp_agent_message, content_block, session_update, AcpAgentMessage};
@@ -147,11 +147,14 @@ impl AnActivityHost {
 
     /// What `ReadSessionTranscript` lists: each frame's kind and text, in order.
     fn transcript(&self) -> Vec<(String, String)> {
-        tddy_service::acp_replay::read_session_transcript(&self.session_dir())
-            .expect("the transcript reads")
-            .iter()
-            .map(kind_and_text)
-            .collect()
+        tddy_service::acp_replay::read_session_transcript(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir(),
+        )
+        .expect("the transcript reads")
+        .iter()
+        .map(kind_and_text)
+        .collect()
     }
 }
 
@@ -220,7 +223,8 @@ fn write_session(data_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 #[tokio::test]

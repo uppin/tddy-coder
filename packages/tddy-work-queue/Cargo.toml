@@ -6,6 +6,8 @@ description = "The PR-stack data model and its git/GitHub operations"
 
 [dependencies]
 tddy-core = { path = "../tddy-core" }
+# `#fs-port`: the session stack and child changesets are read through the caller's filesystem.
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-git = { path = "../tddy-git" }
 tddy-github = { path = "../tddy-github" }
 # `inbox_reads`: PR status, queue status and checks read through the daemon's GitHub inbox.

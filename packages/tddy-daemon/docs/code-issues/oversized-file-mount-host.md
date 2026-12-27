@@ -22,6 +22,9 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-19 | 539 → 543 | #1253 (`#supervised-rpi5` 5/5): +4 — the `SpawnBackendChoice` wiring into `CliSessionManager` / `HostCodingAgents`. Touched, not closed; the split stays deferred by operator decision (2026-12-19, PR #1253 wrap) |
 | 2026-12-21 | 543 → 548 (+5) | #1274 (`#vault-prompt` 3/5): the vaults + shared throttle wiring on the served build, so the start's vault gate reads them. Planned scope; the split stays deferred by the 2026-12-19 operator decision |
 | 2026-12-26 | 552 → 553 | **worse** by 1: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
+| 2026-12-26 | 555 | **worse** by 2 (553 → 555): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 558 | **worse** by 3 (555 → 558): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 553 | **better** by 5 (558 → 553): `#flat-deps` 13/15 (#1383) moved the user-scoped host readers to `runtime/mount_host/host_readers.rs`. Still over budget; stays open |
 
 ## What would close it
 

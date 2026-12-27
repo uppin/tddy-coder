@@ -9,7 +9,7 @@
 //!   images/01-base/<name>.qcow2              imported from $TDDY_CLOUDINIT_BASE_IMAGE
 //!   images/02-prepared-base/
 //!     tddy-nix-base.qcow2   (+ -base.qcow2)  Nix + flakes, tddy + alice; stock kernel
-//!     tddy-builder.qcow2    (+ -base.qcow2)  from nix-base: + 9p kernel, + warm dev shell
+//!     tddy-builder.qcow2    (+ -base.qcow2)  from nix-base: + 9p kernel, + pkg-config, bazelisk
 //!     tddy-test-host.qcow2  (+ -base.qcow2)  from nix-base: + tddy-clients, stage dir
 //!   vm/tddy-builder/                         long-lived: the guest's build outputs persist
 //!   vm/tddy-test-<pid>/                      disposable: one per test run
@@ -58,15 +58,31 @@ pub fn repo_root_from_manifest_dir(manifest_dir: &Path) -> PathBuf {
         .to_path_buf()
 }
 
-/// The repo root this crate was compiled in, with the repo-root `.env` applied once.
+/// Names the repo root for a run whose compiled-in path is gone: Bazel compiles in a sandbox.
+pub const REPO_ROOT_ENV: &str = "TDDY_VM_REPO_ROOT";
+
+/// The repo root: `named` when somebody named it, else the one `manifest_dir` belongs to.
+pub fn repo_root_from(named: Option<&std::ffi::OsStr>, manifest_dir: &Path) -> PathBuf {
+    match named {
+        Some(root) if !root.is_empty() => PathBuf::from(root),
+        _ => repo_root_from_manifest_dir(manifest_dir),
+    }
+}
+
+/// The repo root: the one [`REPO_ROOT_ENV`] names, else the one this crate was compiled in —
+/// with the repo-root `.env` applied once.
 ///
 /// `CARGO_MANIFEST_DIR` is baked in at compile time and always names *this* crate, so the
 /// answer is the same whichever package's test binary is asking — and inside a git
-/// worktree it is that worktree's root, so two worktrees never share one image cache.
+/// worktree it is that worktree's root, so two worktrees never share one image cache. Bazel
+/// compiles in a sandbox that is gone at run time, so `scripts/bazel-vm-tests.sh` names it.
 pub fn repo_root() -> &'static Path {
     static ROOT: OnceLock<PathBuf> = OnceLock::new();
     ROOT.get_or_init(|| {
-        let root = repo_root_from_manifest_dir(Path::new(env!("CARGO_MANIFEST_DIR")));
+        let root = repo_root_from(
+            std::env::var_os(REPO_ROOT_ENV).as_deref(),
+            Path::new(env!("CARGO_MANIFEST_DIR")),
+        );
         crate::env_file::load_repo_env_file(&root);
         root
     })
@@ -103,7 +119,10 @@ impl TestkitLayout {
 
     /// The library the images live in.
     pub fn library(&self) -> VmLibrary {
-        VmLibrary::new(self.library_root())
+        VmLibrary::with_fs(
+            self.library_root(),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        )
     }
 
     /// Where the builder guest writes the binaries it built.

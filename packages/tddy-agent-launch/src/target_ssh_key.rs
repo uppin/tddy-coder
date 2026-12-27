@@ -112,7 +112,7 @@ impl OwnSessionSshKeys for DaemonOwnSessionSshKeys {
         };
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = match tddy_core::read_session_metadata(&session_dir) {
+        let metadata = match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
             Ok(metadata) => metadata,
             Err(_) => {
                 return refused(format!(
@@ -205,7 +205,9 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
                 tddy_data_dir: self.launch.tddy_data_dir.clone(),
                 tab_target_shell: self.launch.tab_target_shell(),
                 spawn_backend: self.launch.spawn_backend.clone(),
-                agent_sockets: Arc::new(tddy_host_service::ssh_agent::WellKnownAgentSockets),
+                agent_sockets: Arc::new(tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )),
                 asker: self
                     .launch
                     .askpass

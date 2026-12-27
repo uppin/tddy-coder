@@ -170,6 +170,7 @@ pub fn build_split_context_dir_on(
     let preamble = tddy_sandbox::managed_codebase_preamble(&replacements, &guidance_files);
     let glob_strings: Vec<String> = globs.iter().map(ToString::to_string).collect();
     tddy_session_files::context_sync::ContextSyncer::populate(
+        &tddy_fs::DiskFs,
         &context_dir,
         &preamble,
         &glob_strings,
@@ -530,8 +531,11 @@ mod tests {
 
     fn an_agent_host() -> AnAgentHost {
         let home = tempfile::tempdir().unwrap();
-        let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE))
-            .expect("the agent host generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &home.path().join(SIGNING_KEY_FILE),
+        )
+        .expect("the agent host generates its keypair");
         let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
         AnAgentHost {
             key,
@@ -1023,6 +1027,7 @@ mod tests {
                 std::path::PathBuf::from("AGENTS.md"),
             ],
             A_GENEROUS_CONTEXT_CAP,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         );
         (repo, source)
     }

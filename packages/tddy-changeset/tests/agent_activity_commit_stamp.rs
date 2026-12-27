@@ -8,7 +8,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_changeset::agent_activity::{
-    append_agent_activity, read_agent_activity, AgentActivityRecord, STATUS_COMPLETED,
+    append_agent_activity_on, read_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED,
 };
 
 // ---------------------------------------------------------------------------
@@ -50,7 +50,8 @@ fn reads_an_activity_row_written_before_it_carried_a_commit() {
     .expect("write the legacy log");
 
     // When it is read by this one
-    let records = read_agent_activity(session_dir.path()).expect("must read");
+    let records =
+        read_agent_activity_on(&tddy_fs_testing::DiskFs, session_dir.path()).expect("must read");
 
     // Then the row survives, with the absent fields at their empty values rather than the row
     // being skipped as malformed.
@@ -65,10 +66,16 @@ fn reads_an_activity_row_written_before_it_carried_a_commit() {
 fn round_trips_the_commit_a_call_ran_upon() {
     // Given a record carrying its base commit
     let session_dir = tempfile::tempdir().expect("tempdir");
-    append_agent_activity(session_dir.path(), &a_completed_record("call-1")).expect("must append");
+    append_agent_activity_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        &a_completed_record("call-1"),
+    )
+    .expect("must append");
 
     // When
-    let records = read_agent_activity(session_dir.path()).expect("must read");
+    let records =
+        read_agent_activity_on(&tddy_fs_testing::DiskFs, session_dir.path()).expect("must read");
 
     // Then — a mirror applies a change against the state it was cut from, so this field surviving
     // the round trip is what makes the log replayable at all.
@@ -88,10 +95,12 @@ fn keeps_an_empty_commit_rather_than_inventing_one() {
         head_commit: String::new(),
         ..a_completed_record("call-2")
     };
-    append_agent_activity(session_dir.path(), &unstamped).expect("must append");
+    append_agent_activity_on(&tddy_fs_testing::DiskFs, session_dir.path(), &unstamped)
+        .expect("must append");
 
     // When
-    let records = read_agent_activity(session_dir.path()).expect("must read");
+    let records =
+        read_agent_activity_on(&tddy_fs_testing::DiskFs, session_dir.path()).expect("must read");
 
     // Then it stays empty. A fabricated sha would make a mirror confidently wrong, which is worse
     // than a mirror that knows it cannot place the change.

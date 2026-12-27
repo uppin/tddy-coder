@@ -6,7 +6,8 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-fs/mem:tddy-fs-mem",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github",
         "//packages/tddy-github-inbox",
@@ -23,19 +24,24 @@ tddy_rust_crate(
         "//packages/tddy-daemon-livekit",
         "//packages/tddy-fs-testing",
         "//packages/tddy-livekit",
+        "//packages/tddy-livekit-testkit",
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
-    excluded_tests = [
-        "tests/real_git_interop.rs",
-        "tests/remote_git_livekit_acceptance.rs",
-    ],
     # These start the host's `tmux` (the stand-in target machine of `tddy-testing-commons`):
     # `bazel test --config=host-tools`, which forwards the host's `PATH`.
-    nonhermetic_tag = "host-tools",
-    nonhermetic_tests = [
-        "tests/target_worktree_actions_acceptance.rs",
-        "tests/target_worktree_stats_acceptance.rs",
-    ],
+    #
+    # These join a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`) and drive the real `tddy-remote-git-repo`
+    # binary (staged below): `bazel test --config=livekit`, through `scripts/bazel-livekit.sh`.
+    nonhermetic_tests = {
+        "tests/target_worktree_actions_acceptance.rs": "host-tools",
+        "tests/target_worktree_stats_acceptance.rs": "host-tools",
+        "tests/real_git_interop.rs": "livekit",
+        "tests/remote_git_livekit_acceptance.rs": "livekit",
+    },
+    # The two livekit suites run the real client binary beside the test (`remote_git_repo_binary`):
+    # a target not named like its binary, so one staged directory (lesson 72).
+    test_bins = {"tddy-remote-git-repo": "//packages/tddy-remote-git-repo-cli:tddy-remote-git-repo-cli"},
+    stage_test_bins = True,
 )

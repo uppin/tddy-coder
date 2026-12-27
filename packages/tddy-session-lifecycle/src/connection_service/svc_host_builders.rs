@@ -54,9 +54,11 @@ impl DaemonSessionHost {
             session_agent_clones,
             worktree_size_calculator,
         } = build_host_stores(&tddy_data_dir, &cli_manager);
-        let user_runner = std::sync::Arc::new(
-            tddy_spawn::brokered_user_runner::BackendUserRunner::new(spawn_backend.clone()),
-        );
+        let user_runner =
+            std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                spawn_backend.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            ));
         Self {
             config,
             sessions_base_for_user,
@@ -82,8 +84,10 @@ impl DaemonSessionHost {
             // (`with_agent_tool_sockets`).
             agent_tool_sockets: default_agent_tool_sockets(),
             worktree_size_calculator,
-            github_cli: tddy_host_service::GithubCli::on_spawn_child_path()
-                .with_user_runner(user_runner),
+            github_cli: tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))
+            .with_user_runner(user_runner),
             staging_base_dir: crate::session_attachment_staging::default_staging_base_dir(),
             session_agent_rosters: default_session_agent_rosters(&session_agent_clones),
             session_agent_clones,

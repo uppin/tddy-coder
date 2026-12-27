@@ -18,6 +18,7 @@ use tddy_worktree_service::worktree_files::{canonicalize_root_on, validate_rel_p
 /// — but not before the requested path's shape has been checked, so a malformed request costs no
 /// walk.
 pub(super) struct WorktreeReach<'a> {
+    fs: &'a dyn tddy_fs_contract::Fs,
     worktree_root: &'a Path,
     globs: &'a [&'a str],
     guidance_files: &'a [std::path::PathBuf],
@@ -28,12 +29,14 @@ pub(super) struct WorktreeReach<'a> {
 impl<'a> WorktreeReach<'a> {
     pub(super) fn of(
         git: &'a GitProgram,
+        fs: &'a dyn tddy_fs_contract::Fs,
         worktree_root: &'a Path,
         globs: &'a [&'a str],
         guidance_files: &'a [std::path::PathBuf],
     ) -> Self {
         Self {
             git,
+            fs,
             worktree_root,
             globs,
             guidance_files,
@@ -43,6 +46,7 @@ impl<'a> WorktreeReach<'a> {
 
     pub(super) fn already_walked(
         git: &'a GitProgram,
+        fs: &'a dyn tddy_fs_contract::Fs,
         worktree_root: &'a Path,
         globs: &'a [&'a str],
         guidance_files: &'a [std::path::PathBuf],
@@ -50,6 +54,7 @@ impl<'a> WorktreeReach<'a> {
     ) -> Self {
         Self {
             git,
+            fs,
             worktree_root,
             globs,
             guidance_files,
@@ -63,7 +68,7 @@ impl<'a> WorktreeReach<'a> {
             None => Cow::Owned(
                 context_reach_on(
                     self.git,
-                    &tddy_fs::DiskFs,
+                    self.fs,
                     self.worktree_root,
                     self.globs,
                     self.guidance_files,
@@ -119,7 +124,7 @@ impl<'a> WorktreeReach<'a> {
 /// blunt reason that a re-derivation is what went wrong: the rule was added to the walk alone, and
 /// the reader kept serving what the manifest had already refused to name.
 pub(super) fn resolve_allow_listed_context_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
     globs: &[&str],

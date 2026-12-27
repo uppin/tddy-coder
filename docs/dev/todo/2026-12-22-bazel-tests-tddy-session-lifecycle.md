@@ -7,14 +7,8 @@
 
 Every file was run under Bazel once (Lesson 34), then once more with the host tools taken off the test's `PATH`
 (`--test_env=PATH=<a copy of /usr/bin without tmux, ssh, ssh-keygen, ssh-agent, ssh-add, rg>`), so each row below names
-the cause it actually failed for. cargo still runs every test (`./test -p tddy-session-lifecycle`, CI).
-
-### Excluded (`excluded_tests`)
-
-| Test | Why it is left out |
-|---|---|
-| `packages/tddy-session-lifecycle/tests/session_room_acceptance.rs` | starts a LiveKit server Docker container via `testcontainers` (`LiveKitTestkit::start()`), outside Bazel's hermetic sandbox (operator decision 2026-12-23) |
-| `packages/tddy-session-lifecycle/whole/tools-cli-tests/tests/session_sync_livekit_acceptance.rs` | starts a LiveKit server Docker container via `testcontainers` (`LiveKitTestkit::start()`), outside Bazel's hermetic sandbox (operator decision 2026-12-23) |
+the cause it actually failed for. The two LiveKit-container files left out here became `livekit` targets
+(`#bazel-only-rust` 13/16, PR #1410) and run against one shared server; no file is `excluded_tests` any more.
 
 ### Non-hermetic (`nonhermetic_tests`, tag `host-tools`)
 
@@ -49,12 +43,9 @@ They pass that way on Linux, and also inside the sandbox there, because `/usr/bi
 | `packages/tddy-session-lifecycle/tests/target_git_key_session_acceptance.rs` | `ssh-keygen` |
 | `packages/tddy-session-lifecycle/tests/ssh_exec_start_acceptance.rs` | `tmux`, `ssh-keygen` (its stand-in target machine) |
 
-`bazel/acceptance/session-lifecycle.txt` lists the excluded files as `excluded` with this TODO, and the non-hermetic ones as
-`nonhermetic-test host-tools`.
+`bazel/acceptance/session-lifecycle.txt` lists the non-hermetic ones as `nonhermetic-test host-tools`.
 
 ## What would close it
 
-- **LiveKit Docker container tests**: per-test `test_tags` (`["requires-network", "no-sandbox"]`) with Docker /
-  `LIVEKIT_TESTKIT_WS_URL`, or an in-process LiveKit signalling double.
 - **Host tools**: `tmux`, `ssh` and `ssh-keygen` delivered by Bazel (a prebuilt `tmux` and OpenSSH client from the hermetic
   Linux sysroot of `#1369`, and a macOS counterpart), after which these files move back to plain `test` targets.

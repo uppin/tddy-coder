@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 
 use pretty_assertions::assert_eq;
 use tddy_host_roster::tddy_tools_shim;
+use tddy_sandbox_fixtures::executable_script::write_executable_script;
 
 /// One installed shim in a scratch target home, with its worktree paths.
 struct ShimWorld {
@@ -29,7 +30,7 @@ fn a_shim_world() -> ShimWorld {
         &hook_log.to_string_lossy(),
         &messages.to_string_lossy(),
     );
-    std::fs::write(&shim, script).expect("the shim is written");
+    write_executable_script(&shim, &script);
     ShimWorld {
         _dir: dir,
         shim,
@@ -109,16 +110,13 @@ fn send_prints_the_desktop_answer_and_appends_the_message_event_to_the_hook_log(
 /// A `date` that knows only what POSIX specifies (`+%s`) and, like macOS's, prints any other
 /// conversion specification literally — the `date` of a host without GNU coreutils.
 fn a_posix_only_date_first_on_the_path(world: &ShimWorld) -> String {
-    use std::os::unix::fs::PermissionsExt as _;
     let bin = world._dir.path().join("posix-bin");
     std::fs::create_dir_all(&bin).expect("a bin dir");
     let date = bin.join("date");
-    std::fs::write(
+    write_executable_script(
         &date,
         "#!/bin/sh\nif [ \"$1\" = \"+%s\" ]; then echo 1700000000; else echo \"${1#+}\"; fi\n",
-    )
-    .expect("the date stub is written");
-    std::fs::set_permissions(&date, std::fs::Permissions::from_mode(0o755)).expect("executable");
+    );
     format!(
         "{}:{}",
         bin.display(),
@@ -237,25 +235,18 @@ fn an_unsupported_subcommand_fails_naming_that_it_is_not_on_a_target() {
 
 #[test]
 fn git_ssh_delegates_to_the_next_tddy_tools_on_path() {
-    use std::os::unix::fs::PermissionsExt as _;
-
     // Given an installed target shim prepended ahead of a real tddy-tools binary on PATH
     let world = a_shim_world();
-    std::fs::set_permissions(&world.shim, std::fs::Permissions::from_mode(0o755))
-        .expect("shim is executable");
     let real_bin_dir = tempfile::tempdir().expect("real bin dir");
     let recorded_args = real_bin_dir.path().join("delegated-args");
     let real_binary = real_bin_dir.path().join("tddy-tools");
-    std::fs::write(
+    write_executable_script(
         &real_binary,
-        format!(
+        &format!(
             "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n",
             recorded_args.display()
         ),
-    )
-    .expect("write stand-in real tddy-tools");
-    std::fs::set_permissions(&real_binary, std::fs::Permissions::from_mode(0o755))
-        .expect("stand-in real tddy-tools is executable");
+    );
     let shim_dir = world.shim.parent().expect("shim parent dir");
     let path = format!(
         "{}:{}:/usr/bin:/bin",
@@ -301,12 +292,8 @@ fn git_ssh_delegates_to_the_next_tddy_tools_on_path() {
 
 #[test]
 fn git_ssh_fails_readably_when_no_tddy_tools_binary_is_installed_on_the_target() {
-    use std::os::unix::fs::PermissionsExt as _;
-
     // Given an installed target shim with no other tddy-tools binary anywhere on PATH
     let world = a_shim_world();
-    std::fs::set_permissions(&world.shim, std::fs::Permissions::from_mode(0o755))
-        .expect("shim is executable");
     let empty_dir = tempfile::tempdir().expect("empty bin dir");
     let shim_dir = world.shim.parent().expect("shim parent dir");
     // Only shim_dir + empty_dir + standard coreutils dirs (skip /usr/local/bin or user PATH that

@@ -11,14 +11,17 @@ fn tdd_small_hooks_before_task_unknown_task_is_noop() {
     // Given
     let recipe: Arc<dyn tddy_core::WorkflowRecipe> = Arc::new(TddSmallRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
     ));
     let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddSmallRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
     ));
     let hooks = TddSmallWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
         recipe,
         manifest,
+        tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
 

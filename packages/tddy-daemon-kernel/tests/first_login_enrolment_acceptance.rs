@@ -10,9 +10,9 @@
 //! Enrolment closes that gap **without** loosening the check: the first login on a deployment that
 //! has never had one is written down, and every login after that meets the unchanged lookup.
 
-use tddy_daemon_kernel::first_login_enrolment::{enrol_first_login, EnrolmentRefusal};
+use tddy_daemon_kernel::first_login_enrolment::{enrol_first_login_on, EnrolmentRefusal};
 use tddy_daemon_kernel::live_users::LiveUsers;
-use tddy_daemon_kernel::users_file::{load_users_file, UsersFileSource, USERS_FILE_NAME};
+use tddy_daemon_kernel::users_file::{load_users_file_on, UsersFileSource, USERS_FILE_NAME};
 
 const THE_OPERATOR: &str = "operator";
 const THE_OS_USER: &str = "operator-os";
@@ -57,8 +57,11 @@ impl ADesktop {
 
     /// The mapping as the daemon reads it on its next start.
     fn mapping_on_restart(&self) -> LiveUsers {
-        load_users_file(&UsersFileSource::BesideConfig(self.users_yaml()))
-            .expect("users.yaml loads")
+        load_users_file_on(
+            &tddy_fs_testing::DiskFs,
+            &UsersFileSource::BesideConfig(self.users_yaml()),
+        )
+        .expect("users.yaml loads")
     }
 }
 
@@ -68,8 +71,13 @@ fn the_first_login_on_an_unenrolled_deployment_is_written_down() {
     let desktop = a_desktop_enrolling(&[]);
 
     // When its operator signs in for the first time
-    enrol_first_login(&desktop.users_yaml(), THE_OPERATOR, THE_OS_USER)
-        .expect("a first login is enrolled");
+    enrol_first_login_on(
+        &tddy_fs_testing::DiskFs,
+        &desktop.users_yaml(),
+        THE_OPERATOR,
+        THE_OS_USER,
+    )
+    .expect("a first login is enrolled");
 
     // Then the daemon resolves them to the account it runs as, from its next start on
     assert_eq!(
@@ -87,8 +95,13 @@ fn first_login_enrolment_on_desktop_writes_users_yaml_and_no_daemon_yaml_users_k
     let desktop = a_desktop_enrolling(&[]);
 
     // When its first login is enrolled
-    enrol_first_login(&desktop.users_yaml(), THE_OPERATOR, THE_OS_USER)
-        .expect("a first login is enrolled");
+    enrol_first_login_on(
+        &tddy_fs_testing::DiskFs,
+        &desktop.users_yaml(),
+        THE_OPERATOR,
+        THE_OS_USER,
+    )
+    .expect("a first login is enrolled");
 
     // Then the row is in users.yaml, and daemon.yaml is exactly as it was
     assert_eq!(
@@ -106,7 +119,12 @@ fn an_enrolled_deployment_refuses_to_enrol_a_second_account() {
     let desktop = a_desktop_enrolling(&[(THE_OPERATOR, THE_OS_USER)]);
 
     // When a different GitHub account signs in
-    let refusal = enrol_first_login(&desktop.users_yaml(), SOMEBODY_ELSE, THE_OS_USER);
+    let refusal = enrol_first_login_on(
+        &tddy_fs_testing::DiskFs,
+        &desktop.users_yaml(),
+        SOMEBODY_ELSE,
+        THE_OS_USER,
+    );
 
     // Then it is refused, and the deployment still maps only the operator
     assert_eq!(

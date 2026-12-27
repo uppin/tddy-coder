@@ -26,7 +26,7 @@ use tddy_accounts::{
     PROVIDER_GITHUB,
 };
 use tddy_core::toolcall::{local_gh_source_value, GITHUB_SOURCE_ENV};
-use tddy_core::{read_session_github_source, SessionGithubSource};
+use tddy_core::{read_session_github_source_on, SessionGithubSource};
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SessionVaults};
 use tddy_github::github_rest_common::GITHUB_API_BASE;
 use tddy_github::user_api::fetch_authenticated_user;
@@ -131,7 +131,7 @@ pub type AccountIdentityProbe = Arc<dyn Fn(&str) -> Result<LinkedIdentity, Strin
 
 /// The production probe: `GET /user` at GitHub's own API root, asked with the account's token.
 fn default_account_identity_probe(token: &str) -> Result<LinkedIdentity, String> {
-    fetch_authenticated_user(GITHUB_API_BASE, token).map(|user| LinkedIdentity {
+    fetch_authenticated_user(&tddy_fs::DiskFs, GITHUB_API_BASE, token).map(|user| LinkedIdentity {
         subject_id: user.id.to_string(),
         login: user.login,
     })
@@ -207,7 +207,7 @@ impl SessionAccountAccess {
             session_token: session_token.to_string(),
             vault_key: session_token.to_string(),
             vault_settle: None,
-            github_cli: GithubCli::on_spawn_child_path(),
+            github_cli: GithubCli::on_spawn_child_path(std::sync::Arc::new(tddy_fs::DiskFs)),
             user_probe: Arc::new(default_account_identity_probe),
         }
     }
@@ -622,7 +622,7 @@ impl SessionAccountAccess {
         let Some(project) = project else {
             return self.project_session_identity(session_id, None);
         };
-        let source = match read_session_github_source(session_dir) {
+        let source = match read_session_github_source_on(&tddy_fs::DiskFs, session_dir) {
             Ok(recorded) => recorded.unwrap_or(if project.local_gh {
                 SessionGithubSource::LocalGh
             } else {

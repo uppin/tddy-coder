@@ -69,7 +69,8 @@ allowed_agents:
     let (_dir, path) = write_config(yaml);
 
     // When
-    let config = DaemonConfig::load(&path).expect("config with allowed_agents must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path)
+        .expect("config with allowed_agents must parse");
 
     // Then
     assert_eq!(config.allowed_agents.len(), 2);
@@ -85,7 +86,7 @@ allowed_agents:
 "#;
     let (_bad_dir, bad_path) = write_config(bad_yaml);
     assert!(
-        DaemonConfig::load(&bad_path).is_err(),
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &bad_path).is_err(),
         "unknown fields on allowed_agents entries must be rejected"
     );
 }
@@ -105,7 +106,7 @@ allowed_tools:
     label: t
 "#;
     let (_dir, path) = write_config(yaml);
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     let _sessions_tmp = tempfile::tempdir().unwrap();
     let sessions_base = _sessions_tmp.path().to_path_buf();
     let service = service_with_config(config, sessions_base);
@@ -140,7 +141,7 @@ allowed_agents:
     label: Claude
 "#;
     let (_dir, path) = write_config(yaml);
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     let sessions_tmp = tempfile::tempdir().unwrap();
     let agents_dir = sessions_tmp.path().join("agents");
     std::fs::create_dir_all(&agents_dir).unwrap();
@@ -194,7 +195,7 @@ allowed_agents:
     label: Only
 "#;
     let (_dir, path) = write_config(yaml);
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     let _sessions_tmp = tempfile::tempdir().unwrap();
     let sessions_base = _sessions_tmp.path().to_path_buf();
     let service = service_with_config(config, sessions_base);
@@ -225,7 +226,7 @@ allowed_agents:
     label: Permitted
 "#;
     let (_dir, path) = write_config(yaml);
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     let _sessions_tmp = tempfile::tempdir().unwrap();
     let sessions_base = _sessions_tmp.path().to_path_buf();
     let service = service_with_config(config, sessions_base);
@@ -278,7 +279,7 @@ allowed_agents:
   - id: permitted-agent
 "#;
     let (_dir, path) = write_config(yaml);
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     let sessions_tmp = tempfile::tempdir().unwrap();
     let agents_dir = sessions_tmp.path().join("agents");
     std::fs::create_dir_all(&agents_dir).unwrap();

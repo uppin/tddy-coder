@@ -6,23 +6,23 @@ name: VM tests
 # they need hardware virtualisation, and a CI run should report its own result
 # without waiting for a guest to finish booting. Not required checks.
 #
-# Three legs, all reachable from a bare cloud image: the boot-control suite, a
-# cloud-init bake booted as a VM, and the chain that installs tddy and asserts
-# the daemon serves. See docs/dev/guides/ci.md.
+# Three legs boot guests, all reachable from a bare cloud image: the boot-control
+# suite, a cloud-init bake booted as a VM, and the chain that installs tddy and
+# asserts the daemon serves. A fourth boots none: the tests that drive `qemu-img`,
+# which the Bazel check builds and does not run. See docs/dev/guides/ci.md.
 #
-# The legs are one job with a few values changed, so they share the KVM udev fix,
-# the fail-fast virtualisation check and the false-green guard rather than
-# keeping three copies that drift.
+# Every leg runs scripts/bazel-vm-tests.sh, which builds with Bazel and fails a run
+# that did not pass the number of tests the leg expects. Bazel takes qemu, xorriso
+# and ssh from the nix dev shell the script runs in. The legs are one job with a few
+# values changed, so they share the KVM udev fix and the fail-fast virtualisation
+# check rather than keeping four copies that drift.
 
 # Draft PRs skip it like ci.yml does — see build-gate.yml.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Master too, for two reasons. It is the only ref that writes the cargo cache
-  # (`save-if` below), so without it the `vm` cache is never populated and every
-  # PR compiles tddy-vm from scratch. And a check that never runs on master
-  # gives the branch no VM coverage at all.
+  # Master too: a check that never runs on master gives the branch no VM coverage.
   push:
     branches: [master]
   workflow_dispatch:
@@ -37,11 +37,7 @@ permissions:
   pull-requests: read # the build gate reads a draft's comments for #forcebuild
 
 env:
-  CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  # No debuginfo in CI; see ci.yml's env.
-  CARGO_PROFILE_DEV_DEBUG: "false"
-  CARGO_PROFILE_TEST_DEBUG: "false"
 
 jobs:
   gate:
@@ -54,13 +50,12 @@ jobs:
     # commit, which a web-only or docs-only run never builds (docs/dev/guides/ci.md § Web-only
     # and docs-only PRs).
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    # Per leg: the two cheap ones boot a guest, the chain bakes three images and
-    # compiles the workspace inside one of them. The chain leg may also wait for
-    # a `Rust build` that is still queued for a runner — the wait script gives a
-    # queued build no limit of its own — so it gets 350 minutes, under GitHub's
-    # 360-minute ceiling for a hosted job, and fails on its own timeout with
-    # logs rather than being killed by the platform.
+    # The image the Bazel check runs on: its cache is keyed by it.
+    runs-on: ubuntu-24.04
+    # Per leg, each with its reason beside it. A Bazel build on a runner starts with no build
+    # outputs (the restored cache holds downloads only), so every leg compiles what it tests before
+    # it tests it. Each is under GitHub's 360-minute ceiling, so a leg fails on its own timeout
+    # with logs rather than being killed by the platform.
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       # One suite's guest failing says nothing about the other's, and cancelling
@@ -71,12 +66,12 @@ jobs:
           # The launcher itself: boot, serial console, 9p, SSH, graceful shutdown.
           - name: VM boot control
             slug: boot-control
-            package: tddy-vm-testkit
-            test_binary: vm_boot_control_acceptance
+            suite: vm_boot_control_acceptance
             # No filter: the whole suite is the check.
             filter: ""
             expected_passing: 6
-            timeout_minutes: 90
+            # The 90 this leg had for the guests, and 30 for the cold Bazel build.
+            timeout_minutes: 120
           # The bake, used rather than inspected: cloud-init bakes a prepared
           # base, a VM is created from it, and the guest is logged into over
           # SSH. Deliberately one test — its two siblings in the same binary
@@ -84,11 +79,11 @@ jobs:
           # bake each and prove less than this one does.
           - name: Cloudinit VM boot
             slug: cloudinit-vm-boot
-            package: tddy-vm-testkit
-            test_binary: cloud_init_acceptance
-            filter: "--exact a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh"
+            suite: cloud_init_acceptance
+            filter: a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh
             expected_passing: 1
-            timeout_minutes: 90
+            # As above: the guests' 90, and 30 for the cold Bazel build.
+            timeout_minutes: 120
           # Cloud-init layers all the way to a serving daemon: bake tddy-nix-base,
           # bake the test host on top of it, install the binaries `Rust build`
           # produced with the real ./install --systemd --headless, and assert the
@@ -96,13 +91,25 @@ jobs:
           # account, and the daemon answers on its own web port.
           - name: Cloudinit + nix + tddy
             slug: cloudinit-nix-tddy
-            package: tddy-e2e
-            test_binary: tddy_image_chain_acceptance
+            suite: tddy_image_chain_acceptance
             filter: ""
             expected_passing: 1
-            # The wait for a queued `Rust build` has no limit of the script's
-            # own; only the hour once it runs does.
+            # The wait for a `Rust build` still queued for a runner has no limit of the script's
+            # own; only the hour once it runs does. Then a cold Bazel build that includes
+            # tddy-coder and libwebrtc, then two bakes and a boot.
             timeout_minutes: 350
+          # Every qemu target's tests that are not `#[ignore]`d: overlays, the image
+          # library, the manifests, seed ISOs. No guest is booted. A test added to one
+          # of them raises this count. The one ignored test of vm_library_acceptance
+          # needs `qemu-img` and the cloud image, so it runs here too (second step).
+          - name: VM images (qemu-img)
+            slug: qemu-img
+            suite: --qemu-img
+            filter: ""
+            expected_passing: 81
+            # Nearly all of it is the cold Bazel build; the tests take minutes. The same ceiling
+            # as the cheap guest legs.
+            timeout_minutes: 120
     # The cloud image these boot. amd64 to match the x86_64 runner: VmArch::host()
     # reads std::env::consts::ARCH, and the guest image must match it.
     env:
@@ -115,8 +122,8 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
-          # The chain's builder overlay carries a Nix store and a full release
-          # `target/`; the preloaded Docker images are ~10 GB nothing here uses.
+          # Bazel's output base and the guests' disks need the room; the preloaded Docker
+          # images are ~10 GB nothing here uses.
           sudo docker image prune -af || true
           df -h /
 
@@ -153,15 +160,13 @@ jobs:
           restore-prefixes-first-match: nix-${{ runner.os }}-
           save: false # ci.yml's rust-build is the sole writer
 
-      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
-      - uses: ./.github/actions/webrtc-prebuilt
+      # pkg-config, the Bazel repository cache `bazel.yml` saves on master (restored, never
+      # saved) and the `ci` Bazel config. Bazel itself is the runner image's bazelisk.
+      - uses: ./.github/actions/bazel-setup
 
-      # Both legs compile the same crate, so they share one cache to restore
-      # from — but only one may write it, or they race to save the same key.
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: vm
-          save-if: ${{ github.ref == 'refs/heads/master' && matrix.slug == 'boot-control' }}
+      # Fail in seconds if the dev shell lacks a tool the tests start, not after the build.
+      - name: Require the VM tools
+        run: ./dev bash -c 'type qemu-img qemu-system-x86_64 xorriso ssh ssh-keygen scp'
 
       # The testkit never downloads anything by design, so CI supplies the image
       # itself. Cached because it is 331 MB and Debian's mirrors are a courtesy.
@@ -204,7 +209,11 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: scripts/wait-for-rust-build.sh "$HEAD_SHA" "$EVENT" dist
 
-      - name: Run ${{ matrix.test_binary }}
+      - name: Run ${{ matrix.suite }}
+        env:
+          SUITE: ${{ matrix.suite }}
+          FILTER: ${{ matrix.filter }}
+          EXPECTED: ${{ matrix.expected_passing }}
         run: |
           set -o pipefail
           export TDDY_CLOUDINIT_BASE_IMAGE="$HOME/vm-images/${IMAGE_NAME}"
@@ -217,36 +226,19 @@ jobs:
           # Empty for the legs that do not deploy; the test that needs it fails
           # loudly when it is unset rather than skipping.
           export TDDY_PREBUILT_DIST_DIR="$GITHUB_WORKSPACE/dist"
-          # An unset or wrong path makes every test pass without booting, so
-          # check before spending the runtime rather than after.
-          test -f "$TDDY_CLOUDINIT_BASE_IMAGE" \
-            || { echo "::error::base image missing at $TDDY_CLOUDINIT_BASE_IMAGE"; exit 1; }
-          # Deliberately not `./vm-tests`, which runs all ten suites including
-          # the multi-hour bake. --test-threads=1 is not optional: these bind
-          # fixed host ports (2231-2236 for boot control, 2296-2297 for the
-          # cloud-init boot, 2293-2294 for the Nix layer) and QEMU derives its
-          # monitor socket path from the port alone.
-          ./dev cargo test -p ${{ matrix.package }} --test ${{ matrix.test_binary }} \
-            -- --ignored --nocapture --test-threads=1 ${{ matrix.filter }} \
+          filter=()
+          if [ -n "$FILTER" ]; then filter=(--filter "$FILTER"); fi
+          # The script runs one guest at a time (they bind fixed host ports) and fails unless
+          # exactly $EXPECTED tests ran and passed.
+          ./dev scripts/bazel-vm-tests.sh "$SUITE" --expect "$EXPECTED" "${filter[@]}" \
             2>&1 | tee vm-tests.log
 
-      # These tests now *fail* when the image variable is unset
-      # (`require_base_image`), so a broken download or mistyped path is red at
-      # the test rather than green here. The grep stays as a regression guard —
-      # it matches the wording of the skip-and-return these tests used to do, so
-      # reintroducing that pattern fails the job instead of quietly reporting a
-      # check that booted nothing. The count is the assertion that carries.
-      - name: Assert a guest was actually booted
+      - name: Run the image library test that needs the cloud image
+        if: matrix.slug == 'qemu-img'
         run: |
-          if grep -q "skipping production test" vm-tests.log; then
-            echo "::error::Tests skipped — TDDY_CLOUDINIT_BASE_IMAGE never reached them. This is a false green, not a pass."
-            exit 1
-          fi
-          if ! grep -qE "test result: ok\. ${{ matrix.expected_passing }} passed" vm-tests.log; then
-            echo "::error::Expected ${{ matrix.expected_passing }} passing tests from ${{ matrix.test_binary }}; the suite did not report them."
-            exit 1
-          fi
-          echo "${{ matrix.expected_passing }} test(s) from ${{ matrix.test_binary }} ran against a real guest."
+          set -o pipefail
+          export TDDY_CLOUDINIT_BASE_IMAGE="$HOME/vm-images/${IMAGE_NAME}"
+          ./dev scripts/bazel-vm-tests.sh vm_library_acceptance --expect 1 2>&1 | tee -a vm-tests.log
 
       - name: Upload logs
         if: always()

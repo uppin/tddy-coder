@@ -6,7 +6,7 @@ use std::fs;
 
 use serde_json::json;
 use tddy_session_actions::session_action_pipeline::{
-    build_extended_channel_manifest, build_invocation_envelope_direct, merge_session_action_env,
+    build_extended_channel_manifest_on, build_invocation_envelope_direct, merge_session_action_env,
     resolve_output_globs_sorted,
 };
 use tddy_testing_commons::fs::temp_session_dir;
@@ -114,7 +114,8 @@ fn session_action_mapper_receives_extended_channel_manifest_including_logs_dir()
 
     // When
     let manifest =
-        build_extended_channel_manifest(&session, None, None).expect("channel manifest Ok");
+        build_extended_channel_manifest_on(&tddy_fs_testing::DiskFs, &session, None, None)
+            .expect("channel manifest Ok");
 
     // Then
     for key in ["stdout", "stderr", "logs"] {

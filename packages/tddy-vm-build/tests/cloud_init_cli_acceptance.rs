@@ -19,7 +19,7 @@
 //! Run explicitly with:
 //! ```text
 //! TDDY_CLOUDINIT_BASE_IMAGE=/path/to/base.qcow2 \
-//!   cargo test -p tddy-vm-build --test cloud_init_cli_acceptance -- --ignored --nocapture
+//!   ./dev scripts/bazel-vm-tests.sh cloud_init_cli_acceptance
 //! ```
 
 use assert_cmd::cargo::cargo_bin_cmd;

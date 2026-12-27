@@ -616,13 +616,13 @@ fn spawn_pty_writer(
     std::thread::spawn(move || {
         let writer = {
             let m = master_for_writer.lock().unwrap();
-            m.take_writer()
+            crate::terminal_writer::terminal_writer(m.as_ref())
         };
         match writer {
             Err(e) => {
                 log::warn!(
                     target: "tddy_pty::runtime",
-                    "PTY writer: take_writer failed: {e}"
+                    "PTY writer: terminal_writer failed: {e}"
                 );
             }
             Ok(mut w) => {

@@ -9,7 +9,7 @@ use tddy_daemon_auth::SessionTokens;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_livekit_testkit::LiveKitTestkit;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_service::RemoteGitServiceServer;
 use tddy_worktree_service::remote_git_service::{
     PackSpawner, ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
@@ -137,18 +137,7 @@ pub fn local_git(cwd: &Path, args: &[&str]) -> String {
 
 /// The client binary, built into the same target directory as this test.
 pub fn remote_git_repo_binary() -> PathBuf {
-    let mut dir = std::env::current_exe().expect("test executable path");
-    dir.pop(); // deps/
-    if dir.ends_with("deps") {
-        dir.pop();
-    }
-    let binary = dir.join("tddy-remote-git-repo");
-    assert!(
-        binary.exists(),
-        "tddy-remote-git-repo is not built at {}; build it before running this suite",
-        binary.display()
-    );
-    binary
+    tddy_workspace_bins::built_workspace_bin("tddy-remote-git-repo")
 }
 
 /// A repository containing a text file and a binary file — the binary one is what proves the pack
@@ -217,7 +206,8 @@ async fn a_served_project_inner(
     seed_repository(&repo_path);
 
     let projects_dir = home.path().join(".tddy").join("projects");
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -263,7 +253,8 @@ async fn a_served_project_inner(
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
 
     // The daemon's own surfaces, composed the way `runtime::build` composes them: the session
     // identity (whose `auth.LiveKitTokenService` is the mint the git transport calls), GitHub
@@ -272,10 +263,16 @@ async fn a_served_project_inner(
         &config,
         Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+        &tddy_fs_testing::DiskFs,
     )
     .expect("the session identity builds");
-    let auth = tddy_daemon_auth::auth::build_auth_entries(&config, "127.0.0.1", 0)
-        .expect("auth must build");
+    let auth = tddy_daemon_auth::auth::build_auth_entries(
+        &config,
+        "127.0.0.1",
+        0,
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+    )
+    .expect("auth must build");
     let user_resolver: UserResolver = session.user_resolver.clone();
     let tokens = session.tokens.clone();
 
@@ -302,6 +299,7 @@ async fn a_served_project_inner(
         user_resolver,
         projects_dir_resolver,
         Arc::new(config),
+        tddy_fs_testing::disk_fs(),
     );
     if let Some(spawner) = pack_spawner {
         remote_git = remote_git.with_pack_spawner(spawner);

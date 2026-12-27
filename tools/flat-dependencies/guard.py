@@ -33,7 +33,7 @@ API = ":api"
 KINDS = {"P": PRODUCTION, "T": TEST_ONLY}
 # Targets outside packages/ that hold no code: texts and files (the root package, //docs) and build tools.
 TEXTS = ("//:", "//docs/")
-TOOLS = ("//bazel:protoc",)
+TOOLS = ("//bazel:protoc", "//bazel:rust-analyzer")
 
 # Rule classes the guard reads edges from and to. A binary is judged as its package when it is the
 # source; as a target it is dropped, because the query cannot tell a `data` runfile from a `deps`
@@ -247,7 +247,7 @@ def allowlist(config):
 
 
 def _is_text_or_tool(label):
-    """A target outside packages/ the guard sees through: texts, files and the build tool."""
+    """A target outside packages/ the guard sees through: texts, files and the build tools."""
     return label.startswith(TEXTS) or label in TOOLS or any(
         label == tool or label.startswith(tool + ":") or label.startswith(tool + "/") for tool in TOOLS
     )
@@ -341,7 +341,7 @@ def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=fr
                     out.append(
                         "%s -> %s: the guard cannot see what is behind it. A target outside packages/ "
                         "is refused below a wiring node, except the texts and files of the root package "
-                        "and of //docs and the build tool //bazel:protoc." % (source, target)
+                        "and of //docs and the build tools //bazel:protoc and //bazel:rust-analyzer." % (source, target)
                     )
             continue
         from_crate = from_node.split(":")[0]

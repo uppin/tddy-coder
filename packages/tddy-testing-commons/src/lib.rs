@@ -7,12 +7,17 @@
 //! [dev-dependencies]
 //! tddy-testing-commons = { path = "../tddy-testing-commons" }
 //! ```
+//!
+//! Tests that need the OS account they run as call [`os_user::this_os_user`]: the one, thread-safe
+//! passwd lookup, safe for tests that run at the same time in one process.
 
 pub mod dependency_graph;
 pub mod fs;
 #[cfg(unix)]
 pub mod gh_cli;
 pub mod git_stub;
+#[cfg(unix)]
+pub mod os_user;
 pub mod process_env;
 #[cfg(unix)]
 pub mod remote_target;

@@ -25,7 +25,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 "handle_chain_workflow: github link required; mapping_path={}",
                 map_path.display()
             );
-            let store = TelegramGithubMappingStore::open(map_path)?;
+            let store = TelegramGithubMappingStore::open_on(
+                map_path,
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )?;
             if store.get_github_login(cmd.user_id).is_none() {
                 log::info!(
                     target: "tddy_daemon::telegram_session_control",
@@ -163,10 +166,11 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             );
         }
 
-        let mut meta = match read_session_metadata(child_session_dir) {
+        let mut meta = match read_session_metadata_on(&tddy_fs::DiskFs, child_session_dir) {
             Ok(m) => m,
             Err(_) => {
-                write_initial_tool_session_metadata(
+                write_initial_tool_session_metadata_on(
+                    &tddy_fs::DiskFs,
                     child_session_dir,
                     InitialToolSessionMetadataOpts {
                         project_id: "pending-project-selection".to_string(),
@@ -174,13 +178,15 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                     },
                 )
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
-                read_session_metadata(child_session_dir).map_err(|e| anyhow::anyhow!("{e}"))?
+                read_session_metadata_on(&tddy_fs::DiskFs, child_session_dir)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?
             }
         };
 
         meta.previous_session_id = Some(parent_id.to_string());
         meta.updated_at = Utc::now().to_rfc3339();
-        write_session_metadata(child_session_dir, &meta).map_err(|e| anyhow::anyhow!("{e}"))?;
+        write_session_metadata_on(&tddy_fs::DiskFs, child_session_dir, &meta)
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
 
         log::info!(
             target: "tddy_daemon::telegram_session_control",
@@ -469,7 +475,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("session not found: {}", session_id);
         }
 
-        let metadata = read_session_metadata(&session_dir).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
         if let Ok(mut g) = self.telegram_tracked.lock() {
             g.bind_chat_to_session_for_telegram_tracking(chat_id, session_id);
             let _replay_scheduled =

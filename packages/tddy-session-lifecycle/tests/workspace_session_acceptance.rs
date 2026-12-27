@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -37,7 +37,7 @@ fn write_config() -> (tempfile::TempDir, DaemonConfig) {
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -150,7 +150,7 @@ async fn workspace_session_creates_worktree_with_no_pty() {
 
     // AC1 — verify .session.yaml
     let session_dir = unified_session_dir_path(sessions_tmp.path(), session_id);
-    let metadata = read_session_metadata(&session_dir)
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
         .expect(".session.yaml must be written after StartSession");
 
     assert_eq!(

@@ -1,6 +1,6 @@
 //! An orchestrator's LSP roots, served on this host (`#orchestra` 8/9).
 //!
-//! `Lsp*` calls of an orchestrator-role session run on [`lsp_root_for`]'s root: its home worktree,
+//! `Lsp*` calls of an orchestrator-role session run on [`lsp_root_for_on`]'s root: its home worktree,
 //! a worktree in its reach, or a root it added. `AddLspRoot` records a root in the session's
 //! [`SessionLspRoots`] and warms its index; a root outside the reach is first requested from the
 //! operator through the same flow as `RequestPathAccess` (read mode, the root as its path).
@@ -17,7 +17,7 @@ use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::lsp_roots::{AddedLspRoot, SessionLspRoots};
 use tddy_tool_engine::lsp_root_tools::{
-    execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for, AddLspRootArgs, AddedRoot,
+    execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for_on, AddLspRootArgs, AddedRoot,
     LspRootPort, ADD_LSP_ROOT,
 };
 use tddy_tool_engine::path_access_tools::{
@@ -193,7 +193,7 @@ impl ExecToolRpcHandler {
         Ok(response)
     }
 
-    /// Run an orchestrator's `Lsp*` call on the root it names ([`lsp_root_for`]); `None` when the
+    /// Run an orchestrator's `Lsp*` call on the root it names ([`lsp_root_for_on`]); `None` when the
     /// call is not that (another tool, another role, a subagent conversation).
     pub(super) async fn run_orchestrator_lsp(
         &self,
@@ -205,7 +205,7 @@ impl ExecToolRpcHandler {
             return Ok(None);
         }
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-        let is_orchestrator = tddy_core::read_session_metadata(&session_dir)
+        let is_orchestrator = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .ok()
             .and_then(|metadata| metadata.session_role)
             .as_deref()
@@ -225,7 +225,7 @@ impl ExecToolRpcHandler {
             .map(|added| added.root)
             .collect();
         let os_user = self.os_user_of(&req.session_token)?;
-        let response = match lsp_root_for(&args, &reach, &added) {
+        let response = match lsp_root_for_on(&tddy_fs::DiskFs, &args, &reach, &added) {
             Ok(root) => {
                 self.local_exec_tools
                     .run_exec_tool_locally(req, sessions_base, &root, &os_user)

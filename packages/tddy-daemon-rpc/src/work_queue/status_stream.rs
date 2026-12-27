@@ -72,6 +72,7 @@ impl WorkQueueRpcHandler {
         let os_user_for_schedules = os_user.clone();
         let git_env_source = self.git_env_source(&req.session_token);
         let repo_root = tddy_core::repo_root_for_session(
+            &tddy_fs::DiskFs,
             &tddy_core::session_lifecycle::unified_session_dir_path(
                 &sessions_base,
                 &address.queue_id,

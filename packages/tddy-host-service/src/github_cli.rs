@@ -29,11 +29,11 @@ pub struct GithubCli {
     user_runner: Option<std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 enum GhProgram {
     /// Looked up on the spawned child's `PATH` at each call, so a `gh` installed after the daemon
     /// started is found, and one removed is reported as not installed.
-    OnSpawnChildPath,
+    OnSpawnChildPath(std::sync::Arc<dyn tddy_fs_contract::Fs>),
     /// An explicit executable.
     At(PathBuf),
 }
@@ -100,9 +100,9 @@ fn refusal_for_exit(
 
 impl GithubCli {
     /// The `gh` on the `PATH` a spawned child runs with, looked up at each call.
-    pub fn on_spawn_child_path() -> Self {
+    pub fn on_spawn_child_path(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
-            program: GhProgram::OnSpawnChildPath,
+            program: GhProgram::OnSpawnChildPath(fs),
             user_runner: None,
         }
     }
@@ -220,8 +220,11 @@ impl GithubCli {
     #[cfg(unix)]
     fn run(&self, os_user: &str, args: &[&str]) -> Result<ProbeOutput, GithubCliRefusal> {
         let program = match &self.program {
-            GhProgram::OnSpawnChildPath => {
-                tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("gh")
+            GhProgram::OnSpawnChildPath(fs) => {
+                tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+                    fs.as_ref(),
+                    "gh",
+                )
             }
             GhProgram::At(path) => Path::new(path).is_file().then(|| path.clone()),
         }

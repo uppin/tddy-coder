@@ -169,7 +169,8 @@ fn a_session() -> ASession {
     }))
     .expect("metadata");
     metadata.repo_path = Some(worktree.display().to_string());
-    tddy_core::write_session_metadata(&session_dir, &metadata).expect("write metadata");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        .expect("write metadata");
     let launcher = Arc::new(WritingLauncher {
         dir: sessions.path().join("launcher"),
         launches: Mutex::new(Vec::new()),

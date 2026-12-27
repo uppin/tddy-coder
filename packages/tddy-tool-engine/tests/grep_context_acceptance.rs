@@ -27,6 +27,7 @@ fn a_worktree() -> TempDir {
 
 async fn a_grep(args: serde_json::Value) -> serde_json::Value {
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         a_worktree().path(),
         "Grep",
         &args.to_string(),

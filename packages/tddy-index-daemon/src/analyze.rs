@@ -3,8 +3,8 @@
 //! Split from [`crate::operations`] and [`crate::queries`] because the shape of the work is
 //! different, not because the file was long. Analysis touches no language server at all —
 //! `tddy_code_analysis` is synchronous, LSP-free and takes explicit paths — so nothing here warms a
-//! root or waits for an index. What it does instead is shell out to cargo and llvm-cov for tens of
-//! minutes, which is why two of the four stream.
+//! root or waits for an index. What it does instead is shell out to cargo or Bazel, and to llvm-cov,
+//! for tens of minutes, which is why two of the four stream.
 //!
 //! Three run under this root's queue: a capture builds into the tree and writes its artefacts
 //! there, and a report writes its HTML beside them, so two of them at once on one root would fight
@@ -26,8 +26,8 @@ use crate::activity::Activity;
 use crate::index::WorkspaceIndex;
 use crate::operations::{event_stream, joined, EventSender};
 use crate::proto::code_index::{
-    analyze_event, AnalyzeEvent, BuildFinished, BuildStarted, CaptureFinished, ComplexityRequest,
-    ComplexityResponse, CoverageRequest, DuplicateGroup, DuplicateTestsFound,
+    analyze_event, AnalyzeEvent, BuildFinished, BuildStarted, CaptureFinished, CaptureNotice,
+    ComplexityRequest, ComplexityResponse, CoverageRequest, DuplicateGroup, DuplicateTestsFound,
     DuplicateTestsRequest, FunctionComplexity, HarnessStarted, ReportRequest, ReportResponse,
     SubsetRelation, TestCaptured,
 };
@@ -54,6 +54,7 @@ pub(crate) async fn serve_coverage(
         let captured = {
             let events = events.clone();
             let stopped = cancel;
+            let fs = index.fs_arc();
             tokio::task::spawn_blocking(move || {
                 // The capture checks this between tests, so the disconnect a failed send below
                 // reports costs the rest of one test rather than the rest of the run.
@@ -61,7 +62,7 @@ pub(crate) async fn serve_coverage(
                     let stopped = stopped.clone();
                     move || stopped.is_cancelled()
                 };
-                capture_coverage_on(&tddy_fs::DiskFs, &crate_path, &coverage_dir, &cancelled, &mut |progress| {
+                capture_coverage_on(&*fs, &crate_path, &coverage_dir, &cancelled, &mut |progress| {
                     if stopped.is_cancelled() {
                         return;
                     }
@@ -108,13 +109,9 @@ async fn joint_report(
     let written = report_path(&coverage_dir);
     let joint = {
         let coverage_dir = coverage_dir.clone();
+        let fs = index.fs_arc();
         tokio::task::spawn_blocking(move || {
-            generate_report_on(
-                &tddy_fs::DiskFs,
-                &coverage_dir,
-                &crate_path,
-                scores.as_ref(),
-            )
+            generate_report_on(&*fs, &coverage_dir, &crate_path, scores.as_ref())
         })
         .await
         .map_err(|failure| joined("report", &failure))?
@@ -161,9 +158,10 @@ pub(crate) async fn serve_duplicate_tests(
         ));
         let analysed = {
             let cancelled = move || cancel.is_cancelled();
+            let fs = index.fs_arc();
             tokio::task::spawn_blocking(move || {
                 generate_duplicate_tests_report_on(
-                    &tddy_fs::DiskFs,
+                    &*fs,
                     &coverage_dir,
                     &out_dir,
                     min_signature,
@@ -210,7 +208,7 @@ async fn scored_file(
     if index
         .fs()
         .metadata_follow(&file)
-        .map(|m| m.kind != tddy_fs::FsKind::File)
+        .map(|m| m.kind != tddy_fs_contract::FsKind::File)
         .unwrap_or(true)
     {
         return Err(Status::failed_precondition(format!(
@@ -302,6 +300,9 @@ async fn reported<T>(
 fn captured_event(progress: &CaptureProgress<'_>) -> AnalyzeEvent {
     let event = match progress {
         CaptureProgress::BuildStarted => analyze_event::Event::BuildStarted(BuildStarted {}),
+        CaptureProgress::Notice { message } => analyze_event::Event::CaptureNotice(CaptureNotice {
+            message: (*message).to_string(),
+        }),
         CaptureProgress::BuildFinished { harnesses } => {
             analyze_event::Event::BuildFinished(BuildFinished {
                 harnesses: *harnesses as u32,
@@ -381,6 +382,25 @@ mod tests {
             captured_event(&progress),
             AnalyzeEvent {
                 event: Some(analyze_event::Event::BuildStarted(BuildStarted {})),
+            }
+        );
+    }
+
+    #[test]
+    fn carries_what_a_capture_has_to_say_about_the_tests_it_does_not_run() {
+        // Given
+        let progress = CaptureProgress::Notice {
+            message: "not run: tests/slow.rs, which no rust_test target builds",
+        };
+
+        // When it is put on the stream
+        // Then a client of the daemon hears it as the command line does
+        assert_eq!(
+            captured_event(&progress),
+            AnalyzeEvent {
+                event: Some(analyze_event::Event::CaptureNotice(CaptureNotice {
+                    message: "not run: tests/slow.rs, which no rust_test target builds".to_string(),
+                })),
             }
         );
     }

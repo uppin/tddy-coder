@@ -1,10 +1,10 @@
 //! `#fs-port`: this crate reaches disk only through the filesystem port (`tddy-fs`).
 
-use tddy_fs::Fs;
+use tddy_fs_contract::Fs;
 
 #[test]
 fn the_signing_key_is_generated_through_the_fs_port() {
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let path = std::path::Path::new("/auth/signing_key.pem");
 
     let first = tddy_daemon_auth::signing_key::DaemonSigningKey::load_or_generate_on(&fs, path)

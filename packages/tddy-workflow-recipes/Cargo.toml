@@ -9,7 +9,7 @@ serde_json = "1"
 
 [dependencies]
 # `#fs-port`: the filesystem port every disk read and write goes through.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-core = { path = "../tddy-core" }
 # The GitHub REST client lives in tddy-github; `github_pr` and `github_rest_common` are facades

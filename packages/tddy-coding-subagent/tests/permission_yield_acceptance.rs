@@ -72,6 +72,7 @@ async fn an_agent_asking_for(titles: &[&str], answer: &str) -> (AskingAgent, Cod
         ..OpenSession::default()
     };
     let session = CodingAgentSession::start(
+        tddy_fs_testing::disk_fs(),
         command,
         open,
         "stub-model".to_string(),

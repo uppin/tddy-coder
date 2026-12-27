@@ -13,7 +13,7 @@ use tddy_core::changeset::WorkItemFile;
 use tddy_fs::Fs;
 use tddy_git_exec_contract::GitProgram;
 use tddy_service::proto::types::HostDocumentScope;
-use tddy_session_files::host_documents::resolve_host_document;
+use tddy_session_files::host_documents::resolve_host_document_on;
 use tddy_tool_engine::work_queue_tools::{FileSource, WorkQueueOp};
 use tddy_work_queue::item_ops::item_files;
 
@@ -68,9 +68,8 @@ pub(super) async fn run(
             }
             // `sessions_base` is the data root; the files store takes the sessions directory
             // under it, exactly as `SessionWorkQueues` does.
-            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::new(
-                env.sessions_base.join("sessions"),
-            );
+            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+                env.sessions_base.join("sessions"), std::sync::Arc::new(tddy_fs::DiskFs));
             store
                 .store(&queue_id, &item_id, &basename, &bytes)
                 .map_err(|e| format!("attach: {e}"))?;
@@ -99,9 +98,8 @@ pub(super) async fn run(
             files_answer(&env.stack()?, &item_id)
         }
         WorkQueueOp::DetachFile { item_id, basename } => {
-            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::new(
-                env.sessions_base.join("sessions"),
-            );
+            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+                env.sessions_base.join("sessions"), std::sync::Arc::new(tddy_fs::DiskFs));
             // The bytes go first: a refusal here leaves the queue exactly as it was.
             store
                 .remove(&queue_id, &item_id, &basename)
@@ -181,8 +179,9 @@ fn read_source(
             relative_path.clone(),
         ),
     };
-    let resolved = resolve_host_document(
+    let resolved = resolve_host_document_on(
         git,
+        &tddy_fs::DiskFs,
         tddy_session_files::host_documents::HostDocumentRoots {
             os_user: &files.os_user,
             tddy_data_dir: &files.tddy_data_dir,

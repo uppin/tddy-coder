@@ -159,8 +159,15 @@ impl DaemonProjectHome {
         } else {
             match crate::resolved_git() {
                 Ok(git) => {
-                    execute_project_home_tool(&git, self, home, &req.tool_name, &req.args_json)
-                        .await
+                    execute_project_home_tool(
+                        &git,
+                        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                        self,
+                        home,
+                        &req.tool_name,
+                        &req.args_json,
+                    )
+                    .await
                 }
                 Err(e) => tddy_tool_engine::ToolOutcome {
                     result_json: serde_json::json!({ "error": e.message() }).to_string(),
@@ -196,10 +203,10 @@ impl DaemonProjectHome {
     pub(super) fn start_ledger_of(&self, home_session_id: &str) -> anyhow::Result<StartLedger> {
         validate_session_id_segment(home_session_id)
             .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
-        StartLedger::recovered_in_session_dir(&unified_session_dir_path(
-            &self.sessions_base,
-            home_session_id,
-        ))
+        StartLedger::recovered_in_session_dir(
+            &unified_session_dir_path(&self.sessions_base, home_session_id),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
     }
 
     pub(super) async fn rows(&self) -> anyhow::Result<Vec<SessionRow>> {
@@ -223,7 +230,7 @@ pub(super) fn registered_project(
 ) -> Result<tddy_projects::project_storage::ProjectData, String> {
     let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
         .ok_or_else(|| "could not resolve projects path".to_string())?;
-    tddy_projects::project_storage::find_project(&projects_dir, project_id)
+    tddy_projects::project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "project not found".to_string())
 }

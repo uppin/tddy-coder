@@ -7,20 +7,21 @@
 //! - resume reads the persisted base via `resolve_persisted_worktree_integration_base_for_session`.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset, ChangesetState};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset, ChangesetState};
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{
     resolve_default_integration_base_ref, resolve_persisted_worktree_integration_base_for_session,
     setup_worktree_for_session_with_optional_chain_base, validate_chain_pr_integration_base_ref,
 };
 
-fn temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("tddy-chain-pr-acc-{}", label));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
+/// A directory of this run's own, removed on drop: runs of one test at once must not share a fixture.
+fn temp_dir(label: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(&format!("tddy-chain-pr-acc-{label}-"))
+        .tempdir()
+        .expect("a temporary directory")
 }
 
 fn git(repo: &Path, args: &[&str]) {
@@ -92,15 +93,15 @@ fn merge_base_is_ancestor(repo: &Path, tip: &str, ancestor: &str) -> bool {
 fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
     // Given
     let base = temp_dir("defaults-unchanged");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     init_origin_master_repo(&repo);
 
-    let session_dir = base.join("plan");
+    let session_dir = base.path().join("plan");
     fs::create_dir_all(&session_dir).unwrap();
     let cs = session_with_suggestions("Chain Default", "feature/chain-def", "feature-chain-def");
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] x\n").unwrap();
 
     let expected_base =
@@ -109,6 +110,7 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
 
     let path_optional = setup_worktree_for_session_with_optional_chain_base(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
         None,
@@ -140,8 +142,6 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
         expected_base,
         yaml
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// **worktree_branches_from_selected_origin_ref** — New worktree branch tip is an ancestor of
@@ -150,19 +150,20 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
 fn chain_pr_worktree_branches_from_selected_origin_ref() {
     // Given
     let base = temp_dir("branch-from-selected");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     init_origin_master_and_feature_pr_base(&repo);
 
-    let session_dir = base.join("plan");
+    let session_dir = base.path().join("plan");
     fs::create_dir_all(&session_dir).unwrap();
     let cs = session_with_suggestions("Chain Child", "feature/chain-child", "feature-chain-child");
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let wt = setup_worktree_for_session_with_optional_chain_base(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
         Some("origin/feature/pr-base"),
@@ -191,8 +192,6 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
         merge_base_is_ancestor(&repo, &head_s, "origin/master"),
         "selected base should still descend from master"
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// **changeset_persists_worktree_base_choice** — User-selected base is written to `changeset.yaml`.
@@ -200,19 +199,20 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
 fn chain_pr_changeset_persists_worktree_base_choice() {
     // Given
     let base = temp_dir("persist-choice");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     init_origin_master_and_feature_pr_base(&repo);
 
-    let session_dir = base.join("plan");
+    let session_dir = base.path().join("plan");
     fs::create_dir_all(&session_dir).unwrap();
     let cs = session_with_suggestions("Persist", "feature/persist", "feature-persist");
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     setup_worktree_for_session_with_optional_chain_base(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
         Some("origin/feature/pr-base"),
@@ -228,13 +228,11 @@ fn chain_pr_changeset_persists_worktree_base_choice() {
         yaml
     );
 
-    let cs_after = read_changeset(&session_dir).unwrap();
+    let cs_after = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert!(
         cs_after.worktree.is_some() && cs_after.branch.is_some(),
         "worktree setup must populate changeset worktree and branch"
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// **invalid_base_ref_rejected** — Multi-segment refs must be accepted when safe; empty rejected.
@@ -258,21 +256,22 @@ fn chain_pr_invalid_base_ref_rejected() {
 fn chain_pr_resume_uses_persisted_base() {
     // Given
     let base = temp_dir("resume-base");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     init_origin_master_and_feature_pr_base(&repo);
 
-    let session_dir = base.join("plan");
+    let session_dir = base.path().join("plan");
     fs::create_dir_all(&session_dir).unwrap();
     let mut cs = session_with_suggestions("Resume", "feature/resume", "feature-resume");
     cs.effective_worktree_integration_base_ref = Some("origin/feature/pr-base".to_string());
     cs.worktree_integration_base_ref = Some("origin/feature/pr-base".to_string());
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let resolved = resolve_persisted_worktree_integration_base_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &session_dir,
         &repo,
     )
@@ -286,6 +285,4 @@ fn chain_pr_resume_uses_persisted_base() {
         resolved, default,
         "after persisting a chain base, resume must not equal bare default resolution"
     );
-
-    let _ = fs::remove_dir_all(&base);
 }

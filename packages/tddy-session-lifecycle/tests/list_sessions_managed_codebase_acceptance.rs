@@ -24,11 +24,7 @@ const TEST_PROJECT_ID: &str = "test-project";
 /// claude-cli spawn needs no privilege drop). Fixtures use this rather than a fabricated name so
 /// impersonation resolves during the spawn.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon config, and the coding agents the host installs: `claude` is the stub.
@@ -54,7 +50,7 @@ fn write_config_with_claude_cli_binary(
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("claude", std::path::Path::new(stub_binary))],

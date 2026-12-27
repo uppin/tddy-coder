@@ -12,11 +12,11 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 
 #[test]
 fn uploads_are_listed_through_the_port() {
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let base = std::path::Path::new("/data/sessions");
     let upload = tddy_core::session_lifecycle::unified_session_dir_path(base, "s1")
         .join("uploads/u1/notes.md");
-    tddy_fs::Fs::write_atomic(&fs, &upload, b"hello", None).unwrap();
+    tddy_fs_testing::Fs::write_atomic(&fs, &upload, b"hello", None).unwrap();
 
     let listed = tddy_session_files::session_uploads::list_uploads_on(&fs, base, "s1").unwrap();
 
@@ -31,7 +31,7 @@ fn uploads_are_listed_through_the_port() {
 
 #[test]
 fn a_session_without_uploads_lists_none_through_the_port() {
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let listed = tddy_session_files::session_uploads::list_uploads_on(
         &fs,
         std::path::Path::new("/data/sessions"),

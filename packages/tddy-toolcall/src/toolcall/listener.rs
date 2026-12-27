@@ -1,6 +1,7 @@
 //! Unix domain socket listener for tddy-tools relay, served over `tddy-rpc`/`tddy-stdio` framing.
 
 use super::build::BuildListQuery;
+use super::log_file::toolcall_log;
 use super::{
     build_executor, store_submit_result, transition_handler, ApproveRequestWire, AskRequestWire,
     BuildListRequestWire, BuildOptions, BuildRequestWire, GithubTokenRequestWire,
@@ -17,7 +18,8 @@ use crate::toolcall::conversation_wire::StartConversationRequestWire;
 use crate::toolcall::ssh_key::SshKeyRequest;
 use async_trait::async_trait;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use tddy_fs_contract::Fs;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
 use tokio::net::UnixListener;
 
@@ -90,27 +92,6 @@ pub trait GithubCredentialHandler: Send + Sync {
     async fn github_token(&self) -> Result<String, String>;
 }
 
-static TOOLCALL_LOG_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
-
-fn toolcall_log(msg: &str) {
-    let path = match TOOLCALL_LOG_PATH.lock().ok().and_then(|g| g.clone()) {
-        Some(p) => p,
-        None => return,
-    };
-    let now = chrono::Local::now().format("%H:%M:%S%.3f");
-    let line = format!("{} {}\n", now, msg);
-    let _ = tddy_fs::Fs::append(&tddy_fs::DiskFs, &path, line.as_bytes());
-}
-
-/// Set the log file path for toolcall debug logging.
-pub fn set_toolcall_log_dir(log_dir: &std::path::Path) {
-    let _ = tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, log_dir);
-    let path = log_dir.join("toolcall.log");
-    if let Ok(mut guard) = TOOLCALL_LOG_PATH.lock() {
-        *guard = Some(path);
-    }
-}
-
 /// Start the tool call listener. Returns (socket_path, receiver).
 /// Caller must pass socket_path via TDDY_SOCKET to the agent subprocess.
 /// The listener task runs until the process exits.
@@ -120,6 +101,7 @@ pub fn set_toolcall_log_dir(log_dir: &std::path::Path) {
 /// including remote (`claude-cli`) sessions where the listener runs co-located with the worktree.
 #[cfg(unix)]
 pub fn start_toolcall_listener(
+    fs: Arc<dyn Fs>,
     session_dir: Option<PathBuf>,
     repo_root: Option<PathBuf>,
     tddy_data_dir: PathBuf,
@@ -130,7 +112,13 @@ pub fn start_toolcall_listener(
     ),
     std::io::Error,
 > {
-    start_toolcall_listener_with_conversation_handler(session_dir, repo_root, tddy_data_dir, None)
+    start_toolcall_listener_with_conversation_handler(
+        fs,
+        session_dir,
+        repo_root,
+        tddy_data_dir,
+        None,
+    )
 }
 
 /// The per-instance handlers a self-hosted toolcall listener binds onto every connection.
@@ -152,6 +140,7 @@ pub struct ListenerHandlers {
 /// A coder-run grill-me session passes a handler here that relays the spawn back to the daemon.
 #[cfg(unix)]
 pub fn start_toolcall_listener_with_conversation_handler(
+    fs: Arc<dyn Fs>,
     session_dir: Option<PathBuf>,
     repo_root: Option<PathBuf>,
     tddy_data_dir: PathBuf,
@@ -164,6 +153,7 @@ pub fn start_toolcall_listener_with_conversation_handler(
     std::io::Error,
 > {
     start_toolcall_listener_with_handlers(
+        fs,
         session_dir,
         repo_root,
         tddy_data_dir,
@@ -180,6 +170,7 @@ pub fn start_toolcall_listener_with_conversation_handler(
 /// `github-token` request answerable from a process that holds no credential itself.
 #[cfg(unix)]
 pub fn start_toolcall_listener_with_handlers(
+    fs: Arc<dyn Fs>,
     session_dir: Option<PathBuf>,
     repo_root: Option<PathBuf>,
     tddy_data_dir: PathBuf,
@@ -194,7 +185,7 @@ pub fn start_toolcall_listener_with_handlers(
     let framing = crate::toolcall::stdio_framing().map_err(std::io::Error::other)?;
     let dir = std::env::temp_dir();
     let socket_path = dir.join(format!("tddy-toolcall-{}.sock", std::process::id()));
-    let _ = tddy_fs::Fs::remove_file(&tddy_fs::DiskFs, &socket_path);
+    let _ = fs.remove_file(&socket_path);
 
     let (tx, rx) = std::sync::mpsc::sync_channel(32);
     let (path_tx, path_rx) = std::sync::mpsc::sync_channel(1);
@@ -202,25 +193,27 @@ pub fn start_toolcall_listener_with_handlers(
     let session_dir = Arc::new(session_dir);
     let repo_root = Arc::new(repo_root);
     let tddy_data_dir = Arc::new(tddy_data_dir);
-    let handlers = Arc::new(handlers);
 
     std::thread::spawn(move || {
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
         rt.block_on(async {
             let listener = UnixListener::bind(&socket_path_cleanup).expect("bind socket");
             path_tx.send(socket_path_cleanup.clone()).ok();
-            accept_loop(
-                listener,
-                tx,
-                session_dir,
-                repo_root,
-                tddy_data_dir,
-                handlers,
-                framing,
-            )
+            accept_loop(listener, framing, || {
+                ToolcallRpcService::new(
+                    Arc::clone(&fs),
+                    tx.clone(),
+                    Arc::clone(&session_dir),
+                    Arc::clone(&repo_root),
+                    Arc::clone(&tddy_data_dir),
+                )
+                .with_conversation_spawn_handler(handlers.conversation_spawn.clone())
+                .with_github_credential_handler(handlers.github_credential.clone())
+                .with_ssh_key_handler(handlers.ssh_key.clone())
+            })
             .await;
         });
-        let _ = tddy_fs::Fs::remove_file(&tddy_fs::DiskFs, &socket_path_cleanup);
+        let _ = fs.remove_file(&socket_path_cleanup);
     });
 
     let socket_path = path_rx
@@ -232,6 +225,7 @@ pub fn start_toolcall_listener_with_handlers(
 
 #[cfg(not(unix))]
 pub fn start_toolcall_listener(
+    _fs: Arc<dyn Fs>,
     _session_dir: Option<PathBuf>,
     _repo_root: Option<PathBuf>,
     _tddy_data_dir: PathBuf,
@@ -250,27 +244,15 @@ pub fn start_toolcall_listener(
 
 async fn accept_loop(
     listener: UnixListener,
-    tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
-    session_dir: Arc<Option<PathBuf>>,
-    repo_root: Arc<Option<PathBuf>>,
-    tddy_data_dir: Arc<PathBuf>,
-    handlers: Arc<ListenerHandlers>,
     framing: tddy_stdio_contract::Framing,
+    service_for_connection: impl Fn() -> ToolcallRpcService,
 ) {
     loop {
         let (stream, _) = match listener.accept().await {
             Ok(s) => s,
             Err(_) => break,
         };
-        let service = ToolcallRpcService::new(
-            tx.clone(),
-            Arc::clone(&session_dir),
-            Arc::clone(&repo_root),
-            Arc::clone(&tddy_data_dir),
-        )
-        .with_conversation_spawn_handler(handlers.conversation_spawn.clone())
-        .with_github_credential_handler(handlers.github_credential.clone())
-        .with_ssh_key_handler(handlers.ssh_key.clone());
+        let service = service_for_connection();
         let (reader, writer) = stream.into_split();
         let connection = framing.open(
             Box::new(reader),
@@ -288,6 +270,8 @@ async fn accept_loop(
 /// the old newline-delimited protocol used) — only the framing/dispatch that carries them changed,
 /// from a raw JSON line to a `tddy-rpc` unary call keyed by RPC method name.
 pub struct ToolcallRpcService {
+    /// The filesystem the action verbs read the session and repository through.
+    fs: Arc<dyn Fs>,
     tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
     session_dir: Arc<Option<PathBuf>>,
     repo_root: Arc<Option<PathBuf>>,
@@ -309,17 +293,19 @@ pub struct ToolcallRpcService {
 
 impl ToolcallRpcService {
     pub fn new(
+        fs: Arc<dyn Fs>,
         tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
         session_dir: Arc<Option<PathBuf>>,
         repo_root: Arc<Option<PathBuf>>,
         tddy_data_dir: Arc<PathBuf>,
     ) -> Self {
-        Self::with_transition_handler(tx, session_dir, repo_root, tddy_data_dir, None)
+        Self::with_transition_handler(fs, tx, session_dir, repo_root, tddy_data_dir, None)
     }
 
     /// Like [`Self::new`], but binds a per-instance `transition` handler that takes precedence over
     /// the process-global registry (see [`crate::toolcall::transition_handler`]).
     pub fn with_transition_handler(
+        fs: Arc<dyn Fs>,
         tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
         session_dir: Arc<Option<PathBuf>>,
         repo_root: Arc<Option<PathBuf>>,
@@ -327,6 +313,7 @@ impl ToolcallRpcService {
         transition_handler: Option<Arc<dyn crate::toolcall::TransitionHandler>>,
     ) -> Self {
         Self {
+            fs,
             tx,
             session_dir,
             repo_root,
@@ -647,6 +634,7 @@ impl ToolcallRpcService {
         let sd = (*self.session_dir).clone();
         let rr = (*self.repo_root).clone();
         let dd = Arc::clone(&self.tddy_data_dir);
+        let fs = Arc::clone(&self.fs);
 
         let discovery_query = DiscoveryQuery {
             path_prefix: wire.path_prefix,
@@ -658,20 +646,13 @@ impl ToolcallRpcService {
         let result = tokio::task::spawn_blocking(move || {
             // Compute the per-repo store root (if we have a repo root).
             let store_root: Option<PathBuf> = rr.as_ref().map(|r| {
-                let canon =
-                    tddy_fs::Fs::canonicalize(&tddy_fs::DiskFs, r).unwrap_or_else(|_| r.clone());
+                let canon = fs.canonicalize(r).unwrap_or_else(|_| r.clone());
                 let key = derive_repo_key(&canon);
                 repo_actions_root(&dd, &key)
             });
 
-            list_action_summaries_on(
-                &tddy_fs::DiskFs,
-                sd.as_deref(),
-                rr.as_deref(),
-                &dd,
-                &discovery_query,
-            )
-            .map(|result| (result, store_root))
+            list_action_summaries_on(&*fs, sd.as_deref(), rr.as_deref(), &dd, &discovery_query)
+                .map(|result| (result, store_root))
         })
         .await;
 
@@ -716,17 +697,17 @@ impl ToolcallRpcService {
         let sd = (*self.session_dir).clone();
         let rr = (*self.repo_root).clone();
         let dd = Arc::clone(&self.tddy_data_dir);
+        let fs = Arc::clone(&self.fs);
 
         let result = tokio::task::spawn_blocking(move || {
             let store_root: Option<PathBuf> = rr.as_ref().map(|r| {
-                let canon =
-                    tddy_fs::Fs::canonicalize(&tddy_fs::DiskFs, r).unwrap_or_else(|_| r.clone());
+                let canon = fs.canonicalize(r).unwrap_or_else(|_| r.clone());
                 let key = derive_repo_key(&canon);
                 repo_actions_root(&dd, &key)
             });
 
             invoke_action_core(
-                &tddy_fs::DiskFs,
+                &*fs,
                 sd.as_deref(),
                 store_root.as_deref(),
                 rr.as_deref(),
@@ -879,6 +860,7 @@ async fn handle_build_request(req_type: &str, request: serde_json::Value) -> Too
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::toolcall::set_toolcall_log_dir;
     use serde_json::json;
     use tddy_rpc::{RpcMessage, RpcResult, RpcService};
 
@@ -899,6 +881,7 @@ mod tests {
             std::process::id()
         ));
         let service = ToolcallRpcService::new(
+            tddy_fs_testing::disk_fs(),
             tx,
             Arc::new(None),
             Arc::new(Some(repo_root.path().to_path_buf())),
@@ -1070,6 +1053,7 @@ mod tests {
         let tddy_data_dir =
             std::env::temp_dir().join(format!("tddy-per-instance-handler-{}", std::process::id()));
         let service = ToolcallRpcService::with_transition_handler(
+            tddy_fs_testing::disk_fs(),
             tx,
             Arc::new(None),
             Arc::new(Some(repo_root.path().to_path_buf())),
@@ -1310,6 +1294,7 @@ mod tests {
         // Given a listener that owns its own socket and was started with a bound handler
         let _ = crate::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
         let (socket_path, _rx) = start_toolcall_listener_with_conversation_handler(
+            tddy_fs_testing::disk_fs(),
             None,
             None,
             std::env::temp_dir(),
@@ -1434,7 +1419,7 @@ mod tests {
     async fn the_github_token_is_not_logged_or_debug_printed() {
         // Given a log directory and a session that resolves to a token
         let log_dir = tempfile::tempdir().unwrap();
-        set_toolcall_log_dir(log_dir.path());
+        set_toolcall_log_dir(tddy_fs_testing::disk_fs(), log_dir.path());
         let (service, _rx, _repo_root) = a_toolcall_service();
         let service = service.with_github_credential_handler(Some(Arc::new(
             FixedGithubCredential(Ok("ghp_must_not_leak".to_string())),

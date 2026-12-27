@@ -12,7 +12,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
 
-/// Maximum bytes returned by a single [`read_worktree_file_utf8`] before the content is truncated.
+/// Maximum bytes returned by a single [`read_worktree_file_utf8_on`] before the content is truncated.
 pub const MAX_WORKTREE_FILE_BYTES: usize = 1024 * 1024; // 1 MiB
 
 /// One entry in a single directory level of a worktree listing.
@@ -39,7 +39,7 @@ pub struct WorktreeFileContent {
 }
 
 /// Read a listed worktree file as **raw bytes**, applying exactly the guards
-/// [`read_worktree_file_utf8`] applies and none of its encoding.
+/// [`read_worktree_file_utf8_on`] applies and none of its encoding.
 ///
 /// The two share [`validate_rel_path`] and the git-listing gate deliberately: they may differ in
 /// what they *return*, never in what they *allow*. What they do not share is the 1 MiB truncation —
@@ -47,19 +47,9 @@ pub struct WorktreeFileContent {
 /// indistinguishable from a correctly synced one.
 ///
 /// Product contract: `docs/ft/daemon/session-worktree-sync.md` AC15-AC20.
-pub fn read_worktree_file_bytes(
-    git: &GitProgram,
-    worktree_root: &Path,
-    rel_path: &str,
-    max_bytes: u64,
-) -> Result<Vec<u8>, Status> {
-    read_worktree_file_bytes_on(git, &tddy_fs::DiskFs, worktree_root, rel_path, max_bytes)
-}
-
-/// [`read_worktree_file_bytes`] through the filesystem port.
 pub fn read_worktree_file_bytes_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
     max_bytes: u64,
@@ -122,18 +112,9 @@ pub fn read_worktree_file_bytes_on(
 /// (each group alphabetical). Excludes `.git` and any `.gitignore`'d path (via git's index +
 /// untracked-but-not-ignored view). `rel_path` is relative to the worktree root (empty = root);
 /// traversal (`..`), absolute paths, and any resolution outside the worktree root are rejected.
-pub fn list_worktree_directory_entries(
-    git: &GitProgram,
-    worktree_root: &Path,
-    rel_path: &str,
-) -> Result<Vec<WorktreeEntry>, Status> {
-    list_worktree_directory_entries_on(git, &tddy_fs::DiskFs, worktree_root, rel_path)
-}
-
-/// [`list_worktree_directory_entries`] through the filesystem port.
 pub fn list_worktree_directory_entries_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<Vec<WorktreeEntry>, Status> {
@@ -190,20 +171,11 @@ pub fn list_worktree_directory_entries_on(
 }
 
 /// Reads a worktree file as UTF-8, capped at [`MAX_WORKTREE_FILE_BYTES`]. Applies the same unsafe
-/// path rejection as [`list_worktree_directory_entries`], and refuses any path not surfaced by the
+/// path rejection as [`list_worktree_directory_entries_on`], and refuses any path not surfaced by the
 /// listing (so `.git` and `.gitignore`'d files cannot be read).
-pub fn read_worktree_file_utf8(
-    git: &GitProgram,
-    worktree_root: &Path,
-    rel_path: &str,
-) -> Result<WorktreeFileContent, Status> {
-    read_worktree_file_utf8_on(git, &tddy_fs::DiskFs, worktree_root, rel_path)
-}
-
-/// [`read_worktree_file_utf8`] through the filesystem port.
 pub fn read_worktree_file_utf8_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<WorktreeFileContent, Status> {
@@ -258,7 +230,7 @@ pub fn read_worktree_file_utf8_on(
 /// - a path the filesystem does not hold is `NOT_FOUND`.
 fn resolve_listed_worktree_file(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<PathBuf, Status> {
@@ -327,7 +299,7 @@ fn resolve_listed_worktree_file(
 /// Size of a listed file as the filesystem reports it, following symlinks — a link's target is what
 /// a reader would actually pull, so that is the size a cap must be applied to. A path git lists but
 /// the filesystem no longer holds has no size to report and yields 0.
-fn on_disk_size_bytes(fs: &dyn tddy_fs::Fs, path: &Path) -> u64 {
+fn on_disk_size_bytes(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> u64 {
     // `metadata_follow`, as before: a link's target is what a reader would actually pull.
     match fs.metadata_follow(path) {
         Ok(metadata) => metadata.len,
@@ -343,12 +315,10 @@ fn on_disk_size_bytes(fs: &dyn tddy_fs::Fs, path: &Path) -> u64 {
 /// `pub(crate)` because [`crate::context_files`] contains its reads against the very same root with
 /// the very same rule; two spellings of "is this inside the worktree" is how one of them ends up
 /// being the lenient one.
-pub fn canonicalize_root(worktree_root: &Path) -> Result<PathBuf, Status> {
-    canonicalize_root_on(&tddy_fs::DiskFs, worktree_root)
-}
-
-/// [`canonicalize_root`] through the filesystem port.
-pub fn canonicalize_root_on(fs: &dyn tddy_fs::Fs, worktree_root: &Path) -> Result<PathBuf, Status> {
+pub fn canonicalize_root_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    worktree_root: &Path,
+) -> Result<PathBuf, Status> {
     fs.canonicalize(worktree_root).map_err(|e| {
         log::debug!(
             "canonicalize_root: canonicalize {:?} failed: {}",
@@ -363,7 +333,7 @@ pub fn canonicalize_root_on(fs: &dyn tddy_fs::Fs, worktree_root: &Path) -> Resul
 /// returns the directory prefix (empty for the root) with forward-slash separators. Also confirms
 /// the resolved path stays under the canonicalized worktree root.
 fn validate_rel_path(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<String, Status> {
@@ -582,8 +552,9 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(
+        let entries = list_worktree_directory_entries_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             "",
         )
@@ -600,8 +571,9 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(
+        let entries = list_worktree_directory_entries_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             "src",
         )
@@ -620,8 +592,9 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(
+        assert!(list_worktree_directory_entries_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             "../secrets"
         )
@@ -634,8 +607,9 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(
+        assert!(list_worktree_directory_entries_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             "/etc"
         )
@@ -648,8 +622,9 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let content = read_worktree_file_utf8(
+        let content = read_worktree_file_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             "README.md",
         )
@@ -672,8 +647,9 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(
+        assert!(read_worktree_file_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             ".env"
         )
@@ -686,8 +662,9 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(
+        assert!(read_worktree_file_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             "../../etc/passwd"
         )
@@ -702,8 +679,9 @@ mod tests {
         std::fs::write(wt.path().join("big.txt"), &big).unwrap();
 
         // When
-        let content = read_worktree_file_utf8(
+        let content = read_worktree_file_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             wt.path(),
             "big.txt",
         )

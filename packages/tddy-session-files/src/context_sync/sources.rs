@@ -1,7 +1,7 @@
 //! The two places a context directory's bytes come from: the worktree beside it, or bytes already
 //! fetched from the host holding it.
 
-use crate::context_files::{read_context_file_bytes, read_context_file_bytes_within};
+use crate::context_files::{read_context_file_bytes_on, read_context_file_bytes_within_on};
 use crate::context_sync::ContextSource;
 use std::path::PathBuf;
 use std::sync::PoisonError;
@@ -27,6 +27,8 @@ pub struct LocalWorktreeSource {
     globs: Vec<String>,
     guidance_files: Vec<std::path::PathBuf>,
     max_bytes: u64,
+    /// The filesystem port the manifest and reads go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The walk the last manifest was taken with, which that tick's reads are answered from.
     ///
     /// A tick is one manifest and then a read per path it fetches. Answering each read with a
@@ -44,9 +46,11 @@ impl LocalWorktreeSource {
         globs: Vec<String>,
         guidance_files: Vec<std::path::PathBuf>,
         max_bytes: u64,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             git,
+            fs,
             worktree_root,
             globs,
             guidance_files,
@@ -73,7 +77,7 @@ impl ContextSource for LocalWorktreeSource {
         };
         let manifest = ContextManifest::of_worktree_on(
             &self.git,
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
             &self.guidance_files,
@@ -82,7 +86,7 @@ impl ContextSource for LocalWorktreeSource {
         .map_err(|e| failed(format!("{e:#}")))?;
         let reach = context_reach_on(
             &self.git,
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
             &self.guidance_files,
@@ -94,8 +98,9 @@ impl ContextSource for LocalWorktreeSource {
 
     fn read(&self, rel_path: &str) -> Result<Vec<u8>, Status> {
         match self.held_reach().as_ref() {
-            Some(reach) => read_context_file_bytes_within(
+            Some(reach) => read_context_file_bytes_within_on(
                 &self.git,
+                self.fs.as_ref(),
                 &self.worktree_root,
                 rel_path,
                 &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -103,8 +108,9 @@ impl ContextSource for LocalWorktreeSource {
                 self.max_bytes,
                 reach,
             ),
-            None => read_context_file_bytes(
+            None => read_context_file_bytes_on(
                 &self.git,
+                self.fs.as_ref(),
                 &self.worktree_root,
                 rel_path,
                 &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),

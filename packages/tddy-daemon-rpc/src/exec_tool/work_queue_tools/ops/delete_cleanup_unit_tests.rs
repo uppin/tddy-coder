@@ -26,10 +26,10 @@ const OWNER: &str = "queue-owner-delete";
 fn an_env_with_a_deleted_item_pending() -> (tempfile::TempDir, OpEnv, PathBuf) {
     let data = tempfile::tempdir().expect("temp data dir");
     let sessions_dir = data.path().join("sessions");
-    SessionWorkQueues::new(&sessions_dir)
+    SessionWorkQueues::with_fs(&sessions_dir, std::sync::Arc::new(tddy_fs::DiskFs))
         .create_for_session(OWNER, PROJECT, 0)
         .expect("the owner gets its queue");
-    let store = WorkQueueStore::new(data.path());
+    let store = WorkQueueStore::with_fs(data.path(), std::sync::Arc::new(tddy_fs::DiskFs));
     store
         .update(PROJECT, OWNER, |queue| {
             *queue = WorkQueue {
@@ -52,7 +52,7 @@ fn an_env_with_a_deleted_item_pending() -> (tempfile::TempDir, OpEnv, PathBuf) {
         .expect("items added");
 
     // n2 carries a file; n1 does not.
-    let files = SessionWorkQueueFiles::new(&sessions_dir);
+    let files = SessionWorkQueueFiles::with_fs(&sessions_dir, std::sync::Arc::new(tddy_fs::DiskFs));
     files
         .store(OWNER, "n2", "failure.log", b"# failure log\n")
         .expect("n2's file stored");
@@ -72,7 +72,9 @@ fn github_source(_env: &OpEnv) -> GithubSource {
         project_id: PROJECT.to_string(),
         os_user: "testdev".to_string(),
         identity: SessionAccountAccess::new(None, Arc::new(|_: &str| None), OWNER),
-        github_cli: tddy_host_service::GithubCli::on_spawn_child_path(),
+        github_cli: tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
+            tddy_fs::DiskFs,
+        )),
         clients: Arc::new(RealWorkQueueGithubClients),
     }
 }
@@ -95,7 +97,7 @@ fn deleting_an_item_removes_its_files_and_leaves_another_items() {
 
     // Then
     assert_eq!(answer["deleted"], json!("n2"));
-    let files = SessionWorkQueueFiles::new(&sessions_dir);
+    let files = SessionWorkQueueFiles::with_fs(&sessions_dir, std::sync::Arc::new(tddy_fs::DiskFs));
     assert!(
         files.read(OWNER, "n2", "failure.log").is_err(),
         "the deleted item's bytes are gone"
@@ -137,7 +139,7 @@ fn deleting_an_item_without_files_removes_nothing_and_still_succeeds() {
         "a file-less item leaves no directory behind"
     );
     // n2's files are untouched by n1's deletion.
-    let files = SessionWorkQueueFiles::new(&sessions_dir);
+    let files = SessionWorkQueueFiles::with_fs(&sessions_dir, std::sync::Arc::new(tddy_fs::DiskFs));
     assert!(
         files.read(OWNER, "n2", "failure.log").is_ok(),
         "the sibling item keeps its files"

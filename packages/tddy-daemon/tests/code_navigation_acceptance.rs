@@ -60,6 +60,7 @@ fn a_project_with_a_worktree() -> AProjectWithAWorktree {
         tddy_workspace_bins::git_stub::git_program(),
         data_dir.path().to_path_buf(),
         &os_user,
+        tddy_fs_testing::disk_fs(),
     );
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("a projects directory");
@@ -97,7 +98,8 @@ fn a_project_with_a_worktree() -> AProjectWithAWorktree {
     );
 
     let project_id = "code-navigation-project".to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),

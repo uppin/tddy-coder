@@ -90,8 +90,9 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = tddy_session_lifecycle::config::DaemonConfig::load(&config_path)
-        .expect("daemon.yaml must load");
+    let config =
+        tddy_session_lifecycle::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+            .expect("daemon.yaml must load");
 
     let sessions = tempfile::tempdir().unwrap();
     let projects_dir = sessions.path().join("projects");

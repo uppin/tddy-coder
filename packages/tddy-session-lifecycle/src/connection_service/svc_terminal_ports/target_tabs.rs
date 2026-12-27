@@ -81,7 +81,10 @@ impl CliManagerTerminalRoster {
 /// segment, or a session with no readable record, names none.
 pub(super) fn records_a_target(tddy_data_dir: &Path, session_id: &str) -> bool {
     validate_session_id_segment(session_id).is_ok()
-        && tddy_core::read_session_metadata(&unified_session_dir_path(tddy_data_dir, session_id))
-            .map(|metadata| metadata.target.is_some())
-            .unwrap_or(false)
+        && tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &unified_session_dir_path(tddy_data_dir, session_id),
+        )
+        .map(|metadata| metadata.target.is_some())
+        .unwrap_or(false)
 }

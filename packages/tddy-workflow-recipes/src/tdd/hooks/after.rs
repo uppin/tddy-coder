@@ -29,7 +29,7 @@ use crate::writer::{
 use crate::{parse_evaluate_response, parse_validate_subagents_response, SessionArtifactManifest};
 
 pub(crate) fn after_interview(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     result: &TaskResult,
     handoff_snapshot: Option<String>,
@@ -52,7 +52,7 @@ pub(crate) fn after_interview(
 }
 
 pub(crate) fn after_plan(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     _recipe: &dyn WorkflowRecipe,
     manifest: &dyn SessionArtifactManifest,
     session_dir: &Path,
@@ -117,7 +117,7 @@ pub(crate) fn after_plan(
 }
 
 pub(crate) fn after_acceptance_tests(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
     context: &Context,
@@ -149,7 +149,7 @@ pub(crate) fn after_acceptance_tests(
 }
 
 pub(crate) fn after_red(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
     context: &Context,
@@ -182,7 +182,7 @@ pub(crate) fn after_red(
 }
 
 pub(crate) fn after_green(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -202,7 +202,7 @@ pub(crate) fn after_green(
 }
 
 pub(crate) fn after_evaluate(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -216,22 +216,22 @@ pub(crate) fn after_evaluate(
 }
 
 pub(crate) fn after_validate(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     let parsed = parse_validate_subagents_response(output).map_err(WorkflowError::ParseError)?;
     let refactoring_plan_path = session_dir.join("refactoring-plan.md");
     if let Some(plan_md) = parsed.refactoring_plan {
-        tddy_fs::write_atomic(&refactoring_plan_path, plan_md).map_err(
-            |e| -> Box<dyn Error + Send + Sync> {
+        fs.write_atomic(&refactoring_plan_path, plan_md.as_bytes(), None)
+            .map_err(|e| -> Box<dyn Error + Send + Sync> {
                 format!("write refactoring-plan.md: {}", e).into()
-            },
-        )?;
+            })?;
     } else if !refactoring_plan_path.exists() {
-        tddy_fs::write_atomic(
+        fs.write_atomic(
             &refactoring_plan_path,
-            "# Refactoring Plan\n## Tasks\n1. No-op refactoring task\n",
+            b"# Refactoring Plan\n## Tasks\n1. No-op refactoring task\n",
+            None,
         )
         .map_err(|e| -> Box<dyn Error + Send + Sync> {
             format!("write refactoring-plan.md fallback: {}", e).into()
@@ -250,7 +250,7 @@ pub(crate) fn after_validate(
 }
 
 pub(crate) fn after_refactor(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -268,7 +268,7 @@ pub(crate) fn after_refactor(
 }
 
 pub(crate) fn after_update_docs(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -281,7 +281,7 @@ pub(crate) fn after_update_docs(
 }
 
 pub(crate) fn after_demo(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     if let Ok(mut cs) = read_changeset_on(fs, session_dir) {

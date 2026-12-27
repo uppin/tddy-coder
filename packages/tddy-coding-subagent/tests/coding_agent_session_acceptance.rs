@@ -80,6 +80,7 @@ impl ScriptedAgent {
             ..OpenSession::default()
         };
         CodingAgentSession::start(
+            tddy_fs_testing::disk_fs(),
             command,
             open,
             "stub-model".to_string(),

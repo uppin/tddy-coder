@@ -9,8 +9,13 @@ tddy_rust_crate(
     ],
     bins = {"tddy-vm-build": "src/main.rs"},
     test_bins = {"tddy-vm-build": ":bin-tddy-vm-build"},
-    # `cloud_init_layer_parent_unit` creates its fixture images with the host's `qemu-img`:
-    # a non-hermetic target, never a hermetic `test-` one.
-    nonhermetic_tests = ["tests/cloud_init_layer_parent_unit.rs"],
+    # `cloud_init_layer_parent_unit` creates its fixture images with the host's `qemu-img`, and the
+    # two CLI suites (`#[ignore]`d, run by `scripts/bazel-vm-tests.sh`) boot a guest or build an image
+    # with Docker: non-hermetic targets, never hermetic `test-` ones.
+    nonhermetic_tests = [
+        "tests/build_image_cli_acceptance.rs",
+        "tests/cloud_init_cli_acceptance.rs",
+        "tests/cloud_init_layer_parent_unit.rs",
+    ],
     dev_deps = ["//packages/tddy-fs-testing"],
 )

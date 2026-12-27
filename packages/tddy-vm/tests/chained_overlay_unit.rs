@@ -11,8 +11,8 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_vm::cloud_init::create_chained_overlay;
-use tddy_vm::library::set_readonly_file;
+use tddy_vm::cloud_init::create_chained_overlay_on;
+use tddy_vm::library::set_readonly_file_on;
 use tempfile::tempdir;
 
 /// A real, standalone qcow2 at `path` — the whole image a chain starts from.
@@ -67,9 +67,14 @@ async fn chains_a_new_layer_onto_the_parent_it_names_one_tier_up() {
         .join("images/02-prepared-base/tddy-nix-base.qcow2");
 
     // When the layer's overlay is created
-    create_chained_overlay(&overlay, &base, "64M")
-        .await
-        .expect("the layer's overlay must be creatable");
+    create_chained_overlay_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        &overlay,
+        &base,
+        "64M",
+    )
+    .await
+    .expect("the layer's overlay must be creatable");
 
     // Then it holds a relative reference to that parent, so the whole library relocates
     // as a unit
@@ -84,15 +89,26 @@ async fn re_bakes_a_layer_over_the_sealed_overlay_the_previous_bake_left_at_that
     let overlay = dir
         .path()
         .join("images/02-prepared-base/tddy-nix-base.qcow2");
-    create_chained_overlay(&overlay, &base, "64M")
-        .await
-        .expect("the first bake's overlay must be creatable");
-    set_readonly_file(&overlay).expect("a finished layer is sealed read-only");
+    create_chained_overlay_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        &overlay,
+        &base,
+        "64M",
+    )
+    .await
+    .expect("the first bake's overlay must be creatable");
+    set_readonly_file_on(&tddy_fs_testing::DiskFs, &overlay)
+        .expect("a finished layer is sealed read-only");
 
     // When the same layer is baked again
-    create_chained_overlay(&overlay, &base, "64M")
-        .await
-        .expect("a re-bake must not be blocked by the seal the last one left behind");
+    create_chained_overlay_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        &overlay,
+        &base,
+        "64M",
+    )
+    .await
+    .expect("a re-bake must not be blocked by the seal the last one left behind");
 
     // Then the sealed file was replaced by a fresh delta of the same parent
     assert_eq!(backing_file_of(&overlay), "../01-base/debian-12.qcow2");

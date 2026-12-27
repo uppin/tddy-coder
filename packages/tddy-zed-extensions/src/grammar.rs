@@ -26,13 +26,15 @@ pub struct GrammarStore {
     /// Grammars already loaded, by `(extension dir, grammar name)`.
     loaded: BTreeMap<(PathBuf, String), Language>,
     /// The port a grammar's `grammars/<name>.wasm` is read through.
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl GrammarStore {
     /// A store with no grammar loaded: a fresh wasmtime engine (see [`crate::wasm_config`]) and the `WasmStore` over it, set on
     /// the parser this store parses with.
-    pub fn new(fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Result<Self, tree_sitter::WasmError> {
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Result<Self, tree_sitter::WasmError> {
         let engine = tree_sitter::wasmtime::Engine::new(&crate::wasm_config::engine_config())
             .map_err(|error| WasmError {
                 kind: WasmErrorKind::Other,
@@ -121,7 +123,8 @@ mod tests {
     fn the_vendored_grammar_loads_and_parses() {
         // Given a store and an extension dir shipping the TOML grammar
         let dir = an_extension_dir_with_the_toml_grammar();
-        let mut store = GrammarStore::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a store");
+        let mut store =
+            GrammarStore::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a store");
 
         // When the grammar is loaded and a table parsed with it
         let language = store
@@ -142,7 +145,8 @@ mod tests {
     fn a_grammar_is_loaded_once_per_store() {
         // Given a store that has loaded the TOML grammar
         let dir = an_extension_dir_with_the_toml_grammar();
-        let mut store = GrammarStore::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a store");
+        let mut store =
+            GrammarStore::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a store");
         let first = store
             .load("demo-toml", dir.path(), "toml")
             .expect("it loads");
@@ -162,7 +166,8 @@ mod tests {
     fn a_missing_grammar_file_names_its_extension_and_grammar() {
         // Given an extension dir with no `grammars/absent.wasm`
         let dir = tempfile::TempDir::new().expect("temp extension dir");
-        let mut store = GrammarStore::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a store");
+        let mut store =
+            GrammarStore::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a store");
 
         // When that grammar is loaded
         let refused = store.load("an-extension", dir.path(), "absent");

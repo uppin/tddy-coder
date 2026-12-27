@@ -30,8 +30,11 @@ pub fn this_daemons_session_tokens() -> &'static SessionTokens {
     static TOKENS: OnceLock<SessionTokens> = OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = DaemonSigningKey::load_or_generate(&home.path().join("signing_key.pem"))
-            .expect("the daemon generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &home.path().join("signing_key.pem"),
+        )
+        .expect("the daemon generates its keypair");
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory))
     })
 }
@@ -171,14 +174,21 @@ pub fn a_home_daemon_watching_trunks(repo: &Path) -> HomeDaemon {
         true,
         |host, data| {
             let projects_dir = data.join("projects");
-            let mut rows = tddy_projects::project_storage::read_projects(&projects_dir)
-                .expect("the registry reads");
+            let mut rows = tddy_projects::project_storage::read_projects_on(
+                &tddy_fs_testing::DiskFs,
+                &projects_dir,
+            )
+            .expect("the registry reads");
             for row in &mut rows {
                 row.git_url = "https://github.com/acme/app.git".to_string();
                 row.local_gh = true;
             }
-            tddy_projects::project_storage::write_projects(&projects_dir, &rows)
-                .expect("the registry is written");
+            tddy_projects::project_storage::write_projects_on(
+                &tddy_fs_testing::DiskFs,
+                &projects_dir,
+                &rows,
+            )
+            .expect("the registry is written");
             host.with_trunk_watch(
                 Arc::new(
                     tddy_session_activity::session_notifications::SessionNotificationBus::new(),
@@ -212,8 +222,11 @@ fn build_home_daemon(
         // starts — on the declared `PATH`.
         std::os::unix::fs::symlink(&claude, tools_dir.join("claude")).unwrap();
         std::os::unix::fs::symlink(&claude, tools_dir.join("codex")).unwrap();
-        let registry = tddy_coding_agent_specs::load_agent_registry(&data.path().join("tools"))
-            .expect("the agent registry loads");
+        let registry = tddy_coding_agent_specs::load_agent_registry(
+            &tddy_fs_testing::DiskFs,
+            &data.path().join("tools"),
+        )
+        .expect("the agent registry loads");
         host = host.with_coding_agents(Arc::new(
             tddy_agent_launch::spec_launch::HostCodingAgents::new(
                 registry,
@@ -297,11 +310,7 @@ pub fn git(cwd: &Path, args: &[&str]) -> String {
 
 /// The OS user the test process runs as, which the sessions run as.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A repo on `main` with one commit, pushed to an `origin` that is itself.
@@ -352,7 +361,7 @@ fn write_daemon_config(extra_yaml: &str) -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 

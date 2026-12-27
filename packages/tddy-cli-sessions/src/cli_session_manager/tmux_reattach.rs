@@ -511,7 +511,7 @@ mod tests {
         assert!(manager.detached_watchers.read().await.by_session.is_empty());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_location_reporting_gone_ends_the_detached_agent() {
         use crate::tmux_location::FakeTmuxLocation;
         // Given a watcher over a location whose tmux session is gone
@@ -548,7 +548,7 @@ mod tests {
             .contains(&"session-1".to_string()));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn unreachability_never_releases_into_live() {
         use crate::tmux_location::FakeTmuxLocation;
         // Given a watcher whose location cannot be asked
@@ -595,10 +595,10 @@ mod tests {
         assert!(fake.probe_count() > probes, "the watcher keeps probing");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_watcher_backs_off_while_its_location_is_unreachable() {
         use crate::tmux_location::FakeTmuxLocation;
-        // Given a watcher whose location cannot be asked
+        // Given a watcher whose location cannot be asked (base 20 ms, cap 50 ms)
         let manager = CliSessionManager::new().with_detach_watch_backoff(
             Duration::from_millis(20),
             Duration::from_millis(50),
@@ -606,6 +606,9 @@ mod tests {
         );
         let fake = std::sync::Arc::new(FakeTmuxLocation::new(&["tddy-session"]));
         fake.set_reachable(false);
+
+        // When it is started and probes on tokio's paused clock, where the gaps are exact
+        let started = tokio::time::Instant::now();
         manager
             .detach_watch()
             .start(
@@ -615,19 +618,36 @@ mod tests {
                 "user".into(),
             )
             .await;
-
-        // When it has probed several times, the gaps grow instead of staying at the base
         tokio::time::sleep(Duration::from_millis(400)).await;
         let instants = fake.probe_instants();
         assert!(instants.len() >= 4, "probes: {}", instants.len());
         let gaps: Vec<Duration> = instants.windows(2).map(|pair| pair[1] - pair[0]).collect();
-        assert!(
-            gaps[1] > gaps[0],
-            "the second gap backs off from the first: {gaps:?}"
+
+        // Then the cadence is exactly the backoff's promise: the first probe one base interval
+        // (20 ms) after the start, the next gap the doubled base (40 ms), then the 50 ms cap —
+        // reached and held from the third gap on
+        assert_eq!(
+            instants[0] - started,
+            Duration::from_millis(20),
+            "the first probe is one base interval after the start"
         );
+        assert_eq!(
+            gaps.first(),
+            Some(&Duration::from_millis(40)),
+            "the first gap is the base interval doubled: {gaps:?}"
+        );
+        assert_eq!(
+            gaps.get(1),
+            Some(&Duration::from_millis(50)),
+            "the second gap has reached the cap: {gaps:?}"
+        );
+        let cap_reached_and_held = gaps
+            .iter()
+            .skip(1)
+            .all(|gap| *gap == Duration::from_millis(50));
         assert!(
-            gaps.iter().all(|gap| *gap <= Duration::from_millis(120)),
-            "gaps stay near the cap: {gaps:?}"
+            cap_reached_and_held,
+            "the cap is reached and held: {gaps:?}"
         );
         manager.kill_all().await;
     }

@@ -17,8 +17,10 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_core::pending_question::{read_pending_question, write_pending_question, PendingQuestion};
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::pending_question::{
+    read_pending_question_on, write_pending_question_on, PendingQuestion,
+};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_discovery::subagent::PermissionAnswer;
 use tddy_rpc::{Request, Status};
@@ -155,7 +157,7 @@ impl HostBuilder {
         tddy_session_activity::answer_wait::record_answer_wait(&child_dir, self.wait)
             .expect("the wait the child's start recorded");
         write_orchestrator(&child_dir, &self.orchestrator);
-        write_pending_question(&child_dir, &the_permission_question())
+        write_pending_question_on(&tddy_fs::DiskFs, &child_dir, &the_permission_question())
             .expect("the child's pending question");
         let presence = OrchestratorsServedPerHost::default();
         presence
@@ -287,12 +289,13 @@ impl AnActivityHost {
     }
 
     fn pending_question(&self) -> Option<PendingQuestion> {
-        read_pending_question(&self.child_dir()).expect("the pending question file is readable")
+        read_pending_question_on(&tddy_fs::DiskFs, &self.child_dir())
+            .expect("the pending question file is readable")
     }
 
     /// The child's activity record of the answer to [`REQUEST_ID`]: its raw output.
     fn recorded_answer(&self) -> Option<serde_json::Value> {
-        tddy_core::agent_activity::read_agent_activity(&self.child_dir())
+        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &self.child_dir())
             .expect("the child's activity log is readable")
             .into_iter()
             .find(|record| record.call_id == format!("permission:{REQUEST_ID}"))
@@ -341,7 +344,8 @@ fn write_claude_cli_session(session_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 fn write_orchestrator(session_dir: &Path, orchestrator: &Orchestrator) {
@@ -354,7 +358,8 @@ fn write_orchestrator(session_dir: &Path, orchestrator: &Orchestrator) {
             changeset.orchestrator_daemon_instance_id = Some(OTHER_HOST.to_string());
         }
     }
-    tddy_core::write_changeset(session_dir, &changeset).expect("the child's changeset");
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &changeset)
+        .expect("the child's changeset");
 }
 
 /// What `#home-inbox` 3/8 records for Claude asking to run `cargo publish`.
@@ -582,8 +587,12 @@ async fn a_newer_pending_question_survives_the_clear_after_an_answer_to_the_olde
     // Given a child whose home answered its prompt, and whose agent — its hook returned — has
     // already recorded the next prompt before the answer's clear ran
     let host = a_host().build();
-    write_pending_question(&host.child_dir(), &a_newer_permission_question())
-        .expect("the child's newer pending question");
+    write_pending_question_on(
+        &tddy_fs::DiskFs,
+        &host.child_dir(),
+        &a_newer_permission_question(),
+    )
+    .expect("the child's newer pending question");
 
     // When the answer to the older prompt clears what it answered
     clear_answered_pending_question(&host.child_dir(), REQUEST_ID);

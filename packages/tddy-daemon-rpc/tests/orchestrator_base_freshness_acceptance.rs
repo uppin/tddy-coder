@@ -50,7 +50,8 @@ impl Project {
     async fn new() -> Self {
         let repo = a_git_repo_with_origin();
         let sessions = tempfile::tempdir().unwrap();
-        tddy_projects::project_storage::write_projects(
+        tddy_projects::project_storage::write_projects_on(
+            &tddy_fs_testing::DiskFs,
             &sessions.path().join("projects"),
             &[tddy_projects::project_storage::ProjectData {
                 project_id: PROJECT_ID.to_string(),
@@ -88,9 +89,11 @@ impl Project {
 
     fn give_role(&self, session_id: &str, role: &str) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).expect("session metadata");
+        let mut meta =
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
         meta.session_role = Some(role.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).expect("write metadata");
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .expect("write metadata");
     }
 
     async fn call(
@@ -140,7 +143,7 @@ fn result_of(response: &ExecuteToolResponse) -> serde_json::Value {
 impl Project {
     fn worktree_of(&self, session_id: &str) -> PathBuf {
         PathBuf::from(
-            tddy_core::read_session_metadata(&self.session_dir(session_id))
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
                 .expect("session metadata")
                 .repo_path
                 .expect("a worktree"),

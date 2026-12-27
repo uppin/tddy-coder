@@ -32,7 +32,7 @@ fn a_registry_with_no_main() -> tempfile::TempDir {
 }
 
 fn stored_row(dir: &std::path::Path) -> ProjectData {
-    project_storage::find_project(dir, ALPHA)
+    project_storage::find_project_on(&tddy_fs_testing::DiskFs, dir, ALPHA)
         .expect("read registry")
         .expect("project row is present")
 }
@@ -59,8 +59,13 @@ fn a_stored_home_agent_is_not_written_back() {
     let dir = a_registry_written_with_a_home_agent();
 
     // When the row is next written
-    project_storage::set_project_home_session(dir.path(), ALPHA, Some(MAIN_SESSION))
-        .expect("recording main succeeds");
+    project_storage::set_project_home_session(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some(MAIN_SESSION),
+    )
+    .expect("recording main succeeds");
 
     // Then
     let yaml = the_registry_file(dir.path());
@@ -73,8 +78,13 @@ fn recording_a_home_session_stores_its_id() {
     let dir = a_registry_with_no_main();
 
     // When
-    project_storage::set_project_home_session(dir.path(), ALPHA, Some(MAIN_SESSION))
-        .expect("recording main succeeds");
+    project_storage::set_project_home_session(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some(MAIN_SESSION),
+    )
+    .expect("recording main succeeds");
 
     // Then
     assert_eq!(
@@ -87,11 +97,16 @@ fn recording_a_home_session_stores_its_id() {
 fn clearing_the_home_session_writes_no_key() {
     // Given a project whose main is recorded
     let dir = a_registry_with_no_main();
-    project_storage::set_project_home_session(dir.path(), ALPHA, Some(MAIN_SESSION))
-        .expect("recording main succeeds");
+    project_storage::set_project_home_session(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some(MAIN_SESSION),
+    )
+    .expect("recording main succeeds");
 
     // When
-    project_storage::set_project_home_session(dir.path(), ALPHA, None)
+    project_storage::set_project_home_session(&tddy_fs_testing::DiskFs, dir.path(), ALPHA, None)
         .expect("clearing main succeeds");
 
     // Then
@@ -107,17 +122,25 @@ fn clearing_the_home_session_writes_no_key() {
 fn recording_on_an_unknown_project_is_an_error() {
     // Given an empty registry
     let dir = tempfile::tempdir().unwrap();
-    project_storage::write_projects(dir.path(), &[]).expect("seed the registry");
+    project_storage::write_projects_on(&tddy_fs_testing::DiskFs, dir.path(), &[])
+        .expect("seed the registry");
 
     // When
-    let outcome = project_storage::set_project_home_session(dir.path(), ALPHA, Some(MAIN_SESSION));
+    let outcome = project_storage::set_project_home_session(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some(MAIN_SESSION),
+    );
 
     // Then the error names the project, and the registry is left empty
     let error = outcome
         .expect_err("an unknown project is refused")
         .to_string();
     assert!(error.contains(ALPHA), "names the project: {error}");
-    assert!(project_storage::read_projects(dir.path())
-        .expect("read registry")
-        .is_empty());
+    assert!(
+        project_storage::read_projects_on(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("read registry")
+            .is_empty()
+    );
 }

@@ -37,7 +37,7 @@ fn records_of(
         .filter_map(|item| {
             let session_id = item.session_id.clone()?;
             let dir = tddy_core::unified_session_dir_path(sessions_base, &session_id);
-            let worktree = tddy_core::read_session_metadata(&dir)
+            let worktree = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
                 .ok()
                 .and_then(|meta| meta.repo_path)
                 .filter(|path| !path.is_empty())

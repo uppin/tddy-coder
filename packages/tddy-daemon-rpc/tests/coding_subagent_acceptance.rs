@@ -263,7 +263,8 @@ impl ASession {
         let session_id = "1780828020298-coding".to_string();
         let session_dir = unified_session_dir_path(sessions.path(), &session_id);
         std::fs::create_dir_all(&session_dir).expect("session dir");
-        tddy_core::write_session_metadata(
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
             &session_dir,
             &a_session_metadata(&session_id, &worktree, self.managed),
         )
@@ -516,7 +517,7 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("load config");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("load config");
     let tddy_home = tempfile::tempdir().expect("tddy home");
     let home = tddy_home.path().to_path_buf();
     let service = TestDaemon::from_host(

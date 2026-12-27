@@ -86,6 +86,10 @@ use tddy_spawn::brokered_user_runner::BrokeredUserRunner;
 pub mod brokered;
 #[cfg(unix)]
 pub use brokered::{set_user_runner, BrokeredAgentProbeResult, BrokeredAgentSockets};
+#[cfg(unix)]
+mod candidate_preference;
+#[cfg(unix)]
+use candidate_preference::{preferred_agent_socket, probe_agent_candidate};
 
 use crate::host_tooling::ProbeOutcome;
 
@@ -505,13 +509,22 @@ impl<S: std::io::Write> std::io::Write for UntilDeadline<S> {
 /// empty key list. See `packages/tddy-host-service/docs/host-tooling-probe.md` § *Reaching the socket on
 /// a supervised host*.
 #[cfg(unix)]
-pub struct WellKnownAgentSockets;
+pub struct WellKnownAgentSockets {
+    /// The filesystem port the runtime directory is listed through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
 
 #[cfg(unix)]
 impl WellKnownAgentSockets {
+    /// A resolver looking for sockets through `fs`.
+    #[must_use]
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+
     /// A resolver routing every lookup through `runner` — the injected-runner seam for tests
-    /// (`WellKnownAgentSockets` itself is a unit struct, so the runner lives on the brokered
-    /// resolver it hands back rather than on a field this type does not have).
+    /// (`WellKnownAgentSockets` holds only its filesystem port, so the runner lives on the brokered
+    /// resolver it hands back rather than on a field of this type).
     #[must_use]
     pub fn with_user_runner(runner: Arc<dyn BrokeredUserRunner>) -> brokered::BrokeredAgentSockets {
         brokered::BrokeredAgentSockets::new(runner)
@@ -537,7 +550,7 @@ impl AgentSocketResolver for WellKnownAgentSockets {
                     .map(|result| result.socket);
             }
         }
-        let (candidates, unreadable) = runtime_dir_agent_candidates_on(&tddy_fs::DiskFs, uid);
+        let (candidates, unreadable) = runtime_dir_agent_candidates_on(self.fs.as_ref(), uid);
         if candidates.is_empty() {
             return Ok(unreadable);
         }
@@ -546,52 +559,6 @@ impl AgentSocketResolver for WellKnownAgentSockets {
         // key, wherever each publishes its socket.
         Ok(preferred_agent_socket(&candidates, probe_agent_candidate).or(unreadable))
     }
-}
-
-/// What answering — or not answering — at a candidate socket establishes about it.
-#[cfg(unix)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AgentCandidateState {
-    /// The agent answered and holds at least one identity.
-    HoldingKeys,
-    /// The agent answered and holds nothing.
-    Empty,
-    /// Nobody answered there: a stale socket file, or an agent that would not speak.
-    Unreachable,
-}
-
-/// Ask the agent at `path` what it holds, as [`AgentCandidateState`].
-#[cfg(unix)]
-fn probe_agent_candidate(path: &PathBuf) -> AgentCandidateState {
-    match std::os::unix::net::UnixStream::connect(path) {
-        Ok(stream) => match ask_for_identities(stream) {
-            Ok(keys) if !keys.is_empty() => AgentCandidateState::HoldingKeys,
-            Ok(_) => AgentCandidateState::Empty,
-            Err(_) => AgentCandidateState::Unreachable,
-        },
-        Err(_) => AgentCandidateState::Unreachable,
-    }
-}
-
-/// The candidate an operation should use: the first holding keys, else the first that answers
-/// at all, else — nothing established about any of them — the first candidate, handed back so
-/// connecting to it can report its own error rather than a fabricated "no agent".
-#[cfg(unix)]
-fn preferred_agent_socket(
-    candidates: &[PathBuf],
-    probe: impl Fn(&PathBuf) -> AgentCandidateState,
-) -> Option<PathBuf> {
-    let mut first_empty = None;
-    for candidate in candidates {
-        match probe(candidate) {
-            AgentCandidateState::HoldingKeys => return Some(candidate.clone()),
-            AgentCandidateState::Empty => {
-                first_empty.get_or_insert_with(|| candidate.clone());
-            }
-            AgentCandidateState::Unreachable => {}
-        }
-    }
-    first_empty.or_else(|| candidates.first().cloned())
 }
 
 /// The agent socket this daemon's own session was handed, when `uid` is the daemon's own user.
@@ -611,7 +578,7 @@ fn our_own_agent_socket(uid: u32) -> Option<PathBuf> {
 /// the first one whose lookup was refused. Kept for the candidate-order tests; production
 /// resolves through the full candidate list ([`WellKnownAgentSockets::socket_for`]).
 #[cfg(all(unix, test))]
-fn runtime_dir_agent_socket_on(fs: &dyn tddy_fs::Fs, uid: u32) -> Option<PathBuf> {
+fn runtime_dir_agent_socket_on(fs: &dyn tddy_fs_contract::Fs, uid: u32) -> Option<PathBuf> {
     let (candidates, unreadable) = runtime_dir_agent_candidates_on(fs, uid);
     candidates.into_iter().next().or(unreadable)
 }
@@ -623,7 +590,7 @@ fn runtime_dir_agent_socket_on(fs: &dyn tddy_fs::Fs, uid: u32) -> Option<PathBuf
 /// here established.
 #[cfg(unix)]
 fn runtime_dir_agent_candidates_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     uid: u32,
 ) -> (Vec<PathBuf>, Option<PathBuf>) {
     let runtime_dir = PathBuf::from(format!("/run/user/{uid}"));
@@ -643,7 +610,7 @@ fn runtime_dir_agent_candidates_on(
     let mut unreadable = None;
     for candidate in candidates {
         match fs.metadata(&candidate) {
-            Ok(meta) if meta.kind == tddy_fs::FsKind::Socket => found.push(candidate),
+            Ok(meta) if meta.kind == tddy_fs_contract::FsKind::Socket => found.push(candidate),
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                 unreadable.get_or_insert(candidate);
@@ -956,8 +923,8 @@ mod tests {
     #[test]
     fn finds_the_openssh_agent_socket_in_the_runtime_dir() {
         // Given an agent publishing OpenSSH's own socket name, and no other candidate
-        use tddy_fs::Fs as _;
-        let fs = tddy_fs::MemFs::new();
+        use tddy_fs_testing::Fs as _;
+        let fs = tddy_fs_testing::MemFs::new();
         fs.create_dir_all(std::path::Path::new("/run/user/4242"))
             .unwrap();
         fs.create_socket(std::path::Path::new("/run/user/4242/openssh_agent"))
@@ -977,8 +944,8 @@ mod tests {
     #[test]
     fn finds_the_gcr_ssh_socket_in_the_runtime_dir() {
         // Given an agent publishing GNOME gcr's socket name, and no other candidate
-        use tddy_fs::Fs as _;
-        let fs = tddy_fs::MemFs::new();
+        use tddy_fs_testing::Fs as _;
+        let fs = tddy_fs_testing::MemFs::new();
         fs.create_dir_all(std::path::Path::new("/run/user/4242/gcr"))
             .unwrap();
         fs.create_socket(std::path::Path::new("/run/user/4242/gcr/ssh"))
@@ -998,6 +965,7 @@ mod tests {
 
 #[cfg(test)]
 mod agent_preference_tests {
+    use super::candidate_preference::AgentCandidateState;
     use super::*;
 
     fn state(holding: &[&str]) -> impl Fn(&PathBuf) -> AgentCandidateState {

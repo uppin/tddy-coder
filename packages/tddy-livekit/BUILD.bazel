@@ -7,7 +7,7 @@ tddy_rust_crate(
     build_script = True,
     deps = [
         "//packages/tddy-changeset",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-limits",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
@@ -18,8 +18,8 @@ tddy_rust_crate(
         "echo_server": "examples/echo_server.rs",
         "echo_terminal": "examples/echo_terminal.rs",
     },
-    # `tddy-fs`, `tddy-rpc` and `tddy-service` are dependencies too; the dev-dependency entries only add features cargo has
-    # already unified (`tddy-fs` is built with `tokio` for the whole workspace).
+    # `tddy-rpc` and `tddy-service` are dependencies too; the dev-dependency entries only add features cargo has
+    # already unified.
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",

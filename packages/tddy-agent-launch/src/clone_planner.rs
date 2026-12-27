@@ -79,7 +79,9 @@ impl ClonePlanner {
             user_resolver,
             session_token: session_token.to_string(),
             failure: Arc::default(),
-            agents: Arc::new(WellKnownAgentSockets),
+            agents: Arc::new(WellKnownAgentSockets::new(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))),
             spawn_backend,
             lifetime,
         }
@@ -160,7 +162,11 @@ impl ClonePlanner {
                 return Err(status);
             }
         };
-        let mut shell = OsUserShell::new(self.os_user.clone(), self.spawn_backend.clone());
+        let mut shell = OsUserShell::new(
+            self.os_user.clone(),
+            self.spawn_backend.clone(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         if let Some(socket) = agent_socket {
             shell = shell.with_agent_socket(socket);
         }

@@ -151,6 +151,7 @@ pub fn split_claude_extra_args(
     // every `mcp__tddy-tools__*` call it is asked about).
     let denied_tools = split_denied_tools(spec, &withdrawn_refs);
     let mut rendered = slots::render(
+        &tddy_fs::DiskFs,
         &without_strict_mcp_flag(spec),
         &SlotInputs {
             workdir: session_dir.to_path_buf(),
@@ -339,7 +340,8 @@ mod host_spec_tests {
             std::fs::create_dir_all(&tools).expect("the tools dir");
             std::fs::write(tools.join(format!("{SPLIT_AGENT_ID}.yaml")), overridden)
                 .expect("the override is written");
-            let registry = CodingAgentRegistry::load(&tools).expect("the override loads");
+            let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools)
+                .expect("the override loads");
             Self {
                 _home: home,
                 registry,

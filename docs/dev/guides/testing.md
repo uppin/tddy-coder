@@ -226,7 +226,9 @@ The rule covers every name that **becomes** a room, not only the ones a test pas
 session id names its session room (`session-{id}`), so a fixture's session id comes from
 `unique_room` too: the guard reads room constants and cannot see that derivation. Unique per
 *process* is the bar — under nextest each test is its own process and the LiveKit binaries run side
-by side, while `#[serial]` and a `OnceLock` room only order or share within one process.
+by side, while `#[serial]` and a `OnceLock` room only order or share within one process. Bazel gives
+every Rust test a process of its own too (`//bazel/test_runner`, `docs/dev/guides/bazel.md`), so the
+bar is the same there.
 
 ## Git in tests: always `tddy-git-stub`
 
@@ -387,7 +389,9 @@ common; every one of them was a fixture defect, not a bug.
 
 **`--test-threads=1` does not make a run serial.** It is *per test binary* — cargo and Bazel both run many
 binaries at once, so a dozen tests can fork shell stubs simultaneously. `./test` and `./verify` do not
-pass it.
+pass it. Under Bazel every Rust test is a process of its own (`//bazel/test_runner`), so
+`--test-threads=1` set as `args` on one target orders that target's tests; the other targets still
+run beside it, and under cargo the tests of the binary stay in one process.
 
 Rules that follow from that:
 

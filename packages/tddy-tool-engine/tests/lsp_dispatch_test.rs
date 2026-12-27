@@ -50,6 +50,7 @@ async fn dispatches_the_lsp_definition_tool_to_the_registered_executor() {
 
     // When an agent invokes the LspDefinition tool
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         Path::new("/tmp"),
         "LspDefinition",
         r#"{"target":"app:bin","file":"src/lib.rs","line":10,"character":4}"#,
@@ -84,7 +85,15 @@ async fn read_lints_routes_to_the_registered_executors_workspace_diagnostics() {
     let registry = TaskRegistry::new();
 
     // When ReadLints is invoked
-    let outcome = execute_tool(Path::new("/tmp"), "ReadLints", "{}", &registry, "session-1").await;
+    let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
+        Path::new("/tmp"),
+        "ReadLints",
+        "{}",
+        &registry,
+        "session-1",
+    )
+    .await;
 
     // Then it returns the executor's workspace diagnostics, not the no-linter stub
     assert!(

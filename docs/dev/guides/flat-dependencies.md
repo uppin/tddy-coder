@@ -310,6 +310,27 @@ production edges went 15 → 4 (`P439`, `P462`, `P528`, `P541`).
 `#flat-deps 8/15` (`#1378`) deleted 1 row (`P438`): 529 → 528 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in
 from other deep modules' production edges went 49 → 48.
 
+`#flat-deps 9/15` (`#1379`) deleted 6 rows (`P431`, `P513`, `P520`, `P544`, `P562`, `P578`): 528 → 522 `P` rows; the
+`T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 48 → 42.
+
+`#flat-deps 10/15` (`#1380`) deleted 11 rows (`P414`, `P447`, `P472`, `P480`, `P483`, `P489`, `P491`, `P503`, `P512`,
+`P540`, `P571`): 522 → 511 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production
+edges went 42 → 31. `tddy-index-daemon` keeps `P477`: its own binary builds the filesystem, so its row is cut by the
+node that moves program binaries into wiring parts.
+
+`#flat-deps 11/15` (`#1381`) deleted 3 rows (`P448`, `P469`, `P573`): 511 → 508 `P` rows; the `T` rows stay at 53.
+`tddy-fs`'s fan-in from other deep modules' production edges went 31 → 28. `tddy-workflow-recipes`, `tddy-discovery`
+and `tddy-coding-subagent` now depend on `tddy-fs-contract` alone and take the `Fs` from their caller.
+
+`#flat-deps 12/15` (`#1382`) deleted 6 rows (`P452`, `P453`, `P487`, `P547`, `P555`, `P567`): 508 → 502 `P` rows; the
+`T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 28 → 22. `tddy-sandbox-runner`
+keeps `P505`: its own binary builds the filesystem, as with `P477`.
+
+`#flat-deps 13/15` (`#1383`) deleted 4 rows (`P475`, `P523`, `P559`, `P575`): 502 → 498 `P` rows; the `T` rows stay
+at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 22 → 18. `tddy-worktree-service`,
+`tddy-host-service`, `tddy-tool-engine` and `tddy-session-files` now depend on `tddy-fs-contract` (the first two also on
+`tddy-fs-mem`, for their `test_util` modules) and take the `Fs` from their caller.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
@@ -457,8 +478,8 @@ packages of the root `BUILD.bazel`, so the test needs no shell), the classes fro
 is not on the allowlist, on a row whose edge is gone, on a row that is not in `MAY_STAY` or a `MAY_STAY` line with no row,
 and on an interface crate without a deep module. An `alias` is a target like any other, so it hides nothing. A target
 outside `packages/` is refused below a wiring node, because the guard does not see through it — except the files of the
-root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the build tool
-`//bazel:protoc`.
+root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the build tools
+`//bazel:protoc` and `//bazel:rust-analyzer`, pinned downloads that hold no code of this repository.
 
 It cannot see behaviour in an interface or in a wiring node; reviewers do. Size is not its business either: it is
 [rule 10](#planning-rules).

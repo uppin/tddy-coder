@@ -22,6 +22,7 @@ mod date;
 mod diffs;
 mod fail;
 mod format;
+mod fsutil;
 mod head;
 mod ident;
 mod ignore;

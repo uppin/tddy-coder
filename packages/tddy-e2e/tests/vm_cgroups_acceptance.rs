@@ -19,7 +19,7 @@
 //! ```sh
 //! # .env at the repo root, or exported:
 //! #   TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-arm64.qcow2
-//! ./dev cargo test -p tddy-e2e --test vm_cgroups_acceptance -- --ignored --test-threads=1
+//! ./dev scripts/bazel-vm-tests.sh vm_cgroups_acceptance
 //! ```
 //!
 //! The first run bakes three images and takes hours; every run after that reuses them and

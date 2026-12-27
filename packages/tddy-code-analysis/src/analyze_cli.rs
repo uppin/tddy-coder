@@ -85,7 +85,7 @@ fn run_coverage(fs: &dyn Fs, args: AnalyzeCoverageArgs) -> Result<()> {
     let coverage_dir = args
         .coverage_dir
         .unwrap_or_else(|| PathBuf::from("coverage"));
-    let mut renderer = ProgressRenderer::new();
+    let mut renderer = ProgressRenderer::new(std::io::stderr(), std::io::stderr().is_terminal());
     // Nothing can hang up on a command line: this process *is* the caller, and a `^C` kills it
     // along with the capture. The predicate is what a host serving the same capture to a client
     // passes instead.
@@ -106,55 +106,78 @@ const PIPED_TEST_LOG_INTERVAL: usize = 25;
 
 /// Renders [`CaptureProgress`] to stderr. Progress belongs to the CLI, not the
 /// library, so nothing here runs when `tddy-code-analysis` is used elsewhere.
-struct ProgressRenderer {
+struct ProgressRenderer<W: Write> {
+    out: W,
     started: Instant,
     /// A terminal gets one line rewritten in place; a pipe gets periodic lines.
     interactive: bool,
     /// Width of the last in-place line, so the next one fully overwrites it.
     painted: usize,
+    /// The tests that have failed so far.
+    failed: usize,
 }
 
-impl ProgressRenderer {
-    fn new() -> Self {
+impl<W: Write> ProgressRenderer<W> {
+    fn new(out: W, interactive: bool) -> Self {
         Self {
+            out,
             started: Instant::now(),
-            interactive: std::io::stderr().is_terminal(),
+            interactive,
             painted: 0,
+            failed: 0,
         }
     }
 
     fn render(&mut self, event: &CaptureProgress<'_>) {
         let elapsed = self.started.elapsed();
         match event {
+            // A failed test's line always stays: the capture goes on, and succeeds.
+            CaptureProgress::TestCaptured { status, .. } if *status != "passed" => {
+                self.failed += 1;
+                self.line(&progress_line(event, elapsed));
+            }
             CaptureProgress::TestCaptured { index, .. } => {
                 let line = progress_line(event, elapsed);
                 if self.interactive {
                     self.paint_in_place(&line);
                 } else if index % PIPED_TEST_LOG_INTERVAL == 0 {
-                    eprintln!("{line}");
+                    self.line(&line);
                 }
             }
-            _ => {
-                self.clear_in_place();
-                eprintln!("{}", progress_line(event, elapsed));
+            CaptureProgress::Finished { .. } if self.failed > 0 => {
+                let line = format!(
+                    "{}; {} {} FAILED, and what they did not reach counts as uncovered",
+                    progress_line(event, elapsed),
+                    self.failed,
+                    plural(self.failed, "test", "tests")
+                );
+                self.line(&line);
             }
+            _ => self.line(&progress_line(event, elapsed)),
         }
     }
 
+    // Progress that cannot be written has nowhere to be reported, and is no reason to stop a capture.
+    fn line(&mut self, line: &str) {
+        self.clear_in_place();
+        let _ = writeln!(self.out, "{line}");
+    }
+
     fn paint_in_place(&mut self, line: &str) {
-        eprint!(
+        let _ = write!(
+            self.out,
             "\r{line}{:width$}",
             "",
             width = self.painted.saturating_sub(line.len())
         );
-        let _ = std::io::stderr().flush();
+        let _ = self.out.flush();
         self.painted = line.len();
     }
 
     fn clear_in_place(&mut self) {
         if self.interactive && self.painted > 0 {
-            eprint!("\r{:width$}\r", "", width = self.painted);
-            let _ = std::io::stderr().flush();
+            let _ = write!(self.out, "\r{:width$}\r", "", width = self.painted);
+            let _ = self.out.flush();
             self.painted = 0;
         }
     }
@@ -166,6 +189,7 @@ fn progress_line(event: &CaptureProgress<'_>, elapsed: Duration) -> String {
         CaptureProgress::BuildStarted => {
             "building instrumented tests (dependencies stay uninstrumented; first run takes a few minutes)".to_string()
         }
+        CaptureProgress::Notice { message } => format!("note: {message}"),
         CaptureProgress::BuildFinished { harnesses } => {
             format!("built {harnesses} test {}", plural(*harnesses, "harness", "harnesses"))
         }
@@ -223,6 +247,9 @@ fn run_report(fs: &dyn Fs, args: AnalyzeReportArgs) -> Result<()> {
         joined.functions.len() + joined.unmatched_functions,
         joined.unmatched_functions
     );
+    for note in crate::capture_notes::load_capture_notes_on(fs, &args.coverage_dir)? {
+        eprintln!("note: {note}");
+    }
     Ok(())
 }
 
@@ -298,6 +325,43 @@ mod tests {
         assert!(text.contains("FAILED"), "got: {text}");
     }
 
+    /// What a capture piped to a file shows of `events`.
+    fn piped(events: &[CaptureProgress<'_>]) -> String {
+        let mut shown = Vec::new();
+        let mut renderer = ProgressRenderer::new(&mut shown, false);
+        for event in events {
+            renderer.render(event);
+        }
+        String::from_utf8(shown).expect("text")
+    }
+
+    #[test]
+    fn a_failed_test_is_shown_and_counted_however_few_lines_a_pipe_gets() {
+        // Given a failed test that is no multiple of the interval a pipe is told of
+        let events = [
+            CaptureProgress::TestCaptured {
+                index: 1,
+                total: 2,
+                name: "needs_tmux",
+                status: "failed",
+            },
+            CaptureProgress::TestCaptured {
+                index: 2,
+                total: 2,
+                name: "ok",
+                status: "passed",
+            },
+            CaptureProgress::Finished { tests: 2, files: 1 },
+        ];
+
+        // When
+        let shown = piped(&events);
+
+        // Then
+        assert!(shown.contains("needs_tmux FAILED"), "got: {shown}");
+        assert!(shown.contains("; 1 test FAILED"), "got: {shown}");
+    }
+
     #[test]
     fn a_passing_test_is_not_labelled() {
         let text = line(&CaptureProgress::TestCaptured {
@@ -324,6 +388,17 @@ mod tests {
         assert!(line(&CaptureProgress::BuildFinished { harnesses: 1 }).contains("1 test harness"));
         assert!(line(&CaptureProgress::Finished { tests: 1, files: 1 })
             .contains("1 test across 1 file"));
+    }
+
+    #[test]
+    fn a_notice_about_the_tests_of_a_capture_is_printed_as_worded() {
+        let text = line(&CaptureProgress::Notice {
+            message: "not run: tests/slow.rs, which no rust_test target builds",
+        });
+        assert_eq!(
+            text,
+            "note: not run: tests/slow.rs, which no rust_test target builds"
+        );
     }
 
     #[test]

@@ -77,6 +77,7 @@ const FULL_REBUILD_FILES: ReadonlyMap<string, string> = new Map([
   ["scripts/bazel-shards.ts", "the split of the selection into shards"],
   ["scripts/bazel-junit.ts", "the check's test report"],
   ["scripts/bazel-release-check.sh", "the check of the release build"],
+  ["scripts/bazel-coverage-check.ts", "the real coverage capture the check runs"],
   // `manual`, so no selection builds them: a change to the canary is proven only by running the check.
   ["tools/release-canary/BUILD.bazel", "the canary of the release build check"],
   ["tools/release-canary/debug_only_call.rs", "the canary of the release build check"],
@@ -163,7 +164,7 @@ const capabilityTags = (rule: Rule) => {
 };
 const sorted = (values: Iterable<string>) => [...values].sort();
 
-/** The labels a change list seeds: changed inputs, and whole packages for deletions and BUILD files. */
+/** The labels a change list seeds: changed inputs; for deletions and BUILD files, the package's rules and the files others read. */
 function seedsOf(changes: Change[], graph: Graph): Set<string> {
   const inputs = new Set(graph.rules.flatMap((r) => r.inputs));
   const seeds = new Set<string>();
@@ -172,6 +173,16 @@ function seedsOf(changes: Change[], graph: Graph): Set<string> {
     if (change.status === "D" || isBuildFile(change.path, pkg)) {
       // Something in the package may have globbed the file, or the package's targets changed.
       for (const r of graph.rules) if (packageOfLabel(r.label) === pkg) seeds.add(r.label);
+      // Another package may read a file of this one by the file's own label, which none of these rules leads to (a
+      // package may only export files), so seed those files too. At the root, whose BUILD.bazel is a full rebuild
+      // and whose deletions are routine, only the changed one.
+      const changed = fileLabel(change.path, pkg);
+      for (const r of graph.rules) {
+        if (packageOfLabel(r.label) === pkg) continue;
+        for (const input of r.inputs) {
+          if (isMainRepoLabel(input) && packageOfLabel(input) === pkg && (pkg !== "" || input === changed)) seeds.add(input);
+        }
+      }
       continue;
     }
     const label = fileLabel(change.path, pkg);

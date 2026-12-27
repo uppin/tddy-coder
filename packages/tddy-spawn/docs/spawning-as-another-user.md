@@ -31,6 +31,10 @@ never attempted locally. The relayed environment carries the target user's `PATH
 shuts down its stdin write half after writing the request stdin, and returns both streams in
 `ExecOutput`; `streamed_relayed` exposes the accepted stderr stream as `StreamedExec.stderr`.
 `BackendUserRunner::run_as_user` surfaces the same bytes as `UserRunOutput.stderr` on both paths.
+
+`OsUserShell::new(os_user, backend, fs)` and `BackendUserRunner::new(backend, fs)` take the filesystem
+port (`Arc<dyn tddy_fs_contract::Fs>`; `tddy_fs::DiskFs` in production). The shell binds its private
+relay sockets (`os_user_shell/relay_socket.rs`) and reads the user's `spawn_path_extra` through it.
 Tests: `packages/tddy-spawn/tests/os_user_shell.rs` (relayed `PATH`, stderr, stdin shutdown, and the
 cross-user supervisor dial), `packages/tddy-spawn/tests/brokered_user_runner.rs` (stderr on both
 paths) and `packages/tddy-spawn/tests/os_user_shell_through_a_supervisor.rs` — a real
