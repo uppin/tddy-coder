@@ -164,6 +164,23 @@ impl RoomStream {
             before.push(frame);
         }
     }
+
+    /// Frames until the screen that the base snapshot plus every delta received shows contains
+    /// `needle`; returns every delta it read on the way. The wait is on the frames themselves —
+    /// [`Self::next_frame`] fails the test when a frame stops arriving.
+    async fn until_screen(&mut self, base: &[u8], needle: &str) -> Vec<TerminalOutput> {
+        let mut deltas: Vec<TerminalOutput> = Vec::new();
+        loop {
+            let frame = self.next_frame().await;
+            deltas.push(frame);
+            let painted: Vec<&[u8]> = std::iter::once(base)
+                .chain(deltas.iter().map(|d| d.data.as_slice()))
+                .collect();
+            if screen_after(&painted).contains(needle) {
+                return deltas;
+            }
+        }
+    }
 }
 
 fn encoded<M: Message>(message: &M) -> RpcMessage {
@@ -257,14 +274,19 @@ async fn a_mid_stream_request_snapshot_resyncs_at_a_new_sequence_point() {
         })
         .await;
 
-    // When it asks for a fresh snapshot mid-stream
+    // When the echo of the typing has arrived as deltas — the screen reads "status: idleabc" — and
+    // only then it asks for a fresh snapshot mid-stream. A resync drops what the old stream had
+    // queued but not sent (the new snapshot covers it), so asking before the echo arrives would
+    // race it: the snapshot would already show "abc" with no delta before it.
+    let echoed = stream.until_screen(&first.data, "status: idleabc").await;
     stream.send(asking_for_a_snapshot()).await;
     let (deltas, second) = stream.until_snapshot().await;
 
     // Then the new snapshot sits at a later sequence point, and shows what the first snapshot plus
-    // the deltas between them show
-    assert!(second.end_offset >= first.end_offset);
+    // every delta received between them shows
+    assert!(second.end_offset > first.end_offset);
     let mut painted: Vec<&[u8]> = vec![&first.data];
+    painted.extend(echoed.iter().map(|d| d.data.as_slice()));
     painted.extend(deltas.iter().map(|d| d.data.as_slice()));
     assert_eq!(screen_after(&[&second.data]), screen_after(&painted));
     manager.kill_all().await;
