@@ -4,9 +4,9 @@ name: Storybook
 # its own files, any workspace package it depends on, or a global input); otherwise the check passes
 # without building. See docs/dev/guides/ci.md § Web checks.
 
-# This workflow is switched off (operator, 2026-12-27): CI runs only `Rust lint`. A job whose
+# This workflow is switched off (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
 # condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
-# on, delete that prefix from its `if` and from the `gate`'s where it has one. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md
+# on, delete that prefix from its `if` and from the `gate`'s where it has one. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md
 
 on:
   pull_request:

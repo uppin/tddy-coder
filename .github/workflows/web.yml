@@ -20,9 +20,9 @@ name: Web
 # A package declares what its tests need in its package.json `tddyCi.needs`; a shard prepares only
 # what its own share needs.
 
-# This workflow is switched off (operator, 2026-12-27): CI runs only `Rust lint`. A job whose
+# This workflow is switched off (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
 # condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
-# on, delete that prefix from its `if` and from the `gate`'s where it has one. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md
+# on, delete that prefix from its `if` and from the `gate`'s where it has one. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md
 
 on:
   pull_request:

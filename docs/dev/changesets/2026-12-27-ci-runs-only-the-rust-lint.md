@@ -9,4 +9,4 @@
   sources a change touches, and `scripts/bazel-lint.sh --targets-from` lints them. A change to the Bazel module, its
   flags, `bazel/`, the root manifests or the lint itself lints everything. What depends on a changed target is not
   linted, so a broken caller is not seen.
-- Each check comes back in its own PR: [the plan](../todo/2026-12-27-ci-runs-only-the-rust-lint.md).
+- Each check comes back in its own PR: [the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md).

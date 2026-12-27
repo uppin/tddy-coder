@@ -55,12 +55,12 @@ const job = (key: string): Job => {
 const selectJob = () => job("bazel-select");
 const shardJob = () => job("bazel-shard");
 /** The jobs that run Bazel on the tree, by key. */
-const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-lint", "bazel-cache"];
+const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-changed", "bazel-cache"];
 /** Of those, the ones that build, with the step that does. */
 const BUILDS: [string, RegExp][] = [
   ["bazel-shard", /scripts\/bazel-acceptance\.sh/],
   ["bazel-release-check", /scripts\/bazel-release-check\.sh/],
-  ["bazel-lint", /scripts\/bazel-lint\.sh/],
+  ["bazel-changed", /scripts\/bazel-changed\.ts build/],
 ];
 const steps = (of: Job) => of.steps ?? [];
 const allSteps = () => Object.values(bazel().jobs).flatMap(steps);
@@ -101,13 +101,13 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("lints whenever the gate builds and the change can reach Rust, whatever is switched off", () => {
+  test("works on the changed Rust code whenever the gate builds and the change can reach Rust", () => {
     // When
-    const lint = job("bazel-lint");
+    const changed = job("bazel-changed");
 
     // Then
-    expect(lint.needs).toBe("gate");
-    expect(lint.if).toBe("needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'");
+    expect(changed.needs).toBe("gate");
+    expect(changed.if).toBe("needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'");
   });
 
   test("a run the gate does not build leaves the check skipped, not green", () => {
@@ -176,7 +176,7 @@ describe("the Bazel workflow", () => {
     expect(run.split(/\s+/)).toContain("zsh");
   });
 
-  test.each(BUILDS.filter(([key]) => key !== "bazel-lint"))("%s reclaims runner disk before the build", (key, build) => {
+  test.each(BUILDS)("%s reclaims runner disk before the build", (key, build) => {
     // Given
     const of = job(key);
 
@@ -188,20 +188,31 @@ describe("the Bazel workflow", () => {
     expect(reclaim).toBeLessThan(indexRunning(of, build));
   });
 
-  test("the lint selects before it sets up, and prepares the runner only when there is something to lint", () => {
+  test("the changed code is selected, then built, then tested and linted in one step", () => {
     // Given
-    const lint = job("bazel-lint");
+    const changed = job("bazel-changed");
 
     // When
-    const select = indexRunning(lint, /scripts\/bazel-affected\.ts/);
-    const install = indexRunning(lint, /apt-get install/);
+    const [select, install, build, check] = [/bazel-affected\.ts/, /apt-get install/, /bazel-changed\.ts build/, /bazel-changed\.ts check/].map((step) => indexRunning(changed, step));
 
     // Then
     expect(select).toBeGreaterThanOrEqual(0);
     expect(install).toBeGreaterThan(select);
-    expect(steps(lint)[install].if).toBe("steps.scope.outputs.lint != 'none'");
-    expect(steps(lint)[install].run).toMatch(/--no-install-recommends pkg-config\s*$/);
-    expect(indexRunning(lint, /rm -rf/)).toBe(-1);
+    expect(build).toBeGreaterThan(install);
+    expect(check).toBe(build + 1);
+    for (const step of [install, build, check]) expect(steps(changed)[step].if).toBe("steps.scope.outputs.scope != 'none'");
+    expect(stepRunning(changed, /rm -rf/)?.if).toBe("steps.scope.outputs.scope == 'everything'");
+  });
+
+  test("a pull request is compared with master, a push to master with the commit before it, and a manual run there takes everything", () => {
+    // When
+    const select = stepRunning(job("bazel-changed"), /bazel-affected\.ts/);
+
+    // Then
+    expect(select?.env).toMatchObject({ BEFORE: "${{ github.event.before }}" });
+    expect(select?.run).toMatch(/if \[ "\$EVENT" = push \]; then\s+range=\(--master "\$BEFORE" --head "\$HEAD"\)/);
+    expect(select?.run).toMatch(/refs\/heads\/master \]; then\s+range=\(--all\)/);
+    expect(select?.run).toMatch(/else\s+range=\(--master origin\/master --head "\$HEAD"\)/);
   });
 
   test("checks out the full history, which the cumulative diff from origin/master needs", () => {
