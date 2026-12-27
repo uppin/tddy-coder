@@ -18,14 +18,9 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-freeze-capture.md
 
-#![allow(unexpected_cfgs)]
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-#[cfg(not(tddy_bazel_api))]
-pub(crate) use tddy_metrics::api as metrics_api;
-#[cfg(tddy_bazel_api)]
 pub(crate) use tddy_metrics_api::api as metrics_api;
 
 use crate::metrics_api::{ProcessReader, ProcessReading};

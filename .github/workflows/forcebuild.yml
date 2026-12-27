@@ -69,8 +69,16 @@ jobs:
           # Dispatch is the one event GITHUB_TOKEN may start a workflow with.
           gh workflow run ci.yml --repo "$REPO" --ref "$head"
           gh workflow run bazel.yml --repo "$REPO" --ref "$head"
-          gh workflow run vm-tests.yml --repo "$REPO" --ref "$head"
-          echo "Dispatched CI, Bazel and VM tests on $head for #$PR"
+          echo "Dispatched CI and Bazel on $head for #$PR"
+          # The VM tests can be switched off (`gh workflow disable vm-tests.yml`), and GitHub
+          # refuses to dispatch a workflow that is.
+          vm_state=$(gh api "repos/$REPO/actions/workflows/vm-tests.yml" --jq .state)
+          if [ "$vm_state" = active ]; then
+            gh workflow run vm-tests.yml --repo "$REPO" --ref "$head"
+            echo "Dispatched the VM tests on $head for #$PR"
+          else
+            echo "::notice::The VM tests workflow is $vm_state, so it was not started"
+          fi
 
       - name: React to the comment
         if: always() && steps.dispatch.outcome != 'skipped'

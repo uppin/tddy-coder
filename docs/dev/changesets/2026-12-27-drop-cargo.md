@@ -113,7 +113,7 @@ Feature docs: [build/bazel.md](../../ft/build/bazel.md).
 ## Backlog entries narrowed
 
 - *Drop cargo after every build is on Bazel*
-  ([`2026-12-26-drop-cargo-after-every-build-is-on-bazel.md`](../todo/2026-12-26-drop-cargo-after-every-build-is-on-bazel.md)):
+  (`2026-12-26-drop-cargo-after-every-build-is-on-bazel.md`):
   the 15/16 half closed here; 16/16's dual-API-builds half stays open.
 - *Drop cargo takes over the Rust lint*
   ([`2026-12-26-drop-cargo-takes-over-the-rust-lint.md`](../todo/2026-12-26-drop-cargo-takes-over-the-rust-lint.md)):

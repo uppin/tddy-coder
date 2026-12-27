@@ -8,9 +8,6 @@
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-#[cfg(not(tddy_bazel_api))]
-use tddy_session_tool_client::api::RENEW_AGENT_SESSION_TOKEN_TOOL;
-#[cfg(tddy_bazel_api)]
 use tddy_session_tool_client_api::api::RENEW_AGENT_SESSION_TOKEN_TOOL;
 
 use super::ExecToolRpcHandler;

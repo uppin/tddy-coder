@@ -35,20 +35,11 @@
 //! [`AdvertisedSigningKey`]: the crate publishes them and reads peers' back
 //! ([`peer_signing_public_keys`]), and parses none of them.
 
-#![allow(unexpected_cfgs)]
-
-// The interface: under Bazel the `tddy_daemon_livekit_api` crate, under Cargo the `api/` directory
-// beside this file; the implementation depends on its interface and re-exports it.
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
-#[cfg(tddy_bazel_api)]
+// The interface: the `tddy_daemon_livekit_api` crate, built from the `api/` directory beside this
+// file; the implementation depends on it and re-exports it.
 pub use tddy_daemon_livekit_api::api;
 
-// The metrics interface, the same two ways.
-#[cfg(not(tddy_bazel_api))]
-pub(crate) use tddy_metrics::api as metrics_api;
-#[cfg(tddy_bazel_api)]
+// The metrics interface.
 pub(crate) use tddy_metrics_api::api as metrics_api;
 
 pub mod agent_room_ports;

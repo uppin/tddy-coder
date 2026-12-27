@@ -1,13 +1,8 @@
 //! `IosSimulatorClient` over in-memory ports: which devices it connects to, the frame it streams,
 //! and where viewer input lands.
 
-#![allow(unexpected_cfgs)]
-
 mod common;
 
-#[cfg(not(tddy_bazel_api))]
-use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 use tddy_screenshare_api::api as screenshare_api;
 
 use common::*;

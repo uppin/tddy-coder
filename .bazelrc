@@ -9,11 +9,6 @@ common --enable_platform_specific_config
 # supplies Clang + Debian Bullseye sysroots for x86_64 and aarch64. macOS keeps Xcode/CLT.
 common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
 
-# Every Rust target compiles with `--cfg=tddy_bazel_api`: Cargo never sets it, so it names the
-# Bazel build. The `:api` dispatch (`mod _api_dispatch`) and the consumers' interface imports key
-# on it; foreign crates ignore the unknown cfg.
-build --@rules_rust//rust/settings:extra_rustc_flag=--cfg=tddy_bazel_api
-
 # One disk cache for every worktree on the host: a second worktree reuses the first one's actions.
 # It is collected by age, not size: entries unused for 2 days go. Bazel does so only while a server is
 # idle, so `scripts/bazel-cache-gc.sh` applies the same age where agents keep every server busy.

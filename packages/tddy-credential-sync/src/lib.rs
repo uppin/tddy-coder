@@ -42,8 +42,6 @@
 //!   interesting property here is about what a peer failing exactly one check does *not* receive,
 //!   and a real LiveKit room cannot be made to fail one check at a time.
 
-#![allow(unexpected_cfgs)]
-
 mod crypto;
 pub mod engine;
 pub mod journal;
@@ -55,17 +53,10 @@ pub use journal::{JournalEntry, RefusalReason, SyncJournal, SyncStatus};
 pub use transport::GroupSecret;
 pub use transport_key::{TransportPublicKey, VaultTransportKey};
 
-// The interface: under Bazel the `tddy_credential_sync_api` crate, under Cargo the `api/`
-// directory beside this file. The implementation depends on its interface and re-exports it, so
-// `tddy_credential_sync::api::AccountSyncSummary` is the same type for every caller; the root
-// names stay while the tree migrates to the `api::` paths. The `cfg` names the Bazel build
-// (`.bazelrc` sets it for every Rust target; Cargo never does).
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
+// The interface: the `tddy_credential_sync_api` crate, built from the `api/` directory beside
+// this file. The implementation depends on it and re-exports it.
 pub use api::{
     AccountSyncSummary, Ack, PeerAdvertisement, PeerId, PeerTransport, RecordKey,
     SignedAdvertisement, TransportError, WrappedRecords,
 };
-#[cfg(tddy_bazel_api)]
 pub use tddy_credential_sync_api::api;

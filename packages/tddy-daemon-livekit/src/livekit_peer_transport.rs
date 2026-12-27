@@ -14,18 +14,11 @@
 //! its own blast radius. So this module rides the existing participant-metadata path rather than
 //! widening it.
 
-#![allow(unexpected_cfgs)]
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use livekit::prelude::Room;
 
-#[cfg(not(tddy_bazel_api))]
-use tddy_credential_sync::api::{
-    Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
-};
-#[cfg(tddy_bazel_api)]
 use tddy_credential_sync_api::api::{
     Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
 };

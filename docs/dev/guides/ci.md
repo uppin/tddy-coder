@@ -387,6 +387,11 @@ is **not a required check**. Separate from `ci.yml` on purpose: these boot real
 guests, and a CI run should report its own result rather than stay in progress
 until a VM finishes.
 
+**It is switched off since 2026-12-27** (operator's decision: its jobs took runners the required checks
+waited for). The file is unchanged and the workflow is disabled in GitHub, so no pull request or push
+starts it: `gh workflow enable vm-tests.yml` turns it back on. Until then no test that boots a guest runs
+in CI. Run them on a host with KVM (`./vm-tests`). The `qemu` tests that boot none run in the Bazel check.
+
 Only the chain leg needs anything from CI, and only that leg waits for it —
 `scripts/wait-for-rust-build.sh` polls for the `tddy-dist` artifact `Rust
 build` publishes for the same commit. Its hour is not a total; it starts when
@@ -933,7 +938,7 @@ gh pr comment <N> --body '#forcebuild'
 
 `.github/workflows/forcebuild.yml` picks the comment up, checks the commenter's permission (same
 `write` bar as [Automerge](#automerge)), dispatches `ci.yml`, `bazel.yml` and `vm-tests.yml`, in
-that order, on the PR's head branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, where
+that order (the last one only while it is [switched on](#vm-tests-separate-workflow)), on the PR's head branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, where
 `scripts/ci-status.sh` counts their tests. GitHub does **not** list them among the PR's own checks: a commit
 whose dispatched CI run passed had none of its checks in the PR's rollup. Read the runs themselves
 (`gh run list --branch <branch> --event workflow_dispatch`).

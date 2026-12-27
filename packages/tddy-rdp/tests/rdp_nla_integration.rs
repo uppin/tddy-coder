@@ -9,8 +9,6 @@
 //! `RdpServer` uses `Rc` internally (its futures are `!Send`), so each desktop runs on a
 //! dedicated OS thread with a current-thread Tokio runtime and a `LocalSet`.
 
-#![allow(unexpected_cfgs)]
-
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::time::Duration;
 
@@ -24,9 +22,6 @@ use pretty_assertions::assert_eq;
 use tokio::sync::mpsc;
 
 use tddy_rdp::rdp_client::RdpClient;
-#[cfg(not(tddy_bazel_api))]
-use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 use tddy_screenshare_api::api as screenshare_api;
 
 use screenshare_api::{

@@ -1,14 +1,9 @@
-#![allow(unexpected_cfgs)]
-
 use crate::linking::META_SUBJECT;
 use crate::provider_account::{
     account_id_for, defaults_of, endpoints_for, preset, ProviderAccount, ProviderAccountError,
 };
 use crate::store::AccountsError;
 use crate::sync_status::SyncStatusSource;
-#[cfg(not(tddy_bazel_api))]
-use tddy_credential_sync::api::AccountSyncSummary;
-#[cfg(tddy_bazel_api)]
 use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{CredentialRecord, SecretString};
 use tddy_rpc::Status;

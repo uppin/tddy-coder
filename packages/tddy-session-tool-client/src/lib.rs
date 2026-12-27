@@ -15,14 +15,8 @@
 //! `tddy-daemon`, `tddy-sandbox-app` and `tddy-sandbox-darwin` reach the daemon through this crate
 //! and no longer depend on `tddy-tools` at all.
 
-#![allow(unexpected_cfgs)]
-
-// The interface: under Bazel the `tddy_session_tool_client_api` crate, under Cargo the `api/`
-// directory beside this file; the implementation depends on its interface and re-exports it.
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
-#[cfg(tddy_bazel_api)]
+// The interface: the `tddy_session_tool_client_api` crate, built from the `api/` directory beside
+// this file; the implementation depends on it and re-exports it.
 pub use tddy_session_tool_client_api::api;
 
 mod approval;

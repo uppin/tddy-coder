@@ -6,8 +6,6 @@
 //! selected. It serves no sign-in at all: inspect has to have everything it needs before one would
 //! begin.
 
-#![allow(unexpected_cfgs)]
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,9 +14,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
-#[cfg(not(tddy_bazel_api))]
-use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 use tddy_screenshare_api::api as screenshare_api;
 
 use screenshare_api::{AdvertisedMethod, ConnectTarget, ScreenSharingClient};

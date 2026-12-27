@@ -6,11 +6,6 @@
 //! Shared by `tddy-daemon` (remote-codebase workspace sessions) and `tddy-coder` (session
 //! participant `ExecuteTool` / `ListExecTools`).
 
-#![allow(unexpected_cfgs)]
-
-#[cfg(not(tddy_bazel_api))]
-pub(crate) use tddy_automations::api as automations_api;
-#[cfg(tddy_bazel_api)]
 pub(crate) use tddy_automations_api::api as automations_api;
 pub mod app_debug_tools;
 pub mod automation_tools;

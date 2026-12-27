@@ -916,6 +916,7 @@ jobs:
           ./scripts/bazel-livekit.test.ts
           ./scripts/bazel-policy-docs.test.ts
           ./scripts/switched-off-checks.test.ts
+          ./scripts/single-api-build.test.ts
           ./scripts/rust-tests-ci.test.ts
           ./scripts/bazel-ci.test.ts
           ./scripts/rust-analyzer-pin.test.ts

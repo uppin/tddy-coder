@@ -232,7 +232,7 @@ bar is the same under any runner that isolates a test per process.
 
 ## Git in tests: always `tddy-git-stub`
 
-Tests never run the host's `git` — in cargo or in Bazel. Every git command runs through `tddy-git-stub`
+Tests never run the host's `git`. Every git command runs through `tddy-git-stub`
 (`TDDY_GIT_BIN`, wired by `./test`, CI, and `tddy_rust_crate(git_stub = True)`). In test fixtures, spawn git through
 `tddy_workspace_bins::git_stub::command()` (re-exported as `tddy_testing_commons::git_stub::command()`), never
 `Command::new("git")`; code under test that takes a `GitProgram` is handed
@@ -387,11 +387,11 @@ A suite that passes on an idle laptop and fails on a busy one is not reporting w
 works. Two back-to-back workspace-wide test runs once produced 12 and 15 failures with only 6 in
 common; every one of them was a fixture defect, not a bug.
 
-**`--test-threads=1` does not make a run serial.** It is *per test binary* — cargo and Bazel both run many
+**`--test-threads=1` does not make a run serial.** It is *per test binary*, and Bazel runs many
 binaries at once, so a dozen tests can fork shell stubs simultaneously. `./test` and `./verify` do not
-pass it. Under Bazel every Rust test is a process of its own (`//bazel/test_runner`), so
+pass it. Every Rust test is a process of its own (`//bazel/test_runner`), so
 `--test-threads=1` set as `args` on one target orders that target's tests; the other targets still
-run beside it, and under cargo the tests of the binary stay in one process.
+run beside it.
 
 Rules that follow from that:
 

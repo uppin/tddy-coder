@@ -10,7 +10,5 @@
 //tools/lint-canary:integration-test	unused variable: `unused_in_a_test`
 # A warning in code only the host's platform compiles (`cfg(target_os = …)`):
 //tools/lint-canary:platform-code	unused variable: `unused_on_
-# A warning in code behind `cfg(tddy_bazel_api)`:
-//tools/lint-canary:dual-api-code	unused variable: `unused_under_bazel`
 # Code rustfmt would rewrite:
 //tools/lint-canary:unformatted	Diff in

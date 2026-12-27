@@ -4,8 +4,6 @@
 //! Tests decode the QR from the client's RGBA framebuffer to assert the full
 //! encode → BGRA wire → BGRA→RGBA conversion → QR decode pipeline is correct.
 
-#![allow(unexpected_cfgs)]
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,9 +11,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
-#[cfg(not(tddy_bazel_api))]
-use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 use tddy_screenshare_api::api as screenshare_api;
 
 use screenshare_api::ScreenSharingClient as _;

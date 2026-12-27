@@ -3,13 +3,8 @@
 //!
 //! Depends only on `//packages/tddy-telegram/api:api` and `std`; no deep-module types and no I/O.
 
-#![allow(unexpected_cfgs)]
-
 use std::time::Duration;
 
-#[cfg(not(tddy_bazel_api))]
-use tddy_telegram::api::InlineKeyboardRows;
-#[cfg(tddy_bazel_api)]
 use tddy_telegram_api::api::InlineKeyboardRows;
 
 /// The most a single Telegram message may carry, in bytes of UTF-8.

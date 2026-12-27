@@ -1,5 +1,3 @@
-#![allow(unexpected_cfgs)]
-
 //! The Telegram control plane: everything that turns a chat into a session front-end on top of the
 //! daemon's session lifecycle.
 //!
@@ -20,15 +18,9 @@
 //!
 //! [`TelegramDaemonHooks`]: telegram_session_subscriber::TelegramDaemonHooks
 
-// The interface: under Bazel the `tddy_telegram_control_api` crate, under Cargo the `api/`
-// directory beside this file. The implementation depends on its interface and re-exports it, so
-// `tddy_telegram_control::api::*` is the same type for every caller; the module re-exports stay
-// for existing callers. The `cfg` names the Bazel build (`.bazelrc` sets it for every Rust
-// target; Cargo never does).
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
-#[cfg(tddy_bazel_api)]
+// The interface: the `tddy_telegram_control_api` crate, built from the `api/` directory beside
+// this file. The implementation depends on it and re-exports it, so the module re-exports stay
+// for existing callers.
 pub use tddy_telegram_control_api::api;
 
 pub mod agent_notification_telegram;

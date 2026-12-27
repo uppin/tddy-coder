@@ -1,4 +1,5 @@
-//! Bazel's crate root for `tddy-metrics`'s interface; Cargo compiles `mod.rs` as `tddy_metrics::api`.
+//! The crate root of the `tddy_metrics_api` crate, `tddy-metrics`'s interface: `mod.rs` beside it
+//! holds the interface, and the implementation re-exports the crate.
 
 #[path = "mod.rs"]
 pub mod api;

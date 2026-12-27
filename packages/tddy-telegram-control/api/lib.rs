@@ -1,9 +1,8 @@
 //! The interface of `tddy-telegram-control`: inbound command/callback/outcome value types,
 //! shortcut callback prefixes, and notification timing/size constants.
 //!
-//! The Bazel crate root only: under Bazel this target is the `tddy_telegram_control_api`
-//! crate, and the implementation re-exports it; under Cargo this file is never compiled (the
-//! parent's `src/lib.rs` includes `mod.rs` directly).
+//! This file is the crate root of the `tddy_telegram_control_api` crate: `mod.rs` beside it holds the
+//! interface, and the implementation re-exports the crate.
 
 #[path = "mod.rs"]
 pub mod api;
