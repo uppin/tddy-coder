@@ -1035,6 +1035,12 @@ that is a member of a registered `gh stack` — see
 [Registered stacks: `#automerge` does not apply](#registered-stacks-automerge-does-not-apply)
 below. A stack lands with `gh stack merge`.
 
+**What counts as passed for `#automerge`:** the last run of every required check on the current head *succeeded*
+(`scripts/automerge.ts`). Then the PR is merged at once; in every other case auto-merge is armed. A skipped check has
+not passed. A draft's checks are skipped, and they stay the last ones of their name while the run that starts when the
+PR is marked ready still compiles. If GitHub takes them as passed and so has nothing to wait for, the script asks
+again for up to four minutes, and never merges on them.
+
 A request that fails gets 😕. Only commenters with `write`, `maintain` or
 `admin` are obeyed; the workflow asks the API for the actual permission level
 rather than trusting the comment's `author_association`, which reports `MEMBER`
