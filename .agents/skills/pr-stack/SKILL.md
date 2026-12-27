@@ -720,9 +720,9 @@ Because the branch is pushed, the state a reviewer or a child sees is always the
 Local gates before any push, all of them cheap next to a CI round trip:
 
 ```bash
-cargo build                      # the branch compiles — descendants inherit this tree
-cargo fmt                        # `Rust lint` runs `cargo fmt --all --check`
-cargo clippy -- -D warnings      # `Rust lint` runs this workspace-wide with -D warnings
+scripts/bazel-run.sh build //packages/<pkg>:all  # the branch compiles — descendants inherit this tree
+scripts/bazel-lint.sh --fix-format               # `Rust lint` format-checks with this
+scripts/bazel-lint.sh //packages/<pkg>:all       # `Rust lint` runs this workspace-wide with -D warnings
 ./test -p <package>              # this node's own tests
 ```
 
@@ -759,7 +759,7 @@ behind it — the compile-level contract is what the whole stack is built on.
    not push production code you have not seen go green. Other tests in this PR may still be red — the
    ones covering parts you have not implemented yet — but never the ones covering what you just
    pushed.
-2. **The branch builds.** `cargo build` before every push, and `cargo clippy -- -D warnings` before
+2. **The branch builds.** `scripts/bazel-run.sh build //packages/<pkg>:all` before every push, and `scripts/bazel-lint.sh //packages/<pkg>:all` before
    you claim it is clean. Descendants inherit the tree; a broken compile stops every worktree above
    you, and a clippy error stops CI for all of them.
 
@@ -1058,7 +1058,7 @@ gitignored (`tmp` is in `.gitignore`) so it can never enter a PR's diff — for 
 committed shared manifest was rejected above.
 
 **Then apply the fixes in their own bottom-up pass, before any merge, gated locally only** —
-`cargo build`, `cargo clippy -- -D warnings`, `./test -p <package>` per node, push, next node,
+`scripts/bazel-run.sh build //packages/<pkg>:all`, `scripts/bazel-lint.sh //packages/<pkg>:all`, `./test -p <package>` per node, push, next node,
 **without waiting for CI**. Each push starts that PR's CI in the background — provided the PR is ready
 for review or carries a `#forcebuild` comment; a plain draft builds nothing — so the merge loop below
 consumes runs that are already warm; each node rebases onto its just-pushed parent first, with the
@@ -1437,7 +1437,7 @@ In this repo the usual suspects are:
 
 | File | Why it conflicts | How to resolve |
 |---|---|---|
-| `Cargo.lock` | any dependency change touches it | regenerate — `cargo build` — do not hand-merge |
+| `Cargo.lock` | any dependency change touches it | resolve by hand, the crate versions from [bazel.md § Adding or upgrading a crate](../../../docs/dev/guides/bazel.md#adding-or-upgrading-a-crate) — never take one side whole |
 | `bun.lock` (repo root) | same, for the JS workspace | regenerate with `./dev bun install` from the root |
 | `packages/tddy-service/proto/*.proto` | two nodes each claiming "the next" field number | **not a union merge**: renumber so every field number is unique and never reuse a retired one |
 | a registry / match arm listing every variant | each node adds its own arm | union, then check the exhaustive matches still compile |

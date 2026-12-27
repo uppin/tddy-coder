@@ -128,7 +128,7 @@ find docs/dev/1-WIP -name "*.md" -exec grep -l "🚧 In Progress" {} \;
 For each affected Rust package, run:
 
 ```
-cargo build -p <package-name>
+scripts/bazel-run.sh build //packages/<package-name>:all
 ```
 
 Classify each: ✅ builds clean, ⚠️ builds with warnings in changed code, ❌ fails.

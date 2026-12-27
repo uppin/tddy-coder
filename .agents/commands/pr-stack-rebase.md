@@ -254,9 +254,9 @@ Run these for the layer's branch, in the worktree Step 3 chose (`git -C "$W"` wh
 7. **Build and test.** Fix until the branch is in the same state it was before the rebase (green stays
    green; a still-red `/green` in progress stays red for the *same* reasons, not new ones):
    ```bash
-   cargo build                       # compiles?
-   cargo fmt                         # a rebase can leave a badly-merged block
-   cargo clippy -- -D warnings
+   scripts/bazel-run.sh build //packages/<pkg>:all                       # compiles?
+   scripts/bazel-lint.sh --fix-format                         # a rebase can leave a badly-merged block
+   scripts/bazel-lint.sh //packages/<pkg>:all
    ./test -p <package>               # the packages this layer touches
    ```
    `./test` also writes `.verify-result.txt`; read that file for evidence rather than trusting an exit

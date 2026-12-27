@@ -38,7 +38,7 @@ For the current milestone, write acceptance-level tests that define "done":
 - Tests must be **fully implemented** -- real assertions, real setup, real expected values. No empty test bodies, no `todo!()`, no placeholders.
 - Tests must follow the **fluent-tests** mandatory style (Given/When/Then, named page-object/driver helpers, one behavior per test, meaningful fixtures).
 - Tests should cover the milestone's key behaviors end-to-end.
-- Run `cargo test` to confirm they fail, and that they fail for the **right reason** (missing behavior, failing assertion) — not a setup or compile error.
+- Run `./test` to confirm they fail, and that they fail for the **right reason** (missing behavior, failing assertion) — not a setup or compile error.
 - If a new test **passes**, remove or change it — it is not verifying anything new.
 
 Present the test list, grouped by behavior, with a clickable link to each test's exact line:
@@ -71,7 +71,7 @@ For each milestone, iterate:
 1. **Red**: Write or review failing unit/integration tests for the next piece of behavior. Follow the same rules as `/red` -- fully implemented tests, no skeletons, no conditional logic.
 2. **Green**: Write minimal production code to make tests pass. Follow the same rules as `/green` -- real implementation, no fakes, no test-specific branches.
 3. **Refactor**: Improve code quality with the tests still green (delegate to the `refactor` subagent when the cleanup is substantial).
-4. **Verify**: Run `cargo test` (package-scoped) after each green step.
+4. **Verify**: Run `./test` (package-scoped) after each green step.
 
 Use the Agent tool to delegate implementation work when appropriate, providing clear context about the failing tests and expected behavior.
 
@@ -86,7 +86,7 @@ After completing a milestone, update the changeset:
 - [ ] Track technical debt discovered
 - [ ] Mirror the changed boxes into the PR description, if the branch has an open PR (`/update-context-docs` § 8)
 
-Then run the full test suite (`cargo test`) and `cargo clippy -- -D warnings`.
+Then run the full test suite (`./test`) and `scripts/bazel-lint.sh //packages/<pkg>:all`.
 
 ### 5. Repeat
 
@@ -107,7 +107,7 @@ The feature is complete when all milestones are checked off, all acceptance test
 ### Test Results
 
 ```
-<full cargo test output>
+<full test output>
 ```
 
 ### Next Steps

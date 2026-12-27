@@ -150,8 +150,8 @@ Same mandatory validation steps as `/plan-tdd-one-shot` Phase 3. Never skip one 
 - [ ] `analyze-clean-code` - Check code style, naming, structure
 - [ ] Use the Agent tool to apply clean code improvements
 - [ ] `validate-changes` - Final re-run, confirming refactoring introduced no new issues
-- [ ] Run `cargo clippy -- -D warnings` and fix all warnings
-- [ ] Run `cargo fmt` to ensure consistent formatting
+- [ ] Run `scripts/bazel-lint.sh //packages/<pkg>:all` and fix all warnings
+- [ ] Run `scripts/bazel-lint.sh --fix-format` to ensure consistent formatting
 - [ ] Run full test suite one final time
 - [ ] Update documentation (see `/update-context-docs`)
 - [ ] **DECISION POINT: self-review completed migration, record it in `## Decisions`**

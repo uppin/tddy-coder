@@ -2,8 +2,8 @@
 description: Create a reviewable DRAFT PR from current changes, skipping all checks
 ---
 User wants a fast, reviewable **draft** pull request from the current changes. This command
-**intentionally skips all validation** — no `cargo fmt`, no `cargo clippy -- -D warnings`, no
-`cargo build`, no `./test`, no `/validate-changes`, no `/pr-wrap` or any wrap/validation workflow. The
+**intentionally skips all validation** — no `scripts/bazel-lint.sh --fix-format`, no `scripts/bazel-lint.sh //packages/<pkg>:all`, no
+`scripts/bazel-run.sh build //packages/<pkg>:all`, no `./test`, no `/validate-changes`, no `/pr-wrap` or any wrap/validation workflow. The
 point is to get eyes on work-in-progress quickly; the draft state signals the branch is not
 merge-ready.
 

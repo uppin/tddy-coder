@@ -139,10 +139,10 @@ Ask specific questions:
 ## Running Tests
 
 From repository root:
-- `cargo test` - Run all tests (unit, integration, e2e)
-- `cargo test` - Run unit tests (in src/ with #[cfg(test)])
-- `cargo test --test integration` - Run integration tests
-- `cargo test --test e2e` - Run e2e tests
+- `./test -p <pkg>` - Run all tests (unit, integration, e2e)
+- `./test -p <pkg> --lib` - Run unit tests (in src/ with #[cfg(test)])
+- `./test -p <pkg> --test integration` - Run integration tests
+- `./test -p <pkg> --test e2e` - Run e2e tests
 
 **Run tests frequently** during each phase to verify state.
 

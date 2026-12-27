@@ -90,8 +90,8 @@ Fix: <recommended action>
 ### 4. Verify
 
 ```
-cargo build
-cargo test
+scripts/bazel-run.sh build //packages/<pkg>:all
+./test
 ```
 
 ### 5. Update Changeset

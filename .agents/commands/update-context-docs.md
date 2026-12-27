@@ -212,7 +212,7 @@ test -f packages/client-lib/src/state/yjs-document.rs
 grep -qE "pub struct YjsDocument|impl YjsDocument" packages/client-lib/src/state/yjs-document.rs
 
 # Acceptance criteria — tests exist and pass (from repo root)
-cargo test -p client-lib undo_redo
+./test -p client-lib undo_redo
 ```
 
 ## Process

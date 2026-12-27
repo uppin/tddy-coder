@@ -242,9 +242,9 @@ is on the table every time, with the growth this PR caused attributed to it.
 
 Run directly (no subagent needed), from repo root (use `./dev` / `./test` if your toolchain is nix-wrapped):
 ```bash
-cargo fmt
-cargo clippy -- -D warnings
-cargo test
+scripts/bazel-lint.sh --fix-format
+scripts/bazel-lint.sh //packages/<pkg>:all
+./test
 ```
 
 ### 7. Update & Wrap Documentation

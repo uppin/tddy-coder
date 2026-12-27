@@ -611,9 +611,9 @@ gh pr create --draft \
 inherited surface, so the build **must** pass:
 
 ```bash
-cargo build -p <package>                         # per package this node touches
-cargo fmt --all --check
-cargo clippy -p <package> -- -D warnings
+scripts/bazel-run.sh build //packages/<package>:all                         # per package this node touches
+scripts/bazel-lint.sh //packages/<package>:all
+scripts/bazel-lint.sh //packages/<package>:all
 ./test -p <package>
 ./dev bun run cypress:component                  # only the specs of the web package this node touches
 ```
@@ -628,8 +628,8 @@ does not mistake them for this node's own red tests. Scope the run to the packag
 - Create the public symbols this node owns with correct signatures and types. This is the
   **`## Draft PR contract`** — the interface of a PR that will implement it in the same PR, not a
   deliverable of its own. Annotate each unimplemented body `// TODO(<node>): implement`.
-- The branch must **build and lint clean** on that surface alone (`cargo build -p`,
-  `cargo clippy -p … -- -D warnings`) — that is what lets dependents compile against it and run
+- The branch must **build and lint clean** on that surface alone (`scripts/bazel-run.sh build //packages/<pkg>:all`,
+  `scripts/bazel-lint.sh //packages/<pkg>:all`) — that is what lets dependents compile against it and run
   `/green` concurrently.
 - **Never touch a symbol another node owns**, however small the change looks. If this node needs a
   different signature from a dependency, that is a plan change: decide it (or your orchestrator
@@ -902,7 +902,7 @@ checkout:
 ```bash
 git fetch origin "feature/<slug>/<node>"
 git worktree add <path> "feature/<slug>/<node>"
-cd <path> && ./dev bun run local-registry-install     # plus a cargo build to warm target/
+cd <path> && ./dev bun run local-registry-install     # plus a first build to warm the Bazel caches
 ```
 
 Start only the nodes whose behaviour needs have been delivered; the rest wait. Standalone nodes and

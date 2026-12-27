@@ -51,7 +51,7 @@ git diff --numstat "$BASE"..eval/<slug>       | awk '{a+=$1; d+=$2} END {print a
 Inflation is cheap, needs no blame, and is the number to compute first. It says *how much* rework
 happened; the blame pass below says *where* and *whose*.
 
-**Watch for a formatter.** If `cargo fmt` or a lint autofix ran mid-stack, reformatted lines count as
+**Watch for a formatter.** If `scripts/bazel-lint.sh --fix-format` or a lint autofix ran mid-stack, reformatted lines count as
 rework. Re-run the numstats with `-w` and report both if the gap is large.
 
 ### Changed files — per PR and integrated
@@ -117,7 +117,7 @@ actually turns on the answer, prove it in the eval worktree:
 ```bash
 SEP="<paths you believe were separable>"
 git checkout "$BASE" -- $SEP        # revert that subset to the fork point
-./dev cargo check -p <crate>        # compiles without it?
+scripts/bazel-run.sh build //packages/<crate>:all        # compiles without it?
 ./test -p <crate>                   # and still green? then it was separable
 git checkout HEAD -- $SEP           # restore the eval tree — do not leave it reverted
 ```

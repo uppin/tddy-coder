@@ -142,9 +142,9 @@ Do **not** `gh pr ready` to get a build — a PR is marked ready only after its 
 
 | Check | What it runs |
 |---|---|
-| `Rust lint` | `cargo fmt --all --check`, then `cargo clippy --workspace --all-targets --locked -- -D warnings` |
-| `Rust build` | `cargo build --workspace --bins --examples --locked` |
-| `Rust tests` | `cargo nextest run --workspace --profile ci --locked` |
+| `Rust lint` | `scripts/bazel-lint.sh` over everything |
+| `Rust build` | the release build, `bazel build -c opt` over the run's selection (`.github/workflows/bazel.yml`) |
+| `Rust tests` | the Bazel test shards (`.github/workflows/bazel.yml`) |
 | `web / <package> tests` (seven, one per JS workspace package; each runs only when the PR affects its package) | that package's `bun install --frozen-lockfile`, its build, and its `test:ci` and `cypress:component:ci` |
 
 `VM boot control` (`.github/workflows/vm-tests.yml`) also runs on PRs but is **not required** — treat
@@ -175,17 +175,17 @@ underlying `gh` calls, and the raw `junit-rust-shard-i` and `junit-<package>` ar
 | Class | Action |
 |---|---|
 | **Change-caused** (this PR broke it) | Fix queue — treat like an agreed review comment |
-| **Lint / format** (`Rust lint`) | Fix queue. `cargo fmt` is mechanical; a clippy lint is a real finding — fix the code, do not `#[allow]` it without saying why in the PR |
+| **Lint / format** (`Rust lint`) | Fix queue. A formatting finding is mechanical; a clippy lint is a real finding — fix the code, do not `#[allow]` it without saying why in the PR |
 | **Missing fixture binary** | `Rust tests` exec a few workspace binaries by path (`tddy-sandbox-runner`, `tddy-acp-stub`) that arrive from `Rust build`'s `rust-fixture-bins` artifact. A web check builds the binaries it needs itself (`needs-tddy-coder`, `needs-rust-fixture` in its caller). A test that shells out to a **new** workspace binary passes locally and fails in CI with "not built" — add it to the staging list in `.github/workflows/ci.yml` |
-| **Stale lockfile** | Every CI cargo invocation is `--locked`. A dependency change that was not committed as `Cargo.lock` fails all three Rust checks at once |
-| **Flaky / infra** | Reported as **flaky**, not silently passed — the `ci` nextest profile retries twice with backoff. The known one is the LiveKit testkit's port TOCTOU (`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). Flaky is red: fix the race in this PR. A genuine infra failure (runner lost, network, a cancelled run) gets **one** re-run of the failed jobs (`gh run rerun <run-id> --failed`), recorded with its evidence in the PR's `## Decisions`; never cancel or force a check, and never re-run in place of a fix |
+| **Stale lockfile** | crate_universe resolves from `Cargo.lock`. A dependency change that was not committed as `Cargo.lock` fails all three Rust checks at once |
+| **Flaky / infra** | Reported as **flaky**, not silently passed. The known one is the LiveKit testkit's port TOCTOU (`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). Flaky is red: fix the race in this PR. A genuine infra failure (runner lost, network, a cancelled run) gets **one** re-run of the failed jobs (`gh run rerun <run-id> --failed`), recorded with its evidence in the PR's `## Decisions`; never cancel or force a check, and never re-run in place of a fix |
 
 Reproduce a change-caused failure locally before fixing — fixing from log text alone is guessing:
 
 ```bash
 ./test -p <package>          # one package
 ./test -- <test_name>        # one test; output also lands in .verify-result.txt
-cargo clippy -- -D warnings
+scripts/bazel-lint.sh //packages/<pkg>:all
 ./dev bun run --filter tddy-web cypress:component    # web component specs
 ```
 
@@ -254,7 +254,7 @@ Process the queue (agreed comments + change-caused/lint check failures) as one l
    - Never add a fallback to make a failure go away, and never branch on a test environment in
      production code — both are explicit repo prohibitions. Mark anything genuinely temporary with
      `TODO`/`FIXME`. Ask before adding a dependency or deleting a file.
-   - `cargo fmt`, `cargo clippy -- -D warnings` and the affected packages' tests
+   - `scripts/bazel-lint.sh --fix-format`, `scripts/bazel-lint.sh //packages/<pkg>:all` and the affected packages' tests
      (`./test -p <package>`) must pass locally before the push.
    - If a fix turns out to be wrong or infeasible mid-implementation, downgrade the verdict:
      reply on the thread explaining what was found (the earlier 👍 must not be left dangling).
@@ -297,7 +297,7 @@ red or still-running checks — from here.
 - Every check: final state, classification (change-caused / lint / missing fixture / stale lockfile /
   flaky / infra), and for fixed ones the failure → fix mapping.
 - Per fix: files touched, test added/updated, and the commit SHA.
-- Loop rounds used (pushes) and the local `cargo fmt` / `cargo clippy` / `./test` state, naming the
+- Loop rounds used (pushes) and the local `scripts/bazel-lint.sh --fix-format` / `scripts/bazel-lint.sh //packages/<pkg>:all` / `./test` state, naming the
   scope you ran — flag anything not green explicitly, with a visual marker.
 - Decisions taken (also in the PR's `## Decisions`): disagreement and out-of-scope replies posted,
   out-of-scope routing, infra re-runs. Anything that truly needs the operator goes to your

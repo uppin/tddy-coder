@@ -53,8 +53,8 @@ Write a test that:
 Run the test scoped to the relevant package and confirm it fails:
 
 ```bash
-cargo test -p package-name -- test_name
-# Or: cd packages/package-name && cargo test
+./test -p package-name -- test_name
+# Or: ./test -p package-name
 ```
 
 Verify the failure message clearly indicates the bug (not a test setup issue), and that the code compiles and imports resolve.
@@ -77,7 +77,7 @@ Verify the failure message clearly indicates the bug (not a test setup issue), a
 ### Failure Details
 
 ```
-<relevant cargo test output showing the failure>
+<relevant test output showing the failure>
 ```
 
 ### Analysis
@@ -105,7 +105,7 @@ User: "tddy-core, the output parser, emoji in the payload, crashes on the first 
 Assistant (actions):
 1. Searches for the existing test suite: finds the output parser's tests
 2. Adds test: "should parse a payload containing emoji without panicking"
-3. Runs: cargo test -p tddy-core -- emoji
+3. Runs: ./test -p tddy-core -- emoji
 4. Test fails with the expected panic
 5. Confirms: "Bug reproduced. Ready to run /green to fix."
 ```

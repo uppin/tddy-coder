@@ -87,9 +87,9 @@ Contrast with `/merge`, which keeps a branch current with its **existing** base 
 5. **Resolve conflicts**, preferring this branch's own surface; resolve a shared catalog or index file
    by **union**. **Never implement a parent-owned symbol while resolving**, and never delete
    parent-owned files to tidy the diff.
-6. **Compile** — `cargo build`; fix until it builds.
+6. **Compile** — `scripts/bazel-run.sh build //packages/<pkg>:all`; fix until it builds.
 7. **Test and lint** — `./test -p <package>` for the packages this branch touches, plus
-   `cargo clippy -- -D warnings` and `cargo fmt`. `./test` also writes `.verify-result.txt`; read it
+   `scripts/bazel-lint.sh //packages/<pkg>:all` and `scripts/bazel-lint.sh --fix-format`. `./test` also writes `.verify-result.txt`; read it
    for evidence rather than trusting an exit code you cannot see. Scope the verification to the
    touched packages and **say that you scoped it**.
 8. **Push** the restacked branch: `git push --force-with-lease origin <branch>`. Never plain

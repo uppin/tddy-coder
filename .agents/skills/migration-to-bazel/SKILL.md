@@ -5,9 +5,8 @@ description: Playbook for moving a Rust crate of this workspace onto the host-on
 
 # Migration to Bazel
 
-Bazel builds the Rust workspace **beside** nix + cargo. cargo is the build of record; CI's only Bazel job is
-the non-required `Bazel` check, which builds and tests every target on `master`, and on a PR when a `#forcebazel`
-comment asks for it. The
+Bazel builds all of the Rust in this workspace, on hosts and in CI; the required `Rust tests` and
+`Rust lint` checks are its (`.github/workflows/bazel.yml`). The
 reference for what is in place is
 [`docs/dev/guides/bazel.md`](../../../docs/dev/guides/bazel.md); this skill is how to move a crate and
 what has gone wrong before.

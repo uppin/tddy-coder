@@ -272,7 +272,7 @@ turns on it:
 
 ```bash
 git checkout "$BASE" -- <candidate separable paths>   # revert the subset you believe was separable
-./dev cargo check -p <crate>                          # or ./test -p <crate> for the green claim
+scripts/bazel-run.sh build //packages/<crate>:all                          # or ./test -p <crate> for the green claim
 git checkout HEAD -- <candidate separable paths>      # restore the eval tree afterwards
 ```
 

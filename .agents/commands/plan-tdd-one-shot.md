@@ -66,7 +66,7 @@ For each milestone in the changeset:
 - [ ] **TODO-08**: TDD cycle for milestone 2
 - [ ] **TODO-09**: TDD cycle for milestone 3
 - [ ] **TODO-10**: **DECISION POINT: self-review initial implementation, record it in `## Decisions`**
-- [ ] **TODO-11**: Integration and refinement — run the full suite (`cargo test`), 100% pass
+- [ ] **TODO-11**: Integration and refinement — run the full suite (`./test`), 100% pass
 
 Rules that apply throughout Phase 2:
 
@@ -90,8 +90,8 @@ Every single one of these steps is MANDATORY. Do not skip any.
 - [ ] **TODO-18**: Use the Agent tool to address issues found in TODO-17
 - [ ] **TODO-19**: `analyze-clean-code` - Check code style, naming, structure
 - [ ] **TODO-20**: Use the Agent tool to apply clean code improvements from TODO-19
-- [ ] **TODO-21**: Run `cargo clippy -- -D warnings` and fix all warnings
-- [ ] **TODO-22**: Run `cargo fmt` to ensure consistent formatting
+- [ ] **TODO-21**: Run `scripts/bazel-lint.sh //packages/<pkg>:all` and fix all warnings
+- [ ] **TODO-22**: Run `scripts/bazel-lint.sh --fix-format` to ensure consistent formatting
 - [ ] **TODO-23**: Run full test suite one final time
 - [ ] **TODO-24**: Update documentation (`/update-context-docs`)
 - [ ] **TODO-25**: **DECISION POINT: self-review completed work, record it, decide the next step**

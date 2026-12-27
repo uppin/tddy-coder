@@ -40,13 +40,13 @@ for Cypress component tests.
 5. Run the tests to confirm every new test fails:
    ```bash
    # From repo root (workspace)
-   cargo test -p package-name
+   ./test -p package-name
 
    # Filter by test name
-   cargo test -p package-name test_name_substring
+   ./test -p package-name test_name_substring
 
    # Or from the package directory
-   cd packages/package-name && cargo test
+   ./test -p package-name
    ```
 6. Examine each failure -- verify it fails because the production code is missing or incomplete, not because the test itself is broken.
 

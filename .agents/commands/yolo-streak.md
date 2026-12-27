@@ -331,7 +331,7 @@ git fetch origin "feature/<slug>/<node>"
 git worktree add "$W" "feature/<slug>/<node>"            # must succeed: nothing pins the branch
 git -C "$W" status --porcelain | grep -v '^?? '          # must be empty
 git -C "$W" rev-list --count "origin/feature/<slug>/<node>..HEAD"   # must be 0
-(cd "$W" && ./dev cargo build -p <pkg>)                  # each package in scope; never a workspace build
+(cd "$W" && scripts/bazel-run.sh build //packages/<pkg>:all)                  # each package in scope; never a workspace build
 (cd "$W" && ./dev bun run local-registry-install)        # only if the node touches a web package
 ```
 
@@ -352,7 +352,7 @@ branch, which is the opposite of what is wanted. Bind in the prompt, and say all
   rebase. `/pr-stack-rebase` in single mode is the only rebase. Never amend, never `--no-verify`.
 - Say whether the node is **stacked** (its predecessor's branch is its base, and successors are based
   on it) or **standalone** (its base is the trunk, nothing is based on it).
-- **Scoped gates only** — `./test -p <pkg>`, `cargo clippy -p <pkg> -- -D warnings`, the single spec
+- **Scoped gates only** — `./test -p <pkg>`, `scripts/bazel-lint.sh //packages/<pkg>:all`, the single spec
   under change; never a bare `./test` or a full Cypress run
   ([AGENTS.md § Verification](../../AGENTS.md#verification-scope-it-locally-run-it-in-full-on-ci)).
 - **Commit and push** before reporting — a stacked branch is a successor's base, and an unpushed

@@ -76,9 +76,9 @@ Then proceed with the merge.
 
 ### 6. Verify
 
-- Run `cargo build` to confirm the project compiles. Fix the code until it does.
-- Run `cargo test` to confirm all tests pass -- tests guide the quality of the merge and reveal whether anything was lost. Check that no tests went missing and the pass/fail state has not regressed.
-- Run `cargo clippy -- -D warnings` for lint checks.
+- Run `scripts/bazel-run.sh build //packages/<pkg>:all` to confirm the project compiles. Fix the code until it does.
+- Run `./test` to confirm all tests pass -- tests guide the quality of the merge and reveal whether anything was lost. Check that no tests went missing and the pass/fail state has not regressed.
+- Run `scripts/bazel-lint.sh //packages/<pkg>:all` for lint checks.
 - Verify that functionality from **both** branches was retained.
 - If anything fails, diagnose and fix before completing the merge commit.
 - Record the compile state and test state in the merge document as you go.

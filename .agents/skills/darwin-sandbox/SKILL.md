@@ -63,9 +63,9 @@ sandbox-exec -f /path/to/rendered.sb /bin/echo hi
 ## Acceptance tests (green = feature works)
 
 ```bash
-./dev cargo test -p tddy-sandbox-darwin
-./dev cargo test -p tddy-sandbox-darwin --test sandbox_runner_acceptance --test sandbox_runner_behavior_acceptance
-./dev cargo test -p tddy-daemon --test sandbox_behavior_acceptance --test sandboxed_claude_cli_acceptance --test sandboxed_session_lifecycle_acceptance
+./test -p tddy-sandbox-darwin
+./test -p tddy-sandbox-darwin --test sandbox_runner_acceptance --test sandbox_runner_behavior_acceptance
+./test -p tddy-daemon --test sandbox_behavior_acceptance --test sandboxed_claude_cli_acceptance --test sandboxed_session_lifecycle_acceptance
 ```
 
 ## When changing SBPL or spawn manifest
