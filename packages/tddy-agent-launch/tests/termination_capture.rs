@@ -67,7 +67,7 @@ fn a_termination_of(pid: u32, grace: Duration, capture: CaptureStep) -> Terminat
             role: ProcessRole::PtyMain,
         },
         grace,
-        cli: Arc::new(CliSessionManager::new()),
+        cli: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         session_id: "s-1".to_string(),
         capture: Some(capture),
     }

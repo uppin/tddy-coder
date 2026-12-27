@@ -348,6 +348,7 @@ fn a_world(devbox_power: HostPower) -> AWorld {
     let shells = Arc::new(TheShells::default());
     let roster = Arc::new(HostRoster::new(HostRosterDeps {
         sessions_base_of: Arc::new(move |os_user: &str| Some(users_base.join(os_user))),
+        fs: Arc::new(tddy_fs::DiskFs),
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
         launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
         sessions: Arc::new(TheSessions),

@@ -55,10 +55,12 @@ async fn a_jailed_session_stopped_for_its_delete_does_not_write_its_directory_ba
     let session_dir = sessions.path().join(SESSION);
     let recording = session_dir.join("terminals/main.capture");
     let sandboxes = sandboxes_holding_the_session(unused.path()).await;
-    let store =
-        DaemonTerminalSessionStore::new(Arc::new(CliSessionManager::new()), Arc::clone(&sandboxes));
+    let store = DaemonTerminalSessionStore::new(
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+        Arc::clone(&sandboxes),
+    );
     sandboxes
-        .record_main_capture(SESSION, recording.clone())
+        .record_main_capture(tddy_fs_testing::disk_fs(), SESSION, recording.clone())
         .await;
     eventually("the first recording", OBSERVE, || {
         if recording.exists() {

@@ -13,7 +13,7 @@ use tddy_host_roster::{
 
 fn a_store() -> (tempfile::TempDir, LaunchScriptStore) {
     let dir = tempfile::tempdir().expect("a tddy home");
-    let store = LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs));
+    let store = LaunchScriptStore::new(Arc::new(tddy_fs_testing::DiskFs));
     (dir, store)
 }
 
@@ -52,7 +52,7 @@ fn a_put_script_survives_a_new_store_over_the_same_tddy_home() {
         .expect("host-b's script is put");
 
     // When a new store reads the same dir, as after a daemon restart
-    let reopened = LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs));
+    let reopened = LaunchScriptStore::new(Arc::new(tddy_fs_testing::DiskFs));
     let for_a = reopened
         .launch_scripts(tddy_home, "host-a")
         .expect("host-a's scripts are read");
@@ -187,7 +187,7 @@ fn launch_scripts_an_older_version_left_in_a_session_roster_survive_its_rewrite_
     .expect("the old roster is written");
 
     // When the session roster is rewritten, as removing a host does
-    let roster = HostRosterStore::new(Arc::new(tddy_fs::DiskFs));
+    let roster = HostRosterStore::new(Arc::new(tddy_fs_testing::DiskFs));
     roster
         .update(&session_dir, |record| {
             record.removed.push("host-b".to_string())

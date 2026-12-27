@@ -245,7 +245,8 @@ impl SplitSessions {
 
 fn record_split_answer_wait(session_dir: &Path) -> Result<u64, Status> {
     let answer_wait_secs = tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS;
-    tddy_session_activity::answer_wait::record_answer_wait(
+    tddy_session_activity::answer_wait::record_answer_wait_on(
+        &tddy_fs::DiskFs,
         session_dir,
         std::time::Duration::from_secs(answer_wait_secs),
     )

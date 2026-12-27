@@ -159,22 +159,26 @@ fn a_host_whose_child_asks(question: PendingQuestion) -> AnActivityHost {
     let data_dir = tempfile::tempdir().expect("a temporary data dir");
     let child_dir = data_dir.path().join("sessions").join(CHILD);
     write_claude_cli_session(&child_dir);
-    tddy_session_activity::answer_wait::record_answer_wait(&child_dir, A_LONG_WAIT)
-        .expect("the wait the child's start recorded");
+    tddy_session_activity::answer_wait::record_answer_wait_on(
+        &tddy_fs_testing::DiskFs,
+        &child_dir,
+        A_LONG_WAIT,
+    )
+    .expect("the wait the child's start recorded");
     let changeset = tddy_core::Changeset {
         orchestrator_session_id: Some(HOME.to_string()),
         ..Default::default()
     };
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset)
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &child_dir, &changeset)
         .expect("the child's changeset");
-    write_pending_question_on(&tddy_fs::DiskFs, &child_dir, &question)
+    write_pending_question_on(&tddy_fs_testing::DiskFs, &child_dir, &question)
         .expect("the child's pending question");
     let presence = OrchestratorsServedHere {
         active: Mutex::new(HashSet::from([HOME.to_string()])),
     };
     let pending = Arc::new(PendingAnswers::new());
     let service = ActivityServiceImpl::new(ActivityPorts {
-        fs: Arc::new(tddy_fs::DiskFs),
+        fs: Arc::new(tddy_fs_testing::DiskFs),
         os_users: Arc::new(|_token: &str| {
             Err(Status::unauthenticated(
                 "no session token is presented on the hook path",
@@ -268,6 +272,7 @@ impl AnActivityHost {
     ) -> Result<AnsweredQuestion, AnswerRefusal> {
         answer_question(
             &AnswerContext {
+                fs: &tddy_fs_testing::DiskFs,
                 sessions_base: self.data_dir.path(),
                 this_daemon_instance_id: THIS_HOST,
                 pending: &self.pending,
@@ -284,15 +289,18 @@ impl AnActivityHost {
 
     /// The child's activity record of the answer to [`REQUEST_ID`]: its raw output.
     fn recorded_answer(&self) -> Option<serde_json::Value> {
-        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &self.child_dir())
-            .expect("the child's activity log is readable")
-            .into_iter()
-            .find(|record| record.call_id == format!("question:{REQUEST_ID}"))
-            .map(|record| record.result)
+        tddy_core::agent_activity::read_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            &self.child_dir(),
+        )
+        .expect("the child's activity log is readable")
+        .into_iter()
+        .find(|record| record.call_id == format!("question:{REQUEST_ID}"))
+        .map(|record| record.result)
     }
 
     fn pending_question(&self) -> Option<PendingQuestion> {
-        read_pending_question_on(&tddy_fs::DiskFs, &self.child_dir())
+        read_pending_question_on(&tddy_fs_testing::DiskFs, &self.child_dir())
             .expect("the pending question file is readable")
     }
 }
@@ -338,7 +346,7 @@ fn write_claude_cli_session(session_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

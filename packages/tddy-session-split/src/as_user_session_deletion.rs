@@ -49,7 +49,9 @@ pub async fn delete_session_directory_via_shell(
                 )
         })
         .and_then(|m| m.repo_path.clone())
-        .filter(|worktree| records_its_own_worktree(&session_dir, Path::new(worktree)));
+        .filter(|worktree| {
+            records_its_own_worktree(&tddy_fs::DiskFs, &session_dir, Path::new(worktree))
+        });
 
     let repo_root = projects_dir
         .zip(metadata.as_ref().map(|m| m.project_id.as_str()))
@@ -105,7 +107,11 @@ pub async fn delete_session_directory_via_shell(
         }
     }
 
-    session_deletion::delete_session_directory_keeping_worktree(sessions_base, session_id)?;
+    session_deletion::delete_session_directory_keeping_worktree(
+        &tddy_fs::DiskFs,
+        sessions_base,
+        session_id,
+    )?;
 
     if in_session_dir_worktree.is_some() {
         if let Some(repo) = repo_root.as_deref() {
@@ -142,8 +148,9 @@ pub async fn delete_session_directory_as_user(
             )
             .await
         }
-        None => session_deletion::delete_session_directory(
+        None => session_deletion::delete_session_directory_on(
             git,
+            &tddy_fs::DiskFs,
             sessions_base,
             session_id,
             projects_dir,

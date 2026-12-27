@@ -64,7 +64,7 @@ pub(super) fn make_unit_connection(sessions_base: std::path::PathBuf) -> DaemonS
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_agent_launch::host_coding_agents::no_coding_agents(),
     )
 }

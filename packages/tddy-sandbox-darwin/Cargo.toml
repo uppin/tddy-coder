@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tddy-service = { path = "../tddy-service" }

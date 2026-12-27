@@ -203,7 +203,10 @@ impl SandboxedSession {
             .await;
 
         SandboxedSession {
-            store: DaemonTerminalSessionStore::new(Arc::new(CliSessionManager::new()), sandboxes),
+            store: DaemonTerminalSessionStore::new(
+                Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+                sandboxes,
+            ),
             jail: state,
             capture,
             stdout_tx,

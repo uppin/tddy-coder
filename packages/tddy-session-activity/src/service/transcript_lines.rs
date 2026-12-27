@@ -174,7 +174,7 @@ impl ActivityServiceImpl {
             spoken_chunk(role, text),
             i64::try_from(at).unwrap_or(i64::MAX),
         );
-        append_acp_frame_on(&tddy_fs::DiskFs, session_dir, &frame)
+        append_acp_frame_on(&*self.ports.fs, session_dir, &frame)
             .map_err(|e| Status::internal(format!("failed to append to the transcript: {e}")))?;
         // A live `StreamAcpReplay` tail follows the hub, not the file.
         self.ports.activity.publish_frame(session_id, frame);
@@ -209,7 +209,7 @@ impl ActivityServiceImpl {
             changed_paths: Vec::new(),
         };
         if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
-            &tddy_fs::DiskFs,
+            &*self.ports.fs,
             site.session_dir,
             &record,
         ) {

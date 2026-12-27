@@ -92,12 +92,16 @@ fn a_host_whose_child_is_orchestrated_on(
         orchestrator_daemon_instance_id: orchestrator_host.map(str::to_string),
         ..Default::default()
     };
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset)
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &child_dir, &changeset)
         .expect("the child's changeset");
-    tddy_session_activity::answer_wait::record_answer_wait(&child_dir, A_SHORT_WAIT)
-        .expect("the wait the child's start recorded");
+    tddy_session_activity::answer_wait::record_answer_wait_on(
+        &tddy_fs_testing::DiskFs,
+        &child_dir,
+        A_SHORT_WAIT,
+    )
+    .expect("the wait the child's start recorded");
     write_pending_question_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &child_dir,
         &PendingQuestion {
             kind: "permission".to_string(),
@@ -116,7 +120,7 @@ fn a_host_whose_child_is_orchestrated_on(
         .unwrap()
         .extend(active.iter().map(|id| id.to_string()));
     let service = ActivityServiceImpl::new(ActivityPorts {
-        fs: Arc::new(tddy_fs::DiskFs),
+        fs: Arc::new(tddy_fs_testing::DiskFs),
         os_users: Arc::new(|_token: &str| {
             Err(Status::unauthenticated("no token on the hook path"))
         }),
@@ -227,7 +231,7 @@ fn write_claude_cli_session(session_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

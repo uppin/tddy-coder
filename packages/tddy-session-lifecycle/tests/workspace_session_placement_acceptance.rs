@@ -70,7 +70,7 @@ fn a_daemon() -> ADaemon {
         AGENT_SESSION_TYPE,
         &stub,
         sessions_base.clone(),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
     ));
     service.install_sandbox_rpc_bridge();
     ADaemon {

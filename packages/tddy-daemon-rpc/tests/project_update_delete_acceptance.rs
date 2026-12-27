@@ -267,7 +267,7 @@ fn a_host_owning_the_project(id: &'static str, peers: &Arc<InProcessPeers>) -> H
 fn a_host_without_the_project(id: &'static str, peers: &Arc<InProcessPeers>) -> Host {
     let data = tempfile::tempdir().unwrap();
     let checkout = tempfile::tempdir().unwrap();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let daemon = Arc::new(a_daemon_named(
         id,
         data.path(),

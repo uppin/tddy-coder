@@ -57,7 +57,8 @@ impl AHost {
             write_session(data_dir.path(), ADA, session, PROJECT);
         }
         let (log, bus) = a_log_over(data_dir.path());
-        let watches = SessionWatchStore::open(data_dir.path()).expect("the store opens");
+        let watches = SessionWatchStore::open_on(tddy_fs_testing::disk_fs(), data_dir.path())
+            .expect("the store opens");
         Self {
             data_dir,
             log,
@@ -68,7 +69,8 @@ impl AHost {
 
     /// The same host's watches as a restarted daemon opens them.
     fn reopened_watches(&self) -> SessionWatchStore {
-        SessionWatchStore::open(self.data_dir.path()).expect("the store reopens")
+        SessionWatchStore::open_on(tddy_fs_testing::disk_fs(), self.data_dir.path())
+            .expect("the store reopens")
     }
 
     /// A watch of the orchestrator over `sessions`, matching `kinds`, with `options`.

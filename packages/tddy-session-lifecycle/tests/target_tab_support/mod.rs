@@ -66,7 +66,7 @@ pub fn a_target_session_whose_shells_resolve_through(
     let sessions_dir = tempfile::tempdir().unwrap();
     let sessions_base = sessions_dir.path().to_path_buf();
     a_recorded_target_session(&sessions_base);
-    let terminals = Arc::new(CliSessionManager::new());
+    let terminals = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config,
         sessions_base.clone(),

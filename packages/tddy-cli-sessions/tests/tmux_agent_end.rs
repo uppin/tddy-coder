@@ -80,7 +80,8 @@ impl Drop for PrivateTmux {
 /// A manager whose detach watcher checks every [`WATCH_INTERVAL`], with `SESSION`'s main attached
 /// to the agent's tmux session.
 async fn a_main_attached_to(tmux: &PrivateTmux, worktree: &Path) -> CliSessionManager {
-    let manager = CliSessionManager::new().with_detach_watch_interval(WATCH_INTERVAL);
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_detach_watch_interval(WATCH_INTERVAL);
     let user = std::env::var("USER").expect("USER names the OS user running the test");
     manager
         .attach_main_to_tmux(

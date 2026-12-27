@@ -77,7 +77,7 @@ impl ACursorHost {
     /// The host's activity handlers, built afresh as each of the daemon's calls builds them.
     fn service(&self) -> ActivityServiceImpl {
         ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",
@@ -361,11 +361,14 @@ impl ACursorHost {
 
     /// The call ids of the session's activity log, each call once, in order.
     fn logged_call_ids(&self) -> Vec<String> {
-        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &self.session_dir())
-            .expect("the activity log reads")
-            .into_iter()
-            .map(|record| record.call_id)
-            .collect()
+        tddy_core::agent_activity::read_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir(),
+        )
+        .expect("the activity log reads")
+        .into_iter()
+        .map(|record| record.call_id)
+        .collect()
     }
 }
 
@@ -493,7 +496,7 @@ fn write_session(data_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

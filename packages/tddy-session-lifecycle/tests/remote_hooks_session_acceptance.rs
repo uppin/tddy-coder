@@ -106,7 +106,7 @@ fn a_daemon_with_a_reachable_target() -> ADaemonWithATarget {
         &an_agent_that_fires_its_start_hook(),
     );
 
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = Arc::new(session_host(
         a_daemon_config(),
         SESSION_TYPE,

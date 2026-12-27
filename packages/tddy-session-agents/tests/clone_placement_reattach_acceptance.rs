@@ -258,7 +258,7 @@ fn a_daemon_with_a_session() -> ADaemonWithASession {
     let session_dir = sessions.path().join(SESSION);
     std::fs::create_dir_all(&session_dir).expect("session dir");
     let metadata = a_session_metadata().with_session_id(SESSION).build();
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("session metadata");
 
     let clones = Arc::new(SessionAgentCloneStore::new());
@@ -266,9 +266,11 @@ fn a_daemon_with_a_session() -> ADaemonWithASession {
         Arc::clone(&clones),
         Arc::new(SessionAgentActivityStore::new()),
         Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+        tddy_fs_testing::disk_fs(),
     ));
     let admission = Arc::new(RecordingAdmission::default());
     let service = SessionAgentServiceImpl::new(SessionAgentPorts {
+        fs: tddy_fs_testing::disk_fs(),
         session_dirs: Arc::new({
             let dir = session_dir.clone();
             move |_token, _session_id| Ok(dir.clone())

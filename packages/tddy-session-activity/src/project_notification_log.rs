@@ -79,7 +79,7 @@ pub type SessionsBaseFor = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 
 /// The project notification log of one daemon: a bus subscriber and the reader of what it kept.
 pub struct ProjectNotificationLog {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     data_dir: PathBuf,
     sessions_base_for: SessionsBaseFor,
     projects: Mutex<HashMap<String, Arc<Project>>>,
@@ -181,17 +181,8 @@ impl ProjectNotificationLog {
     /// notifying session's project.
     ///
     /// An unreadable file is an error: a log is not started over records it could not read.
-    pub fn open(data_dir: &Path, sessions_base_for: SessionsBaseFor) -> anyhow::Result<Self> {
-        Self::open_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            data_dir,
-            sessions_base_for,
-        )
-    }
-
-    /// [`ProjectNotificationLog::open`] through the filesystem port.
     pub fn open_on(
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         data_dir: &Path,
         sessions_base_for: SessionsBaseFor,
     ) -> anyhow::Result<Self> {
@@ -325,8 +316,8 @@ impl ProjectNotificationLog {
             anyhow::anyhow!("no sessions directory for OS user {}", notification.os_user)
         })?;
         let session_dir = unified_session_dir_path(&sessions_base, &notification.session_id);
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
-            .map_err(|e| {
+        let metadata =
+            tddy_core::read_session_metadata_on(&*self.fs, &session_dir).map_err(|e| {
                 anyhow::anyhow!(
                     "session {} has no readable record: {e}",
                     notification.session_id
@@ -338,7 +329,7 @@ impl ProjectNotificationLog {
         // No changeset at all: a session nobody started. One that exists but cannot be read is a
         // delivery error — recording it as "no orchestrator" would silently drop it from its
         // orchestrator's `started_by_me` view.
-        let orchestrator = match tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
+        let orchestrator = match tddy_core::read_changeset_on(&*self.fs, &session_dir) {
             Ok(changeset) => changeset.orchestrator_session_id,
             Err(WorkflowError::ChangesetMissing(_)) => None,
             Err(e) => {
@@ -357,7 +348,7 @@ impl ProjectNotificationLog {
 /// held across the append, so the file's lines are in `seq` order and a record is either recorded
 /// whole or not at all.
 fn append_held(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     state: &mut ProjectState,
     held: Held,

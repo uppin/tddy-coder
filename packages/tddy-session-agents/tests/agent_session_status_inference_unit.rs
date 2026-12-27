@@ -335,7 +335,7 @@ fn the_store_seeds_the_newest_transcript_frame_when_nothing_has_been_observed() 
         &a_read_frame(ToolCallStatus::InProgress),
     )
     .unwrap();
-    let store = SessionAgentInferenceStore::new();
+    let store = SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs());
 
     // When
     store
@@ -356,12 +356,12 @@ fn the_store_seeds_from_the_durable_activity_log_when_there_is_no_acp_transcript
     let temp = tempfile::tempdir().unwrap();
     let session_dir = a_session_dir(temp.path(), "activity-only-1");
     append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_read_record("call-1", STATUS_RUNNING),
     )
     .unwrap();
-    let store = SessionAgentInferenceStore::new();
+    let store = SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs());
 
     // When
     store
@@ -387,7 +387,7 @@ fn a_live_observation_outranks_what_the_transcript_had_on_disk() {
         &a_read_frame(ToolCallStatus::InProgress),
     )
     .unwrap();
-    let store = SessionAgentInferenceStore::new();
+    let store = SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs());
     store.observe("raced-1", an_observed(ManagedAgentState::Prompting, "done"));
 
     // When the seed runs afterwards
@@ -405,7 +405,7 @@ fn seeding_a_session_that_has_written_nothing_leaves_it_unobserved() {
     // Given a session directory with neither store on disk
     let temp = tempfile::tempdir().unwrap();
     let session_dir = a_session_dir(temp.path(), "empty-1");
-    let store = SessionAgentInferenceStore::new();
+    let store = SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs());
 
     // When
     store
@@ -419,7 +419,7 @@ fn seeding_a_session_that_has_written_nothing_leaves_it_unobserved() {
 #[test]
 fn the_store_answers_per_session_so_one_sessions_call_is_never_anothers() {
     // Given two sessions observed doing different things
-    let store = SessionAgentInferenceStore::new();
+    let store = SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs());
     store.observe(
         "sess-a",
         an_observed(ManagedAgentState::ExecutingTool, "Bash cargo test"),
@@ -443,7 +443,7 @@ fn the_store_answers_per_session_so_one_sessions_call_is_never_anothers() {
 #[test]
 fn forgetting_a_session_drops_what_it_was_last_seen_doing() {
     // Given
-    let store = SessionAgentInferenceStore::new();
+    let store = SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs());
     store.observe(
         "deleted-1",
         an_observed(ManagedAgentState::ExecutingTool, "Bash cargo test"),
@@ -459,7 +459,7 @@ fn forgetting_a_session_drops_what_it_was_last_seen_doing() {
 #[test]
 fn an_oversized_multi_line_summary_is_cut_to_one_line_before_it_is_stored() {
     // Given an agent that wrote a paragraph — a whole-roster broadcast cannot carry one
-    let store = SessionAgentInferenceStore::new();
+    let store = SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs());
     let paragraph = format!("first line\n{}", "x".repeat(200));
     store.observe(
         "verbose-1",
@@ -486,7 +486,7 @@ async fn a_record_published_after_tailing_starts_becomes_the_sessions_latest_act
     let temp = tempfile::tempdir().unwrap();
     let session_dir = a_session_dir(temp.path(), "tailed-1");
     let hub = Arc::new(AgentActivityHub::default());
-    let store = Arc::new(SessionAgentInferenceStore::new());
+    let store = Arc::new(SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs()));
     store.ensure_tailing(&hub, "tailed-1", &session_dir);
 
     // When the daemon records a call for it
@@ -519,7 +519,7 @@ async fn tailing_a_session_twice_does_not_replace_what_the_first_tail_observed()
     )
     .unwrap();
     let hub = Arc::new(AgentActivityHub::default());
-    let store = Arc::new(SessionAgentInferenceStore::new());
+    let store = Arc::new(SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs()));
     store.ensure_tailing(&hub, "twice-1", &session_dir);
     store.observe(
         "twice-1",

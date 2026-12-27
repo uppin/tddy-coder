@@ -244,9 +244,13 @@ impl Default for HostRegistries {
                 tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
             ),
             pending_answers: Arc::new(tddy_session_activity::pending_answers::PendingAnswers::new()),
-            path_access_requests: tddy_session_activity::path_access::PathAccessRequests::new(),
+            path_access_requests: tddy_session_activity::path_access::PathAccessRequests::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            ),
             session_agent_inference: Arc::new(
-                crate::session_agent_inference::SessionAgentInferenceStore::new(),
+                crate::session_agent_inference::SessionAgentInferenceStore::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                ),
             ),
             remote_hook_followers:
                 tddy_agent_launch::remote_hook_follower::RemoteHookFollowers::new(),

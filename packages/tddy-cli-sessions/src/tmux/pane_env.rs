@@ -51,16 +51,7 @@ pub fn pane_command(env_file: &Path, argv: &[String]) -> Vec<String> {
 /// existing file is never written through. A relative `session_dir`, or a variable name that is not
 /// a shell name, is refused.
 pub fn write_pane_env_file(
-    session_dir: &Path,
-    owner: Option<PaneEnvOwner>,
-    env: &[(String, String)],
-) -> Result<PathBuf, TmuxError> {
-    write_pane_env_file_on(&tddy_fs::DiskFs, session_dir, owner, env)
-}
-
-/// [`write_pane_env_file`] through the filesystem port.
-pub fn write_pane_env_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     owner: Option<PaneEnvOwner>,
     env: &[(String, String)],
@@ -86,7 +77,7 @@ pub fn write_pane_env_file_on(
         .map_err(|e| io_error("create", &path, e))
         .and_then(|()| hand_to(&path, owner));
     if let Err(error) = written {
-        remove_pane_env_file_on(fs, &path);
+        remove_pane_env_file(fs, &path);
         return Err(error);
     }
     Ok(path)
@@ -95,12 +86,7 @@ pub fn write_pane_env_file_on(
 /// Remove a pane environment file the pane will never source (its start failed). A file that is
 /// already gone is fine; any other failure is logged, since the start's own error is the one the
 /// caller reports.
-pub fn remove_pane_env_file(path: &Path) {
-    remove_pane_env_file_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`remove_pane_env_file`] through the filesystem port.
-pub fn remove_pane_env_file_on(fs: &dyn tddy_fs::Fs, path: &Path) {
+pub fn remove_pane_env_file(fs: &dyn tddy_fs_contract::Fs, path: &Path) {
     match fs.remove_file(path) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -253,7 +239,13 @@ mod tests {
         let session_dir = tempfile::tempdir().unwrap();
 
         // When
-        let path = write_pane_env_file(session_dir.path(), None, &the_session_env()).unwrap();
+        let path = write_pane_env_file(
+            &tddy_fs_testing::DiskFs,
+            session_dir.path(),
+            None,
+            &the_session_env(),
+        )
+        .unwrap();
 
         // Then
         assert_eq!(
@@ -274,7 +266,13 @@ mod tests {
     fn the_pane_command_carries_no_environment_value() {
         // Given
         let session_dir = tempfile::tempdir().unwrap();
-        let path = write_pane_env_file(session_dir.path(), None, &the_session_env()).unwrap();
+        let path = write_pane_env_file(
+            &tddy_fs_testing::DiskFs,
+            session_dir.path(),
+            None,
+            &the_session_env(),
+        )
+        .unwrap();
 
         // When
         let command = pane_command(&path, &["/usr/bin/claude".to_string()]);
@@ -291,7 +289,13 @@ mod tests {
     fn the_pane_command_sources_the_values_exactly_deletes_the_file_and_runs_the_argv() {
         // Given
         let session_dir = tempfile::tempdir().unwrap();
-        let path = write_pane_env_file(session_dir.path(), None, &the_session_env()).unwrap();
+        let path = write_pane_env_file(
+            &tddy_fs_testing::DiskFs,
+            session_dir.path(),
+            None,
+            &the_session_env(),
+        )
+        .unwrap();
         let argv = [
             "/bin/sh".to_string(),
             "-c".to_string(),
@@ -319,7 +323,8 @@ mod tests {
         let env = vec![("NOT A NAME".to_string(), "x".to_string())];
 
         // When
-        let refusal = write_pane_env_file(session_dir.path(), None, &env).unwrap_err();
+        let refusal = write_pane_env_file(&tddy_fs_testing::DiskFs, session_dir.path(), None, &env)
+            .unwrap_err();
 
         // Then
         assert!(refusal.to_string().contains("NOT A NAME"), "{refusal}");

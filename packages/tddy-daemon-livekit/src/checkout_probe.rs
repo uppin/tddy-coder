@@ -20,7 +20,7 @@ pub enum CheckoutProbe {
 
 /// Probe `checkout` (a directory that exists) by reading its `.git`.
 #[must_use]
-pub fn probe_checkout(fs: &dyn tddy_fs::Fs, checkout: &Path) -> CheckoutProbe {
+pub fn probe_checkout(fs: &dyn tddy_fs_contract::Fs, checkout: &Path) -> CheckoutProbe {
     let dot_git = checkout.join(".git");
     let metadata = match fs.metadata_follow(&dot_git) {
         Ok(metadata) => metadata,
@@ -29,7 +29,7 @@ pub fn probe_checkout(fs: &dyn tddy_fs::Fs, checkout: &Path) -> CheckoutProbe {
         }
         Err(_) => return CheckoutProbe::Repository,
     };
-    if metadata.kind == tddy_fs::FsKind::Dir {
+    if metadata.kind == tddy_fs_contract::FsKind::Dir {
         return CheckoutProbe::Repository;
     }
     let Ok(pointer) = fs.read_to_string(&dot_git) else {
@@ -45,7 +45,7 @@ pub fn probe_checkout(fs: &dyn tddy_fs::Fs, checkout: &Path) -> CheckoutProbe {
     };
     let resolved = checkout.join(gitdir);
     match fs.metadata_follow(&resolved) {
-        Ok(metadata) if metadata.kind == tddy_fs::FsKind::Dir => CheckoutProbe::Repository,
+        Ok(metadata) if metadata.kind == tddy_fs_contract::FsKind::Dir => CheckoutProbe::Repository,
         Ok(_) => CheckoutProbe::MissingGitDir(resolved),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             CheckoutProbe::MissingGitDir(resolved)
@@ -65,7 +65,7 @@ mod tests {
         std::fs::write(checkout.path().join(".git"), "not a gitdir pointer\n").unwrap();
 
         // When it is probed
-        let probed = probe_checkout(&tddy_fs::DiskFs, checkout.path());
+        let probed = probe_checkout(&tddy_fs_testing::DiskFs, checkout.path());
 
         // Then it is no git checkout at all
         assert_eq!(probed, CheckoutProbe::NoGitDir);
@@ -79,7 +79,7 @@ mod tests {
         std::fs::write(checkout.path().join(".git"), "gitdir: actual-gitdir\n").unwrap();
 
         // When it is probed
-        let probed = probe_checkout(&tddy_fs::DiskFs, checkout.path());
+        let probed = probe_checkout(&tddy_fs_testing::DiskFs, checkout.path());
 
         // Then it is a repository
         assert_eq!(probed, CheckoutProbe::Repository);
@@ -92,7 +92,7 @@ mod tests {
         std::fs::write(checkout.path().join(".git"), "gitdir: gone-gitdir\n").unwrap();
 
         // When it is probed
-        let probed = probe_checkout(&tddy_fs::DiskFs, checkout.path());
+        let probed = probe_checkout(&tddy_fs_testing::DiskFs, checkout.path());
 
         // Then the pruned gitdir is named by its resolved path
         assert_eq!(

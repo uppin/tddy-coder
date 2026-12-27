@@ -25,6 +25,8 @@ use crate::session_agent_roster::SessionAgentRosterStore;
 /// The session host's roster fields, borrowed for one call.
 #[derive(Clone, Copy)]
 pub struct AgentRosterState<'a> {
+    /// Where session, project and agent-def files are read and written.
+    pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The daemon's configuration.
     pub config: &'a DaemonConfig,
     /// The daemon's data root — the parent of every user's sessions and projects.

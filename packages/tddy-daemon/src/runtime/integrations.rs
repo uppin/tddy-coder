@@ -59,6 +59,7 @@ impl Registries {
         ));
         let shared_cli_manager = Arc::new(
             tddy_session_lifecycle::cli_session_manager::CliSessionManager::with_task_registry(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 task_registry,
             ),
         );
@@ -70,11 +71,15 @@ impl Registries {
         // rooms this daemon holds.
         let shared_session_rooms = match metrics {
             Some(metrics) => Arc::new(
-                tddy_daemon_livekit::session_room::SessionRoomRegistry::new(git.clone())
-                    .with_metrics(metrics, open_rooms),
+                tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
+                    git.clone(),
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )
+                .with_metrics(metrics, open_rooms),
             ),
             None => Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
                 git.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             )),
         };
         // The owning daemons admitted to those rooms: the host records the first admit, the admission

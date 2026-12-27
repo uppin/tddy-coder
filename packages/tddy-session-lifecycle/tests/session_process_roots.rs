@@ -122,7 +122,7 @@ async fn a_pty_run_session_is_rooted_at_its_agent_and_its_shell_terminals() {
     // Given
     let data_dir = tempfile::tempdir().expect("tempdir");
     let worktree = tempfile::tempdir().expect("tempdir");
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     write_metadata(&session_dir(data_dir.path(), "s-pty"), "s-pty", "");
     let agent = an_agent_main(&manager, "s-pty", worktree.path()).await;
     let shell = manager
@@ -148,7 +148,7 @@ async fn a_tmux_run_session_is_rooted_at_its_pane_not_the_tmux_client() {
     // Given a live main (standing in for the tmux client) and a pane the session dir records
     let data_dir = tempfile::tempdir().expect("tempdir");
     let worktree = tempfile::tempdir().expect("tempdir");
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let pane = a_pane();
     let dir = session_dir(data_dir.path(), "s-tmux");
     write_metadata(
@@ -178,7 +178,7 @@ async fn a_tmux_run_session_whose_pane_pid_was_reused_is_left_out() {
     // Given a recorded start that is not the start of the process now holding the pid
     let data_dir = tempfile::tempdir().expect("tempdir");
     let worktree = tempfile::tempdir().expect("tempdir");
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let pane = a_pane();
     let dir = session_dir(data_dir.path(), "s-reused");
     write_metadata(
@@ -204,7 +204,7 @@ async fn a_target_session_is_left_out() {
     // Given a live main that is only the transport client of an agent on another machine
     let data_dir = tempfile::tempdir().expect("tempdir");
     let worktree = tempfile::tempdir().expect("tempdir");
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     write_metadata(
         &session_dir(data_dir.path(), "s-target"),
         "s-target",

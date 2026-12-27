@@ -31,6 +31,8 @@ use crate::sandbox_session::{build_sandbox_plan, SandboxRunnerSpawn};
 
 /// What one tool jail is lowered from.
 pub struct ToolJailInputs<'a> {
+    /// The filesystem homes are created and files lowered through.
+    pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The tool the jail exists to run: its `home:` is the jail's `HOME`.
     pub tool: &'a ResolvedTool,
     /// The tool and its resolved deps, deps first (a closure from `resolve_closure`).
@@ -75,6 +77,7 @@ pub struct ToolJailGrants {
 /// copied into it, before the jail exists.
 pub fn lower_tool_jail(inputs: &ToolJailInputs<'_>) -> Result<ToolJailGrants, Status> {
     let ToolJailInputs {
+        fs,
         tool,
         closure,
         defs,
@@ -96,12 +99,11 @@ pub fn lower_tool_jail(inputs: &ToolJailInputs<'_>) -> Result<ToolJailGrants, St
         host_home,
     };
 
-    let home = lower_home(&tddy_fs::DiskFs, &tool_def.home, &paths).map_err(home_status)?;
+    let home = lower_home(&**fs, &tool_def.home, &paths).map_err(home_status)?;
     let files: Vec<FileItem> = defs.iter().flat_map(|def| def.files.clone()).collect();
-    let file_grants =
-        lower_files_on(&tddy_fs::DiskFs, &files, &home.home, &paths).map_err(|e| {
-            Status::internal(format!("place the files of {} in its home: {e}", tool.id))
-        })?;
+    let file_grants = lower_files_on(&**fs, &files, &home.home, &paths).map_err(|e| {
+        Status::internal(format!("place the files of {} in its home: {e}", tool.id))
+    })?;
     let secret_items: Vec<SecretItem> = defs.iter().flat_map(|def| def.secrets.clone()).collect();
     let secrets = lower_secrets(&secret_items, route.is_some(), host);
     let policy_sections: Vec<PolicySection> = defs.iter().map(|def| def.policy.clone()).collect();
@@ -116,11 +118,7 @@ pub fn lower_tool_jail(inputs: &ToolJailInputs<'_>) -> Result<ToolJailGrants, St
     let (declared, oauth_declared) = lower_network(closure);
     let egress = with_route_hosts(declared, route);
     let bin_dir = scratch_dir.join("bin");
-    let tool_grants = lower_tools(
-        closure,
-        &bin_dir,
-        &HostBinaryLibraries(std::sync::Arc::new(tddy_fs::DiskFs)),
-    );
+    let tool_grants = lower_tools(closure, &bin_dir, &HostBinaryLibraries(fs.clone()));
     // What the binary itself needs to run under the jail: the OS baseline, toolchain directories
     // and its loader dependencies.
     let mut reads = process_exec_reads(&tool.binary);
@@ -232,10 +230,11 @@ fn url_host(value: &str) -> Option<HostPattern> {
 /// tool's reads, links, secrets, policy and egress come from its definition and replace what the
 /// runner's argv would imply.
 pub fn build_tool_jail_plan(
+    fs: &dyn tddy_fs_contract::Fs,
     spawn: SandboxRunnerSpawn,
     grants: ToolJailGrants,
 ) -> Result<SandboxPlan, SandboxError> {
-    let mut plan = build_sandbox_plan(spawn)?;
+    let mut plan = build_sandbox_plan(fs, spawn)?;
     plan.reads.extend(grants.reads);
     plan.symlinks.extend(grants.symlinks);
     plan.policy = grants.policy;

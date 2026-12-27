@@ -161,7 +161,7 @@ fn pid_alive(pid: u32) -> bool {
 #[serial_test::serial]
 async fn start_terminal_registers_under_fresh_id_distinct_from_main() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
 
     // When
@@ -188,7 +188,7 @@ async fn start_terminal_registers_under_fresh_id_distinct_from_main() {
 #[serial_test::serial]
 async fn list_terminals_includes_main_reserved_id_and_started_shell() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let _worktree = start_main_terminal(&manager).await;
     let shell = manager
         .start_terminal(SESSION_ID, _worktree.path().to_path_buf(), SHELL, None)
@@ -225,7 +225,7 @@ async fn list_terminals_includes_main_reserved_id_and_started_shell() {
 #[serial_test::serial]
 async fn started_terminal_runs_login_shell_in_worktree() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     let marker = worktree
         .path()
@@ -253,7 +253,7 @@ async fn started_terminal_runs_login_shell_in_worktree() {
 #[serial_test::serial]
 async fn get_terminal_resolves_started_terminal_by_id() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     let handle = manager
         .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
@@ -289,7 +289,7 @@ async fn get_terminal_resolves_started_terminal_by_id() {
 #[serial_test::serial]
 async fn stop_terminal_kills_process_and_deregisters() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     let handle = manager
         .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
@@ -340,7 +340,7 @@ async fn stop_terminal_kills_process_and_deregisters() {
 #[serial_test::serial]
 async fn start_terminal_session_returns_fresh_terminal_id() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
@@ -372,7 +372,7 @@ async fn start_terminal_session_returns_fresh_terminal_id() {
 #[serial_test::serial]
 async fn list_terminal_sessions_returns_main_and_started() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
@@ -419,7 +419,7 @@ async fn list_terminal_sessions_returns_main_and_started() {
 #[serial_test::serial]
 async fn stop_terminal_session_removes_from_list() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
@@ -471,7 +471,7 @@ async fn stop_terminal_session_removes_from_list() {
 #[serial_test::serial]
 async fn stop_terminal_session_rejecting_main_returns_invalid_argument() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
@@ -499,7 +499,7 @@ async fn stop_terminal_session_rejecting_main_returns_invalid_argument() {
 #[tokio::test]
 async fn terminal_session_rpcs_require_valid_token() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
     // When / Then — start
@@ -545,7 +545,7 @@ async fn terminal_session_rpcs_require_valid_token() {
 #[serial_test::serial]
 async fn stream_terminal_output_routes_by_terminal_id() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
@@ -608,7 +608,7 @@ async fn stream_terminal_output_routes_by_terminal_id() {
 #[serial_test::serial]
 async fn send_terminal_input_targets_identified_terminal() {
     // Given
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 

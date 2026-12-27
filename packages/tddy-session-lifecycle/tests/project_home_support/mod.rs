@@ -117,15 +117,19 @@ pub fn a_home_daemon_keeping_session_watches(
         |host, data| {
             let base = data.to_path_buf();
             let log = Arc::new(
-                tddy_session_activity::project_notification_log::ProjectNotificationLog::open(
+                tddy_session_activity::project_notification_log::ProjectNotificationLog::open_on(
+                    tddy_fs_testing::disk_fs(),
                     data,
                     Arc::new(move |_os_user: &str| Some(base.clone())),
                 )
                 .expect("the notification log opens"),
             );
             let watches = Arc::new(
-                tddy_session_activity::session_watches::SessionWatchStore::open(data)
-                    .expect("the session watches open"),
+                tddy_session_activity::session_watches::SessionWatchStore::open_on(
+                    tddy_fs_testing::disk_fs(),
+                    data,
+                )
+                .expect("the session watches open"),
             );
             *kept.lock().unwrap() = Some((Arc::clone(&watches), Arc::clone(&log)));
             host.with_project_notification_log(log)
@@ -212,7 +216,7 @@ fn build_home_daemon(
     let stub = tempfile::tempdir().unwrap();
     let claude = write_argv_and_env_script(stub.path());
     let (cfg, config) = write_daemon_config(extra_config_yaml);
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let mut host =
         minimal_service_with_manager(config, data.path().to_path_buf(), Arc::clone(&manager));
     if coding_agents {

@@ -26,7 +26,8 @@ struct AHost {
 impl AHost {
     fn new() -> Self {
         let data_dir = tempfile::tempdir().unwrap();
-        let store = SessionWatchStore::open(data_dir.path()).expect("the store opens");
+        let store = SessionWatchStore::open_on(tddy_fs_testing::disk_fs(), data_dir.path())
+            .expect("the store opens");
         Self {
             _data_dir: data_dir,
             store,

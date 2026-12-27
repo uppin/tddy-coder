@@ -18,11 +18,11 @@ pub const ROSTER_FILE: &str = "host-roster.yaml";
 /// Reads and writes `host-roster.yaml` files.
 #[derive(Debug, Clone)]
 pub struct HostRosterStore {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl HostRosterStore {
-    pub fn new(fs: Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self { fs }
     }
 

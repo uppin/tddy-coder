@@ -25,7 +25,7 @@ use crate::service::ActivityServiceImpl;
 /// The marker an armed rotation leaves in its session directory.
 const ARMED_MARKER: &str = ".conversation-rotation-armed";
 
-fn rotation_state(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> RotationState {
+fn rotation_state(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> RotationState {
     if fs.exists(&session_dir.join(ARMED_MARKER)) {
         RotationState::Armed
     } else {
@@ -34,7 +34,7 @@ fn rotation_state(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> RotationState {
 }
 
 fn set_rotation_state(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     state: RotationState,
 ) -> Result<(), Status> {
@@ -58,8 +58,9 @@ impl ActivityServiceImpl {
         session_dir: &Path,
         req: &ReportSessionStatusRequest,
     ) -> Result<(), Status> {
+        let fs = &*self.ports.fs;
         // Read after the status was written: the record this rewrites must carry it.
-        let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let meta = tddy_core::read_session_metadata_on(fs, session_dir)
             .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let session_type = meta.session_type.as_deref().unwrap_or("");
         let Some(spec) = self.agents.for_session_type(session_type) else {
@@ -67,7 +68,14 @@ impl ActivityServiceImpl {
         };
         let conversation = spec.conversation();
         if let ConversationSlot::HookReported { hook, id_field } = conversation {
-            return follow_hook_reported_conversation(session_dir, &meta, req, &hook, &id_field);
+            return follow_hook_reported_conversation(
+                fs,
+                session_dir,
+                &meta,
+                req,
+                &hook,
+                &id_field,
+            );
         }
         let Some(rotation) = conversation.rotation() else {
             return Ok(());
@@ -92,7 +100,7 @@ impl ActivityServiceImpl {
             }
             RotationStep::RotateTo(next) => {
                 set_rotation_state(&*self.ports.fs, session_dir, RotationState::Idle)?;
-                record_rotation(session_dir, &meta, next)
+                record_rotation(fs, session_dir, &meta, next)
             }
         }
     }
@@ -100,6 +108,7 @@ impl ActivityServiceImpl {
 
 /// Record a hook-reported conversation id when `req` matches `hook` and carries a non-empty `id_field`.
 fn follow_hook_reported_conversation(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     meta: &SessionMetadata,
     req: &ReportSessionStatusRequest,
@@ -118,11 +127,12 @@ fn follow_hook_reported_conversation(
     else {
         return Ok(());
     };
-    record_hook_reported_conversation(session_dir, meta, reported_id)
+    record_hook_reported_conversation(fs, session_dir, meta, reported_id)
 }
 
 /// Record a hook-reported conversation id (`HookReported`) into `.session.yaml` `agent_conversations`.
 fn record_hook_reported_conversation(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     meta: &SessionMetadata,
     reported_id: String,
@@ -144,12 +154,17 @@ fn record_hook_reported_conversation(
     ) {
         return Ok(());
     }
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
+    write_session_metadata_on(fs, session_dir, &updated)
         .map_err(|e| Status::internal(format!("failed to record the reported conversation: {e}")))
 }
 
 /// Append `next` to the session's list, seeding a list-less session with its own id first.
-fn record_rotation(session_dir: &Path, meta: &SessionMetadata, next: String) -> Result<(), Status> {
+fn record_rotation(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    meta: &SessionMetadata,
+    next: String,
+) -> Result<(), Status> {
     let now = tddy_daemon_kernel::now_unix_ms();
     let mut updated = meta.clone();
     if updated.agent_conversations.is_empty() {
@@ -171,6 +186,6 @@ fn record_rotation(session_dir: &Path, meta: &SessionMetadata, next: String) -> 
             reason: AgentConversationReason::Rotate,
         },
     );
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
+    write_session_metadata_on(fs, session_dir, &updated)
         .map_err(|e| Status::internal(format!("failed to record the conversation rotation: {e}")))
 }

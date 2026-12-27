@@ -35,6 +35,7 @@ pub(crate) fn prepare_managed_workflow_inner(
 ) -> Result<ManagedLaunch, Status> {
     let mw = match resume_at {
         Some(goal) => tddy_cli_sessions::session_toolcall::resume_managed_workflow(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             session_id,
             recipe,
             session_dir,
@@ -47,6 +48,7 @@ pub(crate) fn prepare_managed_workflow_inner(
             ssh_key_handler,
         ),
         None => tddy_cli_sessions::session_toolcall::set_up_managed_workflow(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             session_id,
             recipe,
             session_dir,

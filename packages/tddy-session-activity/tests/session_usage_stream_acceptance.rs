@@ -61,7 +61,7 @@ struct ADaemon {
 fn a_daemon() -> ADaemon {
     let data_dir = tempfile::tempdir().expect("a data dir");
     let service = ActivityServiceImpl::new(ActivityPorts {
-        fs: Arc::new(tddy_fs::DiskFs),
+        fs: Arc::new(tddy_fs_testing::DiskFs),
         os_users: Arc::new(|token: &str| {
             if token == TOKEN {
                 Ok(OS_USER.to_string())
@@ -102,7 +102,7 @@ impl ADaemon {
     fn with_a_recorded_acme_session(self) -> Self {
         std::fs::create_dir_all(self.session_dir()).expect("mkdir session");
         write_usage_context_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.session_dir(),
             &UsageContextFile {
                 spec_id: "acme".to_string(),

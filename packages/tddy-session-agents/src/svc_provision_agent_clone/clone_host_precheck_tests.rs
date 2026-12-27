@@ -94,6 +94,7 @@ fn a_roster_with_no_common_room() -> AgentRoster {
     let coding_agents = Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty());
     let clones = Arc::new(SessionAgentCloneStore::new());
     AgentRoster {
+        fs: tddy_fs_testing::disk_fs(),
         config: config.clone(),
         tddy_data_dir: std::env::temp_dir(),
         user_resolver: Arc::new(|_| None),
@@ -107,6 +108,7 @@ fn a_roster_with_no_common_room() -> AgentRoster {
             Arc::clone(&clones),
             Arc::new(SessionAgentActivityStore::new()),
             Arc::clone(&coding_agents),
+            tddy_fs_testing::disk_fs(),
         )),
         session_agent_clones: clones,
         hosted_agent_clones: Arc::new(HostedAgentClones::default()),

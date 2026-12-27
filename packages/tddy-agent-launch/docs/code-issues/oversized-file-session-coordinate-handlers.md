@@ -18,6 +18,7 @@
 | 2026-12-26 | 531 → 540 | **worse** by 9: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 555 | **worse** by 15 (540 → 555): touched by `#flat-deps` 9/15 (#1379) (arguments of calls that now take the `Fs` port). Still over budget |
 | 2026-12-26 | 557 | **worse** by 2 (555 → 557): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 539 | **better** by 18 (557 → 539): `#flat-deps` 14/15 (#1384) passes the `Fs` port here (+6) and moves the two wire mappers to `session_entry_wire.rs`. Still over budget |
 
 ## What would close it
 

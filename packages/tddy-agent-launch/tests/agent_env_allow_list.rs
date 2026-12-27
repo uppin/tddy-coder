@@ -131,7 +131,7 @@ async fn a_pty_agent_sees_no_unlisted_daemon_variable() {
     a_daemon_holding_a_marker_tddy_config_and_two_provider_keys();
     let stub = an_env_recording_agent();
     let worktree = tempfile::tempdir().expect("worktree");
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
 
     // When
     let _handle = launch_host_pty(
@@ -169,7 +169,7 @@ async fn a_pty_agent_sees_its_pass_env_its_launch_env_and_the_base_set() {
     a_daemon_holding_a_marker_tddy_config_and_two_provider_keys();
     let stub = an_env_recording_agent();
     let worktree = tempfile::tempdir().expect("worktree");
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
 
     // When
     let _handle = launch_host_pty(

@@ -51,7 +51,7 @@ impl ProcessTabHolder for RecordingHolder {
 
 /// A manager holding `SESSION`'s `tddy-coder` as a process tab; the returned sender reports its end.
 async fn a_manager_holding_a_tddy_coder() -> (CliSessionManager, ExitSender, Arc<RecordingHolder>) {
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let holder = Arc::new(RecordingHolder::default());
     let (exit_tx, exit_rx) = exit_channel();
     manager
@@ -145,7 +145,7 @@ async fn signalling_a_process_tab_reaches_its_holder() {
 #[tokio::test]
 async fn signalling_a_session_without_a_process_tab_is_refused_as_not_held() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
     // When
     let refusal = manager.signal_process_tab(SESSION, libc::SIGTERM).await;

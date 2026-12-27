@@ -68,6 +68,7 @@ impl DaemonSessionHost {
     fn session_agent_ports(&self) -> SessionAgentPorts {
         let for_dirs = self.agent_roster();
         SessionAgentPorts {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
             // `roster_session_dir` authenticates **before** it resolves, which is load-bearing
             // rather than tidy: attaching an agent owned by another daemon contacts that peer and
             // provisions a checkout on it, so a check that ran afterwards would let an

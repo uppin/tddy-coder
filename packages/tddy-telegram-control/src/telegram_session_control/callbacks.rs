@@ -29,7 +29,8 @@ pub fn parent_candidates_page_for_chain_picker(
     exclude_session_id: &str,
 ) -> anyhow::Result<Vec<tddy_session_lifecycle::session_reader::SessionEntry>> {
     // The picker lists candidates by creation time and never reads whether one is live.
-    let mut parent_candidates = tddy_session_lifecycle::session_reader::list_sessions_in_dir(
+    let mut parent_candidates = tddy_session_lifecycle::session_reader::list_sessions_in_dir_on(
+        &tddy_fs::DiskFs,
         sessions_base,
         &tddy_daemon_kernel::live_sessions::LiveSessions::none(),
     )?;

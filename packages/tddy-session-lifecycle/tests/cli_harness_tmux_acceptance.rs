@@ -101,7 +101,7 @@ async fn a_daemon_with_a_private_tmux(exits_with_banner: bool) -> HarnessTmuxDae
     let stub = a_stub_harness(stub_dir.path(), &launches, &users, exits_with_banner);
     let repo = a_registered_project(sessions_dir.path());
     let (config_dir, config) = a_config_running();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = a_session_host(
         config.clone(),
         &stub,
@@ -295,7 +295,7 @@ impl HarnessTmuxDaemon {
     fn restarted_with_its_manager(&self) -> (Arc<DaemonSessionHost>, Arc<CliSessionManager>) {
         // The daemon that restarts is gone: nothing of it still listens on its agent-tool sockets.
         self.host.agent_tool_sockets().stop_serving();
-        let manager = Arc::new(CliSessionManager::new());
+        let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
         let host = a_session_host(
             self.config.clone(),
             &self.stub,

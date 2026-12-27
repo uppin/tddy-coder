@@ -82,8 +82,8 @@ struct Waiting {
 
 impl Waiting {
     /// Write a grant per requested path into the session's grant store.
-    fn grant(&self) -> Result<(), PathAccessAnswerError> {
-        let store = PathGrantStore::open(&self.session_dir);
+    fn grant(&self, fs: Arc<dyn tddy_fs_contract::Fs>) -> Result<(), PathAccessAnswerError> {
+        let store = PathGrantStore::open_on(fs, &self.session_dir);
         let granted_at_unix_ms = tddy_daemon_kernel::now_unix_ms();
         for path in &self.pending.paths {
             store
@@ -108,14 +108,19 @@ struct Held {
 }
 
 /// Every session's pending access requests on this host. Cheap to clone; clones share the requests.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct PathAccessRequests {
     held: Arc<Mutex<Held>>,
+    /// Where an allowed request writes its grants.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl PathAccessRequests {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
+            held: Arc::default(),
+            fs,
+        }
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -188,7 +193,7 @@ impl PathAccessRequests {
                 request_id: request_id.to_string(),
             })?;
         let outcome = if allow {
-            held.waiting[index].grant()?;
+            held.waiting[index].grant(Arc::clone(&self.fs))?;
             PathAccessOutcome::Allowed
         } else {
             PathAccessOutcome::Denied
@@ -252,7 +257,7 @@ mod tests {
     #[test]
     fn a_request_is_pending_until_answered() {
         let session = tempfile::tempdir().unwrap();
-        let requests = PathAccessRequests::new();
+        let requests = PathAccessRequests::new(tddy_fs_testing::disk_fs());
         let made = a_request(&requests, session.path());
 
         assert_eq!(requests.pending(SESSION), vec![made.clone()]);
@@ -263,24 +268,25 @@ mod tests {
     #[test]
     fn allowing_writes_a_grant_for_each_path() {
         let session = tempfile::tempdir().unwrap();
-        let requests = PathAccessRequests::new();
+        let requests = PathAccessRequests::new(tddy_fs_testing::disk_fs());
         let made = a_request(&requests, session.path());
 
         requests.answer(SESSION, &made.request_id, true).unwrap();
 
-        let granted: Vec<PathBuf> = PathGrantStore::open(session.path())
-            .grants()
-            .unwrap()
-            .into_iter()
-            .map(|g| g.path)
-            .collect();
+        let granted: Vec<PathBuf> =
+            PathGrantStore::open_on(tddy_fs_testing::disk_fs(), session.path())
+                .grants()
+                .unwrap()
+                .into_iter()
+                .map(|g| g.path)
+                .collect();
         assert_eq!(granted, vec![PathBuf::from("/srv/shared")]);
     }
 
     #[test]
     fn a_relative_path_is_refused() {
         let session = tempfile::tempdir().unwrap();
-        let requests = PathAccessRequests::new();
+        let requests = PathAccessRequests::new(tddy_fs_testing::disk_fs());
 
         let refused = requests.request(
             session.path(),
@@ -295,7 +301,7 @@ mod tests {
 
     #[test]
     fn answering_a_request_that_is_not_pending_is_refused() {
-        let requests = PathAccessRequests::new();
+        let requests = PathAccessRequests::new(tddy_fs_testing::disk_fs());
 
         let refused = requests.answer(SESSION, "access-unknown", true);
 
@@ -310,7 +316,7 @@ mod tests {
     #[tokio::test]
     async fn an_unanswered_request_times_out_and_is_withdrawn() {
         let session = tempfile::tempdir().unwrap();
-        let requests = PathAccessRequests::new();
+        let requests = PathAccessRequests::new(tddy_fs_testing::disk_fs());
         let made = a_request(&requests, session.path());
 
         let outcome = requests
@@ -324,7 +330,7 @@ mod tests {
     #[tokio::test]
     async fn a_waiter_wakes_with_the_answer() {
         let session = tempfile::tempdir().unwrap();
-        let requests = PathAccessRequests::new();
+        let requests = PathAccessRequests::new(tddy_fs_testing::disk_fs());
         let made = a_request(&requests, session.path());
         let waiter = {
             let requests = requests.clone();

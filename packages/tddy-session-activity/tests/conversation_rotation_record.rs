@@ -74,7 +74,7 @@ impl AnActivityHost {
         let data_dir = tempfile::tempdir().expect("a temporary data dir");
         write_session(data_dir.path(), conversations);
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",
@@ -122,7 +122,7 @@ impl AnActivityHost {
 
     /// The conversations `.session.yaml` lists, oldest first, with why each began.
     fn conversations(&self) -> Vec<(String, AgentConversationReason)> {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's .session.yaml")
             .agent_conversations
             .into_iter()
@@ -215,7 +215,7 @@ fn write_session(sessions_base: &Path, conversations: Vec<AgentConversation>) {
         orchestration_mark: None,
         agent_conversations: conversations,
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

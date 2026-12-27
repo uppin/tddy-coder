@@ -36,7 +36,7 @@ fn kill_all_finishes_within_its_deadline_while_the_blocking_pool_is_saturated() 
     let runtime = a_runtime_with_one_blocking_thread();
     runtime.block_on(async {
         // Given a live terminal, and a blocking pool held by someone else's job
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let worktree = tempfile::tempdir().unwrap();
         manager
             .start_terminal_under_id(
