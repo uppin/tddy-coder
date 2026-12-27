@@ -386,9 +386,10 @@ function scanTypeScript(text: string, file: string, out: CargoBuild[]): void {
     let after = at + '"cargo"'.length;
     while (after < source.length && /\s/.test(source[after])) after++;
     if (source[before] === "[") {
-      // An array literal whose first element is "cargo": a spawned command.
+      // An array literal whose first element is "cargo": a spawned command. A command has a
+      // subcommand (or at least a flag) as a literal of its own; ["cargo"] alone is a name.
       const items = stringArrayItems(source, before + 1);
-      out.push({ file, line: lineOf(source, before), command: items.join(" ") });
+      if (items.length >= 2) out.push({ file, line: lineOf(source, before), command: items.join(" ") });
     } else if (source[before] === "(" && source[after] === "," ) {
       // ("cargo", […]) as the argument of a call that spawns a program.
       let p = after + 1;
@@ -397,7 +398,7 @@ function scanTypeScript(text: string, file: string, out: CargoBuild[]): void {
         const name = callNameBefore(source, before);
         if (/spawn|exec|run/i.test(name)) {
           const items = ["cargo", ...stringArrayItems(source, p + 1)];
-          out.push({ file, line: lineOf(source, before), command: items.join(" ") });
+          if (items.length >= 2) out.push({ file, line: lineOf(source, before), command: items.join(" ") });
         }
       }
     }
