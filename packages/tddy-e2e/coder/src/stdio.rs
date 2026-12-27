@@ -4,8 +4,19 @@
 //! `RpcResponse`; the length counts the kind byte and the payload. This is a second implementation of the protocol on
 //! purpose: linking the program's own would compile the code under test into the rig, and would hide a change to the wire.
 
-use tokio::io::{AsyncRead, AsyncWrite};
+use prost::Message;
+use tddy_e2e_wire::envelope::{CallMetadata, RpcRequest, RpcResponse};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
+
+const REQUEST: u8 = 0;
+const RESPONSE: u8 = 1;
+/// Every request of the call carries this id, as the protocol asks.
+const REQUEST_ID: i32 = 1;
+/// A stdio channel is one connection of one client: nothing else shares it, and the program echoes the epoch back, so a
+/// fixed epoch is enough.
+const CLIENT_EPOCH: u32 = 1;
+const CHANNEL_CAPACITY: usize = 64;
 
 /// One bidirectional call: request messages go in, response messages come out, each an encoded protobuf message.
 #[derive(Debug)]
@@ -17,13 +28,130 @@ pub struct Call {
 }
 
 /// Starts a bidirectional call of `service`/`method` over the byte channel. It is the only call on the channel.
-pub fn open_call<R, W>(_from_server: R, _to_server: W, service: &str, method: &str) -> Call
+///
+/// Dropping the request sender ends the call from this side: the last request carries `end_of_stream`.
+pub fn open_call<R, W>(from_server: R, to_server: W, service: &str, method: &str) -> Call
 where
     R: AsyncRead + Unpin + Send + 'static,
     W: AsyncWrite + Unpin + Send + 'static,
 {
-    // TODO(e2e-rigs coder-rig): implement
-    todo!("open {service}/{method}")
+    let (requests, outgoing) = mpsc::channel(CHANNEL_CAPACITY);
+    let (incoming, responses) = mpsc::channel(CHANNEL_CAPACITY);
+    let opening = CallMetadata {
+        service: service.to_string(),
+        method: method.to_string(),
+    };
+    tokio::spawn(send_requests(to_server, outgoing, opening));
+    tokio::spawn(receive_responses(from_server, incoming));
+    Call {
+        requests,
+        responses,
+    }
+}
+
+async fn send_requests<W>(
+    mut to_server: W,
+    mut messages: mpsc::Receiver<Vec<u8>>,
+    opening: CallMetadata,
+) where
+    W: AsyncWrite + Unpin,
+{
+    let mut opening = Some(opening);
+    while let Some(message) = messages.recv().await {
+        let request = RpcRequest {
+            request_id: REQUEST_ID,
+            request_message: message,
+            call_metadata: opening.take(),
+            client_epoch: CLIENT_EPOCH,
+            ..Default::default()
+        };
+        if write_frame(&mut to_server, REQUEST, &request)
+            .await
+            .is_err()
+        {
+            return;
+        }
+    }
+    if opening.is_some() {
+        return;
+    }
+    let closing = RpcRequest {
+        request_id: REQUEST_ID,
+        end_of_stream: true,
+        client_epoch: CLIENT_EPOCH,
+        ..Default::default()
+    };
+    let _ = write_frame(&mut to_server, REQUEST, &closing).await;
+}
+
+async fn write_frame<W, M>(to: &mut W, kind: u8, message: &M) -> std::io::Result<()>
+where
+    W: AsyncWrite + Unpin,
+    M: Message,
+{
+    let payload = message.encode_to_vec();
+    let mut frame = ((payload.len() + 1) as u32).to_be_bytes().to_vec();
+    frame.push(kind);
+    frame.extend(payload);
+    to.write_all(&frame).await?;
+    to.flush().await
+}
+
+async fn receive_responses<R>(mut from_server: R, incoming: mpsc::Sender<Result<Vec<u8>, String>>)
+where
+    R: AsyncRead + Unpin,
+{
+    loop {
+        let response = match next_response(&mut from_server).await {
+            Ok(Some(response)) => response,
+            Ok(None) => return,
+            Err(error) => {
+                let _ = incoming.send(Err(error)).await;
+                return;
+            }
+        };
+        if let Some(error) = response.error {
+            let _ = incoming
+                .send(Err(format!("{}: {}", error.code, error.message)))
+                .await;
+            return;
+        }
+        let closing_only = response.end_of_stream && response.response_message.is_empty();
+        if !closing_only && incoming.send(Ok(response.response_message)).await.is_err() {
+            return;
+        }
+        if response.end_of_stream {
+            return;
+        }
+    }
+}
+
+/// The next response frame, or `None` when the server has closed the channel. Bytes that are no response frame are an
+/// error: a stray write on the channel is never skipped.
+async fn next_response<R>(from_server: &mut R) -> Result<Option<RpcResponse>, String>
+where
+    R: AsyncRead + Unpin,
+{
+    let length = match from_server.read_u32().await {
+        Ok(length) => length as usize,
+        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(error) => return Err(format!("reading a frame: {error}")),
+    };
+    if length == 0 {
+        return Err("an empty frame".to_string());
+    }
+    let mut body = vec![0; length];
+    from_server
+        .read_exact(&mut body)
+        .await
+        .map_err(|error| format!("reading a frame: {error}"))?;
+    let kind = body[0];
+    if kind != RESPONSE {
+        return Err(format!("not a response frame: kind byte {kind}"));
+    }
+    RpcResponse::decode(&body[1..])
+        .map(Some)
+        .map_err(|error| format!("not an RpcResponse: {error}"))
 }
 
 #[cfg(test)]
