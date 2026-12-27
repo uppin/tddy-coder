@@ -24,11 +24,6 @@ each `<testcase time=…>` a test. Compile time is the `cargo nextest` step dura
 
 ## Open
 
-### 1. Split the compile by test target — the biggest remaining item
-
-Measured: the e2e leg would skip **53.3%** of its compile, over the 25% gate. Its own entry:
-[split the compile by test target](./2026-10-04-split-e2e-leg-compile-by-test-target.md).
-
 ### 2. Gates node 4 (#581) left for CI, not yet read
 
 - ~~The kill-the-server drill~~ — resolved by removal: the `workflow_dispatch` input

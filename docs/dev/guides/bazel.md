@@ -639,13 +639,11 @@ The full contract:
 
 ## What is not on Bazel
 
-The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a
-resting state, and each TODO says what it would take.
-
-Every crate of the Rust workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), the last being
-`tddy-desktop` (`packages/tddy-desktop/src-tauri`). What is still out is listed per crate in `docs/dev/todo/`:
-the excluded tests that remain (a live rust-analyzer is the largest single cause; the LiveKit-container
-suites run as `livekit` targets since `#bazel-only-rust` 13/16).
+The aim is that all of the repository's code ends up on Bazel. Every crate of the Rust workspace has a
+`BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), the last being `tddy-desktop`
+(`packages/tddy-desktop/src-tauri`), and every test has a target: no BUILD file lists `excluded_tests`
+and no acceptance list carries an `excluded` line. The per-crate records of what was once left out are
+gone; the open host-capability gaps they found have their own entries in `docs/dev/todo/`.
 
 **`tddy-desktop` builds on Bazel on macOS and Linux, in dev mode.** On Linux wry links `webkit2gtk-4.1`,
 `libsoup-3.0` and `javascriptcoregtk-4.1`, which no other target needs: see [The desktop sysroot](#the-desktop-sysroot).
@@ -758,17 +756,12 @@ Without the annotation the build fails with ``failed to spawn `cmake` ``. `bazel
 A build script that writes into its own source tree (`tddy-workflow-recipes`'s regenerates the committed `generated/`) is not run by Bazel: the
 generator is a function in `build/generate.rs`, `build.rs` calls it, and a test calls it into a temporary directory and compares with the committed files.
 
-Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
-`2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, sandbox,
-subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, integration-tests, session-activity, cli-sessions, agent-launch, index-daemon, sandbox-app.
-They run git, run a workspace binary or need a sandbox, none of which
-Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
+A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
 `--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with
 `tddy_sandbox_fixtures::executable_script::write_executable_script`, which execs it once, untimed, first (macOS's first exec
-of a new file is slow, and slower under load; lesson 44). Each excluded test is also an
-`excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
-that needs a host tool (`cargo`, `rustfmt`) is skipped by full name with `unit_test_skips` and recorded in
-the same TODO. A `[[bin]]` whose source is another package's is an `alias` to that package's target.
+of a new file is slow, and slower under load; lesson 44). An in-crate test
+that needs a host tool (`cargo`, `rustfmt`) is skipped by full name with `unit_test_skips`, the reason
+beside the list in the BUILD file. A `[[bin]]` whose source is another package's is an `alias` to that package's target.
 `unit_tests = False` drops a crate's `-unit` target when its in-crate tests import a crate that is not on
 Bazel. Bazel resolves third-party features over the whole workspace (`serde_json/preserve_order` is on, as
 a workspace-wide test run resolves it, not a single-package one), so a test that depends on a feature its crate does
