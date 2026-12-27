@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-tui/src/virtual_tui.rs`
 **Category:** oversized-file
 **Detected:** 2026-10-25 — `/pr-wrap` file length gate on PR #763 (`#term-snapshot` 4/4)
-**Metrics:** **963 production lines** (2026-10-25) (counted to the first `#[cfg(test)]`; 1,414 total) · budget 500 · **1.9× over**
-**Thresholds breached:** length 963 > 500
+**Metrics:** **962 production lines** (2026-12-27) (counted to the first `#[cfg(test)]`; 1,416 total) · budget 500 · **1.9× over**
+**Thresholds breached:** length 962 > 500
 **Restructure:** not designed
 **Status:** Open — **unclaimed**
 
@@ -15,6 +15,7 @@
 | 2026-10-25 | 963 | first record of the *length*; 901 at the PR's base, **+62** in PR #763 (`#term-snapshot` 4/4): `VIRTUAL_TUI_REPAINT_REQUEST` and `take_repaint_request`, `apply_leading_control_sequences` (repaint requests and resizes at the front of the input buffer), and `resend_mouse_capture` (re-enabling mouse tracking after every full repaint, which now reaches the client led by RIS). Split deferred with the developer's consent (code issues may be deferred in `#term-snapshot`). The file already carries a complexity record, [`complexity-virtual-tui-process-virtual-tui-input-chunk.md`](complexity-virtual-tui-process-virtual-tui-input-chunk.md) |
 | 2026-11-11 | 961 | 963 → 961 in #891 (`#usage-binding 2/5`): the ignored `TokenUsageUpdated` arm and its comment deleted with the event; not otherwise touched |
 | 2026-12-26 | 963 | **worse** by 2 (961 → 963): `#flat-deps` 1/15 (#1371) threads `Arc<dyn Fs>` into `run_virtual_tui`. Split deferred, see the PR |
+| 2026-12-27 | 962 | 963 → 962: the full-repaint fix puts its backend in `headless_backend.rs`; not otherwise touched |
 
 ## What the tool found
 
