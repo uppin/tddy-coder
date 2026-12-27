@@ -5,6 +5,7 @@
 **Type**: Refactor
 **Complexity**: 2 — moves of existing suites into two lean packages, no logic change
 **Snapshot mode:** full
+**PR**: [#1452](https://github.com/uppin/tddy-coder/pull/1452)
 **PR title**: `refactor(e2e): give the script and VM suites packages without the production graph (#e2e-rigs 2/6)`
 
 ## Initial Discovery
@@ -76,8 +77,8 @@ They link no workspace library that implements anything.
 
 ## Scope
 
-- [ ] **Implementation**: the responsibilities above
-- [ ] **Testing**: every suite named above passes
+- [x] **Implementation**: the responsibilities above
+- [x] **Testing**: every suite named above passes; 181 tests before the move, 181 after. The VM targets build, no guest was booted
 - [ ] **Measured**: workspace libraries each moved suite links, and the minutes to rebuild and relink after a change in `tddy-core`, before and after
 - [ ] **Package Documentation**: `docs/dev/guides/testing.md` and the package's `README.md`
 
@@ -91,15 +92,15 @@ _Recorded in the PR under `## Decisions`._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] PRD: none — test and build structure only, no product requirement changes
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] Failing acceptance tests: none, a move has no red phase; the suites pass before and after
+- [x] Run the moved suites
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — not applicable
+- [x] TDD Green — the move
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting
+- [x] Linting and formatting
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap

@@ -19,7 +19,7 @@
 //! Linux: the cgroups jail shares the host filesystem root — the minimal read-only root with
 //! `pivot_root` is unbuilt (docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md) — so the filesystem
 //! assertions below would fail there for a reason that is documented rather than accidental. The
-//! Linux half of this claim belongs in `tddy-e2e`'s VM-backed suite, beside
+//! Linux half of this claim belongs in `tddy-e2e-vm`, beside
 //! `vm_workspace_tool_sandbox_acceptance.rs`.
 
 use std::path::{Path, PathBuf};
@@ -402,7 +402,7 @@ impl AJailedCodebase {
     not(target_os = "macos"),
     ignore = "the Linux cgroups jail shares the host filesystem root (pivot_root unbuilt, \
               docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md), so filesystem confinement is a \
-              macOS claim today; the Linux half belongs in tddy-e2e's VM-backed suite"
+              macOS claim today; the Linux half belongs in tddy-e2e-vm"
 )]
 #[tokio::test]
 async fn a_write_from_a_jailed_codebase_session_lands_inside_the_checkout() {
@@ -432,7 +432,7 @@ async fn a_write_from_a_jailed_codebase_session_lands_inside_the_checkout() {
     not(target_os = "macos"),
     ignore = "the Linux cgroups jail shares the host filesystem root (pivot_root unbuilt, \
               docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md), so filesystem confinement is a \
-              macOS claim today; the Linux half belongs in tddy-e2e's VM-backed suite"
+              macOS claim today; the Linux half belongs in tddy-e2e-vm"
 )]
 #[tokio::test]
 async fn a_shell_from_a_jailed_codebase_session_runs_with_the_checkout_as_its_cwd() {
@@ -462,7 +462,7 @@ async fn a_shell_from_a_jailed_codebase_session_runs_with_the_checkout_as_its_cw
     not(target_os = "macos"),
     ignore = "the Linux cgroups jail shares the host filesystem root (pivot_root unbuilt, \
               docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md), so filesystem confinement is a \
-              macOS claim today; the Linux half belongs in tddy-e2e's VM-backed suite"
+              macOS claim today; the Linux half belongs in tddy-e2e-vm"
 )]
 #[tokio::test]
 async fn a_read_outside_the_checkout_is_refused_by_the_tool_engines_path_containment() {
@@ -496,7 +496,7 @@ async fn a_read_outside_the_checkout_is_refused_by_the_tool_engines_path_contain
     not(target_os = "macos"),
     ignore = "the Linux cgroups jail shares the host filesystem root (pivot_root unbuilt, \
               docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md), so filesystem confinement is a \
-              macOS claim today; the Linux half belongs in tddy-e2e's VM-backed suite"
+              macOS claim today; the Linux half belongs in tddy-e2e-vm"
 )]
 #[tokio::test]
 async fn a_shell_cannot_reach_outside_the_checkout_either() {

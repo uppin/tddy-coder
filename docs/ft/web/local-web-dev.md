@@ -18,7 +18,7 @@ The repo root script **`./web-dev`** starts **`tddy-daemon`** (RPC backend) and 
 | `--build` | Build **every binary the running stack can invoke**, not just the one process the script launches: the **`dev`** set of **`bazel/binaries.tsv`** (`tddy-coder`, `tddy-tools`, `tddy-sandbox-runner`, `tddy-index-daemon`, `tddy-remote-git-repo`, `tddy-askpass`, `tddy-session-sync`, `tddy-git-clone`, `tddy-ios-emulator`). Each is resolved at runtime as a **sibling of the daemon binary**, then as a bare name on `PATH`, **with no existence check** — so without this flag a missing or stale one is never a build error: it surfaces later as a session that will not start, or as a dev run silently driving whatever `./install` last put on `PATH`. `BUILD_TARGETS` still names the launcher's own backend (`tddy-daemon`) and is built with it. |
 | `--resolve-private-repo` | Install the JS dependencies through the **local private npm registry** instead of the public one, by delegating to `bun run local-registry-install` (lock resolution via `scripts/resolve-local-lock.ts`, then a registry-pinned `scripts/local-bun-install.sh`). Set **`LOCAL_REGISTRY_URL`** to override the registry. Opt-in rather than automatic because it rewrites `node_modules` and `bun.lock` resolution for the whole workspace. |
 
-The `dev` set is the single source for that list, shared by both launchers. `packages/tddy-e2e/tests/dev_runtime_binaries.rs` fails if it stops covering every binary `install` ships as a daemon sibling (`DESKTOP_BINARIES`).
+The `dev` set is the single source for that list, shared by both launchers. `packages/tddy-e2e/scripts/tests/dev_runtime_binaries.rs` fails if it stops covering every binary `install` ships as a daemon sibling (`DESKTOP_BINARIES`).
 
 ## Hot reload (HMR) — use the Vite URL
 
@@ -124,7 +124,7 @@ Set `debug: ""` (or comment it out) in `dev.daemon.yaml` to disable. The legacy 
 
 ## Automated checks
 
-Static contract tests live in **`packages/tddy-e2e`** (`web_dev_contract` and `dev_script_contract` modules; `tests/web_dev_script.rs`, `tests/desktop_dev_script.rs`, `tests/dev_runtime_binaries.rs`). Run:
+Static contract tests live in **`packages/tddy-e2e/scripts`** (`web_dev_contract` and `dev_script_contract` modules; `tests/web_dev_script.rs`, `tests/desktop_dev_script.rs`, `tests/dev_runtime_binaries.rs`). Run:
 
 ```bash
 ./test -p tddy-e2e --test web_dev_script --test desktop_dev_script --test dev_runtime_binaries
