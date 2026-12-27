@@ -51,7 +51,7 @@ Starts `tddy-daemon` and the Vite dev server with `/rpc` proxied to the daemon.
 Run just the daemon without the Vite dev server — useful for production or when serving a pre-built bundle:
 
 ```bash
-cargo run -p tddy-daemon -- --config dev.daemon.yaml
+scripts/bazel-run.sh run //packages/tddy-daemon:bin-tddy-daemon -- --config dev.daemon.yaml
 # or after ./release:
 ./target/release/tddy-daemon --config dev.daemon.yaml
 ```
@@ -186,13 +186,13 @@ Terminal resize is relayed via the escape sequence `\x1b]resize;<cols>;<rows>\x0
 
 | Action | Command |
 |--------|---------|
-| Build (debug) | `cargo build` |
+| Build (one package) | `scripts/bazel-run.sh build //packages/<pkg>:all` |
 | Build (release) | `./release` |
-| Test all | `./test` |
+| Test all | `./test` (a CI-sized job) |
 | Test one package | `./test -p tddy-core` |
 | Test one case | `./test -- test_name` |
-| Lint | `cargo clippy -- -D warnings` |
-| Format | `cargo fmt` |
+| Lint | `scripts/bazel-lint.sh //packages/<pkg>:all` |
+| Format | `scripts/bazel-lint.sh --fix-format` |
 | Web install | `./dev bun install` |
 | Web build | `./dev bun run build` |
 | Cypress component | `./dev bun run cypress:component` |
@@ -210,7 +210,7 @@ Run LiveKit integration tests against a persistent container instead of spawning
 ./run-livekit-testkit-server   # prints LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:PORT
 
 export LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:PORT
-cargo test -p tddy-livekit -p tddy-livekit-testkit
+./test -p tddy-livekit -p tddy-livekit-testkit
 ```
 
 Or combined: `eval $(./run-livekit-testkit-server | grep '^export ')`.

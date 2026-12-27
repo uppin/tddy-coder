@@ -7,12 +7,12 @@ the supervisor that keeps the common room joined, and the `livekit.LiveKitServic
 
 ### Build
 ```bash
-cargo build -p tddy-daemon-livekit
+scripts/bazel-run.sh build //packages/tddy-daemon-livekit:all
 ```
 
 ### Test
 ```bash
-cargo test -p tddy-daemon-livekit -- --test-threads=1
+./test -p tddy-daemon-livekit -- --test-threads=1
 ```
 
 `--test-threads=1` is not decoration. Four suites drive a real LiveKit server through the Docker

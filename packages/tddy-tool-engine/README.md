@@ -201,7 +201,7 @@ started.
 - `tests/shell_containment_red.rs` — a command cannot read the parent's standard input, on the
   blocking path and on a background job; a command that outlives its budget leaves no descendant.
   The two stdin cases **re-exec the test binary** with fd 0 bound to an open pipe holding data:
-  under `cargo test` the harness's own stdin is already at end of file, so a case running `cat`
+  under the usual test harness the runner's own stdin is already at end of file, so a case running `cat`
   directly passes against the live defect.
 - `tests/read_window_engine_red.rs` — the `Read` window: only the requested lines, a window
   reaching end-of-file is not `truncated`, a window past the end is empty rather than an error, and

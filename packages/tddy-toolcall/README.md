@@ -5,8 +5,8 @@ The tool-call protocol between an agent's `tddy-tools` process and the host runn
 ## Quick Start
 
 ```bash
-cargo build -p tddy-toolcall
-cargo test -p tddy-toolcall
+scripts/bazel-run.sh build //packages/tddy-toolcall:all
+./test -p tddy-toolcall
 ```
 
 ## Dependencies

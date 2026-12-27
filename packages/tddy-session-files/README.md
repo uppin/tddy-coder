@@ -9,7 +9,7 @@ a write under a path the **serving** host resolves from the caller's session tok
 
 ### Testing
 ```bash
-cargo test -p tddy-session-files
+./test -p tddy-session-files
 ```
 
 ## Architecture

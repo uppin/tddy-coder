@@ -29,8 +29,9 @@ Every writing `apply` ends with a **tidy** once the tree compiles: the imports r
 removed, an import only the parent's tests use is gated `#[cfg(test)]`, and every file written is
 formatted. See [docs/readiness-and-gates.md](docs/readiness-and-gates.md#the-tidy).
 
-Every writing `apply` is bracketed by `cargo check --all-targets` over the packages it touches (in a
-Bazel workspace, a `bazel build` of them: [docs/bazel-workspaces.md](docs/bazel-workspaces.md)). A
+Every writing `apply` is bracketed by a compile gate over the packages it touches: cargo's
+`check --all-targets` in a cargo workspace, a `bazel build` of them in a Bazel workspace
+([docs/bazel-workspaces.md](docs/bazel-workspaces.md)). A
 tree that did not compile before the plan is refused with nothing written; a tree the plan's
 accepted operations left uncompilable fails the run, with the compiler's errors, the edits left on
 disk and the way to roll them back. `check --deep` does not run the compiler, so a clean deep check
@@ -85,7 +86,7 @@ requests reads the tree on disk again after each one. See
 
 ## What a run executes
 
-A run starts `git`, `cargo check` or `bazel`, `rustfmt` and, on the cold command line, a language server. Each
+A run starts `git`, the compile gate (`cargo` in a cargo workspace, `bazel` in a Bazel one), `rustfmt` and, on the cold command line, a language server. Each
 one goes through a `SpawnRecorder` (`src/spawn_record.rs`), which reports a start (argv, cwd, pid,
 the **names** of the environment it was given) and an end (exit code, terminating signal, or a
 spawn that failed) to a `SpawnObserver`. The default recorder tells nobody, as `Options::progress`
@@ -189,7 +190,7 @@ given.
 
 A cold CLI run's process record lives at `<root>/.restructure/spawns.jsonl` — beside the state
 directory, not inside it, because `.restructure/` is created only **after** the baseline
-`cargo check`, and a refusal says "nothing was written". `ColdRunSpawnRecord`
+compile check, and a refusal says "nothing was written". `ColdRunSpawnRecord`
 (`spawn_record/deferred.rs`) therefore holds every line in memory until `.restructure/` exists and
 writes nothing for a run refused before its state directory is created. The gap it leaves is
 stated: a run killed during the baseline check — the longest wait before `.restructure/` exists —
@@ -223,8 +224,8 @@ performs them: `extract_class`, the facade `use` line, the cross-crate moves, an
 
 rust-analyzer has no cross-crate move, so these have nothing to delegate to. What
 keeps it honest is that it is engine-**informed**: every caller it rewrites comes from a real
-`textDocument/references` result, never a text search, and every acceptance test ends in
-`cargo check` — because a tree that reads correctly and does not compile is exactly the failure an
+`textDocument/references` result, never a text search, and every acceptance test ends in a compile
+check — because a tree that reads correctly and does not compile is exactly the failure an
 authored transformation invites. That is not hypothetical: the operation's first live run emitted a
 manifest-less move that passed 271 unit tests and failed to build, on both the facade and the
 no-facade path.

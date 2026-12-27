@@ -5,8 +5,8 @@ The changeset model and the session metadata stored beside it: `changeset.yaml`,
 ## Quick Start
 
 ```bash
-cargo build -p tddy-changeset
-cargo test -p tddy-changeset
+scripts/bazel-run.sh build //packages/tddy-changeset:all
+./test -p tddy-changeset
 ```
 
 ## Dependencies

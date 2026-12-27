@@ -5,8 +5,8 @@ The tddy log sink: config-driven loggers and policies, multi-output routing, sta
 ## Quick Start
 
 ```bash
-cargo build -p tddy-log
-cargo test -p tddy-log
+scripts/bazel-run.sh build //packages/tddy-log:all
+./test -p tddy-log
 ```
 
 ## Dependencies

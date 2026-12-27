@@ -5,8 +5,8 @@ The coding-agent backends — Claude Code, Claude over ACP, Codex, Codex over AC
 ## Quick Start
 
 ```bash
-cargo build -p tddy-agent-backend
-cargo test -p tddy-agent-backend
+scripts/bazel-run.sh build //packages/tddy-agent-backend:all
+./test -p tddy-agent-backend
 ```
 
 ## Dependencies

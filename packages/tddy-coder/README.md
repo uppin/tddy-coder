@@ -6,17 +6,17 @@ TDD-driven coder CLI for PRD-based development workflow.
 
 ### Development
 ```bash
-cargo build -p tddy-coder-cli
+scripts/bazel-run.sh build //packages/tddy-coder-cli:all
 ```
 
 ### Testing
 ```bash
-cargo test -p tddy-coder
+./test -p tddy-coder
 ```
 
 ### Run
 ```bash
-echo "Build a user authentication system" | cargo run -p tddy-coder-cli -- --goal plan --output-dir ./plans
+echo "Build a user authentication system" | scripts/bazel-run.sh run //packages/tddy-coder-cli:bin-tddy-coder -- --goal plan --output-dir ./plans
 ```
 
 ## Architecture

@@ -8,7 +8,7 @@ serves â€” a daemon's claude-cli session, a jailed session, a coder's bash tab â
 
 ### Testing
 ```bash
-cargo test -p tddy-terminal-rpc
+./test -p tddy-terminal-rpc
 ```
 
 ## Architecture

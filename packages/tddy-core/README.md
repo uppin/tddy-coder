@@ -8,8 +8,8 @@ directly.**
 ## Quick Start
 
 ```bash
-cargo build -p tddy-core
-cargo test -p tddy-core      # the facade shape and path guards
+scripts/bazel-run.sh build //packages/tddy-core:all
+./test -p tddy-core      # the facade shape and path guards
 ```
 
 ## Where the code lives

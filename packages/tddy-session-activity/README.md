@@ -13,7 +13,7 @@ Extracted from `tddy-daemon` by `#unbundle` node 7; the catalog modules came fro
 
 ### Testing
 ```bash
-cargo test -p tddy-session-activity
+./test -p tddy-session-activity
 ```
 
 That runs 64 tests: the session catalog's (unit tests in its modules, and

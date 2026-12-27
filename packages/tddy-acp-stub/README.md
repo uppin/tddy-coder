@@ -6,12 +6,12 @@ ACP agent stub for testing ClaudeAcpBackend without real Claude.
 
 ### Build
 ```bash
-cargo build -p tddy-acp-stub
+scripts/bazel-run.sh build //packages/tddy-acp-stub:all
 ```
 
 ### Run (stdio ACP server)
 ```bash
-cargo run -p tddy-acp-stub -- --scenario /path/to/scenario.json
+scripts/bazel-run.sh run //packages/tddy-acp-stub -- --scenario /path/to/scenario.json
 ```
 
 ## Architecture

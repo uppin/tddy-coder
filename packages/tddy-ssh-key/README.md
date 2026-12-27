@@ -10,8 +10,8 @@ It never starts an ssh-agent and never stores a passphrase.
 
 ### Development
 ```bash
-cargo check --tests -p tddy-ssh-key
-./dev cargo test -p tddy-ssh-key --test settle_key
+scripts/bazel-run.sh build //packages/tddy-ssh-key:all
+./test -p tddy-ssh-key --test settle_key
 ```
 
 ### Testing

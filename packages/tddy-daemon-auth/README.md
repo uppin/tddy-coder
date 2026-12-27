@@ -7,12 +7,12 @@ holds on that person's behalf.
 
 ### Build
 ```bash
-cargo build -p tddy-daemon-auth
+scripts/bazel-run.sh build //packages/tddy-daemon-auth:all
 ```
 
 ### Test
 ```bash
-cargo test -p tddy-daemon-auth
+./test -p tddy-daemon-auth
 ```
 
 ## What it serves
