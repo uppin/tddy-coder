@@ -97,6 +97,11 @@ Feature docs: [build/bazel.md](../../ft/build/bazel.md).
 - *The sharded Bazel check is unmeasured* (`2026-12-26-the-sharded-bazel-check-is-unmeasured.md`):
   the times of that run are in ci.md; the saved cache is 1.1 GB of its 4 GB ceiling.
 
+- *Tests of `tddy-git` left out of Bazel* (`2026-12-22-bazel-tests-tddy-git.md`): none is left out, and
+  all of them passed in the same run.
+- *Tests of `tddy-build-qemu` left out of Bazel* (`2026-12-22-bazel-tests-tddy-build-qemu.md`): none is
+  left out; the QEMU tests are `qemu` targets and Bazel brings their QEMU (#1441).
+
 ## Backlog entries narrowed
 
 - *Drop cargo after every build is on Bazel*
