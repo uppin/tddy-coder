@@ -99,22 +99,14 @@ pub fn rpc_service_for(
 
 /// Start the web server with static bundle and RPC services, binding `host:port` first.
 ///
-/// The Telegram "started" message goes out before the bind, so a daemon that cannot reach
-/// Telegram fails startup rather than running unannounced; a bind failure surfaces as the error
-/// [`serve_web_bundle_with_shutdown`] names.
+/// The Telegram "started" message goes out before the bind.
 pub async fn run_server(
     host: impl AsRef<str>,
     port: u16,
     options: RunServerOptions,
 ) -> anyhow::Result<()> {
-    serve(
-        options,
-        ToBind {
-            host: host.as_ref().to_string(),
-            port,
-        },
-    )
-    .await
+    let host = host.as_ref().to_string();
+    serve(options, ListenOn::Address { host, port }).await
 }
 
 /// Start the web server on a listener the caller already bound.
@@ -126,21 +118,19 @@ pub async fn run_server_on(
     listener: tokio::net::TcpListener,
     options: RunServerOptions,
 ) -> anyhow::Result<()> {
-    serve(options, ListenerAlreadyBound(listener)).await
+    serve(options, ListenOn::Bound(listener)).await
 }
 
-/// What [`serve`] starts the HTTP server on: a listener the caller bound, or an address to bind.
-enum ToBindOrAlreadyBound {
-    ListenerAlreadyBound(tokio::net::TcpListener),
-    ToBind { host: String, port: u16 },
+/// Where [`serve`] listens.
+enum ListenOn {
+    /// A listener the caller bound.
+    Bound(tokio::net::TcpListener),
+    /// An address still to bind.
+    Address { host: String, port: u16 },
 }
 
-use ToBindOrAlreadyBound::{ListenerAlreadyBound, ToBind};
-
-/// Everything [`run_server`] and [`run_server_on`] do besides taking the listener: the Telegram
-/// "started" message, the RPC router, the client configuration and the shutdown wiring — shared,
-/// because the two entry points differ only in who holds the bind.
-async fn serve(options: RunServerOptions, on: ToBindOrAlreadyBound) -> anyhow::Result<()> {
+/// What [`run_server`] and [`run_server_on`] share: everything but where the listener comes from.
+async fn serve(options: RunServerOptions, listen_on: ListenOn) -> anyhow::Result<()> {
     let RunServerOptions {
         bundle_path,
         rpc_entries,
@@ -202,8 +192,8 @@ async fn serve(options: RunServerOptions, on: ToBindOrAlreadyBound) -> anyhow::R
         }
     };
 
-    match on {
-        ListenerAlreadyBound(listener) => {
+    match listen_on {
+        ListenOn::Bound(listener) => {
             serve_web_bundle_on(
                 listener,
                 bundle_path,
@@ -213,7 +203,7 @@ async fn serve(options: RunServerOptions, on: ToBindOrAlreadyBound) -> anyhow::R
             )
             .await
         }
-        ToBind { host, port } => {
+        ListenOn::Address { host, port } => {
             serve_web_bundle_with_shutdown(
                 host,
                 port,

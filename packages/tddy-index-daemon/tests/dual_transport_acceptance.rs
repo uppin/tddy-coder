@@ -5,9 +5,9 @@
 //! exits with. Modelled on `packages/tddy-e2e/tests/stdio_remote_control_acceptance.rs`, which
 //! pins the same concurrency claim for `tddy-coder`.
 
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 /// Long enough for a fake-server-backed operation on a loaded machine, short enough that a hang
@@ -165,14 +165,7 @@ fn writes_nothing_to_standard_output_while_serving_over_stdio() {
 #[test]
 fn serves_grpc_and_stdio_concurrently_from_one_process() {
     // Given the binary serving both transports at once
-    let port = a_free_port();
-    let mut serving = Command::new(the_index_daemon())
-        .args(["--stdio", "--grpc", &format!("127.0.0.1:{port}")])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("the binary starts");
+    let (mut serving, port) = an_index_daemon_serving_grpc(&["--stdio"]);
 
     // When each transport is reached in turn
     let grpc_reachable = a_tcp_connection_is_accepted_on(port, A_RUN_SHOULD_FINISH_WITHIN);
@@ -189,10 +182,53 @@ fn serves_grpc_and_stdio_concurrently_from_one_process() {
     assert!(stdio_open, "the stdio transport was not serving");
 }
 
-/// A port nothing is listening on, found by binding and releasing one.
-fn a_free_port() -> u16 {
-    let probe = std::net::TcpListener::bind("127.0.0.1:0").expect("bind an ephemeral port");
-    probe.local_addr().expect("the bound address").port()
+/// The port of a "listening on <addr>" line: the one the daemon bound, not the one it was asked for.
+fn the_port_announced_in(line: &str) -> Option<u16> {
+    let (_, address) = line.split_once("listening on ")?;
+    let address: std::net::SocketAddr = address.trim().parse().ok()?;
+    Some(address.port())
+}
+
+/// The daemon serving gRPC on a port it chose itself, with `args` beside `--grpc 127.0.0.1:0`, and
+/// that port. It announces the port on stderr once the listener is bound, so a client can connect
+/// as soon as this returns.
+///
+/// Its stdin stays open in the returned process: under `--stdio` the daemon exits when it closes.
+/// Its stderr is read to the end on a thread, because a full pipe would block the daemon.
+fn an_index_daemon_serving_grpc(args: &[&str]) -> (Child, u16) {
+    let mut serving = Command::new(the_index_daemon())
+        .args(args)
+        .args(["--grpc", "127.0.0.1:0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the binary starts");
+    let stderr = serving.stderr.take().expect("its stderr is piped");
+    let (lines_read, lines) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            // Nobody listens once the port is known; reading on is what matters then.
+            let _ = lines_read.send(line);
+        }
+    });
+
+    let deadline = std::time::Instant::now() + A_RUN_SHOULD_FINISH_WITHIN;
+    let mut said = Vec::new();
+    while let Ok(line) =
+        lines.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+    {
+        if let Some(port) = the_port_announced_in(&line) {
+            return (serving, port);
+        }
+        said.push(line);
+    }
+    let _ = serving.kill();
+    let _ = serving.wait();
+    panic!(
+        "the index daemon announced no gRPC address; its stderr was:\n{}",
+        said.join("\n")
+    );
 }
 
 /// Whether a TCP connection is accepted on `port` within `budget`, retried because the listener
@@ -472,17 +508,7 @@ async fn verify_carries_a_declared_retarget_through_the_cli_and_the_daemon_and_b
         "pub fn run() {\n    Roster::build(1);\n}\n",
     )
     .expect("re-point the call");
-    let port = a_free_port();
-    let mut serving = Command::new(the_index_daemon())
-        .args(["--grpc", &format!("127.0.0.1:{port}")])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("the binary starts");
-    assert!(
-        a_tcp_connection_is_accepted_on(port, A_RUN_SHOULD_FINISH_WITHIN),
-        "the gRPC listener never accepted a client"
-    );
+    let (mut serving, port) = an_index_daemon_serving_grpc(&[]);
 
     // When it is verified through each, once told of the retarget and once not
     let declared = ["--retarget", "Host=Roster"];
@@ -538,17 +564,7 @@ async fn verify_carries_a_declared_repoint_through_the_cli_and_the_daemon_and_bo
         "pub fn run(h: &Host) {\n    h.peer.slot(1);\n}\n",
     )
     .expect("re-point the call");
-    let port = a_free_port();
-    let mut serving = Command::new(the_index_daemon())
-        .args(["--grpc", &format!("127.0.0.1:{port}")])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("the binary starts");
-    assert!(
-        a_tcp_connection_is_accepted_on(port, A_RUN_SHOULD_FINISH_WITHIN),
-        "the gRPC listener never accepted a client"
-    );
+    let (mut serving, port) = an_index_daemon_serving_grpc(&[]);
 
     // When it is verified through each, once told of the repoint and once not
     let declared = ["--repoint", ".slot=.peer.slot"];
@@ -607,17 +623,7 @@ async fn verify_carries_a_declared_rebind_through_the_cli_and_the_daemon_and_bot
         "impl Host {\n    fn total(&self) -> u32 {\n        let state = self.state();\n        let a = state.n + 1;\n        a\n    }\n}\n",
     )
     .expect("rebind the read");
-    let port = a_free_port();
-    let mut serving = Command::new(the_index_daemon())
-        .args(["--grpc", &format!("127.0.0.1:{port}")])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("the binary starts");
-    assert!(
-        a_tcp_connection_is_accepted_on(port, A_RUN_SHOULD_FINISH_WITHIN),
-        "the gRPC listener never accepted a client"
-    );
+    let (mut serving, port) = an_index_daemon_serving_grpc(&[]);
 
     // When it is verified through each, once told of the rebind and once not
     let (cli_declared, cli_declared_holds) =
@@ -703,17 +709,7 @@ fn refuses_an_apply_against_a_tree_this_process_cannot_reach() {
 #[tokio::test]
 async fn answers_a_grpc_client_at_the_coordinate_it_serves() {
     // Given the binary serving gRPC on a loopback port
-    let port = a_free_port();
-    let mut serving = Command::new(the_index_daemon())
-        .args(["--grpc", &format!("127.0.0.1:{port}")])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("the binary starts");
-    assert!(
-        a_tcp_connection_is_accepted_on(port, A_RUN_SHOULD_FINISH_WITHIN),
-        "the gRPC listener never accepted a client"
-    );
+    let (mut serving, port) = an_index_daemon_serving_grpc(&[]);
 
     // When a client asks which workspace roots it holds an index for
     let held = a_grpc_client_on(port)
@@ -780,17 +776,7 @@ async fn sigterm_flushes_every_dirty_plan_before_exit() {
          \"file\":\"src/lib.rs\",\"path\":\"foo\"},\"name\":\"bar\"}\n",
     )
     .expect("write the plan");
-    let port = a_free_port();
-    let mut serving = Command::new(the_index_daemon())
-        .args(["--grpc", &format!("127.0.0.1:{port}")])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("the binary starts");
-    assert!(
-        a_tcp_connection_is_accepted_on(port, A_RUN_SHOULD_FINISH_WITHIN),
-        "the gRPC listener never accepted a client"
-    );
+    let (mut serving, port) = an_index_daemon_serving_grpc(&[]);
     let loaded = a_grpc_client_on(port)
         .await
         .load_plans(tddy_index_daemon::proto::code_index::LoadPlansRequest {

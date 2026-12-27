@@ -1,18 +1,8 @@
 //! Acceptance test: the dashboard the daemon serves can never be framed by another page, so an app
 //! debug eval prompt cannot be clickjacked (`#app-debug` n3, threat T8).
 
-use std::time::Duration;
-
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-
-/// A free loopback port: bound, read, released.
-fn a_free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .expect("a loopback port")
-        .local_addr()
-        .expect("its address")
-        .port()
-}
+use tokio::net::TcpListener;
 
 /// The response head (status line and headers) of `GET path`, lower-cased.
 async fn the_response_head_of(port: u16, path: &str) -> String {
@@ -40,18 +30,21 @@ async fn the_response_head_of(port: u16, path: &str) -> String {
 
 #[tokio::test]
 async fn the_served_dashboard_forbids_framing() {
-    // Given the daemon serving a dashboard bundle
+    // Given the daemon serving a dashboard bundle on a listener the test bound itself, on the
+    // port it therefore still holds
     let bundle = tempfile::tempdir().expect("a bundle dir");
     std::fs::write(
         bundle.path().join("index.html"),
         "<!doctype html><title>tddy</title>",
     )
     .expect("index.html");
-    let port = a_free_port();
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("a loopback port");
+    let port = listener.local_addr().expect("its address").port();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-    let server = tokio::spawn(tddy_coder::web_server::serve_web_bundle_with_shutdown(
-        "127.0.0.1",
-        port,
+    let server = tokio::spawn(tddy_coder::web_server::serve_web_bundle_on(
+        listener,
         bundle.path().to_path_buf(),
         None,
         None,
@@ -59,7 +52,6 @@ async fn the_served_dashboard_forbids_framing() {
             let _ = stopped.await;
         },
     ));
-    tokio::time::sleep(Duration::from_millis(200)).await;
 
     // When the page and a client-side route are fetched
     let page = the_response_head_of(port, "/").await;

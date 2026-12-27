@@ -70,12 +70,6 @@ async fn await_captured(captured: &Arc<Mutex<Captured>>, done: impl Fn(&Captured
     }
 }
 
-/// Bind then drop a listener to obtain a port nothing is listening on.
-async fn unused_loopback_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap().port()
-}
-
 /// **dispatches_a_tool_request_to_the_injected_handler**: a `ToolRequest` from the jail is routed
 /// to the `HostToolHandler` and its response is sent back over the channel.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -169,8 +163,13 @@ async fn dials_the_upstream_and_acks_a_connect_tunnel() {
 /// port makes the relay reply `TunnelOpenAck{ok=false}` with a non-empty error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn acks_a_connect_tunnel_failure_when_the_upstream_is_unreachable() {
-    // Given — a port with nothing listening.
-    let dead_port = unused_loopback_port().await;
+    // Given — a socket that is bound and never listens, held for the whole test: a connect to it
+    // is refused, and no other process can take the port in between
+    let dead_socket = tokio::net::TcpSocket::new_v4().expect("a TCP socket");
+    dead_socket
+        .bind("127.0.0.1:0".parse().expect("a loopback address"))
+        .expect("bind the dead socket");
+    let dead_port = dead_socket.local_addr().expect("the bound address").port();
     let (endpoint, captured) = serve_fake_over_tcp(Mode::PushTunnelOpen {
         host: "127.0.0.1".to_string(),
         port: dead_port,
