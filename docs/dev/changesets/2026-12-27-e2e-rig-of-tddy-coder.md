@@ -19,5 +19,8 @@
   a question was asked was never told it: `TddyRemote` was served from the raw presenter handle, live events only.
   It is now served from the view factory, as over stdio and LiveKit. Found by the rig's `grpc_clarification`, which
   failed 2 of 20 runs; `a_client_that_connects_after_a_question_was_asked_is_told_the_question` pins it.
+- **Measured.** A suite links one library of ours, where it linked 90. Rebuilding the three suites after a public change
+  in `tddy-core` took 60 to 65 s before (37 actions) and 67 to 91 s after (27 actions, on a busier host): the suites no
+  longer recompile, but the program they start does and sets the time. One build of it serves any number of suites.
 - **Backlog.** [`grpc_full_workflow` fails on macOS and flakes on CI](../todo/2026-10-18-grpc-full-workflow-fails-on-macos-and-flakes-on-ci.md)
   is narrowed, not closed: the suite now waits for the completion event, and no macOS run has been made.
