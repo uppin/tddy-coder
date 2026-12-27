@@ -57,7 +57,7 @@ const WIRING: &[&str] = &[
     // The iOS Simulator bridge: a screen-sharing bridge binary like tddy-vnc and tddy-rdp.
     "tddy-ios-emulator",
     "tddy-ios-emulator-whole",
-    "tddy-e2e",
+    "tddy-e2e-livekit",
 ];
 
 /// Test doubles for the plugin surface: in-memory implementations of the extension ports,

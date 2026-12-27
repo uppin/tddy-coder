@@ -233,15 +233,15 @@
       "class": "deep_module",
       "note": "Deep module implementation"
     },
-    "tddy-e2e": {
-      "path": "packages/tddy-e2e",
-      "class": "wiring_tests_only",
-      "note": "End-to-end test suite and harness for tddy-coder TUI"
-    },
     "tddy-e2e-coder": {
       "path": "packages/tddy-e2e/coder",
       "class": "e2e_rig",
       "note": "Starts the tddy-coder program and drives it over gRPC and stdio"
+    },
+    "tddy-e2e-livekit": {
+      "path": "packages/tddy-e2e/livekit",
+      "class": "e2e_rig",
+      "note": "Drives the tddy-coder program from another participant of a LiveKit room"
     },
     "tddy-e2e-screen": {
       "path": "packages/tddy-e2e/screen",

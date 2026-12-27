@@ -36,6 +36,15 @@ pub fn a_coder() -> CoderLaunch {
     CoderLaunch::default()
 }
 
+/// A participant's place in a LiveKit room, as the program takes it on its command line.
+#[derive(Debug, Clone)]
+pub struct Seat {
+    pub url: String,
+    pub room: String,
+    pub identity: String,
+    pub token: String,
+}
+
 /// How a `tddy-coder` is to be started.
 #[derive(Debug, Default)]
 pub struct CoderLaunch {
@@ -44,6 +53,8 @@ pub struct CoderLaunch {
     stdio_only: bool,
     mouse: bool,
     plain_prompt: bool,
+    daemon: bool,
+    seat: Option<Seat>,
 }
 
 impl CoderLaunch {
@@ -77,6 +88,18 @@ impl CoderLaunch {
         self
     }
 
+    /// The mode the daemon starts it in: no terminal and no stdio.
+    pub fn daemon(mut self) -> Self {
+        self.daemon = true;
+        self
+    }
+
+    /// The program joins a LiveKit room too. It does so on its own time: a client waits for it in the room.
+    pub fn in_room(mut self, seat: Seat) -> Self {
+        self.seat = Some(seat);
+        self
+    }
+
     /// Starts the program and returns once every transport asked for is ready.
     ///
     /// The kernel picks the gRPC port (`--grpc 0`) and the program announces it in its log, so nothing is probed and no
@@ -98,7 +121,8 @@ impl CoderLaunch {
         let stdin = child.stdin.take();
         let stdout = child.stdout.take();
         let mut program = Program::Piped(child);
-        let grpc_port = if self.stdio_only {
+        // In daemon mode the program announces no port: its clients are in the room.
+        let grpc_port = if self.stdio_only || self.daemon {
             None
         } else {
             Some(announced_grpc_port(&mut program, &place).await)
@@ -151,7 +175,9 @@ impl CoderLaunch {
 
     fn arguments(&self, place: &Workplace, stdio: bool) -> Vec<String> {
         let mut args = vec!["--agent".to_string(), "stub".to_string()];
-        if stdio {
+        if self.daemon {
+            args.push("--daemon".to_string());
+        } else if stdio {
             args.push("--stdio".to_string());
         }
         if !self.stdio_only {
@@ -159,6 +185,16 @@ impl CoderLaunch {
         }
         args.extend(["--tddy-data-dir".to_string(), path_text(&place.data)]);
         args.extend(["--session-dir".to_string(), path_text(&place.session)]);
+        if let Some(seat) = &self.seat {
+            for (flag, value) in [
+                ("--livekit-url", &seat.url),
+                ("--livekit-room", &seat.room),
+                ("--livekit-identity", &seat.identity),
+                ("--livekit-token", &seat.token),
+            ] {
+                args.extend([flag.to_string(), value.clone()]);
+            }
+        }
         if self.mouse {
             args.push("--mouse".to_string());
         }
@@ -203,6 +239,15 @@ impl Workplace {
             stderr: dir.path().join("stderr.log"),
             dir,
         }
+    }
+
+    /// What the program wrote to stderr, which it moves into its log directory once it has one.
+    fn last_words(&self) -> String {
+        let logs = self.session.join("logs");
+        [&self.stderr, &logs.join("stdio_stderr.log"), &logs.join("daemon_stderr.log")]
+            .into_iter()
+            .map(|path| read_text(path))
+            .collect()
     }
 }
 
@@ -267,7 +312,7 @@ impl CoderProcess {
     async fn connect(&self) -> Channel {
         let port = self
             .grpc_port
-            .expect("a coder started with stdio_only has no gRPC listener");
+            .expect("a coder started with stdio_only or in daemon mode announces no gRPC port");
         let endpoint = Endpoint::from_shared(format!("http://127.0.0.1:{port}"))
             .expect("a loopback address is a URI")
             .connect_timeout(WAIT);
@@ -346,13 +391,12 @@ fn create_repository(git: &Path, repo: &Path) {
 /// no retry. Fails at once, with the program's stderr, when the program exits first.
 async fn announced_grpc_port(program: &mut Program, place: &Workplace) -> u16 {
     let log = &place.session.join("logs").join("debug.log");
-    let stderr = &place.stderr;
     let found = tokio::time::timeout(WAIT, async {
         loop {
             if let Some(status) = program.ended() {
                 panic!(
                     "tddy-coder exited with {status} before it announced its gRPC port:\n{}",
-                    read_text(stderr)
+                    place.last_words()
                 );
             }
             let contents = tokio::fs::read_to_string(log).await.unwrap_or_default();
@@ -365,9 +409,9 @@ async fn announced_grpc_port(program: &mut Program, place: &Workplace) -> u16 {
     .await;
     found.unwrap_or_else(|_| {
         panic!(
-            "no `{ANNOUNCEMENT}` line in {} within {WAIT:?}; stderr:\n{}",
+            "no `{ANNOUNCEMENT}` line in {} within {WAIT:?}:\n{}",
             log.display(),
-            read_text(stderr)
+            place.last_words()
         )
     })
 }

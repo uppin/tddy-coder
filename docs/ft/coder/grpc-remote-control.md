@@ -127,8 +127,8 @@ The `--daemon` flag starts a headless gRPC server (no TUI) suitable for systemd 
 2. A gRPC client can connect and send a `SubmitFeatureInput` intent
 3. The gRPC client receives `PresenterView` events (mode changes, activity log entries, etc.) as the workflow progresses. When a workflow completes with an empty inbox, clients receive `ModeChanged(FeatureInput)` and can immediately send a new `SubmitFeatureInput` to start another workflow
 4. The TUI and gRPC client see the same state — sending an intent from either side updates both
-5. Integration tests in `tddy-service` and end-to-end tests in `tddy-e2e` verify bidirectional event flow against a running gRPC server and presenter
-6. `cargo test -p tddy-service` and `cargo test -p tddy-e2e` cover the remote-control surface
+5. Integration tests in `tddy-service` and end-to-end tests in `packages/tddy-e2e/coder` verify bidirectional event flow against a running gRPC server and presenter
+6. `./test -p tddy-service` and the `packages/tddy-e2e/coder` suites cover the remote-control surface
 
 ### E2E Testing
 

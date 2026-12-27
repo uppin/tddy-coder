@@ -9,6 +9,6 @@ mod remote_stream;
 pub mod stdio;
 mod terminal;
 
-pub use coder_process::{a_coder, CoderLaunch, CoderProcess};
+pub use coder_process::{a_coder, CoderLaunch, CoderProcess, Seat};
 pub use remote_stream::{RemoteStream, WorkflowRun};
 pub use terminal::{Frame, Key, Terminal};

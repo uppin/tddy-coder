@@ -291,8 +291,7 @@ fn codex_backend_reports_binary_not_found_when_built() {
     );
 }
 
-/// Same resolution as `packages/tddy-e2e/tests/terminal_service_livekit.rs`: integration tests do
-/// not always receive `CARGO_BIN_EXE_tddy-coder`.
+/// Integration tests do not always receive `CARGO_BIN_EXE_tddy-coder`.
 fn resolve_tddy_coder_exe_for_tests() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-coder")
         .map(PathBuf::from)
