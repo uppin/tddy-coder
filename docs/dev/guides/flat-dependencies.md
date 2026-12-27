@@ -86,7 +86,7 @@ A deep module that no other uses needs no interface. One that is used has one. *
 | --- | --- | --- |
 | Label | `//packages/<crate>/api` (`//packages/<crate>/api:api`), or `//packages/<crate>/<part>/api` | `//packages/tddy-<module>-interface` |
 | Sources | `packages/<crate>/api/`: a `BUILD.bazel` calling `tddy_rust_api(...)`, a Bazel-only root `lib.rs` (it includes `mod.rs` as `pub mod api`), the contract root `mod.rs` and its submodules. No `Cargo.toml` of its own | `packages/tddy-<module>-interface/` |
-| Path in Rust | `<crate_ident>::api::…`, the same under Cargo and Bazel | `tddy_<module>_interface::…` |
+| Path in Rust | `<crate_ident>::api::…` | `tddy_<module>_interface::…` |
 | Class | _Interface_, by its name; no row in `crates.json` | _Interface_, with a row |
 
 What is in it is the same for both:
@@ -108,34 +108,25 @@ What is in it is the same for both:
 - An `alias` is no API: the guard follows it to what it stands for.
 - Keep `api/` free of direct disk I/O too: `tddy_fs_testing::production_code_in` scans `api/` beside `src/`.
 
-### How Cargo and Bazel compile one `api/`
+### How an `api/` is built
 
 **Adapted from the source.** `tinker-studio` gives the API a `Cargo.toml` of its own (`api/Cargo.toml`, crate
-`cad_<module>_api`) and no `BUILD.bazel`: the target `:api` sits in the module's own package. This repository keeps **one
-Cargo package per crate**, so under Cargo the API is a module of the crate, and under Bazel a target of its own in the
-Bazel subpackage `packages/<crate>/api`:
+`cad_<module>_api`) and no `BUILD.bazel`: the target `:api` sits in the module's own package. This repository gives the
+API a Bazel target of its own in the Bazel subpackage `packages/<crate>/api`:
 
 ```
 packages/tddy-foo/
-  Cargo.toml        # unchanged: Cargo compiles contract + implementation as one package
+  Cargo.toml        # unchanged: Bazel reads the third-party crates from it
   BUILD.bazel       # tddy_rust_crate(name = "tddy-foo", has_api = True, ...)
-  src/lib.rs        # `pub mod api` under Cargo, `pub use tddy_foo_api::api` under Bazel
+  src/lib.rs        # `pub use tddy_foo_api::api;` above the re-exports of its names
   api/
     BUILD.bazel     # tddy_rust_api(crate_name = "tddy_foo", crates = [...], deps = [...])
-    lib.rs          # Bazel crate root only: `#[path = "mod.rs"] pub mod api;`
+    lib.rs          # crate root: `#[path = "mod.rs"] pub mod api;`
     mod.rs          # the contract
 ```
 
 ```rust
-// packages/tddy-foo/src/lib.rs — no Cargo.toml edit; the file carries `#![allow(unexpected_cfgs)]`
-// beside its crate docs, because `rustc` evaluates an item's `#[cfg]` before its own `#[allow]`
-// and the `cfg` below is unknown to Cargo. The `#[path]` names a file, never a directory, so it
-// resolves the same under both builds.
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
-
-#[cfg(tddy_bazel_api)]
+// packages/tddy-foo/src/lib.rs
 pub use tddy_foo_api::api;
 pub use api::AccountId;
 ```
@@ -143,14 +134,11 @@ pub use api::AccountId;
 - `tddy_rust_api` declares `rust_library(name = "api")` with only the third-party crates it names from the parent's
   manifest, so a consumer of `:api` does not pull the implementation's heavy crates. Code in `api/` reaches only
   `crate::api::…` and its declared `deps`: reaching into `src/` fails `bazel build //packages/<crate>/api`. That is the
-  check the source gets from its separate directory — **under Cargo it is absent**, so the Bazel build is what proves an
-  `api/` holds nothing of `src/`.
-- `tddy_rust_crate(has_api = True)` depends on its `:api`, passes `--cfg=tddy_bazel_api`, and joins
-  `api-cargo-files` into the package's Cargo file groups.
+  check the source gets from its separate directory.
+- `tddy_rust_crate(has_api = True)` depends on its `:api` and joins `api-cargo-files` into the package's Cargo file
+  groups.
 - A wiring node that depends on the implementation and on a consumer of `:api` links once, and the types unify, because
   the implementation re-exports the `:api` rlib.
-- `#[allow(unexpected_cfgs)]` sits on the enclosing module because rustc evaluates an item's `#[cfg]` before its own
-  `#[allow]`.
 
 ## Size
 

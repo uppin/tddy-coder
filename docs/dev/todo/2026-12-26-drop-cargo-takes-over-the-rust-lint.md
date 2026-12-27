@@ -17,6 +17,5 @@ in-crate tests live in a module file still compiles none of them, and the guard 
 the binary's modules (`mod` declarations of the root file, recursively) the way the rustfmt aspect follows a crate's
 module tree.
 
-Two standing facts, not defects to fix here: rustfmt is the dated nightly `rules_rust` pins, not cargo's stable one
-([bazel.md § Lint](../guides/bazel.md#lint)); `cfg(not(tddy_bazel_api))` code lints empty until the dual API builds
-go, which is [16/16's](2026-12-26-drop-cargo-after-every-build-is-on-bazel.md) work.
+A standing fact, not a defect to fix here: rustfmt is the dated nightly `rules_rust` pins, not cargo's stable one
+([bazel.md § Lint](../guides/bazel.md#lint)).

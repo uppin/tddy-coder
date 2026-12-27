@@ -134,8 +134,8 @@ success. Passing any `clippy_flags` replaces the aspect's default `-Dwarnings`. 
 against each way of passing on nothing:
 
 - **Canaries.** `tools/lint-canary` holds one violation each, listed in `canaries.txt`: a rustc warning in a
-  library, a warning only clippy raises, one in a test, one in `cfg(target_os)` code, one in `cfg(tddy_bazel_api)`
-  code, and an unformatted file. Each is linted alone first and must be rejected for that one finding.
+  library, a warning only clippy raises, one in a test, one in `cfg(target_os)` code, and an unformatted file.
+  Each is linted alone first and must be rejected for that one finding.
 - **No wildcard build.** The script builds the Rust rules `bazel cquery` lists, the canaries apart. `//...` skips
   `manual` targets, and every `cargo_build_script`'s binary is one.
 - **Targets this host cannot build** (`target_compatible_with`) are named and left out. Bazel skips them and
@@ -157,7 +157,6 @@ data: it is left out of the test targets' `srcs`, and rustfmt does not format it
   prints the count. `scripts/bazel-lint.test.ts` holds a ceiling per package.
 - Code for another platform (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty. cargo's CI
   lint runs on Linux only too.
-- `cfg(not(tddy_bazel_api))`: the cargo branch of an `:api` dispatch.
 
 rustfmt is the one `rules_rust` pins (a dated nightly), not cargo's stable one.
 
