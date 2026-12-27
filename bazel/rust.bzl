@@ -16,6 +16,16 @@ _NOT_PACKAGE_FILES = [
     "node_modules/**",
 ]
 
+def _e2e_tags(stem):
+    """The `e2e` tag for an end-to-end test: one of `tddy-e2e`, or one whose file name says so.
+
+    CI builds and lints a test with this tag and does not run it (scripts/bazel-changed.ts).
+    """
+    return ["e2e"] if native.package_name() == "packages/tddy-e2e" or "e2e" in stem.split("_") else []
+
+def _with_tags(attrs, tags):
+    return dict(attrs, tags = (attrs.get("tags") or []) + tags)
+
 def _without(files, removed):
     """`files` minus `removed`, in order (a dict lookup: a large package has thousands of files)."""
     gone = {f: True for f in removed}
@@ -371,6 +381,7 @@ def tddy_rust_crate(
         if unit_tests:
             rust_test(
                 name = name + "-unit",
+                tags = _e2e_tags(""),
                 crate = ":" + name,
                 deps = test_deps + api_dep,
                 proc_macro_deps = test_proc_macros,
@@ -508,7 +519,7 @@ def tddy_rust_crate(
             rustc_env = test_env,
             testonly = True,
             platform = platform,
-            **per_test_attrs.get(test_src, {})
+            **_with_tags(per_test_attrs.get(test_src, {}), _e2e_tags(stem))
         )
 
     for excluded in excluded_tests:

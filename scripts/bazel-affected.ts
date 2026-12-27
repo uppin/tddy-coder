@@ -19,13 +19,13 @@
  * writes the selection as a scripts/bazel-acceptance.sh list to <list> and prints `mode=<value>` and
  * `targets=<count>`, the lines the workflow appends to $GITHUB_OUTPUT.
  *
- * With `--lint-out <labels>` it also writes the Rust targets of the selection for scripts/bazel-lint.sh, one
- * label a line, and prints `lint=<everything|changed|none>`. Those include the `manual` ones, which the list
- * leaves out: a build script's binary is one.
+ * With `--changed-out <dir>` instead of `--out` it selects the changed Rust code for scripts/bazel-changed.ts: it
+ * writes `build.txt`, `check.txt` and `tests.txt` into <dir>, one label a line, and prints
+ * `scope=<everything|changed|none>`.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { git } from "./real-git";
 
 /** One changed path of the diff. `D` is a deletion; a rename arrives as a `D` of the old path and an `A` of the new. */
@@ -42,8 +42,6 @@ export type Rule = {
   inputs: string[];
   /** the files it compiles: its `srcs` */
   sources?: string[];
-  /** the target a unit test is built from: its `crate` */
-  crate?: string;
 };
 
 export type Graph = {
@@ -119,7 +117,7 @@ type QueryLine = {
   rule?: {
     name?: string;
     ruleClass?: string;
-    attribute?: Array<{ name?: string; stringValue?: string; stringListValue?: string[] }>;
+    attribute?: Array<{ name?: string; stringListValue?: string[] }>;
     ruleInput?: string[];
   };
 };
@@ -135,14 +133,12 @@ export function parseQueryJsonl(text: string): Graph {
     if (line.trim() === "") continue;
     const { type, rule } = JSON.parse(line) as QueryLine;
     if (type !== "RULE" || !rule?.name || !isMainRepoLabel(rule.name)) continue;
-    const crate = rule.attribute?.find((a) => a.name === "crate")?.stringValue;
     rules.push({
       label: rule.name,
       kind: rule.ruleClass ?? "",
       tags: rule.attribute?.find((a) => a.name === "tags")?.stringListValue ?? [],
       inputs: rule.ruleInput ?? [],
       sources: rule.attribute?.find((a) => a.name === "srcs")?.stringListValue ?? [],
-      ...(crate ? { crate } : {}),
     });
   }
   // A package is known from its rules and from the main-repository files rules read, so a package
@@ -238,14 +234,24 @@ export function selectTargets(changes: Change[], graph: Graph, options: { all?: 
   return split("affected", `${seeds.size} seed(s) reach ${affected.length} target(s)`, sorted(seeds), affected);
 }
 
-/** The rules scripts/bazel-lint.sh lints. */
+/** The rules that hold Rust code, which are the ones the lint reads. */
+const RUST_LIBRARY = /^rust_(library|proc_macro|shared_library|static_library)$/;
 const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_library)$/;
 
-/** What the lint covers: everything, the Rust targets the change is in, or nothing. */
-export type LintScope = { lint: "everything" | "changed" | "none"; targets: string[] };
+/** The changed Rust code: what to build, what to lint and test, and which of that are tests that must run. */
+export type ChangedScope = {
+  scope: "everything" | "changed" | "none";
+  reason: string;
+  /** what is prepared first: `check` and every library of this repository it uses, down to the programs its tests start */
+  build: string[];
+  /** linted, and tested where it is a test; of the `manual` targets only the production code, which is linted */
+  check: string[];
+  /** the tests that run: not the ones that need something of the host, nor the end-to-end ones */
+  tests: string[];
+};
 
 /** The root files that decide how every target is built and linted. */
-const LINT_EVERYTHING_FILES: ReadonlySet<string> = new Set([
+const EVERYTHING_FILES: ReadonlySet<string> = new Set([
   "MODULE.bazel",
   ".bazelversion",
   ".bazelrc",
@@ -258,40 +264,73 @@ const LINT_EVERYTHING_FILES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether a changed path can change how every target is linted. Narrower than `fullRebuildReason`: a crate's own
- * Cargo.toml is that crate's, and the test runner and the workflow do not change a finding.
+ * Whether a changed path can change how every target builds, tests or lints. Narrower than `fullRebuildReason`: a
+ * crate's own Cargo.toml is that crate's, and the workflow changes no result.
  */
-const lintsEverything = (path: string) =>
-  LINT_EVERYTHING_FILES.has(path) ||
+const changesEverything = (path: string) =>
+  EVERYTHING_FILES.has(path) ||
   path.endsWith(".bzl") ||
   path.startsWith("tools/lint-canary/") ||
   (path.startsWith("bazel/") && !path.startsWith("bazel/acceptance/"));
 
+/** Targets that fail on purpose. */
+const isCanary = (rule: Rule) => /^\/\/tools\/(lint|release)-canary:/.test(rule.label);
+
 /**
- * The Rust targets a change is in, and nothing that depends on them (operator, 2026-12-27), so a caller that no
- * longer compiles is not seen. TODO(re-enable): lint the reverse dependencies too, see
- * docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md.
+ * The Rust code a change is in, and nothing of another package that depends on it (operator, 2026-12-27), so a
+ * caller elsewhere that no longer compiles is not seen. TODO(re-enable): select the reverse dependencies too, see
+ * docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md.
  *
- * A target is changed when a changed file is one of its `srcs`, or of the library a unit test is built from. A
- * package whose BUILD.bazel or Cargo.toml changed, or that lost a file, is changed whole. The inputs do not
- * decide: every target of a package holds all the package's files as data.
+ * A target is changed when a changed file is one of its `srcs`. A changed test is selected alone. When production
+ * code changed, its whole package is, because the package's tests are that code's tests. So is a package whose
+ * BUILD.bazel or Cargo.toml changed or that lost a file. The inputs do not decide: every target of a package holds
+ * all the package's files as data.
  */
-export function lintScope(changes: Change[], graph: Graph, options: { all?: boolean } = {}): LintScope {
-  if (options.all || changes.some((change) => lintsEverything(change.path))) return { lint: "everything", targets: [] };
+export function changedScope(changes: Change[], graph: Graph, options: { all?: boolean } = {}): ChangedScope {
+  const trigger = options.all ? "every target was asked for (--all)" : changes.find(({ path }) => changesEverything(path))?.path;
+  if (trigger) return scopeOf("everything", trigger, graph.rules, graph);
 
   const files = new Set<string>();
-  const wholePackages = new Set<string>();
+  const packages = new Set<string>();
   for (const { status, path } of changes) {
     const pkg = packageOf(path, graph.packages);
-    if (pkg !== "" && (status === "D" || isBuildFile(path, pkg) || path === `${pkg}/Cargo.toml`)) wholePackages.add(pkg);
+    if (pkg !== "" && (status === "D" || isBuildFile(path, pkg) || path === `${pkg}/Cargo.toml`)) packages.add(pkg);
     else files.add(fileLabel(path, pkg));
   }
   const rust = graph.rules.filter((r) => RUST_RULE.test(r.kind));
-  const changed = new Set(
-    rust.filter((r) => wholePackages.has(packageOfLabel(r.label)) || r.sources?.some((source) => files.has(source))).map((r) => r.label),
-  );
-  const targets = sorted(rust.filter((r) => changed.has(r.label) || (r.crate !== undefined && changed.has(r.crate))).map((r) => r.label));
-  return { lint: targets.length > 0 ? "changed" : "none", targets };
+  const changed = new Set(rust.filter((r) => r.sources?.some((source) => files.has(source))));
+  for (const r of changed) if (!isTest(r)) packages.add(packageOfLabel(r.label));
+  const selected = rust.filter((r) => changed.has(r) || packages.has(packageOfLabel(r.label)));
+  return scopeOf("changed", `the change is in ${[...new Set(selected.map((r) => packageOfLabel(r.label)))].length} package(s)`, selected, graph);
+}
+
+function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph): ChangedScope {
+  const real = rules.filter((r) => !isCanary(r));
+  const built = real.filter((r) => !isManual(r));
+  const linted = real.filter((r) => isManual(r) && !isTest(r) && RUST_RULE.test(r.kind));
+  const checked = [...built, ...linted];
+  const check = sorted(checked.map((r) => r.label));
+  return {
+    scope: check.length > 0 ? scope : "none",
+    reason,
+    build: sorted(new Set([...librariesOf(checked, graph).map((r) => r.label), ...check])),
+    check,
+    tests: sorted(built.filter((r) => isTest(r) && !r.tags.includes("external") && !r.tags.includes("e2e")).map((r) => r.label)),
+  };
+}
+
+/** The libraries of this repository among `rules` and everything they use. */
+function librariesOf(rules: Rule[], graph: Graph): Rule[] {
+  const byLabel = new Map(graph.rules.map((r) => [r.label, r]));
+  const used = new Set(rules);
+  // A Set hands out what is added while it is walked.
+  for (const r of used) {
+    for (const input of r.inputs) {
+      const next = byLabel.get(input);
+      if (next) used.add(next);
+    }
+  }
+  return [...used].filter((r) => RUST_LIBRARY.test(r.kind));
 }
 
 /** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual` out. */
@@ -322,11 +361,11 @@ export function toAcceptanceList(selection: Selection): string {
 }
 
 /** What the CLI was asked for. */
-export type CliArgs = { query: string; out: string; lintOut?: string } & ({ all: true } | { all: false; master: string; head: string });
+export type CliArgs = { query: string } & ({ out: string } | { changedOut: string }) & ({ all: true } | { all: false; master: string; head: string });
 
 const USAGE = `usage:
-  bun scripts/bazel-affected.ts --master <ref> --head <sha> --query <jsonl> --out <list> [--lint-out <labels>]
-  bun scripts/bazel-affected.ts --all --query <jsonl> --out <list> [--lint-out <labels>]`;
+  bun scripts/bazel-affected.ts --master <ref> --head <sha> --query <jsonl> (--out <list> | --changed-out <dir>)
+  bun scripts/bazel-affected.ts --all --query <jsonl> (--out <list> | --changed-out <dir>)`;
 
 /** Parse the CLI arguments; throws with the usage text on an unknown, missing or repeated one. */
 export function parseCliArgs(argv: readonly string[]): CliArgs {
@@ -336,16 +375,15 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
     const flag = argv[i];
     if (flag === "--all" && !all) {
       all = true;
-    } else if (["--master", "--head", "--query", "--out", "--lint-out"].includes(flag) && !values.has(flag) && argv[i + 1] !== undefined) {
+    } else if (["--master", "--head", "--query", "--out", "--changed-out"].includes(flag) && !values.has(flag) && argv[i + 1] !== undefined) {
       values.set(flag, argv[++i]);
     } else {
       throw new Error(`bazel-affected: unexpected argument '${flag}'\n${USAGE}`);
     }
   }
-  const [master, head, query, out] = ["--master", "--head", "--query", "--out"].map((f) => values.get(f));
-  if (!query || !out || (all ? master || head : !master || !head)) throw new Error(`bazel-affected: wrong arguments\n${USAGE}`);
-  const lintOut = values.get("--lint-out");
-  const files = lintOut === undefined ? { query, out } : { query, out, lintOut };
+  const [master, head, query, out, changedOut] = ["--master", "--head", "--query", "--out", "--changed-out"].map((f) => values.get(f));
+  if (!query || !out === !changedOut || (all ? master || head : !master || !head)) throw new Error(`bazel-affected: wrong arguments\n${USAGE}`);
+  const files = changedOut ? { query, changedOut } : { query, out: out as string };
   return all ? { all, ...files } : { all, master: master as string, head: head as string, ...files };
 }
 
@@ -376,16 +414,22 @@ if (import.meta.main) {
     changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", mergeBase, args.head], root));
   }
   const graph = parseQueryJsonl(readFileSync(args.query, "utf8"));
-  const selection = selectTargets(changes, graph, { all: args.all });
-  const list = toAcceptanceList(selection);
-  writeFileSync(args.out, list);
-  process.stderr.write(`bazel-affected: ${selection.mode} — ${selection.reason}\n${list}`);
-  const count = selection.build.length + selection.test.length + selection.nonhermetic.length;
-  process.stdout.write(`mode=${selection.mode}\ntargets=${count}\n`);
-  if (args.lintOut !== undefined) {
-    const { lint, targets } = lintScope(changes, graph, { all: args.all });
-    writeFileSync(args.lintOut, targets.map((label) => `${label}\n`).join(""));
-    process.stderr.write(`bazel-affected: lint ${lint}${lint === "changed" ? `, ${targets.length} Rust target(s)` : ""}\n`);
-    process.stdout.write(`lint=${lint}\n`);
+  if ("changedOut" in args) {
+    const { scope, reason, ...lists } = changedScope(changes, graph, { all: args.all });
+    mkdirSync(args.changedOut, { recursive: true });
+    for (const [name, labels] of Object.entries(lists)) {
+      writeFileSync(join(args.changedOut, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
+    }
+    const { build, check, tests } = lists;
+    process.stderr.write(`bazel-affected: ${scope} — ${reason}: ${build.length} to build, ${check.length} to lint, ${tests.length} test(s) to run\n`);
+    if (scope === "changed") process.stderr.write(check.map((label) => `  ${label}\n`).join(""));
+    process.stdout.write(`scope=${scope}\n`);
+  } else {
+    const selection = selectTargets(changes, graph, { all: args.all });
+    const list = toAcceptanceList(selection);
+    writeFileSync(args.out, list);
+    process.stderr.write(`bazel-affected: ${selection.mode} — ${selection.reason}\n${list}`);
+    const count = selection.build.length + selection.test.length + selection.nonhermetic.length;
+    process.stdout.write(`mode=${selection.mode}\ntargets=${count}\n`);
   }
 }

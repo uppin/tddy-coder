@@ -46,7 +46,7 @@ while :; do
     # `absent`: the run finished and never had a `Rust build` job; empty: it is
     # still running and has not reached it yet, so it may still build.
     state=$(gh run view "$candidate" --json status,jobs --jq '
-      [.jobs[] | select(.name=="Rust build")][0] as $job
+      [.jobs[] | select(.name=="Rust build (shipped)")][0] as $job
       | if $job == null then (if .status == "completed" then "absent" else "" end)
         else "\($job.status)/\($job.conclusion // "-")" end')
     case "$state" in
