@@ -2,10 +2,10 @@
 //!
 //! Every agent session on a host shares one OS user, so a pattern kill reaches other sessions'
 //! agents, the daemon's spawn worker and their terminals. On 2026-12-26 one agent ran
-//! `pkill -f 'du -sk' -u mantasi`. BSD `pkill` (macOS) stops reading options at the first operand,
-//! so `-u` and `mantasi` became two more `-f` patterns: SIGTERM went to every process whose command
-//! line held `mantasi` — every local agent, and Tddy Desktop's spawn worker, after which no project
-//! could be created until the app restarted.
+//! `pkill -f 'du -sk' -u <user>`. BSD `pkill` (macOS) stops reading options at the first operand,
+//! so `-u` and `<user>` became two more `-f` patterns: SIGTERM went to every process whose command
+//! line held the user's name — every local agent, and Tddy Desktop's spawn worker, after which no
+//! project could be created until the app restarted.
 //!
 //! [`refusal_for`] refuses a Bash command that runs
 //! - `pkill` with `-f` / `--full` (match against whole command lines), anywhere in its options; or
@@ -66,7 +66,6 @@ const WRAPPERS: &[&str] = &[
     "timeout",
     "xargs",
     "caffeinate",
-    "time",
 ];
 
 /// `pkill` / `pgrep` options, of either the BSD or the procps implementation, that take a value.
@@ -250,7 +249,10 @@ fn redirection_width(word: &str) -> Option<usize> {
 }
 
 fn basename(word: &str) -> &str {
-    word.rsplit('/').next().unwrap_or(word)
+    match word.rsplit_once('/') {
+        Some((_, name)) => name,
+        None => word,
+    }
 }
 
 /// The simple commands of `script`, each as its words after quote removal.
@@ -355,7 +357,7 @@ mod tests {
 
     #[test]
     fn the_incident_command_is_refused() {
-        let reason = refused("pkill -f 'du -sk' -u mantasi 2>/dev/null; S=/tmp/x; cat $S/orph.txt");
+        let reason = refused("pkill -f 'du -sk' -u <user> 2>/dev/null; S=/tmp/x; cat $S/orph.txt");
         assert!(reason.contains("pkill -f"), "{reason}");
     }
 
@@ -383,9 +385,9 @@ mod tests {
     #[test]
     fn an_option_after_the_pattern_is_refused_for_pkill_and_pgrep() {
         for command in [
-            "pkill node -u mantasi",
+            "pkill node -u <user>",
             "pkill -x cad-viewer -9",
-            "pgrep 'du -sk' -u mantasi",
+            "pgrep 'du -sk' -u <user>",
             "pgrep -l vite -f",
         ] {
             let reason = refused(command);
@@ -398,10 +400,10 @@ mod tests {
         for command in [
             "pgrep -lf 'tddy-coder/.worktrees/mine'",
             "pgrep -f vite",
-            "pgrep -u mantasi -l node",
+            "pgrep -u <user> -l node",
             "pkill -x cad-viewer",
             "pkill -TERM -x cad-viewer",
-            "pkill -u mantasi -x cad-viewer",
+            "pkill -u <user> -x cad-viewer",
             "kill 12345",
             "pkill -x -- -weird-name",
             "pkill -U 501 -x cad-viewer",
@@ -432,7 +434,7 @@ mod tests {
         let stdin = serde_json::json!({
             "hook_event_name": "PreToolUse",
             "tool_name": "Bash",
-            "tool_input": { "command": "pkill -f 'du -sk' -u mantasi" }
+            "tool_input": { "command": "pkill -f 'du -sk' -u <user>" }
         })
         .to_string();
 

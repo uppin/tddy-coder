@@ -3,15 +3,16 @@
 **Type:** Bug fix (safety guard)
 **Branch:** `fix/session-hook-pkill-guard` (base `master`)
 **Packages:** `tddy-tools`
+**Status:** ✅ Complete
 
 ## Why
 
-On 2026-12-26 an agent session in another repository ran `pkill -f 'du -sk' -u mantasi`. BSD
-`pkill` (macOS) stops reading options at the first operand, so `-u` and `mantasi` became two more
-`-f` patterns. SIGTERM went to every process whose command line held `mantasi`: every local agent
-session (exit 143), the coder ssh streams, and Tddy Desktop's spawn worker, after which no project
-could be created until the app restarted (fixed separately in #1428). It was the second pattern-kill
-incident on this host: on 2026-11-22 a `pkill -f "Cypress"` killed another worker's session.
+On 2026-12-26 an agent session in another repository ran `pkill -f 'du -sk' -u <user>`. BSD
+`pkill` (macOS) stops reading options at the first operand, so `-u` and `<user>` became two more
+`-f` patterns. SIGTERM went to every process whose command line held the user's name: every local
+agent session (exit 143), the coder ssh streams, and Tddy Desktop's spawn worker, after which no
+project could be created until the app restarted. It was the second pattern-kill incident on this
+host: on 2026-11-22 a `pkill -f "Cypress"` killed another worker's session.
 
 ## Change
 
@@ -59,3 +60,23 @@ incident on this host: on 2026-11-22 a `pkill -f "Cypress"` killed another worke
 ## Docs to update at wrap
 
 `packages/tddy-tools/docs/`: the session-hook doc gets a § on the process-kill guard.
+
+## Validation Results
+
+### Change Validation (@validate-changes)
+
+**Last Run**: 2026-12-27
+**Status**: ✅ Passed
+
+- Diff against `origin/master` carries only this PR's files (changeset, `session_hook.rs`, the new
+  guard, its integration test); no leaks, no unplanned deletions. Ordinary branch, base `master`.
+- Guard behaviour re-read against the settled contract: refuses `pkill -f` / `--full` anywhere in
+  the options and an option after the pattern for `pkill` / `pgrep`; allows exact kills, `pgrep -f`
+  with its options first, signals, `--`, redirections, and text that only mentions pkill. Matches
+  the tests.
+- Fixed in this stage: the example commands carried the incident's real user name after `-u`;
+  replaced by `<user>` in code comments and tests.
+- Dead code removed: `"time"` sat in both `SHELL_KEYWORDS` and `WRAPPERS`; the keyword branch always
+  matched first, so the wrapper entry was unreachable. `basename` rewritten with `rsplit_once`.
+- No behaviour change: the guard's parser and refusals are untouched.
+
