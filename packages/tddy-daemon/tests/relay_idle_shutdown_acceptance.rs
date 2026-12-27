@@ -15,8 +15,6 @@ fn relay_server_options(
     shutdown_rx: Option<tokio::sync::oneshot::Receiver<()>>,
 ) -> RunServerOptions {
     RunServerOptions {
-        host: "127.0.0.1".to_string(),
-        port: 0, // ephemeral
         bundle_path: PathBuf::new(),
         rpc_entries: vec![],
         livekit_url: None,
@@ -47,7 +45,8 @@ async fn run_server_exits_cleanly_when_external_shutdown_channel_fires() {
     tx.send(()).expect("send must succeed");
 
     // When
-    let result = tddy_daemon::server::run_server(relay_server_options(Some(rx))).await;
+    let result =
+        tddy_daemon::server::run_server("127.0.0.1", 0, relay_server_options(Some(rx))).await;
 
     // Then
     assert!(
@@ -67,7 +66,7 @@ async fn run_server_with_no_external_shutdown_compiles_and_accepts_none() {
     // Given / When
     // This test is #[ignore]'d so it never actually runs (it would block waiting for ctrl_c).
     // Its only purpose is to verify the options accept `None` for the shutdown channel.
-    let _future = tddy_daemon::server::run_server(relay_server_options(None));
+    let _future = tddy_daemon::server::run_server("127.0.0.1", 0, relay_server_options(None));
     // Then
     // Don't .await — just prove it compiles.
 }

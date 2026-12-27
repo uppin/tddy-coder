@@ -82,8 +82,6 @@ fn a_relay_server_stopped_by(
     shutdown: tokio::sync::oneshot::Receiver<()>,
 ) -> tddy_daemon::server::RunServerOptions {
     tddy_daemon::server::RunServerOptions {
-        host: "127.0.0.1".to_string(),
-        port: 0, // ephemeral
         bundle_path: PathBuf::new(),
         rpc_entries: vec![],
         livekit_url: None,
@@ -123,7 +121,8 @@ async fn relay_idle_monitor_triggers_server_shutdown() {
     });
 
     // When
-    let result = tddy_daemon::server::run_server(a_relay_server_stopped_by(rx)).await;
+    let result =
+        tddy_daemon::server::run_server("127.0.0.1", 0, a_relay_server_stopped_by(rx)).await;
 
     // Then
     assert!(
