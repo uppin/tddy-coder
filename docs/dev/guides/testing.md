@@ -225,10 +225,10 @@ room-scoped and stay as they are. The guard test `livekit_tests_use_unique_rooms
 The rule covers every name that **becomes** a room, not only the ones a test passes as one. A
 session id names its session room (`session-{id}`), so a fixture's session id comes from
 `unique_room` too: the guard reads room constants and cannot see that derivation. Unique per
-*process* is the bar — under nextest each test is its own process and the LiveKit binaries run side
-by side, while `#[serial]` and a `OnceLock` room only order or share within one process. Bazel gives
-every Rust test a process of its own too (`//bazel/test_runner`, `docs/dev/guides/bazel.md`), so the
-bar is the same there.
+*process* is the bar — Bazel gives every Rust test a process of its own (`//bazel/test_runner`,
+`docs/dev/guides/bazel.md`), so the LiveKit binaries run side
+by side, while `#[serial]` and a `OnceLock` room only order or share within one process. The
+bar is the same under any runner that isolates a test per process.
 
 ## Git in tests: always `tddy-git-stub`
 
@@ -290,7 +290,7 @@ File pattern: `#[cfg(test)]` modules in `src/` or `tests/*.rs`
 
 ### Style & Tech
 
-- Unit tests use `cargo test`.
+- Unit tests run with `./test -p <pkg>` (Bazel; [bazel.md](bazel.md) is the reference).
 - We use BDD-style `#[test]` functions to test behavior.
 
 ## Integration Tests
@@ -332,7 +332,7 @@ fn create_test_client() -> McpClient {
 
 ```toml
 # Cargo.toml - integration tests live in tests/ directory
-# Run with: cargo test --test integration
+# Run with: ./test -p <pkg> --test integration
 ```
 
 ## Production Tests
@@ -360,7 +360,7 @@ Do not use production tests for:
 
 ### CI/CD Exclusion
 
-Production tests use `#[ignore]` and can be run with `cargo test -- --ignored` when needed.
+Production tests use `#[ignore]` and can be run with `./test -p <pkg> -- --ignored` when needed.
 
 ### Listed production tests
 
@@ -372,19 +372,19 @@ Production tests use `#[ignore]` and can be run with `cargo test -- --ignored` w
 
 ```bash
 # Regular development (fast feedback)
-cargo test
+./test -p <pkg>
 
 # Run ignored/slow tests (production)
-cargo test -- --ignored
+./test -p <pkg> -- --ignored
 
-# Full validation
-cargo test && cargo test -- --ignored
+# Full validation (a CI-sized job)
+./test
 ```
 
 ## Determinism under load
 
 A suite that passes on an idle laptop and fails on a busy one is not reporting whether the code
-works. Two back-to-back `cargo test --workspace` runs once produced 12 and 15 failures with only 6 in
+works. Two back-to-back workspace-wide test runs once produced 12 and 15 failures with only 6 in
 common; every one of them was a fixture defect, not a bug.
 
 **`--test-threads=1` does not make a run serial.** It is *per test binary* — cargo and Bazel both run many
@@ -429,13 +429,13 @@ Rules that follow from that:
 warm-up budget and the spawn-startup grace period are both this pattern.
 
 **Measure flakiness, don't assume it.** Run the full suite 3× back to back with the machine
-deliberately loaded and compare the failure *sets*. `cargo test` fails fast by default and abandons
-the remaining binaries after the first failing one, so the measurement needs `--no-fail-fast` or it
+deliberately loaded and compare the failure *sets*. A failing target abandons the run by default and
+the remaining targets go unmeasured, so the measurement needs `--no-fail-fast` or it
 stops at the first flake and reports nothing.
 
 ## Rust workspace: `./test` and `./verify`
 
-From the repository root, use **`./test -p <pkg>`** (or **`./verify`** for every hermetic test, which is a CI-sized job). Both run the tests with **Bazel**, which builds the binaries a suite starts (`test_bins`) with it, and write the output to **`.verify-result.txt`**. What they take and what they leave out: [Bazel guide § Tests and launchers](bazel.md#tests-and-launchers). The `#[ignore]`d and excluded suites still run under cargo in the dev shell (`./dev cargo test -p <pkg> -- --ignored`); **`cargo test`** there does not build the binaries of other packages a suite starts.
+From the repository root, use **`./test -p <pkg>`** (or **`./verify`** for every hermetic test, which is a CI-sized job). Both run the tests with **Bazel**, which builds the binaries a suite starts (`test_bins`) with it, and write the output to **`.verify-result.txt`**. What they take and what they leave out: [Bazel guide § Tests and launchers](bazel.md#tests-and-launchers). Non-hermetic suites (tagged `nonhermetic`) are left out of both; run them by label with their `--config`, as [bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests) shows.
 
 ## LiveKit and gRPC terminal RPC E2E
 

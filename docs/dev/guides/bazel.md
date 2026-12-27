@@ -1,19 +1,18 @@
 # Bazel build of the Rust crates
 
-Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped command-line binaries** — in
-`./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
+Bazel builds all of the Rust in this repository, on hosts and in CI; nothing builds it with cargo. **Bazel builds the shipped command-line binaries** — in
+`./release`, the `Rust build` CI job and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
 and **the developer commands**: `./test`, `./verify`, the binaries `./web-dev`, `./desktop-dev` and
 `./run-index-daemon` start, and `./snapshot-mode build-local`
 ([§ Tests and launchers](#tests-and-launchers)) — **including the Tauri application itself**: the
 production binary `tddy-desktop-production` (set `desktop`) and the development binary
 `./desktop-dev` starts are Bazel targets, and `scripts/bundle-desktop.sh` wraps the production
 binary in the installable bundles ([§ The desktop application](#the-desktop-application)). Bazel lints
-too ([§ Lint](#lint)). Cargo still runs CI's tests and the required lint (the build of record until
-`#bazel-only-rust` 15/16), but nothing in the repository calls `tauri build` or `tauri dev` any more.
-`Cargo.toml` and `Cargo.lock` stay the source of the crate graph (crate_universe reads them). Bazel
-needs no nix shell.
+too ([§ Lint](#lint)), and the required `Rust tests` and `Rust lint` checks are its
+([§ CI](#ci)). `Cargo.toml` and `Cargo.lock` stay the source of the crate graph (crate_universe reads
+them). Bazel needs no nix shell.
 
-The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
+Writing a crate's `BUILD.bazel`, and every lesson learned doing it, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
 reference for what is in place.
 
@@ -60,8 +59,7 @@ What differs from a binary cargo builds, and matters to product code:
   file with `include_str!` / `include_dir!`; never read it through that path.
 - **`CARGO_PKG_NAME` is the target's name** (`bin-tddy-coder`), so a clap command that prints a version needs an
   explicit `name`.
-- **Features are the union `crate_features` lists**, test-support features included, as in a
-  `cargo build --workspace`.
+- **Features are the union `crate_features` lists**, test-support features included, as a workspace-wide build resolves them.
 
 ## Tests and launchers
 
@@ -91,7 +89,7 @@ What differs from a binary cargo builds, and matters to product code:
 
 ### One process per test
 
-Every Rust test that `tddy_rust_crate` declares runs in a process of its own, as under `cargo nextest`. `.bazelrc` puts
+Every Rust test that `tddy_rust_crate` declares runs in a process of its own. `.bazelrc` puts
 `//bazel/test_runner` in front of every test (`build --run_under`), and the macro marks its tests with
 `TDDY_PROCESS_PER_TEST=1`; anything unmarked runs as it is. The runner prints what libtest prints. A test that crashes
 or exits early fails alone, and the log says how its process ended.
@@ -148,7 +146,7 @@ against each way of passing on nothing:
   declares is checked too.
 
 `--fix-format` rewrites the `srcs` of the targets, not the files they only hold as data. `tests/fixtures/` is such
-data: it is left out of the test targets' `srcs`, and `cargo fmt` does not format it either. Do not use
+data: it is left out of the test targets' `srcs`, and rustfmt does not format it either. Do not use
 `@rules_rust//:rustfmt` here: it rewrites data too.
 
 **Not linted:**
@@ -184,7 +182,7 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | `bazel/acceptance/<node>.txt` | The labels each `#bazel-rust` PR made build and pass |
 | `scripts/bazel-acceptance.sh` | Checks acceptance lists outside nix |
 | `scripts/bazel-affected.ts` | Selects the targets a PR reaches plus their dependents, for the `Bazel` check ([§ CI](#ci)) |
-| `.github/workflows/bazel.yml` | The `Bazel` check: `master` pushes, and a PR on a `#forcebazel` comment |
+| `.github/workflows/bazel.yml` | The `Bazel` checks: `master` pushes, manual dispatches, and every ready pull request |
 
 Bazel files are always named `BUILD.bazel`: macOS is case-insensitive, so a `BUILD` file would collide
 with a `build/` directory (`packages/tddy-service/build/` exists).
@@ -199,6 +197,60 @@ triples (aarch64/x86_64 × darwin/linux) are resolved.
 
 `all_crate_deps()` inside the macro reads the calling package's manifest, so a `BUILD.bazel` lists only
 **workspace** dependencies, by label.
+
+## Adding or upgrading a crate
+
+**What to edit.** Add or change the dependency in the member's `Cargo.toml` (`[dependencies]`,
+`[dev-dependencies]`, `[build-dependencies]`). `MODULE.bazel` stays as it is: the root manifest is
+crate_universe's only input, and it finds every member through it. Edit `MODULE.bazel` only when the
+crate's build script needs something the sandbox does not provide (a host tool, a pinned archive, a
+patch): the `crate.annotation` calls already there are the pattern, and each carries the reason.
+
+**Bring `Cargo.lock` up to date by hand.** Bazel never writes the checked-in lock file. crate_universe
+copies it into its splicing workspace and runs `cargo fetch` against it (an isolated `CARGO_HOME`, no
+`--locked`), so a lock that lags the manifests is re-resolved in the splicing workspace and the build
+goes on with what cargo picked there. The committed lock is what keeps the resolution reproducible,
+so the same commit that changes a `Cargo.toml` updates `Cargo.lock`: add or move the crate's
+`[[package]]` stanza (`name`, `version`, `source`, `checksum`), and add the crate to the
+`dependencies` list of every crate that now depends on it. The checksum is the SHA-256 crates.io
+publishes for the `.crate` archive; a wrong one fails the download loudly, since each crate is an
+`http_archive` verified against it.
+
+**Repin when the resolution itself must move** (a new crate with no version pin anywhere, or an
+upgrade that may move transitive crates):
+
+```bash
+BAZEL_RUN_PASS=CARGO_BAZEL_REPIN CARGO_BAZEL_REPIN=1 scripts/bazel-run.sh sync --only=crates
+```
+
+`scripts/bazel-run.sh` runs Bazel in an empty environment, so `BAZEL_RUN_PASS` is what carries the
+variable in. This is rules_rust's documented repin (`CARGO_BAZEL_REPIN=1 bazel sync --only=crates`).
+It re-resolves in its own splicing workspace; it does not write `Cargo.lock` either.
+
+**Check it.** The first Bazel command after a manifest or lock change re-splices and resolves:
+
+```bash
+scripts/bazel-run.sh build //packages/<pkg>:all
+```
+
+What Bazel resolved, the versions are in the generated crate repositories, one directory per crate:
+
+```bash
+ls "$(scripts/bazel-run.sh info output_base)/external/rules_rust++crate+crates" | grep <crate>
+```
+
+Compare those versions with the `[[package]]` stanza you wrote. A resolution you did not intend is
+fixed by correcting `Cargo.lock` and running the build again. `rust-analyzer` reads the same
+`Cargo.lock` and the same manifests, so an editor session resolves the same graph.
+
+**What this guide could not try.** The repin and the builds above were not run while this section was
+written: a repin re-resolves the whole lock through crates.io (about 1,400 crates, some 45 minutes on
+a host behind the crates proxy, see [The crates proxy](#the-crates-proxy)). The commands and the
+no-write-back behaviour are read from rules_rust 0.75's sources (`crate_universe/extensions.bzl`,
+`crate_universe/private/splicing_utils.bzl`, `crate_universe/src/splicing.rs`,
+`crate_universe/src/metadata.rs`, `crate_universe/src/cli/splice.rs`) in this workspace's output
+base, and the `rules_rust++crate+crates` directory names were checked in the same output base. The
+message a stale lock produces is not verified by a run here.
 
 ## Caches shared by every worktree
 
@@ -302,11 +354,12 @@ local, it caches the resolution per worktree; the versions it would pin are alre
 
 ## CI
 
-The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on every push to `master`, on a manual dispatch, and on a
-pull request only when a `#forcebazel` comment asks for it. Every run builds every target. It is **not** a
-required check, and the snapshot release does not wait on it. It runs on GitHub's **Ubuntu 24.04 x86_64**
+The **`Bazel`** checks (`.github/workflows/bazel.yml`) run on every push to `master`, on a manual dispatch, and on
+every ready pull request; a `#forcebuild` comment starts them on a draft. Every run builds the targets the run
+selects. Their sum is the required `Rust tests` check and the lint job is the required `Rust lint`
+([ci.md § Bazel check](ci.md#bazel-check)). They run on GitHub's **Ubuntu 24.04 x86_64**
 runner (`ubuntu-24.04`, operator decision 2026-12-25), as a job that selects, four shards that build and test, a
-job that builds with `-c opt`, and `Bazel` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
+job that builds with `-c opt`, and `Rust tests` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
 **no C toolchain and no `-dev` packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
 Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK package either: `tddy-desktop` builds
 against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the jobs that build add only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
@@ -474,10 +527,10 @@ For a package `name` (its Cargo name, dashes kept):
 |---|---|
 | `name` | the library (`rust_library`, crate name with `_`); for a bin-only package, its binary |
 | `bin-<bin>` | a `[[bin]]` of a package that also has a library |
-| `example-<name>` | `cargo build --example <name>` (the `examples` argument); `testonly`, since it takes the dev-dependencies |
-| `<name>-unit` | `cargo test --lib` (excluding any `unit_test_skips` and `nonhermetic_unit_tests`) |
+| `example-<name>` | an example build, cargo's `--example` (the `examples` argument); `testonly`, since it takes the dev-dependencies |
+| `<name>-unit` | the in-crate tests, cargo's `--lib` (excluding any `unit_test_skips` and `nonhermetic_unit_tests`) |
 | `nonhermetic-<name>-unit` | `nonhermetic_unit_tests` run with `--exact` outside the sandbox (`--config=<nonhermetic_tag>`) |
-| `test-<stem>` | `cargo test --test <stem>`, one per `tests/<stem>.rs`; `tests/<dir>/**` are shared support modules |
+| `test-<stem>` | one integration-test binary, cargo's `--test <stem>`; one per `tests/<stem>.rs`; `tests/<dir>/**` are shared support modules |
 | `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<its capability>` |
 
 Every target compiles with the version the workspace manifests declare as `CARGO_PKG_VERSION`
@@ -540,7 +593,7 @@ already reports a git that cannot be run.
 
 ## The stub git
 
-Every test runs against `tddy-git-stub`, never the host's git, in cargo and in Bazel (outside the fixed 7-test
+Every test runs against `tddy-git-stub`, never the host's git (outside the fixed 7-test
 `REAL_GIT_INTEROP_TESTS` set described below). The stub is our own Rust binary (`packages/tddy-git-stub`) that
 implements the git CLI contract the workspace uses over a real `.git` layout with git's own object ids. It never spawns
 a process (a guard test scans its source), and anything outside the contract exits 2 with
@@ -548,10 +601,6 @@ a process (a guard test scans its source), and anything outside the contract exi
 refused too; `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_PAGER`, and `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_<i>` /
 `GIT_CONFIG_VALUE_<i>` are honoured.
 
-- **cargo**: `./test` builds the stub with the other fixture binaries and exports `TDDY_GIT_BIN`; CI ships it in
-  `rust-fixture-bins` and exports the variable in the shard, archive-run and LiveKit legs. A bare `cargo test` without
-  the variable looks for the stub in `target/<profile>/` through `tddy-workspace-bins` and **panics** naming
-  `cargo build -p tddy-git-stub`; it never uses `git` on `PATH`.
 - **Bazel**: `tddy_rust_crate(git_stub = True)` (the default) adds `//packages/tddy-git-stub:bin-tddy-git-stub` to every test
   target's `data` and sets `TDDY_GIT_BIN` to its runfiles path (running tests in parallel now that `host_git_until` is
   gone). Only `tddy-git-stub` itself sets `git_stub = False`, so its own tests drive the stub in-process through
@@ -679,7 +728,7 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
   was built for a desktop platform, which no execution platform matches constraint for constraint. None of the desktop
   tests loads a GTK or WebKit library (the linker drops what a test binary does not reference), so they run on a host
   with no such package. A test that opened a window would need WebKitGTK and a display on the host.
-- **Running the built binary** takes the host's own WebKitGTK, as a cargo build does.
+- **Running the built binary** takes the host's own WebKitGTK, as any local build does.
 - **Cost**: the transition compiles `tddy-desktop`'s dependency closure a second time, apart from the default one, in
   the shard that holds the package and, with `-c opt`, in the release build. On 4 CPUs and 16 GB (a CI runner's size),
   `--jobs=4`, no disk cache: `//packages/tddy-daemon:bin-tddy-daemon`, the default sysroot's closure, takes 15.4 min
@@ -722,7 +771,7 @@ that needs a host tool (`cargo`, `rustfmt`) is skipped by full name with `unit_t
 the same TODO. A `[[bin]]` whose source is another package's is an `alias` to that package's target.
 `unit_tests = False` drops a crate's `-unit` target when its in-crate tests import a crate that is not on
 Bazel. Bazel resolves third-party features over the whole workspace (`serde_json/preserve_order` is on, as
-under `cargo test --workspace`, not under `cargo test -p`), so a test that depends on a feature its crate does
+a workspace-wide test run resolves it, not a single-package one), so a test that depends on a feature its crate does
 not name can differ between the two.
 A test that includes a source file with `include_str!(concat!(env!("CARGO_MANIFEST_DIR"), …))` writes the path relative
 to the test file instead (`include_str!("../src/x.rs")`): `CARGO_MANIFEST_DIR` is a runfiles-relative path under Bazel,
@@ -759,7 +808,7 @@ workspace, or reads sibling crates, takes their cargo files as `test_data` (next
 
 A test whose code runs `cargo` or `rustfmt` **by name** (the restructure engine's compile gate and tidy —
 `tddy-code-restructuring`'s unit and integration suites and `tddy-index-daemon`'s plan-apply tests) sets
-`test_toolchain = True`: the toolchain's `cargo`, `cargo clippy`, `rustc`, `rustdoc`, std and `rustfmt` join the test data, and the test calls
+`test_toolchain = True`: the toolchain's `cargo` (and its `clippy` wrapper), `rustc`, `rustdoc`, std and `rustfmt` join the test data, and the test calls
 `tddy_workspace_bins::toolchain::toolchain_on_path()` once before it starts the code, which makes their directories
 absolute, puts them first on `PATH` and gives cargo a `CARGO_HOME` under `TEST_TMPDIR`. Never the host's cargo.
 Lesson 57 and Lesson 60.

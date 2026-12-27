@@ -12,24 +12,24 @@
 
 ## Toolchain
 
-**Rust workspace**: Root `Cargo.toml` defines workspace members. Build/test from repo root.
+**Rust workspace**: Root `Cargo.toml` defines the workspace members and `Cargo.lock` is what Bazel resolves the crates from. Bazel builds and tests them; [docs/dev/guides/bazel.md](docs/dev/guides/bazel.md) is the reference.
 
 **Bun workspace**: Root `package.json` with `workspaces: ["packages/tddy-web"]`. Run `bun install` from repo root. See [Bun Workspace](#bun-workspace) for build and test commands.
 
 **Nix** provides the development environment (rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node).
 
-**Bazel** builds the Rust workspace beside cargo — no nix; cargo stays the build of record. The non-required
-**`Bazel`** check (`.github/workflows/bazel.yml`, Ubuntu 24.04) builds and tests every Bazel target on `master`, and
-on a PR only when a `#forcebazel` comment asks for it; `scripts/bazel-acceptance.sh --all` checks every crate locally. See
-[docs/dev/guides/bazel.md](docs/dev/guides/bazel.md); moving a crate follows the
-[`migration-to-bazel`](.agents/skills/migration-to-bazel/SKILL.md) skill, which records each lesson in the
-PR that hit it.
+**Bazel builds the Rust of this repository, on hosts and in CI.** The required `Rust tests` and `Rust lint`
+checks (`.github/workflows/bazel.yml`, Ubuntu 24.04) run the Bazel shards and the Bazel lint on every ready
+pull request and on `master`; a `#forcebuild` comment starts them on a draft. `scripts/bazel-acceptance.sh --all`
+checks every crate locally. See [docs/dev/guides/bazel.md](docs/dev/guides/bazel.md); a crate's `BUILD.bazel`
+and the numbered lessons of writing one are in the
+[`migration-to-bazel`](.agents/skills/migration-to-bazel/SKILL.md) skill.
 
 ### Verification: scope it locally, run it in full on CI
 
-**Never run a full-repo build or test locally.** A workspace-wide `cargo build`, a bare `./test`, a
-workspace-wide `cargo clippy` or a full Cypress run costs tens of minutes to hours on a dev machine,
-competes with other worktrees for `target/`, and reports **pre-existing failures from packages you
+**Never run a full-repo build or test locally.** A bare `./test`, a Bazel build or lint of the whole
+workspace, or a full Cypress run costs tens of minutes to hours on a dev machine,
+competes with other worktrees for the shared Bazel caches, and reports **pre-existing failures from packages you
 did not touch** — noise that is routinely misread as damage from the current change.
 
 **Locally: scope every gate to the packages you actually touched, and say that you scoped it.**
@@ -37,8 +37,9 @@ did not touch** — noise that is routinely misread as damage from the current c
 | Gate | Local (scoped) | Never locally |
 |------|----------------|---------------|
 | Test | `./test -p <pkg>` (repeat `-p` per package), `./test -- <test_name>` | bare `./test` |
-| Build | `cargo build -p <pkg>` | `cargo build` / `--workspace` |
-| Lint | `cargo clippy -p <pkg> -- -D warnings` | `cargo clippy -- -D warnings` |
+| Build | `scripts/bazel-run.sh build //packages/<pkg>:all` — [bazel.md](docs/dev/guides/bazel.md) has what one package builds | a Bazel build over every package |
+| Lint | `scripts/bazel-lint.sh //packages/<pkg>:all` | a Bazel lint over every package |
+| Format | `scripts/bazel-lint.sh --fix-format //packages/<pkg>:all` | a format rewrite over every package |
 | Web | the single spec or story under change | full `cypress:e2e` (~50 min, 207 specs) |
 
 **For full-repo verification, push and read the PR checks — do not reproduce CI locally.** CI is the
@@ -52,7 +53,9 @@ scripts/ci-status.sh --failures     # failing test names, files, assertion messa
 
 **A draft PR is not built.** CI skips drafts until they are marked ready for review or carry a `#forcebuild` comment (`gh pr comment <N> --body '#forcebuild'`), and a skipped check is **not** green. A PR is readied only by wrapping its docs **first**, then marking it ready — that sequence belongs to `/pr-wrap` (and `/pr` always leaves the PR ready for review — running `/pr-wrap` first when the branch carries its own `1-WIP/` docs, halting rather than readying an unwrapped changeset; `/draft-pr` is the one that leaves a draft). To get CI on a draft, comment `#forcebuild`. See [docs/dev/guides/ci.md § Draft PRs](docs/dev/guides/ci.md#draft-prs).
 
-**Bazel does not run on a PR, draft or ready, by default** (operator decision, 2026-12-26). `gh pr comment <N> --body '#forcebazel'` starts one run on the PR's head; a later push needs a new comment. For now only the `#bazel-only-rust` streak uses it. See [docs/dev/guides/ci.md § Bazel check](docs/dev/guides/ci.md#bazel-check).
+**Bazel runs on every ready pull request and on `master`** (operator decision, 2026-12-26: Bazel is the only
+thing that builds the Rust). On a draft, `gh pr comment <N> --body '#forcebuild'` starts it together with the
+other checks; a later push needs a new comment. See [docs/dev/guides/ci.md § Bazel check](docs/dev/guides/ci.md#bazel-check).
 
 `scripts/ci-status.sh` reports per-check state plus **pass/fail test counts** for the current
 branch's PR; a bare number targets that PR (`scripts/ci-status.sh <PR>`). See
@@ -68,9 +71,13 @@ for CI, run `scripts/ci-status.sh --watch` in the background under `timeout`, ne
 (it polls every 3 s). Keep one watcher per PR. A foreground command that times out keeps running,
 so do not start another one.
 
-### Incremental compilation stays on
+### Freeing disk
 
-Operator decision, 2026-12-05. **Never set `CARGO_INCREMENTAL=0`** in a build, script, brief or steer, not even to save disk — it makes every rebuild slow. Free disk by deleting a finished or idle worktree's `target/` instead (`./clean`, or `rm -rf target` in that worktree).
+Operator decision, 2026-12-05, kept as the disk rule it carried: never trade a slower rebuild for disk. Bazel
+caches instead. Free disk with **`scripts/bazel-cache-gc.sh`** (`release <worktree>` after a `git worktree
+remove`, `gc` for the shared caches) and with **`bazel clean`** in the worktree you are done with (`--expunge`
+removes its output base). Never delete another worktree's output base or a shared cache by hand; see
+[docs/dev/guides/bazel.md § Caches shared by every worktree](docs/dev/guides/bazel.md#keeping-them-from-filling-the-disk).
 
 ### Setup (one-time)
 
@@ -85,15 +92,15 @@ With **direnv**: `direnv allow` once; the shell loads automatically when you `cd
 
 | Script | Purpose |
 |--------|---------|
-| `./dev` | Enter nix dev shell with profile (persists across `nix gc`). With args: run command inside shell, e.g. `./dev cargo test` or `./dev echo "Hello"`. |
+| `./dev` | Enter nix dev shell with profile (persists across `nix gc`). With args: run command inside shell, e.g. `./dev bun run build` or `./dev echo "Hello"`. |
 | `./release` | Build optimized production binaries (`tddy-coder`, `tddy-tools`, `tddy-daemon`, `tddy-supervisor`, `tddy-askpass`, `tddy-remote-git-repo`, `tddy-session-sync`, `tddy-sandbox-runner`, `tddy-index-daemon`, `tddy-ios-emulator`). Output: `target/release/...`. **`./release --desktop`** additionally builds what `./install --desktop` ships, in the only order that works: the CLI binaries, then the `tddy-web` bundle, then the application (Bazel's production target) — the application *embeds* the bundle, so building it first bakes in a stale dashboard with no error. It bundles **only the artifact that gets installed** — the `.app` on macOS, nothing on Linux (`./install --desktop` copies the binary) — because `tauri.conf.json` lists `dmg`/`deb`/`appimage` too and nothing in `./install --desktop` copies them; on macOS the `dmg` is produced after the `.app` and `hdiutil` can fail even though the `.app` itself is already complete, so bundling it by default made `./install --desktop --build` report a failure for an artifact nobody wanted. **`./release --desktop --installers`** opts those targets back in; a `dmg` failure there still names the `.app` so `./install --desktop` can install it. `--installers` without `--desktop` is an error, as is any unrecognised argument. |
 | `./install` | Install **`tddy-supervisor`**, **`tddy-daemon`**, **`tddy-coder`**, **`tddy-tools`**, **`tddy-remote-git-repo`** (git's `GIT_SSH_COMMAND` shim), **`tddy-askpass`** (ssh's `SSH_ASKPASS` helper for a daemon-run clone, resolved as a sibling of the daemon), **`tddy-session-sync`** (mirrors a session's worktree) **`tddy-sandbox-runner`** (runs *inside* every jail the daemon spawns, so it must land beside `tddy-daemon` — the daemon resolves it as a sibling of its own executable) **`tddy-index-daemon`** (the warm rust-analyzer index, spawned by the daemon and resolved the same sibling way) and **`tddy-ios-emulator`** (the iOS Simulator screen-sharing bridge, which also lists the booted simulators; resolved the same sibling way, lists nothing off macOS) — the first two are clients, shipped so they are on `PATH`: `sudo ./install --systemd` (optional `--build` runs `./release`). **System mode** installs one unit, **`tddy-supervisor.service`** (root), which starts `tddy-daemon` as an unprivileged child declared in `supervisor.yaml` — so no `tddy-daemon.service` is written, and an inherited one is masked. **`--user`** installs a per-user `tddy-daemon.service` via `systemctl --user` and **no supervisor**: rootless, it could neither setuid nor delegate cgroups, so it would broker nothing. `--headless` installs without requiring/shipping **`packages/tddy-web/dist`** (daemon serves `/rpc` + `/api/config`, no UI). Path overrides: `INSTALL_PREFIX`, `INSTALL_BIN_DIR`, `INSTALL_CONFIG_DIR`, `INSTALL_SYSTEMD_DIR`, `INSTALL_WEB_BUNDLE_DIR`, `INSTALL_DAEMON_LOG_DIR`, `INSTALL_AUTH_STORAGE_DIR`, `INSTALL_SUPERVISOR_SOCKET_PATH`, `INSTALL_DAEMON_SOCKET_PATH`; test harness: `INSTALL_NO_SYSTEMCTL=1` skips the root check and `systemctl` (it does not redirect paths — override the four dirs too). |
 | `./install --desktop` | Install **Tddy Desktop** locally — a *different deployment* from `--systemd`, and the two are an error in one run. The application's own process **is** a `tddy-daemon`, so this installs **no unit, no service user, no web bundle directory, no served port** and neither `tddy-daemon` nor `tddy-supervisor`. (`desktop.yaml` still declares `listen.web_port` — `runtime::build` requires it, and here it names the loopback port a GitHub sign-in returns on, not a listener.) The rendered config leaves `github:`, `livekit:` and `users:` unset, so the installed app opens on its settings and has **no sessions** until an identity is configured — see `docs/dev/todo/2026-09-18-desktop-install-configures-no-identity.md`. macOS: `Tddy Desktop.app` into `~/Applications`, plus a `tddy-desktop` launcher on `PATH` that `exec`s the binary *inside* the bundle (a symlink would break bundle identity and the daemon's sibling-binary lookup). Linux: the binary into `$BIN_DIR`, a `.desktop` entry and a hicolor icon under `$XDG_DATA_HOME`. Both: `tddy-coder`, `tddy-tools`, `tddy-sandbox-runner`, `tddy-index-daemon`, `tddy-ios-emulator`, `tddy-remote-git-repo`, `tddy-askpass`, `tddy-session-sync` on `PATH` (on macOS also inside `Contents/MacOS`, which is how the sibling lookup resolves them). Config is rendered from `desktop.yaml.production` to **`~/.tddy/desktop.yaml`** — **the only file a release build reads** (no `TDDY_DAEMON_CONFIG`, no `dev.desktop.yaml`, no upward walk; see `packages/tddy-desktop/src-tauri/src/config_source.rs`) — and an existing one is never overwritten. `--build` runs **`./release --desktop`**, which owns that three-step order because the app *embeds* the bundle; without it the install preflights and names that script. Path overrides: `INSTALL_TDDY_HOME`, `INSTALL_BIN_DIR`, `INSTALL_DESKTOP_APP_DIR`, `INSTALL_XDG_DATA_DIR`, `INSTALL_DAEMON_LOG_DIR`, `INSTALL_AUTH_STORAGE_DIR`. |
 | `./publish.sh` | Package the release binaries + web bundle as a `.deb` and upload it to an apt repo: `./publish.sh <repo-path> [--build]` (`<repo-path>` is rsync-style, local or `host:dir`). Installs to `/usr/bin` (`tddy-daemon`, `tddy-coder`, `tddy-tools`, `tddy-remote-git-repo`, `tddy-askpass`, `tddy-session-sync`, `tddy-sandbox-runner`, `codex-acp`), `/usr/share/tddy/web`, `/etc/tddy/daemon.yaml` (conffile), `/lib/systemd/system`. Overrides: `PUBLISH_PKG_NAME`, `PUBLISH_VERSION`, `PUBLISH_ARCH`, `PUBLISH_MAINTAINER`, `PUBLISH_DEPENDS`, `PUBLISH_INCOMING`, `PUBLISH_GPG_KEY_ID`. Refresh repo metadata afterwards (e.g. `reprepro processincoming default`). **Does not yet ship `tddy-supervisor` or its unit** — see `docs/dev/todo/`. |
-| `./test` | Build tddy-coder + tddy-tools, then run tests — every target runs even after one fails (`--no-fail-fast`), so a scoped run reports the whole package. Writes output to `.verify-result.txt` (agent workaround for Cursor terminal capture). Usage: `./test -p tddy-core` — one package; `./test -- test_name` — specific test; `./test` — **everything, which is a CI job, not a local one** (see [Verification](#verification-scope-it-locally-run-it-in-full-on-ci)). Refused whole in snapshot-only mode — the web test path there is `./dev bun test …`. |
+| `./test` | Run Rust tests with Bazel (`scripts/bazel-test.sh`; needs bazel or bazelisk, neither nix nor cargo). Every target runs even after one fails, so a scoped run reports the whole package. Writes output to `.verify-result.txt` (agent workaround for Cursor terminal capture). Usage: `./test -p tddy-core` — one package; `./test -- test_name` — a specific test; `./test` — **everything, which is a CI job, not a local one** (see [Verification](#verification-scope-it-locally-run-it-in-full-on-ci)). Refused whole in snapshot-only mode — the web test path there is `./dev bun test …`. |
 | `./snapshot-mode` | Switch **this worktree** to CI snapshot binaries only (`on|off|status|build-local`): `on` stages the newest green-master snapshot, `SHA256SUMS`-verified, into `~/.cache/tddy/snapshots/<sha>/` and records the SHA in the gitignored `.tddy/snapshot-mode`; the launchers then resolve binaries from `TDDY_WORKSPACE_BIN_DIR` and every Rust build refuses with the approved error. macOS and a stack base whose Rust changes no snapshot has make `on` exit 2 asking for `build-local` — an explicit decision (the agent's or its orchestrator's, recorded in the PR's `## Decisions`), never automatic; a snapshot newer than the base warns, proto/gen drift fails; no fallback of any kind. See [docs/dev/guides/ci.md § Snapshot-only worktree mode](docs/dev/guides/ci.md#snapshot-only-worktree-mode). |
-| `./clean` | `rm -rf target/debug` — drops the whole debug build output; `target/release` is kept. The next debug build is a full rebuild. |
-| `./verify` | Run `cargo test` and write output to `.verify-result.txt`. Use when agent terminal capture fails; read that file for verification evidence. Unscoped, so it runs the whole workspace — prefer `./test -p <pkg>`, which writes the same file, and leave the full run to CI. |
+| `./clean` | `rm -rf target/debug` — drops the binaries Bazel staged there (what `./web-dev`, `./desktop-dev` and the launchers run); they are staged again on the next start. The Bazel caches are `scripts/bazel-cache-gc.sh`'s, and `bazel clean` empties the build tree (see [bazel.md](docs/dev/guides/bazel.md)). |
+| `./verify` | Same run as `./test` with no argument: every hermetic Rust test, with Bazel, output written to `.verify-result.txt`. Use when agent terminal capture fails; read that file for verification evidence. Unscoped, so it is a CI-sized job — prefer `./test -p <pkg>`. |
 | `scripts/bazel-cache-gc.sh` | Delete the Bazel caches nobody needs: `release <worktree>` (the output base of a worktree that was removed or cleared — run it after a plain `git worktree remove`), `sweep` (orphaned output bases), `trim` (disk-cache entries unused for 2 days), `gc` (both), `watch` (`gc` every five minutes). A running build and an existing worktree's output base are never swept. See [docs/dev/guides/bazel.md](docs/dev/guides/bazel.md#keeping-them-from-filling-the-disk). |
 | `scripts/ci-status.sh` | Report GitHub Actions status for the current branch's PR: per-check state plus **pass/fail test counts**. `--failures` adds failing test names, files, assertion messages and failing-step log tails; `--watch` blocks until the run finishes; a bare number targets that PR. See [docs/dev/guides/ci.md](docs/dev/guides/ci.md). |
 | `./web-dev` | Start **`tddy-daemon`** (see **`DAEMON_CONFIG`** / **`dev.daemon.yaml`**) and the **`tddy-web`** Vite dev server with **`/rpc`** proxy. **LiveKit** comes from a Docker container `web-dev` starts on ephemeral ports and removes on exit (`scripts/dev-livekit.sh`), unless `.env` sets all of `LIVEKIT_URL`/`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`, in which case that server is reused (it must answer; a partial set is an error). The daemon and Vite ports are **ephemeral** unless pinned (`DAEMON_PORT`, `VITE_PORT`, a port in `VITE_URL`); a held pinned port is an error naming its holder — `web-dev` never kills what it did not start. Everything a run starts is stopped on any exit, and recorded in `tmp/web-dev.run` so the next run stops what a `kill -9`ed one left behind (`scripts/dev-process.sh`). **`--headless`** runs the backend alone. **`--build`** builds every binary the running stack can *invoke* — `DEV_RUNTIME_PACKAGES` in **`scripts/dev-runtime-binaries.sh`**, the same set `./install` ships beside the daemon — because each is resolved as a sibling of the daemon binary and then as a bare name on `PATH` with **no existence check**, so a missing one is not a build error but a session that will not start. **`--resolve-private-repo`** installs the JS dependencies through the local private npm registry (`bun run local-registry-install`, `LOCAL_REGISTRY_URL`) instead of the public one. Both flags are consumed here; every other argument passes through to `tddy-daemon`. See [docs/ft/web/local-web-dev.md](docs/ft/web/local-web-dev.md). |
@@ -108,14 +115,14 @@ All `./` scripts use nix dev shell via `--profile ./.nix-profile` for a consiste
 
 | Action | Command |
 |--------|---------|
-| Dev shell | `./dev` — enter nix dev shell with a GC-rooted profile. With args, runs the command inside the shell (e.g. `./dev cargo clippy`) |
-| Build | `cargo build -p <pkg>` — **scope it**, see [Verification](#verification-scope-it-locally-run-it-in-full-on-ci). Full-workspace builds belong on CI |
+| Dev shell | `./dev` — enter nix dev shell with a GC-rooted profile. With args, runs the command inside the shell (e.g. `./dev bun run build`) |
+| Build | `scripts/bazel-run.sh build //packages/<pkg>:all` — **scope it**, see [Verification](#verification-scope-it-locally-run-it-in-full-on-ci). Full-workspace builds belong on CI |
 | Release | `./release` — optimized production build (output: `target/release/tddy-coder`, `target/release/tddy-tools`, `target/release/tddy-daemon`, `target/release/tddy-supervisor`, `target/release/tddy-remote-git-repo`, `target/release/tddy-askpass`, `target/release/tddy-session-sync`, `target/release/tddy-sandbox-runner`). `./release --desktop` adds the `tddy-web` bundle and the Tauri application, which is what `./install --desktop` expects to find |
 | Test | `./test -p <pkg>` or `./test -- test_name` — **scope it to the packages you touched**, see [Verification](#verification-scope-it-locally-run-it-in-full-on-ci). A bare `./test` runs everything and is a CI job, not a local one. Output is also written to `.verify-result.txt` |
-| Clean | `./clean` — `rm -rf target/debug`; `target/release` is kept |
-| Lint | `cargo clippy -p <pkg> -- -D warnings` — scoped; the workspace-wide run is CI's |
-| Format | `cargo fmt` |
-| Run CLI | `cargo run -p tddy-coder-cli -- --goal plan` (reads feature from stdin) |
+| Clean | `./clean` — `rm -rf target/debug`, the binaries Bazel staged; the caches are `scripts/bazel-cache-gc.sh`'s and `bazel clean` empties the build tree |
+| Lint | `scripts/bazel-lint.sh //packages/<pkg>:all` — scoped; the workspace-wide run is CI's |
+| Format | `scripts/bazel-lint.sh --fix-format` |
+| Run CLI | `scripts/bazel-run.sh run //packages/tddy-coder-cli:bin-tddy-coder -- --goal plan` (reads feature from stdin) |
 | Web install | `./dev bun install` — workspace JS deps (includes **`@zed-industries/codex-acp`** for **`./install`**) |
 | Web build | `./dev bun run build` (from root or `packages/tddy-web`) |
 | Storybook | `./dev bun run storybook` — dev server at http://localhost:6006 |
@@ -175,7 +182,7 @@ The script reuses the same container (`tddy-livekit-testkit`) across runs. No ne
 **Run tests against it:**
 ```bash
 export LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:PORT   # Use port from script output
-cargo test -p tddy-livekit -p tddy-livekit-testkit
+./test -p tddy-livekit -p tddy-livekit-testkit
 ```
 
 Or: `eval $(./run-livekit-testkit-server | grep '^export ')` then run tests.
@@ -253,7 +260,7 @@ own reply); the operator otherwise. See [Decisions](#decisions--no-operator-appr
 
 **Workarounds:**
 1. **Legacy Terminal:** Cursor Settings → search "Legacy Terminal" → enable, then test in a new chat.
-2. **Verify script:** Run `./verify` — writes `cargo test` output to `.verify-result.txt`. Agent can read that file for verification evidence.
+2. **Verify script:** Run `./verify` — writes the Bazel test output to `.verify-result.txt`. Agent can read that file for verification evidence.
 
 **When claiming tests pass:** Run the **scoped** gate for the packages you touched — `./test -p <pkg>`, which also writes `.verify-result.txt` — then read that file to confirm. Do not claim success based on exit code alone when output is not visible, and do not claim whole-workspace green from a local run: that answer comes from CI via `scripts/ci-status.sh` (see [Verification](#verification-scope-it-locally-run-it-in-full-on-ci)).
 
@@ -262,7 +269,7 @@ own reply); the operator otherwise. See [Decisions](#decisions--no-operator-appr
 When a feature includes a demo (e.g. `demo-plan.md`), the demo must run **via a pre-made shell script** that launches the app in its own terminal window.
 
 - **Do** create a `demo.sh` script in the plan directory that runs the app in a separate terminal (e.g. `open -a Terminal` on macOS, `gnome-terminal` on Linux).
-- **Do not** run interactive commands directly (e.g. `cargo run`) — that would share stdin/terminal with the parent and cause freezes.
+- **Do not** run interactive commands directly (e.g. `scripts/bazel-run.sh run …`) — that would share stdin/terminal with the parent and cause freezes.
 - When the user chooses Run, the agent executes the demo script using tools (Bash). The script handles launching the app in its own window.
 
 ## Cross-Cutting Guides
