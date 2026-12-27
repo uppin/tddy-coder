@@ -13,7 +13,7 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 2. **`Lint changed Rust code`** starts from that entry and runs Clippy and rustfmt.
 3. **`Test changed Rust code`** starts from it too, at the same time, on a runner of its own. It links the program of
    each test it runs, and the programs those tests start. A test's program is deleted as soon as the test is done:
-   together they take about 40 GB.
+   together they take about 73 GB.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
 and a test alone when only it changed. Everything is selected when the module, the flags, `bazel/`, the root manifests
@@ -49,7 +49,7 @@ in the same way. So a run repeats only what failed or changed:
 
 - **Changed means: any file of the crate, or something it depends on.** The tests of a crate have all its files as
   inputs, so one changed file runs all of that crate's tests again.
-- **The programs of the tests are not kept,** only their digests: together they take about 40 GB. Bazel finds the pass of
+- **The programs of the tests are not kept,** only their digests: together they take about 73 GB. Bazel finds the pass of
   a test by the digest, and links a program again only when its test has to run (`--rewind_lost_inputs`).
 - **A failure is never kept.** Bazel stores only what succeeded, and no test is tried twice.
 - **A flaky test does not turn into a pass.** A test that passes with exactly the inputs it failed with before is named in
@@ -1034,6 +1034,12 @@ Three comment triggers, handled by `.github/workflows/automerge.yml`:
 that is a member of a registered `gh stack` — see
 [Registered stacks: `#automerge` does not apply](#registered-stacks-automerge-does-not-apply)
 below. A stack lands with `gh stack merge`.
+
+**What counts as passed for `#automerge`:** the last run of every required check on the current head *succeeded*
+(`scripts/automerge.ts`). Then the PR is merged at once; in every other case auto-merge is armed. A skipped check has
+not passed. A draft's checks are skipped, and they stay the last ones of their name while the run that starts when the
+PR is marked ready still compiles. If GitHub takes them as passed and so has nothing to wait for, the script asks
+again for up to four minutes, and never merges on them.
 
 A request that fails gets 😕. Only commenters with `write`, `maintain` or
 `admin` are obeyed; the workflow asks the API for the actual permission level

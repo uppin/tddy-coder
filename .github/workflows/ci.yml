@@ -863,6 +863,7 @@ jobs:
       - name: CI script tests
         run: >-
           ./dev bun test --timeout 30000
+          ./scripts/automerge.test.ts
           ./scripts/web-affected.test.ts
           ./scripts/web-workflows.test.ts
           ./scripts/linux-desktop-sysroot.test.ts

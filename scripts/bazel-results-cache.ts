@@ -10,7 +10,7 @@
  * takes from `--read` is not added.
  *
  * `--tests` is for the job that runs the tests:
- * - Files over 4 MB are not kept: they are the programs of the tests, about 40 GB. Their digests are, and with those
+ * - Files over 4 MB are not kept: they are the programs of the tests, about 73 GB. Their digests are, and with those
  *   Bazel finds the result of a test without its program. It links a program again when the test has to run.
  * - A test that passes with exactly the inputs it failed with before is flaky. Its result is never kept, so it runs
  *   each time, and the answer to `/finish` names it.

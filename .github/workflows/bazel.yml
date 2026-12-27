@@ -570,7 +570,7 @@ jobs:
       - *cache-restore
       - *ci-config
 
-      # Only everything needs the room: its test programs alone take about 40 GB.
+      # Only everything needs the room: its test programs alone take about 73 GB.
       - name: Reclaim runner disk
         if: needs.bazel-changed.outputs.scope == 'everything'
         run: |
