@@ -29,6 +29,9 @@ module of the crate through `#[path = "../api/mod.rs"] pub mod api;` — is gone
 
 ## Decisions
 
+- The plan put the `pub use tddy_<module>_api::api;` re-export directly above the `pub use api::{…}` that
+  reads from it; rustfmt sorts `use` items and wants it after the name re-exports, and the lint is the
+  gate. The re-export stands in rustfmt's sorted position, adjacent to them.
 - The crate-root headers of the ten `api/lib.rs` files also described the two builds; they were corrected
   with the comments beside the pairs, beyond the two the plan named, so no doc of this change still speaks
   of a cargo build.
