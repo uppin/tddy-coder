@@ -44,7 +44,9 @@ tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"
 pretty_assertions = { workspace = true }
-tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "sync"] }
+# `test-util`: `start_paused` drives the watcher's backoff cadence on tokio's clock, so the
+# backoff tests assert exact gaps instead of measuring real time under load.
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "sync", "test-util"] }
 async-trait = "0.1"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The reference emulator a room snapshot is rendered in.
