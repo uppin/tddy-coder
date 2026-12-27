@@ -14,10 +14,7 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-git-exec",
         "//packages/tddy-livekit",
-        "//packages/tddy-livekit-testkit",
-        "//packages/tddy-rpc",
         "//packages/tddy-service",
-        "//packages/tddy-stdio",
         "//packages/tddy-tui",
         "//packages/tddy-tui-testkit",
         "//packages/tddy-workflow-recipes",
@@ -25,7 +22,6 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-supervisor",
-        "//packages/tddy-testing-commons",
         "//packages/tddy-vm-testkit",
         "//packages/tddy-workspace-bins",
     ],
