@@ -112,7 +112,7 @@ async fn echoes_a_message_over_sandbox_service_served_over_stdio() {
     let runner = sandbox_runner_exe_path();
     assert!(
         runner.exists(),
-        "build tddy-sandbox-runner first (./dev cargo build -p tddy-sandbox-runner)"
+        "tddy-sandbox-runner not built. Run the test with ./test, which builds it"
     );
     let endpoint = spawn_child_endpoint(
         sandbox_runner_stdio_command(work_dir.path()),

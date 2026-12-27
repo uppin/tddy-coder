@@ -1,6 +1,7 @@
 //! Acceptance tests: LiveKit participant metadata includes merged project registry cardinality (PRD).
 //!
-//! Run: `cargo test -p tddy-livekit-compat-tests --test participant_metadata_acceptance`
+//! Run: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-participant_metadata_acceptance`
 //! With shared kit: `eval $(./run-livekit-testkit-server | grep '^export ')` then same command.
 
 use anyhow::Result;

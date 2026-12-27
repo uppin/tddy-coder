@@ -5,7 +5,8 @@
 //! one shared factory per common-room connection instead of building an independent client (with
 //! its own id space starting at 1) on every call.
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests --test rpc_client_factory
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-rpc_client_factory`
 
 use anyhow::Result;
 use futures_util::future::try_join_all;

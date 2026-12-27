@@ -1,6 +1,7 @@
 //! Acceptance tests for the spec ACP backend (`codex-acp` over ACP, stubbed via `tddy-acp-stub`).
 //!
-//! Run with: `cargo build -p tddy-acp-stub` then `cargo test -p tddy-integration-tests codex_acp_ -- --test-threads=1`
+//! Run with: `./test -p tddy-integration-tests codex_acp_ -- --test-threads=1`, which stages
+//! `tddy-acp-stub`
 
 mod common;
 
@@ -84,7 +85,7 @@ async fn codex_acp_backend_fresh_session_returns_session_id() {
     // Then
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     let scenario = r#"{"responses":[{"chunks":[],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
     let scenario_dir =
@@ -115,7 +116,7 @@ async fn codex_acp_backend_resume_uses_load_session() {
     // Then
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     let scenario = r#"{"responses":[{"chunks":["resumed"],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
     let scenario_dir =

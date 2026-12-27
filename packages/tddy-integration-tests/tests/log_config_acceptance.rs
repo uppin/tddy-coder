@@ -1,7 +1,7 @@
 //! Acceptance tests for configurable log routing (LogConfig, selectors, outputs, rotation).
 //!
 //! These tests define desired behavior. They are expected to FAIL until the implementation
-//! is complete (Milestones 1-6). Run with: cargo test -p tddy-core log_config_acceptance
+//! is complete (Milestones 1-6). Run with: ./test -p tddy-integration-tests log_config_acceptance
 
 use serial_test::serial;
 use std::collections::HashMap;

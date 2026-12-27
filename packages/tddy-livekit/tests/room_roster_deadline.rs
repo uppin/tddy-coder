@@ -4,7 +4,7 @@
 //! nothing comes back — and it is the one that would otherwise stall the rooms feed silently, leaving
 //! the panel showing a roster that looks healthy. This pins that the read gives up and reports it.
 //!
-//! Run: `cargo test -p tddy-livekit --test room_roster_deadline` (no LiveKit server needed).
+//! Run: `./test -p tddy-livekit --test room_roster_deadline` (no LiveKit server needed).
 //!
 //! Feature: `docs/ft/web/livekit-rooms-panel.md`
 

@@ -133,8 +133,7 @@ fn verify_tddy_tools_available(agent: &str) -> anyhow::Result<()> {
     {
         Ok(output) if output.status.success() => Ok(()),
         _ => anyhow::bail!(
-            "tddy-tools binary not found. Build it with: cargo build -p tddy-tools-cli\n\
-             Or ensure it's on PATH."
+            "tddy-tools binary not found. Install it beside tddy-coder, or put it on PATH."
         ),
     }
 }

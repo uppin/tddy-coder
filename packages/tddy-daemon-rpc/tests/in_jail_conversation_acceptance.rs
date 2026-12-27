@@ -487,13 +487,17 @@ async fn await_the_ready_marker(handle: &mut tddy_sandbox::SandboxHandle, ready_
     panic!("the jailed sandbox-runner never wrote its ready marker within {THE_JAIL_COMES_UP_WITHIN:?}");
 }
 
-/// A binary this suite drives, from Cargo's own path when it built it and from `target/debug`
-/// otherwise, so `cargo build -p <it>` is enough to run the suite.
+/// A binary this suite drives: `CARGO_BIN_EXE_<name>` when the test runner staged the binary,
+/// else the workspace bin dir. Run the suite with `scripts/bazel-run.sh test --config=seatbelt
+/// //packages/tddy-daemon-rpc:nonhermetic-test-in_jail_conversation_acceptance`.
 fn a_built_binary(name: &str) -> PathBuf {
     let path = std::env::var_os(format!("CARGO_BIN_EXE_{name}"))
         .map(PathBuf::from)
         .unwrap_or_else(|| tddy_workspace_bins::workspace_bin(name));
-    assert!(path.exists(), "build {name} first (cargo build -p {name})");
+    assert!(
+        path.exists(),
+        "{name} not built. Run the test with ./test, which builds it"
+    );
     path
 }
 

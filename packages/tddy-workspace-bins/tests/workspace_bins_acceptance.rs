@@ -1,6 +1,6 @@
-//! The helper answers for the test that calls it: the directory it resolves is the one cargo built
-//! this very test executable into, whichever profile that was. Every assertion here holds unchanged
-//! under `cargo test` and `cargo test --release`.
+//! The helper answers for the test that calls it: the directory it resolves is the one the test
+//! runner built this very test executable into. Every assertion here holds unchanged under
+//! `./test`.
 //!
 //! The override variable is cleared once, before any test reads it, so a CI job that exports it
 //! for the suites it stages cannot make these tests describe the staged directory instead.

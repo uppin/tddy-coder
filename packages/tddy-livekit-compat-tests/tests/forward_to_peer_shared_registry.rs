@@ -4,7 +4,8 @@
 //! per call. The per-call construction leaked a loop on every forward, degrading the daemon over
 //! time (the "did not recover" symptom observed in the field).
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests --test forward_to_peer_shared_registry
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-forward_to_peer_shared_registry`
 
 use std::sync::Arc;
 use std::time::Duration;

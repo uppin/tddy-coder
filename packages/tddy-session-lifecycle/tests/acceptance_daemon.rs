@@ -240,7 +240,7 @@ fn acceptance_daemon_starts_and_serves_config() {
         .parent()
         .unwrap();
     if !daemon_bin.exists() {
-        eprintln!("Skipping: tddy-daemon not built. Run: cargo build -p tddy-daemon");
+        eprintln!("Skipping: tddy-daemon not built. Run the test with ./test, which builds it");
         return;
     }
 

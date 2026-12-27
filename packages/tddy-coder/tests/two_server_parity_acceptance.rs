@@ -61,7 +61,7 @@
 //! shared handlers are covered in `tddy-terminal-rpc` itself. Nothing in this repo compares the two
 //! running servers end to end.
 //!
-//! Run: `cargo test -p tddy-coder --test two_server_parity_acceptance`
+//! Run: `./test -p tddy-coder --test two_server_parity_acceptance`
 
 use std::sync::Arc;
 use std::time::Duration;

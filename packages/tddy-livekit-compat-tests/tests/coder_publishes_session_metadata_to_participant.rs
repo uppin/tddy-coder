@@ -5,7 +5,8 @@
 //! Changeset: `2026-07-12-fast-session-change`
 //! PRD: `docs/ft/coder/session-participant-rpc.md` (req 4)
 //!
-//! Run: `cargo test -p tddy-livekit-compat-tests --test coder_publishes_session_metadata_to_participant`
+//! Run: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-coder_publishes_session_metadata_to_participant`
 //! With shared kit: `eval $(./run-livekit-testkit-server | grep '^export ')` then same command.
 //!
 //! ⚠️ RED PHASE — fails to compile until `tddy_coder::session_participant` exists with

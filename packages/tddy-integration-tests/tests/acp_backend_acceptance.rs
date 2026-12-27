@@ -1,7 +1,7 @@
 //! Acceptance tests for the spec ACP backend (claude-acp).
 //!
 //! These tests verify the ACP backend behavior using tddy-acp-stub as the agent.
-//! Run with: cargo test -p tddy-integration-tests acp_ --no-fail-fast -- --test-threads=1
+//! Run with: ./test -p tddy-integration-tests acp_ -- --test-threads=1
 //! (sequential execution avoids TDDY_ACP_SCENARIO env var interference)
 
 mod common;
@@ -90,7 +90,7 @@ async fn acp_backend_prompt_round_trip_returns_accumulated_text() {
     let path = stub_agent_path();
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     let scenario = r#"{"responses":[{"chunks":[],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
     let scenario_dir = std::env::temp_dir().join(format!("tddy-acp-test-{}", std::process::id()));
@@ -115,7 +115,7 @@ async fn acp_backend_fresh_session_creates_new_session() {
     let path = stub_agent_path();
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     let scenario = r#"{"responses":[{"chunks":[],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
     let scenario_dir = std::env::temp_dir().join(format!("tddy-acp-test-{}", std::process::id()));
@@ -144,7 +144,7 @@ async fn acp_raw_pipe_initialize() {
     let path = stub_agent_path();
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     std::env::remove_var("TDDY_ACP_SCENARIO");
     let mut child = tokio::process::Command::new(&path)
@@ -191,7 +191,7 @@ async fn acp_direct_subprocess_initialize_only() {
     let path = stub_agent_path();
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     struct TestClient;
     #[async_trait::async_trait(?Send)]
@@ -241,7 +241,7 @@ async fn acp_direct_subprocess_new_session_only() {
     let path = stub_agent_path();
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     struct TestClient;
     #[async_trait::async_trait(?Send)]
@@ -294,7 +294,7 @@ async fn acp_direct_subprocess_round_trip() {
     let path = stub_agent_path();
     assert!(
         path.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     struct TestClient;
     #[async_trait::async_trait(?Send)]

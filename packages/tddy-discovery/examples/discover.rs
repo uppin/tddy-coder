@@ -3,7 +3,8 @@
 //! (e.g. local Ollama), bypassing the tddy-coder workflow engine (which does not yet consume
 //! Discovery's citation-only output shape). Kept intentionally for future manual re-verification.
 //!
-//! Usage: cargo run --example discover -p tddy-discovery -- <base_url> <model> <prompt>
+//! Usage: scripts/bazel-run.sh run //packages/tddy-discovery:example-discover --
+//!   <base_url> <model> <prompt>
 
 use tddy_core::backend::InvokeRequest;
 use tddy_discovery::discovery::extract_final_answer;

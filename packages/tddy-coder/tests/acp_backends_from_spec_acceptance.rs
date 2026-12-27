@@ -9,7 +9,7 @@
 //! The host is a fixture: its `PATH` is one directory holding a `bunx`, and its environment names
 //! stub `codex`, `opencode` and `tddy-tools` binaries. Every agent binary is a shell wrapper that
 //! records its argv, then `exec`s `tddy-acp-stub` scripted to answer one turn. Needs
-//! `target/debug/tddy-acp-stub` (`cargo build -p tddy-acp-stub`).
+//! `tddy-acp-stub`, which `./test` stages for the suite.
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
@@ -63,7 +63,7 @@ fn the_acp_stub() -> PathBuf {
     let stub = tddy_workspace_bins::workspace_bin("tddy-acp-stub");
     assert!(
         stub.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     stub
 }

@@ -1,7 +1,8 @@
 //! Joins that fail at ICE leave the process's thread and pipe counts where the first one did —
 //! see `packages/tddy-livekit/src/webrtc_runtime.rs` for the leak this rules out.
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests --test webrtc_runtime_bounded
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-webrtc_runtime_bounded`
 
 use std::time::Duration;
 

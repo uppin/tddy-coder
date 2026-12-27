@@ -8,7 +8,8 @@
 //! Topology: A (caller) ── RPC ──▶ B (echo peer)
 //!                        └─ RPC ─▶ C (echo peer)
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests --test rpc_three_participant_forward
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-rpc_three_participant_forward`
 
 use anyhow::Result;
 use futures_util::future::try_join_all;

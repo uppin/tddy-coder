@@ -2,7 +2,8 @@
 //! udid is in `TDDY_IOS_SIM_UDID`, its window on screen, and Screen Recording + Accessibility
 //! granted to the process running the test.
 //!
-//! Run: `TDDY_IOS_SIM_UDID=<udid> cargo test -p tddy-ios-emulator --test simulator_production -- --ignored`
+//! Run: `scripts/bazel-run.sh test //packages/tddy-ios-emulator:test-simulator_production
+//! --test_env=TDDY_IOS_SIM_UDID=<udid> --test_arg=--ignored`
 
 #![allow(unexpected_cfgs)]
 
@@ -46,8 +47,9 @@ async fn a_booted_simulator_streams_a_non_blank_device_screen() {
 /// compared by eye with `xcrun simctl io <udid> screenshot`: which stage loses quality — capture
 /// and crop, or encoding — is read off the two pictures.
 ///
-/// Run: `TDDY_IOS_SIM_UDID=<udid> TDDY_IOS_SIM_DUMP_DIR=<dir> cargo test -p tddy-ios-emulator
-/// --test simulator_production -- --ignored the_streamed_frame_can_be_compared`
+/// Run: `scripts/bazel-run.sh test //packages/tddy-ios-emulator:test-simulator_production
+/// --test_env=TDDY_IOS_SIM_UDID=<udid> --test_env=TDDY_IOS_SIM_DUMP_DIR=<dir>
+/// --test_arg=--ignored the_streamed_frame_can_be_compared`
 #[tokio::test]
 #[ignore = "needs a booted iOS Simulator on a macOS host, and writes a file to look at"]
 async fn the_streamed_frame_can_be_compared_with_a_native_screenshot() {
@@ -101,8 +103,8 @@ fn bmp_of(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
 /// Taps the Maps widget through the device's `dtuhidd` and expects the screen to change, then
 /// presses Home. Needs no Screen Recording: the evidence is `simctl io screenshot`.
 ///
-/// Run: `TDDY_IOS_SIM_UDID=<udid> cargo test -p tddy-ios-emulator --test simulator_production --
-/// --ignored a_tap_reaches_the_device`
+/// Run: `scripts/bazel-run.sh test //packages/tddy-ios-emulator:test-simulator_production
+/// --test_env=TDDY_IOS_SIM_UDID=<udid> --test_arg=--ignored a_tap_reaches_the_device`
 #[cfg(target_os = "macos")]
 #[test]
 #[ignore = "needs a booted iOS Simulator, on its home screen, on a macOS host"]

@@ -2,8 +2,7 @@
 //! (`#agent-tools 27/28`): they own whatever the launch prepared for the agent — `codex-acp-login`'s
 //! retry-once login, and its open bracket — so they must outlive every turn and go with the session.
 //!
-//! Drives a real `tddy-acp-stub` child through the ACP driver. Needs `target/debug/tddy-acp-stub`
-//! (`cargo build -p tddy-acp-stub`).
+//! Drives a real `tddy-acp-stub` child through the ACP driver. `./test` stages the stub.
 //!
 //! Changeset: `docs/dev/changesets/2026-11-09-agent-tools-acp-subagent-leftovers.md`.
 
@@ -24,7 +23,7 @@ fn stub_agent_path() -> PathBuf {
     let stub = tddy_workspace_bins::workspace_bin("tddy-acp-stub");
     assert!(
         stub.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     stub
 }

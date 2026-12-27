@@ -12,7 +12,8 @@
 //!   session/prompt → streams `session/update` (AgentMessageChunk / ToolCall) and returns EndTurn
 //!   session/load → resumes a previously-created session in a fresh process
 //!
-//! Run: cargo test -p tddy-integration-tests --test tddy_coder_acp_agent_acceptance -- --test-threads=1
+//! Run: ./test -p tddy-integration-tests --test tddy_coder_acp_agent_acceptance --
+//!   --test-threads=1
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -77,7 +78,7 @@ fn spawn_acp_agent(cwd: &PathBuf) -> tokio::process::Child {
     let bin = tddy_coder_bin();
     assert!(
         bin.exists(),
-        "tddy-coder not built. Run: cargo build -p tddy-coder-cli"
+        "tddy-coder not built. Run the test with ./test, which builds it"
     );
     tokio::process::Command::new(&bin)
         .arg("--acp")

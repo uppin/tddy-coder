@@ -9,8 +9,8 @@
 //!
 //! Every agent binary is a shell wrapper on a fixture `ToolHost` that records its argv and the
 //! inline OpenCode config it was handed, then `exec`s `tddy-acp-stub`, which records each
-//! `session/new` it receives (`TDDY_ACP_STUB_RECORD`). Needs `target/debug/tddy-acp-stub`
-//! (`cargo build -p tddy-acp-stub`).
+//! `session/new` it receives (`TDDY_ACP_STUB_RECORD`). Needs `tddy-acp-stub`, which `./test`
+//! stages for the suite.
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
@@ -48,7 +48,7 @@ fn the_acp_stub() -> PathBuf {
     let stub = tddy_workspace_bins::workspace_bin("tddy-acp-stub");
     assert!(
         stub.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     stub
 }

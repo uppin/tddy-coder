@@ -1,8 +1,8 @@
 //! The git every test runs (`#bazel-rust-2` 8/19): the stub, never the host's `git`.
 //!
 //! [`program`] is `TDDY_GIT_BIN` when set (`./test`, CI and Bazel set it), else `tddy-git-stub` in the
-//! workspace bin dir of the running test's profile. A missing stub panics naming
-//! `cargo build -p tddy-git-stub`; there is no fall back to `git` on `PATH`.
+//! workspace bin dir of the running test's profile. A missing stub panics naming the test run
+//! that builds it; there is no fall back to `git` on `PATH`.
 //!
 //! [`real_git_interop`] lends the host `git` only to the small named real-git interop set
 //! ([`REAL_GIT_INTEROP_TESTS`]), guarded call site for call site by `tddy-testing-commons`. Every
@@ -45,8 +45,8 @@ fn the_built_stub() -> PathBuf {
         return stub;
     }
     panic!(
-        "{} is not built — `cargo build -p tddy-git-stub` builds the stub git every test runs \
-         (`./test` builds it and exports {GIT_BIN_ENV}); `git` on PATH is never used",
+        "{} is not built — run the test with ./test, which builds the stub git and exports \
+         {GIT_BIN_ENV}; `git` on PATH is never used",
         stub.display()
     );
 }

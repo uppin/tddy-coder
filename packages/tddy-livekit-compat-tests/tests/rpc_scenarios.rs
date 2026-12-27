@@ -5,8 +5,12 @@
 //! room with `LiveKitTestkit::unique_room`.
 //! Includes **loopback tunnel** (`LoopbackTunnelService.StreamBytes` → session-host TCP).
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests --test rpc_scenarios
-//! Debug:    RUST_LOG=debug cargo test -p tddy-livekit-compat-tests --test rpc_scenarios -- --nocapture
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-rpc_scenarios`
+//! Debug:    with a LiveKit server in `LIVEKIT_TESTKIT_WS_URL`:
+//!           scripts/bazel-run.sh test --config=livekit --test_env=RUST_LOG=debug
+//!           //packages/tddy-livekit-compat-tests:nonhermetic-test-rpc_scenarios
+//!           --test_arg=--nocapture
 
 use anyhow::Result;
 use async_trait::async_trait;

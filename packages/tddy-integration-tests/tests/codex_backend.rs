@@ -23,13 +23,15 @@
 //! `ParticipantList.parseCodexOAuthPending` in `packages/tddy-web`), run the ignored test:
 //!
 //! ```text
-//! cargo build -p tddy-coder-cli
-//! TDDY_CODEX_LOGIN_E2E=1 cargo test -p tddy-integration-tests --test codex_backend \
-//!   codex_login_e2e_captures_authorize_url_for_livekit_web_metadata -- --ignored --nocapture
+//! scripts/bazel-run.sh test //packages/tddy-integration-tests:test-codex_backend \
+//!   --test_env=TDDY_CODEX_LOGIN_E2E=1 \
+//!   --test_arg=codex_login_e2e_captures_authorize_url_for_livekit_web_metadata \
+//!   --test_arg=--ignored --test_arg=--nocapture
 //! ```
 //!
 //! Requires the real **`codex`** on `PATH` (or **`TDDY_CODEX_CLI`**), network access, and
-//! **`tddy-coder`** built next to the test binary (or **`CARGO_BIN_EXE_tddy-coder`**).
+//! **`tddy-coder`** staged beside the test binary (**`CARGO_BIN_EXE_tddy-coder`**,
+//! which `./test` sets).
 
 mod common;
 
@@ -331,7 +333,8 @@ async fn codex_login_e2e_captures_authorize_url_for_livekit_web_metadata() {
     let tddy_coder = resolve_tddy_coder_exe_for_tests();
     assert!(
         tddy_coder.exists(),
-        "tddy-coder not found at {:?}; run `cargo build -p tddy-coder-cli` or set CARGO_BIN_EXE_tddy-coder",
+        "tddy-coder not found at {:?}; run the test with ./test, which stages it \
+         (CARGO_BIN_EXE_tddy-coder)",
         tddy_coder
     );
 

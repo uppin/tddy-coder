@@ -1,6 +1,7 @@
 //! E2E acceptance test: TerminalService StreamTerminalIO over LiveKit.
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests terminal_stream_io
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-terminal_service_livekit`
 //! Requires: LiveKit testkit (testcontainers or LIVEKIT_TESTKIT_WS_URL)
 //!
 //! Uses #[serial] to avoid parallel execution with other LiveKit tests.

@@ -12,7 +12,7 @@
 //! compile in. A workspace-wide test build links `aws-lc-rs` too, and rustls panics rather than pick
 //! between two, so the provider is installed explicitly instead of left to crate features.
 //!
-//! Run: `cargo test -p tddy-livekit --test signal_tls` (no LiveKit server needed).
+//! Run: `./test -p tddy-livekit --test signal_tls` (no LiveKit server needed).
 
 use anyhow::Result;
 use livekit::{Room, RoomOptions};

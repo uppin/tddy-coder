@@ -5,8 +5,8 @@
 //!   - LiveKit: VirtualTui served via LiveKit RPC, client connects over WebRTC data channel
 //!
 //! Usage:
-//!   cargo run -p tddy-e2e --example rpc_demo
-//!   cargo run -p tddy-e2e --example rpc_demo --features livekit -- \
+//!   scripts/bazel-run.sh run //packages/tddy-e2e:example-rpc_demo
+//!   scripts/bazel-run.sh run //packages/tddy-e2e:example-rpc_demo -- \
 //!     --livekit-url ws://127.0.0.1:7880 \
 //!     --livekit-api-key devkey --livekit-api-secret secret \
 //!     --livekit-room demo --livekit-identity client
@@ -393,7 +393,7 @@ fn main() -> anyhow::Result<()> {
         {
             anyhow::bail!(
                 "LiveKit support requires the 'livekit' feature. \
-                 Rebuild with: cargo run -p tddy-e2e --features livekit --example rpc_demo -- ..."
+                 Run the Bazel target //packages/tddy-e2e:example-rpc_demo, which builds it in"
             );
         }
     } else {
