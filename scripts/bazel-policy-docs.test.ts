@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { git } from "./real-git";
 
 /**
  * Bazel builds this repository's Rust, and its documents say so. What an agent or a new contributor
@@ -10,11 +11,10 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
-const tracked = (...patterns: string[]) => {
-  const listed = Bun.spawnSync(["git", "ls-files", "--", ...patterns], { cwd: ROOT });
-  expect(listed.exitCode).toBe(0);
-  return listed.stdout.toString().split("\n").filter((file) => file && existsSync(join(ROOT, file)));
-};
+const tracked = (...patterns: string[]) =>
+  git(["ls-files", "--", ...patterns], ROOT)
+    .split("\n")
+    .filter((file) => file && existsSync(join(ROOT, file)));
 
 /** A cargo command that compiles, tests, lints or formats. */
 const CARGO_COMMAND = /\bcargo (?:\+\S+ )?(?:-\S+ )*(?:build|check|clippy|test|run|nextest|fmt|bench|tauri|llvm-cov)\b/;
