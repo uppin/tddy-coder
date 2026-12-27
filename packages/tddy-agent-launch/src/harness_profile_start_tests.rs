@@ -89,7 +89,7 @@ mod through_the_tool_session_route {
         let dir = tempfile::tempdir().expect("dir");
         let passphrase = SecretString::new("correct horse battery staple");
         let store = CredentialStore::create_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &CredentialStore::path_in(dir.path(), "ada"),
             &passphrase,
             "ada",
@@ -109,18 +109,20 @@ mod through_the_tool_session_route {
             )
             .expect("stored");
         let vaults = Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             dir.path(),
         ));
         vaults.unlock("ada", &passphrase).expect("unlocked");
         let access = SessionAccountAccess::new(
+            &tddy_fs_testing::disk_fs(),
             Some(vaults),
             Arc::new(|t: &str| (t == "tok").then(|| "ada".to_string())),
             "tok",
         );
-        let agents = crate::host_coding_agents::host_coding_agents(std::path::Path::new(
-            "/nonexistent-tddy-home",
-        ))
+        let agents = crate::host_coding_agents::host_coding_agents(
+            &tddy_fs_testing::disk_fs(),
+            std::path::Path::new("/nonexistent-tddy-home"),
+        )
         .expect("the built-in coding agents load");
         let start = profile_start(&a_profile("codex"), agents.agents()).expect("starts");
 

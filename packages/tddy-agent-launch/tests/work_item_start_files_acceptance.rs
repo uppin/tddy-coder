@@ -38,11 +38,11 @@ fn a_queue_with_files() -> (AQueue, Arc<QueueOverStore>) {
     let data = tempfile::tempdir().expect("temp data dir");
     SessionWorkQueues::with_fs(
         data.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .create_for_session(OWNER, PROJECT, 0)
     .expect("the owner gets its queue");
-    WorkQueueStore::with_fs(data.path(), std::sync::Arc::new(tddy_fs::DiskFs))
+    WorkQueueStore::with_fs(data.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs))
         .update(PROJECT, OWNER, |queue| {
             *queue = WorkQueue {
                 version: 1,
@@ -106,9 +106,10 @@ impl WorkQueueHandler for QueueOverStore {
     ) -> Result<Response<GetWorkQueueResponse>, Status> {
         let req = request.into_inner();
         let stack = req.stack.expect("an address");
-        let record = WorkQueueStore::with_fs(&self.data_dir, std::sync::Arc::new(tddy_fs::DiskFs))
-            .read(&stack.project_id, &stack.queue_id)
-            .map_err(|e| Status::not_found(e.to_string()))?;
+        let record =
+            WorkQueueStore::with_fs(&self.data_dir, std::sync::Arc::new(tddy_fs_testing::DiskFs))
+                .read(&stack.project_id, &stack.queue_id)
+                .map_err(|e| Status::not_found(e.to_string()))?;
         Ok(Response::new(GetWorkQueueResponse {
             summary: None,
             work_queue_json: serde_json::to_string(&record.stack)
@@ -325,7 +326,7 @@ async fn an_item_without_files_gains_nothing() {
     let data = tempfile::tempdir().expect("temp data dir");
     SessionWorkQueues::with_fs(
         data.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .create_for_session(OWNER, PROJECT, 0)
     .expect("the owner gets its queue");

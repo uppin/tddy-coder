@@ -63,6 +63,13 @@ jobs:
                exit 1 ;;
           esac
 
+      # The script that decides about `#automerge`: master's, never the pull request's own.
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+
       - name: Merge
         id: merge
         env:
@@ -165,25 +172,11 @@ jobs:
               ;;
 
             auto)
-              # Which merge to ask for is not a preference — auto-merge is a
-              # queue for a *blocked* PR, and asking to queue one that has
-              # nothing left to wait for is an error, not a no-op.
-              #
-              # The question is deliberately put to the checks API and not to
-              # `mergeStateStatus`. That field answers "is this blocked *for
-              # you*", and once the Actions app is a bypass actor the answer for
-              # this token stops being the answer for the ruleset — which would
-              # silently turn every `#automerge` into a force merge. `gh pr
-              # checks --required` reports the checks themselves: exit 0 when
-              # every required one has passed, non-zero while any is pending or
-              # failing.
-              if gh pr checks "$PR" --repo "$REPO" --required; then
-                gh pr merge "$PR" --repo "$REPO" --squash
-                echo "Merged #$PR — the required checks were already green"
-              else
-                gh pr merge "$PR" --repo "$REPO" --squash --auto
-                echo "Auto-merge armed for #$PR; it merges when the required checks pass"
-              fi
+              # Merges at once when the last run of every required check on the head succeeded, and arms auto-merge
+              # otherwise. A skipped check has not passed: those of a draft are the last ones of their name for as
+              # long as the run that starts when it is marked ready has not reached them. `gh pr checks --required`
+              # and `mergeStateStatus` take them as passed.
+              bun scripts/automerge.ts --repo "$REPO" --pr "$PR"
               echo "reaction=rocket" >> "$GITHUB_OUTPUT"
               ;;
           esac

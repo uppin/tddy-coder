@@ -584,6 +584,7 @@ pub fn a_spec_backend(
     });
     let backend = tddy_coder::headless_from_spec::headless_backend_from_spec(
         tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         agent,
         &root.join("tools"),
         host,
@@ -642,6 +643,7 @@ pub fn a_spec_backend_over_a_missing_binary(
     });
     tddy_coder::headless_from_spec::headless_backend_from_spec(
         tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         agent,
         &root.join("tools"),
         host,

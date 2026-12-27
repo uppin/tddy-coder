@@ -62,8 +62,11 @@ pub struct RosterRestore<'a> {
 /// chat it was minted; an agent tab started fresh is reported `FRESH` with the reason; a tab that
 /// cannot be restored is forgotten from the roster and reported `DROPPED` — the resume itself goes
 /// on.
-pub async fn restore_tab_roster(restore: RosterRestore<'_>) -> Vec<RestoredTab> {
-    let roster = match read_tab_roster_on(&tddy_fs::DiskFs, restore.session_dir) {
+pub async fn restore_tab_roster(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    restore: RosterRestore<'_>,
+) -> Vec<RestoredTab> {
+    let roster = match read_tab_roster_on(&**fs, restore.session_dir) {
         Ok(roster) => roster,
         Err(error) => {
             log::warn!(
@@ -84,7 +87,7 @@ pub async fn restore_tab_roster(restore: RosterRestore<'_>) -> Vec<RestoredTab> 
     let live = live_tabs(&restore, &tabs).await;
     let mut report = Vec::with_capacity(tabs.len());
     for tab in &tabs {
-        report.push(restore_one(&restore, tab, restore_plan(tab, &live)).await);
+        report.push(restore_one(fs, &restore, tab, restore_plan(tab, &live)).await);
     }
     report
 }
@@ -135,10 +138,15 @@ enum Restored {
 
 /// Carry out `plan` for `tab` and report it. A tab that cannot be restored is forgotten from the
 /// roster and reported dropped, with why: the resume goes on.
-async fn restore_one(restore: &RosterRestore<'_>, tab: &TabEntry, plan: TabRestore) -> RestoredTab {
+async fn restore_one(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    restore: &RosterRestore<'_>,
+    tab: &TabEntry,
+    plan: TabRestore,
+) -> RestoredTab {
     let done = match plan {
         TabRestore::Drop { reason } => Err(reason),
-        plan => carry_out(restore, tab, plan)
+        plan => carry_out(fs, restore, tab, plan)
             .await
             .map_err(|error| format!("{error:#}")),
     };
@@ -183,6 +191,7 @@ fn recorded(started: anyhow::Result<()>) -> anyhow::Result<Restored> {
 }
 
 async fn carry_out(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
     plan: TabRestore,
@@ -192,26 +201,34 @@ async fn carry_out(
         TabRestore::ResumeAgent {
             harness,
             conversation_id,
-        } => recorded(start_agent(restore, tab, harness, &conversation_id, true).await),
+        } => recorded(start_agent(fs, restore, tab, harness, &conversation_id, true).await),
         TabRestore::FreshAgent { harness } => {
             let reason = reopened_fresh_reason(&harness);
-            start_agent(restore, tab, harness, &recorded_conversation(tab), false).await?;
+            start_agent(
+                fs,
+                restore,
+                tab,
+                harness,
+                &recorded_conversation(tab),
+                false,
+            )
+            .await?;
             Ok(Restored::Fresh(reason))
         }
         TabRestore::FreshShell => {
             let shell_path = tddy_terminal_rpc::login_shell_for(restore.os_user);
             recorded(start_under_id(restore, tab, RecordedTerminal::Shell { shell_path }).await)
         }
-        TabRestore::JailedShell => recorded(restore_jailed_shell(restore, tab).await),
+        TabRestore::JailedShell => recorded(restore_jailed_shell(&**fs, restore, tab).await),
         TabRestore::JailedAgent {
             harness,
             resume_conversation,
-        } => restore_jailed_agent(restore, tab, harness, resume_conversation).await,
+        } => restore_jailed_agent(&**fs, restore, tab, harness, resume_conversation).await,
         TabRestore::TargetShell => recorded(restore_target_shell(restore, tab).await),
         TabRestore::TargetAgent {
             harness,
             resume_conversation,
-        } => restore_target_agent(restore, tab, harness, resume_conversation).await,
+        } => restore_target_agent(&**fs, restore, tab, harness, resume_conversation).await,
         TabRestore::ReattachTmux { session, os_user } => {
             let harness = recorded_harness(tab)?;
             reattach(restore, tab, &harness, &os_user, &session).await?;
@@ -229,6 +246,7 @@ async fn carry_out(
             resume_conversation,
         } => {
             relaunch_tmux_tab(
+                fs,
                 restore,
                 tab,
                 &session,
@@ -243,7 +261,10 @@ async fn carry_out(
             session,
             harness,
             resume_conversation,
-        } => restore_target_tmux_agent(restore, tab, session, harness, resume_conversation).await,
+        } => {
+            restore_target_tmux_agent(&**fs, restore, tab, session, harness, resume_conversation)
+                .await
+        }
         TabRestore::Drop { reason } => Err(anyhow::anyhow!(reason)),
     }
 }
@@ -269,13 +290,14 @@ async fn start_under_id(
 
 /// Start the agent tab of `harness` under the tab's id, resuming `conversation_id` or starting it.
 async fn start_agent(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
     harness: String,
     conversation_id: &str,
     resume: bool,
 ) -> anyhow::Result<()> {
-    let argv = tab_argv(restore, &harness, conversation_id, resume).await?;
+    let argv = tab_argv(fs, restore, &harness, conversation_id, resume).await?;
     let agent = RecordedTerminal::Agent {
         kind: harness,
         argv,
@@ -308,6 +330,7 @@ async fn reattach(
 /// A tmux-wrapped agent tab whose tmux session is gone: the agent relaunched in a new one, resuming
 /// `resume_conversation` when there is one, fresh otherwise.
 async fn relaunch_tmux_tab(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
     session: &str,
@@ -319,13 +342,14 @@ async fn relaunch_tmux_tab(
         .clone()
         .unwrap_or_else(|| recorded_conversation(tab));
     let argv = tab_argv(
+        fs,
         restore,
         &harness,
         &conversation,
         resume_conversation.is_some(),
     )
     .await?;
-    relaunch_in_tmux(restore, tab, &harness, os_user, session, argv).await?;
+    relaunch_in_tmux(fs, restore, tab, &harness, os_user, session, argv).await?;
     Ok(match resume_conversation {
         Some(_) => Restored::AsRecorded,
         None => Restored::Fresh(reopened_fresh_reason(&harness)),
@@ -335,6 +359,7 @@ async fn relaunch_tmux_tab(
 /// Start `argv` in the tmux session `session` of `os_user` again, and attach the tab to it. The agent
 /// does not outlive an attach that failed: nothing would know to stop it.
 async fn relaunch_in_tmux(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
     harness: &str,
@@ -344,9 +369,9 @@ async fn relaunch_in_tmux(
 ) -> anyhow::Result<()> {
     ensure_reachable_here(os_user)
         .map_err(|refusal| anyhow::anyhow!(refusal.message().to_string()))?;
-    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(os_user);
+    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(fs, os_user);
     AgentTmuxStart {
-        fs: std::sync::Arc::new(tddy_fs::DiskFs),
+        fs: fs.clone(),
         os_user,
         name: session,
         worktree: restore.worktree,
@@ -407,12 +432,13 @@ fn recorded_conversation(tab: &TabEntry) -> String {
 /// agent is: on a supervised host the one their own shell finds (`session_user_shell`), else the
 /// one this host resolves.
 async fn tab_argv(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     restore: &RosterRestore<'_>,
     harness: &str,
     conversation_id: &str,
     resume: bool,
 ) -> anyhow::Result<Vec<String>> {
-    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(restore.os_user);
+    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(fs, restore.os_user);
     let as_user = users_shell.as_ref().map(|shell| {
         (
             restore.os_user,

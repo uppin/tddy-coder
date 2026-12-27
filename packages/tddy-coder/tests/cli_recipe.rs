@@ -9,6 +9,7 @@ fn cli_recipe_bugfix_selects_bugfix_recipe() {
     // When
     let r = WorkflowRecipeResolver::from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         "bugfix",
     )
     .expect("resolve bugfix recipe");
@@ -23,6 +24,7 @@ fn cli_recipe_bugfix_start_goal_is_interview() {
     // When
     let r = WorkflowRecipeResolver::from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         "bugfix",
     )
     .expect("resolve bugfix recipe");
@@ -46,9 +48,12 @@ fn cli_recipe_bugfix_start_goal_is_interview() {
 #[test]
 fn cli_recipe_tdd_defaults_match_legacy() {
     // When
-    let r =
-        WorkflowRecipeResolver::from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd")
-            .expect("resolve tdd recipe");
+    let r = WorkflowRecipeResolver::from_cli_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
+        "tdd",
+    )
+    .expect("resolve tdd recipe");
 
     // Then
     assert_eq!(r.name(), "tdd");
@@ -61,6 +66,7 @@ fn cli_recipe_grill_me_selects_grill_me_recipe() {
     // When
     let r = WorkflowRecipeResolver::from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         "grill-me",
     )
     .expect("resolve grill-me recipe");
@@ -76,6 +82,7 @@ fn cli_recipe_review_selects_review_recipe() {
     // When
     let r = WorkflowRecipeResolver::from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         "review",
     )
     .expect("resolve review recipe");

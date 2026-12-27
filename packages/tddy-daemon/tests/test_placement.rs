@@ -57,7 +57,7 @@ const BELONGS_HERE: [&str; 47] = [
     "app_debug_settings_acceptance.rs",
     "multi_host_acceptance.rs",
     "staging_forwarding_acceptance.rs",
-    "relay_e2e_acceptance.rs",
+    "relay_forwarding_acceptance.rs",
     "server_options_acceptance.rs",
     "relay_runtime_acceptance.rs",
     "service_registration_acceptance.rs",

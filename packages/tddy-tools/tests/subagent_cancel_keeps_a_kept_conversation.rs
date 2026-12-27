@@ -155,7 +155,11 @@ async fn subagent_cancel_asks_the_daemon_to_cancel_only_the_turn() {
     a_daemon_run_conversation(&daemon, "sub-keep-1", "conv-keep-1", 9_101);
 
     // When the main agent cancels it
-    subagent_cancel_tool(json!({ "sessionId": "sub-keep-1" })).await;
+    subagent_cancel_tool(
+        &tddy_fs_testing::DiskFs,
+        json!({ "sessionId": "sub-keep-1" }),
+    )
+    .await;
 
     // Then the daemon was asked to keep the conversation
     let cancels = daemon.cancels.lock().expect("read the cancels").clone();
@@ -174,9 +178,14 @@ async fn a_conversation_the_daemon_kept_stays_open_in_the_tool() {
     a_daemon_run_conversation(&daemon, "sub-keep-2", "conv-keep-2", 9_102);
 
     // When the main agent cancels it
-    let reply: serde_json::Value =
-        serde_json::from_str(&subagent_cancel_tool(json!({ "sessionId": "sub-keep-2" })).await)
-            .expect("subagent_cancel returns JSON");
+    let reply: serde_json::Value = serde_json::from_str(
+        &subagent_cancel_tool(
+            &tddy_fs_testing::DiskFs,
+            json!({ "sessionId": "sub-keep-2" }),
+        )
+        .await,
+    )
+    .expect("subagent_cancel returns JSON");
 
     // Then the tool reports the conversation kept, and it is still open for the next prompt
     assert_eq!(reply["cancelled"], json!(true), "{reply}");

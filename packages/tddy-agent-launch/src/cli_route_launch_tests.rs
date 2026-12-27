@@ -75,6 +75,7 @@ fn a_file_routed_session_on_fireworks_gets_a_config_file_naming_that_endpoint() 
 
     // When
     let launch = cli_route_launch(
+        &tddy_fs_testing::DiskFs,
         &opencode,
         Some(&a_fireworks_opencode_route()),
         session_dir.path(),
@@ -111,7 +112,13 @@ fn an_unrouted_launch_adds_nothing_and_writes_nothing() {
     let opencode = the_spec("opencode");
 
     // When
-    let launch = cli_route_launch(&opencode, None, session_dir.path()).expect("nothing to apply");
+    let launch = cli_route_launch(
+        &tddy_fs_testing::DiskFs,
+        &opencode,
+        None,
+        session_dir.path(),
+    )
+    .expect("nothing to apply");
 
     // Then
     assert_eq!(launch, CliRouteLaunch::default());
@@ -217,8 +224,13 @@ fn an_inline_routed_opencode_session_writes_no_file_and_sets_no_opencode_config(
     };
 
     // When
-    let launch =
-        cli_route_launch(&opencode, Some(&route), session_dir.path()).expect("the route applies");
+    let launch = cli_route_launch(
+        &tddy_fs_testing::DiskFs,
+        &opencode,
+        Some(&route),
+        session_dir.path(),
+    )
+    .expect("the route applies");
 
     // Then — guard: the configuration reaches the child inline, and nothing is written
     assert_eq!(

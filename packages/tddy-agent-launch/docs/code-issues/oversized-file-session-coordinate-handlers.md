@@ -19,6 +19,7 @@
 | 2026-12-26 | 555 | **worse** by 15 (540 → 555): touched by `#flat-deps` 9/15 (#1379) (arguments of calls that now take the `Fs` port). Still over budget |
 | 2026-12-26 | 557 | **worse** by 2 (555 → 557): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 539 | **better** by 18 (557 → 539): `#flat-deps` 14/15 (#1384) passes the `Fs` port here (+6) and moves the two wire mappers to `session_entry_wire.rs`. Still over budget |
+| 2026-12-26 | 541 | **worse** by 2 (539 → 541): `#flat-deps` 15/15 (#1385), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 
 ## What would close it
 

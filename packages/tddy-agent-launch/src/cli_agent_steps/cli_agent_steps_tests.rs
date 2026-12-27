@@ -604,6 +604,7 @@ fn a_host_launch_of_an_agent_declaring_hooks_renders_its_hooks_file_and_appended
 
     // When
     let rendered = render_host_launch_slots(
+        &tddy_fs_testing::DiskFs,
         &agent,
         worktree.path(),
         session_dir.path(),
@@ -677,7 +678,7 @@ fn wired_as_a_child_of(
         orchestrator_agent: None,
     };
     crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
-        fs: &tddy_fs::DiskFs,
+        fs: &tddy_fs_testing::disk_fs(),
         spec,
         tddy_tools_path: "/usr/bin/tddy-tools",
         config: &tddy_daemon_kernel::config::DaemonConfig::default(),
@@ -737,7 +738,7 @@ fn a_codex_session_gets_a_hook_token_and_own_session_pointer_without_notify_prom
     // When it is wired as an ordinary local CLI session
     let wiring =
         crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::disk_fs(),
             spec: &codex,
             tddy_tools_path: "/usr/bin/tddy-tools",
             config: &tddy_daemon_kernel::config::DaemonConfig::default(),

@@ -10,7 +10,6 @@ use tddy_coding_agent_specs::{Capability, CodingAgentSpec, LaunchKind};
 use tddy_rpc::Status;
 
 use tddy_service::proto::session::{BranchConflict, StartSessionResponse};
-
 use tddy_service::proto::session::{GithubSource, StartSessionRequest};
 
 use crate::launch_ports::LaunchSessions;
@@ -41,7 +40,7 @@ pub fn forwarded_start_request(
 /// Record the GitHub source a start named in the new session's directory, so its resumes act the
 /// same way; a start that named none records nothing, and its resumes read this host's row again.
 pub(crate) fn record_requested_github_source(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     req: &StartSessionRequest,
     session_dir: &Path,
 ) -> Result<(), Status> {
@@ -52,7 +51,7 @@ pub(crate) fn record_requested_github_source(
     };
     fs.create_dir_all(session_dir)
         .map_err(|e| Status::internal(format!("failed to create session dir: {e}")))?;
-    write_session_github_source_on(&tddy_fs::DiskFs, session_dir, source)
+    write_session_github_source_on(fs, session_dir, source)
         .map_err(|e| Status::internal(format!("failed to record the session's GitHub source: {e}")))
 }
 
@@ -456,6 +455,7 @@ impl LaunchSessions {
         peer_instance_id: String,
     ) -> Result<StartSessionResponse, Status> {
         let local_row = service_util::find_registered_project(
+            &*self.fs,
             &self.tddy_data_dir,
             os_user,
             req.project_id.trim(),

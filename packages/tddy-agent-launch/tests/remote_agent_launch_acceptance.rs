@@ -755,7 +755,7 @@ impl ADaemon {
         launch_env: Vec<(String, String)>,
     ) -> Result<RemoteLaunched, RemoteLaunchError> {
         launch_on_target(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &the_acme_agent(program),
             &TemplateParams::new().with("model", MODEL),
             slots,

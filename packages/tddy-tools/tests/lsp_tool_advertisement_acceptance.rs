@@ -19,7 +19,7 @@ fn the_mcp_server_exposes_the_lsp_tools_when_the_gate_is_set() {
     std::env::set_var(LSP_TOOLS_ENV, "rust");
 
     // When the MCP server is built
-    let names = PermissionServer::new().tool_names();
+    let names = PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names();
     std::env::remove_var(LSP_TOOLS_ENV);
 
     // Then all five LSP tools are advertised
@@ -38,7 +38,7 @@ fn the_mcp_server_hides_the_lsp_tools_without_the_gate() {
     std::env::remove_var(LSP_TOOLS_ENV);
 
     // When the MCP server is built
-    let names = PermissionServer::new().tool_names();
+    let names = PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names();
 
     // Then no LSP tool is advertised
     for tool in LSP_TOOL_NAMES {

@@ -250,8 +250,14 @@ impl AWorkspace {
     }
 
     fn backend(&self, agent: &str) -> tddy_core::SpecHeadlessBackend {
-        headless_backend_from_spec(git_program(), agent, &self.tools_dir(), self.host())
-            .unwrap_or_else(|e| panic!("the {agent} backend renders from its spec: {e:#}"))
+        headless_backend_from_spec(
+            git_program(),
+            &tddy_fs_testing::disk_fs(),
+            agent,
+            &self.tools_dir(),
+            self.host(),
+        )
+        .unwrap_or_else(|e| panic!("the {agent} backend renders from its spec: {e:#}"))
     }
 
     fn recorded(&self, stub: &str, what: &str) -> Option<String> {

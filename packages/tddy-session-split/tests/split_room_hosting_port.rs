@@ -297,7 +297,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
     let toolchain = a_toolchain_holding_tddy_tools();
     let identity = tempfile::tempdir().expect("identity dir");
     let key = DaemonSigningKey::load_or_generate_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &identity.path().join(SIGNING_KEY_FILE),
     )
     .expect("the facilitating daemon generates its keypair");
@@ -321,6 +321,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
     let rest_of_the_host = Arc::new(TheRestOfTheHost);
     let split = SplitSessions {
         git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
+        fs: tddy_fs_testing::disk_fs(),
         config: config.clone(),
         tddy_data_dir: data_dir.path().to_path_buf(),
         staging_base_dir: staging.path().to_path_buf(),
@@ -350,7 +351,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
                 tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,
                 tddy_stdio_testing::framing(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_fs_testing::DiskFs),
             ),
         ),
         host: rest_of_the_host,

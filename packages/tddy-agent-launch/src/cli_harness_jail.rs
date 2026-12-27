@@ -175,6 +175,7 @@ struct JailToolset {
 
 impl JailToolset {
     fn of(
+        fs: &dyn tddy_fs_contract::Fs,
         agent: &HostAgent,
         launch: &CliJail<'_>,
         wiring: &JailWiring<'_>,
@@ -198,7 +199,7 @@ impl JailToolset {
                 name: TDDY_TOOLS_ID.to_string(),
                 command: tddy_tools,
                 args: vec!["--mcp".to_string()],
-                env: mcp_server_env(launch.jail.session_id, launch.dirs, &launch.env),
+                env: mcp_server_env(fs, launch.jail.session_id, launch.dirs, &launch.env),
                 cwd: None,
             })
         };
@@ -226,7 +227,7 @@ impl JailToolset {
 /// How a managed workflow's prompt reaches an agent: by the spec's append-system-prompt flag, or,
 /// for a spec that names a rules file instead, as that file's whole content.
 fn managed_prompt(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &CodingAgentSpec,
     prompt_file: Option<&Path>,
 ) -> Result<(Option<PathBuf>, Option<String>), Status> {
@@ -263,7 +264,7 @@ impl LaunchSessions {
         } = launch.session_agent;
         let wiring = &launch.wiring;
         let defs = closure_defs(agents.registry(), agent)?;
-        let toolset = JailToolset::of(agent, &launch, wiring)?;
+        let toolset = JailToolset::of(&*self.fs, agent, &launch, wiring)?;
         let home = if toolset.mcp_server.is_some() {
             let tool_def = defs
                 .iter()
@@ -275,6 +276,7 @@ impl LaunchSessions {
                     ))
                 })?;
             Some(jail_home(
+                &*self.fs,
                 tool_def,
                 &self.tddy_data_dir,
                 &launch.dirs.scratch_dir.join("home"),
@@ -285,7 +287,7 @@ impl LaunchSessions {
         let (system_prompt_file, preamble) =
             managed_prompt(&*self.fs, &agent.spec, wiring.system_prompt_file.as_deref())?;
         let mut slots = slots::render(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &jailed(&agent.spec),
             &SlotInputs {
                 workdir: launch.dirs.context_dir.clone(),
@@ -394,14 +396,8 @@ pub(crate) fn jail_route_config_env(
     vec![(config_env.clone(), path.to_string_lossy().into_owned())]
 }
 
-/// `path` made absolute where it names a file, as the sandbox profile needs it. A bare name is left
-/// to the `PATH` the jail resolves it on.
-pub(crate) fn canonical_exec_path(path: &str) -> String {
-    canonical_exec_path_on(&tddy_fs::DiskFs, path)
-}
-
 /// [`canonical_exec_path`] through the filesystem port.
-pub(crate) fn canonical_exec_path_on(fs: &dyn tddy_fs::Fs, path: &str) -> String {
+pub(crate) fn canonical_exec_path_on(fs: &dyn tddy_fs_contract::Fs, path: &str) -> String {
     if path.contains('/') {
         fs.canonicalize(std::path::Path::new(path))
             .map(|canonical| canonical.to_string_lossy().into_owned())

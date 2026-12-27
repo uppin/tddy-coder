@@ -22,6 +22,7 @@ per-cause dispatch, a `/code-restructuring` job of its own
 | 2026-12-26 | 745 | unchanged (745 → 745): touched by `#flat-deps` 9/15 (#1379) (arguments of calls that now take the `Fs` port). Still over budget |
 | 2026-12-26 | 746 | **worse** by 1 (745 → 746): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 747 | **worse** by 1 (746 → 747): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 726 | **better** by 21 (747 → 726): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 
 ## What the tool found
 

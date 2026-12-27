@@ -1,6 +1,6 @@
 //! VirtualTui: headless ratatui renderer for per-connection terminal streaming.
 //!
-//! Subscribes to PresenterEvent, maintains local state, renders via CrosstermBackend
+//! Subscribes to PresenterEvent, maintains local state, renders via HeadlessBackend
 //! to a headless CapturingWriter, and streams ANSI bytes to the connected client.
 //! Processes client input bytes into UserIntents.
 
@@ -13,8 +13,7 @@ use tddy_fs_contract::Fs;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::execute;
-use ratatui::backend::{Backend, CrosstermBackend};
-use ratatui::layout::Rect;
+use ratatui::layout::{Rect, Size};
 use ratatui::Terminal;
 use ratatui::{TerminalOptions, Viewport};
 use tokio::sync::broadcast::error::TryRecvError;
@@ -27,6 +26,7 @@ use tddy_core::{
 
 use crate::capturing_writer::CapturingWriter;
 use crate::ctrl_interrupt::{ctrl_c_interrupt_session, key_is_ctrl_c_press};
+use crate::headless_backend::HeadlessBackend;
 use crate::key_map::key_event_to_intent;
 use crate::mouse_map::{handle_mouse_event, LayoutAreas};
 use crate::render::draw;
@@ -124,9 +124,10 @@ pub fn run_virtual_tui(
             }
         };
         let writer = CapturingWriter::headless(Box::new(on_write));
-        let backend = CrosstermBackend::new(writer);
-        // Use fixed viewport to avoid crossterm::terminal::size() which fails without a TTY (daemon/headless).
-        let viewport = Viewport::Fixed(Rect::new(0, 0, 80, 24));
+        // The client's terminal is assumed to have this size until it sends its own.
+        let area = Rect::new(0, 0, 80, 24);
+        let backend = HeadlessBackend::new(writer, area.as_size());
+        let viewport = Viewport::Fixed(area);
         let mut terminal = match Terminal::with_options(backend, TerminalOptions { viewport }) {
             Ok(t) => t,
             Err(e) => {
@@ -154,7 +155,7 @@ pub fn run_virtual_tui(
             stop_pane: Rect::default(),
         };
         let render_and_send =
-            |term: &mut Terminal<CrosstermBackend<CapturingWriter>>,
+            |term: &mut Terminal<HeadlessBackend>,
              state: &PresenterState,
              view: &mut TuiView,
              frame_buf: &Arc<Mutex<Vec<u8>>>,
@@ -419,7 +420,7 @@ pub fn run_virtual_tui(
 
 /// Send the enable-mouse-tracking sequence to the client.
 fn resend_mouse_capture(
-    terminal: &mut Terminal<CrosstermBackend<CapturingWriter>>,
+    terminal: &mut Terminal<HeadlessBackend>,
     frame_buf: &Arc<Mutex<Vec<u8>>>,
     output_tx: &mpsc::Sender<Vec<u8>>,
 ) {
@@ -443,7 +444,7 @@ fn resend_mouse_capture(
 /// renders, and re-sends mouse tracking after that repaint.
 fn apply_leading_control_sequences(
     input_buf: &mut Vec<u8>,
-    terminal: &mut Terminal<CrosstermBackend<CapturingWriter>>,
+    terminal: &mut Terminal<HeadlessBackend>,
     prev_frame: &mut Vec<u8>,
 ) -> bool {
     let mut cleared = false;
@@ -451,7 +452,7 @@ fn apply_leading_control_sequences(
         if take_repaint_request(input_buf) {
             log::debug!("VirtualTui: repaint requested");
             if let Err(e) = terminal.clear() {
-                log::debug!("virtual_tui: clear for repaint error: {}", e);
+                log::warn!("virtual_tui: clear for repaint error: {}", e);
             }
             prev_frame.clear();
         } else if let Some((cols, rows, consumed)) = parse_resize_from_buf(input_buf) {
@@ -474,7 +475,7 @@ fn process_virtual_tui_input_chunk(
     total_input_bytes: &mut u64,
     total_keys_parsed: &mut u64,
     input_buf: &mut Vec<u8>,
-    terminal: &mut Terminal<CrosstermBackend<CapturingWriter>>,
+    terminal: &mut Terminal<HeadlessBackend>,
     prev_frame: &mut Vec<u8>,
     mouse: bool,
     state: &PresenterState,
@@ -597,19 +598,17 @@ fn process_virtual_tui_input_chunk(
     }
 }
 
-/// Apply resize: resize terminal, clear buffers, reset prev_frame.
+/// Apply resize: resize terminal, which clears its buffers, and reset prev_frame.
 /// Ensures the next render sends a full frame to the remote client.
-fn apply_resize<B: Backend>(
-    terminal: &mut Terminal<B>,
+fn apply_resize(
+    terminal: &mut Terminal<HeadlessBackend>,
     prev_frame: &mut Vec<u8>,
     cols: u16,
     rows: u16,
 ) {
+    terminal.backend_mut().set_size(Size::new(cols, rows));
     if let Err(e) = terminal.resize(Rect::new(0, 0, cols, rows)) {
-        log::debug!("virtual_tui: resize error: {}", e);
-    }
-    if let Err(e) = terminal.clear() {
-        log::debug!("virtual_tui: clear after resize error: {}", e);
+        log::warn!("virtual_tui: resize error: {}", e);
     }
     prev_frame.clear();
 }
@@ -1111,13 +1110,16 @@ mod tests {
 
     #[test]
     fn apply_resize_clears_prev_frame() {
-        use ratatui::backend::TestBackend;
-        use ratatui::{TerminalOptions, Viewport};
-
         // Given
-        let backend = TestBackend::new(80, 24);
-        let viewport = Viewport::Fixed(Rect::new(0, 0, 80, 24));
-        let mut terminal = Terminal::with_options(backend, TerminalOptions { viewport }).unwrap();
+        let area = Rect::new(0, 0, 80, 24);
+        let writer = CapturingWriter::headless(Box::new(|_| {}));
+        let mut terminal = Terminal::with_options(
+            HeadlessBackend::new(writer, area.as_size()),
+            TerminalOptions {
+                viewport: Viewport::Fixed(area),
+            },
+        )
+        .unwrap();
         let mut prev_frame = vec![1u8, 2, 3];
 
         // When

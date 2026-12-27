@@ -34,6 +34,7 @@ tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tddy-fs = { path = "../tddy-fs" }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
 # Test fixtures are built from the agents' YAML specs (their routed-agent shape, their binary

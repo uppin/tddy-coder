@@ -43,10 +43,10 @@ implements it once.
 
 Each of these is the one definition several start, resume and spawn paths call: `find_registered_project`
 and `project_repo_root` (the project registered for an OS user, and its checkout, refused if missing);
-`starting_session_metadata`; `write_initial_changeset`; `create_session_worktree` (cut under the spawn
+`starting_session_metadata`; `write_initial_changeset` (the filesystem port, the session directory and an `InitialChangeset`); `create_session_worktree` (cut under the spawn
 deadline); `index_session_worktree` (blocks until the index is terminal; a missing embedder or failed index
 is an error, with no unindexed fallback); `spawn_blocking_with_timeout` and `await_supervised_with_timeout`
-(public, for the RPC handlers above the wiring crate); `push_new_branch_to_origin_if_requested`;
+(public, for the RPC handlers above the wiring crate); `push_new_branch_to_origin_if_requested` (it and `create_session_worktree` take the git program and the filesystem port as `WorktreePorts`);
 `resume_agent_and_recipe`; and `write_claude_hooks_settings`. A split agent's `claude` binary is
 `SplitSessions.claude_binary` — the host's `claude` coding agent as it resolves on that host, refused
 when found nowhere (`#agent-tools` 19/19) — so the interactive and sandboxed paths never pick

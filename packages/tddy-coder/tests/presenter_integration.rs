@@ -85,7 +85,7 @@ fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) 
         "default",
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
@@ -102,7 +102,7 @@ fn bugfix_presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventColl
         "default",
         Arc::new(BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
@@ -275,7 +275,7 @@ fn a_view_connecting_after_the_agent_produced_output_sees_it_in_the_snapshot() {
         "default",
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         fresh_tddy_home("view-snapshot"),
         tddy_fs_testing::disk_fs(),
@@ -1582,13 +1582,14 @@ fn github_pr_post_workflow_elicitation_precedes_workflow_complete_when_opted_in(
     let (output_dir, _) = common::temp_dir_with_git_repo("presenter-post-wf-pr-repo");
     common::write_changeset_for_session(&session_dir, &session_id, &output_dir);
 
-    let mut cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("read seeded changeset");
+    let mut cs =
+        read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).expect("read seeded changeset");
     cs.workflow = Some(ChangesetWorkflow {
         post_workflow_open_github_pr: Some(true),
         post_workflow_remove_session_worktree: Some(false),
         ..Default::default()
     });
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs)
         .expect("write changeset with post-workflow workflow");
 
     std::fs::write(
@@ -1598,7 +1599,7 @@ fn github_pr_post_workflow_elicitation_precedes_workflow_complete_when_opted_in(
     .expect("write PRD.md for resume-from-Planned session");
 
     write_initial_tool_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         InitialToolSessionMetadataOpts {
             project_id: "test-proj".to_string(),
@@ -1687,7 +1688,7 @@ fn github_pr_post_workflow_elicitation_precedes_workflow_complete_when_opted_in(
         "workflow must complete in the pre-seeded session directory"
     );
 
-    let persisted_pr_phase = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+    let persisted_pr_phase = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("read_changeset after workflow")
         .workflow
         .as_ref()

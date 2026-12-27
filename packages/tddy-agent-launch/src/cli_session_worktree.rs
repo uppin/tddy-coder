@@ -16,6 +16,9 @@ use crate::worktree_source::{
     refuse_a_home_checkout_path, session_worktree_source, WorktreeSource,
 };
 
+mod recorded_shell;
+pub(crate) use recorded_shell::recorded_by;
+
 /// What a start needs to provision its worktree.
 pub(crate) struct CliWorktreeStart<'a> {
     /// The session type being started, named in refusals and logs.
@@ -59,7 +62,7 @@ pub(crate) struct CliWorktree {
 /// or adopt the client-supplied `repo_path` directly (never removed on session end).
 pub(crate) async fn provision_cli_worktree(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     start: &CliWorktreeStart<'_>,
     work_queue_parent: &SpawnWorkQueueParent<'_>,
     progress: &AttachmentProgressSink,
@@ -71,7 +74,7 @@ pub(crate) async fn provision_cli_worktree(
     // project's shared home, which one session's close or delete must not be able to remove under
     // the others (`docs/dev/1-WIP/2026-11-29-session-close-keeps-unowned-worktree.md`).
     if tddy_core::session_metadata::is_orchestrator_role(start.session_role) {
-        return cut_session_home_worktree(git, start, progress).await;
+        return cut_session_home_worktree(git, fs, start, progress).await;
     }
     match session_worktree_source(start.repo_path, start.project_id) {
         WorktreeSource::Project(pid) => {
@@ -82,11 +85,13 @@ pub(crate) async fn provision_cli_worktree(
             }
             let (projects_dir, project) =
                 tddy_session_split::service_util::find_registered_project(
+                    &**fs,
                     start.tddy_data_dir,
                     start.os_user,
                     &pid,
                 )?;
             let repo_root = tddy_session_split::service_util::project_repo_root_for_user(
+                fs,
                 &project,
                 start.os_user,
             )
@@ -124,6 +129,7 @@ pub(crate) async fn provision_cli_worktree(
             // — it may carry a collision suffix — and a failed link is logged, not raised (D36).
             let spawned_branch = crate::supervised_start_checks::resolved_spawned_branch(
                 git,
+                fs,
                 start.session_dir,
                 start.branch_worktree_intent,
                 start.new_branch_name,
@@ -150,7 +156,7 @@ pub(crate) async fn provision_cli_worktree(
             // Supervised cross-user: the checkout lives under `os_user`'s home, which
             // this process cannot traverse — verify it through their shell instead.
             if let Some(shell) =
-                tddy_session_split::service_util::supervised_shell_for_user(start.os_user)
+                tddy_session_split::service_util::supervised_shell_for_user(fs, start.os_user)
             {
                 let exists = tddy_git::as_user_worktree::check_repo_dir_exists(&shell, &path)
                     .await
@@ -180,7 +186,8 @@ pub(crate) async fn provision_cli_worktree(
                 ))
             })?;
             // `metadata_follow`, as before: `is_dir` follows a link.
-            if !matches!(fs.metadata_follow(&canonical), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+            if !matches!(fs.metadata_follow(&canonical), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir)
+            {
                 return Err(Status::invalid_argument(format!(
                     "repo_path {} is not a directory",
                     canonical.display()
@@ -208,6 +215,7 @@ pub(crate) async fn provision_cli_worktree(
 /// (`records_its_own_worktree`), and a delete removes it with the session.
 async fn cut_session_home_worktree(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     start: &CliWorktreeStart<'_>,
     progress: &AttachmentProgressSink,
 ) -> Result<CliWorktree, Status> {
@@ -218,16 +226,17 @@ async fn cut_session_home_worktree(
         )));
     }
     let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
+        &**fs,
         start.tddy_data_dir,
         start.os_user,
         start.project_id,
     )?;
     let repo_root =
-        tddy_session_split::service_util::project_repo_root_for_user(&project, start.os_user)
+        tddy_session_split::service_util::project_repo_root_for_user(fs, &project, start.os_user)
             .await?;
     let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
         git,
-        &tddy_fs::DiskFs,
+        &**fs,
         &projects_dir,
         &project.project_id,
     )
@@ -239,7 +248,7 @@ async fn cut_session_home_worktree(
     })?;
     progress.begin_phase(StartStep::Worktree);
     let supervised_shell =
-        tddy_session_split::service_util::supervised_shell_for_user(start.os_user);
+        tddy_session_split::service_util::supervised_shell_for_user(fs, start.os_user);
     let worktree = if let Some(shell) = &supervised_shell {
         tddy_git::as_user_worktree::ensure_home_worktree_via_shell(
             shell,
@@ -256,10 +265,11 @@ async fn cut_session_home_worktree(
         let session_id = start.session_id.to_string();
         let trunk = trunk.clone();
         let git = git.clone();
+        let fs = fs.clone();
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::home_worktree::ensure_session_home_worktree(
                 &git,
-                &tddy_fs::DiskFs,
+                &*fs,
                 &repo_root,
                 &tddy_core::worktree_dir(&repo_root),
                 &project_id,
@@ -273,18 +283,16 @@ async fn cut_session_home_worktree(
     };
     // The cut is recorded the way `setup_worktree_for_session` records one — its worktree and
     // checkout, no branch of its own: the home worktree is detached.
-    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, start.session_dir)
+    let mut changeset = tddy_core::read_changeset_on(&**fs, start.session_dir)
         .map_err(|e| Status::internal(format!("reading the start's changeset failed: {e}")))?;
     let recorded = worktree.to_string_lossy().into_owned();
     changeset.worktree = Some(recorded.clone());
     changeset.repo_path = Some(recorded.clone());
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, start.session_dir, &changeset).map_err(
-        |e| {
-            Status::internal(format!(
-                "recording the home worktree in the changeset failed: {e}"
-            ))
-        },
-    )?;
+    tddy_core::write_changeset_on(&**fs, start.session_dir, &changeset).map_err(|e| {
+        Status::internal(format!(
+            "recording the home worktree in the changeset failed: {e}"
+        ))
+    })?;
     // Detached, the worktree is on no branch: the start's progress names the trunk ref it was
     // cut at, and the commit it was cut from.
     let base = match &supervised_shell {
@@ -303,7 +311,7 @@ async fn cut_session_home_worktree(
 /// What a session's worktree is cut with on this host.
 struct CutHost<'a> {
     git: &'a GitProgram,
-    fs: &'a dyn tddy_fs::Fs,
+    fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     worktree_cut: Option<&'a std::sync::Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
 }
 
@@ -324,10 +332,19 @@ async fn cut_worktree(
         tddy_core::select_worktree_base_ref(start.selected_integration_base_ref, chain_base_ref);
     let wt = if let Some(shell) = &start.shell {
         let recorded = recorded_by(shell.clone(), progress);
-        remote_worktree_through(fs, start, git_url, &recorded, worktree_base_ref, progress).await?
+        remote_worktree_through(
+            &**fs,
+            start,
+            git_url,
+            &recorded,
+            worktree_base_ref,
+            progress,
+        )
+        .await?
     } else if start.ssh_alias.is_empty() {
         let cut = tddy_session_split::worktree_cut::run_worktree_cut(
             git,
+            fs,
             worktree_cut,
             start.timeout,
             start.cut_label,
@@ -339,13 +356,13 @@ async fn cut_worktree(
             },
         )
         .await?;
-        announce_local_cut(git, &cut, progress, start.os_user).await?;
+        announce_local_cut(git, fs, &cut, progress, start.os_user).await?;
         cut
     } else {
-        remote_worktree(fs, start, git_url, worktree_base_ref, progress).await?
+        remote_worktree(&**fs, start, git_url, worktree_base_ref, progress).await?
     };
     tddy_session_split::service_util::push_new_branch_to_origin_if_requested(
-        git,
+        tddy_session_split::service_util::WorktreePorts { git, fs },
         start.create_remote_branch,
         start.intent,
         start.session_dir,
@@ -387,12 +404,13 @@ async fn cut_base_via_shell(
 /// progress.
 async fn announce_local_cut(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     worktree: &Path,
     progress: &AttachmentProgressSink,
     os_user: &str,
 ) -> Result<(), Status> {
     use tddy_worktree_service::base_freshness::{branch_of_worktree, CutBase};
-    if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(os_user) {
+    if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(fs, os_user) {
         let base = cut_base_via_shell(&shell, worktree).await?;
         let (_, branch) =
             tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(&shell, worktree)
@@ -411,7 +429,7 @@ async fn announce_local_cut(
 
 /// The session's checkout on the ssh target `start.ssh_alias`, cloned from `git_url`.
 async fn remote_worktree(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     start: &CliWorktreeStart<'_>,
     git_url: &str,
     base_ref: Option<String>,
@@ -424,95 +442,6 @@ async fn remote_worktree(
     remote_worktree_through(fs, start, git_url, &shell, base_ref, progress).await
 }
 
-/// `shell`, reporting each command it runs to the start's progress, which is how the start's record
-/// comes to list them.
-///
-/// The reports hold the progress stream only weakly: a recorded shell a session keeps past its
-/// start (its pointer's removal on exit, its hook follower) neither keeps the start's stream open
-/// nor reports anything once the start is over.
-pub(crate) fn recorded_by(
-    shell: std::sync::Arc<dyn tddy_remote_shell::RemoteShell>,
-    progress: &AttachmentProgressSink,
-) -> tddy_remote_shell::RecordedShell {
-    tddy_remote_shell::RecordedShell::new(
-        shell,
-        std::sync::Arc::new(ProgressCalls(
-            progress
-                .tx
-                .as_ref()
-                .map(tokio::sync::mpsc::UnboundedSender::downgrade),
-        )),
-    )
-}
-
-/// A [`tddy_remote_shell::RemoteCallSink`] that turns a call's report into the start's
-/// `remote_call` event, while the start's progress stream is still open.
-struct ProgressCalls(
-    Option<
-        tokio::sync::mpsc::WeakUnboundedSender<
-            Result<tddy_service::proto::session::StartSessionEvent, Status>,
-        >,
-    >,
-);
-
-impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
-    fn started(&self, call: tddy_remote_shell::RemoteCallStart) {
-        use tddy_service::proto::session::start_remote_call_activity::Activity;
-        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
-            return;
-        };
-        AttachmentProgressSink::streaming(tx).remote_call_activity(
-            tddy_service::proto::session::StartRemoteCallActivity {
-                call_id: call.id.0,
-                activity: Some(Activity::Started(
-                    tddy_service::proto::session::StartRemoteCallStarted {
-                        host: call.address.to_string(),
-                        command: call.command,
-                    },
-                )),
-            },
-        );
-    }
-
-    fn output(&self, id: tddy_remote_shell::RemoteCallId, line: String) {
-        use tddy_service::proto::session::start_remote_call_activity::Activity;
-        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
-            return;
-        };
-        AttachmentProgressSink::streaming(tx).remote_call_activity(
-            tddy_service::proto::session::StartRemoteCallActivity {
-                call_id: id.0,
-                activity: Some(Activity::StderrLine(line)),
-            },
-        );
-    }
-
-    fn report(&self, call: tddy_remote_shell::RemoteCallReport) {
-        use tddy_remote_shell::RemoteCallOutcome as Ended;
-        use tddy_service::proto::session::start_remote_call::Outcome;
-        let (outcome, exit_code) = match call.outcome {
-            Ended::Exited { code } => (Outcome::Exited, code),
-            Ended::TimedOut => (Outcome::TimedOut, 0),
-            Ended::Unreachable => (Outcome::Unreachable, 0),
-            Ended::Attached => (Outcome::Attached, 0),
-        };
-        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
-            return;
-        };
-        AttachmentProgressSink::streaming(tx).remote_call(
-            tddy_service::proto::session::StartRemoteCall {
-                host: call.address.to_string(),
-                command: call.command,
-                duration_ms: u64::try_from(call.duration.as_millis()).unwrap_or(u64::MAX),
-                outcome: outcome as i32,
-                exit_code,
-                stderr_tail: call.stderr_tail,
-                call_id: call.id.0,
-            },
-        );
-    }
-}
-
 /// The session's checkout on its target, cloned from `git_url` through `shell`: under the target
 /// user's home, on the branch the start asked for — a new branch from its base, or the existing
 /// branch it named — as the local cut honours both. A new branch is cut from `base_ref` when the
@@ -520,7 +449,7 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
 /// base, resolved on the target after its fetch (`tddy_core::worktree::DEFAULT_BASE_REFS`) — never
 /// from the clone's `HEAD`, which nothing moves after the clone.
 pub(crate) async fn remote_worktree_through(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     start: &CliWorktreeStart<'_>,
     git_url: &str,
     shell: &dyn tddy_remote_shell::RemoteShell,
@@ -530,7 +459,7 @@ pub(crate) async fn remote_worktree_through(
     // The branch the start resolved, read from its changeset as the local cut reads it: an
     // omitted intent generated a name there, while the request fields this start carries may
     // name none. The requested field answers only when the changeset names none.
-    let workflow = tddy_core::read_changeset_on(&tddy_fs::DiskFs, start.session_dir)
+    let workflow = tddy_core::read_changeset_on(fs, start.session_dir)
         .ok()
         .and_then(|cs| cs.workflow);
     let resolved_name = |from_changeset: Option<String>, requested: &str| {
@@ -590,7 +519,7 @@ pub(crate) async fn remote_worktree_through(
             ))
         })?;
     let base = remote_cut_base(shell, &checkout.worktree).await?;
-    record_the_cut_branch(start.session_dir, &checkout.branch)?;
+    record_the_cut_branch(fs, start.session_dir, &checkout.branch)?;
     crate::remote_attachments::copy_attachments_to_target(
         fs,
         shell,
@@ -606,11 +535,15 @@ pub(crate) async fn remote_worktree_through(
 /// made: the session is listed with it, and the start's record keeps it once the start succeeds.
 /// Only the branch: the changeset's `worktree` and `repo_path` name a checkout on this host, and a
 /// target's is not one.
-fn record_the_cut_branch(session_dir: &Path, branch: &str) -> Result<(), Status> {
-    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
+fn record_the_cut_branch(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    branch: &str,
+) -> Result<(), Status> {
+    let mut changeset = tddy_core::read_changeset_on(fs, session_dir)
         .map_err(|e| Status::internal(format!("reading the session's changeset failed: {e}")))?;
     changeset.branch = Some(branch.to_string());
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &changeset).map_err(|e| {
+    tddy_core::write_changeset_on(fs, session_dir, &changeset).map_err(|e| {
         Status::internal(format!(
             "recording the branch {branch} in the session's changeset failed: {e}"
         ))
@@ -658,22 +591,35 @@ async fn remote_cut_base(
     })
 }
 
+/// The semantic index a session start asked for.
+pub(crate) struct SemanticIndexStart<'a> {
+    pub enabled: bool,
+    pub session_id: &'a str,
+    pub session_dir: &'a Path,
+    pub worktree_path: &'a Path,
+}
+
 /// Index the worktree into the session dir before launch (blocking; a missing embedder or a failed
 /// index aborts the start — no unindexed fallback), and name the per-session index DB in the env the
-/// agent is launched with. Empty when `semantic_index` is off.
+/// agent is launched with. Empty when the start asked for no index.
 pub(crate) async fn semantic_index_env(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,
-    session_id: &str,
-    semantic_index: bool,
     task_registry: &tddy_task::TaskRegistry,
-    session_dir: &Path,
-    worktree_path: &Path,
+    start: SemanticIndexStart<'_>,
     progress: &AttachmentProgressSink,
 ) -> Result<Vec<(String, String)>, Status> {
+    let SemanticIndexStart {
+        enabled,
+        session_id,
+        session_dir,
+        worktree_path,
+    } = start;
     let mut session_env: Vec<(String, String)> = Vec::new();
-    if semantic_index {
+    if enabled {
         progress.begin_phase(StartStep::SemanticIndex);
         tddy_session_split::service_util::index_session_worktree(
+            fs,
             tddy_data_dir,
             task_registry,
             session_id,
@@ -717,7 +663,7 @@ mod remote_cut_tests {
     fn a_session_dir_with_its_changeset() -> tempfile::TempDir {
         let session_dir = tempfile::tempdir().expect("session dir");
         tddy_core::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             session_dir.path(),
             &tddy_core::Changeset::default(),
         )
@@ -797,7 +743,7 @@ mod remote_cut_tests {
 
         // When the checkout is cut on the target
         let worktree = remote_worktree_through(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &start,
             QAPE_HQ,
             &workspace,
@@ -830,7 +776,7 @@ mod remote_cut_tests {
         let sessions_base = tempfile::tempdir().expect("sessions base");
         let tddy_data = tempfile::tempdir().expect("tddy data");
         tddy_core::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             session_dir.path(),
             &tddy_core::Changeset {
                 workflow: Some(tddy_core::ChangesetWorkflow {
@@ -869,7 +815,7 @@ mod remote_cut_tests {
 
         // When the checkout is cut on the target
         remote_worktree_through(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &start,
             QAPE_HQ,
             &workspace,
@@ -888,7 +834,7 @@ mod remote_cut_tests {
         // And the changeset records it, as a local cut records the branch it made: the session is
         // listed with it, and `GetSessionStart` keeps it after the start succeeds (findings:
         // docs/dev/changesets/2026-11-22-coder-target-back-channel.md, problem 3)
-        let recorded = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir.path())
+        let recorded = tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, session_dir.path())
             .expect("the changeset reads")
             .branch;
         assert_eq!(recorded.as_deref(), Some("claude-cli/01a1b2c3"));
@@ -904,7 +850,7 @@ mod remote_cut_tests {
         let sessions_base = tempfile::tempdir().expect("sessions base");
         let tddy_data = tempfile::tempdir().expect("tddy data");
         tddy_core::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             session_dir.path(),
             &tddy_core::Changeset {
                 workflow: Some(tddy_core::ChangesetWorkflow {
@@ -952,7 +898,7 @@ mod remote_cut_tests {
 
         // When the checkout is cut on the target
         let worktree = remote_worktree_through(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &start,
             QAPE_HQ,
             &workspace,
@@ -1008,7 +954,7 @@ mod remote_cut_tests {
 
         // When the checkout is cut on the target
         remote_worktree_through(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &start,
             QAPE_HQ,
             &workspace,
@@ -1080,7 +1026,7 @@ mod remote_cut_tests {
         cut_worktree(
             &CutHost {
                 git: &tddy_workspace_bins::git_stub::git_program(),
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::disk_fs(),
                 worktree_cut: None,
             },
             &start,
@@ -1159,7 +1105,7 @@ mod provision_tests {
     async fn provisioned(start: &CliWorktreeStart<'_>) -> Result<CliWorktree, tddy_rpc::Status> {
         provision_cli_worktree(
             &tddy_workspace_bins::git_stub::git_program(),
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::disk_fs(),
             start,
             &SpawnWorkQueueParent::NoParent,
             &AttachmentProgressSink::discarding(),

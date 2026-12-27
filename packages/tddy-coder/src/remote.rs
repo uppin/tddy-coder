@@ -61,13 +61,8 @@ pub struct RemoteContextDir {
 }
 
 impl RemoteContextDir {
-    /// Creates a read-only temp context dir by copying files from `source_dir`.
-    pub fn create(source_dir: &Path) -> anyhow::Result<Self> {
-        Self::create_on(&tddy_fs::DiskFs, source_dir)
-    }
-
     /// [`RemoteContextDir::create`] through the filesystem port.
-    pub fn create_on(fs: &dyn tddy_fs::Fs, source_dir: &Path) -> anyhow::Result<Self> {
+    pub fn create_on(fs: &dyn tddy_fs_contract::Fs, source_dir: &Path) -> anyhow::Result<Self> {
         let dir = tempfile::tempdir()?;
 
         // Copy all files from source_dir recursively.
@@ -95,13 +90,13 @@ impl RemoteContextDir {
     }
 }
 
-fn copy_dir_recursive(fs: &dyn tddy_fs::Fs, src: &Path, dst: &Path) -> anyhow::Result<()> {
+fn copy_dir_recursive(fs: &dyn tddy_fs_contract::Fs, src: &Path, dst: &Path) -> anyhow::Result<()> {
     for entry_path in fs.read_dir(src)? {
         let file_name = entry_path
             .file_name()
             .ok_or_else(|| anyhow::anyhow!("read_dir entry without a file name"))?;
         let dest_path = dst.join(file_name);
-        if fs.metadata(&entry_path)?.kind == tddy_fs::FsKind::Dir {
+        if fs.metadata(&entry_path)?.kind == tddy_fs_contract::FsKind::Dir {
             fs.create_dir_all(&dest_path)?;
             copy_dir_recursive(fs, &entry_path, &dest_path)?;
         } else {
@@ -111,13 +106,13 @@ fn copy_dir_recursive(fs: &dyn tddy_fs::Fs, src: &Path, dst: &Path) -> anyhow::R
     Ok(())
 }
 
-fn make_readonly_recursive(fs: &dyn tddy_fs::Fs, dir: &Path) -> anyhow::Result<()> {
+fn make_readonly_recursive(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> anyhow::Result<()> {
     let mut pending = vec![dir.to_path_buf()];
     while let Some(current) = pending.pop() {
         for entry_path in fs.read_dir(&current)? {
             match fs.metadata(&entry_path)?.kind {
-                tddy_fs::FsKind::Dir => pending.push(entry_path),
-                tddy_fs::FsKind::File => {
+                tddy_fs_contract::FsKind::Dir => pending.push(entry_path),
+                tddy_fs_contract::FsKind::File => {
                     // The port's mode: unix carries 0o444 through `set_mode`;
                     // elsewhere the same mode bits are the read-only promise the
                     // metadata reports.

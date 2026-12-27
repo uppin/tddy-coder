@@ -96,7 +96,7 @@ impl RpcService for CoderActivityRpc {
                 // live-only skips the snapshot and carries only records that arrive after subscribe.
                 if mode == StreamMode::SnapshotThenLive {
                     let snapshot = tddy_core::agent_activity::read_agent_activity_on(
-                        &tddy_fs::DiskFs,
+                        &*self.svc.fs,
                         &self.svc.agent_activity_dir,
                     )
                     .unwrap_or_default();
@@ -194,7 +194,7 @@ impl RpcService for CoderActivityRpc {
                 // presenter event — with no transcript payload. It never replays the snapshot itself.
                 if mode == StreamMode::CountThenLive {
                     let snapshot = tddy_service::acp_replay::read_session_transcript(
-                        &tddy_fs::DiskFs,
+                        &*self.svc.fs,
                         &self.svc.agent_activity_dir,
                     )
                     .unwrap_or_default();
@@ -244,7 +244,7 @@ impl RpcService for CoderActivityRpc {
                 // replays none of it but still needs its length, so a live frame's `seq` means the
                 // same thing there.
                 let snapshot = tddy_service::acp_replay::read_session_transcript(
-                    &tddy_fs::DiskFs,
+                    &*self.svc.fs,
                     &self.svc.agent_activity_dir,
                 )
                 .unwrap_or_default();
@@ -347,7 +347,7 @@ impl RpcService for CoderActivityRpc {
                     return RpcResult::Unary(Err(conversation_not_recorded(&req.conversation_id)));
                 }
                 match tddy_service::acp_replay::tool_call_detail(
-                    &tddy_fs::DiskFs,
+                    &*self.svc.fs,
                     &self.svc.agent_activity_dir,
                     &req.tool_call_id,
                 ) {
@@ -380,7 +380,7 @@ impl RpcService for CoderActivityRpc {
                 // A transcript that cannot be read is an error, never an empty page: an empty page
                 // means "you have reached the head", and a reader told that stops paging for good.
                 let transcript = match tddy_service::acp_replay::read_session_transcript(
-                    &tddy_fs::DiskFs,
+                    &*self.svc.fs,
                     &self.svc.agent_activity_dir,
                 ) {
                     Ok(transcript) => transcript,
@@ -489,6 +489,7 @@ mod tests {
     ) -> CoderActivityRpc {
         CoderActivityRpc {
             svc: Arc::new(SessionConnectionService {
+                fs: tddy_fs_testing::disk_fs(),
                 session_id: "sess-1".to_string(),
                 session_token: "session-token".to_string(),
                 tool_calls_path: dir.join("tool-calls.jsonl"),
@@ -517,6 +518,7 @@ mod tests {
     /// by value, since that is the seam a transport registers through.
     fn a_service_at(dir: &std::path::Path) -> SessionConnectionService {
         SessionConnectionService {
+            fs: tddy_fs_testing::disk_fs(),
             session_id: "sess-1".to_string(),
             session_token: "session-token".to_string(),
             tool_calls_path: dir.join("tool-calls.jsonl"),
@@ -557,10 +559,18 @@ mod tests {
     async fn stream_session_activity_replays_the_persisted_snapshot_then_the_live_broadcast() {
         // Given — a session dir with one persisted (coalesced) call, and a presenter broadcast
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
-            .unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_record("call-1"))
-            .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_running_record("call-1"),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_record("call-1"),
+        )
+        .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events.clone());
 
@@ -617,7 +627,7 @@ mod tests {
         // Given — a session dir with a persisted call, and a presenter broadcast
         let dir = tempfile::tempdir().unwrap();
         append_agent_activity_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             dir.path(),
             &a_completed_record("call-snapshot"),
         )
@@ -901,12 +911,24 @@ mod tests {
         // Given — a session dir whose activity log holds one coalesced call and one still-running
         // call, and no `acp-transcript.jsonl`
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
-            .unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_record("call-1"))
-            .unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-2"))
-            .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_running_record("call-1"),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_record("call-1"),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_running_record("call-2"),
+        )
+        .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events);
 
@@ -937,12 +959,24 @@ mod tests {
     async fn stream_acp_replay_count_then_live_counts_persisted_agent_activity_rows() {
         // Given — the same dir: two distinct calls persisted in the activity log alone
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
-            .unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_record("call-1"))
-            .unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-2"))
-            .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_running_record("call-1"),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_record("call-1"),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_running_record("call-2"),
+        )
+        .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events);
 
@@ -1353,8 +1387,12 @@ mod tests {
     ) {
         // Given — a session dir whose durable activity log holds a still-running call
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_running_record("call-1"))
-            .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_running_record("call-1"),
+        )
+        .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
         let rpc = rpc_for(dir.path(), events.clone());
         let mut rx = acp_replay_stream(&rpc, "sess-1").await;

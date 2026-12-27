@@ -37,6 +37,7 @@ struct ASandboxedSession {
     tddy_home: PathBuf,
     host_home: PathBuf,
     coding_agents: HostCodingAgents,
+    fs: std::sync::Arc<dyn tddy_fs_testing::Fs>,
     _dirs: Vec<tempfile::TempDir>,
 }
 
@@ -61,7 +62,7 @@ fn coding_agents_with_stubs(dir: &Path) -> HostCodingAgents {
     HostCodingAgents::new(
         registry,
         Arc::new(
-            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+            a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                 .with_envs(env)
                 .build(),
         ),
@@ -83,8 +84,9 @@ fn a_sandboxed_claude_session() -> ASandboxedSession {
         .build();
     metadata.sandbox = Some(true);
     metadata.session_role = Some("project-home".to_string());
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
     ASandboxedSession {
+        fs: tddy_fs_testing::disk_fs(),
         session_dir,
         worktree,
         tddy_home: path(2),
@@ -97,6 +99,7 @@ fn a_sandboxed_claude_session() -> ASandboxedSession {
 impl ASandboxedSession {
     fn planner(&self) -> TabJailAgentPlanner<'_> {
         TabJailAgentPlanner {
+            fs: &self.fs,
             coding_agents: &self.coding_agents,
             tddy_home: &self.tddy_home,
             host_home: &self.host_home,
@@ -157,7 +160,7 @@ impl ASandboxedSession {
     /// The main has recorded the session's usage context, as its launch does.
     fn has_a_main_usage_context(&self) {
         write_usage_context_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.session_dir,
             &UsageContextFile {
                 spec_id: "claude".to_string(),

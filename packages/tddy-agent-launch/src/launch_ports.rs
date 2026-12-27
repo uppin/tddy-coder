@@ -222,7 +222,7 @@ pub struct LaunchSessions {
     pub processes: Arc<dyn crate::metrics_api::ProcessReader>,
     /// The filesystem launches read and write through — `DiskFs` in production, `MemFs` in a
     /// test that drives a launch without touching disk.
-    pub fs: Arc<dyn tddy_fs::Fs>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The one `WatchSessions` feed per OS user, shared by every watcher and built from this
     /// handle's fields on first use.
     pub session_list_feeds: Arc<crate::session_list_feed_ports::SessionListFeeds>,
@@ -288,7 +288,7 @@ impl LaunchSessions {
             tddy_data_dir: &self.tddy_data_dir,
             staging_base_dir: &self.staging_base_dir,
             peer_routing: &self.peer_routing,
-            fs: &tddy_fs::DiskFs,
+            fs: &*self.fs,
             git: &self.git,
         }
     }

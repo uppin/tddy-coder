@@ -50,7 +50,7 @@ impl SplitSessions {
         // The agent's hook is told to wait this long, so the daemon holds it for as long: recorded
         // beside `.session.yaml`, where `AwaitQuestionAnswer` reads it. A split agent has no tool
         // file of its own to read the wait from, so it is the specs' default.
-        let answer_wait_secs = record_split_answer_wait(session_dir)?;
+        let answer_wait_secs = record_split_answer_wait(&*self.fs, session_dir)?;
         // The hooks file is the one the split agent's spec's hooks slot renders, written
         // under the context dir the agent runs in.
         self.write_split_hooks(
@@ -110,7 +110,7 @@ impl SplitSessions {
             route_env: &[],
             orchestrator_guard: false,
         };
-        self.render_and_write_split_hooks(session_id, context_dir, hook_params)?;
+        self.render_and_write_split_hooks_on(&*self.fs, session_id, context_dir, hook_params)?;
         Ok(())
     }
 
@@ -159,24 +159,15 @@ impl SplitSessions {
         Ok(handle)
     }
 
-    fn render_and_write_split_hooks(
-        &self,
-        session_id: &str,
-        context_dir: &std::path::Path,
-        hook_params: tddy_core::HookCommandParams<'_>,
-    ) -> Result<(), Status> {
-        self.render_and_write_split_hooks_on(&tddy_fs::DiskFs, session_id, context_dir, hook_params)
-    }
-
     fn render_and_write_split_hooks_on(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         session_id: &str,
         context_dir: &std::path::Path,
         hook_params: tddy_core::HookCommandParams<'_>,
     ) -> Result<(), Status> {
         match tddy_coding_agent_specs::slots::render(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &crate::agent_argv::split_agent_spec(&self.coding_agents)?,
             &tddy_coding_agent_specs::slots::SlotInputs {
                 workdir: context_dir.to_owned(),
@@ -243,10 +234,13 @@ impl SplitSessions {
     }
 }
 
-fn record_split_answer_wait(session_dir: &Path) -> Result<u64, Status> {
+fn record_split_answer_wait(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Result<u64, Status> {
     let answer_wait_secs = tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS;
     tddy_session_activity::answer_wait::record_answer_wait_on(
-        &tddy_fs::DiskFs,
+        fs,
         session_dir,
         std::time::Duration::from_secs(answer_wait_secs),
     )

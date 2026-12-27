@@ -121,7 +121,7 @@ impl LaunchSessions {
         validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = read_session_metadata_on(&*self.fs, &session_dir)
             .map_err(|_| Status::not_found("session not found"))?;
         Ok((session_dir, metadata))
     }
@@ -248,7 +248,7 @@ impl LaunchSessions {
         // runs on the blocking pool under the same budget a local poll uses. A caller that gave up
         // waiting is a caller whose next tick will ask again.
         let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,
@@ -278,7 +278,7 @@ impl LaunchSessions {
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, &req.session_id);
         let attachments = tddy_session_files::session_attachments::list_session_attachments_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &session_dir,
         )
         .into_iter()
@@ -371,6 +371,7 @@ impl LaunchSessions {
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read_and_enrich_own_sessions(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference: Arc<
@@ -385,16 +386,15 @@ pub(crate) async fn read_and_enrich_own_sessions(
 ) -> Result<Vec<SessionEntry>, Status> {
     let sessions_base_blocking = sessions_base;
     let git = git.clone();
+    let fs = fs.clone();
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
-        let sessions = session_reader::list_sessions_in_dir_on(
-            &tddy_fs::DiskFs,
-            &sessions_base_blocking,
-            &live,
-        )
-        .map_err(|e| anyhow::anyhow!(e))?;
+        let sessions =
+            session_reader::list_sessions_in_dir_on(&*fs, &sessions_base_blocking, &live)
+                .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
         let host = ListingHost {
             git: &git,
+            fs: &fs,
             sessions_base: &sessions_base_blocking,
             local_daemon_id: &local_daemon_id,
             session_agent_inference: &session_agent_inference,
@@ -465,6 +465,7 @@ fn session_entry_of_listing(
 /// What each listed session is enriched against: this daemon, and the user whose sessions they are.
 struct ListingHost<'a> {
     git: &'a GitProgram,
+    fs: &'a Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &'a Path,
     local_daemon_id: &'a str,
     session_agent_inference:
@@ -481,6 +482,7 @@ fn session_entry_from_listing(
 ) -> Result<ConnSessionEntry, anyhow::Error> {
     let &ListingHost {
         git,
+        fs,
         sessions_base: sessions_base_blocking,
         local_daemon_id,
         session_agent_inference,
@@ -497,7 +499,7 @@ fn session_entry_from_listing(
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
         git,
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         coding_agents.map(|agents| agents.agents()),
         &session_dir,
         &mut conn_entry,

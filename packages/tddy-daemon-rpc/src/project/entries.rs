@@ -47,7 +47,9 @@ pub(super) async fn resolve_default_remote_or_empty(
     repo_root: &Path,
     os_user: &str,
 ) -> String {
-    tddy_session_lifecycle::connection_service::as_user_project_git::effective_remote_name_for_project_as_user(git,
+    tddy_session_lifecycle::connection_service::as_user_project_git::effective_remote_name_for_project_as_user(
+        git,
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         projects_dir,
         project_id,
         repo_root,

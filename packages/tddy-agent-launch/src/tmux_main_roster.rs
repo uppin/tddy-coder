@@ -50,8 +50,11 @@ pub(crate) async fn record_tmux_main(
 /// When the agent of `session_dir`'s tmux main started, as [`record_tmux_main`] recorded it:
 /// `None` for a session whose roster has no tmux main, or whose tmux main was recorded without a
 /// start. A start that is not a number of seconds is an error, never read as none.
-pub fn recorded_tmux_main_start(session_dir: &Path) -> anyhow::Result<Option<ProcessStart>> {
-    let roster = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)?;
+pub fn recorded_tmux_main_start(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> anyhow::Result<Option<ProcessStart>> {
+    let roster = read_tab_roster_on(fs, session_dir)?;
     let Some(recorded) = roster
         .tabs
         .iter()
@@ -71,16 +74,13 @@ pub fn recorded_tmux_main_start(session_dir: &Path) -> anyhow::Result<Option<Pro
 /// Whether the session in `session_dir` ran its main in tmux: its roster says so, or — for a
 /// session recorded before rosters existed — its `.session.yaml` names a tmux session.
 pub(crate) fn main_ran_in_tmux(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     metadata: &SessionMetadata,
 ) -> anyhow::Result<bool> {
-    let in_roster = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)?
-        .tabs
-        .iter()
-        .any(|tab| {
-            tab.terminal_id == MAIN_TERMINAL_ID
-                && tab.launch.iter().any(|node| node.kind == TMUX_KIND)
-        });
+    let in_roster = read_tab_roster_on(fs, session_dir)?.tabs.iter().any(|tab| {
+        tab.terminal_id == MAIN_TERMINAL_ID && tab.launch.iter().any(|node| node.kind == TMUX_KIND)
+    });
     Ok(in_roster || metadata.tmux_session.is_some())
 }
 
@@ -104,7 +104,7 @@ mod tests {
             tabs: vec![TabEntry::new(MAIN_TERMINAL_ID, vec![tmux])],
             ..Default::default()
         };
-        write_tab_roster_on(&tddy_fs::DiskFs, dir.path(), &roster).unwrap();
+        write_tab_roster_on(&tddy_fs_testing::DiskFs, dir.path(), &roster).unwrap();
         dir
     }
 
@@ -125,7 +125,7 @@ mod tests {
         .unwrap();
 
         // When
-        let start = recorded_tmux_main_start(dir.path()).unwrap();
+        let start = recorded_tmux_main_start(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
 
         // Then
         assert_eq!(start, Some(ProcessStart::from_epoch_secs(1_790_000_000)));
@@ -137,7 +137,7 @@ mod tests {
         let dir = a_session_whose_tmux_main_records(&[(START_PROPERTY, "1790000000")]);
 
         // When
-        let start = recorded_tmux_main_start(dir.path()).unwrap();
+        let start = recorded_tmux_main_start(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
 
         // Then
         assert_eq!(start, Some(ProcessStart::from_epoch_secs(1_790_000_000)));
@@ -149,7 +149,7 @@ mod tests {
         let dir = a_session_whose_tmux_main_records(&[]);
 
         // When
-        let start = recorded_tmux_main_start(dir.path()).unwrap();
+        let start = recorded_tmux_main_start(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
 
         // Then
         assert_eq!(start, None);
@@ -161,7 +161,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
 
         // When
-        let start = recorded_tmux_main_start(dir.path()).unwrap();
+        let start = recorded_tmux_main_start(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
 
         // Then
         assert_eq!(start, None);
@@ -173,7 +173,7 @@ mod tests {
         let dir = a_session_whose_tmux_main_records(&[(START_PROPERTY, "yesterday")]);
 
         // When
-        let read = recorded_tmux_main_start(dir.path());
+        let read = recorded_tmux_main_start(&tddy_fs_testing::DiskFs, dir.path());
 
         // Then
         assert!(read.is_err(), "an unreadable start is not none: {read:?}");

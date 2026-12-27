@@ -1,4 +1,4 @@
-//! Phase 6 E2E acceptance tests: relay forwarding over the common room + idle-timeout
+//! Acceptance tests of the relay in one process: relay forwarding over the common room + idle-timeout
 //! integration.
 //!
 //! AC: relay daemon forwards `ListExecTools` (and `ExecuteTool`) to a remote peer over the
@@ -30,8 +30,8 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::relay_idle::IdleTimeoutTracker;
 
 /// The hub is fresh per test, so the room name needs no uniqueness.
-const RELAY_ROOM: &str = "relay-e2e-common-room";
-const RELAY_PEER_ID: &str = "relay-e2e-remote-peer";
+const RELAY_ROOM: &str = "relay-forwarding-common-room";
+const RELAY_PEER_ID: &str = "relay-forwarding-remote-peer";
 
 /// The identity a daemon serves RPC on — a fixed `daemon-` prefix over its instance id, the way
 /// `main.rs` joins the common room. The bare instance id is the discovery participant's, which

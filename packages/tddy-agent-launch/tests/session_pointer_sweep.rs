@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::session_pointer_sweep::{
-    sweep_stale_session_pointers, sweep_stale_session_pointers_on, StalePointerSweepReport,
+    sweep_stale_session_pointers_on, StalePointerSweepReport,
 };
 use tddy_core::session_pointer::{SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME};
-use tddy_fs::Fs;
+use tddy_fs_testing::Fs;
 
 fn an_exited_process_on_this_host() -> SessionPointerOwner {
     let mut child = std::process::Command::new("true")
@@ -33,7 +33,7 @@ fn a_pointer(socket: &str, owner: Option<SessionPointerOwner>) -> SessionPointer
     }
 }
 
-fn seed_pointer(fs: &dyn tddy_fs::Fs, path: &Path, pointer: &SessionPointer) {
+fn seed_pointer(fs: &dyn tddy_fs_testing::Fs, path: &Path, pointer: &SessionPointer) {
     if let Some(parent) = path.parent() {
         fs.create_dir_all(parent).expect("create parent");
     }
@@ -44,7 +44,7 @@ fn seed_pointer(fs: &dyn tddy_fs::Fs, path: &Path, pointer: &SessionPointer) {
 #[test]
 fn dead_local_owner_pointers_are_removed_across_sessions_split_contexts_and_headless() {
     // Given — dead local-owner pointers in all three `<tddy_data_dir>` locations
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let root = Path::new("/tddy-data");
     let dead = an_exited_process_on_this_host();
     let p_session = root.join("sessions/s-1").join(SESSION_POINTER_FILENAME);
@@ -87,7 +87,7 @@ fn dead_local_owner_pointers_are_removed_across_sessions_split_contexts_and_head
 #[test]
 fn live_remote_ownerless_and_corrupt_pointers_are_preserved_while_dead_siblings_are_removed() {
     // Given — a mix of live, remote-host, ownerless, corrupt, and dead pointers under one data dir
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let root = Path::new("/tddy-data");
     let dead = an_exited_process_on_this_host();
     let live = SessionPointerOwner::this_process();
@@ -149,7 +149,7 @@ fn missing_sessions_and_headless_directories_return_an_empty_report() {
     let dir = tempfile::tempdir().expect("empty data dir");
 
     // When
-    let report = sweep_stale_session_pointers(dir.path());
+    let report = sweep_stale_session_pointers_on(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then
     assert_eq!(report, StalePointerSweepReport::default());

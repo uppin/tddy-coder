@@ -149,7 +149,11 @@ fn a_collision_suffixed_branch_is_the_one_the_link_records() {
     let session = a_session_that_created("feature/attach-docs/attach-store-1");
 
     // When
-    let branch = spawned_branch_of_session(session.path(), "feature/attach-docs/attach-store");
+    let branch = spawned_branch_of_session(
+        &tddy_fs_testing::DiskFs,
+        session.path(),
+        "feature/attach-docs/attach-store",
+    );
 
     // Then — recording the requested name would point every descendant at a ref nobody created
     assert_eq!(branch, "feature/attach-docs/attach-store-1");
@@ -161,7 +165,11 @@ fn a_spawn_whose_session_recorded_no_branch_is_keyed_on_the_branch_it_asked_for(
     let session = tempfile::tempdir().expect("temp session dir");
 
     // When
-    let branch = spawned_branch_of_session(session.path(), "feature/attach-docs/attach-store");
+    let branch = spawned_branch_of_session(
+        &tddy_fs_testing::DiskFs,
+        session.path(),
+        "feature/attach-docs/attach-store",
+    );
 
     // Then
     assert_eq!(branch, "feature/attach-docs/attach-store");

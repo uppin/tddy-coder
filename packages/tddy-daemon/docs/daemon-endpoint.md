@@ -23,7 +23,7 @@ shared session managers, LiveKit's ports, Telegram, relay mode), mount the sessi
 (`runtime/mount.rs`, with `mount_host.rs` for the session host and its code-intelligence executors —
 calling `runtime/last_run_sweep.rs::sweep_what_the_last_run_left` before the host serves or resumes
 agents to remove dead-owner session pointers under `<tddy_data_dir>` via
-`tddy_agent_launch::session_pointer_sweep::sweep_stale_session_pointers`, logging the removed count
+`tddy_agent_launch::session_pointer_sweep::sweep_stale_session_pointers_on`, logging the removed count
 at `info` and any warnings at `warn`, alongside sweeping stale headless conversation files and
 dropping legacy project stack records (each of those two sweeps logs and skips a conversation or
 project it cannot clean instead of aborting for the rest) —

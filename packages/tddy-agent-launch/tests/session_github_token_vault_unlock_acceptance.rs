@@ -135,7 +135,7 @@ fn a_daemon_whose_vault_is_open() -> ADaemon {
     let host = TempDir::new().unwrap();
     let clock = AHandDrivenClock::new();
     let vaults = Arc::new(
-        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_idle_lifetime(Some(IDLE_LIFETIME)),
     );
@@ -207,11 +207,15 @@ impl ADaemon {
 
     /// The GitHub-token handler the owner's session `session_id` is launched with.
     fn the_github_credential_of(&self, session_id: &str) -> Arc<dyn GithubCredentialHandler> {
-        SessionAccountAccess::for_subject(Some(Arc::clone(&self.vaults)), OWNER)
-            .with_vault_settle(self.settle.clone())
-            .session_identity(session_id, Some(&the_projects_accounts()))
-            .github_credential
-            .expect("a session of a project with an account gets a GitHub credential")
+        SessionAccountAccess::for_subject(
+            &tddy_fs_testing::disk_fs(),
+            Some(Arc::clone(&self.vaults)),
+            OWNER,
+        )
+        .with_vault_settle(self.settle.clone())
+        .session_identity(session_id, Some(&the_projects_accounts()))
+        .github_credential
+        .expect("a session of a project with an account gets a GitHub credential")
     }
 
     async fn the_owners_feed(

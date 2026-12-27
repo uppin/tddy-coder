@@ -140,7 +140,11 @@ async fn subagent_cancel_reaches_the_daemon_over_the_main_agents_token() {
 
     // When the main agent cancels it
     let reply: serde_json::Value = serde_json::from_str(
-        &subagent_cancel_tool(json!({ "sessionId": "sub-cancel-actor" })).await,
+        &subagent_cancel_tool(
+            &tddy_fs_testing::DiskFs,
+            json!({ "sessionId": "sub-cancel-actor" }),
+        )
+        .await,
     )
     .expect("subagent_cancel returns JSON");
 

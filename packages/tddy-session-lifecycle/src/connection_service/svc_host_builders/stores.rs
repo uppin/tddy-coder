@@ -25,7 +25,10 @@ pub(super) fn default_session_agent_rosters(
     Arc::new(crate::session_agent_roster::SessionAgentRosterStore::new(
         Arc::clone(session_agent_clones),
         Arc::new(crate::session_agent_status::SessionAgentActivityStore::new()),
-        tddy_agent_launch::host_coding_agents::no_coding_agents().agents_shared(),
+        tddy_agent_launch::host_coding_agents::no_coding_agents(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        )
+        .agents_shared(),
         std::sync::Arc::new(tddy_fs::DiskFs),
     ))
 }
@@ -58,9 +61,11 @@ pub(super) fn build_host_stores(
         );
     let task_registry = cli_manager.task_registry();
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
-    let host_session_sockets = Arc::new(
-        super::super::host_session_socket::HostSessionSockets::new(tddy_stdio::framing()),
-    );
+    let host_session_sockets =
+        Arc::new(super::super::host_session_socket::HostSessionSockets::new(
+            tddy_stdio::framing(),
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        ));
     // Built here rather than inline below because the roster store reads it: an entry's
     // `clone_state` is the state of the checkout serving it, and two stores would let a roster
     // report READY for a clone nobody built.

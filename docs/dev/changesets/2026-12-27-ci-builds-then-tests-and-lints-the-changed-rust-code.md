@@ -12,9 +12,9 @@
 - End-to-end tests, now tagged `e2e`, and tests that need something of the host are linted, neither
   linked nor run. A link error in a program that no test starts is not seen.
 - The program of a test is deleted once the test is done (`--discard-tested`): together they take about
-  40 GB.
+  73 GB.
 - The test job deletes tools from the runner image, only when everything is selected. The jobs install only
   `pkg-config` and `zsh`.
 - `scripts/bazel-results-cache.ts` is the HTTP cache on the runner that fills the entry and serves it. The entry is for
-  its own run only; no later run starts from it yet.
+  its own run only (#1447 lets later runs start from it).
 - `scripts/bazel-lint.sh` has `--canaries` instead of `--targets-from`.

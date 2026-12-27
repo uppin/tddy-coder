@@ -87,14 +87,9 @@ pub struct AgentNotifyWiring {
     pub append_system_prompt_file: Option<PathBuf>,
 }
 
-/// What a starting claude-cli agent is given so it can notify its operator.
-pub fn agent_notify_launch(launch: AgentNotifyLaunch<'_>) -> Result<AgentNotifyWiring, Status> {
-    agent_notify_launch_on(&tddy_fs::DiskFs, launch)
-}
-
 /// [`agent_notify_launch`] through the filesystem port.
 pub fn agent_notify_launch_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     launch: AgentNotifyLaunch<'_>,
 ) -> Result<AgentNotifyWiring, Status> {
     let AgentNotifyLaunch {
@@ -135,7 +130,7 @@ pub fn agent_notify_launch_on(
 /// The notify guidance, then the back-channel guidance when there is one, followed by the managed
 /// recipe's prompt read from `managed_prompt_file`.
 fn composed_system_prompt_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     managed_prompt_file: Option<&Path>,
     back_channel_guidance: Option<&str>,
 ) -> Result<String, Status> {
@@ -163,6 +158,7 @@ fn composed_system_prompt_on(
 /// role: `env_extra` gains the notify environment and the composed file is returned. A session
 /// with a role (`role_name` non-empty) keeps `launch.managed_prompt_file` and gains nothing.
 pub fn agent_notify_unless_role(
+    fs: &dyn tddy_fs_contract::Fs,
     role_name: &str,
     launch: AgentNotifyLaunch<'_>,
     env_extra: &mut Vec<(String, String)>,
@@ -170,7 +166,7 @@ pub fn agent_notify_unless_role(
     if !role_name.is_empty() {
         return Ok(launch.managed_prompt_file.map(Path::to_path_buf));
     }
-    let notify = agent_notify_launch(launch)?;
+    let notify = agent_notify_launch_on(fs, launch)?;
     env_extra.extend(notify.env);
     Ok(notify.append_system_prompt_file)
 }
@@ -200,33 +196,48 @@ pub fn own_session_env(
     )
 }
 
+/// The stopped session a claude-cli agent is resumed in: whose it is, where it lives, and what its
+/// `.session.yaml` recorded.
+pub struct ResumedSession<'a> {
+    pub os_user: &'a str,
+    pub session_dir: &'a Path,
+    pub meta: &'a tddy_core::SessionMetadata,
+}
+
 /// What a resumed claude-cli agent is given again: the same wiring as at its start, built from the
 /// hook token its `.session.yaml` recorded. A session that recorded none — a sandboxed one has no
 /// hooks — and a session with a standing role are given nothing. `back_channel_guidance` is the
 /// guidance the session's start gave it (`#orchestra` 2/9), appended again.
 pub fn resumed_agent_notify_launch(
+    fs: &dyn tddy_fs_contract::Fs,
     config: &DaemonConfig,
     agent_tool_socket: &Path,
-    os_user: &str,
-    session_dir: &Path,
-    meta: &tddy_core::SessionMetadata,
+    resumed: ResumedSession<'_>,
     managed_prompt_file: Option<&Path>,
     back_channel_guidance: Option<&str>,
 ) -> Result<AgentNotifyWiring, Status> {
+    let ResumedSession {
+        os_user,
+        session_dir,
+        meta,
+    } = resumed;
     if !meta.session_role.as_deref().unwrap_or("").is_empty() {
         return Ok(AgentNotifyWiring::default());
     }
     let Some(hook_token) = meta.hook_token.as_deref().filter(|token| !token.is_empty()) else {
         return Ok(AgentNotifyWiring::default());
     };
-    agent_notify_launch(AgentNotifyLaunch {
-        config,
-        agent_tool_socket,
-        os_user,
-        session_id: &meta.session_id,
-        hook_token,
-        session_dir,
-        managed_prompt_file,
-        back_channel_guidance,
-    })
+    agent_notify_launch_on(
+        fs,
+        AgentNotifyLaunch {
+            config,
+            agent_tool_socket,
+            os_user,
+            session_id: &meta.session_id,
+            hook_token,
+            session_dir,
+            managed_prompt_file,
+            back_channel_guidance,
+        },
+    )
 }

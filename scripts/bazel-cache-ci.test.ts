@@ -156,10 +156,10 @@ describe("the Bazel cache", () => {
 
     // Then
     expect(wf.permissions).toEqual({ contents: "read", "pull-requests": "read" });
-    for (const key of BAZEL_JOBS) expect(job(key).permissions?.actions).toBeUndefined();
+    for (const key of BAZEL_JOBS) expect(job(key).permissions?.actions).not.toBe("write");
   });
 
-  test("a separate retention job alone holds actions: write, after a master save, and keeps one entry", () => {
+  test("a separate retention job holds actions: write, after a master save, and keeps one entry", () => {
     // Given
     const [cacheId] = jobNamed("Bazel cache");
 

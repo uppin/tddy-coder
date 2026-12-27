@@ -43,13 +43,14 @@ pub struct SpecBackendRequest {
 /// asked for that the spec does not declare.
 pub fn spec_backend_for(
     git: GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tools_dir: &Path,
     id: &str,
     host: Arc<dyn ToolHost>,
     transport: Option<SpecTransport>,
 ) -> anyhow::Result<SpecBackend> {
-    let registry = CodingAgentRegistry::load(&tddy_fs::DiskFs, tools_dir)
-        .context("the coding agent registry")?;
+    let registry =
+        CodingAgentRegistry::load(&**fs, tools_dir).context("the coding agent registry")?;
     // A PTY-only agent is found here and refused by `chosen`, naming it.
     let Some(spec) = registry.get(id) else {
         anyhow::bail!(
@@ -66,16 +67,12 @@ pub fn spec_backend_for(
     )?;
     match chosen {
         SpecTransport::Headless => {
-            crate::headless_from_spec::headless_backend_from_spec(git, id, tools_dir, host)
+            crate::headless_from_spec::headless_backend_from_spec(git, fs, id, tools_dir, host)
                 .map(SpecBackend::Headless)
         }
         SpecTransport::Acp => {
-            let launch = crate::acp_from_spec::acp_launch(tools_dir, host.as_ref(), id)?;
-            let backend = SpecAcpBackend::new(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                routed_agent(spec),
-                launch.command,
-            );
+            let launch = crate::acp_from_spec::acp_launch(&**fs, tools_dir, host.as_ref(), id)?;
+            let backend = SpecAcpBackend::new(fs.clone(), routed_agent(spec), launch.command);
             Ok(SpecBackend::Acp(match launch.hooks {
                 Some(hooks) => backend.with_hooks(hooks, launch.deps),
                 None => backend,
@@ -92,6 +89,7 @@ pub fn spec_backend_for(
 /// workflow turn on this host. Known agents: <backend_agent_ids, comma-separated>`.
 pub fn build_spec_backend(
     git: GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tools_dir: &Path,
     id: &str,
     host: Arc<dyn ToolHost>,
@@ -104,12 +102,19 @@ pub fn build_spec_backend(
         );
         return Ok(SharedBackend::stub());
     }
-    let backend = spec_backend_for(git, tools_dir, id, host, request.transport)?;
+    let backend = spec_backend_for(git, fs, tools_dir, id, host, request.transport)?;
     let backend = match request.provider_route {
         Some(route) => backend.with_provider_route(route)?,
         None => backend,
     };
     Ok(SharedBackend::from_arc(Arc::new(backend)))
+}
+
+/// What a workflow backend reaches this host through.
+pub struct BackendPorts<'a> {
+    pub git: GitProgram,
+    pub fs: &'a Arc<dyn tddy_fs_contract::Fs>,
+    pub tool_host: Arc<dyn ToolHost>,
 }
 
 /// The `--*-path` flags that name a binary a spec resolves through its `binary.env`.
@@ -130,14 +135,14 @@ pub struct BinaryPathFlags<'a> {
 /// [`build_spec_backend`] on a host the `--*-path` flags name binaries on. Never falls through to
 /// another agent.
 pub fn create_workflow_backend(
-    git: GitProgram,
+    ports: BackendPorts<'_>,
     agent: &str,
     flags: BinaryPathFlags<'_>,
     tools_dir: &Path,
-    tool_host: Arc<dyn ToolHost>,
     specialized_agent_defs: &[tddy_discovery::agent_def::SpecializedAgentDef],
     provider_route: Option<HarnessRoute>,
 ) -> anyhow::Result<SharedBackend> {
+    let BackendPorts { git, fs, tool_host } = ports;
     log::info!("[tddy-coder] using agent: {}", agent);
     if let Some(def) = specialized_agent_defs.iter().find(|d| d.name == agent) {
         crate::provider_route_arg::refuse_route_for_definition(agent, provider_route.as_ref())?;
@@ -150,10 +155,7 @@ pub fn create_workflow_backend(
             def.model,
             def.max_turns
         );
-        let backend = tddy_discovery::backend::SpecializedAgentBackend::from_def(
-            def,
-            std::sync::Arc::new(tddy_fs::DiskFs),
-        );
+        let backend = tddy_discovery::backend::SpecializedAgentBackend::from_def(def, fs.clone());
         return Ok(SharedBackend::from_arc(Arc::new(backend)));
     }
     use crate::acp_from_spec::{CODEX_ACP_BINARY_ENV, OPENCODE_BINARY_ENV};
@@ -164,6 +166,7 @@ pub fn create_workflow_backend(
     let host = host_naming_binary(host, OPENCODE_BINARY_ENV, flags.opencode_cli);
     build_spec_backend(
         git,
+        fs,
         tools_dir,
         agent,
         host,

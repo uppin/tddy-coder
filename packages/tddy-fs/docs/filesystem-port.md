@@ -141,6 +141,14 @@ functions take it as a parameter. `tddy-sandbox-qemu`'s library takes the port a
 too; its own binary builds `DiskFs`, so the crate keeps its `tddy-fs` dependency. Their callers
 pass the port.
 
+`tddy-agent-launch`, `tddy-coder`, `tddy-session-split` and `tddy-tools` depend on the contract only as well, their
+tests on `tddy-fs-testing`, and build no filesystem: the functions that only supplied `DiskFs` are gone, so callers use
+the `<fn>_on` names (`start_workspace_session_on`, `start_agent_clone_session_on`, `plan_host_pty_on`,
+`sandboxed_start_route_on`, `persisted_at_on`, ...). Long-lived values hold the port from their constructor
+(`HostSessionSockets::new(framing, fs)`, `PermissionServer::new(fs)`, `LaunchSessions.fs`, `SplitSessions`), and
+neither `HostSessionSockets` nor `PermissionServer` has a `Default`. The wiring crates, the binaries and the
+libraries that still depend on `tddy-fs` pass `DiskFs`.
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and

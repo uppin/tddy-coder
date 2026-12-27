@@ -141,7 +141,7 @@ impl TheDaemonsActivity {
 fn a_session_dir(worktree: &str, agent_home: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a session dir");
     tddy_usage::write_usage_context_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         &tddy_usage::UsageContextFile {
             spec_id: "cursor".to_string(),
@@ -181,7 +181,12 @@ async fn on_a_target_the_transcript_is_found_under_the_targets_home_not_this_hos
 
     // When the follower asks the target where its home is and places the transcript
     let home = home_on(&target).await.expect("the target's home");
-    let path = transcript_path(&cursor_transcript(), session.path(), Some(home));
+    let path = transcript_path(
+        &tddy_fs_testing::DiskFs,
+        &cursor_transcript(),
+        session.path(),
+        Some(home),
+    );
 
     // Then
     assert_eq!(path, Ok(TARGET_TRANSCRIPT.to_string()));
@@ -248,7 +253,7 @@ impl AMachine {
             cursor_transcript(),
             owner(),
             daemon.clone(),
-            transcript_offset(&self.session_dir()),
+            transcript_offset(&tddy_fs_testing::disk_fs(), &self.session_dir()),
         )
     }
 }
