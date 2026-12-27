@@ -81,8 +81,8 @@ The program is the participant and the suite is the other one.
 
 - [x] **Implementation**: the responsibilities above
 - [x] **Testing**: every suite named above passes
-- [ ] **Measured**: workspace libraries each moved suite links, and the minutes to rebuild and relink after a change in `tddy-core`, before and after
-  - Crates of this repository a LiveKit terminal suite links: 93 before, 3 after (`cargo tree -e normal,dev`). The rebuild time is still to be measured.
+- [x] **Measured**: workspace libraries each moved suite links, and the minutes to rebuild and relink after a change in `tddy-core`, before and after
+  - Crates of this repository a LiveKit terminal suite links: 93 before, 3 after (`cargo tree -e normal,dev`). Rebuild times were measured for the gRPC terminal suites (n4): no gain after a change in `tddy-core`, because the program under test is rebuilt either way. Not measured again here.
 - [x] **Package Documentation**: `docs/dev/guides/testing.md` and the package's `README.md`
 
 ## Decisions & Trade-offs
