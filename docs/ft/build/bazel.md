@@ -70,14 +70,16 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part.
 - A test that needs something Bazel cannot deliver carries a capability: `host-tools` (the host's `tmux`, OpenSSH,
   `rg`), `host-root` (real root-owned ancestors), `cgroups` (a delegated cgroup v2 subtree and unprivileged user
-  namespaces), `seatbelt` (macOS) or `qemu`. `scripts/bazel-acceptance.sh --capabilities <tag,…>` runs the named
+  namespaces), `seatbelt` (macOS), `qemu`, or `livekit` (a LiveKit server in Docker, which `scripts/bazel-livekit.sh`
+  starts or reuses and stops — the 37 suites that join one, against a single shared server).
+  `scripts/bazel-acceptance.sh --capabilities <tag,…>` runs the named
   sets after the hermetic tests, and fails before Bazel starts when a tool one needs is missing; a set not named
   is built and not run. A test of a named set that skips itself (`SKIP: <why>`), or a target of one that leaves no
   log, fails the run, which names it. The `Bazel` PR check names `host-tools`, `host-root` and `cgroups`.
 - The end-to-end suites build and test on Bazel too: all 24 of `tddy-e2e`'s (the PTY, gRPC and stdio workflows against
   staged `tddy-coder` and `tddy-demo` binaries, and the script contracts against the repository's root scripts and
-  templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-container
-  suites stay with cargo.
+  templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-server
+  suites are `livekit` targets.
 - `tddy-daemon-rpc` (the daemon's RPC-family handlers, 39 workspace dependencies) builds and tests on Bazel: its library
   and unit target, 138 of its 144 integration suites hermetically, its two `:api` contracts (`//packages/tddy-daemon-rpc/api`,
   `//packages/tddy-session-tool-client/api`) and a `packages/tddy-daemon-rpc/whole/wiring-tests` part holding the two
@@ -89,7 +91,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   value types and constants.
 - `tddy-daemon` (the multi-user daemon's composition root: 45 workspace dependencies) builds and tests on Bazel:
   its library, `bin-tddy-daemon`, unit target and 41 integration suites hermetically, with no host tool. Its seven
-  suites that start a LiveKit server container stay with cargo.
+  LiveKit-server suites are `livekit` targets.
 - `tddy-desktop` (Tauri Desktop, `packages/tddy-desktop/src-tauri`) builds and tests on Bazel on macOS and Linux, in dev
   mode: its library, binary, unit target and four integration suites. It is the last workspace crate to get a
   `BUILD.bazel`, so every Rust crate is on Bazel. On Linux it builds against a sysroot of its own, pinned Ubuntu 22.04
@@ -99,7 +101,8 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 
 ## What stays out
 
-Tauri packaging (`tauri build`), and tests needing external binaries, containers, Linux-sandbox-incompatible
+Tauri packaging (`tauri build`), and tests needing external binaries, containers — a LiveKit server excepted:
+the 37 suites that join one are `livekit` targets (`#bazel-only-rust` 13/16) —, Linux-sandbox-incompatible
 facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
 

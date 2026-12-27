@@ -12,9 +12,11 @@ one pinned shared LiveKit server with `slow-timeout` (#581), and the LiveKit bin
 ## Where the leg stands
 
 Measured on `8e214cd5` (run `37264729977`, three attempts): run phase **344–355 s**, 3.99× parallel,
-0 retries in 1,140 test executions; the 168 LiveKit tests finish in a ~105 s window. **The job is not
-shorter:** 26m49s–28m28s, because compile is now ~1,090 s of the `cargo nextest` step. Compile is
-the leg, and the run is a quarter of it.
+0 retries in 1,140 test executions. The 168 LiveKit tests in those runs finished in a ~105 s window —
+they no longer run in this leg: `#bazel-only-rust` 13/16 ([#1410](https://github.com/uppin/tddy-coder/pull/1410))
+moved every LiveKit suite to the `Rust LiveKit e2e tests` Bazel leg
+(`scripts/bazel-livekit.sh`, one shared server). **The job is not shorter:** 26m49s–28m28s, because
+compile is now ~1,090 s of the `cargo nextest` step. Compile is the leg, and the run is a quarter of it.
 
 Reproduce: `gh run download <run> --name junit-rust-e2e`; the root `<testsuites time=…>` is the run,
 each `<testcase time=…>` a test. Compile time is the `cargo nextest` step duration minus that root
@@ -29,10 +31,10 @@ Measured: the e2e leg would skip **53.3%** of its compile, over the 25% gate. It
 
 ### 2. Gates node 4 (#581) left for CI, not yet read
 
-- **The kill-the-server drill** has not been dispatched (`workflow_dispatch` input
-  `kill_livekit_after_seconds`, `.github/workflows/ci.yml`). Run it once with the LiveKit binaries in
-  parallel. The leg must fail within minutes with tests named as terminated by `slow-timeout` (60 s ×
-  3), not wait for the job limit.
+- ~~The kill-the-server drill~~ — resolved by removal: the `workflow_dispatch` input
+  `kill_livekit_after_seconds` and the e2e server steps it drove are gone ([#1410](https://github.com/uppin/tddy-coder/pull/1410));
+  the LiveKit suites run in their own Bazel leg now, where a stuck test is bounded by the target's
+  Bazel timeout, and `scripts/livekit-ci-server.sh stop-after` was removed with its user.
 - **`timeout-minutes` for the e2e job** is still the shared 150. Warm-cache jobs now take 27–28 min. No
   cold run has been timed since the shared server. Time one, then tighten the cap with a stated margin
   over the cold figure.
@@ -56,10 +58,11 @@ in the leg (~38–41 s) is one of these: `extract_method_signature_acceptance::n
 - `common_room_set_metadata_handshake_repro` spends 12 s on purpose: a **negative** assertion that the
   room slot stays populated for 12 s after the initial fill (the SDK's signalling timeout is 5 s). It is
   the property under test. Leave it, or shorten the window with a stated margin over 5 s.
-- The LiveKit override in `.config/nextest.toml` (`slow-timeout` only) still lists seven
-  `package(tddy-daemon) and binary(…)` pairs for binaries that moved to `tddy-daemon-livekit`,
-  `tddy-worktree-service` and `tddy-session-lifecycle`. The package-less `binary(…)` entries keep the
-  match correct, but rewrite those pairs under their real owners.
+- ~~The LiveKit override in `.config/nextest.toml` (`slow-timeout` only) still lists seven
+  `package(tddy-daemon) and binary(…)` pairs for binaries that moved~~ — resolved by removal: since
+  [#1410](https://github.com/uppin/tddy-coder/pull/1410) no suite it names runs under nextest any
+  more (every one is a `livekit` Bazel target), so the override matched nothing and was deleted with
+  its pin test (`the_livekit_override_kills_a_stuck_test`).
 - `session_agent_remote_acceptance::restores_a_clone_that_diverged_and_says_so` (`FIXME(flaky)`)
   reads the divergences as soon as it sees the restored file. The mirror sends the divergence report
   only after restoring it (`tddy-session-agents/src/session_agent_clone.rs`). Wait, within a bound,
@@ -70,8 +73,9 @@ in the leg (~38–41 s) is one of these: `extract_method_signature_acceptance::n
 
 ## What would close it
 
-The compile split landed and measured, the drill run and recorded, the cap tightened to a measured
-cold time, and each small item either fixed or recorded with a reason it stays.
+The compile split landed and measured, the cap tightened to a measured cold time, and each small item
+either fixed or recorded with a reason it stays. (The drill closed by removal: the LiveKit suites left
+the e2e leg for the `Rust LiveKit e2e tests` Bazel leg, [#1410](https://github.com/uppin/tddy-coder/pull/1410).)
 
 **Do not** put a branch in production code that only the tests take, and do not weaken a deadline test
 into a bare `is_err()`: the test asserts `DeadlineExceeded` on purpose, so that a missing deadline cannot
