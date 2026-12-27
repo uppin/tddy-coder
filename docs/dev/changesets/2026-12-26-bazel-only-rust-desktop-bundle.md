@@ -34,6 +34,8 @@ repository; `tauri dev`/`tauri build` and `desktop:build` no longer exist as scr
   rest; a failed bundle still names the installable `.app`. `./desktop-dev` builds the `dev` set and
   the app with Bazel and refuses to start in snapshot mode.
 - The two `Snapshot desktop` jobs call the same script and install no Rust toolchain.
+  They take the web bundle from a `Web` run of their own event: a release run started by hand on a
+  branch used to pick the pull request's `Web` run, which uploads no bundle, and failed.
 - `tauri dev`'s watcher is gone with `tauri dev`: `src-tauri/.taurignore` and the
   2026-09-20 restart todo are deleted.
 

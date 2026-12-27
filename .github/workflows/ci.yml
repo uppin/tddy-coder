@@ -1298,6 +1298,8 @@ jobs:
       # copy). CI and Web start together on a master push, so the run is awaited — the artifact
       # only exists once that run has uploaded it, and a red Web run fails here instead of
       # publishing a desktop app whose embedded dashboard was never green.
+      # Only a run of this run's own event counts: on a branch the pull request has a Web run of the
+      # same commit too, and that one uploads no bundle.
       - name: Wait for the Web run and download its bundle
         id: web-dist
         env:
@@ -1305,7 +1307,7 @@ jobs:
         run: |
           set -euo pipefail
           for _ in $(seq 1 60); do
-            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --limit 1 \
+            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME" --limit 1 \
                         --json databaseId --jq '.[0].databaseId // empty')"
             [ -n "$run_id" ] && break
             sleep 30
@@ -1401,7 +1403,7 @@ jobs:
         run: |
           set -euo pipefail
           for _ in $(seq 1 60); do
-            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --limit 1 \
+            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME" --limit 1 \
                         --json databaseId --jq '.[0].databaseId // empty')"
             [ -n "$run_id" ] && break
             sleep 30

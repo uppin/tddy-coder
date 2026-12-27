@@ -811,9 +811,10 @@ gh workflow run web.yml --ref <branch> -f profile=release
 gh workflow run ci.yml  --ref <branch> -f profile=release
 ```
 
-**Web first.** The desktop jobs embed the web bundle of the latest `Web` run of
-the same commit, and only a release run of `Web` uploads one. Marking a draft
-ready starts a `Web` run of its own, so do that before these two, not after.
+**Web first.** The desktop jobs embed the web bundle of the latest manual `Web`
+run of the same commit, and only a release run of `Web` uploads one. The pull
+request's own `Web` run is not looked at, so the PR may be marked ready before or
+after.
 
 The run publishes nothing: `snapshot.yml` publishes pushes to `master` only. The
 cache feeds run too, and save nothing off `master`. A `ci.yml` run that asks for
