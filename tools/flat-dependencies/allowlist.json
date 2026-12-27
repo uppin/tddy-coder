@@ -2048,11 +2048,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P460",
-      "from": "tddy-daemon-rpc",
-      "to": "tddy-actions"
-    },
-    {
       "row": "P461",
       "from": "tddy-daemon-rpc",
       "to": "tddy-fs"
@@ -2148,11 +2143,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P502",
-      "from": "tddy-sandbox-recipes",
-      "to": "tddy-actions"
-    },
-    {
       "row": "P504",
       "from": "tddy-sandbox-recipes",
       "to": "tddy-sandbox"
@@ -2206,11 +2196,6 @@
       "row": "P525",
       "from": "tddy-session-files",
       "to": "tddy-sandbox"
-    },
-    {
-      "row": "P526",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-actions"
     },
     {
       "row": "P527",
@@ -2593,19 +2578,9 @@
       "to": "tddy-session-lifecycle"
     },
     {
-      "row": "T58",
-      "from": "tddy-coding-subagent",
-      "to": "tddy-actions"
-    },
-    {
       "row": "T62",
       "from": "tddy-daemon-rpc",
       "to": "tddy-sandbox"
-    },
-    {
-      "row": "T66",
-      "from": "tddy-telegram-control",
-      "to": "tddy-actions"
     },
     {
       "row": "T70",
