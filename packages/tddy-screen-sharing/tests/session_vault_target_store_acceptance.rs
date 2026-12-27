@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tddy_credentials::{CredentialStore, SecretString, SessionVaults};
 use tddy_screen_sharing::screen_sharing_records::{ScreenSharingTargetStore, TargetError};
 use tddy_screen_sharing::session_vault_target_store::SessionVaultTargetStore;
-use tddy_service::proto::screen_sharing::{Protocol, ScreenSharingTarget};
+use tddy_service_interface::proto::screen_sharing::{Protocol, ScreenSharingTarget};
 
 const AN_OPERATOR: &str = "an-operator";
 const THE_FIRST_SESSION: &str = "the-first-session-token";

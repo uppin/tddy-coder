@@ -19,7 +19,7 @@ pub(crate) async fn deliver(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HookTransport {
     /// The in-jail tool-IPC socket (`TDDY_SANDBOX_TOOL_IPC`); the runner relays each report to the
-    /// facilitating daemon (`tddy_service::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS`).
+    /// facilitating daemon (`tddy_service_interface::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS`).
     SandboxIpc(std::path::PathBuf),
     /// An embedded daemon's agent-tool socket (`--daemon-socket`).
     DaemonSocket(std::path::PathBuf),

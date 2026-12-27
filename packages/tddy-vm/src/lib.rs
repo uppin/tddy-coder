@@ -52,12 +52,12 @@ pub use vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 struct DemoVmServiceStub;
 
 #[async_trait::async_trait]
-impl tddy_service::proto::demo_vm::DemoVmService for DemoVmServiceStub {
+impl tddy_service_interface::proto::demo_vm::DemoVmService for DemoVmServiceStub {
     async fn start_demo_vm(
         &self,
-        _request: tddy_rpc::Request<tddy_service::proto::demo_vm::StartDemoVmRequest>,
+        _request: tddy_rpc::Request<tddy_service_interface::proto::demo_vm::StartDemoVmRequest>,
     ) -> Result<
-        tddy_rpc::Response<tddy_service::proto::demo_vm::StartDemoVmResponse>,
+        tddy_rpc::Response<tddy_service_interface::proto::demo_vm::StartDemoVmResponse>,
         tddy_rpc::Status,
     > {
         Err(tddy_rpc::Status::unimplemented(
@@ -67,9 +67,9 @@ impl tddy_service::proto::demo_vm::DemoVmService for DemoVmServiceStub {
 
     async fn stop_demo_vm(
         &self,
-        _request: tddy_rpc::Request<tddy_service::proto::demo_vm::StopDemoVmRequest>,
+        _request: tddy_rpc::Request<tddy_service_interface::proto::demo_vm::StopDemoVmRequest>,
     ) -> Result<
-        tddy_rpc::Response<tddy_service::proto::demo_vm::StopDemoVmResponse>,
+        tddy_rpc::Response<tddy_service_interface::proto::demo_vm::StopDemoVmResponse>,
         tddy_rpc::Status,
     > {
         Err(tddy_rpc::Status::unimplemented(
@@ -79,9 +79,9 @@ impl tddy_service::proto::demo_vm::DemoVmService for DemoVmServiceStub {
 
     async fn get_demo_vm_status(
         &self,
-        _request: tddy_rpc::Request<tddy_service::proto::demo_vm::GetDemoVmStatusRequest>,
+        _request: tddy_rpc::Request<tddy_service_interface::proto::demo_vm::GetDemoVmStatusRequest>,
     ) -> Result<
-        tddy_rpc::Response<tddy_service::proto::demo_vm::GetDemoVmStatusResponse>,
+        tddy_rpc::Response<tddy_service_interface::proto::demo_vm::GetDemoVmStatusResponse>,
         tddy_rpc::Status,
     > {
         Err(tddy_rpc::Status::unimplemented(
@@ -95,7 +95,7 @@ pub fn build_demo_vm_entry() -> tddy_rpc::ServiceEntry {
 
     tddy_rpc::ServiceEntry {
         name: "demo_vm.DemoVmService",
-        service: Arc::new(tddy_service::DemoVmServiceServer::new(DemoVmServiceStub))
+        service: Arc::new(tddy_service_interface::DemoVmServiceServer::new(DemoVmServiceStub))
             as Arc<dyn tddy_rpc::RpcService>,
     }
 }

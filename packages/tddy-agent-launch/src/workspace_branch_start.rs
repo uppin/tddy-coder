@@ -8,7 +8,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
@@ -17,7 +17,7 @@ use std::path::Path;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 use crate::launch_ports::LaunchSessions;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 impl LaunchSessions {
     /// The records a workspace start seeds its roster with. A workspace session's roster holds the
@@ -162,7 +162,7 @@ impl LaunchSessions {
         os_user: &str,
         sessions_base: std::path::PathBuf,
         session_id: String,
-        placement: tddy_service::proto::session::AgentClonePlacement,
+        placement: tddy_service_interface::proto::session::AgentClonePlacement,
     ) -> Result<Response<StartSessionResponse>, Status> {
         let started = workspace_session::start_agent_clone_session_on(
             &self.git_program()?,

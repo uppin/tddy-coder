@@ -10,7 +10,7 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md (this behaviour has no section there yet)
 
 use serial_test::serial;
-use tddy_service::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
+use tddy_service_interface::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
 use tddy_tools::server::PermissionServer;
 use tddy_tools::session_agents::session_agent_roster;
 

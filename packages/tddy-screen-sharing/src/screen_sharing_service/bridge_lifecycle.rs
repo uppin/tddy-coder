@@ -25,7 +25,7 @@ use super::target_error_to_status;
 use crate::host_desktop_sign_in::{
     decode_desktop_credential_answer, decrypt_desktop_credential_answer,
 };
-use tddy_service::proto::screen_sharing::DesktopCredentialAnswer;
+use tddy_service_interface::proto::screen_sharing::DesktopCredentialAnswer;
 
 use tddy_host_service::host_prompts::answer_before_expiry;
 

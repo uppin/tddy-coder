@@ -17,7 +17,7 @@ use bytes::Bytes;
 use common::{serve_fake_over_tcp, Captured, Mode};
 use tddy_sandbox::{EgressPolicy, HostPattern};
 use tddy_sandbox_runner::{run_host_relay, EgressGuard, HostRelayConfig, NullToolHandler};
-use tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
+use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 

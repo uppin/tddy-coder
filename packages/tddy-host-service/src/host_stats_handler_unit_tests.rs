@@ -3,14 +3,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::host::*;
+use tddy_service_interface::proto::host::*;
 use tokio_stream::{Stream, StreamExt};
 
 use crate::host_stats::{DiskUsage, HostStats};
 use crate::service::HostServiceImpl;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_service::proto::host::HostService;
+use tddy_service_interface::proto::host::HostService;
 
 /// Deterministic host-stats double returning fixed per-core CPU and disk figures.
 struct FakeHostStats {

@@ -1,16 +1,16 @@
 use super::HostServiceImpl;
 
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     GetHostToolingResponse, KnownHostEntry, ListEligibleDaemonsRequest, ListEligibleDaemonsResponse,
 };
 
-use tddy_service::proto::host::GetHostToolingRequest;
+use tddy_service_interface::proto::host::GetHostToolingRequest;
 
-use tddy_service::proto::host::ListKnownHostsResponse;
+use tddy_service_interface::proto::host::ListKnownHostsResponse;
 
-use tddy_service::proto::host::ListKnownHostsRequest;
+use tddy_service_interface::proto::host::ListKnownHostsRequest;
 
-use tddy_service::proto::host::EligibleDaemonEntry;
+use tddy_service_interface::proto::host::EligibleDaemonEntry;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 

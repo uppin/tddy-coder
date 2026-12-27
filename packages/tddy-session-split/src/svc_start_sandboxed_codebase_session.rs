@@ -12,7 +12,7 @@
 //! a daemon that has never joined a room.
 
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::{StartSessionRequest, StartSessionResponse};
+use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use uuid::Uuid;
 
 use crate::split_ports::SplitSessions;

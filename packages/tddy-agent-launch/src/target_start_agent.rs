@@ -18,7 +18,7 @@ use std::sync::Arc;
 use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::harness_from_spec::{resolve_session_agent_for_user, CliSessionAgent, CliSessionType};
 use crate::launch_ports::LaunchSessions;

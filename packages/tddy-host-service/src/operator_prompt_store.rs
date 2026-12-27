@@ -18,10 +18,10 @@
 use std::sync::Arc;
 
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     AnswerHostPromptRequest, AnswerHostPromptResponse, HostPromptOperation,
 };
-use tddy_service::proto::operator_prompts::{
+use tddy_service_interface::proto::operator_prompts::{
     operator_prompt_update::Update, AnswerOperatorPromptRequest, AnswerOperatorPromptResponse,
     ConfirmPeerHostKeyRequest, ConfirmPeerHostKeyResponse, DeclineOperatorPromptRequest,
     DeclineOperatorPromptResponse, HostKeyStanding, OperatorPrompt, OperatorPromptResolution,

@@ -11,9 +11,9 @@ use common::{serve_fake_over_tcp, Mode};
 use tddy_sandbox_runner::{
     run_host_relay, ExecuteToolResponse, HostRelayConfig, HostTerminalEvent, HostToolHandler,
 };
-use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
-use tddy_service::proto::sandbox::{SandboxTerminalOutput, SandboxTerminalResized};
-use tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
+use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
+use tddy_service_interface::proto::sandbox::{SandboxTerminalOutput, SandboxTerminalResized};
+use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
 use tokio::sync::mpsc;
 
 const SESSION_ID: &str = "host-relay-terminal-events";

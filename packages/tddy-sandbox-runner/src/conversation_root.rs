@@ -47,7 +47,7 @@ pub(crate) fn bind_to_this_session(
     session_id: &str,
 ) -> Result<Vec<u8>, tddy_rpc::Status> {
     use prost::Message;
-    use tddy_service::proto::exec_tools::{ConversationWorktreeRequest, ListExecToolsRequest};
+    use tddy_service_interface::proto::exec_tools::{ConversationWorktreeRequest, ListExecToolsRequest};
 
     if !tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS.contains(&(service, method)) {
         return Ok(payload.to_vec());
@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn a_conversation_worktree_request_is_rebound_to_the_jails_own_session() {
         use prost::Message;
-        use tddy_service::proto::exec_tools::ConversationWorktreeRequest;
+        use tddy_service_interface::proto::exec_tools::ConversationWorktreeRequest;
         let claimed = ConversationWorktreeRequest {
             session_id: "someone-elses".into(),
             session_token: "forged".into(),
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn a_list_exec_tools_request_is_rebound_to_the_jails_own_session() {
         use prost::Message;
-        use tddy_service::proto::exec_tools::ListExecToolsRequest;
+        use tddy_service_interface::proto::exec_tools::ListExecToolsRequest;
         let claimed = ListExecToolsRequest {
             session_id: "someone-elses".into(),
             session_token: "forged".into(),

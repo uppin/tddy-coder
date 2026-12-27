@@ -27,27 +27,27 @@ mod unbundle_catalog_entry_tests {
     fn names_the_service_family_a_moves_to() {
         struct EmptyCatalog;
         #[async_trait::async_trait]
-        impl tddy_service::proto::catalog::CatalogService for EmptyCatalog {
+        impl tddy_service_interface::proto::catalog::CatalogService for EmptyCatalog {
             async fn list_tools(
                 &self,
-                _request: tddy_rpc::Request<tddy_service::proto::catalog::ListToolsRequest>,
+                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListToolsRequest>,
             ) -> Result<
-                tddy_rpc::Response<tddy_service::proto::catalog::ListToolsResponse>,
+                tddy_rpc::Response<tddy_service_interface::proto::catalog::ListToolsResponse>,
                 tddy_rpc::Status,
             > {
                 Ok(tddy_rpc::Response::new(
-                    tddy_service::proto::catalog::ListToolsResponse { tools: vec![] },
+                    tddy_service_interface::proto::catalog::ListToolsResponse { tools: vec![] },
                 ))
             }
             async fn list_agents(
                 &self,
-                _request: tddy_rpc::Request<tddy_service::proto::catalog::ListAgentsRequest>,
+                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListAgentsRequest>,
             ) -> Result<
-                tddy_rpc::Response<tddy_service::proto::catalog::ListAgentsResponse>,
+                tddy_rpc::Response<tddy_service_interface::proto::catalog::ListAgentsResponse>,
                 tddy_rpc::Status,
             > {
                 Ok(tddy_rpc::Response::new(
-                    tddy_service::proto::catalog::ListAgentsResponse {
+                    tddy_service_interface::proto::catalog::ListAgentsResponse {
                         agents: vec![],
                         session_types: vec![],
                     },
@@ -55,13 +55,13 @@ mod unbundle_catalog_entry_tests {
             }
             async fn list_agent_models(
                 &self,
-                _request: tddy_rpc::Request<tddy_service::proto::catalog::ListAgentModelsRequest>,
+                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListAgentModelsRequest>,
             ) -> Result<
-                tddy_rpc::Response<tddy_service::proto::catalog::ListAgentModelsResponse>,
+                tddy_rpc::Response<tddy_service_interface::proto::catalog::ListAgentModelsResponse>,
                 tddy_rpc::Status,
             > {
                 Ok(tddy_rpc::Response::new(
-                    tddy_service::proto::catalog::ListAgentModelsResponse {
+                    tddy_service_interface::proto::catalog::ListAgentModelsResponse {
                         models: vec![],
                         default_model: String::new(),
                     },
@@ -69,13 +69,13 @@ mod unbundle_catalog_entry_tests {
             }
             async fn list_subagents(
                 &self,
-                _request: tddy_rpc::Request<tddy_service::proto::catalog::ListSubagentsRequest>,
+                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListSubagentsRequest>,
             ) -> Result<
-                tddy_rpc::Response<tddy_service::proto::catalog::ListSubagentsResponse>,
+                tddy_rpc::Response<tddy_service_interface::proto::catalog::ListSubagentsResponse>,
                 tddy_rpc::Status,
             > {
                 Ok(tddy_rpc::Response::new(
-                    tddy_service::proto::catalog::ListSubagentsResponse { subagents: vec![] },
+                    tddy_service_interface::proto::catalog::ListSubagentsResponse { subagents: vec![] },
                 ))
             }
         }

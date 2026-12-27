@@ -15,7 +15,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     AddHostKeyRequest, AddHostKeyResponse, AnswerHostPromptRequest, AnswerHostPromptResponse,
     GetHostToolingRequest, GetHostToolingResponse, HostService, ListCoderWorkspacesRequest,
     ListCoderWorkspacesResponse, ListDerivedHostsRequest, ListDerivedHostsResponse,
@@ -24,7 +24,7 @@ use tddy_service::proto::host::{
     ListSshConfigHostsRequest, ListSshConfigHostsResponse, StreamHostPromptsRequest,
     StreamHostStatsRequest,
 };
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
     GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, GetHostLifecycleRequest,
@@ -36,7 +36,7 @@ use tddy_service::proto::host::{
     PutHostWorktreeLaunchScriptRequest, PutHostWorktreeLaunchScriptResponse,
     RemoveRosterHostRequest, RemoveRosterHostResponse, WatchHostRosterRequest,
 };
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
     SetHostShutdownRequest,
 };

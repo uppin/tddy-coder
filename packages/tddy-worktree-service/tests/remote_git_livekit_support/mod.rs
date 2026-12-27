@@ -10,7 +10,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_livekit_testkit::LiveKitTestkit;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
-use tddy_service::RemoteGitServiceServer;
+use tddy_service_interface::RemoteGitServiceServer;
 use tddy_worktree_service::remote_git_service::{
     PackSpawner, ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
 };

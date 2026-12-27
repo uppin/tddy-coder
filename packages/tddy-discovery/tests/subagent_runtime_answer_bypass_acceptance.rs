@@ -24,7 +24,7 @@ use tddy_discovery::subagent_runtime::{
     run_turn, subagent_sessions, DeferredTurn, SubagentConversation, TurnState,
 };
 use tddy_rpc::{RpcClientTransport, Status};
-use tddy_service::proto::session_agents_svc::ResumeAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::ResumeAgentConversationRequest;
 use tddy_session_tool_client::SessionToolEnvelope;
 use tokio::sync::{mpsc, oneshot, Notify};
 

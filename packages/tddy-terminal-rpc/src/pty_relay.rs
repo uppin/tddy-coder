@@ -137,8 +137,8 @@ async fn run_local_pty(config: PtyRelayConfig) -> Result<()> {
 fn build_start_session_request(
     config: &PtyRelayConfig,
     session_token: &str,
-) -> tddy_service::proto::session::StartSessionRequest {
-    use tddy_service::proto::session::StartSessionRequest;
+) -> tddy_service_interface::proto::session::StartSessionRequest {
+    use tddy_service_interface::proto::session::StartSessionRequest;
 
     StartSessionRequest {
         session_token: session_token.to_string(),
@@ -185,7 +185,7 @@ async fn run_grpc_connect_only(config: PtyRelayConfig) -> Result<()> {
 
 async fn run_grpc_start_and_connect(config: PtyRelayConfig) -> Result<()> {
     use prost::Message as _;
-    use tddy_service::proto::session::StartSessionResponse;
+    use tddy_service_interface::proto::session::StartSessionResponse;
 
     let project_id = config
         .project_id

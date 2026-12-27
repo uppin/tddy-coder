@@ -1,14 +1,14 @@
 use super::HostServiceImpl;
 
-use tddy_service::proto::host::{AnswerHostPromptResponse, StreamHostPromptsRequest};
+use tddy_service_interface::proto::host::{AnswerHostPromptResponse, StreamHostPromptsRequest};
 
-use tddy_service::proto::host::AnswerHostPromptRequest;
+use tddy_service_interface::proto::host::AnswerHostPromptRequest;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
 use std::sync::Arc;
 
-use tddy_service::proto::host::HostPromptEvent;
+use tddy_service_interface::proto::host::HostPromptEvent;
 
 use tddy_rpc::Status;
 

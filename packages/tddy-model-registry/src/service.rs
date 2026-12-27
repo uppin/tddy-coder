@@ -8,7 +8,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_discovery::agent_def::SubagentTool;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::models::{
+use tddy_service_interface::proto::models::{
     AssignableTool, CreateAssistantRequest, CreateAssistantResponse, CreateProviderRequest,
     CreateProviderResponse, DeleteAssistantRequest, DeleteAssistantResponse, DeleteProviderRequest,
     DeleteProviderResponse, ListAssignableToolsRequest, ListAssignableToolsResponse,
@@ -284,8 +284,8 @@ impl ModelRegistryService for ModelRegistryServiceImpl {
 
     async fn update_assistant(
         &self,
-        request: Request<tddy_service::proto::models::UpdateAssistantRequest>,
-    ) -> Result<Response<tddy_service::proto::models::UpdateAssistantResponse>, Status> {
+        request: Request<tddy_service_interface::proto::models::UpdateAssistantRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::models::UpdateAssistantResponse>, Status> {
         let req = request.into_inner();
         let caller = self.authenticate(&req.session_token)?;
         let assistant = self
@@ -303,7 +303,7 @@ impl ModelRegistryService for ModelRegistryServiceImpl {
             )
             .await?;
         Ok(Response::new(
-            tddy_service::proto::models::UpdateAssistantResponse {
+            tddy_service_interface::proto::models::UpdateAssistantResponse {
                 assistant: Some(assistant),
             },
         ))

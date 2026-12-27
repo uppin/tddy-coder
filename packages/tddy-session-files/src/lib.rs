@@ -59,7 +59,7 @@ pub use context_sync::{ContextSource, ContextSyncer, LocalWorktreeSource, Prefet
 /// attachments to materialise, and each carries a scope. Re-exported rather than re-declared so a
 /// caller never has to convert, and so [`HostDocumentScope::Unspecified`] — the proto3 zero value a
 /// hand-written mirror silently drops — stays representable and therefore refusable.
-pub use tddy_service::proto::types::HostDocumentScope;
+pub use tddy_service_interface::proto::types::HostDocumentScope;
 
 pub use service::{SessionFilesPorts, SessionFilesServiceImpl};
 

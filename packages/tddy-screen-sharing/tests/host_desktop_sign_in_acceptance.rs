@@ -26,7 +26,7 @@ use common::{
 use tddy_daemon_extensions::desktop_inspect::AdvertisedMethod;
 use tddy_host_service::host_prompts::PromptKind;
 use tddy_rpc::Code;
-use tddy_service::proto::screen_sharing::{DesktopAuthMethod, InspectHostDesktopResponse};
+use tddy_service_interface::proto::screen_sharing::{DesktopAuthMethod, InspectHostDesktopResponse};
 
 const THE_DESKTOP_PASSWORD: &str = "correct horse battery staple";
 const THE_OPERATORS_ACCOUNT: &str = "ada";

@@ -202,7 +202,7 @@ pub struct AgentActivityHub {
     /// Per-session live broadcast of ACP transcript frames that are not tool calls — what a
     /// hook-driven agent said — created lazily on first subscribe like [`Self::senders`].
     frame_senders: StdMutex<
-        HashMap<String, tokio::sync::broadcast::Sender<tddy_service::proto::acp::AcpAgentMessage>>,
+        HashMap<String, tokio::sync::broadcast::Sender<tddy_service_interface::proto::acp::AcpAgentMessage>>,
     >,
     /// Per-session stack of in-flight `call_id`s awaiting their terminal row.
     pending: StdMutex<HashMap<String, Vec<String>>>,
@@ -262,7 +262,7 @@ impl AgentActivityHub {
     pub fn subscribe_frames(
         &self,
         session_id: &str,
-    ) -> tokio::sync::broadcast::Receiver<tddy_service::proto::acp::AcpAgentMessage> {
+    ) -> tokio::sync::broadcast::Receiver<tddy_service_interface::proto::acp::AcpAgentMessage> {
         self.frame_senders
             .lock()
             .expect("agent activity hub mutex poisoned")
@@ -276,7 +276,7 @@ impl AgentActivityHub {
     pub fn publish_frame(
         &self,
         session_id: &str,
-        frame: tddy_service::proto::acp::AcpAgentMessage,
+        frame: tddy_service_interface::proto::acp::AcpAgentMessage,
     ) {
         let sender = self
             .frame_senders
@@ -489,7 +489,7 @@ mod tests {
         // When
         hub.publish_frame(
             "session-a",
-            tddy_service::acp_replay::agent_text_frame("hello", 1),
+            tddy_service_interface::acp_replay::agent_text_frame("hello", 1),
         );
 
         // Then

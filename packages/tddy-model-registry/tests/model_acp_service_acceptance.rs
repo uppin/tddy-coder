@@ -16,7 +16,7 @@ use tddy_model_registry::{
     ChatWorkspaceRoots, ModelAcpService, ModelRegistryStore, NewAssistant, NewProvider,
 };
 use tddy_rpc::{Request, Streaming};
-use tddy_service::proto::acp::{
+use tddy_service_interface::proto::acp::{
     acp_agent_message, session_update, AcpAgentMessage, AcpClientMessage, AcpService as _,
     ContentBlock, InitializeRequest, ModelSessionTarget, NewSessionRequest, PromptRequest,
     SessionId, StopReason, TextContent,
@@ -116,7 +116,7 @@ impl Harness {
             AcpClientMessage {
                 id: 1,
                 msg: Some(
-                    tddy_service::proto::acp::acp_client_message::Msg::Initialize(
+                    tddy_service_interface::proto::acp::acp_client_message::Msg::Initialize(
                         InitializeRequest::default(),
                     ),
                 ),
@@ -124,7 +124,7 @@ impl Harness {
             AcpClientMessage {
                 id: 2,
                 msg: Some(
-                    tddy_service::proto::acp::acp_client_message::Msg::NewSession(
+                    tddy_service_interface::proto::acp::acp_client_message::Msg::NewSession(
                         NewSessionRequest {
                             cwd: cwd.to_string(),
                             model_target: Some(target),
@@ -134,13 +134,13 @@ impl Harness {
             },
             AcpClientMessage {
                 id: 3,
-                msg: Some(tddy_service::proto::acp::acp_client_message::Msg::Prompt(
+                msg: Some(tddy_service_interface::proto::acp::acp_client_message::Msg::Prompt(
                     PromptRequest {
                         session_id: Some(SessionId {
                             value: String::new(),
                         }),
                         prompt: vec![ContentBlock {
-                            block: Some(tddy_service::proto::acp::content_block::Block::Text(
+                            block: Some(tddy_service_interface::proto::acp::content_block::Block::Text(
                                 TextContent {
                                     text: prompt.to_string(),
                                 },
@@ -181,7 +181,7 @@ async fn a_daemon_serving(stub: RoutedStubHttpEndpoint) -> Harness {
     store
         .create_provider(
             NewProvider {
-                kind: tddy_service::proto::models::ProviderKind::Ollama,
+                kind: tddy_service_interface::proto::models::ProviderKind::Ollama,
                 label: "Workstation Ollama".to_string(),
                 base_url: stub.base_url(),
                 api_key: None,
@@ -286,7 +286,7 @@ fn agent_text(frames: &[AcpAgentMessage]) -> String {
             _ => None,
         })
         .filter_map(|content| match content.block.as_ref() {
-            Some(tddy_service::proto::acp::content_block::Block::Text(text)) => {
+            Some(tddy_service_interface::proto::acp::content_block::Block::Text(text)) => {
                 Some(text.text.clone())
             }
             _ => None,
@@ -723,7 +723,7 @@ async fn a_chat_with_an_anthropic_provider_is_refused_rather_than_401ing_every_t
         .store
         .create_provider(
             NewProvider {
-                kind: tddy_service::proto::models::ProviderKind::Anthropic,
+                kind: tddy_service_interface::proto::models::ProviderKind::Anthropic,
                 label: "Anthropic".to_string(),
                 base_url: anthropic.base_url(),
                 api_key: Some("sk-ant-secret".to_string()),
@@ -767,7 +767,7 @@ async fn a_stream_that_fails_mid_conversation_is_told_so_rather_than_ending_quie
         Ok(AcpClientMessage {
             id: 1,
             msg: Some(
-                tddy_service::proto::acp::acp_client_message::Msg::Initialize(
+                tddy_service_interface::proto::acp::acp_client_message::Msg::Initialize(
                     InitializeRequest::default(),
                 ),
             ),
@@ -815,7 +815,7 @@ async fn a_provider_that_accepts_the_connection_and_never_answers_fails_the_turn
     store
         .create_provider(
             NewProvider {
-                kind: tddy_service::proto::models::ProviderKind::Ollama,
+                kind: tddy_service_interface::proto::models::ProviderKind::Ollama,
                 label: "A hung Ollama".to_string(),
                 base_url: hung.base_url(),
                 api_key: None,

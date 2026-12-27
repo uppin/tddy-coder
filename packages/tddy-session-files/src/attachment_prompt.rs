@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use tddy_service::proto::session::SessionAttachment;
+use tddy_service_interface::proto::session::SessionAttachment;
 use tddy_workflow::session_attachments_root;
 
 /// Where a target session's attachments are copied, relative to its worktree on the target: beside

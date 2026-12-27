@@ -1,5 +1,5 @@
 use tddy_rpc::Status;
-use tddy_service::proto::tasks::{
+use tddy_service_interface::proto::tasks::{
     task_list_event, ChannelKindProto, LogStreamProto, TaskChannelInfo, TaskInfo, TaskListEvent,
     TaskLogLine, TaskLogTag, TaskOutputEvent, TaskStatusProto,
 };

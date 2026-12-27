@@ -10,7 +10,7 @@ use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
@@ -28,7 +28,7 @@ use crate::start_request_checks::{
     refuse_a_cli_start_without_a_model, refuse_a_target_combination,
     refuse_an_effort_the_agent_cannot_take, refuse_an_unsupported_cli_session_start,
 };
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_split::split_start::resolve_caller_chosen_session_id;
 
 impl LaunchSessions {

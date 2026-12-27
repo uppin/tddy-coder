@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use prost::Message as _;
 use tddy_rpc::RpcClientTransport;
-use tddy_service::proto::exec_tools::{ApprovalRequest, ApprovalResponse};
+use tddy_service_interface::proto::exec_tools::{ApprovalRequest, ApprovalResponse};
 
 use crate::room_transport::LiveKitRoomKey;
 use crate::rpc_transports::{connect_sandbox_ipc, livekit_session};

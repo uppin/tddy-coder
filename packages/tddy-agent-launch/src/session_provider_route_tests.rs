@@ -19,7 +19,7 @@ use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::provider_route::{RouteChoice, RouteSources, RoutedAgent};
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::cli_route_launch::{resume_cli_route, start_cli_route};
 use crate::session_acting_identity::SessionAccountAccess;

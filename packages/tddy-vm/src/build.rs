@@ -9,7 +9,7 @@ use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
 use tddy_build_qemu::QemuPlugin;
 use tddy_rpc::Status;
-use tddy_service::proto::vm::BuildVmImageProgress;
+use tddy_service_interface::proto::vm::BuildVmImageProgress;
 use tddy_task::{TaskBody, TaskChannel, TaskContext, TaskStatus};
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;

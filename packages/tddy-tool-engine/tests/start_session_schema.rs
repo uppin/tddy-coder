@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use pretty_assertions::assert_eq;
 use serde_json::Value;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_tool_engine::start_session_args::{
     start_session_schema, start_session_schema_without_choices, AgentChoice, HostChoice,
     SessionTypeChoice, StartChoices, StartContext, StartSessionArgs,
@@ -308,7 +308,7 @@ fn a_host_document_attachment_reaches_the_request_as_one() {
     assert_eq!(request.attachments.len(), 1);
     let attachment = &request.attachments[0];
     assert_eq!(attachment.basename, "brief.md");
-    let Some(tddy_service::proto::session::session_attachment::Source::HostDocument(document)) =
+    let Some(tddy_service_interface::proto::session::session_attachment::Source::HostDocument(document)) =
         &attachment.source
     else {
         panic!("the attachment is a host document: {attachment:?}");
@@ -318,7 +318,7 @@ fn a_host_document_attachment_reaches_the_request_as_one() {
     assert_eq!(document.relative_path, "docs/brief.md");
     assert_eq!(
         document.scope,
-        tddy_service::proto::types::HostDocumentScope::ProjectRepo as i32
+        tddy_service_interface::proto::types::HostDocumentScope::ProjectRepo as i32
     );
 }
 

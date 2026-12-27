@@ -15,7 +15,7 @@ use tddy_accounts::{
 };
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::accounts::{
+use tddy_service_interface::proto::accounts::{
     AccountsService, ListProviderRoutesRequest, ListProviderRoutesResponse, ProviderRouteOption,
 };
 

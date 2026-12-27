@@ -467,7 +467,7 @@ fn a_target_without_an_agent() -> ATargetLogin {
 fn a_start_progress() -> (
     tddy_session_files::attachment_progress::AttachmentProgressSink,
     tokio::sync::mpsc::UnboundedReceiver<
-        Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+        Result<tddy_service_interface::proto::session::StartSessionEvent, tddy_rpc::Status>,
     >,
 ) {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -480,10 +480,10 @@ fn a_start_progress() -> (
 /// The `(step, boundary, detail)` of every phase a start reported.
 fn the_phases_reported(
     rx: &mut tokio::sync::mpsc::UnboundedReceiver<
-        Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+        Result<tddy_service_interface::proto::session::StartSessionEvent, tddy_rpc::Status>,
     >,
 ) -> Vec<(i32, i32, String)> {
-    use tddy_service::proto::session::start_session_event::Event;
+    use tddy_service_interface::proto::session::start_session_event::Event;
     std::iter::from_fn(|| rx.try_recv().ok())
         .filter_map(|item| match item.ok()?.event? {
             Event::Phase(phase) => Some((phase.step, phase.boundary, phase.detail)),
@@ -494,7 +494,7 @@ fn the_phases_reported(
 
 #[tokio::test]
 async fn an_answered_passphrase_is_loaded_into_the_targets_agent_and_the_key_unlock_step_ends() {
-    use tddy_service::proto::session::start_phase::{Boundary, Step};
+    use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
 
     // Given an agent tool's start on a target whose agent lacks its locked key, and an owner who
     // answers with the passphrase

@@ -1,7 +1,7 @@
 use tddy_rpc::Request;
 
 use tddy_rpc::Status;
-use tddy_service::proto::session_agents_svc::ListSessionAgentsRequest;
+use tddy_service_interface::proto::session_agents_svc::ListSessionAgentsRequest;
 
 use std::path::Path;
 
@@ -140,7 +140,7 @@ impl SplitSessions {
         session_token: &str,
         codebase_session: &str,
         codebase_daemon: &str,
-    ) -> Result<tddy_service::proto::session_agents_svc::SessionAgentRoster, Status> {
+    ) -> Result<tddy_service_interface::proto::session_agents_svc::SessionAgentRoster, Status> {
         let roster = self
             .host
             .session_agents()

@@ -7,7 +7,7 @@ use std::time::Duration;
 use futures_util::stream;
 use pretty_assertions::assert_eq;
 use tddy_rpc::Status;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     start_session_event::Event, StartSessionEvent, StartTaskStarted, StartWorktreeReady,
 };
 use tddy_tool_engine::start_ledger::{begin_recorded_start, StartLedger};

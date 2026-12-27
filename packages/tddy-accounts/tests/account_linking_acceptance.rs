@@ -26,7 +26,7 @@ use tddy_accounts::{
 };
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::accounts::{
+use tddy_service_interface::proto::accounts::{
     AccountsService, BeginLinkAccountRequest, BeginLinkAccountResponse, LinkState,
     ListAccountsRequest, ListAccountsResponse, PollLinkAccountRequest, PollLinkAccountResponse,
     RemoveAccountRequest, RemoveAccountResponse,
@@ -598,7 +598,7 @@ async fn the_listing_says_which_account_the_session_belongs_to() {
     let listing = listing.expect("a listing");
     assert_eq!(
         listing.session_account,
-        Some(tddy_service::proto::accounts::SessionAccount {
+        Some(tddy_service_interface::proto::accounts::SessionAccount {
             provider: GITHUB.to_string(),
             account_id: ADA_ACCOUNT.to_string(),
         })

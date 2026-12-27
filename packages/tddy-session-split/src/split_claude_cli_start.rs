@@ -9,15 +9,15 @@ use uuid::Uuid;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::start_phase::Step as StartStep;
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 use crate::split_ports::SplitSessions;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
 
 impl SplitSessions {
@@ -230,7 +230,7 @@ impl SplitSessions {
     /// status the start ends with.
     async fn cancel_codebase_half(&self, half: &CodebaseHalf<'_>) -> Status {
         if let Some(started) = half.task.reported() {
-            let asked = tddy_service::proto::tasks::CancelTaskRequest {
+            let asked = tddy_service_interface::proto::tasks::CancelTaskRequest {
                 session_token: half.session_token.to_string(),
                 task_id: started.task_id,
                 daemon_instance_id: String::new(),

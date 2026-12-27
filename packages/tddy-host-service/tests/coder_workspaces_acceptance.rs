@@ -21,7 +21,7 @@ use tddy_host_service::ssh_agent::AgentStatus;
 use tddy_host_service::test_util::{test_service, TEST_TOKEN, TEST_USER};
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     CoderWorkspace as ListedWorkspace, GetHostToolingRequest, HostCoderCli, HostService,
     ListCoderWorkspacesRequest, ListCoderWorkspacesResponse, ProbeOutcome as WireProbeOutcome,
 };

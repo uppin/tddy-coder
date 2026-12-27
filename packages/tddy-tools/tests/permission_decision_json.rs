@@ -8,7 +8,7 @@
 use pretty_assertions::assert_eq;
 use rstest::rstest;
 use serde_json::{json, Value};
-use tddy_service::proto::activity::{AwaitQuestionAnswerResponse, AwaitQuestionOutcome};
+use tddy_service_interface::proto::activity::{AwaitQuestionAnswerResponse, AwaitQuestionOutcome};
 use tddy_tools::session_hook::permission_decision_json;
 
 /// The orchestrator chose `option_id`, saying `message`.

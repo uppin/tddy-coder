@@ -69,9 +69,9 @@ pub(super) async fn run_livekit_session(
 async fn start_session_over_http(
     config: &PtyRelayConfig,
     session_token: &str,
-) -> Result<tddy_service::proto::session::StartSessionResponse> {
+) -> Result<tddy_service_interface::proto::session::StartSessionResponse> {
     use prost::Message as _;
-    use tddy_service::proto::session::StartSessionResponse;
+    use tddy_service_interface::proto::session::StartSessionResponse;
 
     let req = build_start_session_request(config, session_token);
 
@@ -106,7 +106,7 @@ async fn run_livekit_terminal(
     use prost::Message as _;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
-    use tddy_service::proto::terminal::{TerminalInput, TerminalOutput};
+    use tddy_service_interface::proto::terminal::{TerminalInput, TerminalOutput};
 
     log::info!(target: "tddy_terminal_rpc::pty_relay", "waiting for session server participant \"{}\"…", server_identity);
     let session = join_terminal_room(config, &livekit_url, &server_identity, connector).await?;

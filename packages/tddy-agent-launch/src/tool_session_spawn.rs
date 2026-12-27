@@ -26,7 +26,7 @@ use crate::launch_ports::LaunchSessions;
 use crate::session_provider_route::session_route_sources;
 use crate::tool_process_tab::{SpawnedToolChild, ToolBackend};
 use crate::tool_session_route::tool_session_route_json;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 impl LaunchSessions {
     pub(super) async fn spawn_tool_session(

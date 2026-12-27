@@ -6,7 +6,7 @@ mod vm_host_support;
 
 use pretty_assertions::assert_eq;
 use tddy_host_service::derived_hosts::DerivedHostSource;
-use tddy_service::proto::host::DerivedHostKind;
+use tddy_service_interface::proto::host::DerivedHostKind;
 use tddy_vm::derived::VmDerivedHosts;
 use vm_host_support::*;
 

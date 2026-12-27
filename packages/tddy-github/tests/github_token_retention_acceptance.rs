@@ -31,7 +31,7 @@ use tddy_github::{
     SessionTokenSigner, StubGitHubProvider, GITHUB_PROVIDER,
 };
 use tddy_rpc::Request;
-use tddy_service::proto::auth::{
+use tddy_service_interface::proto::auth::{
     AuthService, ExchangeCodeRequest, ExchangeCodeResponse, VaultState,
 };
 

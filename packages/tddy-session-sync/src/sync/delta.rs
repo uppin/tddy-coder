@@ -1,10 +1,10 @@
 use crate::apply::Delta;
 use crate::attach::SessionAddress;
 use crate::sync::MIRROR_DELTA_SCOPE;
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AgentActivityDeltaChunk, AgentActivityDeltaRequest, AgentActivityRecord,
 };
-use tddy_service::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
+use tddy_service_interface::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
 
 /// What the syncer does about one activity record.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,7 +56,7 @@ pub fn decide_record(record: &AgentActivityRecord, last_seq: u64) -> RecordDecis
     // node 7 numbers a session's deltas from `FIRST_TICK` (1), so this arm means "no tick has
     // covered this call yet" and nothing else. On the coordinate before it, a first delta was also
     // numbered 0 and this arm silently discarded it.
-    if record.activity_seq == tddy_service::session_activity::NO_TICK {
+    if record.activity_seq == tddy_service_interface::session_activity::NO_TICK {
         return RecordDecision::Ignore(IgnoreReason::NoTickYet);
     }
     if record.activity_seq <= last_seq {

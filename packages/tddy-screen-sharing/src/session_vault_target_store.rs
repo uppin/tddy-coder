@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tddy_credentials::{SessionVault, SessionVaults, VaultError, VaultState};
-use tddy_service::proto::screen_sharing::ScreenSharingTarget;
+use tddy_service_interface::proto::screen_sharing::ScreenSharingTarget;
 
 use crate::host_desktop_sign_in::is_remembered_desktop_account;
 use crate::screen_sharing_records::{

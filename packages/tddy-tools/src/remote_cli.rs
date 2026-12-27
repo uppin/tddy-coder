@@ -7,14 +7,14 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest, ListExecToolsResponse, ToolDef,
 };
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     BranchConflict, ConnectSessionRequest, ConnectSessionResponse, StartSessionRequest,
     StartSessionResponse,
 };
-use tddy_service::proto::types::BranchSession;
+use tddy_service_interface::proto::types::BranchSession;
 
 mod connect_json;
 use connect_json::{connect_session_json, execute_tool_json, list_tools_json, start_session_json};

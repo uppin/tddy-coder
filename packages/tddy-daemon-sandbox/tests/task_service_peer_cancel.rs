@@ -13,7 +13,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_sandbox::task_service::TaskServiceImpl;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::tasks::{CancelTaskRequest, CancelTaskResponse, TaskService};
+use tddy_service_interface::proto::tasks::{CancelTaskRequest, CancelTaskResponse, TaskService};
 use tokio::sync::mpsc;
 
 const THIS_DAEMON: &str = "workstation-a";

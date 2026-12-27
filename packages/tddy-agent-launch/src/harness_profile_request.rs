@@ -10,7 +10,7 @@ use tddy_core::provider_route::{choose_route, RouteSources};
 use tddy_core::session_metadata::{is_orchestrator_role, ORCHESTRATOR_ROLE};
 use tddy_discovery::harness_profile::{load_harness_profiles_on, HarnessProfile};
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::{StartSessionRequest, StartSessionResponse};
+use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_task::CancellationToken;
 

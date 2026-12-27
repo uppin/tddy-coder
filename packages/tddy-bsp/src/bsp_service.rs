@@ -15,7 +15,7 @@ use crate::BspServiceImpl;
 use async_trait::async_trait;
 use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::bsp::{
+use tddy_service_interface::proto::bsp::{
     BspService, BuildTargetActionRequest, BuildTargetActionResponse, BuildTargetOutputPathsRequest,
     BuildTargetOutputPathsResponse, BuildTargetSourcesRequest, BuildTargetSourcesResponse,
     WorkspaceBuildTargetsRequest, WorkspaceBuildTargetsResponse, WorkspaceReloadRequest,

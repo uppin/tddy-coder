@@ -1,18 +1,18 @@
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_service::proto::session::start_session_event::Event as StartSessionEventKind;
+use tddy_service_interface::proto::session::start_session_event::Event as StartSessionEventKind;
 
 use std::path::PathBuf;
 
-use tddy_service::proto::session::start_phase::{
+use tddy_service_interface::proto::session::start_phase::{
     Boundary as StartPhaseBoundary, Step as StartStep,
 };
-use tddy_service::proto::session::{AttachmentMaterializationProgress, StartKeepAlive, StartPhase};
+use tddy_service_interface::proto::session::{AttachmentMaterializationProgress, StartKeepAlive, StartPhase};
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::StartSessionEvent;
+use tddy_service_interface::proto::session::StartSessionEvent;
 
-use tddy_service::proto::session::SessionAttachment;
+use tddy_service_interface::proto::session::SessionAttachment;
 
 use std::path::Path;
 
@@ -118,7 +118,7 @@ impl AttachmentProgressSink {
 
     /// Reports a line of the clone's progress (`STEP_CLONE`). A closed receiver is ignored, as for
     /// [`Self::report`].
-    pub fn clone_progress(&self, progress: tddy_service::proto::session::CloneProgress) {
+    pub fn clone_progress(&self, progress: tddy_service_interface::proto::session::CloneProgress) {
         let Some(tx) = self.tx.as_ref() else {
             return;
         };
@@ -128,7 +128,7 @@ impl AttachmentProgressSink {
     }
 
     /// Reports a command the start ran on its target, once it ended. A closed receiver is ignored.
-    pub fn remote_call(&self, call: tddy_service::proto::session::StartRemoteCall) {
+    pub fn remote_call(&self, call: tddy_service_interface::proto::session::StartRemoteCall) {
         let Some(tx) = self.tx.as_ref() else {
             return;
         };
@@ -142,7 +142,7 @@ impl AttachmentProgressSink {
     /// [`Self::remote_call`].
     pub fn remote_call_activity(
         &self,
-        activity: tddy_service::proto::session::StartRemoteCallActivity,
+        activity: tddy_service_interface::proto::session::StartRemoteCallActivity,
     ) {
         let Some(tx) = self.tx.as_ref() else {
             return;
@@ -165,7 +165,7 @@ impl AttachmentProgressSink {
         };
         let _ = tx.send(Ok(StartSessionEvent {
             event: Some(StartSessionEventKind::WorktreeReady(
-                tddy_service::proto::session::StartWorktreeReady {
+                tddy_service_interface::proto::session::StartWorktreeReady {
                     branch: branch.to_string(),
                     worktree: worktree.to_string(),
                     base_commit: base.commit.clone(),

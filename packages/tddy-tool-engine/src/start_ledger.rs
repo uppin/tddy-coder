@@ -32,8 +32,8 @@ use async_trait::async_trait;
 use futures_util::{Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use tddy_rpc::Code;
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::{StartSessionEvent, StartSessionResponse};
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::{StartSessionEvent, StartSessionResponse};
 
 pub const GET_SESSION_START: &str = "GetSessionStart";
 pub const CANCEL_SESSION_START: &str = "CancelSessionStart";

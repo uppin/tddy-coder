@@ -10,7 +10,7 @@ use std::time::Duration;
 use tddy_app_debug::{
     AuditLog, AuditOutcome, FrameSink, Outgoing, PumpLimits, RefusalCode, RequestPump, WindowAnswer,
 };
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     app_debug_frame::Frame, window_request::Body, AppDebugFrame, GetLogLevel, LogLevel,
     WindowRequest,
 };

@@ -1,12 +1,12 @@
 use tddy_git_exec_contract::GitResolver;
-use tddy_service::proto::session::HostDocumentRef;
+use tddy_service_interface::proto::session::HostDocumentRef;
 
 /// The scope every side of this resolves against — `types.proto`'s, which `connection.proto` and
 /// `session_files.proto` both import rather than duplicating, so a `HostDocumentRef` built for a
 /// `StartSession` and the `ReadHostDocument` that fetches it name one enum.
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 
-use tddy_service::proto::session_files::ReadHostDocumentRequest;
+use tddy_service_interface::proto::session_files::ReadHostDocumentRequest;
 
 use crate::session_file_upload::contained_canonical_dir_on;
 
@@ -18,7 +18,7 @@ use tddy_rpc::Status;
 
 use crate::attachment_progress::AttachmentProgressReporter;
 
-use tddy_service::proto::session::StagedAttachmentRef;
+use tddy_service_interface::proto::session::StagedAttachmentRef;
 
 use std::path::Path;
 

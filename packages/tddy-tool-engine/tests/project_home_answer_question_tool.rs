@@ -3,7 +3,7 @@
 //! `project_home_answer_question_acceptance.rs` exercise end to end.
 
 use serde_json::json;
-use tddy_service::proto::activity::QuestionAnswer;
+use tddy_service_interface::proto::activity::QuestionAnswer;
 use tddy_tool_engine::project_home_answer_tools::{
     is_project_home_answer_tool, project_home_answer_tool_defs, AnswerQuestionArgs,
     ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION,

@@ -211,7 +211,7 @@ pub(crate) struct OpenedAgent {
 /// `system_prompt` replaces the def's own for this conversation, and travels with the open: the
 /// daemon runs the turn loop, so it is the only side that can apply it.
 pub(crate) async fn open_remote_agent_session(
-    entry: &tddy_service::proto::session_agents_svc::SessionAgentEntry,
+    entry: &tddy_service_interface::proto::session_agents_svc::SessionAgentEntry,
     conversation_id: &str,
     system_prompt: Option<&str>,
 ) -> Result<OpenedAgent, String> {

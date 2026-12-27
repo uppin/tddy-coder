@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_service::proto::session::StopOutcome;
+use tddy_service_interface::proto::session::StopOutcome;
 use tddy_task::{
     Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
 };

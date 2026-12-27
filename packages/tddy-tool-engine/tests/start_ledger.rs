@@ -9,7 +9,7 @@ use std::time::Duration;
 use futures_util::stream;
 use pretty_assertions::assert_eq;
 use tddy_rpc::Status;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     start_phase, start_remote_call::Outcome, start_remote_call_activity::Activity,
     start_session_event::Event, StartPhase, StartRemoteCall, StartRemoteCallActivity,
     StartRemoteCallStarted, StartSessionEvent, StartSessionResponse, StartTaskStarted,

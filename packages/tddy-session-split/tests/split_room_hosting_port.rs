@@ -28,14 +28,14 @@ use tddy_github::{GitHubUser, SessionTokenVerifier, SESSION_TOKEN_TTL};
 use tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_service::proto::session::start_phase::{Boundary, Step};
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, StartKeepAlive, StartPhase, StartSessionEvent,
     StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
-use tddy_service::proto::tasks::{CancelTaskRequest, CancelTaskResponse};
+use tddy_service_interface::proto::tasks::{CancelTaskRequest, CancelTaskResponse};
 use tddy_session_agents::agent_host_callbacks::{AgentHostCallbacks, AgentRoster};
 use tddy_session_agents::session_agent_clone::{
     HostedAgentClones, HostedClone, SessionAgentCloneStore,

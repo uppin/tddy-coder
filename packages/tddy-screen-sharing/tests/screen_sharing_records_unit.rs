@@ -11,7 +11,7 @@ use tddy_screen_sharing::screen_sharing_records::{
     account_for, record_for, screen_sharing_provider, target_from, TargetError, META_HOST,
     META_PORT, META_PROTOCOL, META_USERNAME, SCREEN_SHARING_PROVIDER,
 };
-use tddy_service::proto::screen_sharing::{Protocol, ScreenSharingTarget};
+use tddy_service_interface::proto::screen_sharing::{Protocol, ScreenSharingTarget};
 
 const A_DESKTOP_PASSWORD: &str = "the-desktop-password";
 const WRITTEN_AT: u64 = 1_758_240_000;

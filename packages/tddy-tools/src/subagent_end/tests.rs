@@ -10,7 +10,7 @@ use serde_json::json;
 use serial_test::serial;
 use tddy_discovery::subagent_runtime::{subagent_sessions, SubagentConversation};
 use tddy_rpc::{RpcClientTransport, Status};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     CancelAgentConversationRequest, CancelAgentConversationResponse, SessionAgentEntry,
     SessionAgentRoster,
 };

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     HostService, ListSshConfigHostsRequest, ListSshConfigHostsResponse, ProbeOutcome,
 };
 

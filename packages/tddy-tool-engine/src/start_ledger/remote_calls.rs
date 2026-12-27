@@ -2,8 +2,8 @@
 //! `remote_calls`, folded from the start's `remote_call` events.
 
 use serde::{Deserialize, Serialize};
-use tddy_service::proto::session::start_remote_call::Outcome as StartCallOutcome;
-use tddy_service::proto::session::StartRemoteCall;
+use tddy_service_interface::proto::session::start_remote_call::Outcome as StartCallOutcome;
+use tddy_service_interface::proto::session::StartRemoteCall;
 
 /// The most remote calls one start's record keeps; past it the oldest are dropped.
 pub const MAX_REMOTE_CALLS: usize = 50;

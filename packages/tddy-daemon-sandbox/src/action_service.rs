@@ -10,7 +10,7 @@ use tddy_actions::{
 };
 use tddy_actions::{ActionSpec, ChannelMode};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::actions::{
+use tddy_service_interface::proto::actions::{
     ActionKindInfo, ActionService, ActionTaskInfo, GetActionRequest, GetActionResponse,
     ListActionKindsRequest, ListActionKindsResponse, StartActionRequest, StartActionResponse,
 };

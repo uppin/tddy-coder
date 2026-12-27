@@ -5,23 +5,23 @@
 
 use prost::Message;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolChunk, ExecuteToolRequest};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::exec_tools::{ExecuteToolChunk, ExecuteToolRequest};
+use tddy_service_interface::proto::project::{
     AddProjectToHostRequest, AddProjectToHostResponse, SetProjectAccountsRequest,
     SetProjectAccountsResponse, SetProjectDefaultBranchRequest, SetProjectDefaultBranchResponse,
     SetProjectOrchestratorDefaultsRequest, SetProjectOrchestratorDefaultsResponse,
 };
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     DeleteProjectRequest, DeleteProjectResponse, RestoreProjectRequest, RestoreProjectResponse,
     UpdateProjectRequest, UpdateProjectResponse,
 };
-use tddy_service::proto::session::start_session_event::Event as StartSessionEventKind;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::start_session_event::Event as StartSessionEventKind;
+use tddy_service_interface::proto::session::{
     CloseSessionEvent, CloseSessionPreview, CloseSessionRequest, DeleteSessionRequest,
     DeleteSessionResponse, PreviewCloseSessionRequest, StartSessionEvent, StartSessionRequest,
     StartSessionResponse,
 };
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     DeleteStagedAttachmentRequest, DeleteStagedAttachmentResponse, HostDocumentChunk,
     ListStagedAttachmentsRequest, ListStagedAttachmentsResponse, ReadHostDocumentRequest,
     ReadHostDocumentResponse, UploadStagedAttachmentChunkRequest,
@@ -48,7 +48,7 @@ async fn forward_unary<Req: Message, Resp: Message + Default>(
         .map_err(|e| Status::internal(format!("decode {}: {e}", short_type_name::<Resp>())))
 }
 
-/// `AddProjectToHostResponse` for `tddy_service::proto::project::AddProjectToHostResponse`.
+/// `AddProjectToHostResponse` for `tddy_service_interface::proto::project::AddProjectToHostResponse`.
 fn short_type_name<T>() -> &'static str {
     let full = std::any::type_name::<T>();
     full.rsplit("::").next().unwrap_or(full)
@@ -148,8 +148,8 @@ fn decode_start_session_event(bytes: Vec<u8>) -> Result<StartSessionEvent, Statu
 pub async fn forward_cancel_task(
     room: &CommonRoom,
     peer_instance_id: &str,
-    request: &tddy_service::proto::tasks::CancelTaskRequest,
-) -> Result<tddy_service::proto::tasks::CancelTaskResponse, Status> {
+    request: &tddy_service_interface::proto::tasks::CancelTaskRequest,
+) -> Result<tddy_service_interface::proto::tasks::CancelTaskResponse, Status> {
     forward_unary(
         room,
         peer_instance_id,
@@ -373,7 +373,7 @@ pub async fn forward_restore_project(
 /// Forward **UploadStagedAttachmentChunk** to another daemon in the common room.
 ///
 /// This and the four session-file forwarders below address
-/// [`tddy_service::SESSION_FILES_SERVICE`] rather than spelling the coordinate out: the peer serves
+/// [`tddy_service_interface::SESSION_FILES_SERVICE`] rather than spelling the coordinate out: the peer serves
 /// it under that same constant, and a forward addressed at a name the peer does not serve fails on
 /// the peer at runtime — see the constant's own documentation.
 pub async fn forward_upload_staged_attachment_chunk(
@@ -384,7 +384,7 @@ pub async fn forward_upload_staged_attachment_chunk(
     forward_unary(
         room,
         peer_instance_id,
-        tddy_service::SESSION_FILES_SERVICE,
+        tddy_service_interface::SESSION_FILES_SERVICE,
         "UploadStagedAttachmentChunk",
         request,
     )
@@ -400,7 +400,7 @@ pub async fn forward_list_staged_attachments(
     forward_unary(
         room,
         peer_instance_id,
-        tddy_service::SESSION_FILES_SERVICE,
+        tddy_service_interface::SESSION_FILES_SERVICE,
         "ListStagedAttachments",
         request,
     )
@@ -416,7 +416,7 @@ pub async fn forward_delete_staged_attachment(
     forward_unary(
         room,
         peer_instance_id,
-        tddy_service::SESSION_FILES_SERVICE,
+        tddy_service_interface::SESSION_FILES_SERVICE,
         "DeleteStagedAttachment",
         request,
     )
@@ -432,7 +432,7 @@ pub async fn forward_read_host_document(
     forward_unary(
         room,
         peer_instance_id,
-        tddy_service::SESSION_FILES_SERVICE,
+        tddy_service_interface::SESSION_FILES_SERVICE,
         "ReadHostDocument",
         request,
     )
@@ -452,7 +452,7 @@ pub async fn forward_stream_read_host_document(
 ) -> Result<UnboundedReceiver<Result<HostDocumentChunk, Status>>, Status> {
     room.forward_server_stream_to_peer(
         peer_instance_id,
-        tddy_service::SESSION_FILES_SERVICE,
+        tddy_service_interface::SESSION_FILES_SERVICE,
         "StreamReadHostDocument",
         request.encode_to_vec(),
         |bytes| {

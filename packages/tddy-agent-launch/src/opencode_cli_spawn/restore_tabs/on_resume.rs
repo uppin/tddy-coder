@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use tddy_service::proto::session::{RestoredTab, ResumeSessionRequest};
+use tddy_service_interface::proto::session::{RestoredTab, ResumeSessionRequest};
 
 use super::{restore_tab_roster, RosterRestore};
 

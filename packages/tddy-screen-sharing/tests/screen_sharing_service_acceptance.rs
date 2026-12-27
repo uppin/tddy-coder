@@ -25,7 +25,7 @@ use tddy_screen_sharing::screen_sharing_records::{
     TargetError,
 };
 use tddy_screen_sharing::screen_sharing_service::ScreenSharingServiceImpl;
-use tddy_service::proto::screen_sharing::{
+use tddy_service_interface::proto::screen_sharing::{
     AddTargetRequest, ListTargetsRequest, Protocol, RemoveTargetRequest, ScreenSharingService,
     ScreenSharingTarget, StartStreamRequest,
 };

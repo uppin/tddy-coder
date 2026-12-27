@@ -30,8 +30,8 @@ use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::start_phase::Step as StartStep;
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::StartSessionResponse;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
 use crate::agent_token_renewal::{begin_session_token_renewal, SessionTokenRenewal};

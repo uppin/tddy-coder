@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_model_registry::{ModelRegistryStore, NewAssistant, NewProvider};
-use tddy_service::proto::models::ProviderKind;
+use tddy_service_interface::proto::models::ProviderKind;
 
 // ---------------------------------------------------------------------------
 // Fixtures

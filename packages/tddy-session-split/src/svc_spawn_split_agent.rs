@@ -4,13 +4,13 @@ use tddy_core::output::SESSIONS_SUBDIR;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use std::path::Path;
 
@@ -365,7 +365,7 @@ impl SplitSessions {
         codebase_instance_id: &str,
         codebase_session_id: &str,
         req: &StartSessionRequest,
-    ) -> Result<tddy_service::proto::session_agents_svc::SessionAgentRoster, Status> {
+    ) -> Result<tddy_service_interface::proto::session_agents_svc::SessionAgentRoster, Status> {
         if req.specialized_agents.is_empty() {
             return Ok(Default::default());
         }

@@ -12,7 +12,7 @@ use std::task::{Context, Poll};
 
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::Status;
-use tddy_service::proto::worktree::{WorktreeFileChunk, WorktreeStatsEvent};
+use tddy_service_interface::proto::worktree::{WorktreeFileChunk, WorktreeStatsEvent};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_stream::Stream;
 

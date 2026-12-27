@@ -17,7 +17,7 @@ use support::{
 };
 use tddy_app_debug::{run_eval, Admitted, Caller, EvalCall, Grant, Principal, RefusalCode};
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     answer_request_request::Answer, app_debug_frame::Frame, eval_result::Outcome,
     window_request::Body, AnswerRequestRequest, AppDebugFrame, AppDebugService,
     AttachWindowRequest, EvalApproval, EvalResult,
@@ -86,7 +86,7 @@ async fn a_desktop_window(
 /// The next request frame the window receives.
 async fn the_next_request(
     stream: &mut (impl Stream<Item = Result<AppDebugFrame, Status>> + Unpin),
-) -> tddy_service::proto::app_debug::WindowRequest {
+) -> tddy_service_interface::proto::app_debug::WindowRequest {
     let frame = tokio_stream::StreamExt::next(stream)
         .await
         .expect("the window is asked something")

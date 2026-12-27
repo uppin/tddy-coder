@@ -6,7 +6,7 @@
 //!
 //! The session it notifies about, and the credential it presents, come from the environment a
 //! daemon-launched claude-cli or cursor-cli session's agent is given
-//! ([`tddy_service::session_activity::notify_env`]). It calls `ReportOperatorNotification` over the
+//! ([`tddy_service_interface::session_activity::notify_env`]). It calls `ReportOperatorNotification` over the
 //! embedded daemon's agent-tool socket when `TDDY_DAEMON_SOCKET` is set, over `TDDY_DAEMON_URL`
 //! otherwise.
 //!
@@ -20,8 +20,8 @@ use std::time::Duration;
 
 use clap::{Args, ValueEnum};
 use prost::Message as _;
-use tddy_service::proto::activity::{NotificationLevel, ReportOperatorNotificationRequest};
-use tddy_service::session_activity::{notify_env, ACTIVITY_SERVICE};
+use tddy_service_interface::proto::activity::{NotificationLevel, ReportOperatorNotificationRequest};
+use tddy_service_interface::session_activity::{notify_env, ACTIVITY_SERVICE};
 
 /// How long the daemon may take to answer. Longer than a hook's budget, since nothing here blocks
 /// the agent's turn: it is waiting for this command's verdict.

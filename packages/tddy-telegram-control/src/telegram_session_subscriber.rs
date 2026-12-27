@@ -24,7 +24,7 @@ use tddy_daemon_kernel::operator_channel::OperatorChannel;
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_service::gen::ServerMessage;
+use tddy_service_interface::gen::ServerMessage;
 use tddy_session_activity::session_notifications::LastDeliveredPerSession;
 
 use crate::agent_notification_telegram::AgentNotificationTelegram;

@@ -18,13 +18,13 @@
 //! Nothing here is persisted or probed. The SSH config is the record; a copy in
 //! `known-hosts.json` would be a second one to go stale.
 //!
-//! [`SessionTarget`]: tddy_service::proto::session::SessionTarget
+//! [`SessionTarget`]: tddy_service_interface::proto::session::SessionTarget
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 
-pub use tddy_service::proto::host::{DerivedHost, DerivedHostKind};
+pub use tddy_service_interface::proto::host::{DerivedHost, DerivedHostKind};
 
 use crate::host_private_key::HostUserFiles;
 
@@ -114,9 +114,9 @@ impl DerivedHostSource for SshConfigDerivedHosts {
                 label: alias.clone(),
                 kind: DerivedHostKind::Ssh as i32,
                 parent_instance_id: self.parent_instance_id.clone(),
-                target: Some(tddy_service::proto::session::SessionTarget {
-                    kind: Some(tddy_service::proto::session::session_target::Kind::Ssh(
-                        tddy_service::proto::session::SshTarget { config_host: alias },
+                target: Some(tddy_service_interface::proto::session::SessionTarget {
+                    kind: Some(tddy_service_interface::proto::session::session_target::Kind::Ssh(
+                        tddy_service_interface::proto::session::SshTarget { config_host: alias },
                     )),
                 }),
                 usable: true,
@@ -131,7 +131,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use pretty_assertions::assert_eq;
-    use tddy_service::proto::session::{session_target, SessionTarget, SshTarget};
+    use tddy_service_interface::proto::session::{session_target, SessionTarget, SshTarget};
 
     use super::*;
     use crate::host_private_key::UserFilesUnder;

@@ -1,5 +1,5 @@
 use crate::svc_materialize_staged_attachment::AttachmentState;
-use tddy_service::proto::session::session_attachment::Source as AttachmentSource;
+use tddy_service_interface::proto::session::session_attachment::Source as AttachmentSource;
 
 use crate::attachment_progress::cleanup_materialized_attachments_on;
 
@@ -12,7 +12,7 @@ use crate::session_attachments::validate_attachment_basename;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
 use tddy_rpc::Status;
-use tddy_service::proto::session::SessionAttachment;
+use tddy_service_interface::proto::session::SessionAttachment;
 
 use crate::attachment_progress::AttachmentMaterialization;
 

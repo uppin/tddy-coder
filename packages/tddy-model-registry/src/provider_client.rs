@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_service::proto::models::{ModelEntry, ModelLoadState, ProviderEntry};
+use tddy_service_interface::proto::models::{ModelEntry, ModelLoadState, ProviderEntry};
 
 use crate::error::ModelRegistryError;
 

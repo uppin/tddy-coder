@@ -19,8 +19,8 @@ use tddy_accounts::{
 };
 use tddy_credentials::{SessionVaults, UnlockThrottle};
 use tddy_rpc::Status;
-use tddy_service::proto::session::start_phase::Step as StartStep;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_ssh_key::AskpassOutcome;
 use tddy_task::CancellationToken;

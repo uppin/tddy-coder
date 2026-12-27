@@ -9,7 +9,7 @@ use tddy_core::session_metadata::{
     write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
 use tddy_sandbox_fixtures::process_is_alive;
-use tddy_service::proto::screen_sharing::AddHostTargetRequest;
+use tddy_service_interface::proto::screen_sharing::AddHostTargetRequest;
 use tddy_testing_commons::stub_scripts::{make_executable, read_recorded_argv};
 use tddy_testing_commons::wait::eventually;
 
@@ -315,8 +315,8 @@ fn encrypted_under(keypair: &FileHostKeypair, password: &str) -> Vec<u8> {
     use prost::Message as _;
     use rsa::pkcs8::DecodePublicKey;
 
-    let answer = tddy_service::proto::screen_sharing::DesktopCredentialAnswer {
-        method: tddy_service::proto::screen_sharing::DesktopAuthMethod::VncPassword as i32,
+    let answer = tddy_service_interface::proto::screen_sharing::DesktopCredentialAnswer {
+        method: tddy_service_interface::proto::screen_sharing::DesktopAuthMethod::VncPassword as i32,
         password: password.to_string(),
         ..Default::default()
     };

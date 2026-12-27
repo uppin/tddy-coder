@@ -15,7 +15,7 @@ use tddy_accounts::{
 use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::accounts::{
+use tddy_service_interface::proto::accounts::{
     AccountsService, ListAccountsRequest, ListAccountsResponse, RemoveAccountRequest,
     RemoveAccountResponse, SetAccountLabelRequest, SetAccountLabelResponse, SyncStatus,
 };

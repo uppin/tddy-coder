@@ -13,10 +13,10 @@
 
 use std::path::Path;
 
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     session_attachment::Source, HostDocumentRef, SessionAttachment,
 };
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_work_queue::docs::{
     NODE_CHANGESET_BASENAME, NODE_DOCS_SUBDIR, NODE_PRD_BASENAME, PR_STACK_PLAN_MD_BASENAME,
 };
@@ -127,10 +127,10 @@ pub fn prompt_with_attached_changeset(
 mod tests {
     use super::*;
     use std::fs;
-    use tddy_service::proto::session::{
+    use tddy_service_interface::proto::session::{
         session_attachment::Source, HostDocumentRef, StagedAttachmentRef,
     };
-    use tddy_service::proto::types::HostDocumentScope;
+    use tddy_service_interface::proto::types::HostDocumentScope;
 
     const ORCHESTRATOR_ID: &str = "018f1111-aaaa-7000-1111-000000000001";
     const ORCHESTRATOR_HOST: &str = "daemon-alpha";

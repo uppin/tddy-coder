@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use tddy_build::capabilities::BuildMode;
 use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::bsp::{
+use tddy_service_interface::proto::bsp::{
     ActionOutcome, BspService as BspServiceTrait, BuildTarget, BuildTargetActionRequest,
     BuildTargetActionResponse, BuildTargetCapabilities, BuildTargetIdentifier,
     BuildTargetOutputPathsRequest, BuildTargetOutputPathsResponse, BuildTargetResult,

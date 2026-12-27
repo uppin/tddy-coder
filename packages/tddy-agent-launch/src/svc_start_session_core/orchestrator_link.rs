@@ -2,7 +2,7 @@ use crate::launch_ports::LaunchSessions;
 use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_split::service_util::OrchestratorLink;
 
 impl LaunchSessions {

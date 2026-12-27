@@ -29,22 +29,22 @@ pub(crate) fn recorded_by(
 struct ProgressCalls(
     Option<
         tokio::sync::mpsc::WeakUnboundedSender<
-            Result<tddy_service::proto::session::StartSessionEvent, Status>,
+            Result<tddy_service_interface::proto::session::StartSessionEvent, Status>,
         >,
     >,
 );
 
 impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
     fn started(&self, call: tddy_remote_shell::RemoteCallStart) {
-        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
         let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
             return;
         };
         AttachmentProgressSink::streaming(tx).remote_call_activity(
-            tddy_service::proto::session::StartRemoteCallActivity {
+            tddy_service_interface::proto::session::StartRemoteCallActivity {
                 call_id: call.id.0,
                 activity: Some(Activity::Started(
-                    tddy_service::proto::session::StartRemoteCallStarted {
+                    tddy_service_interface::proto::session::StartRemoteCallStarted {
                         host: call.address.to_string(),
                         command: call.command,
                     },
@@ -54,12 +54,12 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
     }
 
     fn output(&self, id: tddy_remote_shell::RemoteCallId, line: String) {
-        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
         let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
             return;
         };
         AttachmentProgressSink::streaming(tx).remote_call_activity(
-            tddy_service::proto::session::StartRemoteCallActivity {
+            tddy_service_interface::proto::session::StartRemoteCallActivity {
                 call_id: id.0,
                 activity: Some(Activity::StderrLine(line)),
             },
@@ -68,7 +68,7 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
 
     fn report(&self, call: tddy_remote_shell::RemoteCallReport) {
         use tddy_remote_shell::RemoteCallOutcome as Ended;
-        use tddy_service::proto::session::start_remote_call::Outcome;
+        use tddy_service_interface::proto::session::start_remote_call::Outcome;
         let (outcome, exit_code) = match call.outcome {
             Ended::Exited { code } => (Outcome::Exited, code),
             Ended::TimedOut => (Outcome::TimedOut, 0),
@@ -79,7 +79,7 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
             return;
         };
         AttachmentProgressSink::streaming(tx).remote_call(
-            tddy_service::proto::session::StartRemoteCall {
+            tddy_service_interface::proto::session::StartRemoteCall {
                 host: call.address.to_string(),
                 command: call.command,
                 duration_ms: u64::try_from(call.duration.as_millis()).unwrap_or(u64::MAX),

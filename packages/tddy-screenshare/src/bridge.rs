@@ -18,7 +18,7 @@ use tokio_stream::wrappers::ReceiverStream;
 
 use tddy_livekit::{tddy_room_options, LiveKitParticipant};
 use tddy_rpc::{Request, Response, Status, Streaming};
-use tddy_service::proto::screen_sharing_input::{
+use tddy_service_interface::proto::screen_sharing_input::{
     screen_sharing_input_event::Event, ScreenSharingInputAck, ScreenSharingInputEvent,
     ScreenSharingInputService, ScreenSharingInputServiceServer,
 };

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     AnswerRequestRequest, AnswerRequestResponse, AppDebugFrame, AppDebugService,
     AttachWindowRequest, ListAuditEntriesRequest, ListAuditEntriesResponse,
     ListSessionGrantsRequest, ListSessionGrantsResponse, SessionGrant, SetSessionGrantRequest,
@@ -373,7 +373,7 @@ impl AppDebugService for AppDebugServiceImpl {
             .latest(limit)
             .map_err(|e| Status::unavailable(format!("the audit trail could not be read: {e}")))?
             .into_iter()
-            .map(|record| tddy_service::proto::app_debug::AuditEntry {
+            .map(|record| tddy_service_interface::proto::app_debug::AuditEntry {
                 audit_id: record.audit_id,
                 at_unix_ms: record.at_unix_ms,
                 phase: record.phase.as_str().to_string(),

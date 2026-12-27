@@ -49,7 +49,7 @@ struct EnvelopeEchoingExecuteTool;
 impl RpcService for EnvelopeEchoingExecuteTool {
     async fn handle_rpc(&self, service: &str, method: &str, message: &RpcMessage) -> RpcResult {
         use prost::Message as _;
-        use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+        use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 
         assert_eq!(service, "exec_tools.ExecToolService");
         assert_eq!(method, "ExecuteTool");

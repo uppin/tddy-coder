@@ -19,7 +19,7 @@ use tddy_daemon_extensions::{
 };
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Status;
-use tddy_service::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
+use tddy_service_interface::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
 use tddy_session_files::context_sync::LocalWorktreeSource;
 use tddy_session_split::split_session::{
     prepare_split_agent_wiring, roster_seed_env_pairs, split_agent_spec, wire_roster_withdrawals,

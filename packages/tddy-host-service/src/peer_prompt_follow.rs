@@ -15,8 +15,8 @@ use std::time::Duration;
 use prost::Message;
 
 use tddy_rpc::Status;
-use tddy_service::proto::host::{HostPromptEvent, StreamHostPromptsRequest};
-use tddy_service::proto::operator_prompts::{
+use tddy_service_interface::proto::host::{HostPromptEvent, StreamHostPromptsRequest};
+use tddy_service_interface::proto::operator_prompts::{
     operator_prompt_update::Update, HostKeyStanding, OperatorPrompt, OperatorPromptResolution,
     OperatorPromptResolved, OperatorPromptUpdate,
 };

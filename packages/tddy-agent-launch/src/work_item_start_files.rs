@@ -15,11 +15,11 @@
 //! one a peer holds.
 
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     session_attachment::Source, HostDocumentRef, SessionAttachment,
 };
-use tddy_service::proto::types::HostDocumentScope;
-use tddy_service::proto::work_queue::{GetWorkQueueRequest, WorkQueueAddress};
+use tddy_service_interface::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::work_queue::{GetWorkQueueRequest, WorkQueueAddress};
 use tddy_work_queue::rpc::WorkQueueHandler;
 
 use crate::launch_ports::LaunchSessions;
@@ -32,7 +32,7 @@ use crate::launch_ports::LaunchSessions;
 pub async fn work_item_files_for_start(
     work_queue: &dyn WorkQueueHandler,
     local_instance_id: &str,
-    req: &tddy_service::proto::session::StartSessionRequest,
+    req: &tddy_service_interface::proto::session::StartSessionRequest,
 ) -> Result<Vec<SessionAttachment>, Status> {
     let parent = req.work_queue_parent.trim();
     let item_id = req.work_item_id.trim();
@@ -97,8 +97,8 @@ impl LaunchSessions {
     /// anyway — is refused with the families' `FAILED_PRECONDITION`.
     pub(crate) async fn start_request_with_work_item_files(
         &self,
-        req: &tddy_service::proto::session::StartSessionRequest,
-    ) -> Result<tddy_service::proto::session::StartSessionRequest, Status> {
+        req: &tddy_service_interface::proto::session::StartSessionRequest,
+    ) -> Result<tddy_service_interface::proto::session::StartSessionRequest, Status> {
         if req.work_queue_parent.trim().is_empty() || req.work_item_id.trim().is_empty() {
             return Ok(req.clone());
         }

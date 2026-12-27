@@ -15,10 +15,10 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::os_user_resolution::resolve_os_user;
 use tddy_daemon_kernel::peer_forwarding::PeerRoute;
 use tddy_rpc::{Request, RequestTransport, Response, Status};
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
-use tddy_service::proto::session::ResumeSessionResponse as ConnResumeSessionResponse;
-use tddy_service::proto::session::SessionEntry as ConnSessionEntry;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::session::ResumeSessionResponse as ConnResumeSessionResponse;
+use tddy_service_interface::proto::session::SessionEntry as ConnSessionEntry;
+use tddy_service_interface::proto::session::{
     ConnectSessionRequest, ConnectSessionResponse, GetWorktreeSnapshotRequest,
     GetWorktreeSnapshotResponse, ListSessionsRequest, ListSessionsResponse, ResumeSessionResponse,
     SessionEntry, StartSessionEvent, StartSessionRequest, StartSessionResponse,
@@ -89,7 +89,7 @@ impl LaunchSessions {
         &self,
         request: Request<StartSessionRequest>,
     ) -> Result<Response<StartSessionResponse>, Status> {
-        let conn_req: tddy_service::proto::session::StartSessionRequest =
+        let conn_req: tddy_service_interface::proto::session::StartSessionRequest =
             crate::family_proto_bridge::wire_same(&request.into_inner())?;
         let conn_resp = self
             .start_session_core(conn_req, &AttachmentProgressSink::discarding())
@@ -302,7 +302,7 @@ impl LaunchSessions {
         request: Request<StartSessionRequest>,
     ) -> Result<Response<MpscResultStream<StartSessionEvent>>, Status> {
         self.rpc_activity.record();
-        let req: tddy_service::proto::session::StartSessionRequest =
+        let req: tddy_service_interface::proto::session::StartSessionRequest =
             crate::family_proto_bridge::wire_same(&request.into_inner())?;
         // Authenticate before classifying the route: forwarding opens an outbound RPC to a peer and
         // holds a pending-call slot on both hosts for the forward's whole deadline, so an

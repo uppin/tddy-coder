@@ -7,7 +7,7 @@ use std::process::ExitStatus;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tddy_service::proto::remote_git::GitServerFrame;
+use tddy_service_interface::proto::remote_git::GitServerFrame;
 use tokio::io::AsyncReadExt;
 use tokio::sync::oneshot;
 

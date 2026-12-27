@@ -10,7 +10,7 @@
 
 use tddy_coding_agent_specs::Capability;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::spec_launch::HostCodingAgents;
 
@@ -146,7 +146,7 @@ pub(crate) fn on_home_worktree(
 mod tests {
     use pretty_assertions::assert_eq;
     use tddy_rpc::Code;
-    use tddy_service::proto::session::{session_target, CoderTarget, SessionTarget, SshTarget};
+    use tddy_service_interface::proto::session::{session_target, CoderTarget, SessionTarget, SshTarget};
 
     use super::*;
 

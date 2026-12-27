@@ -1363,7 +1363,7 @@ async fn close_conversation(
         // in flight would be one nothing can ever finish.
         report_local_conversation_state(
             agent_id,
-            tddy_service::proto::types::SessionAgentStatus::Idle,
+            tddy_service_interface::proto::types::SessionAgentStatus::Idle,
             "conversation cancelled",
         )
         .await;
@@ -2748,10 +2748,10 @@ mod tests {
             .split_once('@')
             .expect("a roster agent id is qualified");
         crate::session_agents::session_agent_roster().apply_snapshot(
-            tddy_service::proto::session_agents_svc::SessionAgentRoster {
+            tddy_service_interface::proto::session_agents_svc::SessionAgentRoster {
                 session_id: "1790497976955-remote-roster".to_string(),
                 rev: crate::next_roster_rev(),
-                agents: vec![tddy_service::proto::session_agents_svc::SessionAgentEntry {
+                agents: vec![tddy_service_interface::proto::session_agents_svc::SessionAgentEntry {
                     agent_id: agent_id.to_string(),
                     name: name.to_string(),
                     daemon_instance_id: daemon.to_string(),

@@ -14,9 +14,9 @@
 mod schema;
 
 use serde::{Deserialize, Serialize};
-use tddy_service::proto::session::session_attachment::Source;
-use tddy_service::proto::session::{HostDocumentRef, SessionAttachment, StartSessionRequest};
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::session::session_attachment::Source;
+use tddy_service_interface::proto::session::{HostDocumentRef, SessionAttachment, StartSessionRequest};
+use tddy_service_interface::proto::types::HostDocumentScope;
 
 /// The exec tool's name.
 pub const START_SESSION: &str = "StartSession";
@@ -124,7 +124,7 @@ const ATTACHMENT_SCOPES: [HostDocumentScope; 5] = [
 /// schema lists.
 mod scope_by_proto_name {
     use serde::{de::Error, Deserialize, Deserializer, Serializer};
-    use tddy_service::proto::types::HostDocumentScope;
+    use tddy_service_interface::proto::types::HostDocumentScope;
 
     use super::ATTACHMENT_SCOPES;
 

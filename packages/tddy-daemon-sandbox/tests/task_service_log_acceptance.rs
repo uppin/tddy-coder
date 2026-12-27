@@ -11,7 +11,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tddy_daemon_sandbox::task_service::TaskServiceImpl;
 use tddy_rpc::Request;
-use tddy_service::proto::tasks::{
+use tddy_service_interface::proto::tasks::{
     ChannelKindProto, GrepTaskOutputRequest, ListTasksRequest, LogStreamProto,
     ReadTaskOutputRequest, TaskService, TaskStatusProto, WatchTaskRequest,
 };

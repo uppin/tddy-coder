@@ -19,7 +19,7 @@ use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::Status;
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 
 use crate::session_file_upload::{contained_canonical_dir_on, validate_segment};
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;

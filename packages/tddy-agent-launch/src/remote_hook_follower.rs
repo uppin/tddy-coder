@@ -665,8 +665,8 @@ mod tests {
     impl HookReportDelivery for ARecordingDaemon {
         async fn report_session_status(
             &self,
-            request: tddy_service::proto::activity::ReportSessionStatusRequest,
-        ) -> Result<tddy_service::proto::activity::ReportSessionStatusResponse, HookDeliveryError>
+            request: tddy_service_interface::proto::activity::ReportSessionStatusRequest,
+        ) -> Result<tddy_service_interface::proto::activity::ReportSessionStatusResponse, HookDeliveryError>
         {
             self.statuses
                 .lock()
@@ -677,7 +677,7 @@ mod tests {
 
         async fn report_agent_activity(
             &self,
-            request: tddy_service::proto::activity::ReportAgentActivityRequest,
+            request: tddy_service_interface::proto::activity::ReportAgentActivityRequest,
         ) -> Result<(), HookDeliveryError> {
             self.activities
                 .lock()
@@ -688,8 +688,8 @@ mod tests {
 
         async fn await_question_answer(
             &self,
-            _request: tddy_service::proto::activity::AwaitQuestionAnswerRequest,
-        ) -> Result<tddy_service::proto::activity::AwaitQuestionAnswerResponse, HookDeliveryError>
+            _request: tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest,
+        ) -> Result<tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse, HookDeliveryError>
         {
             Ok(Default::default())
         }

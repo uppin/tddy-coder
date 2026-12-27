@@ -2,14 +2,14 @@
 use std::sync::Arc;
 
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::host::*;
+use tddy_service_interface::proto::host::*;
 
 use crate::host_tooling::HostToolingProbe;
 use crate::host_tooling::{GitIdentity, GithubCliStatus, HostTooling, ProbeOutcome};
 use crate::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use crate::service::HostServiceImpl;
 use std::sync::Mutex as StdMutex;
-use tddy_service::proto::host::HostService;
+use tddy_service_interface::proto::host::HostService;
 
 use tddy_daemon_extensions::NoPeerForwarding;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
@@ -449,7 +449,7 @@ async fn host_tooling_calls_naming_different_github_hosts_are_probed_separately(
 async fn host_tooling_offers_the_booted_simulators_as_desktop_channels() {
     // Given
     let simulator = HostRemoteDesktop {
-        outcome: tddy_service::proto::host::ProbeOutcome::Ok as i32,
+        outcome: tddy_service_interface::proto::host::ProbeOutcome::Ok as i32,
         protocol: 3,
         can_bridge: true,
         desktop_reachable: true,

@@ -2,7 +2,7 @@ use crate::start_session_args::ATTACHMENT_SCOPES;
 use crate::start_session_args::{AgentChoice, StartChoices};
 use serde_json::{json, Map, Value};
 use tddy_core::session_metadata::ORCHESTRATOR_ROLE;
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 
 /// The permission modes the injected agents' launches take, in injected order, with the empty
 /// choice (the agent's own default) first.

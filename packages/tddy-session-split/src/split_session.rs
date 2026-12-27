@@ -1031,8 +1031,8 @@ mod tests {
     fn an_agent_on_the_roster(
         name: &str,
         replaces: &[&str],
-    ) -> tddy_service::proto::session_agents_svc::SessionAgentEntry {
-        tddy_service::proto::session_agents_svc::SessionAgentEntry {
+    ) -> tddy_service_interface::proto::session_agents_svc::SessionAgentEntry {
+        tddy_service_interface::proto::session_agents_svc::SessionAgentEntry {
             agent_id: format!("{name}@codebase-host"),
             name: name.to_string(),
             daemon_instance_id: "codebase-host".to_string(),
@@ -1078,7 +1078,7 @@ mod tests {
     /// The flags a split session spawns with, given the roster its codebase daemon holds.
     fn split_args_for_roster(
         session_dir: &Path,
-        agents: &[tddy_service::proto::session_agents_svc::SessionAgentEntry],
+        agents: &[tddy_service_interface::proto::session_agents_svc::SessionAgentEntry],
     ) -> Vec<String> {
         agent_argv::split_claude_extra_args(
             &tddy_fs_testing::DiskFs,
@@ -1462,7 +1462,7 @@ mod withdrawal_contract_tests {
 #[cfg(test)]
 mod roster_seed_tests {
     use super::agent_argv::roster_seed_env_pairs;
-    use tddy_service::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
+    use tddy_service_interface::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
 
     fn a_roster_attaching(agent_ids: &[&str]) -> SessionAgentRoster {
         SessionAgentRoster {

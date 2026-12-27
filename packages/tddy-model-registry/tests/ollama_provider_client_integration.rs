@@ -11,7 +11,7 @@ use tddy_model_registry::{
     CredentialStyle, ModelRegistryError, OllamaProviderClient, OpenAiCompatibleProviderClient,
     ProviderClient, ProviderHttp,
 };
-use tddy_service::proto::models::ModelLoadState;
+use tddy_service_interface::proto::models::ModelLoadState;
 use tddy_testing_commons::{
     a_stub_http_endpoint_replying_in_sequence, a_stub_http_endpoint_routing, RoutedStubHttpEndpoint,
 };

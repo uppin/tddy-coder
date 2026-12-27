@@ -10,7 +10,7 @@ use crate::session_token_v2::{
     SessionClaims, SessionTokenAuthority, SessionTokenSigner, TokenKind,
 };
 
-use tddy_service::proto::auth::{
+use tddy_service_interface::proto::auth::{
     AuthService as AuthServiceTrait, DeviceLoginState, ExchangeCodeRequest, ExchangeCodeResponse,
     GetAuthStatusRequest, GetAuthStatusResponse, GetAuthUrlRequest, GetAuthUrlResponse,
     GitHubCredentialState, GitHubUser as ProtoGitHubUser, LogoutRequest, LogoutResponse,
@@ -432,7 +432,7 @@ mod tests {
     use super::*;
     use crate::stub::StubGitHubProvider;
     use tddy_rpc::RpcBridge;
-    use tddy_service::proto::auth::AuthServiceServer;
+    use tddy_service_interface::proto::auth::AuthServiceServer;
 
     fn setup() -> (StubGitHubProvider, GitHubUser) {
         let stub = StubGitHubProvider::new("https://github.com", "test-client-id");

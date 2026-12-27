@@ -8,7 +8,7 @@ use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, StartSessionRequest,
 };
 

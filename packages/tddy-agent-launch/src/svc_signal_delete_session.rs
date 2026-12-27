@@ -3,7 +3,7 @@ use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, SignalSessionRequest, SignalSessionResponse,
 };
 use tddy_session_activity::session_deletion;
@@ -31,7 +31,7 @@ use crate::terminate_task::{
     TERMINATE_TASK_KIND,
 };
 use tddy_rpc::Request;
-use tddy_service::proto::session::{Signal, StopOutcome};
+use tddy_service_interface::proto::session::{Signal, StopOutcome};
 
 mod target_records;
 use target_records::{
@@ -635,7 +635,7 @@ pub(crate) async fn remove_recorded_session_pointer(
 /// Whether `signal` (a `Signal` proto value) asks the agent to stop: SIGTERM or SIGKILL. SIGINT
 /// interrupts a turn and leaves the session running.
 fn ends_the_agent(signal: i32) -> bool {
-    use tddy_service::proto::session::Signal;
+    use tddy_service_interface::proto::session::Signal;
     matches!(
         Signal::try_from(signal),
         Ok(Signal::Sigterm) | Ok(Signal::Sigkill)

@@ -1,7 +1,7 @@
 use super::HostServiceImpl;
 
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     CoderWorkspace as ListedWorkspace, ListCoderWorkspacesRequest, ListCoderWorkspacesResponse,
     ProbeOutcome,
 };
@@ -15,7 +15,7 @@ impl HostServiceImpl {
     /// fails without a request leaving this daemon — and the deployment is asked through
     /// [`crate::coder_workspaces::CoderWorkspaceSource`].
     ///
-    /// [`HostService::list_coder_workspaces`]: tddy_service::proto::host::HostService::list_coder_workspaces
+    /// [`HostService::list_coder_workspaces`]: tddy_service_interface::proto::host::HostService::list_coder_workspaces
     pub(crate) async fn list_coder_workspaces_impl(
         &self,
         request: Request<ListCoderWorkspacesRequest>,

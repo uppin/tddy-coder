@@ -26,7 +26,7 @@ use tddy_agent_launch::transcript_follower::{
 };
 use tddy_coding_agent_specs::{TranscriptEntry, TranscriptSource};
 use tddy_remote_shell::{ExecOutput, InMemoryShell, LocalShell};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse, ReportAgentActivityRequest,
     ReportSessionStatusRequest, ReportSessionStatusResponse,
 };

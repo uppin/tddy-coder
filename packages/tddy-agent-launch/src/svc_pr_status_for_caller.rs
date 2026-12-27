@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use crate::work_queue_parent;
 use tddy_session_split::service_util;
 
-use tddy_service::proto::types::BranchSession;
+use tddy_service_interface::proto::types::BranchSession;
 
-use tddy_service::proto::session::BranchConflict;
+use tddy_service_interface::proto::session::BranchConflict;
 
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::managed_launch::prepare_managed_workflow_inner;
 
@@ -15,9 +15,9 @@ use crate::managed_launch::ManagedLaunch;
 
 use std::sync::Arc;
 
-use tddy_service::proto::work_queue::LinkWorkItemRequest;
+use tddy_service_interface::proto::work_queue::LinkWorkItemRequest;
 
-use tddy_service::proto::work_queue::ResolveWorkItemBaseRequest;
+use tddy_service_interface::proto::work_queue::ResolveWorkItemBaseRequest;
 
 use tddy_rpc::Request;
 

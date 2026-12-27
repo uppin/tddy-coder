@@ -126,11 +126,11 @@ pub async fn dispatch_via_daemon_http(
 /// [`dispatch_via_daemon_http`] for a request already built.
 pub(crate) async fn dispatch_request_via_daemon_http(
     daemon_url: &str,
-    request: &tddy_service::proto::exec_tools::ExecuteToolRequest,
+    request: &tddy_service_interface::proto::exec_tools::ExecuteToolRequest,
 ) -> String {
     use prost::Message;
     use tddy_rpc::RpcClientTransport as _;
-    use tddy_service::proto::exec_tools::ExecuteToolResponse;
+    use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
     // The daemon's `/rpc` mount decodes the body with the generated request type, so the request goes
     // as protobuf and the answer is decoded with the generated response type.
@@ -167,8 +167,8 @@ pub(crate) fn execute_tool_request(
     envelope: &SessionToolEnvelope,
     tool_name: &str,
     args: &serde_json::Value,
-) -> tddy_service::proto::exec_tools::ExecuteToolRequest {
-    tddy_service::proto::exec_tools::ExecuteToolRequest {
+) -> tddy_service_interface::proto::exec_tools::ExecuteToolRequest {
+    tddy_service_interface::proto::exec_tools::ExecuteToolRequest {
         session_token: envelope.session_token.clone(),
         session_id: envelope.session_id.clone(),
         tool_name: tool_name.to_string(),
@@ -198,10 +198,10 @@ pub async fn dispatch_via_rpc_transport(
 /// builds with its conversation named.
 pub(crate) async fn dispatch_request_via_rpc_transport(
     client: &std::sync::Arc<dyn tddy_rpc::RpcClientTransport>,
-    request: tddy_service::proto::exec_tools::ExecuteToolRequest,
+    request: tddy_service_interface::proto::exec_tools::ExecuteToolRequest,
 ) -> String {
     use prost::Message;
-    use tddy_service::proto::exec_tools::ExecuteToolResponse;
+    use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
     let response_bytes = match client
         .call_unary(
@@ -266,10 +266,10 @@ pub async fn dispatch_via_streaming_rpc(
 /// [`dispatch_via_streaming_rpc`] for a request already built.
 pub(crate) async fn dispatch_request_via_streaming_rpc(
     client: &std::sync::Arc<dyn tddy_rpc::RpcClientTransport>,
-    request: tddy_service::proto::exec_tools::ExecuteToolRequest,
+    request: tddy_service_interface::proto::exec_tools::ExecuteToolRequest,
 ) -> String {
     use prost::Message;
-    use tddy_service::proto::exec_tools::ExecuteToolChunk;
+    use tddy_service_interface::proto::exec_tools::ExecuteToolChunk;
 
     let (session_id, daemon_instance_id, tool_name) = (
         &request.session_id,

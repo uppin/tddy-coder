@@ -13,7 +13,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::ORCHESTRATOR_ROLE;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_split::split_ports::TokenBearer;
 use tddy_worktree_service::home_worktree::{ensure_session_home_worktree, home_worktree_path};
 

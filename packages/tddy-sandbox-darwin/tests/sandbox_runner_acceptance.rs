@@ -8,9 +8,9 @@ use tddy_sandbox::format_egress_logs_on;
 use tddy_sandbox_darwin::{connect_sandbox_client, SandboxRunnerArgs};
 use tddy_sandbox_fixtures::write_exec_plan;
 use tddy_sandbox_runner::run_exec_plan;
-use tddy_service::proto::exec_tools::ExecuteToolResponse;
-use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
-use tddy_service::proto::sandbox::{
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
+use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
+use tddy_service_interface::proto::sandbox::{
     EchoRequest, EchoStreamFrame, HostPoll, SandboxInput, SessionFrame, SubscribeTerminal,
 };
 use tokio_stream::wrappers::ReceiverStream;

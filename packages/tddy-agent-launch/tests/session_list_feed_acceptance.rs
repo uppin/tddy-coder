@@ -10,8 +10,8 @@ use tddy_agent_launch::session_list_feed::{
     FeedPacing, PeerListing, PeerSessionLister, SessionListEvents, SessionListFeed, SessionLister,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::session::session_list_event::Event;
-use tddy_service::proto::session::{SessionEntry, SessionListSnapshot, SessionRemoved};
+use tddy_service_interface::proto::session::session_list_event::Event;
+use tddy_service_interface::proto::session::{SessionEntry, SessionListSnapshot, SessionRemoved};
 
 const THIS_HOST: &str = "mac-studio";
 const PEER: &str = "udoo";
@@ -426,7 +426,7 @@ async fn a_reopened_watch_snapshots_the_hosts_current_answer_not_the_last_listin
 // ── starts (`#start-tab` 3/8) ────────────────────────────────────────────────────────────────
 
 use tddy_agent_launch::session_list_starts::StartLister;
-use tddy_service::proto::session::{SessionStartEntry, SessionStartRemoved, SessionStartState};
+use tddy_service_interface::proto::session::{SessionStartEntry, SessionStartRemoved, SessionStartState};
 
 fn a_start(task_id: &str, state: SessionStartState, latest_line: &str) -> SessionStartEntry {
     SessionStartEntry {
@@ -611,7 +611,7 @@ async fn a_watcher_not_asking_for_starts_never_sees_a_start_event() {
 
 // ── a peer's starts (`#start-tab` 6/8) ───────────────────────────────────────────────────────
 
-use tddy_service::proto::session::{UnreachableSessionHost, UnreachableSessionHosts};
+use tddy_service_interface::proto::session::{UnreachableSessionHost, UnreachableSessionHosts};
 
 fn a_peers_start(task_id: &str, state: SessionStartState, latest_line: &str) -> SessionStartEntry {
     SessionStartEntry {

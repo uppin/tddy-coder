@@ -10,7 +10,7 @@
 //! branch-conflict guard — is the generic start's own.
 
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::{StartSessionRequest, StartSessionResponse};
+use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 use tddy_task::CancellationToken;

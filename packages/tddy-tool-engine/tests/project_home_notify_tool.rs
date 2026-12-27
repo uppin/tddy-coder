@@ -7,7 +7,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::agent_notification_limits::{MAX_BODY_CHARS, MAX_TITLE_CHARS};
-use tddy_service::proto::activity::NotificationLevel;
+use tddy_service_interface::proto::activity::NotificationLevel;
 use tddy_tool_engine::project_home_notify_tools::{
     is_project_home_notify_tool, notify_operator_tool_def, NotifyOperatorArgs, OperatorNotice,
     NOTIFY_OPERATOR,

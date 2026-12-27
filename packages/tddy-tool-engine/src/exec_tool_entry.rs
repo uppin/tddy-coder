@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use tddy_rpc::RpcService;
-use tddy_service::proto::exec_tools::{ExecToolService, ExecToolServiceServer};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecToolServiceServer};
 
 /// The coordinate `exec_tools.proto`'s four methods are served at.
 pub const EXEC_TOOL_SERVICE: &str = "exec_tools.ExecToolService";

@@ -8,7 +8,7 @@
 /// telling the main agent it is idle would have it dispatch work to a row the daemon cannot
 /// currently account for.
 fn agent_status_word(status: i32) -> &'static str {
-    use tddy_service::proto::types::SessionAgentStatus;
+    use tddy_service_interface::proto::types::SessionAgentStatus;
     match SessionAgentStatus::try_from(status) {
         Ok(SessionAgentStatus::Idle) => "idle",
         Ok(SessionAgentStatus::Running) => "running",
@@ -23,7 +23,7 @@ fn agent_status_word(status: i32) -> &'static str {
 /// The clone state as a word. `local` is a state of its own, not a synonym for `ready`: there is no
 /// checkout behind a local agent, so saying "ready" would imply one exists.
 fn clone_state_word(state: i32) -> &'static str {
-    use tddy_service::proto::session_agents_svc::AgentCloneState;
+    use tddy_service_interface::proto::session_agents_svc::AgentCloneState;
     match AgentCloneState::try_from(state) {
         Ok(AgentCloneState::Local) => "local",
         Ok(AgentCloneState::Provisioning) => "provisioning",
@@ -90,7 +90,7 @@ pub(super) const SUBAGENT_STATUS_MAX_WAIT_MS: u64 = 120_000;
 /// but only one of them is worth waiting through, so this is the wait's condition rather than
 /// promptability itself.
 pub(super) fn readiness_is_settled(status: i32) -> bool {
-    use tddy_service::proto::types::SessionAgentStatus as Status;
+    use tddy_service_interface::proto::types::SessionAgentStatus as Status;
     match Status::try_from(status) {
         // The one state a later frame is expected to move out of: the checkout behind the agent is
         // still being built, which is precisely what the caller asked to be told about.

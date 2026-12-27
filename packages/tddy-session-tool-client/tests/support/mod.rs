@@ -17,7 +17,7 @@ use tddy_connectrpc::connect_router;
 use tddy_rpc::{
     MultiRpcService, Request, Response, RpcBridge, RpcService, ServiceEntry, Status, Streaming,
 };
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ApprovalRequest, ApprovalResponse, ConversationWorktreeRequest, ConversationWorktreeResponse,
     ExecToolService, ExecToolServiceServer, ExecuteToolChunk, ExecuteToolRequest,
     ExecuteToolResponse, ListExecToolsRequest, ListExecToolsResponse, ListSessionToolCallsRequest,

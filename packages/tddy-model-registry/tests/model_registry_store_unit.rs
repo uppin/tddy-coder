@@ -14,7 +14,7 @@ use tddy_model_registry::{
     ModelRegistryStore, NewAssistant, NewProvider, MAX_PROVIDER_DETAIL_BYTES,
     MAX_SYSTEM_PROMPT_BYTES,
 };
-use tddy_service::proto::models::{ModelEntry, ModelLoadState, ProviderEntry, ProviderKind};
+use tddy_service_interface::proto::models::{ModelEntry, ModelLoadState, ProviderEntry, ProviderKind};
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -1004,7 +1004,7 @@ async fn projects_an_assistant_onto_an_agent_def_that_withdraws_the_tools_it_tak
 #[test]
 fn refuses_to_project_an_assistant_whose_provider_is_not_the_one_it_names() {
     // Given an assistant built on `prov-ollama` and a row for a different provider
-    let assistant = tddy_service::proto::models::AssistantEntry {
+    let assistant = tddy_service_interface::proto::models::AssistantEntry {
         assistant_id: "asst-1".to_string(),
         name: "repo-reader".to_string(),
         label: "Repo Reader".to_string(),
@@ -1848,7 +1848,7 @@ async fn an_updated_assistant_changes_its_usage_notes() {
 #[test]
 fn a_registry_assistant_projects_usage_notes_into_its_agent_def() {
     // Given an assistant carrying notes, and its provider
-    let assistant = tddy_service::proto::models::AssistantEntry {
+    let assistant = tddy_service_interface::proto::models::AssistantEntry {
         assistant_id: "asst-1".to_string(),
         name: "repo-reader".to_string(),
         label: "Repo Reader".to_string(),

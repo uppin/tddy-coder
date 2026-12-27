@@ -3,7 +3,7 @@ use crate::service::Linking;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tddy_credentials::{CredentialRecord, ProviderId};
 use tddy_rpc::Status;
-use tddy_service::proto::accounts::{LinkState, PollLinkAccountResponse};
+use tddy_service_interface::proto::accounts::{LinkState, PollLinkAccountResponse};
 
 /// Deduplicate against what the vault holds and write the result. Mints nothing.
 pub(super) fn store_link(
