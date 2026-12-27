@@ -1,16 +1,16 @@
 /**
- * Builds the changed Rust code, then tests and lints it at the same time.
+ * Builds the libraries of the changed Rust code, then tests and lints it at the same time.
  *
  *   bun scripts/bazel-changed.ts build --selection <dir>
  *   bun scripts/bazel-changed.ts check --selection <dir>
  *
  * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. `check` runs one `bazel test` with the
  * lint's aspects on, because one workspace runs one Bazel command at a time, and one command reuses what `build`
- * compiled. Bazel runs a test although a lint finding failed its target, and the other way round; its event file
+ * compiled. It links the programs, which the lint needs none of. Bazel runs a test although a lint finding failed its target, and the other way round; its event file
  * says which of the two failed. `check` prints `tests=` and `lint=` (`success` or `failure`) for $GITHUB_OUTPUT.
  *
  * Not run: tests that need something of the host (tagged `external`) and end-to-end tests (tagged `e2e`). They are
- * built and linted.
+ * only linted.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
@@ -96,7 +96,7 @@ const COMMON = ["--keep_going", "--skip_incompatible_explicit_targets"];
 
 function build(selection: string): boolean {
   const targets = join(selection, "build.txt");
-  console.error(`bazel-changed: building ${labelsOf(targets).length} target(s)`);
+  console.error(`bazel-changed: building ${labelsOf(targets).length} library target(s)`);
   if (labelsOf(targets).length === 0) return true;
   return run("bazel-run.sh", "build", ...COMMON, `--target_pattern_file=${targets}`) === 0;
 }

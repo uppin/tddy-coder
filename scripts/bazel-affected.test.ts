@@ -80,11 +80,14 @@ describe("the changed Rust code", () => {
     sources: sources.map((file) => `//packages/core:${file}`),
   });
   const CHANGED: Graph = {
-    packages: ["", "packages/core", "packages/app", "tools/lint-canary"],
+    packages: ["", "packages/core", "packages/app", "packages/testkit", "packages/wire", "tools/lint-canary"],
     rules: [
+      core("bin-core", "rust_binary", ["src/main.rs"]),
+      rule("//packages/testkit:testkit", "rust_library", ["//packages/wire:wire", "@crates//:serde"]),
+      rule("//packages/wire:wire", "rust_library", []),
       core("core", "rust_library", ["src/lib.rs"]),
       core("core-unit", "rust_test", []),
-      core("test-shape", "rust_test", ["tests/shape.rs", "tests/support/mod.rs"]),
+      { ...core("test-shape", "rust_test", ["tests/shape.rs", "tests/support/mod.rs"]), inputs: [...CORE_FILES, "//packages/core:core", "//packages/testkit:testkit"] },
       core("test-flow_e2e", "rust_test", ["tests/flow_e2e.rs"], ["e2e"]),
       core("nonhermetic-test-size", "rust_test", ["tests/size.rs", "tests/support/mod.rs"], [...NONHERMETIC, "host-root"]),
       core("build-script_", "rust_binary", ["build.rs"], ["manual"]),
@@ -98,8 +101,8 @@ describe("the changed Rust code", () => {
   const ALL_OF_CORE = {
     scope: "changed" as const,
     reason: "the change is in 1 package(s)",
-    build: inCore("core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"),
-    check: inCore("build-script_", "core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"),
+    build: [...inCore("core"), "//packages/testkit:testkit", "//packages/wire:wire"],
+    check: inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"),
     tests: inCore("core-unit", "test-shape"),
   };
 
@@ -113,13 +116,21 @@ describe("the changed Rust code", () => {
     expect(scopeOf(change)).toEqual(ALL_OF_CORE);
   });
 
-  test("tests that are end-to-end or need the host are built and linted, not run", () => {
+  test("the libraries that the lint and the tests both use are built first, and no program is", () => {
+    // Given a test alone, which uses the library it tests and a testkit with a library of its own
+    const { build, check } = scopeOf(modified("packages/core/tests/shape.rs"));
+
+    // Then
+    expect(check).toEqual(inCore("test-shape"));
+    expect(build).toEqual([...inCore("core"), "//packages/testkit:testkit", "//packages/wire:wire"]);
+  });
+
+  test("tests that are end-to-end or need the host are linted, not run", () => {
     // When
-    const { build, check, tests } = scopeOf(modified("packages/core/src/lib.rs"));
+    const { check, tests } = scopeOf(modified("packages/core/src/lib.rs"));
 
     // Then
     for (const label of inCore("test-flow_e2e", "nonhermetic-test-size")) {
-      expect(build).toContain(label);
       expect(check).toContain(label);
       expect(tests).not.toContain(label);
     }

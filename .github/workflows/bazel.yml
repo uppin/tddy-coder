@@ -15,7 +15,7 @@ name: Bazel
 #                         junit-rust-shard artifacts (scripts/bazel-junit.ts)
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
 #                         master ships (scripts/bazel-release-check.sh); in the sum
-#   Changed Rust code     builds the changed crates and their tests, then tests and lints them at the same
+#   Changed Rust code     builds the libraries of the changed crates, then tests and lints them at the same
 #                         time (scripts/bazel-changed.ts); on one runner
 #   Rust build, Rust tests, Rust lint
 #                         the checks the ruleset requires: the three results of that job
@@ -355,8 +355,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: df -h /
 
-  # The changed Rust code, on one runner: built first, production code and tests alike, then tested and linted at
-  # the same time. One job, so that the tests and the lint reuse what the build compiled (scripts/bazel-changed.ts).
+  # The changed Rust code, on one runner: first the libraries that the lint and the tests both use, then the tests
+  # and the lint at the same time. One job, so that both reuse those libraries (scripts/bazel-changed.ts).
   # What changed is a crate whose production code changed, with its tests, or a changed test alone; a change that
   # can alter every target selects everything (`changedScope` in scripts/bazel-affected.ts). The three checks the
   # ruleset requires read this job's outputs.
@@ -447,7 +447,7 @@ jobs:
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
 
-      - name: Build the production code and the tests
+      - name: Build the libraries that the lint and the tests use
         id: build
         if: steps.scope.outputs.scope != 'none'
         run: bun scripts/bazel-changed.ts build --selection "$RUNNER_TEMP/changed"
@@ -457,7 +457,7 @@ jobs:
         if: steps.scope.outputs.scope != 'none'
         run: bun scripts/bazel-changed.ts check --selection "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
 
-      # After the lint, which compiles a few more crates, and whatever it and the tests found.
+      # After the tests and the lint, which compile more crates, and whatever it and the tests found.
       - name: Save the compiled third-party crates
         if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.crates.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
