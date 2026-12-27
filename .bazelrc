@@ -77,6 +77,18 @@ test:cgroups --test_tag_filters=cgroups
 # //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance …`.
 test:seatbelt --test_tag_filters=seatbelt
 
+# Non-hermetic livekit tests (`nonhermetic-test-*`, tagged external/no-sandbox/livekit): they join a
+# LiveKit server (`LIVEKIT_TESTKIT_WS_URL`), which the caller names or `scripts/bazel-livekit.sh`
+# starts and stops. The variable is forwarded when a direct `bazel test` exports it;
+# `scripts/bazel-livekit.sh` passes its value, which also reaches tests through
+# `scripts/bazel-run.sh`'s empty environment. A run without a server fails the tests loudly.
+test:livekit --test_env=LIVEKIT_TESTKIT_WS_URL
+test:livekit --test_tag_filters=livekit
+# As nextest ran them: up to four tests against the one server at a time (a 4-core runner's width,
+# one test per process). A test that joins a server under its own room runs beside the others.
+test:livekit --local_test_jobs=4
+test:livekit --test_arg=--test-threads=1
+
 # Non-hermetic host-tools tests (`nonhermetic-test-*`, tagged external/no-sandbox/host-tools): tests
 # (`tddy-session-lifecycle`) that run `tmux`, `ssh` or `ssh-keygen` from the host, which Bazel does not
 # deliver (`tmux` sits in /opt/homebrew/bin on macOS, off the sandbox's PATH). The host's PATH is

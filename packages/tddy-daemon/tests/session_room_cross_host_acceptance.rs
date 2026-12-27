@@ -47,13 +47,15 @@ use tddy_testing_commons::wait::eventually_awaiting;
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
-/// The common room both daemons meet in, named afresh for each run of this suite. The LiveKit
-/// server is shared with every other checkout running these suites against the same testkit
-/// container, and daemons with this suite's fixed instance ids in a fixed room would discover — and
-/// collide with — another run's.
-fn the_common_room() -> &'static str {
-    static NAME: OnceLock<String> = OnceLock::new();
-    NAME.get_or_init(|| format!("session-room-split-lobby-{}", uuid::Uuid::new_v4()))
+/// The common room both daemons meet in, named afresh for each fixture — not once per process.
+/// The LiveKit server is shared with every other checkout running these suites against the same
+/// testkit container, and daemons with this suite's fixed instance ids in a fixed room would
+/// discover — and collide with — another run's. Bazel runs the `#[serial]` tests of one binary in
+/// one process (nextest gave each its own), so four daemon generations would otherwise reuse one
+/// lobby and fight over the same two identities: a generation's participant leaving as the next
+/// joins is a duplicate-identity fight the peer registry reads as the peer's departure.
+fn a_common_room() -> String {
+    format!("session-room-split-lobby-{}", uuid::Uuid::new_v4())
 }
 /// The daemon that runs the agent — this session's facilitating daemon, and its room's host.
 const AGENT_INSTANCE_ID: &str = "session-room-agent-host";
@@ -243,11 +245,11 @@ fn write_daemon_yaml(
     ws_url: &str,
     instance_id: &str,
     os_user: &str,
+    common_room: &str,
 ) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("daemon.yaml");
     let true_path = true_bin();
-    let common_room = the_common_room();
     let yaml = format!(
         r#"
 daemon_instance_id: {instance_id}
@@ -286,8 +288,9 @@ async fn a_daemon(
     os_user: &str,
     repo: &Path,
     claude_binary: &str,
+    common_room: &str,
 ) -> Daemon {
-    let (config_dir, config_path) = write_daemon_yaml(ws_url, instance_id, os_user);
+    let (config_dir, config_path) = write_daemon_yaml(ws_url, instance_id, os_user, common_room);
     let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
         .expect("daemon.yaml must load");
 
@@ -374,9 +377,10 @@ async fn serve_rpc_participant(
     ws_url: &str,
     instance_id: &str,
     service: Arc<DaemonSessionHost>,
+    common_room: &str,
 ) -> tokio::task::JoinHandle<()> {
     let token = livekit
-        .generate_token(the_common_room(), &rpc_identity(instance_id))
+        .generate_token(common_room, &rpc_identity(instance_id))
         .expect("LiveKit token for a daemon's RPC participant");
     daemon_rpc_participant::serve_daemon_rpc_participant(ws_url, &token, &service).await
 }
@@ -434,12 +438,14 @@ impl SplitSession {
             .build();
         let claude_stub = claude_stub.to_str().expect("stub path is valid UTF-8");
 
+        let common_room = a_common_room();
         let codebase = a_daemon(
             &ws_url,
             CODEBASE_INSTANCE_ID,
             &os_user,
             repo_dir.path(),
             claude_stub,
+            &common_room,
         )
         .await;
         let agent = a_daemon(
@@ -448,6 +454,7 @@ impl SplitSession {
             &os_user,
             repo_dir.path(),
             claude_stub,
+            &common_room,
         )
         .await;
 
@@ -456,11 +463,17 @@ impl SplitSession {
             &ws_url,
             CODEBASE_INSTANCE_ID,
             codebase.service.clone(),
+            &common_room,
         )
         .await;
-        let agent_rpc =
-            serve_rpc_participant(&livekit, &ws_url, AGENT_INSTANCE_ID, agent.service.clone())
-                .await;
+        let agent_rpc = serve_rpc_participant(
+            &livekit,
+            &ws_url,
+            AGENT_INSTANCE_ID,
+            agent.service.clone(),
+            &common_room,
+        )
+        .await;
 
         wait_until_discovered(&agent.service, a_caller_token(), CODEBASE_INSTANCE_ID).await;
         // Asked with a credential the codebase daemon issued itself: until it has discovered the

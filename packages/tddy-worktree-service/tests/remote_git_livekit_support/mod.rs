@@ -137,18 +137,7 @@ pub fn local_git(cwd: &Path, args: &[&str]) -> String {
 
 /// The client binary, built into the same target directory as this test.
 pub fn remote_git_repo_binary() -> PathBuf {
-    let mut dir = std::env::current_exe().expect("test executable path");
-    dir.pop(); // deps/
-    if dir.ends_with("deps") {
-        dir.pop();
-    }
-    let binary = dir.join("tddy-remote-git-repo");
-    assert!(
-        binary.exists(),
-        "tddy-remote-git-repo is not built at {}; build it before running this suite",
-        binary.display()
-    );
-    binary
+    tddy_workspace_bins::built_workspace_bin("tddy-remote-git-repo")
 }
 
 /// A repository containing a text file and a binary file — the binary one is what proves the pack
