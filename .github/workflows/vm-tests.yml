@@ -54,8 +54,8 @@ jobs:
     runs-on: ubuntu-24.04
     # Per leg, each with its reason beside it. A Bazel build on a runner starts with no build
     # outputs (the restored cache holds downloads only), so every leg compiles what it tests before
-    # it tests it. Each is well under GitHub's 360-minute ceiling, so a leg fails on its own
-    # timeout with logs.
+    # it tests it. Each is under GitHub's 360-minute ceiling, so a leg fails on its own timeout
+    # with logs rather than being killed by the platform.
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       # One suite's guest failing says nothing about the other's, and cancelling
@@ -94,9 +94,10 @@ jobs:
             suite: tddy_image_chain_acceptance
             filter: ""
             expected_passing: 1
-            # Up to 60 waiting for CI's `Rust build`, then a cold Bazel build that includes
-            # tddy-coder and libwebrtc, then two bakes and a boot. 90 left 30 for the last two.
-            timeout_minutes: 180
+            # The wait for a `Rust build` still queued for a runner has no limit of the script's
+            # own; only the hour once it runs does. Then a cold Bazel build that includes
+            # tddy-coder and libwebrtc, then two bakes and a boot.
+            timeout_minutes: 350
           # Every qemu target's tests that are not `#[ignore]`d: overlays, the image
           # library, the manifests, seed ISOs. No guest is booted. A test added to one
           # of them raises this count. The one ignored test of vm_library_acceptance
@@ -205,73 +206,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          # The CI run of the same trigger. A `#forcebuild` dispatch shares its
-          # head commit with the draft's gated `pull_request` run, whose
-          # `Rust build` was skipped — `--limit 1` must not land on that one.
-          # A cancelled twin of the same trigger (a draft-gate race) never
-          # builds either, so cancelled runs are not candidates. Nor is a run
-          # whose `Rust build` was skipped, or that finished without one: a PR
-          # readied after its push gets a `ready_for_review` run that is newer
-          # than the push's and skips every Rust job, and taking it as the
-          # newest candidate waited out the deadline on every re-run. The
-          # candidates are tried newest-first, and the first that builds (or may
-          # still) is the one waited on.
           EVENT: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          deadline=$((SECONDS + 3600))
-          while :; do
-            run_id=""
-            build=""
-            candidates=$(gh run list --commit "$HEAD_SHA" --workflow CI --event "$EVENT" --limit 10 \
-                           --json databaseId,conclusion \
-                           --jq '.[] | select(.conclusion != "cancelled") | .databaseId')
-            for candidate in $candidates; do
-              # `absent`: the run finished and never had a `Rust build` job; empty: it
-              # is still running and has not reached it yet, so it may still build.
-              state=$(gh run view "$candidate" --json status,jobs --jq '
-                [.jobs[] | select(.name=="Rust build")][0] as $job
-                | if $job == null then (if .status == "completed" then "absent" else "" end)
-                  else "\($job.status)/\($job.conclusion // "-")" end')
-              case "$state" in
-                completed/skipped|absent)
-                  echo "CI run $candidate skipped its Rust build; not a candidate."
-                  ;;
-                *)
-                  run_id=$candidate
-                  build=$state
-                  break
-                  ;;
-              esac
-            done
-            if [ -n "$run_id" ]; then
-              case "$build" in
-                completed/success)
-                  gh run download "$run_id" --name tddy-dist --dir dist
-                  ls -la dist
-                  exit 0
-                  ;;
-                completed/cancelled)
-                  # The run was cancelled while it was still the newest candidate (its
-                  # conclusion lands after its jobs'): a newer run for this commit replaced
-                  # it. Keep waiting for that one rather than failing on the cancel.
-                  echo "Rust build in run $run_id was cancelled; looking for the run that replaced it…"
-                  ;;
-                completed/*)
-                  echo "::error::CI's Rust build for $HEAD_SHA ended $build — nothing to deploy."
-                  exit 1
-                  ;;
-              esac
-              echo "Rust build is ${build:-not started yet}; waiting…"
-            else
-              echo "no CI run for $HEAD_SHA that builds yet; waiting…"
-            fi
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::CI's Rust build for $HEAD_SHA did not finish within an hour."
-              exit 1
-            fi
-            sleep 30
-          done
+        run: scripts/wait-for-rust-build.sh "$HEAD_SHA" "$EVENT" dist
 
       - name: Run ${{ matrix.suite }}
         env:

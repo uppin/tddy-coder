@@ -562,9 +562,14 @@ is **not a required check**. Separate from `ci.yml` on purpose: these boot real
 guests, and a CI run should report its own result rather than stay in progress
 until a VM finishes.
 
-Only the chain leg needs anything from CI, and only that leg waits for it — it
-polls for the `tddy-dist` artifact `Rust build` publishes for the same commit,
-failing if that build failed or never finished. Cancelled CI runs of the same
+Only the chain leg needs anything from CI, and only that leg waits for it —
+`scripts/wait-for-rust-build.sh` polls for the `tddy-dist` artifact `Rust
+build` publishes for the same commit. Its hour is not a total; it starts when
+the build stops being queued. A build waiting for a runner is therefore waited
+for however long the queue takes — the leg's own `timeout-minutes` ends that —
+a build that has been running for an hour fails, an hour in which no run of
+the commit builds fails too, and a build that failed ends the wait at once.
+Cancelled CI runs of the same
 trigger and commit — the stale twin a draft-gate race leaves behind — are
 ignored when it picks the run, since their `Rust build` never completes. So is a run whose `Rust
 build` was skipped or that finished without one — the `ready_for_review` run of a PR readied after

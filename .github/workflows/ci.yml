@@ -1629,6 +1629,7 @@ jobs:
           ./scripts/bazel-junit.test.ts
           ./scripts/bazel-shards-ci.test.ts
           ./scripts/ci-status.test.ts
+          ./scripts/wait-for-rust-build.test.ts
           ./scripts/bazel-release-check.test.ts
           ./scripts/bazel-coverage-check.test.ts
 
