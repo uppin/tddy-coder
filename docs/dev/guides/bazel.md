@@ -80,7 +80,7 @@ What differs from a binary cargo builds, and matters to product code:
 - **What it leaves out**: targets tagged `nonhermetic` (run them by label with their `--config`,
   [§ Non-hermetic tests](#non-hermetic-tests)) and the files a `BUILD.bazel` lists in `excluded_tests`, which have no
   target. `--test` naming one fails, and says which of the two it is, with the `--config` command for the first. A test
-  name that only those hold matches nothing. CI's cargo jobs still run the excluded files.
+  name that only those hold matches nothing.
 - Tests run in parallel, as on CI; cargo's `./test` passed `--test-threads=1`. An unchanged target that passed is
   reported `(cached)`, with its log, and the last line says how many ran (`Executed 0 out of 6 tests`).
   `scripts/bazel-run.sh test --nocache_test_results <label>` runs one again. `RUST_LOG` and `RUST_BACKTRACE` reach the
@@ -715,7 +715,7 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
   desktop builds on a Linux host of that architecture and does not cross-compile.
 
 **`webrtc-sys` (LiveKit's WebRTC FFI) links a prebuilt libwebrtc that its build script would download from GitHub; Bazel pins it instead.** `bazel/libwebrtc.bzl` declares the four host archives
-(`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`; `scripts/webrtc-prebuilt.test.ts` fails when the two drift) by SHA-256;
+(`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`) by SHA-256;
 `//bazel:libwebrtc` selects the one for the host (`@platforms`) and exposes its directory as the make variable `WEBRTC_DIR`; the `webrtc-sys` annotation in `MODULE.bazel` hands it to the build script as
 `LK_CUSTOM_WEBRTC` and to the crate's own compile as `compile_data` (rustc bundles `libwebrtc.a` into the rlib, so it must not also be a link input of whatever depends on it). Also in the annotation:
 `CXXFLAGS=-std=c++20` (the toolchain's `-std=c++17` is placed before the build script's, and rules_rust appends this variable last), and a patch that drops two symlinks the `cxx` bridge leaves in `OUT_DIR`

@@ -75,7 +75,8 @@
             pkgs.libxcb
             # Tauri (packages/tddy-desktop/src-tauri) → wry/tao on Linux: WebKitGTK 4.1 plus the
             # GTK stack it links against. macOS needs none of this — the webview is the system
-            # WKWebView. Without these, `cargo build --workspace` fails on Linux at pkg-config.
+            # WKWebView. Without these the desktop app has no webview stack to load at run time
+            # on Linux.
             pkgs.webkitgtk_4_1
             pkgs.libsoup_3
             pkgs.gtk3

@@ -496,10 +496,12 @@ branches freed per Step 0. Per layer K, bottom-up:
    ```
    Fix until green **locally**. Scope to the packages the layer touched and say so — a
    full-workspace run carries pre-existing noise, and attributing that noise to this layer wastes
-   everyone's time. If the layer changed dependencies, commit `Cargo.lock` / `bun.lock`: every CI
-   cargo invocation is `--locked` and a stale lockfile fails all three Rust checks at once. If it
-   added a test that shells out to a workspace binary, add that binary to the fixture-staging list
-   in `.github/workflows/ci.yml` — otherwise it passes here and fails in CI with "not built".
+   everyone's time. If the layer changed dependencies, commit `Cargo.lock` / `bun.lock`: Bazel
+   resolves what the lock file is missing by itself and says nothing, so `scripts/cargo-lock.ts`
+   refuses a lock file that lags the manifests and the stale one fails `Generated code`. If it
+   added a test that shells out to a workspace binary, stage it where the test finds it
+   (`test_bins` in the package's BUILD.bazel) — otherwise it passes here and fails in CI with
+   "not built".
 6. **Commit and push** — only fix-relevant files, message referencing the threads addressed. Never
    `--no-verify`, never amend. `git push --force-with-lease origin "$B"` (the rebase in step 3
    makes force-with-lease the norm here; the review approvals these pushes dismiss were recorded at

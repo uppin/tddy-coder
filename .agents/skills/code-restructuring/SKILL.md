@@ -170,7 +170,8 @@ Between plans, and after each one, the evidence is only what the tool produces:
 
 After the **last** plan of the changeset, one gate, in this order:
 
-1. `cargo fmt --check` and `cargo clippy -p <every touched package> --all-targets -- -D warnings`;
+1. `scripts/bazel-lint.sh //packages/<pkg>:all` for every touched package (clippy and rustfmt,
+   `-Dwarnings`);
 2. `./test -p <crate>` (every target runs, however many fail) — the **failing set must equal the
    baseline's by name**; a test that was red before must still fail for the same reason;
 3. the comment-line multiset across the touched sources before and after (a lost `//` comment is the one

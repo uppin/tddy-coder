@@ -266,7 +266,7 @@ A node is **ready** when all of these hold:
 own Rust `target/` (several GB per worktree, more with `tddy-web` deps) and, where it builds with Bazel,
 its own output base (10–65 GB, outside the worktree), every green that lands on a
 stacked node makes the layers above it stale (`/plan-streak` Step 10 § *What concurrency costs*), and
-parallel cargo builds compete for the machine. Dispatch is **proactive**: `[G]` always takes the next
+parallel builds compete for the machine. Dispatch is **proactive**: `[G]` always takes the next
 ready node in **streak order**, blockers first, as dependencies deliver, so its lane never idles while
 a ready node exists — whichever stack it is in, or none. State the caps in the Step 1 streak map and
 its `## Decisions` entry; the user may change them at any time, nothing waits for it. Say there too that a **sweep node** will be

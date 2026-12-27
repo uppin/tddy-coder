@@ -1,6 +1,8 @@
 # Bazel build of the Rust crates
 
-**Status:** 🚧 Partial — `tddy-fs`, the seven wave-1 leaf crates and seven domain libraries (`tddy-log`, `tddy-graph`, `tddy-workflow`, `tddy-agent-skills`, `tddy-credentials`, `tddy-code-analysis`, `tddy-usage`), and six process crates (`tddy-task`, `tddy-metrics`, `tddy-sandbox`, `tddy-subagent-worktree`, `tddy-acp-stub`, `tddy-git-clone`), and nine runtime crates (`tddy-actions`, `tddy-credential-sync`, `tddy-lsp`, `tddy-metrics-store`, `tddy-process-capture`, `tddy-pty`, `tddy-remote-shell`, `tddy-sandbox-cgroups`, `tddy-semantic-index`), `tddy-rpc` (its `build.rs` runs with a prebuilt protoc from `toolchains_protoc`), and `tddy-code-restructuring`, `tddy-git`, `tddy-session-store` on Bazel, and `tddy-changeset`, `tddy-session-catalog`, `tddy-session-actions` and `tddy-session-worktree` (`tddy-zed-extensions` came later, with its cmake), and the transport crates `tddy-connectrpc`, `tddy-daemon-extensions`, `tddy-room-client`, `tddy-stdio`, `tddy-tauri-rpc` and `tddy-toolcall`, and `tddy-agent-backend`, `tddy-coding-agent-specs` and `tddy-workflow-engine`, and `tddy-core`, `tddy-presenter`, `tddy-tui`, `tddy-ssh-key` and `tddy-sandbox-recipes`, and the test support crates `tddy-testing-commons` and `tddy-sandbox-fixtures`, and the protobuf-codegen roots `tddy-supervisor`, `tddy-build` and `tddy-service`, and the service-client crates built on them (`tddy-accounts`, `tddy-build-docker`, `tddy-build-rust`, `tddy-build-typescript`, `tddy-github`, `tddy-projects`, `tddy-remote-git-repo`, `tddy-session-sync`, `tddy-tui-testkit`, `tddy-github-inbox`, `tddy-session-tool-client`, `tddy-discovery`, `tddy-work-queue`), and the daemon crates (`tddy-acp`, `tddy-coding-subagent`, `tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-spawn`, `tddy-telegram`, `tddy-terminal-rpc`, `tddy-worktree-service`, `tddy-app-debug`, `tddy-host-service`, `tddy-tool-engine`), and `tddy-workflow-recipes` (its build script is replaced by a test that checks the committed `generated/` files), and the sandbox crates (`tddy-model-registry`, `tddy-sandbox-runner` with its binary, `tddy-screen-sharing`, `tddy-sandbox-darwin`, `tddy-sandbox-testkit`), and the VM and QEMU crates (`tddy-build-qemu`, `tddy-build-buildroot`, `tddy-sandbox-qemu`, `tddy-vm`, `tddy-vm-build`, `tddy-vm-testkit`), and the session crates (`tddy-daemon-sandbox`, `tddy-session-files`, `tddy-integration-tests`, `tddy-bsp`, `tddy-demo-runner`, `tddy-session-activity`, `tddy-session-agents`), and the coder crates (`tddy-coder`, `tddy-agent-launch`, `tddy-cli-sessions`, `tddy-session-driver` with its binary, `tddy-session-split`, `tddy-host-roster`, `tddy-demo`, `tddy-demo-vm-service`), and the crates behind a hermetic cmake (`tddy-zed-extensions`, whose `tree-sitter` wasm build runs `cmake` from `rules_foreign_cc`; `tddy-index-daemon`, `tddy-lsp-executor`, `tddy-tools`, `tddy-sandbox-app`), and the tests that start workspace binaries (`test_bins`); every crate of the workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), and what is still off is the backlog the TODOs in `docs/dev/todo/` name by cause (the tests recorded per crate)
+**Status:** Complete — every crate of the workspace has a `BUILD.bazel` (as of `#bazel-rust-3` 10/12,
+`#1348`; `tddy-desktop`, the last, in `#bazel-only-rust` 15/16), no test is left out of Bazel, and Bazel
+is the only thing that builds the workspace's Rust.
 
 A build of the Rust workspace **without nix**. Bazel is the only thing that builds this repository's
 Rust: the shipped command-line binaries, what the developer commands run, and CI's tests and lint
@@ -35,7 +37,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   other worktree are reused (shared caches under `~/.cache`, the action cache capped at 10 GB).
 - One switch decides which git a build or test runs: `TDDY_GIT_BIN`, unset meaning `git` on `PATH`; a bad value is an
   error, never a fall back.
-- Every test runs against `tddy-git-stub`, our own git CLI over a real `.git` layout, in cargo and in Bazel; no test
+- Every test runs against `tddy-git-stub`, our own git CLI over a real `.git` layout; no test
   depends on the host's git outside the fixed 7-test `REAL_GIT_INTEROP_TESTS` set in dedicated `real_git_interop.rs`
   files (real SSH/askpass/pack wire interop). The stub covers local repositories and worktrees, remotes, diffs, patches,
   ignore rules, history queries and merges (`merge`, `merge-tree`, `rebase`, `stash`), writes git's binary v2 index and
@@ -52,7 +54,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   suites need no network. Each suite reserves CPU and memory, so Bazel does not start more language servers than the
   machine holds.
 - The LiveKit SDK builds too: `tddy-livekit` and `tddy-livekit-testkit` link a prebuilt libwebrtc that Bazel pins by SHA-256
-  for the four host platforms (a Bun test fails when the pin drifts from `Cargo.lock`), so no build downloads it behind
+  for the four host platforms, so no build downloads it behind
   Bazel's back. On Linux, `bazel_cc_hermetic` delivers Clang + Debian Bullseye sysroots (`linux-x86_64` Chromium Clang 24,
   `linux-aarch64` LLVM 21.1.8) with `common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`, and
   `//bazel:linux_sysroot` + `//bazel:libclang` deliver `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`, `libX11`,
@@ -104,10 +106,9 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 
 ## What stays out
 
-Tests needing external binaries, containers — a LiveKit server excepted: the 37 suites that join one are
-`livekit` targets (`#bazel-only-rust` 13/16) —, Linux-sandbox-incompatible
-facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
-crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
+Nothing is left out of Bazel: every `tests/*.rs` of the workspace is a target, hermetic or
+capability-tagged. A test a future change must leave out gets an `excluded_tests` entry named, with
+its reason, in a `docs/dev/todo/` file; there are none today.
 
 A fixture owned by a web package is not a reason to stay out: the package exports the file from a file-only
 `BUILD.bazel`, and Bazel still builds none of the JavaScript. A change to such a file, deleting or renaming it
