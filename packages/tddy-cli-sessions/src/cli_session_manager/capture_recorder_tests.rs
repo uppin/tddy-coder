@@ -9,6 +9,7 @@ const SESSION: &str = "019fb0c1-discarded-recording";
 /// A session whose `main` terminal is registered for recording at `path`.
 fn a_registered_recording(path: PathBuf) -> (MainRecordings, Arc<MainRecording>) {
     let recording = Arc::new(MainRecording {
+        fs: tddy_fs_testing::disk_fs(),
         task_id: TaskId::new(),
         path,
         capture: Arc::new(std::sync::Mutex::new(TerminalCapture::new())),

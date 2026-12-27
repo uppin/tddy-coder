@@ -179,7 +179,7 @@ async fn a_session_stopped_for_its_delete_does_not_write_its_directory_back() {
     let sessions = tempfile::tempdir().unwrap();
     let session_dir = sessions.path().join(SESSION);
     let recording = session_dir.join("terminals").join("main.capture");
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let main = start_main(
         &manager,
         scripts.path(),
