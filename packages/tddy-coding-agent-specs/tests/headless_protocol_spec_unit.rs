@@ -33,7 +33,8 @@ fn the_builtin_registry() -> (tempfile::TempDir, CodingAgentRegistry) {
     let home = tempfile::tempdir().expect("home");
     let tools = home.path().join("tools");
     std::fs::create_dir_all(&tools).expect("tools");
-    let registry = CodingAgentRegistry::load(&tools).expect("the built-ins load");
+    let registry =
+        CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools).expect("the built-ins load");
     (home, registry)
 }
 
@@ -210,7 +211,8 @@ fn loading_lark_as(yaml: &str) -> Result<CodingAgentSpec, String> {
     let tools = home.path().join("tools");
     std::fs::create_dir_all(&tools).expect("tools");
     std::fs::write(tools.join("lark.yaml"), yaml).expect("lark.yaml");
-    let registry = CodingAgentRegistry::load(Path::new(&tools)).map_err(|e| e.to_string())?;
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, Path::new(&tools))
+        .map_err(|e| e.to_string())?;
     registry
         .get("lark")
         .cloned()
@@ -305,11 +307,19 @@ fn a_renderer_for(id: &str, binary_env: &str, bin: &Path) -> SpecHeadlessRendere
         ]),
     };
     let home = tempfile::tempdir().expect("home");
-    let registry = load_agent_registry(home.path()).expect("the built-ins load");
+    let registry =
+        load_agent_registry(&tddy_fs_testing::DiskFs, home.path()).expect("the built-ins load");
     let spec = CodingAgentSpec::of(registry.get(id).expect("built in")).expect("a coding agent");
     let mut closure = registry.resolve_closure(&[id], &host).expect("resolves");
     let tool = closure.pop().expect("the agent's own tool");
-    SpecHeadlessRenderer::new(spec, tool, &closure, AdapterRegistry::builtin()).expect("renders")
+    SpecHeadlessRenderer::new(
+        tddy_fs_testing::disk_fs(),
+        spec,
+        tool,
+        &closure,
+        AdapterRegistry::builtin(),
+    )
+    .expect("renders")
 }
 
 #[test]

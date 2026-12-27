@@ -276,7 +276,7 @@ classifier is consulted only for PRs.
 | Mode | When | What runs |
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
-| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, and at least one path is | every web check, with the Rust jobs skipped and the web shards staging their Rust binaries from the `snapshot` release |
+| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs skipped and the web shards staging their Rust binaries from the `snapshot` release |
 | `docs-only` | every changed path is `docs/**` or a `*.md` file | `Generated code` and `Web lint` only — the Rust jobs, `Web build`, the `Web tests` shards and `Storybook build` all skip |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
@@ -289,6 +289,19 @@ Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/
 mode always re-runs the whole gate it gates. The classification is pinned per trigger family by
 `scripts/ci-web-only.test.ts`, and the cumulative merge-base rule by
 `scripts/ci-web-only-stacked.test.ts`.
+
+### Rust inputs inside web packages
+
+Some paths inside a web package belong to Rust, so a change to one (edit, deletion or rename) is `full`:
+
+- everything inside a Cargo workspace member (the root `Cargo.toml` `members`), such as
+  `packages/tddy-desktop/src-tauri`. A `.md` file there is still documentation;
+- the fixtures and manifests that Rust tests read, listed in `RUST_TEST_INPUTS` (`scripts/ci-web-only.ts`);
+- any `BUILD.bazel`.
+
+A web package that hands a new file to a Rust test exports it from its `BUILD.bazel` with `exports_files` and adds it
+to the list. `scripts/ci-web-only.test.ts` fails when an exported file is not listed, when a listed file is missing, and
+when such a `BUILD.bazel` declares anything but `exports_files`.
 
 **Where a web-only PR's binaries come from.** The suites a web shard runs exec workspace binaries
 (`tddy-coder`, `examples/echo_server`). On a `web-only` PR those cannot have changed — any path
@@ -346,8 +359,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
 | `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
+| `Bazel lint` | `scripts/bazel-lint.sh`: clippy with `-Dwarnings` and rustfmt over every Rust target, whatever the selection ([bazel.md § Lint](bazel.md#lint)) |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
-| **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
+| **`Bazel`** | the check itself: fails when the gate, the selection, a shard, the release build or the lint failed or was cancelled |
 | `Bazel result` | on a dispatch off `master` only: posts `Bazel`'s outcome as the commit status `Bazel`, and each shard's as `Bazel / tests shard i/4`. The one job with `statuses: write` |
 
 - **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
@@ -373,6 +387,13 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
   otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
   fails the run, which names it: the runner reads the targets' logs.
+- **Coverage capture**: the shard whose share builds `tddy-tools` then runs `scripts/bazel-coverage-check.ts`: a
+  real `tddy-tools analyze coverage` and `report` of `packages/tddy-code-analysis` through Bazel, which checks that
+  both kinds of harness ran and passed, that sources are named by their repository paths and that the report joins
+  them. Nothing else runs a real capture. It builds the crate and its dependencies a second time, instrumented:
+  about 60 MB of outputs, 84 s cold and 17 s of tests on a developer host with 8 jobs; a runner's time is not
+  measured. The step has a time limit of its own. Pinned by `scripts/bazel-coverage-check.test.ts`, in
+  *CI script tests*.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests,
   from the `bazel-report-i` artifacts of the newest Bazel run on the head.
@@ -394,6 +415,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
   an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
   every target instead.
+- **Lint**: `Rust lint` in `ci.yml` is still cargo's and still the required check; `Bazel lint` runs beside it, so
+  one head shows both. It takes rustc, clippy and rustfmt from Bazel's toolchains, and `-Dwarnings` with clippy's
+  defaults, as cargo's does. It does not wait for the selection, so it also runs when the selection is `none`.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
   `seatbelt` tests are built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
@@ -407,7 +431,7 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
 `scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts`,
-`scripts/ci-status.test.ts` and `scripts/bazel-release-check.test.ts`; the
+`scripts/ci-status.test.ts`, `scripts/bazel-release-check.test.ts` and `scripts/bazel-lint.test.ts`; the
 splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
 *CI script tests*.
 

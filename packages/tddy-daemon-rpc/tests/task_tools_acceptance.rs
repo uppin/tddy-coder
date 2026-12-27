@@ -13,7 +13,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_core::{unified_session_dir_path, write_changeset, Changeset};
+use tddy_core::{unified_session_dir_path, write_changeset_on, Changeset};
 use tddy_daemon_rpc::exec_tool::task_tools::{
     DaemonTaskTools, RosterHostIds, SessionTaskScope, TaskToolPeers,
 };
@@ -112,7 +112,8 @@ fn a_world() -> AWorld {
         let dir = unified_session_dir_path(base.path(), session);
         std::fs::create_dir_all(&dir).expect("session dir");
         if let Some(orchestrator) = orchestrator {
-            write_changeset(
+            write_changeset_on(
+                &tddy_fs::DiskFs,
                 &dir,
                 &Changeset {
                     orchestrator_session_id: Some(orchestrator.to_string()),

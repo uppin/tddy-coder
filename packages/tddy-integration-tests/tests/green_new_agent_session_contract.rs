@@ -45,7 +45,7 @@ async fn with_new_agent_session_does_not_resume_old_session() {
     ));
     setup_session_ready_for_green(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -53,11 +53,12 @@ async fn with_new_agent_session_does_not_resume_old_session() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = common::ctx_green(session_dir.clone(), None, false);
@@ -99,7 +100,7 @@ async fn without_new_agent_session_resumes_existing_session() {
         std::env::temp_dir().join(format!("tddy-green-resume-existing-{}", std::process::id()));
     setup_session_ready_for_green(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -107,11 +108,12 @@ async fn without_new_agent_session_resumes_existing_session() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = common::ctx_green(session_dir.clone(), None, false);
@@ -161,7 +163,7 @@ async fn new_agent_session_remediation_retries_also_start_fresh() {
     ));
     setup_session_ready_for_green(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_without_submit("Implemented but forgot to call tddy-tools submit.");
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
@@ -170,11 +172,12 @@ async fn new_agent_session_remediation_retries_also_start_fresh() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = common::ctx_green(session_dir.clone(), None, false);

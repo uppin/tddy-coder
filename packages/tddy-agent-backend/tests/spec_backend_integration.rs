@@ -65,12 +65,17 @@ impl ADroppedInAcpAgent {
     }
 
     fn backend(&self, command: AcpAgentCommand) -> SpecBackend {
-        SpecBackend::Acp(SpecAcpBackend::new(self.agent.clone(), command))
+        SpecBackend::Acp(SpecAcpBackend::new(
+            tddy_fs_testing::disk_fs(),
+            self.agent.clone(),
+            command,
+        ))
     }
 
     fn backend_with_deadline(&self, command: AcpAgentCommand, deadline: Duration) -> SpecBackend {
         SpecBackend::Acp(
-            SpecAcpBackend::new(self.agent.clone(), command).with_session_open_deadline(deadline),
+            SpecAcpBackend::new(tddy_fs_testing::disk_fs(), self.agent.clone(), command)
+                .with_session_open_deadline(deadline),
         )
     }
 }

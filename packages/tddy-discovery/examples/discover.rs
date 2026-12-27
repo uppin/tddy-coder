@@ -101,7 +101,8 @@ async fn main() {
     eprintln!("base_url={base_url} model={model}\nprompt={prompt}\n---");
 
     let client = OpenAiClient::new(&base_url);
-    let executor = ToolExecutor::from_invoke_request(&InvokeRequest::default());
+    let executor =
+        ToolExecutor::from_invoke_request(&InvokeRequest::default(), tddy_fs_testing::disk_fs());
     let tools = discovery_tools();
 
     let mut messages = vec![

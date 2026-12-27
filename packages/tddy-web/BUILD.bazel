@@ -1,0 +1,6 @@
+# Bazel does not build this JavaScript package; it only hands files to the Rust tests that read them.
+# `tddy-tool-engine`'s `worktree_tools_parity` reads the sort order the web table is tested against.
+exports_files(
+    ["cypress/support/fixtures/worktree-sort-order.json"],
+    visibility = ["//packages/tddy-tool-engine:__pkg__"],
+)

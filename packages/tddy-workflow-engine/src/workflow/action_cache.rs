@@ -153,7 +153,7 @@ fn entry_storage_bucket_key(action_key: &str, fingerprint_digest: &str) -> Strin
 /// Load every JSON object entry under `.entries`; return the **`output`** string when **`action_key`**
 /// and **`fingerprint`** match.
 pub fn lookup_cached_completed_submit(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     action_key: &str,
     fingerprint_digest: &str,
@@ -208,7 +208,7 @@ fn normalize_cache_output_payload(token: &Value) -> Option<String> {
 
 /// Upsert persisted cache after **`tddy-tools submit`** ingestion (successful submit path only).
 pub fn persist_successful_submit_to_action_cache(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     goal_id_for_record: &str,
     action_key: &str,
@@ -255,7 +255,7 @@ pub fn persist_successful_submit_to_action_cache(
 }
 
 fn load_or_default_action_cache_document(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
 ) -> io::Result<ActionCacheDocument> {
     if !fs.exists(path) {
@@ -294,7 +294,7 @@ fn load_or_default_action_cache_document(
 }
 
 fn flush_action_cache_document_atomic(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     doc: &ActionCacheDocument,
 ) -> io::Result<()> {
@@ -500,8 +500,12 @@ mod tests {
         fs::write(&path, serde_json::to_string_pretty(&doc_on_disk).unwrap()).unwrap();
 
         // When
-        let got =
-            lookup_cached_completed_submit(&tddy_fs::DiskFs, &dir, &action_key_full, fingerprint);
+        let got = lookup_cached_completed_submit(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &action_key_full,
+            fingerprint,
+        );
 
         // Then
         assert_eq!(
@@ -542,7 +546,7 @@ mod tests {
 
         // When
         persist_successful_submit_to_action_cache(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             "acceptance-tests",
             "ak-stable",

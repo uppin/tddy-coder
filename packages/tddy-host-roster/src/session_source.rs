@@ -12,7 +12,8 @@ use std::path::Path;
 use async_trait::async_trait;
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::{
-    read_changeset, read_session_metadata, unified_session_dir_path, SessionMetadata, SessionTarget,
+    read_changeset_on, read_session_metadata_on, unified_session_dir_path, SessionMetadata,
+    SessionTarget,
 };
 
 use crate::model::{AutoHost, RosterError, RosterHostKind};
@@ -37,8 +38,8 @@ impl SessionDirRosterSource {
         session_id: &str,
     ) -> Result<Vec<AutoHost>, RosterError> {
         let own_dir = unified_session_dir_path(sessions_base, session_id);
-        let own =
-            read_session_metadata(&own_dir).map_err(|why| RosterError::Source(why.to_string()))?;
+        let own = read_session_metadata_on(&tddy_fs::DiskFs, &own_dir)
+            .map_err(|why| RosterError::Source(why.to_string()))?;
         Ok(hosts_of_metadata(
             self.local_daemon_instance_id.as_str(),
             session_id,
@@ -70,13 +71,13 @@ impl SessionDirRosterSource {
                     if name == session_id || !dir.is_dir() {
                         continue;
                     }
-                    let Ok(changeset) = read_changeset(&dir) else {
+                    let Ok(changeset) = read_changeset_on(&tddy_fs::DiskFs, &dir) else {
                         continue;
                     };
                     if changeset.orchestrator_session_id.as_deref() != Some(session_id) {
                         continue;
                     }
-                    let Ok(meta) = read_session_metadata(&dir) else {
+                    let Ok(meta) = read_session_metadata_on(&tddy_fs::DiskFs, &dir) else {
                         continue;
                     };
                     hosts.extend(hosts_of_metadata(local, &name, &meta));
@@ -98,9 +99,12 @@ impl SessionDirRosterSource {
     ) -> Result<Vec<AutoHost>, RosterError> {
         let local = self.local_daemon_instance_id.as_str();
         let mut hosts = Vec::new();
-        let queue = SessionWorkQueues::new(sessions_base.join("sessions"))
-            .read(session_id)
-            .map_err(|why| RosterError::Source(why.to_string()))?;
+        let queue = SessionWorkQueues::with_fs(
+            sessions_base.join("sessions"),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .read(session_id)
+        .map_err(|why| RosterError::Source(why.to_string()))?;
         if let Some(record) = queue {
             for node in &record.queue.nodes {
                 for linked in &node.linked_sessions {
@@ -116,7 +120,7 @@ impl SessionDirRosterSource {
                 if let Some(child_id) = node.session_id.as_deref() {
                     let dir = unified_session_dir_path(sessions_base, child_id);
                     if dir.is_dir() {
-                        if let Ok(meta) = read_session_metadata(&dir) {
+                        if let Ok(meta) = read_session_metadata_on(&tddy_fs::DiskFs, &dir) {
                             hosts.extend(hosts_of_metadata(local, child_id, &meta));
                         }
                     }

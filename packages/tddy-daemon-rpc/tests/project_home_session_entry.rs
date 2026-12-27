@@ -76,7 +76,8 @@ fn projects_dir(data_dir: &Path, os_user: &str) -> PathBuf {
 }
 
 fn a_registered_project(data_dir: &Path, os_user: &str, home_session_id: Option<&str>) {
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir(data_dir, os_user),
         project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

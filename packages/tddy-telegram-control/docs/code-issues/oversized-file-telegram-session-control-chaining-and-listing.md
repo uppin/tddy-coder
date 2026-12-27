@@ -17,6 +17,7 @@
 | 2026-11-06 | 522 → 521 | **better by 1** in #825 (`#agent-tools` 19/19): `handle_delete_session` passes the controller's coding-agent registry to `delete_session_directory` (the `TODO(agent-config-removal)` is gone). Still over budget. Not split: restructuring deferred to the `#agent-tools` sweep node (n20) by the developer |
 | 2026-11-20 | 521 → 527 | **Regressed by 6** in #958 (`#session-liveness` 1/4): `handle_list_sessions` reads the held live set before listing, and `handle_delete_session` stops what the daemon holds for the session. Not split: the file is stack-shared with n2–n4 of that stack |
 | 2026-12-26 | 527 → 529 | **worse** by 2: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
+| 2026-12-26 | 533 | **worse** by 4 (529 → 533): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

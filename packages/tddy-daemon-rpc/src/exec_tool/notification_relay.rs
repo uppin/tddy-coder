@@ -472,6 +472,9 @@ fn holds_session_of_project(
     project_id: &str,
 ) -> bool {
     validate_session_id_segment(session_id).is_ok()
-        && tddy_core::read_session_metadata(&unified_session_dir_path(sessions_base, session_id))
-            .is_ok_and(|metadata| metadata.project_id == project_id)
+        && tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &unified_session_dir_path(sessions_base, session_id),
+        )
+        .is_ok_and(|metadata| metadata.project_id == project_id)
 }

@@ -5,7 +5,7 @@ mod common;
 
 use std::sync::Arc;
 
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_core::workflow::graph::GraphBuilder;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::runner::FlowRunner;
@@ -28,7 +28,7 @@ async fn changeset_persists_failed_when_runner_task_errors() {
     cs.state.current = WorkflowState::new("GreenImplementing");
 
     // When
-    write_changeset(&dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &cs).unwrap();
 
     let storage_dir = std::env::temp_dir().join(format!(
         "tddy-changeset-failed-storage-{}",
@@ -59,6 +59,7 @@ async fn changeset_persists_failed_when_runner_task_errors() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let runner = FlowRunner::new_with_hooks(graph, storage.clone(), Some(hooks));
     let result = runner.run("s1").await;
@@ -66,7 +67,7 @@ async fn changeset_persists_failed_when_runner_task_errors() {
     // Then
     assert!(result.is_err());
 
-    let cs = read_changeset(&dir).unwrap();
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap();
     assert_eq!(cs.state.current.as_str(), "Failed");
 
     let _ = std::fs::remove_dir_all(&dir);

@@ -170,7 +170,7 @@ fn a_session_dir(
         .build();
     metadata.target = target;
     metadata.owner_subject = owner.map(str::to_string);
-    write_session_yaml(&session_dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
     (dir, session_dir)
 }
 

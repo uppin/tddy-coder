@@ -100,7 +100,7 @@ The session persists its own ACP-mapped conversation to `acp-transcript.jsonl` (
 `spawn_acp_transcript_writer` (consuming `presenter_events`: `AgentOutput` → agent-text frame,
 `AgentActivity` → enriched tool frame via `tddy_service::acp_replay::frame_for_agent_activity`).
 
-`StreamAcpReplay` re-emits that self-contained log (snapshot via `read_acp_transcript`) then tails
+`StreamAcpReplay` re-emits that self-contained log (snapshot via `read_acp_transcript_on`) then tails
 the hub — so the read-only web transcript renders for both live and dormant sessions without
 depending on the agent-CLI-owned `conversation.jsonl`. Same `StreamMode` and same local-only routing
 as `StreamSessionActivity`.

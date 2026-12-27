@@ -11,8 +11,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::changeset::read_changeset;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::changeset::read_changeset_on;
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
@@ -36,11 +36,7 @@ const TDD_START_GOAL: &str = "interview";
 /// claude-cli spawn needs no privilege drop). Fixtures use this rather than a fabricated name so
 /// impersonation resolves during the spawn.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon config, and the coding agents the host installs: `claude` is the stub.
@@ -242,8 +238,8 @@ async fn managed_claude_cli_session_seeds_changeset_with_recipe_start_goal() {
 
     // Then
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let changeset =
-        read_changeset(&session_dir).expect("changeset.yaml must exist for the session");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("changeset.yaml must exist for the session");
     assert_eq!(
         changeset.state.current.as_str(),
         TDD_START_GOAL,
@@ -406,7 +402,7 @@ async fn resuming_a_managed_claude_cli_session_re_wires_orchestration_and_socket
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
 
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = write_argv_and_env_script(stub_dir.path());

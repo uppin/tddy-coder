@@ -26,14 +26,16 @@ fn every_initial_tool_session_metadata_call_records_the_actual_invoked_path() {
     let src = run_rs_source();
 
     // When — every call site that writes a session's own initial tool metadata
-    let call_sites = src.matches("write_initial_tool_session_metadata(").count();
+    let call_sites = src
+        .matches("write_initial_tool_session_metadata_on(")
+        .count();
 
     // Then — each one records std::env::args().next(), the exact absolute path this process was
     // launched with, not a guess made after the fact
     let recorded_actual_path = src.matches("tool: std::env::args().next()").count();
     assert!(
         call_sites > 0,
-        "expected to find at least one write_initial_tool_session_metadata call site to check"
+        "expected to find at least one write_initial_tool_session_metadata_on call site to check"
     );
     assert_eq!(
         recorded_actual_path, call_sites,

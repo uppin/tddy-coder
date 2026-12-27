@@ -263,7 +263,8 @@ impl ASession {
         let session_id = "1780828020298-coding".to_string();
         let session_dir = unified_session_dir_path(sessions.path(), &session_id);
         std::fs::create_dir_all(&session_dir).expect("session dir");
-        tddy_core::write_session_metadata(
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
             &session_dir,
             &a_session_metadata(&session_id, &worktree, self.managed),
         )

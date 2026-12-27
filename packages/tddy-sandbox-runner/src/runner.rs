@@ -1178,11 +1178,11 @@ fn run_generic_pty_thread(
     let master_writer = Arc::clone(&master);
     let relay_resize = Arc::clone(&relay);
     std::thread::spawn(move || {
-        let writer = master_writer.lock().unwrap().take_writer();
+        let writer = tddy_pty::terminal_writer(master_writer.lock().unwrap().as_ref());
         let mut w = match writer {
             Ok(w) => w,
             Err(_) => {
-                boot_log("ERROR", "pty: take_writer failed");
+                boot_log("ERROR", "pty: terminal_writer failed");
                 return;
             }
         };

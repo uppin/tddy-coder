@@ -139,7 +139,9 @@ impl RustBackend {
     ///
     /// A document with no symbols has nothing to hover, so the warm-up is skipped rather than spent
     /// on a position that would never resolve — which leaves `indexed` false, and the first real
-    /// wait doing the waiting instead.
+    /// wait doing the waiting instead. That the document has none is only believed of a server that
+    /// is not loading ([`Self::settled_outline`]): a loading one outlines nothing for a file it has
+    /// not read in yet.
     ///
     /// Bounded on silence as the wait for type inference is: a server that says it is loading and
     /// then says nothing new for [`SilenceBounds::loading`] is refused as
@@ -149,10 +151,7 @@ impl RustBackend {
             return self.refuse_degraded_index();
         }
         (self.progress)("warming crate index (until ready, or until you stop waiting)");
-        let symbols = self.request_settled(
-            "textDocument/documentSymbol",
-            json!({ "textDocument": { "uri": uri } }),
-        )?;
+        let symbols = self.settled_outline(uri)?;
         let Some(probe) = first_symbol_position(&symbols) else {
             (self.progress)("no indexable symbols in file; skipping warm-up");
             return Ok(());
@@ -165,10 +164,7 @@ impl RustBackend {
             started,
         );
         loop {
-            let hover = self.request_settled(
-                "textDocument/hover",
-                json!({ "textDocument": { "uri": uri }, "position": probe }),
-            )?;
+            let hover = self.hover_once_loaded(uri, &probe)?;
 
             if (!hover.is_null() || self.chatter.quiescent()) && !self.chatter.loading() {
                 self.indexed = true;
@@ -233,10 +229,7 @@ impl RustBackend {
         );
         let mut ready_and_silent_since: Option<Instant> = None;
         loop {
-            let hover = self.request_settled(
-                "textDocument/hover",
-                json!({ "textDocument": { "uri": uri }, "position": position }),
-            )?;
+            let hover = self.hover_once_loaded(uri, position)?;
 
             if !hover.is_null() && !self.chatter.loading() {
                 self.indexed = true;

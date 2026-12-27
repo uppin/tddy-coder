@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -64,11 +64,7 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 /// The OS user the test process runs as — a real, resolvable user, so the spawn needs no
 /// privilege drop.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// Which claude.yaml the daemon's coding agents are loaded from.
@@ -215,9 +211,11 @@ fn a_session_host_serving(
         let _ = std::fs::remove_file(tools_dir.join("tddy-tools"));
         std::os::unix::fs::symlink(tddy_tools_binary(), tools_dir.join("tddy-tools")).unwrap();
         // `a_daemon_config` linked the stub there as `claude`.
-        let registry =
-            tddy_coding_agent_specs::load_agent_registry(&sessions_base_dir.join("tools"))
-                .expect("the agent registry loads");
+        let registry = tddy_coding_agent_specs::load_agent_registry(
+            &tddy_fs_testing::DiskFs,
+            &sessions_base_dir.join("tools"),
+        )
+        .expect("the agent registry loads");
         host = host.with_coding_agents(Arc::new(
             tddy_agent_launch::spec_launch::HostCodingAgents::new(
                 registry,
@@ -345,7 +343,7 @@ fn an_exited_host_session(sessions_base: &Path, worktree: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
 }
 
 // ---------------------------------------------------------------------------

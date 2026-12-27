@@ -67,8 +67,16 @@ impl SessionParticipantHost for LiveKitParticipantHost {
                         tddy_room_options(tddy_livekit::ContinualGatheringPolicy::GatherOnce),
                         options.shutdown,
                         options.metadata,
-                        options.codex_oauth_watch,
-                        options.projects_registry_dir,
+                        options.codex_oauth_watch.map(|path| tddy_livekit::Watched {
+                            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                            path,
+                        }),
+                        options
+                            .projects_registry_dir
+                            .map(|path| tddy_livekit::Watched {
+                                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                                path,
+                            }),
                     )
                     .await
                 })))
@@ -134,8 +142,14 @@ async fn serve_once(
         token,
         surface,
         tddy_room_options(tddy_livekit::ContinualGatheringPolicy::GatherOnce),
-        codex_oauth_watch,
-        projects_registry_dir,
+        codex_oauth_watch.map(|path| tddy_livekit::Watched {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            path,
+        }),
+        projects_registry_dir.map(|path| tddy_livekit::Watched {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            path,
+        }),
     )
     .await
     .map_err(|e| format!("connecting {identity} to {url}: {e}"))?;

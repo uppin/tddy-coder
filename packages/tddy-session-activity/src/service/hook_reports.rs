@@ -18,7 +18,7 @@ use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use tddy_coding_agent_specs::Capability;
 use tddy_core::pending_question::{
-    clear_pending_question, read_pending_question, write_pending_question, PendingQuestion,
+    clear_pending_question_on, read_pending_question_on, write_pending_question_on, PendingQuestion,
 };
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::activity::{
@@ -122,25 +122,28 @@ fn record_pending_question(
     asked: Option<PendingQuestion>,
 ) -> Result<PendingChange, Status> {
     if let Some(question) = asked {
-        write_pending_question(session_dir, &question).map_err(pending_question_failure)?;
+        write_pending_question_on(&tddy_fs::DiskFs, session_dir, &question)
+            .map_err(pending_question_failure)?;
         set_pending_elicitation(session_dir, true)?;
         return Ok(PendingChange::Recorded(question));
     }
 
     let waiting = req.status == tddy_core::SessionActivityStatus::WaitingForInput.as_wire();
     if waiting {
-        let pending = read_pending_question(session_dir).map_err(pending_question_failure)?;
+        let pending = read_pending_question_on(&tddy_fs::DiskFs, session_dir)
+            .map_err(pending_question_failure)?;
         if let Some(mut kept) = pending.filter(|question| !question.request_id.is_empty()) {
             if kept.question.is_empty() && !req.message.is_empty() {
                 kept.question = req.message.clone();
-                write_pending_question(session_dir, &kept).map_err(pending_question_failure)?;
+                write_pending_question_on(&tddy_fs::DiskFs, session_dir, &kept)
+                    .map_err(pending_question_failure)?;
             }
             set_pending_elicitation(session_dir, true)?;
             return Ok(PendingChange::Kept(kept));
         }
     }
 
-    clear_pending_question(session_dir).map_err(pending_question_failure)?;
+    clear_pending_question_on(&tddy_fs::DiskFs, session_dir).map_err(pending_question_failure)?;
     set_pending_elicitation(session_dir, false)?;
     Ok(PendingChange::Plain)
 }
@@ -150,7 +153,7 @@ fn pending_question_failure(e: impl Display) -> Status {
 }
 
 fn set_pending_elicitation(session_dir: &Path, pending: bool) -> Result<(), Status> {
-    tddy_core::set_pending_elicitation(session_dir, pending)
+    tddy_core::set_pending_elicitation_on(&tddy_fs::DiskFs, session_dir, pending)
         .map_err(|e| Status::internal(format!("failed to record pending_elicitation: {e}")))
 }
 
@@ -198,7 +201,7 @@ impl ActivityServiceImpl {
         let now = tddy_daemon_kernel::now_unix_ms();
         let asked = question_asked_by(&req, now)?;
 
-        tddy_core::update_activity_status(&session_dir, &req.status)
+        tddy_core::update_activity_status_on(&tddy_fs::DiskFs, &session_dir, &req.status)
             .map_err(|e| Status::internal(format!("failed to update activity status: {}", e)))?;
 
         self.follow_conversation_rotation(&session_dir, &req)?;
@@ -288,7 +291,7 @@ impl ActivityServiceImpl {
         let worktree_root = meta.repo_path.as_deref().map(PathBuf::from);
         let head_commit = worktree_root
             .as_deref()
-            .map(tddy_core::git_head::read_head_commit)
+            .map(|root| tddy_core::git_head::read_head_commit_on(&tddy_fs::DiskFs, root))
             .unwrap_or_default();
         let input = tddy_core::agent_activity::parse_activity_json(&req.input_json);
         let changed_paths = worktree_root
@@ -412,7 +415,11 @@ impl ActivityServiceImpl {
         };
 
         // The durable log is the source of truth; a write failure must not fail the hook call.
-        if let Err(e) = tddy_core::agent_activity::append_agent_activity(&session_dir, &record) {
+        if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
+            &tddy_fs::DiskFs,
+            &session_dir,
+            &record,
+        ) {
             log::warn!(
                 target: "tddy_daemon::connection_service",
                 "agent_activity: failed to persist {} for session {}: {}",

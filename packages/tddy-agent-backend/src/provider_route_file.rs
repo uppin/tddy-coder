@@ -107,20 +107,14 @@ pub fn route_from_json(json: &str) -> Result<HarnessRoute, String> {
     })
 }
 
-/// Read the route file at `path`, refusing one whose mode lets anyone but its owner read it.
-///
-/// The mode is read from the open file, so the one checked is the one read. Any group or other
-/// permission bit is refused, not only group or other read: a group-writable route file lets
-/// another account replace the endpoint and key a session runs on.
-pub fn load_route_file(path: &Path) -> Result<HarnessRoute, String> {
-    load_route_file_on(&tddy_fs::DiskFs, path)
-}
-
 /// [`load_route_file`] through the filesystem port.
 ///
 /// The mode is read from the file's metadata and the bytes from the same path: the port has
 /// no open-file handle to pin the two together, as the `File` it replaces did.
-pub fn load_route_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<HarnessRoute, String> {
+pub fn load_route_file_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+) -> Result<HarnessRoute, String> {
     let mode = fs
         .metadata_follow(path)
         .map_err(|e| {

@@ -27,7 +27,10 @@ pub enum AgentRun {
 }
 
 /// Record in `session_dir` that its session's main agent runs, from now.
-pub fn record_agent_running_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> std::io::Result<()> {
+pub fn record_agent_running_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> std::io::Result<()> {
     fs.write(
         &session_dir.join(AGENT_RUN_RECORD),
         format!("running {}\n", chrono::Utc::now().to_rfc3339()).as_bytes(),
@@ -38,7 +41,7 @@ pub fn record_agent_running_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> std:
 /// record said `running`, also stamp `.session.yaml` `updated_at` with the end time, so the
 /// drawer's "most recently stopped" order holds (docs/dev/todo/2026-11-24-session-stop-time-not-recorded.md).
 pub fn record_agent_ended_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     outcome: &str,
 ) -> std::io::Result<()> {
@@ -62,7 +65,7 @@ pub fn record_agent_ended_on(
 /// What `session_dir` records of its agent's run; `None` when it holds no record (a session
 /// written by a daemon that predates it) or the record cannot be read.
 #[must_use]
-pub fn agent_run_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> Option<AgentRun> {
+pub fn agent_run_on(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> Option<AgentRun> {
     let contents = fs
         .read_to_string(&session_dir.join(AGENT_RUN_RECORD))
         .ok()?;
@@ -87,7 +90,7 @@ mod tests {
         write_session_metadata_on, InitialToolSessionMetadataOpts,
     };
     use std::path::PathBuf;
-    use tddy_fs::MemFs;
+    use tddy_fs_testing::MemFs;
 
     const AN_OLD_TIME: &str = "2026-01-01T00:00:00+00:00";
 

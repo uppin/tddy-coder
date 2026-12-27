@@ -38,8 +38,9 @@ pub fn unknown_workflow_recipe_error(name: &str) -> String {
 pub fn resolve_workflow_recipe_from_cli_name(
     git: &GitProgram,
     name: &str,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<Arc<dyn WorkflowRecipe>, String> {
-    workflow_recipe_and_manifest_from_cli_name(git, name).map(|(r, _)| r)
+    workflow_recipe_and_manifest_from_cli_name(git, name, fs).map(|(r, _)| r)
 }
 
 /// Map a recipe name from `--recipe`, YAML, or `StartSession.recipe` to the active recipe **and**
@@ -47,6 +48,7 @@ pub fn resolve_workflow_recipe_from_cli_name(
 pub fn workflow_recipe_and_manifest_from_cli_name(
     git: &GitProgram,
     name: &str,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<WorkflowRecipeAndManifest, String> {
     let n = name.trim();
     log::debug!(
@@ -56,7 +58,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
     match n {
         "" | "tdd" => {
             log::info!("workflow recipe resolved: tdd (TddRecipe)");
-            let r: Arc<TddRecipe> = Arc::new(TddRecipe::new(git.clone()));
+            let r: Arc<TddRecipe> = Arc::new(TddRecipe::new(git.clone(), fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -64,7 +66,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "bugfix" => {
             log::info!("workflow recipe resolved: bugfix (BugfixRecipe)");
-            let r: Arc<BugfixRecipe> = Arc::new(BugfixRecipe::new(git.clone()));
+            let r: Arc<BugfixRecipe> = Arc::new(BugfixRecipe::new(git.clone(), fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -80,7 +82,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "grill-me" => {
             log::info!("workflow recipe resolved: grill-me (GrillMeRecipe)");
-            let r: Arc<GrillMeRecipe> = Arc::new(GrillMeRecipe);
+            let r: Arc<GrillMeRecipe> = Arc::new(GrillMeRecipe::new(fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -88,7 +90,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "tdd-small" => {
             log::info!("workflow recipe resolved: tdd-small (TddSmallRecipe)");
-            let r: Arc<TddSmallRecipe> = Arc::new(TddSmallRecipe::new(git.clone()));
+            let r: Arc<TddSmallRecipe> = Arc::new(TddSmallRecipe::new(git.clone(), fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -104,7 +106,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "merge-pr" => {
             log::info!("workflow recipe resolved: merge-pr (MergePrRecipe)");
-            let r: Arc<MergePrRecipe> = Arc::new(MergePrRecipe::new(git.clone()));
+            let r: Arc<MergePrRecipe> = Arc::new(MergePrRecipe::new(git.clone(), fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -124,11 +126,13 @@ mod tests {
         let (bugfix, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "bugfix",
+            tddy_fs_testing::disk_fs(),
         )
         .expect("resolve bugfix");
         let (tdd, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "tdd",
+            tddy_fs_testing::disk_fs(),
         )
         .expect("resolve tdd");
 
@@ -142,11 +146,13 @@ mod tests {
         let a = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "tdd",
+            tddy_fs_testing::disk_fs(),
         )
         .expect("tdd");
         let b = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "tdd",
+            tddy_fs_testing::disk_fs(),
         )
         .expect("pair")
         .0;
@@ -164,6 +170,7 @@ mod tests {
         let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "tdd",
+            tddy_fs_testing::disk_fs(),
         )
         .expect("tdd");
 
@@ -178,6 +185,7 @@ mod tests {
         let (r, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "free-prompting",
+            tddy_fs_testing::disk_fs(),
         )
         .expect("resolve");
 
@@ -192,6 +200,7 @@ mod tests {
         let (r, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "grill-me",
+            tddy_fs_testing::disk_fs(),
         )
         .expect("resolve");
 

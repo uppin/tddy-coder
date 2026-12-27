@@ -82,7 +82,7 @@ fn local_orchestrator_of(
 ) -> Result<String, String> {
     let child_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let changeset = tddy_core::read_changeset(&child_dir)
+    let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir)
         .map_err(|e| format!("cannot read session {session_id}'s changeset: {e}"))?;
     let orchestrator = changeset
         .orchestrator_session_id

@@ -68,10 +68,11 @@ impl DaemonSessionHost {
         requested_agent: &str,
     ) -> Result<(Vec<String>, Vec<std::path::PathBuf>), Status> {
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let meta = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-            log::warn!("{rpc_name}: session {session_id} has no readable .session.yaml: {e}");
-            Status::failed_precondition("session not found or .session.yaml missing")
-        })?;
+        let meta =
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
+                log::warn!("{rpc_name}: session {session_id} has no readable .session.yaml: {e}");
+                Status::failed_precondition("session not found or .session.yaml missing")
+            })?;
         let registry = self.coding_agents().agents_shared();
         // The agent whose spec row this session is served: its own type's agent, or — for the
         // workspace half of a split placement — the split agent this daemon's registry offers

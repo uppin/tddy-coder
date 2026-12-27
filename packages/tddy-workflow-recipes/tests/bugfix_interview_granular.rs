@@ -4,7 +4,7 @@ use std::fs;
 
 use tddy_core::workflow::context::Context;
 use tddy_workflow_recipes::bugfix::interview::{
-    apply_bugfix_interview_handoff_to_analyze_context, system_prompt,
+    apply_bugfix_interview_handoff_to_analyze_context_on, system_prompt,
     BUGFIX_INTERVIEW_HANDOFF_RELATIVE,
 };
 
@@ -39,8 +39,12 @@ fn bugfix_apply_handoff_merges_relay_into_prompt() {
     ctx.set_sync("prompt", "BASE_PROMPT");
 
     // When
-    apply_bugfix_interview_handoff_to_analyze_context(tmp.as_path(), &ctx)
-        .expect("apply handoff must succeed");
+    apply_bugfix_interview_handoff_to_analyze_context_on(
+        &tddy_fs_testing::DiskFs,
+        tmp.as_path(),
+        &ctx,
+    )
+    .expect("apply handoff must succeed");
 
     // Then
     let prompt = ctx.get_sync::<String>("prompt").unwrap_or_default();
@@ -62,6 +66,7 @@ fn bugfix_host_clarification_gate_surfaces_recovery_for_interview_goal() {
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
     ));
     let ctx = Context::new();
     ctx.set_sync(
@@ -90,6 +95,7 @@ fn bugfix_host_clarification_gate_skips_numbered_steps_without_questions() {
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
     ));
     let ctx = Context::new();
     ctx.set_sync("output", "1. Clone the repository\n2. Run cargo build");

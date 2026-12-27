@@ -24,7 +24,9 @@ use tddy_actions::testing::a_tool_host;
 use futures_util::StreamExt;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{load_agent_registry, CURSOR_SPEC_YAML};
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -59,11 +61,7 @@ pub fn tddy_tools_binary() -> PathBuf {
 /// The OS user the test process runs as — a real, resolvable user, so a host spawn needs no
 /// privilege drop.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A stub `agent`: mints [`STUB_CHAT_ID`] for `create-chat`; otherwise runs the worktree's
@@ -193,7 +191,8 @@ impl Drop for AJailGuard {
 pub fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     let tools_dir = tddy_home.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
-    let registry = load_agent_registry(&tools_dir).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the agent registry loads");
     let tool_bin = tddy_home.join("tool-bin");
     std::fs::create_dir_all(&tool_bin).unwrap();
     let _ = std::os::unix::fs::symlink(tddy_tools_binary(), tool_bin.join("tddy-tools"));
@@ -287,7 +286,8 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config();
-    let registry = load_agent_registry(&tddy_home.join("tools")).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_home.join("tools"))
+        .expect("the agent registry loads");
     let host = a_session_host(config, tddy_home.clone()).with_coding_agents(Arc::new(
         HostCodingAgents::new(
             registry,
@@ -397,7 +397,7 @@ impl ACursorDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata(&session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
     }
 
     pub async fn resume(&self, session_id: &str) {
@@ -416,11 +416,12 @@ impl ACursorDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id)).expect("the session records metadata")
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session records metadata")
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata(&self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }

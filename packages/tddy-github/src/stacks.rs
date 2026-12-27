@@ -116,6 +116,7 @@ impl GithubStackApi for crate::pr_api::RealGithubPrApi {
     fn get_stack(&self, number: u64) -> Result<GithubStack, tddy_core::WorkflowError> {
         let token = self.require_token("RealGithubPrApi::get_stack")?;
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("stacks/{number}"),
@@ -135,6 +136,7 @@ impl GithubStackApi for crate::pr_api::RealGithubPrApi {
     ) -> Result<Option<GithubStack>, tddy_core::WorkflowError> {
         let token = self.require_token("RealGithubPrApi::stack_of_pr")?;
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             "stacks",

@@ -19,7 +19,7 @@ use crate::start_request_checks::{
 fn the_builtin_coding_agents() -> HostCodingAgents {
     let no_overrides = tempfile::tempdir().expect("an empty tools dir");
     HostCodingAgents::new(
-        tddy_coding_agent_specs::load_agent_registry(no_overrides.path())
+        tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, no_overrides.path())
             .expect("the built-in coding agents load"),
         Arc::new(tddy_actions::tool::ProcessToolHost::new(
             std::sync::Arc::new(tddy_fs::DiskFs),
@@ -135,7 +135,7 @@ fn a_start_that_carried_a_source_records_it_in_the_sessions_github_source_file()
     // Then the sidecar file exists and reads back as Local gh
     assert!(session_dir.join("github-source.yaml").is_file());
     assert_eq!(
-        tddy_core::read_session_github_source(&session_dir).unwrap(),
+        tddy_core::read_session_github_source_on(&tddy_fs::DiskFs, &session_dir).unwrap(),
         Some(tddy_core::SessionGithubSource::LocalGh)
     );
 }

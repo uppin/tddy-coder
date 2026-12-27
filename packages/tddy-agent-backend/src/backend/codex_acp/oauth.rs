@@ -15,10 +15,11 @@ pub(crate) fn acp_error_suggests_retry_oauth(msg: &str) -> bool {
 }
 
 fn invoke_codex_oauth_login_blocking(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     codex_bin: PathBuf,
     session_dir: PathBuf,
 ) -> Result<(), BackendError> {
-    let mut child = crate::backend::spawn_codex_oauth_login(&codex_bin, &session_dir)?;
+    let mut child = crate::backend::spawn_codex_oauth_login_on(fs, &codex_bin, &session_dir)?;
     let status = child
         .wait()
         .map_err(|e| BackendError::InvocationFailed(format!("codex login wait: {e}")))?;
@@ -32,11 +33,12 @@ fn invoke_codex_oauth_login_blocking(
 }
 
 pub(crate) async fn run_oauth_login_via_codex_cli(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     codex_cli_path: PathBuf,
     session_dir: PathBuf,
 ) -> Result<(), BackendError> {
     tokio::task::spawn_blocking(move || {
-        invoke_codex_oauth_login_blocking(codex_cli_path, session_dir)
+        invoke_codex_oauth_login_blocking(fs, codex_cli_path, session_dir)
     })
     .await
     .map_err(|e| BackendError::InvocationFailed(format!("codex login join: {e}")))?

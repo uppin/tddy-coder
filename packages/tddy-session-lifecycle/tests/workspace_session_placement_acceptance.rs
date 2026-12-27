@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
     DeleteSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
@@ -100,11 +100,7 @@ fn an_existing_directory() -> tempfile::TempDir {
 
 /// The current OS user's home directory, as the passwd database names it, canonicalized.
 fn this_users_home() -> PathBuf {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    let home = unsafe { std::ffi::CStr::from_ptr((*pw).pw_dir) }
-        .to_string_lossy()
-        .into_owned();
+    let home = tddy_testing_commons::os_user::this_os_user().home;
     std::fs::canonicalize(home).expect("the user's home directory resolves")
 }
 
@@ -136,9 +132,12 @@ impl ADaemon {
 
     /// The directory the session recorded it runs in (`.session.yaml` `repo_path`).
     fn directory_of(&self, session_id: &str) -> Option<String> {
-        read_session_metadata(&self.sessions_base.join("sessions").join(session_id))
-            .expect(".session.yaml is written")
-            .repo_path
+        read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.sessions_base.join("sessions").join(session_id),
+        )
+        .expect(".session.yaml is written")
+        .repo_path
     }
 }
 

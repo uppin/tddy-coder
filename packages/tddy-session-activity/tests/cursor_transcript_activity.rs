@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::acp::{acp_agent_message, content_block, session_update, AcpAgentMessage};
@@ -349,16 +349,19 @@ impl ACursorHost {
 
     /// What `ReadSessionTranscript` lists: each item's kind and text, in order.
     fn transcript(&self) -> Vec<(String, String)> {
-        tddy_service::acp_replay::read_session_transcript(&self.session_dir())
-            .expect("the transcript reads")
-            .iter()
-            .map(kind_and_text)
-            .collect()
+        tddy_service::acp_replay::read_session_transcript(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir(),
+        )
+        .expect("the transcript reads")
+        .iter()
+        .map(kind_and_text)
+        .collect()
     }
 
     /// The call ids of the session's activity log, each call once, in order.
     fn logged_call_ids(&self) -> Vec<String> {
-        tddy_core::agent_activity::read_agent_activity(&self.session_dir())
+        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &self.session_dir())
             .expect("the activity log reads")
             .into_iter()
             .map(|record| record.call_id)
@@ -490,7 +493,8 @@ fn write_session(data_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 #[tokio::test]

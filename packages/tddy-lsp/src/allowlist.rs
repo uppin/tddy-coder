@@ -3,7 +3,7 @@
 //! maps a build-target type to a [`LanguageId`] (pure), and [`LspAllowList`] decides policy
 //! (which languages are permitted, and how to launch them).
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
@@ -160,9 +160,24 @@ impl LspAllowList {
     /// The default production allow-list: Rust via `rust-analyzer` on PATH.
     pub fn rust_only() -> Self {
         let mut allow = Self::new();
-        allow.allow(LanguageId::RUST, LaunchSpec::new("rust-analyzer"));
+        allow.allow(
+            LanguageId::RUST,
+            LaunchSpec::new("rust-analyzer").with_initialization_options(rust_analyzer_settings()),
+        );
         allow
     }
+}
+
+/// The settings every rust-analyzer is started with, as its `initializationOptions`.
+///
+/// Cache priming is off. When priming ends rust-analyzer 1.94.1 frees memory, which cancels whatever
+/// is running, its own diagnostics of an open document included, without anything having changed. A
+/// query cancelled inside a cycle is then refused with `ContentModified` until the next edit (its
+/// log says `Propagating panic for cycle head that panicked in an earlier execution in that
+/// revision`), so no client can wait it out. Unprimed caches are filled by the first query that
+/// needs them.
+pub fn rust_analyzer_settings() -> Value {
+    json!({ "cachePriming": { "enable": false } })
 }
 
 /// Map a build-target `config.type` to the language whose server should serve it.
@@ -213,6 +228,23 @@ mod tests {
 
         // Then there is none
         assert_eq!(language, None);
+    }
+
+    #[test]
+    fn the_default_rust_server_is_told_not_to_prime_its_caches() {
+        // Given the default allow-list
+        let allow = LspAllowList::rust_only();
+
+        // When rust-analyzer is launched from it
+        let spec = allow
+            .launch_spec(&LanguageId::RUST)
+            .expect("rust is allowed");
+
+        // Then it is told to leave its caches unprimed
+        assert_eq!(
+            spec.initialization_options.pointer("/cachePriming/enable"),
+            Some(&Value::Bool(false))
+        );
     }
 
     #[test]

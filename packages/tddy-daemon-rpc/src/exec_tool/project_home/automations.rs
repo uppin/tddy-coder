@@ -127,12 +127,13 @@ fn orchestrator_caller_of(
     req: &ExecuteToolRequest,
 ) -> Result<Option<HomeCaller>, Status> {
     let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-    let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-        Status::permission_denied(format!(
-            "tool {} is refused: cannot read session {}'s record ({e})",
-            req.tool_name, req.session_id
-        ))
-    })?;
+    let metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
+            Status::permission_denied(format!(
+                "tool {} is refused: cannot read session {}'s record ({e})",
+                req.tool_name, req.session_id
+            ))
+        })?;
     if session_tool_role(&metadata) != SessionToolRole::ProjectHome {
         return Ok(None);
     }
@@ -205,9 +206,10 @@ impl DaemonProjectHome {
     ) -> Result<(), String> {
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&self.sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-            format!("the {role} session {session_id} has no readable record on this host ({e})")
-        })?;
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            .map_err(|e| {
+                format!("the {role} session {session_id} has no readable record on this host ({e})")
+            })?;
         if metadata.project_id == home.project_id {
             Ok(())
         } else {

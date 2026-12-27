@@ -289,8 +289,12 @@ impl TmuxAgentDaemon {
         let mut metadata = self.metadata_of(session_id);
         metadata.codebase_daemon_instance_id = Some(daemon_instance_id.to_string());
         metadata.codebase_session_id = Some(codebase_session_id.to_string());
-        tddy_core::write_session_metadata(&self.session_dir(session_id), &metadata)
-            .expect("the session's .session.yaml is rewritten");
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.session_dir(session_id),
+            &metadata,
+        )
+        .expect("the session's .session.yaml is rewritten");
     }
 
     /// `session_id`'s record names a roster agent on `daemon_instance_id` reading the clone that
@@ -316,8 +320,12 @@ impl TmuxAgentDaemon {
             harness: None,
             placement: Default::default(),
         });
-        tddy_core::write_session_metadata(&self.session_dir(session_id), &metadata)
-            .expect("the session's .session.yaml is rewritten");
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.session_dir(session_id),
+            &metadata,
+        )
+        .expect("the session's .session.yaml is rewritten");
     }
 
     /// The clones (their workspace sessions) `session_id`'s record names.

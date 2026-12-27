@@ -18,7 +18,7 @@ pub use tddy_workflow_engine::*;
 ```
 
 So `tddy_core::backend::CodingBackend`, `tddy_core::presenter::Presenter`,
-`tddy_core::workflow::recipe::WorkflowRecipe`, `tddy_core::changeset::read_changeset` and every
+`tddy_core::workflow::recipe::WorkflowRecipe`, `tddy_core::changeset::read_changeset_on` and every
 other path consumers name resolve through the owning crate. No consumer has to change to keep
 compiling. A consumer that names the owning crate directly compiles only that crate and what sits
 beneath it, which is the reason to repoint.

@@ -75,10 +75,11 @@ async fn two_targets_in_one_workspace_share_one_server_and_resolve_queries() {
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, LaunchSpec::new(fake_lsp_program()));
     let tasks = TaskRegistry::new();
-    let executor = Arc::new(TddyLspExecutor::new(
+    let executor = Arc::new(TddyLspExecutor::with_fs(
         allow,
         tasks.clone(),
         Duration::from_secs(60),
+        tddy_fs_testing::disk_fs(),
     ));
 
     // When one target asks for references and the other for a definition

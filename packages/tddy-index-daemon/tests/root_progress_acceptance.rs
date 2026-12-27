@@ -42,6 +42,7 @@ fn a_host_running_fake_lsp(args: Vec<String>) -> tddy_rpc::ServiceEntry {
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
     build_code_index_entry(CodeIndexPorts {
+        fs: tddy_fs_testing::disk_fs(),
         servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
@@ -52,6 +53,40 @@ fn a_host_running_fake_lsp(args: Vec<String>) -> tddy_rpc::ServiceEntry {
 fn a_host_whose_graph_loads_once(signal: &TheGraphLoadSignal) -> tddy_rpc::ServiceEntry {
     a_host_running_fake_lsp(vec![
         "--answers-in-its-workspace".to_string(),
+        "--loads-crate-graph-on-signal".to_string(),
+        signal.path().to_string_lossy().to_string(),
+    ])
+}
+
+/// A host whose language server loads its graph once `signal` exists and then refuses the symbol
+/// search for `query`, answering every other.
+fn a_host_refusing_the_symbol_search_for(
+    query: &str,
+    signal: &TheGraphLoadSignal,
+) -> tddy_rpc::ServiceEntry {
+    a_host_running_fake_lsp(vec![
+        "--refuses-symbol-search".to_string(),
+        query.to_string(),
+        "--loads-crate-graph-on-signal".to_string(),
+        signal.path().to_string_lossy().to_string(),
+    ])
+}
+
+/// A host whose language server loads its graph once `signal` exists, and dies when its symbols are
+/// searched.
+fn a_host_whose_server_dies_searching(signal: &TheGraphLoadSignal) -> tddy_rpc::ServiceEntry {
+    a_host_running_fake_lsp(vec![
+        "--dies-on-symbol-search".to_string(),
+        "--loads-crate-graph-on-signal".to_string(),
+        signal.path().to_string_lossy().to_string(),
+    ])
+}
+
+/// A host whose language server exits where it would have finished loading its graph, once `signal`
+/// exists.
+fn a_host_whose_server_dies_loading(signal: &TheGraphLoadSignal) -> tddy_rpc::ServiceEntry {
+    a_host_running_fake_lsp(vec![
+        "--exits-instead-of-finishing-its-load".to_string(),
         "--loads-crate-graph-on-signal".to_string(),
         signal.path().to_string_lossy().to_string(),
     ])
@@ -334,6 +369,32 @@ impl ProgressStream {
             );
         }
     }
+
+    /// Every message until the stream fails, and what it failed with.
+    async fn until_it_is_refused(&mut self) -> (Vec<IndexProgress>, tddy_rpc::Status) {
+        let mut seen = Vec::new();
+        loop {
+            let next = tokio::time::timeout(A_PROGRESS_STEP, self.receiver.recv())
+                .await
+                .unwrap_or_else(|_| {
+                    panic!(
+                        "{} did not fail within {A_PROGRESS_STEP:?} of its last message; it \
+                         reported: {seen:#?}",
+                        self.method
+                    )
+                });
+            match next {
+                Some(Ok(payload)) => seen.push(
+                    IndexProgress::decode(payload.as_slice()).expect("a progress message decodes"),
+                ),
+                Some(Err(status)) => return (seen, status),
+                None => panic!(
+                    "{} ended without failing; it reported: {seen:#?}",
+                    self.method
+                ),
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -529,6 +590,127 @@ async fn a_warm_reports_ready_only_once_the_graph_is_loaded_and_carries_the_acti
     assert_eq!(
         after_loading.last().map(reading_of),
         Some(ready_with_nothing_running())
+    );
+}
+
+/// What a warm of a root whose server refuses one of its symbol searches said before it failed,
+/// and what it failed with.
+async fn the_warm_of_a_root_whose_server_refuses_to_search_for(
+    query: &str,
+) -> (Vec<IndexProgress>, tddy_rpc::Status) {
+    let signal = a_graph_load_signal();
+    signal.the_graph_finishes_loading();
+    let entry = a_host_refusing_the_symbol_search_for(query, &signal);
+    let workspace = a_workspace_calling_foo();
+    let mut warm = a_warm_of(&entry, workspace.path()).await;
+    warm.until_it_is_refused().await
+}
+
+fn the_claims_of_readiness_in(progress: &[IndexProgress]) -> usize {
+    progress.iter().filter(|progress| progress.ready).count()
+}
+
+/// `ready` promises that the next reference search is fast, which the warm makes true by searching
+/// the symbols of the workspace (the empty query) and of its dependencies (`*`) itself. Each of
+/// these two tests refuses one search and answers the other, so a warm that did not wait for the
+/// refused one would report ready.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_warm_whose_workspace_symbol_search_is_refused_fails_instead_of_reporting_ready() {
+    // Given a root whose graph loads, on a server that refuses to search the workspace's symbols
+    // When it is warmed
+    let (before_the_refusal, refusal) =
+        the_warm_of_a_root_whose_server_refuses_to_search_for("").await;
+
+    // Then it never claimed the index ready
+    assert_eq!(
+        the_claims_of_readiness_in(&before_the_refusal),
+        0,
+        "{before_the_refusal:#?}"
+    );
+    // and it failed with what the server said
+    assert!(
+        refusal
+            .message()
+            .contains("content modified while searching for ``"),
+        "{refusal:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_warm_whose_dependency_symbol_search_is_refused_fails_instead_of_reporting_ready() {
+    // Given a root whose graph loads, on a server that refuses to search the dependencies' symbols
+    // When it is warmed
+    let (before_the_refusal, refusal) =
+        the_warm_of_a_root_whose_server_refuses_to_search_for("*").await;
+
+    // Then it never claimed the index ready
+    assert_eq!(
+        the_claims_of_readiness_in(&before_the_refusal),
+        0,
+        "{before_the_refusal:#?}"
+    );
+    // and it failed with what the server said
+    assert!(
+        refusal
+            .message()
+            .contains("content modified while searching for `*`"),
+        "{refusal:?}"
+    );
+}
+
+/// What a warm of a root on `entry` said before it failed, and what it failed with, the server's
+/// load being over.
+async fn the_refused_warm_on(
+    entry: &tddy_rpc::ServiceEntry,
+    signal: &TheGraphLoadSignal,
+) -> (Vec<IndexProgress>, tddy_rpc::Status) {
+    signal.the_graph_finishes_loading();
+    let workspace = a_workspace_calling_foo();
+    let mut warm = a_warm_of(entry, workspace.path()).await;
+    warm.until_it_is_refused().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_warm_whose_server_dies_searching_fails_saying_how_the_server_ended() {
+    // Given a root whose graph loads, on a server that dies when its symbols are searched
+    let signal = a_graph_load_signal();
+    let entry = a_host_whose_server_dies_searching(&signal);
+
+    // When it is warmed
+    let (before_the_refusal, refusal) = the_refused_warm_on(&entry, &signal).await;
+
+    // Then it never claimed the index ready, and it says how the server ended
+    assert_eq!(
+        the_claims_of_readiness_in(&before_the_refusal),
+        0,
+        "{before_the_refusal:#?}"
+    );
+    assert!(
+        refusal.message().contains("exit status: 101"),
+        "{refusal:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_warm_whose_server_dies_loading_fails_saying_how_the_server_ended() {
+    // Given a root on a server that exits where it would have finished loading
+    let signal = a_graph_load_signal();
+    let entry = a_host_whose_server_dies_loading(&signal);
+
+    // When it is warmed
+    let (before_the_refusal, refusal) = the_refused_warm_on(&entry, &signal).await;
+
+    // Then it never claimed the index ready, and it says how the server ended
+    assert_eq!(
+        the_claims_of_readiness_in(&before_the_refusal),
+        0,
+        "{before_the_refusal:#?}"
+    );
+    assert!(
+        refusal
+            .message()
+            .contains("went away before its crate graph was loaded: exit status: 101"),
+        "{refusal:?}"
     );
 }
 

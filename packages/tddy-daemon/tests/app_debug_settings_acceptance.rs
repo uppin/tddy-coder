@@ -110,8 +110,15 @@ impl ADaemon {
         let audit_dir = dir.path().join("audit");
         let tools = Arc::new(AppDebug::new(AppDebugParts {
             settings: config.app_debug_tools.clone().unwrap_or_default(),
-            projects: Arc::new(RegistryProjectSource::new(Some(data_dir.clone()), users)),
-            sessions: Arc::new(SessionsDirSource::new(Some(data_dir))),
+            projects: Arc::new(RegistryProjectSource::new(
+                tddy_fs_testing::disk_fs(),
+                Some(data_dir.clone()),
+                users,
+            )),
+            sessions: Arc::new(SessionsDirSource::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                Some(data_dir),
+            )),
             callers: Arc::new(OperatorAndAgent),
             audit: AuditLog::at(audit_dir.clone()),
         }));

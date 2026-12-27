@@ -20,7 +20,7 @@ use crate::tdd_small::{
 use crate::SessionArtifactManifest;
 
 pub(crate) fn before_merged_red(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     recipe: &dyn WorkflowRecipe,
@@ -52,6 +52,7 @@ pub(crate) fn before_merged_red(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -77,7 +78,7 @@ pub(crate) fn before_merged_red(
 }
 
 pub(crate) fn before_post_green_review(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     _recipe: &dyn WorkflowRecipe,
@@ -108,7 +109,7 @@ pub(crate) fn before_post_green_review(
 }
 
 pub(crate) fn before_refactor(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     manifest: &dyn SessionArtifactManifest,
@@ -122,6 +123,7 @@ pub(crate) fn before_refactor(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -141,7 +143,7 @@ pub(crate) fn before_refactor(
 }
 
 pub(crate) fn before_update_docs(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     manifest: &dyn SessionArtifactManifest,
     session_dir: &Path,
     context: &Context,
@@ -209,18 +211,28 @@ mod tests {
     fn a_session_with_a_prd() -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("a temporary directory");
         std::fs::write(dir.path().join("PRD.md"), "# PRD\n\nDo the thing.\n").expect("a PRD");
-        tddy_core::changeset::write_changeset(dir.path(), &Changeset::default())
-            .expect("a changeset");
+        tddy_core::changeset::write_changeset_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &Changeset::default(),
+        )
+        .expect("a changeset");
         dir
     }
 
     fn the_merged_red_system_prompt(session_dir: &Path, context: &Context) -> String {
         before_merged_red(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             session_dir,
             context,
-            &TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()),
-            &TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()),
+            &TddSmallRecipe::new(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_fs_testing::disk_fs(),
+            ),
+            &TddSmallRecipe::new(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_fs_testing::disk_fs(),
+            ),
         )
         .expect("merged red is prepared");
         context

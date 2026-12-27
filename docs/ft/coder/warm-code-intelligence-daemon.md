@@ -97,7 +97,7 @@ A group that fails its gate ends the stream as `FailedPrecondition`.
 
 | RPC | Shape | Notes |
 |---|---|---|
-| `Warm` | server-streaming | Loads a root and reports progress. Idempotent. Every phase the server reports reaches the stream; only the printed console is throttled |
+| `Warm` | server-streaming | Loads a root, searches its symbols and reports progress. Idempotent. Every phase the server reports reaches the stream; only the printed console is throttled |
 | `Check` | server-streaming | Every finding in a plan, no writes. Streams one `Finding` per finding |
 | `Apply` | server-streaming | Executes a plan. Streams indexing, per-operation (each naming its group, if any) and outcome events. Beside the root's rust-analyzer it reaches the server of every installed extension language a file of the plan belongs to, so an extension language's `rename_symbol` is applied through its own server |
 | `Snapshot` | unary | Rewrites a plan's snapshot header to the tree as it stands and answers `{paths, rewritten, stale}`: how many files the header names, whether it differed and was replaced, and the operations of an item-anchored plan whose item changed or went (each left as written). A language server is acquired from the root's warm index **only** for a plan with item anchors, to re-resolve them; a plan with none is hashed without one, because waiting for an index the answer never consults would make a cheap command as slow as a cold one. Serialized per root, since it writes the plan file and reads the tree |
@@ -133,9 +133,22 @@ nowhere else to go; and a stream is the only back-channel a handler gets, so **a
 dropped receiver is how the service learns its caller has gone away** and cancels the work. A unary
 handler has no way to find that out.
 
-`Warm.ready` is the stream's final message and means the root's crate graph is loaded and queryable: a
-per-root latch fed by rust-analyzer's own `experimental/serverStatus` says so, and a second `Warm` of a
-loaded root is immediate.
+`Warm.ready` is the stream's final message and means the root's crate graph is loaded and queryable, and,
+for a Rust root, that the next reference search is fast. A per-root latch fed by rust-analyzer's own
+`experimental/serverStatus` says the graph is loaded; the warm then searches the workspace's symbols and its
+dependencies' itself, and fails if either search is not answered. rust-analyzer is started with cache priming
+off ([why](rust-code-restructuring.md#waiting)), so without those searches the first reference search computes
+what they would have. A second `Warm` of a loaded root searches again, which the server answers from what it
+holds.
+
+Measured on this repository (2760 crates in the project, a developer host, 2026-12-26), seconds from starting
+the server:
+
+| | graph loaded | warming searches | first find-references | first rename | second find-references |
+|---|---|---|---|---|---|
+| priming on, no searches | 45-53 | - | 38-42 | 0.5-1.5 | 2-3 |
+| priming off, no searches | 4-6 | - | 114-115 | 5 | 26-27 |
+| priming off, both searches (what `Warm` does) | 4 | 42 | 47 | 0.4 | 2 |
 
 ### Refusals
 

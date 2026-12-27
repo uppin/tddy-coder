@@ -32,7 +32,7 @@ fn seed_session(sessions_base: &std::path::Path, session_id: &str, repo_path: &s
         .with_project_id("proj-tools-tab")
         .with_repo_path(repo_path.to_str().expect("repo_path must be valid UTF-8"))
         .build();
-    tddy_core::write_session_metadata(&session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
         .expect("failed to write session metadata in test");
 }
 

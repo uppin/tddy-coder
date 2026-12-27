@@ -97,7 +97,7 @@ impl Host {
 
     /// The mark `session_id`'s `.session.yaml` records.
     fn recorded_mark_of(&self, session_id: &str) -> Option<OrchestrationMark> {
-        tddy_core::read_session_metadata(&self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .unwrap()
             .orchestration_mark
     }
@@ -105,9 +105,10 @@ impl Host {
     /// Record `mark` on `session_id` directly in its `.session.yaml`, as `SetSessionMark` would.
     fn records_the_mark(&self, session_id: &str, mark: OrchestrationMark) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.orchestration_mark = Some(mark);
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 
     /// The mark `ListSessions` lists for `session_id`, as `(mark, note, set_by_session_id)`.

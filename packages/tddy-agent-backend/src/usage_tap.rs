@@ -41,19 +41,15 @@ impl UsageTapSpec {
 /// never fails the turn.
 #[derive(Debug)]
 pub struct UsageTap {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     spec: UsageTapSpec,
     disabled: bool,
 }
 
 impl UsageTap {
-    /// A tap writing to `spec.path`, created (with its directory) on the first matching event.
-    pub fn open(spec: UsageTapSpec) -> Self {
-        Self::open_on(std::sync::Arc::new(tddy_fs::DiskFs), spec)
-    }
-
-    /// [`UsageTap::open`] through the filesystem port.
-    pub fn open_on(fs: std::sync::Arc<dyn tddy_fs::Fs>, spec: UsageTapSpec) -> Self {
+    /// A tap writing to `spec.path` through `fs`, created (with its directory) on the first matching
+    /// event.
+    pub fn open_on(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, spec: UsageTapSpec) -> Self {
         UsageTap {
             fs,
             spec,

@@ -25,6 +25,7 @@
 | 2026-12-26 | 2378 | **worse** by 3 (2375 → 2378): `#flat-deps` 6/15 (#1376) passes the filesystem port. Split deferred, see the PR |
 | 2026-12-26 | 2378 → 2378 | #1374 (`#flat-deps` 4/15): the count to the first `#[cfg(test)]` is unchanged; `run_full_workflow_tui`, below that line, gained 6 lines (4,955 → 4,961 total) opening `--stdio` with the installed framing. Not split |
 | 2026-12-26 | 2,378 → 2,381 | **worse** by 3: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
+| 2026-12-26 | 2385 | **worse** by 4 (2381 → 2385): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What would close it — designed seams
 
@@ -81,3 +82,7 @@ budget before this PR, which did not push it past; recorded, not split, by devel
 **Regressed, split deferred (2026-11-11, #890, #usage-binding 1/5):** 2,501 → **2,511 production lines** (+10): the usage watcher is handed the session agent's `coding_agent.usage` binding and a `tddy_usage::UsageContext`. Not split: stack-shared — `#usage-binding 2/5` (`feature/usage-binding/daemon-stream`) also modifies `run.rs`; the split is a follow-up after the stack lands.
 
 **Regressed, split deferred (2026-12-25, #1372, #flat-deps 2/15):** 2,360 → 2,372 production lines: `run_main` and `run_with_args` take the resolved `GitProgram` and pass it to the backend factory.
+
+**Shrank, split still deferred (2026-12-26, #1380, #flat-deps 10/15):** 2,382 → **2,326 production lines** (-56): the `Fs` port is passed to the engine, presenter and terminal service (+9), and the virtual terminal a LiveKit participant serves (`terminal_and_codex_oauth_for_livekit`) left for `livekit_terminal.rs`.
+
+**Touched, not grown (2026-12-26, #1381, #flat-deps 11/15):** 2,326 → **2,325 production lines**: the recipe resolvers take the `Fs` port, and every call site that passes `DiskFs` goes through `recipe::disk_recipe`.

@@ -64,8 +64,11 @@ impl ADaemonHost {
     fn coding_agents(&self) -> Arc<HostCodingAgents> {
         let no_overrides = tempfile::tempdir().expect("an empty tools dir");
         Arc::new(HostCodingAgents::new(
-            tddy_coding_agent_specs::load_agent_registry(no_overrides.path())
-                .expect("the built-in coding agents load"),
+            tddy_coding_agent_specs::load_agent_registry(
+                &tddy_fs_testing::DiskFs,
+                no_overrides.path(),
+            )
+            .expect("the built-in coding agents load"),
             Arc::new(TheHostsPath {
                 bin: self.bin.clone(),
                 home: self.home.clone(),

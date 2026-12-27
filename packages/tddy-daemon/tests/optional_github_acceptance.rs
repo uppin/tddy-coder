@@ -25,7 +25,7 @@ use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry;
 use tddy_github::GitHubUser;
 use tddy_host_service::multi_host::EligibleDaemonSource;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_room_testkit::{
     HubCommonRoomConnectors, HubEligibleDaemonSource, HubPeerForwarder, RoomHub,
 };
@@ -615,7 +615,8 @@ fn a_github_user(login: &str) -> GitHubUser {
 }
 
 fn register_the_project(dir: &TempDir, repo: &TempDir) {
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &dir.path().join("tddy").join("projects"),
         &[ProjectData {
             project_id: THIS_PROJECT.to_string(),

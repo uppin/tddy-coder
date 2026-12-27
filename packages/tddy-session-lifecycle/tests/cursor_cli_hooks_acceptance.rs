@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -103,7 +103,7 @@ fn write_cursor_cli_session(session_dir: &std::path::Path, hook_token: &str) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata).unwrap();
 }
 
 #[tokio::test]
@@ -133,7 +133,7 @@ async fn cursor_cli_report_session_status_writes_activity_status() {
 
     // Then
     assert!(response.into_inner().ok);
-    let meta = read_session_metadata(&session_dir).unwrap();
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(meta.activity_status.as_deref(), Some("Running"));
 }
 
@@ -213,7 +213,7 @@ async fn cursor_cli_report_session_status_rejects_tool_session_type() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
     let service = minimal_service(sessions_base);
 
     // When

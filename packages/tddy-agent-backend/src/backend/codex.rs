@@ -27,27 +27,15 @@ pub const CODEX_THREAD_ID_FILENAME: &str = "codex_thread_id";
 /// Basename written when Codex invokes `BROWSER` with the OpenAI authorize URL (`tddy-coder` hook).
 pub const CODEX_OAUTH_AUTHORIZE_URL_FILENAME: &str = "codex_oauth_authorize.url";
 
-/// Run `codex login` with **browser OAuth** (the default `codex login` flow, **not** `--device-auth`).
-///
-/// On Unix, when [`std::env::current_exe`] succeeds, sets `BROWSER` to the current executable and
-/// `TDDY_CODEX_OAUTH_OUT` to `{session_dir}/{[`CODEX_OAUTH_AUTHORIZE_URL_FILENAME`]}`, matching
-/// a headless codex turn so the `tddy-coder` pre-main hook records the authorize URL.
+/// Start `codex login` for the session at `session_dir`, returning the child.
 ///
 /// Stdout is scanned in a background thread for an `https://` line as a fallback if the CLI only
 /// prints the link.
 ///
 /// You must [`std::process::Child::wait`] on the returned child: Codex keeps a localhost callback
 /// server until the user finishes signing in at `http://localhost:<port>/…`.
-pub fn spawn_codex_oauth_login(
-    binary: &Path,
-    session_dir: &Path,
-) -> Result<std::process::Child, BackendError> {
-    spawn_codex_oauth_login_on(std::sync::Arc::new(tddy_fs::DiskFs), binary, session_dir)
-}
-
-/// [`spawn_codex_oauth_login`] through the filesystem port.
 pub fn spawn_codex_oauth_login_on(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     binary: &Path,
     session_dir: &Path,
 ) -> Result<std::process::Child, BackendError> {
@@ -122,13 +110,8 @@ pub fn spawn_codex_oauth_login_on(
 }
 
 /// Merge system prompt / path with user prompt (the system text in front, a blank line between) for the ACP codex backends.
-pub(crate) fn merge_codex_prompt(request: &InvokeRequest) -> Result<String, BackendError> {
-    merge_codex_prompt_on(&tddy_fs::DiskFs, request)
-}
-
-/// [`merge_codex_prompt`] through the filesystem port.
 pub(crate) fn merge_codex_prompt_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     request: &InvokeRequest,
 ) -> Result<String, BackendError> {
     let system_content: Option<String> = if let Some(ref path) = request.system_prompt_path {
@@ -195,7 +178,7 @@ mod tests {
         };
 
         // When
-        let merged = merge_codex_prompt(&request).expect("merge");
+        let merged = merge_codex_prompt_on(&tddy_fs_testing::DiskFs, &request).expect("merge");
 
         // Then
         assert_eq!(merged, "system instruction\n\nuser line");

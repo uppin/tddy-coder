@@ -49,7 +49,7 @@ impl WorkspaceIndex {
     }
 
     async fn client_of(&self, root: &Path, turn: Turn) -> Result<Arc<LspClient>, Status> {
-        let tree = read_tree(root).await?;
+        let tree = read_tree(self.fs_arc(), root).await?;
         let key = LspKey {
             root: root.to_path_buf(),
             language: LanguageId::RUST,
@@ -234,9 +234,9 @@ impl RootState {
 }
 
 /// The source tree under `root`, read off the async runtime since it walks the whole tree.
-async fn read_tree(root: &Path) -> Result<TreeSnapshot, Status> {
+async fn read_tree(fs: Arc<dyn tddy_fs_contract::Fs>, root: &Path) -> Result<TreeSnapshot, Status> {
     let walked = root.to_path_buf();
-    tokio::task::spawn_blocking(move || TreeSnapshot::read_on(&tddy_fs::DiskFs, &walked))
+    tokio::task::spawn_blocking(move || TreeSnapshot::read_on(&*fs, &walked))
         .await
         .map_err(|join| Status::internal(format!("the tree walk did not finish: {join}")))?
         .map_err(|error| {

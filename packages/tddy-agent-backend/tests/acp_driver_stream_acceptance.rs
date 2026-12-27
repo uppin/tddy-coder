@@ -58,7 +58,13 @@ async fn a_turn_is_taken_over_a_stream_with_no_child_of_the_drivers() {
     // Given
     let dir = tempfile::tempdir().expect("tempdir");
     let (stream, mut agent) = an_agent_behind_a_stream(dir.path());
-    let driver = AcpDriver::spawn_over(stream, Arc::new(Deny), Arc::new(NoHooks)).expect("driver");
+    let driver = AcpDriver::spawn_over(
+        tddy_fs_testing::disk_fs(),
+        stream,
+        Arc::new(Deny),
+        Arc::new(NoHooks),
+    )
+    .expect("driver");
     assert_eq!(driver.agent_pid(), None, "the driver owns no child");
 
     // When
@@ -91,7 +97,13 @@ async fn dropping_the_driver_closes_the_stream_the_agent_reads() {
     // Given
     let dir = tempfile::tempdir().expect("tempdir");
     let (stream, mut agent) = an_agent_behind_a_stream(dir.path());
-    let driver = AcpDriver::spawn_over(stream, Arc::new(Deny), Arc::new(NoHooks)).expect("driver");
+    let driver = AcpDriver::spawn_over(
+        tddy_fs_testing::disk_fs(),
+        stream,
+        Arc::new(Deny),
+        Arc::new(NoHooks),
+    )
+    .expect("driver");
     driver
         .open_session(OpenSession {
             cwd: dir.path().to_path_buf(),

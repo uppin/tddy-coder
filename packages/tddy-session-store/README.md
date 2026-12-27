@@ -30,8 +30,8 @@ Details per module, including why `session_actions::runtime` is `#[doc(hidden)] 
 
 `tddy_core::{error, output}` are glob facades over this crate, and
 `tddy_session_actions::session_actions` re-exports this crate's `session_actions` and adds
-`list_actions_in_session_dir` and `invoke_action_in_session_dir`, which find the repo root through
-the session's `changeset.yaml` (`read_changeset`). `tddy_core::session_actions` resolves to that
+`list_actions_in_session_dir` and `invoke_action_in_session_dir_on`, which find the repo root through
+the session's `changeset.yaml` (`read_changeset_on`). `tddy_core::session_actions` resolves to that
 module. **No public path changed.** The changeset lives in `tddy-changeset`, which depends on this
 crate, so the code that reads it sits above both.
 

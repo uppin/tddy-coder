@@ -93,7 +93,7 @@ fn free_prompting_recipe_exposes_prompting_goal_and_state() {
 #[test]
 fn grill_me_recipe_exposes_grill_me_goal_and_state() {
     // Given
-    let r = GrillMeRecipe;
+    let r = GrillMeRecipe::new(tddy_fs_testing::disk_fs());
 
     // Then
     assert_eq!(r.name(), "grill-me");

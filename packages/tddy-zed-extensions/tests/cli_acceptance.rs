@@ -36,9 +36,14 @@ async fn install_list_and_remove_print_what_they_did() {
         &["extensions", "remove", "demo-lang"],
     ] {
         printed.push(
-            execute(&data.extensions, &registry, command(argv))
-                .await
-                .expect("the command succeeds"),
+            execute(
+                tddy_fs_testing::disk_fs(),
+                &data.extensions,
+                &registry,
+                command(argv),
+            )
+            .await
+            .expect("the command succeeds"),
         );
     }
 
@@ -63,15 +68,21 @@ async fn install_from_a_path_then_list_prints_one_line_per_extension() {
 
     // When
     let installed = execute(
+        tddy_fs_testing::disk_fs(),
         &data.extensions,
         &unused,
         command(&["extensions", "install", "--path", fixture.to_str().unwrap()]),
     )
     .await
     .expect("the install succeeds");
-    let listed = execute(&data.extensions, &unused, command(&["extensions", "list"]))
-        .await
-        .expect("the list succeeds");
+    let listed = execute(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &unused,
+        command(&["extensions", "list"]),
+    )
+    .await
+    .expect("the list succeeds");
 
     // Then
     assert_eq!(
@@ -91,6 +102,7 @@ async fn an_empty_version_after_the_at_is_refused() {
 
     // When
     let refusal = execute(
+        tddy_fs_testing::disk_fs(),
         &data.extensions,
         &Registry::at("http://127.0.0.1:9"),
         command(&["extensions", "install", "demo-lang@"]),

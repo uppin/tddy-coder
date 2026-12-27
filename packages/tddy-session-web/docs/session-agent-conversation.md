@@ -10,7 +10,7 @@ is easy to break from the outside: the invariants three components share.
 It is **not** a replay of the main agent's use of its sub-agents. There is nothing to replay:
 
 - a roster agent has no session directory, and nothing in the daemon appends an ACP frame for one —
-  the only non-test caller of `append_acp_frame` in the repo is the coder process;
+  the only non-test caller of `append_acp_frame_on` in the repo is the coder process;
 - `SessionAgentEntry` carries no conversation id, so there is no key a per-agent replay could use;
 - an answer exists only in the one-shot channel behind the `PromptAgentConversation` call that asked
   for it, and is discarded once framed.

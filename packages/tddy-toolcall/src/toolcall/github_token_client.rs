@@ -15,6 +15,7 @@
 //! [`GithubCredentialHandler`]: super::GithubCredentialHandler
 
 use std::path::{Path, PathBuf};
+use tddy_fs_contract::Fs;
 
 /// The variable that tells a session's processes where their GitHub token comes from. Absent means
 /// the session host (`TDDY_SOCKET`); [`local_gh_source_value`] means the host's own `gh`.
@@ -64,10 +65,10 @@ impl SessionTokenSource {
     /// The source the calling process's own session names: [`GITHUB_SOURCE_ENV`] when set (with
     /// `gh` looked up on `PATH`), the `TDDY_SOCKET` host otherwise. [`Self::resolve`] over the
     /// process environment.
-    pub fn from_environment() -> Result<Self, String> {
+    pub fn from_environment(fs: &dyn Fs) -> Result<Self, String> {
         let github_source = std::env::var(GITHUB_SOURCE_ENV).ok();
         let socket = std::env::var_os("TDDY_SOCKET").map(PathBuf::from);
-        Self::resolve(github_source.as_deref(), socket, find_on_path("gh"))
+        Self::resolve(github_source.as_deref(), socket, find_on_path(fs, "gh"))
     }
 
     /// The source a session's environment names: `github_source` (the [`GITHUB_SOURCE_ENV`] value)
@@ -142,14 +143,14 @@ async fn token_from_gh(hostname: &str, gh_program: Option<&Path>) -> Result<Stri
 }
 
 /// The first executable file named `program` in a `PATH` directory.
-fn find_on_path(program: &str) -> Option<PathBuf> {
+fn find_on_path(fs: &dyn Fs, program: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?)
         .map(|dir| dir.join(program))
         .find(|candidate| {
             // `metadata_follow`, as a PATH lookup must: the target's file bits, not the link's.
             matches!(
-                tddy_fs::Fs::metadata_follow(&tddy_fs::DiskFs, candidate),
-                Ok(m) if m.kind == tddy_fs::FsKind::File
+                fs.metadata_follow(candidate),
+                Ok(m) if m.kind == tddy_fs_contract::FsKind::File
                     && m.mode.is_some_and(|mode| mode & 0o111 != 0)
             )
         })
@@ -161,8 +162,8 @@ use super::dispatch_toolcall;
 /// — for code running inside a managed session that is not handed the socket.
 ///
 /// The variables name a *source to ask*, not a credential. With neither set there is no token.
-pub async fn request_github_token_from_session() -> Result<String, String> {
-    request_github_token_from(&SessionTokenSource::from_environment()?).await
+pub async fn request_github_token_from_session(fs: &dyn Fs) -> Result<String, String> {
+    request_github_token_from(&SessionTokenSource::from_environment(fs)?).await
 }
 
 /// The token of the account the session's project acts as, from the host listening on `socket`.

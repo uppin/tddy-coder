@@ -160,7 +160,12 @@ impl WorkQueueRpcHandler {
         // `sessions_base` is the daemon's data root; the files store takes the sessions directory
         // under it, exactly as `SessionWorkQueues` does.
         let sessions_dir = self.sessions_base(&call.os_user)?.join("sessions");
-        Ok(tddy_core::session_work_queue_files::SessionWorkQueueFiles::new(sessions_dir))
+        Ok(
+            tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+                sessions_dir,
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            ),
+        )
     }
 
     /// The bytes a `WorkQueueFileSource` names, read on this host — the owner host, wherever the

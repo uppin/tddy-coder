@@ -51,6 +51,9 @@ pub struct DocumentSource {
     pub text: String,
 }
 
+/// How a server ended whose task went away without reporting to the registry.
+const SAID_NOTHING: &str = "its task ended without saying why";
+
 /// Per-`(root, language)` registry with lazy get-or-spawn and idle teardown.
 #[derive(Clone)]
 pub struct LspRegistry {
@@ -207,7 +210,7 @@ impl LspRegistry {
             // The body went away without a word, which only a defect in it can do.
             Ok(Err(_)) => {
                 self.task_registry.cancel_task(&handle.id).await;
-                return Err(LspError::ServerExited);
+                return Err(LspError::ServerExited(SAID_NOTHING.to_string()));
             }
             Err(_) => {
                 self.task_registry.cancel_task(&handle.id).await;

@@ -34,11 +34,7 @@ pub const VALID_TOKEN: &str = "valid-token";
 /// resolves during the spawn, as the claude-cli acceptance suite has always done: a generic CLI
 /// harness launch resolves the session's OS user for the child's `HOME`/`PATH`.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon config serving the current OS user.
@@ -102,7 +98,8 @@ pub fn session_host(
 pub fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     let tools_dir = tddy_home.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
-    let registry = load_agent_registry(&tools_dir).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the agent registry loads");
     let tool_bin = tddy_home.join("tool-bin");
     std::fs::create_dir_all(&tool_bin).unwrap();
     match std::os::unix::fs::symlink(tddy_tools_binary(), tool_bin.join("tddy-tools")) {

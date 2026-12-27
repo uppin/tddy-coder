@@ -954,8 +954,41 @@ not elapsed time**:
 
 The bounds are a collaborator a host or a test injects (`RustBackend::with_silence_bounds`,
 `SilenceBounds`), like the heartbeat; they are not configurable from the daemon's YAML or the command
-line. A total deadline stays rejected for the reason above. Other waits (an empty outline, a server
-that never sends `experimental/serverStatus`) end by cancellation only.
+line. A total deadline stays rejected for the reason above. Other waits (a server that never sends
+`experimental/serverStatus`) end by cancellation only.
+
+**An empty outline from a loading server is not an answer.** rust-analyzer answers `documentSymbol`
+with `null` for a file it has not loaded yet, which reads like a file that declares nothing. A move
+that believed it surveyed no callers and wrote the tree with every one of them still naming the old
+path. So an empty outline is believed only once the server is not saying it is loading: the wait is
+narrated, is bounded by the loading silence above, and nothing is written while it lasts. A file that
+really declares nothing is answered as soon as the server is loaded, and a server that never reports
+its loading is taken at its word.
+
+**rust-analyzer is started with cache priming off.** rust-analyzer 1.94.1 frees memory when priming ends, which
+cancels whatever is running without anything having changed, and a type query cancelled inside a cycle is then refused
+with `ContentModified` until the next edit, however long the client waits. Its own diagnostics of an open document are
+enough: in 303 replays of one recorded session 7 left the server unable to answer a code action, and none of 302 did
+with priming off. Every rust-analyzer the workspace starts is told so (`rust_analyzer_settings` in `tddy-lsp`). The
+caches priming filled ahead of time are filled by the first query that needs them: on this repository the first
+reference search on a server nobody warmed takes about two minutes instead of about 40 s. A one-shot restructure pays
+that inside its 600 s request limit. A [warm](warm-code-intelligence-daemon.md) daemon pays it before it says ready.
+
+**Nothing that needs types is asked of a loading server**, which answers from what it has read so far. Hover, rename,
+code actions, references, semantic tokens and pull diagnostics are held while the server says it is loading, before
+every send, which covers a reload after an edited manifest as well as the first load. The wait is narrated and bounded
+by the loading silence above.
+
+**Closing a document waits for the load when the document is not on disk.** rust-analyzer 1.94.1 exits
+on a `didClose` that reaches it during its load for a file that is not there, such as a plan's
+projected file ([rust-lang/rust-analyzer#19406](https://github.com/rust-lang/rust-analyzer/issues/19406)).
+The backend holds its closes until the server has loaded, and closes them anyway if the caller cancels
+or the server goes silent. Documents that are on disk are closed at once.
+
+**A server that exits fails its requests at once.** A request pending when the process ends, and every
+later one on that client, is refused with how it ended (`rust-analyzer exited before it answered: …`,
+with the panic message when there was one) instead of being waited on. The next command gets a new
+server.
 
 ### Refusal classes
 

@@ -2,8 +2,8 @@
 
 use std::path::Path;
 use tddy_workflow_recipes::{
-    parse_acceptance_tests_response, parse_evaluate_response, parse_planning_response,
-    parse_planning_response_with_base, parse_red_response, parse_update_docs_response,
+    parse_acceptance_tests_response, parse_evaluate_response, parse_planning_response_on,
+    parse_planning_response_with_base_on, parse_red_response, parse_update_docs_response,
 };
 
 #[test]
@@ -16,8 +16,8 @@ fn parse_planning_response_resolves_prd_path_to_file_content() {
     std::fs::write(session_dir.join("PRD.md"), prd_content).expect("write PRD.md");
 
     let json = r##"{"goal":"plan","prd":"PRD.md"}"##;
-    let out =
-        parse_planning_response_with_base(json, Path::new(&session_dir)).expect("should parse");
+    let out = parse_planning_response_with_base_on(&tddy_fs::DiskFs, json, Path::new(&session_dir))
+        .expect("should parse");
     assert!(
         out.prd.contains("Feature from file"),
         "prd should contain file content, got: {}",
@@ -42,7 +42,8 @@ fn parse_planning_response_rejects_unresolvable_prd_file_path() {
     let json = r##"{"goal":"plan","prd":"PRD.md"}"##;
 
     // When
-    let result = parse_planning_response_with_base(json, Path::new(&session_dir));
+    let result =
+        parse_planning_response_with_base_on(&tddy_fs::DiskFs, json, Path::new(&session_dir));
 
     // Then
     assert!(
@@ -59,7 +60,7 @@ fn parse_planning_response_accepts_valid_json() {
     let input = "{\"goal\":\"plan\",\"prd\":\"# PRD\\n\\n## Summary\\nFeature X\\n\\n## TODO\\n\\n- [ ] Task 1\"}";
 
     // When
-    let out = parse_planning_response(input).expect("should parse");
+    let out = parse_planning_response_on(&tddy_fs::DiskFs, input).expect("should parse");
 
     // Then
     assert!(out.prd.contains("Feature X"));
@@ -72,7 +73,7 @@ fn parse_planning_response_rejects_non_json() {
     let input = "Some text without JSON";
 
     // When / Then
-    let err = parse_planning_response(input).unwrap_err();
+    let err = parse_planning_response_on(&tddy_fs::DiskFs, input).unwrap_err();
     assert!(matches!(err, tddy_core::ParseError::Malformed(_)));
 }
 
@@ -124,7 +125,7 @@ fn enhanced_test_instructions_include_sequential_and_logging() {
 /// write_artifacts rejects PlanningOutput with empty prd.
 #[test]
 fn write_artifacts_rejects_empty_prd() {
-    use tddy_workflow_recipes::{write_artifacts, PlanningOutput};
+    use tddy_workflow_recipes::{write_artifacts_on, PlanningOutput};
 
     // Given
     // A directory of its own per test, so parallel runs of this binary never share one.
@@ -142,7 +143,7 @@ fn write_artifacts_rejects_empty_prd() {
     };
 
     // When / Then
-    let result = write_artifacts(&session_dir, &planning, "PRD.md");
+    let result = write_artifacts_on(&tddy_fs::DiskFs, &session_dir, &planning, "PRD.md");
     assert!(
         result.is_err(),
         "write_artifacts should reject empty prd, got Ok"
@@ -152,7 +153,7 @@ fn write_artifacts_rejects_empty_prd() {
 /// write_artifacts rejects PlanningOutput with whitespace-only prd.
 #[test]
 fn write_artifacts_rejects_whitespace_only_prd() {
-    use tddy_workflow_recipes::{write_artifacts, PlanningOutput};
+    use tddy_workflow_recipes::{write_artifacts_on, PlanningOutput};
 
     // Given
     // A directory of its own per test, so parallel runs of this binary never share one.
@@ -170,7 +171,7 @@ fn write_artifacts_rejects_whitespace_only_prd() {
     };
 
     // When / Then
-    let result = write_artifacts(&session_dir, &planning, "PRD.md");
+    let result = write_artifacts_on(&tddy_fs::DiskFs, &session_dir, &planning, "PRD.md");
     assert!(
         result.is_err(),
         "write_artifacts should reject whitespace-only prd, got Ok"
@@ -180,7 +181,7 @@ fn write_artifacts_rejects_whitespace_only_prd() {
 /// Generated markdown files contain relative links to peer documents.
 #[test]
 fn markdown_cross_references_added() {
-    use tddy_workflow_recipes::{write_artifacts, PlanningOutput};
+    use tddy_workflow_recipes::{write_artifacts_on, PlanningOutput};
 
     // Given
     // A directory of its own per test, so parallel runs of this binary never share one.
@@ -198,7 +199,8 @@ fn markdown_cross_references_added() {
     };
 
     // When
-    write_artifacts(&session_dir, &planning, "PRD.md").expect("write artifacts");
+    write_artifacts_on(&tddy_fs::DiskFs, &session_dir, &planning, "PRD.md")
+        .expect("write artifacts");
 
     // Then
     let prd_content =

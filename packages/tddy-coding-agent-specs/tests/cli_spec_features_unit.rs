@@ -58,7 +58,7 @@ fn loading_opencode_as(yaml: &str) -> Result<usize, String> {
     let tools = home.path().join("tools");
     std::fs::create_dir_all(&tools).unwrap();
     std::fs::write(tools.join("opencode.yaml"), yaml).unwrap();
-    CodingAgentRegistry::load(Path::new(&tools))
+    CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, Path::new(&tools))
         .map(|registry| registry.all().len())
         .map_err(|error| error.to_string())
 }
