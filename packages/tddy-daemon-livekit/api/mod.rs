@@ -4,8 +4,6 @@
 //! `tddy-daemon-kernel` and `tddy-service` types, which are deep modules an interface may not
 //! depend on.
 
-#![allow(unexpected_cfgs)]
-
 use std::future::Future;
 use std::pin::Pin;
 use tddy_rpc::Status;
