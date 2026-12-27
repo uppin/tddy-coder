@@ -1,7 +1,8 @@
 //! The libtest arguments the runner takes, and the selection they describe.
 //!
 //! Every other option is refused with its name: one that changed nothing silently would be taken
-//! for one that worked.
+//! for one that worked. `--color` alone is accepted with its value and changes nothing here: its
+//! colours are libtest's and the tests' own, which reach the log without the runner.
 
 use std::ffi::OsString;
 

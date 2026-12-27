@@ -1,7 +1,8 @@
 //! Tells the words of a test from libtest's around them, in what one test's process wrote.
 //!
 //! The process runs `<program> --exact <name> --nocapture --test-threads=2`. With more than one thread
-//! libtest writes nothing about a test before it has ended, so its words are, in this order:
+//! libtest writes nothing about a test before it has ended (the slow-test word apart, which the runner
+//! says itself and is taken out below), so its words are, in this order:
 //! "running 1 test"; `test <name>[ - should panic] ... ok` or `... FAILED`, on the line the test may have
 //! left unfinished; and the summary. Only these are taken out, each once: a test may print an "ok" or
 //! another suite's summary, and what it printed is what explains its failure.
