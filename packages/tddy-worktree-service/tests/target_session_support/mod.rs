@@ -107,7 +107,7 @@ pub fn config_for(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 /// A daemon whose project has a clone here and one on the target, and whose session's agent works

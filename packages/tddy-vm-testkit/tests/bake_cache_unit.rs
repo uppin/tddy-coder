@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_vm::cloud_init::CloudInitUserData;
-use tddy_vm::library::set_readonly_file;
+use tddy_vm::library::set_readonly_file_on;
 use tddy_vm_testkit::bake::{ensure_prepared_base, BakeSpec};
 use tddy_vm_testkit::layout::TestkitLayout;
 use tempfile::{tempdir, TempDir};
@@ -41,7 +41,8 @@ fn an_unsealed_overlay_in(layout: &TestkitLayout) -> PathBuf {
 /// The overlay a finished bake leaves behind: sealed `0444`.
 fn a_sealed_layer_in(layout: &TestkitLayout) -> PathBuf {
     let path = an_unsealed_overlay_in(layout);
-    set_readonly_file(&path).expect("a finished layer is sealed read-only");
+    set_readonly_file_on(&tddy_fs_testing::DiskFs, &path)
+        .expect("a finished layer is sealed read-only");
     path
 }
 

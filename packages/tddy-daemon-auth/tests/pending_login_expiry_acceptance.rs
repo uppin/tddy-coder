@@ -146,7 +146,7 @@ async fn the_sweep_drops_an_expired_token_nobody_touched() {
     let clock = AHandDrivenClock::new();
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(
-        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_pending_lifetime(Some(TEN_MINUTES)),
     );
@@ -173,7 +173,7 @@ async fn a_daemon_whose_pending_logins_and_open_vaults_never_expire_runs_no_swee
     // Given a daemon's vaults whose pending sign-ins never expire, nor do its open vaults
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(
-        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path())
             .with_pending_lifetime(None)
             .with_idle_lifetime(None),
     );
@@ -207,7 +207,11 @@ async fn startup_logs_the_configured_lifetime() {
     let storage = tempfile::tempdir().expect("a temporary directory");
 
     // When its vaults are built with a two-minute lifetime
-    credential_vaults_in(storage.path(), &the_vault_lifetimes_when_sign_ins_wait(120));
+    credential_vaults_in(
+        storage.path(),
+        &the_vault_lifetimes_when_sign_ins_wait(120),
+        tddy_fs_testing::disk_fs(),
+    );
 
     // Then the lifetime is announced
     assert!(
@@ -224,7 +228,11 @@ async fn startup_warns_when_pending_tokens_never_expire() {
     let storage = tempfile::tempdir().expect("a temporary directory");
 
     // When its vaults are built with a lifetime of 0
-    credential_vaults_in(storage.path(), &the_vault_lifetimes_when_sign_ins_wait(0));
+    credential_vaults_in(
+        storage.path(),
+        &the_vault_lifetimes_when_sign_ins_wait(0),
+        tddy_fs_testing::disk_fs(),
+    );
 
     // Then it warns where the tokens stay, and for how long
     assert!(

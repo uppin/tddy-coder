@@ -27,6 +27,7 @@ impl CloneRequest {
     pub(super) fn run(
         &self,
         git: &GitProgram,
+        fs: &dyn tddy_fs_contract::Fs,
         on_started: impl FnOnce(u32),
         on_progress: impl FnMut(GitProgress),
     ) -> anyhow::Result<()> {
@@ -37,7 +38,7 @@ impl CloneRequest {
             .collect();
         clone_with_progress(
             git,
-            &tddy_fs::DiskFs,
+            fs,
             &crate::clone_run::CloneSpec {
                 os_user: &self.os_user,
                 git_url: &self.git_url,

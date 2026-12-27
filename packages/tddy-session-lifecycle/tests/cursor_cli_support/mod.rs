@@ -304,6 +304,7 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
                 tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded,
                 tddy_stdio::framing(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ),
         ))
     } else {
@@ -560,7 +561,7 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 

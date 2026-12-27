@@ -83,7 +83,8 @@ fn a_daemon_config_service_mapping(
     std::fs::write(&config_path, config_file).expect("the config file was not written");
     // Every load needs a users.yaml beside the config; the running mapping is set in memory below
     std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("the users file was not written");
-    let mut config = DaemonConfig::load(&config_path).expect("the config fixture did not load");
+    let mut config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+        .expect("the config fixture did not load");
     config.users = LiveUsers::new(users);
     let common_room = Arc::new(RecordingCommonRoom::default());
 
@@ -284,7 +285,8 @@ async fn writes_an_edited_livekit_url_back_to_the_yaml_file_the_daemon_was_loade
         .into_inner();
 
     // Then that file names the new URL, and nothing was deferred to a restart
-    let reloaded = DaemonConfig::load(&daemon.config_path).expect("the rewritten config not load");
+    let reloaded = DaemonConfig::load_on(&tddy_fs::DiskFs, &daemon.config_path)
+        .expect("the rewritten config not load");
     assert_eq!(
         reloaded
             .livekit
@@ -397,7 +399,8 @@ async fn persists_a_changed_web_port_and_reports_it_as_restart_required() {
         .into_inner();
 
     // Then the new port is persisted, and named as one that needs a restart
-    let reloaded = DaemonConfig::load(&daemon.config_path).expect("the rewritten config not load");
+    let reloaded = DaemonConfig::load_on(&tddy_fs::DiskFs, &daemon.config_path)
+        .expect("the rewritten config not load");
     assert_eq!(reloaded.listen.web_port, Some(9911));
     assert_eq!(
         response.restart_required,
@@ -617,7 +620,8 @@ async fn writes_a_switched_off_common_room_back_to_the_yaml_file_the_daemon_was_
         .expect("the update was refused");
 
     // Then the file says so
-    let reloaded = DaemonConfig::load(&daemon.config_path).expect("the rewritten config not load");
+    let reloaded = DaemonConfig::load_on(&tddy_fs::DiskFs, &daemon.config_path)
+        .expect("the rewritten config not load");
     assert!(
         !reloaded
             .livekit
@@ -643,7 +647,8 @@ async fn keeps_the_livekit_credentials_in_the_file_when_the_common_room_is_switc
 
     // Then the url, key, secret and room are still in the file. "Off" that costs the operator their
     // credentials is the thing this switch exists to replace.
-    let reloaded = DaemonConfig::load(&daemon.config_path).expect("the rewritten config not load");
+    let reloaded = DaemonConfig::load_on(&tddy_fs::DiskFs, &daemon.config_path)
+        .expect("the rewritten config not load");
     let livekit = reloaded
         .livekit
         .expect("the rewritten config has no livekit block");

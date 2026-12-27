@@ -122,7 +122,8 @@ impl InProcessPeers {
     /// A daemon's signing identity, generated under `dir` and announced to the fleet: the tokens it
     /// signs with, verifying every announced daemon's.
     pub fn signing_identity_in(self: &Arc<Self>, dir: &Path) -> tddy_daemon_auth::SessionTokens {
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &dir.join(tddy_daemon_auth::SIGNING_KEY_FILE),
         )
         .expect("a daemon generates a keypair");
@@ -368,7 +369,8 @@ pub fn a_host_serving_another_user(instance_id: &str, peers: &Arc<InProcessPeers
         ),
     )
     .unwrap();
-    let config = tddy_daemon_kernel::config::DaemonConfig::load(&path).expect("config must parse");
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path)
+        .expect("config must parse");
     host_built_by(instance_id, peers, config)
 }
 
@@ -381,7 +383,8 @@ fn config_mapping_test_user_to(os_user: &str) -> tddy_daemon_kernel::config::Dae
         format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load(&path).expect("config must parse")
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path)
+        .expect("config must parse")
 }
 
 fn daemon_over(

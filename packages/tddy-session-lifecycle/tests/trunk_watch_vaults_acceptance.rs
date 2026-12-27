@@ -96,7 +96,7 @@ fn a_host(data_dir: &Path) -> DaemonSessionHost {
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     DaemonSessionHost::new(
         config.clone(),

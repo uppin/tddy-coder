@@ -125,6 +125,7 @@ impl BuildContext {
             // become another user itself (#supervised-host 7/7).
             let user_runner = Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 self.options.spawn_backend.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ));
             #[cfg(unix)]
             tddy_host_service::ssh_agent::set_user_runner((*user_runner).clone());
@@ -378,7 +379,9 @@ impl BuildContext {
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
     ) -> DaemonSessionHost {
         self.agent_tool_sockets.adopt_inherited(
-            tddy_daemon_kernel::agent_tool_sockets::adopt_user_sockets_from_environment(),
+            tddy_daemon_kernel::agent_tool_sockets::adopt_user_sockets_from_environment(
+                &tddy_fs::DiskFs,
+            ),
         );
         self.build_connection_impl(
             sessions_base_resolver,

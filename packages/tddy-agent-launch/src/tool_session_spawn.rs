@@ -194,8 +194,10 @@ impl LaunchSessions {
         socket_path: std::path::PathBuf,
         plan: ToolSpawnPlan,
     ) -> Result<SpawnedToolChild, Status> {
-        let coder_log_yaml =
-            spawner::coder_log_config_yaml(self.config.coder_config_path.as_deref());
+        let coder_log_yaml = spawner::coder_log_config_yaml_on(
+            &tddy_fs::DiskFs,
+            self.config.coder_config_path.as_deref(),
+        );
         let spawn_req = spawn_worker::build_spawn_request(
             &plan.os_user,
             &plan.tool_path,
@@ -210,7 +212,11 @@ impl LaunchSessions {
         let tool = service_util::await_supervised_with_timeout(
             self.config.spawn_worker_request_timeout(),
             plan.purpose.supervisor_label(),
-            tddy_spawn::child_exit::spawn_tool_via_supervisor(&socket_path, &spawn_req),
+            tddy_spawn::child_exit::spawn_tool_via_supervisor(
+                &tddy_fs::DiskFs,
+                &socket_path,
+                &spawn_req,
+            ),
         )
         .await?;
         Ok(SpawnedToolChild {
@@ -242,7 +248,10 @@ impl LaunchSessions {
                         spawn_client.is_some()
                     );
                 }
-                let coder_log_yaml = spawner::coder_log_config_yaml(coder_config_path.as_deref());
+                let coder_log_yaml = spawner::coder_log_config_yaml_on(
+                    &tddy_fs::DiskFs,
+                    coder_config_path.as_deref(),
+                );
                 if let Some(ref client) = spawn_client {
                     let spawn_req = spawn_worker::build_spawn_request(
                         &plan.os_user,
@@ -260,6 +269,7 @@ impl LaunchSessions {
                     let (child_log_level, child_log_format) =
                         spawner::child_log_yaml_tuning(daemon_log.as_ref());
                     tddy_spawn::child_exit::spawn_tool_as_user(
+                        &tddy_fs::DiskFs,
                         &plan.os_user,
                         &plan.tool_path,
                         &tddy_data_dir,

@@ -54,8 +54,11 @@ pub struct SessionSshKeyHandler {
 impl SshKeyHandler for SessionSshKeyHandler {
     async fn ssh_key(&self, request: SshKeyRequest) -> SshKeyResponse {
         let destination = SshDestination::to(request.host).with_options(request.options);
-        let mut shell =
-            tddy_spawn::os_user_shell::OsUserShell::new(self.os_user.clone(), self.backend.clone());
+        let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
+            self.os_user.clone(),
+            self.backend.clone(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         if let Some(socket) = &self.agent_socket {
             shell = shell.with_agent_socket(socket);
         }

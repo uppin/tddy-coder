@@ -50,7 +50,7 @@ fn main() -> anyhow::Result<()> {
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("--config is required"))?;
 
-    let config = tddy_daemon::config::DaemonConfig::load(config_path)?;
+    let config = tddy_daemon::config::DaemonConfig::load_on(&tddy_fs::DiskFs, config_path)?;
 
     let log_config = config
         .log
@@ -66,6 +66,7 @@ fn main() -> anyhow::Result<()> {
     let spawn_client = tddy_spawn::supervisor_client::spawn_worker_for(
         tddy_git_exec::resolved_git_program()?,
         &spawn_backend,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )?;
     #[cfg(unix)]
     if let Some((_, worker_pid)) = spawn_client.as_ref() {

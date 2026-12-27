@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-vm/src/build.rs`
 **Category:** oversized-file
 **Detected:** 2026-12-26 — `/pr-wrap` step 3.5 on PR #1398 (`#bazel-only-rust` 1/16)
-**Metrics:** **1323 production lines** (to the first `#[cfg(test)]`) · budget 500 · **2.6× over**
-**Thresholds breached:** length 1323 > 500
+**Metrics:** **1,305 production lines** (to the first `#[cfg(test)]`) · budget 500 · **2.6× over**
+**Thresholds breached:** length 1305 > 500
 **Status:** Open — **unclaimed**
 
 ## Measurement history
@@ -12,6 +12,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-26 | 1324 → 1323 | Already over before PR #1398, which compiled the toolchain Dockerfile in without growing the file. Not split there: the restructure engine drives rust-analyzer through cargo, which that stage did not run. |
+| 2026-12-26 | 1305 | **better** by 18 (1323 → 1305): `#flat-deps` 12/15 (#1382) passes the filesystem port in. Still over budget, not split |
 
 ## What the tool found
 
