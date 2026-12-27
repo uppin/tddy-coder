@@ -67,7 +67,7 @@ fn a_library_manager_holding(
     manifest: &VmManifest,
 ) -> (TempDir, VmManager, Arc<ConfigRecordingVm>) {
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     library.write_manifest(manifest).unwrap();
     let backend = Arc::new(ConfigRecordingVm::default());

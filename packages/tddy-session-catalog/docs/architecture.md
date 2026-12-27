@@ -83,10 +83,10 @@ store in one transaction.
 
 **`SessionCatalog`** holds the pool and, optionally, the populate task's handle.
 
-- **open_and_populate(session_dir, repo_root, tddy_data_dir, registry, session_id, provider)**
+- **open_and_populate_on(session_dir, repo_root, tddy_data_dir, registry, session_id, provider)**
   opens `<session_dir>/catalog.db`, spawns the populate task on `registry`, and registers the
   catalog in a process-global map keyed by the canonical session directory.
-- **session_catalog(session_dir)** looks a registered catalog up, canonicalising the path the same
+- **session_catalog_on(session_dir)** looks a registered catalog up, canonicalising the path the same
   way.
 - **list**, **list_for_package**, **list_build_targets** and **list_build_targets_for_package**
   **block until the populate task is terminal**, then read. Terminal status is sticky, so later

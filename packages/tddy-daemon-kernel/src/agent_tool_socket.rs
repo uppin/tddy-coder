@@ -42,12 +42,7 @@ fn socket_dir() -> PathBuf {
 /// Remove the embedded sockets in `$TMPDIR` whose instance's process has exited — what an instance
 /// killed before it could remove its own leaves behind. A socket of a live process, one another
 /// account owns, and one something still listens on are left where they are.
-pub fn clear_dead_instances_sockets() {
-    clear_dead_instances_sockets_on(&tddy_fs::DiskFs)
-}
-
-/// [`clear_dead_instances_sockets`] through the filesystem port.
-pub fn clear_dead_instances_sockets_on(fs: &dyn tddy_fs::Fs) {
+pub fn clear_dead_instances_sockets_on(fs: &dyn tddy_fs_contract::Fs) {
     let Ok(entries) = fs.read_dir(&socket_dir()) else {
         return;
     };

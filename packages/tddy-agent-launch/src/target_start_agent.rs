@@ -379,6 +379,7 @@ impl LaunchSessions {
         let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
             os_user.to_string(),
             self.spawn_backend.clone(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
         );
         if let Some(socket) = agent_socket {
             shell = shell.with_agent_socket(socket);

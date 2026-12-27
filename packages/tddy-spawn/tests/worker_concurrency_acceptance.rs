@@ -65,6 +65,7 @@ fn a_worker() -> AWorker {
     let worker = spawn_worker_over(
         // Plain `git`, so each clone finds the fake on its own request's `PATH`.
         tddy_git_exec_contract::GitProgram::new("git"),
+        tddy_fs_testing::disk_fs(),
         request_reader,
         response_writer,
     );

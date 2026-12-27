@@ -357,6 +357,7 @@ fn first_login_enrolment(
         config.users.clone(),
         config_path.clone(),
         os_user,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ))))
 }
 

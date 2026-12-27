@@ -21,7 +21,7 @@ use tddy_actions::testing::a_tool_host;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_coding_subagent::launcher::close_headless_conversation;
+use tddy_coding_subagent::launcher::close_headless_conversation_on;
 use tddy_coding_subagent::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::{ConversationDriver, HeadlessDriver};
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -195,8 +195,8 @@ fn a_launcher_with_coding_agents(
     tddy_data_dir: &Path,
     stubs: &TheStubClis,
 ) -> DaemonCodingAgentLauncher {
-    let registry =
-        load_agent_registry(&tddy_data_dir.join("tools")).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_data_dir.join("tools"))
+        .expect("the agent registry loads");
     let host = a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
         .with_envs(BTreeMap::from([
             ("TDDY_CURSOR_AGENT".to_string(), stubs.binary("agent")),
@@ -233,7 +233,7 @@ async fn one_turn(
         .headless_command_for(&a_headless_launch(harness, conversation, worktree))
         .await
         .unwrap_or_else(|e| panic!("the {harness} conversation is planned: {e}"));
-    let driver = HeadlessDriver::new(command);
+    let driver = HeadlessDriver::new(tddy_fs_testing::disk_fs(), command);
     tokio::time::timeout(
         TURN_DEADLINE,
         driver.prompt_turn("Fix it".to_string(), None),
@@ -345,7 +345,8 @@ async fn a_closed_cursor_conversation_leaves_no_cursor_mcp_json_and_a_retry_unde
     );
 
     // When
-    let removed = close_headless_conversation(data_dir.path(), "conv-1").expect("the close");
+    let removed = close_headless_conversation_on(&tddy_fs::DiskFs, data_dir.path(), "conv-1")
+        .expect("the close");
     let retried = launcher
         .headless_command_for(&a_headless_launch("cursor", "conv-1", worktree.path()))
         .await
@@ -403,9 +404,12 @@ async fn a_headless_codex_conversation_carries_no_tddy_env_and_resolves_through_
     // forwards none, starts the server in the conversation directory and names its pointer file
     // directly, where the conversation's pointer carries the variables instead
     let pointer_file = conversation_dir.join("session.json");
-    let found = tddy_core::session_pointer::read_session_pointer(&pointer_file)
-        .expect("the conversation's pointer is readable")
-        .map(|pointer| (pointer_file.clone(), pointer.remote));
+    let found = tddy_core::session_pointer::read_session_pointer_on(
+        &tddy_fs_testing::DiskFs,
+        &pointer_file,
+    )
+    .expect("the conversation's pointer is readable")
+    .map(|pointer| (pointer_file.clone(), pointer.remote));
     assert_eq!(
         (
             stubs.env_seen("codex", &TOOL_SERVER_VARIABLES),

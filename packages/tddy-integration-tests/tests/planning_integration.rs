@@ -5,7 +5,7 @@
 mod common;
 
 use std::sync::Arc;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{
     ClarificationQuestion, MockBackend, QuestionOption, SharedBackend, StubBackend, WorkflowEngine,
@@ -39,7 +39,7 @@ fn clarification_questions() -> Vec<ClarificationQuestion> {
 #[tokio::test]
 async fn planning_workflow_produces_prd_and_todo_in_output_directory() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_OUTPUT);
 
     let output_dir =
@@ -54,12 +54,14 @@ async fn planning_workflow_produces_prd_and_todo_in_output_directory() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -105,7 +107,7 @@ async fn planning_workflow_produces_prd_and_todo_in_output_directory() {
 #[tokio::test]
 async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_OUTPUT);
 
     let output_dir =
@@ -122,12 +124,14 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -135,7 +139,8 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
         .await
         .expect("plan should succeed");
 
-    let changeset = read_changeset(&session_dir).expect("changeset should exist");
+    let changeset =
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset should exist");
 
     // Then
     assert_eq!(
@@ -164,12 +169,14 @@ async fn planning_workflow_with_stub_backend_transitions_to_planned() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -202,7 +209,8 @@ async fn planning_workflow_with_stub_backend_transitions_to_planned() {
         "PRD.md should contain TODO content (merged as last section)"
     );
 
-    let changeset = read_changeset(&session_dir).expect("changeset should exist");
+    let changeset =
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset should exist");
     assert_eq!(
         changeset.state.current,
         WorkflowState::new("Planned"),
@@ -216,7 +224,7 @@ async fn planning_workflow_with_stub_backend_transitions_to_planned() {
 #[tokio::test]
 async fn planning_workflow_transitions_to_failed_when_backend_errors() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_err("simulated backend failure");
 
     let output_dir =
@@ -231,12 +239,14 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -245,7 +255,7 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
     // Then
     assert!(result.is_err(), "planning should fail");
     if let Ok((session_dir, _)) = result {
-        if let Ok(cs) = read_changeset(&session_dir) {
+        if let Ok(cs) = read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
             assert_eq!(
                 cs.state.current,
                 WorkflowState::new("Init"),
@@ -261,7 +271,7 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
 #[tokio::test]
 async fn planning_workflow_returns_clarification_needed_when_backend_returns_questions() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions("", "sess-qa", clarification_questions());
 
     let output_dir = std::env::temp_dir().join(format!(
@@ -280,12 +290,14 @@ async fn planning_workflow_returns_clarification_needed_when_backend_returns_que
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -311,7 +323,7 @@ async fn planning_workflow_returns_clarification_needed_when_backend_returns_que
 #[tokio::test]
 async fn planning_workflow_returns_clarification_needed_with_structured_questions() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions(
         "",
         "sess-789",
@@ -358,12 +370,14 @@ async fn planning_workflow_returns_clarification_needed_with_structured_question
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -382,7 +396,7 @@ async fn planning_workflow_returns_clarification_needed_with_structured_question
 #[tokio::test]
 async fn planning_workflow_produces_prd_after_clarification_answers() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions("", "sess-qa", clarification_questions());
     backend.push_ok(PLAN_JSON_OUTPUT);
 
@@ -402,12 +416,14 @@ async fn planning_workflow_produces_prd_after_clarification_answers() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -456,12 +472,14 @@ async fn planning_workflow_stub_backend_clarification_roundtrip() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -496,7 +514,7 @@ async fn planning_workflow_rejects_json_with_whitespace_only_prd() {
     // Given
     let json_noop = r#"{"goal":"plan","prd":"   "}"#;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(json_noop);
 
     let output_dir = std::env::temp_dir().join(format!(
@@ -515,12 +533,14 @@ async fn planning_workflow_rejects_json_with_whitespace_only_prd() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When

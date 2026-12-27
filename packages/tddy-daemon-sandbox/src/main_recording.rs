@@ -33,11 +33,20 @@ impl Default for JailRecorder {
 
 impl JailRecorder {
     /// Writes the final snapshot of `session_id`'s recording, when it is recorded, and stops
-    /// recording it.
+    /// recording it. It stays registered until that is done, so of two callers — the jail's death
+    /// and its session's delete — neither returns while the other is still writing.
     pub(crate) async fn finish(&self, session_id: &str) {
-        let recording = self.recordings.lock().await.remove(session_id);
-        if let Some(recording) = recording {
-            recording.finish().await;
+        let registered = self.recordings.lock().await.get(session_id).cloned();
+        let Some(recording) = registered else {
+            return;
+        };
+        recording.finish().await;
+        let mut recordings = self.recordings.lock().await;
+        if recordings
+            .get(session_id)
+            .is_some_and(|current| Arc::ptr_eq(current, &recording))
+        {
+            recordings.remove(session_id);
         }
     }
 }

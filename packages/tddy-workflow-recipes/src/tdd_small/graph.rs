@@ -18,12 +18,12 @@ use crate::tdd::plan_task::PlanTask;
 pub fn build_tdd_small_workflow_graph(
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Graph {
     log::info!(
         "build_tdd_small_workflow_graph: wiring plan→red→green→post-green-review→refactor→update-docs→end"
     );
-    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone()));
+    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone(), fs.clone()));
     let red = Arc::new(BackendInvokeTask::from_recipe(
         "red",
         GoalId::new("red"),
@@ -94,11 +94,11 @@ mod tests {
         let backend = Arc::new(StubBackend::new());
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddSmallRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
         ));
 
         // When
-        let g =
-            build_tdd_small_workflow_graph(backend, recipe, std::sync::Arc::new(tddy_fs::DiskFs));
+        let g = build_tdd_small_workflow_graph(backend, recipe, tddy_fs_testing::disk_fs());
 
         // Then
         assert_eq!(

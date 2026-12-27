@@ -114,6 +114,7 @@ fn a_worker() -> (SpawnClient, std::thread::JoinHandle<()>) {
     let (response_reader, response_writer) = a_pipe();
     let worker = spawn_worker_over(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
         request_reader,
         response_writer,
     );
@@ -154,6 +155,7 @@ async fn a_tool_spawned_through_the_worker(tool: &ATool, client: SpawnClient) ->
 /// A tool spawned directly, as the current user, waiting to be released.
 fn a_tool_spawned_directly(tool: &ATool) -> SpawnedTool {
     spawn_tool_as_user(
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.tool_path(),
         tool.data_dir(),
@@ -297,6 +299,7 @@ async fn the_direct_spawner_reports_its_childs_exit_code() {
     // Given a tool spawned directly, as the current user
     let tool = a_tool_that_exits_with_a_code_once_released();
     let spawned = spawn_tool_as_user(
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.tool_path(),
         tool.data_dir(),

@@ -696,7 +696,7 @@ mod tests {
             Workspace {
                 root: self.root.path(),
                 overlay: &self.overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
             }
         }
     }
@@ -798,7 +798,11 @@ mod tests {
         std::fs::create_dir_all(root.path().join("packages/tddy-host-service")).unwrap();
 
         // When
-        let outcome = destination::Destination::read(root.path(), "packages/tddy-host-service");
+        let outcome = destination::Destination::read_on(
+            &tddy_fs_testing::DiskFs,
+            root.path(),
+            "packages/tddy-host-service",
+        );
 
         // Then
         assert_refusal(outcome)
@@ -821,7 +825,12 @@ mod tests {
         .unwrap();
 
         // When
-        let destination = destination::Destination::read(root.path(), "packages/host-svc").unwrap();
+        let destination = destination::Destination::read_on(
+            &tddy_fs_testing::DiskFs,
+            root.path(),
+            "packages/host-svc",
+        )
+        .unwrap();
 
         // Then
         assert_eq!(destination.package, "tddy-host-service");

@@ -23,16 +23,8 @@ pub struct SessionProviderAccount {
 }
 
 /// Record `account` for the session in `session_dir`, replacing any earlier record.
-pub fn write_session_provider_account(
-    session_dir: &Path,
-    account: &SessionProviderAccount,
-) -> Result<(), crate::WorkflowError> {
-    write_session_provider_account_on(&tddy_fs::DiskFs, session_dir, account)
-}
-
-/// [`write_session_provider_account`] through the filesystem port.
 pub fn write_session_provider_account_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     account: &SessionProviderAccount,
 ) -> Result<(), crate::WorkflowError> {
@@ -49,15 +41,8 @@ pub fn write_session_provider_account_on(
 }
 
 /// The account recorded for the session in `session_dir`; `None` when it runs on its vendor.
-pub fn read_session_provider_account(
-    session_dir: &Path,
-) -> Result<Option<SessionProviderAccount>, crate::WorkflowError> {
-    read_session_provider_account_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_session_provider_account`] through the filesystem port.
 pub fn read_session_provider_account_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<Option<SessionProviderAccount>, crate::WorkflowError> {
     let path = session_dir.join(SESSION_PROVIDER_ACCOUNT_FILENAME);
@@ -87,7 +72,8 @@ mod tests {
 
         // When its account is read
         let account =
-            read_session_provider_account(session_dir.path()).expect("an absent record reads");
+            read_session_provider_account_on(&tddy_fs_testing::DiskFs, session_dir.path())
+                .expect("an absent record reads");
 
         // Then there is none
         assert_eq!(account, None);
@@ -103,8 +89,10 @@ mod tests {
         };
 
         // When it is written and read back
-        write_session_provider_account(session_dir.path(), &recorded).expect("written");
-        let read = read_session_provider_account(session_dir.path()).expect("read");
+        write_session_provider_account_on(&tddy_fs_testing::DiskFs, session_dir.path(), &recorded)
+            .expect("written");
+        let read = read_session_provider_account_on(&tddy_fs_testing::DiskFs, session_dir.path())
+            .expect("read");
 
         // Then it is the same account and model
         assert_eq!(read, Some(recorded));
@@ -114,7 +102,8 @@ mod tests {
     fn the_record_holds_no_secret_shaped_field() {
         // Given a recorded account
         let session_dir = tempfile::tempdir().unwrap();
-        write_session_provider_account(
+        write_session_provider_account_on(
+            &tddy_fs_testing::DiskFs,
             session_dir.path(),
             &SessionProviderAccount {
                 account_id: "meta-hackathon".to_string(),

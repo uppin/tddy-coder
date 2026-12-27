@@ -95,6 +95,30 @@ symlinks (for example the session listing skips it the way it skips unreadable e
 They have no `DiskFs` convenience form: every function that touches disk takes the port, and so
 does `tddy-bsp`, which builds on them.
 
+`tddy-changeset`, `tddy-session-actions`, `tddy-session-catalog`, `tddy-session-worktree`,
+`tddy-toolcall` and `tddy-zed-extensions` depend on the contract only as well, their tests on
+`tddy-fs-testing`: none of them builds a filesystem, and the caller passes the port. A function
+that had a `<fn>_on` form keeps that name; one that had none takes the port as a parameter (after
+`git`, where it takes one). `tddy-app-debug`'s `SessionsDirSource` and `tddy-screen-sharing`'s
+`ScreenSharingServiceImpl`, which pass the port on to them, take `Arc<dyn Fs>` from the wiring.
+
+`tddy-workflow-recipes`, `tddy-discovery` and `tddy-coding-subagent` depend on the contract only
+too, their tests on `tddy-fs-testing`, and have no `DiskFs` convenience form: the `<fn>_on` names
+are the only ones. What does I/O from a struct takes `Arc<dyn Fs>` in its constructor — the
+disk-reading recipes (`TddRecipe::new(fs)` and likewise `TddSmallRecipe`, `BugfixRecipe`,
+`GrillMeRecipe`, `MergePrRecipe`; `resolve_workflow_recipe_from_cli_name(name, fs)`), their hooks
+and `PlanTask`, `SpecializedAgentBackend::from_def(def, fs)`, `CodebaseAccess::local(fs)`,
+`CodingAgentSession::start*`, `UsageReading` and `DeferredTurn`. `tddy-demo-vm-service` takes the
+port it reads `demo-plan.md` through from its host (`DemoVmState::fs`).
+
+`tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-spawn`, `tddy-telegram`, `tddy-model-registry` and
+`tddy-vm` depend on the contract only as well, their tests on `tddy-fs-testing`, and have no
+`DiskFs` convenience form. Long-lived values hold `Arc<dyn Fs>` from their constructor
+(`AgentToolSockets`, `OsUserShell`, `BackendUserRunner`, `FirstLoginEnrolment`), and
+`spawn_worker_for(choice, fs)` takes it. `tddy-sandbox-runner`'s library takes the port at its
+entry points (`run_sandbox_runner`, `run_exec_plan`, `run_workspace_tool_runner`,
+`connect_sandbox_client`); its own binary builds `DiskFs`.
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and
@@ -115,7 +139,7 @@ the changeset: glob matching and sqlite in `tddy-usage`, `chown`/`dup2` via `lib
 `tddy-agent-launch`, `tddy-agent-backend`, `tddy-coding-subagent`, `tddy-agent-skills` and
 `tddy-coding-agent-specs` do theirs through the port too: guards in each crate's
 `tests/fs_port.rs`, launches behind `LaunchSessions.fs` and threaded `<fn>_on` seams, backends
-behind held handles (`TurnFiles`, `UsageTap`, `SpecHeadlessBackend::with_fs`), and the
+behind held handles (`TurnFiles`, `UsageTap`, `SpecHeadlessBackend`), and the
 conversation log appended per line through the port. What the port cannot express stays off it
 and is recorded in the changeset: process spawning and socket binding.
 
@@ -143,6 +167,9 @@ guards in each crate's `tests/fs_port.rs`, the restructure run state and gates b
 held handles (`Options`, `Workspace`, `PlanStore`, `WorkspaceIndex`), file reads and
 writes behind `<fn>_on` seams. The journal append rides `Fs::append` without the fsync
 it used to do — a durable-append op is missing port surface, recorded in the changeset.
+The restructuring engine builds no filesystem: it depends on `tddy-fs-contract`, and its
+caller passes the port to `Options::new`, `PlanStore::with_fs`, `RustSupport`,
+`SupportRegistry::with_builtins` and the backend's constructors.
 
 `tddy-vm`, `tddy-host-service`, `tddy-git`, `tddy-projects`, `tddy-discovery`,
 `tddy-github`, `tddy-git-clone` and `tddy-credential-sync` do theirs through the port
@@ -154,6 +181,4 @@ reads of large images stay on `libc` and are recorded in the changeset.
 Every remaining production crate does its disk I/O through the port too — held handles
 on `Presenter`, the telegram harness and the model registry store, `<fn>_on` seams on
 the file formats, an `AsyncFs` in the async paths, `DiskFs` only at composition roots
-and old-name wrappers. One crate is not there yet: `tddy-zed-extensions` still reaches
-disk directly, with its guard red and a follow-up recorded in
-`docs/dev/todo/2026-12-02-fs-port-zed-extensions-follow-up.md`.
+and old-name wrappers.

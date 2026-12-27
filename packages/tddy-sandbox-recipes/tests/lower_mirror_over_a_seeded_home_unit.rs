@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use pretty_assertions::assert_eq;
 use tddy_actions::tool::FileItem;
 use tddy_sandbox::SymlinkSpec;
-use tddy_sandbox_recipes::{lower_files, JailPaths};
+use tddy_sandbox_recipes::{lower_files_on, JailPaths};
 
 const VERSIONS: &str = ".local/share/claude/versions";
 
@@ -49,7 +49,8 @@ fn lowered_mirror(layout: &ALayout) -> std::io::Result<Vec<SymlinkSpec>> {
         from_host: PathBuf::from(VERSIONS),
         to: PathBuf::from(VERSIONS),
     };
-    lower_files(&[item], &layout.home, &paths).map(|grants| grants.symlinks)
+    lower_files_on(&tddy_fs_testing::DiskFs, &[item], &layout.home, &paths)
+        .map(|grants| grants.symlinks)
 }
 
 fn expected_link(layout: &ALayout) -> Vec<SymlinkSpec> {

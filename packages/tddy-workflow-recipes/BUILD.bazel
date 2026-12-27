@@ -1,3 +1,5 @@
+load("@crates//:defs.bzl", "all_crate_deps")
+load("@rules_rust//rust:defs.bzl", "rust_binary")
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
 # No `build_script`: `build.rs` rewrites `generated/` in the source tree, which a Bazel action cannot do. The
@@ -10,7 +12,7 @@ tddy_rust_crate(
     name = "tddy-workflow-recipes",
     deps = [
         "//packages/tddy-core",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github",
         "//packages/tddy-rpc",
@@ -28,6 +30,19 @@ tddy_rust_crate(
     # at run time, from inside the library (lesson 40): the package path, which the tests' runfiles root holds.
     # `include_dir!("$CARGO_MANIFEST_DIR/generated")` reads it at compile time, relative to rustc's working directory.
     rustc_env = {"CARGO_MANIFEST_DIR": "packages/tddy-workflow-recipes"},
+)
+
+# Bazel does not run `build.rs` (above); it is still Rust that the lint has to read.
+rust_binary(
+    name = "lint-build-script",
+    srcs = [
+        "build.rs",
+        "build/generate.rs",
+    ],
+    crate_name = "build_script_build",
+    crate_root = "build.rs",
+    edition = "2021",
+    deps = all_crate_deps(build = True),
 )
 
 # The committed `generated/` files, for the tests of other crates that read them (`include_str!("../../tddy-workflow-recipes/generated/…")`).

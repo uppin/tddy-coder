@@ -11,7 +11,6 @@
 
 #![cfg(target_os = "linux")]
 
-use std::ffi::CString;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -41,12 +40,8 @@ fn is_root() -> bool {
 
 /// `name`'s uid and gid, from the password database.
 fn ids_of(name: &str) -> (u32, u32) {
-    let name = CString::new(name).unwrap();
-    // SAFETY: `name` is a valid C string; the returned entry is read before the next call.
-    let entry = unsafe { libc::getpwnam(name.as_ptr()) };
-    assert!(!entry.is_null(), "the account exists");
-    // SAFETY: non-null, checked above.
-    unsafe { ((*entry).pw_uid, (*entry).pw_gid) }
+    let user = tddy_testing_commons::os_user::os_user_named(name);
+    (user.uid, user.gid)
 }
 
 fn write_executable(path: &Path, body: &str) {
@@ -176,6 +171,7 @@ fn a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_their_clos
             SpawnBackendChoice::Supervisor {
                 socket_path: socket,
             },
+            tddy_fs_testing::disk_fs(),
         )
         .exec(ExecRequest::new(command))
         .await

@@ -4,7 +4,7 @@
 use pretty_assertions::assert_eq;
 use tddy_changeset::changeset::WorkItem;
 use tddy_changeset::session_work_queue::{
-    drop_old_project_stack_records, starts_with_work_queue, SessionWorkQueueError,
+    drop_old_project_stack_records_on, starts_with_work_queue, SessionWorkQueueError,
     SessionWorkQueues, NO_WORK_QUEUE_HINT, WORK_QUEUE_FILE,
 };
 
@@ -31,7 +31,10 @@ impl AHost {
     }
 
     fn queues(&self) -> SessionWorkQueues {
-        SessionWorkQueues::new(self.root.path().join("sessions"))
+        SessionWorkQueues::with_fs(
+            self.root.path().join("sessions"),
+            tddy_fs_testing::disk_fs(),
+        )
     }
 }
 
@@ -181,8 +184,10 @@ fn old_project_stack_records_and_journals_are_dropped() {
     std::fs::write(projects.join("proj-1/stacks/0190.op.json"), "{}").unwrap();
 
     // When
-    let dropped = drop_old_project_stack_records(&projects).expect("dropped");
-    let again = drop_old_project_stack_records(&projects).expect("idempotent");
+    let dropped =
+        drop_old_project_stack_records_on(&tddy_fs_testing::DiskFs, &projects).expect("dropped");
+    let again =
+        drop_old_project_stack_records_on(&tddy_fs_testing::DiskFs, &projects).expect("idempotent");
 
     // Then
     assert_eq!((dropped, again), (2, 0));
@@ -202,7 +207,8 @@ fn a_queues_operation_journal_sits_beside_it_and_survives_the_upgrade_drop() {
 
     // When its operation journal is placed, and the old project stack records are dropped
     let journal = queues.op_journal_path("orch").unwrap();
-    drop_old_project_stack_records(&host.root.path().join("projects")).unwrap();
+    drop_old_project_stack_records_on(&tddy_fs_testing::DiskFs, &host.root.path().join("projects"))
+        .unwrap();
 
     // Then the journal is in the owning session's directory, beside the queue, where the drop never reaches
     assert_eq!(

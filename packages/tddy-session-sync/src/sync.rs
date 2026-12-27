@@ -175,8 +175,12 @@ impl From<DeltaError> for SyncError {
 ///
 /// Returns only on failure: a session being mirrored has no completion, so every exit from here is
 /// an error and the process exits non-zero on all of them.
-pub async fn run(credentials: &Credentials, attached: AttachedSession) -> Result<(), SyncError> {
-    run_with_remote(credentials, attached, Arc::new(DaemonRemoteUrl)).await
+pub async fn run(
+    credentials: &Credentials,
+    attached: AttachedSession,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+) -> Result<(), SyncError> {
+    run_with_remote(credentials, attached, Arc::new(DaemonRemoteUrl), fs).await
 }
 
 /// [`run`] with an explicit [`RemoteUrlResolver`] for `origin`.
@@ -184,6 +188,7 @@ pub async fn run_with_remote(
     credentials: &Credentials,
     attached: AttachedSession,
     remote: Arc<dyn RemoteUrlResolver>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<(), SyncError> {
     let AttachedSession {
         address,
@@ -202,6 +207,7 @@ pub async fn run_with_remote(
         session_token,
         connection.rpc(),
         remote,
+        fs,
     )?;
     syncer.first_attach_if_empty().await?;
 
@@ -227,7 +233,7 @@ struct Syncer {
     session_token: String,
     client: Arc<dyn tddy_rpc::RpcClientTransport>,
     mirror: Mirror,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     dest: PathBuf,
     transport: GitTransport,
     remote: Arc<dyn RemoteUrlResolver>,
@@ -242,10 +248,10 @@ impl Syncer {
         session_token: String,
         client: Arc<dyn tddy_rpc::RpcClientTransport>,
         remote: Arc<dyn RemoteUrlResolver>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Self, SyncError> {
         // Ownership is settled before a single byte is written: an unmarked non-empty destination
         // and one marked for another session are both refused here (AC26).
-        let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
         let mirror = Mirror::open_or_create(
             &*fs,
             &credentials.dest,

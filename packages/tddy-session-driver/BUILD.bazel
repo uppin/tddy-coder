@@ -23,5 +23,6 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
     ],
     bins = {"tddy-session-driver": "src/main.rs"},
+    bin_unit_tests = ["tddy-session-driver"],
     test_bins = {"tddy-session-driver": ":bin-tddy-session-driver"},
 )

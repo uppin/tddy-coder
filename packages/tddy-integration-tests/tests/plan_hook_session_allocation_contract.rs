@@ -6,7 +6,7 @@ mod common;
 
 use std::sync::Arc;
 
-use tddy_core::changeset::{write_changeset, Changeset};
+use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::session::workflow_engine_storage_dir;
@@ -46,7 +46,7 @@ async fn plan_goal_does_not_allocate_second_session_dir_under_sessions_root() {
     };
 
     // When
-    write_changeset(&pre_created, &init_cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &pre_created, &init_cs).expect("write changeset");
 
     let repo = std::env::temp_dir().join(format!(
         "tddy-plan-hook-contract-repo-{}",
@@ -55,7 +55,7 @@ async fn plan_goal_does_not_allocate_second_session_dir_under_sessions_root() {
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     let storage_dir = workflow_engine_storage_dir(&pre_created);

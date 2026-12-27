@@ -19,7 +19,7 @@ fn resolves_a_secret_file_into_the_real_env_var_and_unlinks_it() {
     vars.insert("HOME".to_string(), "/home/x".to_string());
 
     // When
-    let resolved = resolve_secret_envs(&vars);
+    let resolved = resolve_secret_envs(&tddy_fs_testing::DiskFs, &vars);
 
     // Then — the real env var carries the file contents…
     assert_eq!(

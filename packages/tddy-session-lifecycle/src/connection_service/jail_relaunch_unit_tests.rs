@@ -229,7 +229,8 @@ async fn a_sandboxed_workspace_session_served_by(
 ) -> SeededWorkspace {
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().expect("sessions tempdir");
-    crate::project_storage::write_projects(
+    crate::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[crate::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -268,7 +269,7 @@ async fn a_sandboxed_workspace_session_served_by(
 
     let session_dir = unified_session_dir_path(sessions.path(), &started.session_id);
     let worktree = PathBuf::from(
-        tddy_core::read_session_metadata(&session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),

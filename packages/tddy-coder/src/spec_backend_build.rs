@@ -48,7 +48,8 @@ pub fn spec_backend_for(
     host: Arc<dyn ToolHost>,
     transport: Option<SpecTransport>,
 ) -> anyhow::Result<SpecBackend> {
-    let registry = CodingAgentRegistry::load(tools_dir).context("the coding agent registry")?;
+    let registry = CodingAgentRegistry::load(&tddy_fs::DiskFs, tools_dir)
+        .context("the coding agent registry")?;
     // A PTY-only agent is found here and refused by `chosen`, naming it.
     let Some(spec) = registry.get(id) else {
         anyhow::bail!(
@@ -70,7 +71,11 @@ pub fn spec_backend_for(
         }
         SpecTransport::Acp => {
             let launch = crate::acp_from_spec::acp_launch(tools_dir, host.as_ref(), id)?;
-            let backend = SpecAcpBackend::new(routed_agent(spec), launch.command);
+            let backend = SpecAcpBackend::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                routed_agent(spec),
+                launch.command,
+            );
             Ok(SpecBackend::Acp(match launch.hooks {
                 Some(hooks) => backend.with_hooks(hooks, launch.deps),
                 None => backend,
@@ -145,7 +150,10 @@ pub fn create_workflow_backend(
             def.model,
             def.max_turns
         );
-        let backend = tddy_discovery::backend::SpecializedAgentBackend::from_def(def);
+        let backend = tddy_discovery::backend::SpecializedAgentBackend::from_def(
+            def,
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         return Ok(SharedBackend::from_arc(Arc::new(backend)));
     }
     use crate::acp_from_spec::{CODEX_ACP_BINARY_ENV, OPENCODE_BINARY_ENV};

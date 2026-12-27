@@ -10,7 +10,7 @@ use serde_json::Value;
 use tddy_task::TaskStatus;
 
 use crate::error::WorkflowError;
-use crate::read_changeset;
+use crate::read_changeset_on;
 use crate::session_actions::runtime::{
     cancel_task_in_registry, schedule_async_log_mirror, session_task_registry,
     start_manifest_async, task_status_for_job, write_channel_logs,
@@ -39,12 +39,8 @@ fn job_record_path(job_dir: &Path) -> PathBuf {
     job_dir.join("job.json")
 }
 
-pub(crate) fn ensure_jobs_layout(session_dir: &Path) -> Result<(), SessionActionJobsError> {
-    ensure_jobs_layout_on(&tddy_fs::DiskFs, session_dir)
-}
-
 pub(crate) fn ensure_jobs_layout_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<(), SessionActionJobsError> {
     let root = session_jobs_root(session_dir);
@@ -58,8 +54,11 @@ pub(crate) fn ensure_jobs_layout_on(
     Ok(())
 }
 
-fn load_repo_root(session_dir: &Path) -> Result<Option<PathBuf>, SessionActionJobsError> {
-    match read_changeset(session_dir) {
+fn load_repo_root(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Result<Option<PathBuf>, SessionActionJobsError> {
+    match read_changeset_on(fs, session_dir) {
         Ok(cs) => Ok(cs
             .repo_path
             .filter(|s| !s.trim().is_empty())
@@ -70,26 +69,28 @@ fn load_repo_root(session_dir: &Path) -> Result<Option<PathBuf>, SessionActionJo
 }
 
 fn resolve_repo_for_invoke(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     repo_root_hint: Option<&Path>,
 ) -> Result<Option<PathBuf>, SessionActionJobsError> {
     if let Some(p) = repo_root_hint.filter(|p| !p.as_os_str().is_empty()) {
         return Ok(Some(p.to_path_buf()));
     }
-    load_repo_root(session_dir)
+    load_repo_root(fs, session_dir)
 }
 
 fn resolve_invoke(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     repo_root_hint: Option<&Path>,
     action_id: &str,
     args: &Value,
 ) -> Result<(ActionManifest, Option<PathBuf>), SessionActionJobsError> {
     let manifest_path = resolve_action_manifest_path(Some(session_dir), None, action_id)?;
-    let manifest = parse_action_manifest_file_on(&tddy_fs::DiskFs, &manifest_path)?;
+    let manifest = parse_action_manifest_file_on(fs, &manifest_path)?;
     validate_action_arguments_json(&manifest.input_schema, args)?;
 
-    let repo = resolve_repo_for_invoke(session_dir, repo_root_hint)?;
+    let repo = resolve_repo_for_invoke(fs, session_dir, repo_root_hint)?;
 
     if let Some(bind) = manifest.output_path_arg.as_deref() {
         let v = args.get(bind).and_then(|x| x.as_str()).ok_or_else(|| {
@@ -97,13 +98,7 @@ fn resolve_invoke(
                 "missing string field `{bind}` for output path binding (required by manifest)"
             ))
         })?;
-        resolve_allowlisted_path_on(
-            &tddy_fs::DiskFs,
-            session_dir,
-            repo.as_deref(),
-            v,
-            "output_binding",
-        )?;
+        resolve_allowlisted_path_on(fs, session_dir, repo.as_deref(), v, "output_binding")?;
     }
 
     ensure_action_architecture(&manifest.architecture)?;
@@ -133,19 +128,15 @@ struct PersistedJob {
     exit_code: Option<i32>,
 }
 
-fn read_job(job_dir: &Path) -> Result<Option<PersistedJob>, SessionActionJobsError> {
-    read_job_on(&tddy_fs::DiskFs, job_dir)
-}
-
 fn read_job_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     job_dir: &Path,
 ) -> Result<Option<PersistedJob>, SessionActionJobsError> {
     let p = job_record_path(job_dir);
     // Not-a-file is no job (a directory at the record path reads as none, as before). Only
     // "no such file" is none among the errors; anything else surfaces through `Io`.
     match fs.metadata(&p) {
-        Ok(meta) if meta.kind != tddy_fs::FsKind::File => return Ok(None),
+        Ok(meta) if meta.kind != tddy_fs_contract::FsKind::File => return Ok(None),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Ok(_) => {}
         Err(error) => return Err(SessionActionJobsError::from(error)),
@@ -156,12 +147,8 @@ fn read_job_on(
         .map_err(|e| SessionActionJobsError::JobState(e.to_string()))
 }
 
-fn write_job_atomic(job_dir: &Path, job: &PersistedJob) -> Result<(), SessionActionJobsError> {
-    write_job_atomic_on(&tddy_fs::DiskFs, job_dir, job)
-}
-
 fn write_job_atomic_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     job_dir: &Path,
     job: &PersistedJob,
 ) -> Result<(), SessionActionJobsError> {
@@ -177,23 +164,14 @@ fn write_job_atomic_on(
     Ok(())
 }
 
-fn start_async_job(
-    session_dir: &Path,
-    manifest: &ActionManifest,
-    args: &Value,
-    repo: Option<&Path>,
-) -> Result<(String, PathBuf, PathBuf), SessionActionJobsError> {
-    start_async_job_on(&tddy_fs::DiskFs, session_dir, manifest, args, repo)
-}
-
 fn start_async_job_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     manifest: &ActionManifest,
     args: &Value,
     repo: Option<&Path>,
 ) -> Result<(String, PathBuf, PathBuf), SessionActionJobsError> {
-    ensure_jobs_layout_on(fs, session_dir)?;
+    ensure_jobs_layout_on(&*fs, session_dir)?;
     let cwd = repo
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| session_dir.to_path_buf());
@@ -209,7 +187,7 @@ fn start_async_job_on(
     fs.write(&stderr_path, &[])?;
 
     schedule_async_log_mirror(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::clone(&fs),
         handle,
         stdout_path.clone(),
         stderr_path.clone(),
@@ -222,7 +200,7 @@ fn start_async_job_on(
         task_id: job_id.clone(),
         exit_code: None,
     };
-    write_job_atomic(&job_dir, &job)?;
+    write_job_atomic_on(&*fs, &job_dir, &job)?;
     let _ = args;
     Ok((job_id, stdout_path, stderr_path))
 }
@@ -250,6 +228,7 @@ fn terminal_exit_code(status: &TaskStatus) -> Option<i32> {
 }
 
 fn try_advance_running_job(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     job_dir: &Path,
     job: &mut PersistedJob,
@@ -272,14 +251,14 @@ fn try_advance_running_job(
     if let Some(handle) =
         crate::session_actions::runtime::block_on(async { registry.get_by_str(&job.task_id).await })
     {
-        let _ = write_channel_logs(&tddy_fs::DiskFs, &handle, &stdout_path, &stderr_path);
+        let _ = write_channel_logs(fs, &handle, &stdout_path, &stderr_path);
     }
     job.phase = match &status {
         TaskStatus::Cancelled => JobPhase::Cancelled,
         _ => JobPhase::Completed,
     };
     job.exit_code = terminal_exit_code(&status);
-    write_job_atomic(job_dir, job)?;
+    write_job_atomic_on(fs, job_dir, job)?;
     debug!(
         target: "tddy_core::session_action_jobs",
         "advanced task_id={} phase={:?} exit_code={:?}",
@@ -291,6 +270,7 @@ fn try_advance_running_job(
 }
 
 pub(crate) fn invoke_session_action(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     repo_root: Option<&Path>,
     action_id: &str,
@@ -303,12 +283,12 @@ pub(crate) fn invoke_session_action(
         action_id,
         options.async_start
     );
-    let (manifest, repo) = resolve_invoke(session_dir, repo_root, action_id, args)?;
+    let (manifest, repo) = resolve_invoke(&*fs, session_dir, repo_root, action_id, args)?;
     let repo_ref = repo.as_deref();
 
     if options.async_start {
         let (job_id, stdout_path, stderr_path) =
-            start_async_job(session_dir, &manifest, args, repo_ref)?;
+            start_async_job_on(fs, session_dir, &manifest, args, repo_ref)?;
         return Ok(SessionActionInvokeOutcome::AsyncStarted(AsyncStartBody {
             job_id,
             status: "running".into(),
@@ -339,6 +319,7 @@ fn finish_blocking_record(
 }
 
 pub(crate) fn wait_session_action_job(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     job_id: &str,
     timeout_ms: Option<u64>,
@@ -357,7 +338,7 @@ pub(crate) fn wait_session_action_job(
         timeout_ms
     );
     loop {
-        let mut job = read_job(&job_dir)?.ok_or_else(|| {
+        let mut job = read_job_on(fs, &job_dir)?.ok_or_else(|| {
             SessionActionJobsError::JobState(format!(
                 "missing job.json under {}",
                 job_dir.display()
@@ -366,8 +347,8 @@ pub(crate) fn wait_session_action_job(
         if job.phase != JobPhase::Running {
             return Ok(disposition(&job));
         }
-        if try_advance_running_job(session_dir, &job_dir, &mut job)? {
-            let job = read_job(&job_dir)?.ok_or_else(|| {
+        if try_advance_running_job(fs, session_dir, &job_dir, &mut job)? {
+            let job = read_job_on(fs, &job_dir)?.ok_or_else(|| {
                 SessionActionJobsError::JobState("job vanished after advance".into())
             })?;
             return Ok(disposition(&job));
@@ -389,6 +370,7 @@ pub(crate) fn wait_session_action_job(
 }
 
 pub(crate) fn stop_session_action_job(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     job_id: &str,
 ) -> Result<SessionActionStopOutcome, SessionActionJobsError> {
@@ -396,7 +378,7 @@ pub(crate) fn stop_session_action_job(
     if !job_dir.is_dir() {
         return Err(SessionActionJobsError::UnknownJob(job_id.to_string()));
     }
-    let mut job = read_job(&job_dir)?.ok_or_else(|| {
+    let mut job = read_job_on(fs, &job_dir)?.ok_or_else(|| {
         SessionActionJobsError::JobState(format!("missing job.json under {}", job_dir.display()))
     })?;
 
@@ -410,20 +392,20 @@ pub(crate) fn stop_session_action_job(
     match job.phase {
         JobPhase::Completed | JobPhase::Cancelled => Ok(SessionActionStopOutcome::AlreadyFinished),
         JobPhase::Running => {
-            if try_advance_running_job(session_dir, &job_dir, &mut job)? {
+            if try_advance_running_job(fs, session_dir, &job_dir, &mut job)? {
                 return Ok(SessionActionStopOutcome::AlreadyFinished);
             }
             let registry = session_task_registry(session_dir);
             cancel_task_in_registry(registry.as_ref(), &job.task_id);
             for _ in 0..500 {
-                if try_advance_running_job(session_dir, &job_dir, &mut job)? {
+                if try_advance_running_job(fs, session_dir, &job_dir, &mut job)? {
                     return Ok(SessionActionStopOutcome::Stopped);
                 }
                 thread::sleep(Duration::from_millis(5));
             }
             job.phase = JobPhase::Cancelled;
             job.exit_code = None;
-            write_job_atomic(&job_dir, &job)?;
+            write_job_atomic_on(fs, &job_dir, &job)?;
             Ok(SessionActionStopOutcome::Stopped)
         }
     }

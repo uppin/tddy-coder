@@ -62,7 +62,7 @@ fn load_config(yaml: &str, os_user: &str) -> DaemonConfig {
         ),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 /// The host a test runs against: its data dir, the repos base clones land under, and the OS
@@ -168,7 +168,8 @@ repos_base_path: "{repos}"
         let projects_dir =
             user_sessions_path::projects_path_for_user(&self.os_user, Some(self.data_dir.path()))
                 .unwrap();
-        project_storage::read_projects(&projects_dir).expect("read registry")
+        project_storage::read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
+            .expect("read registry")
     }
 }
 

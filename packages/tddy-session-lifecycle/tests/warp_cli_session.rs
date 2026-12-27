@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
@@ -161,7 +161,8 @@ impl WarpDaemon {
             &format!("session {session_id} to record resume token {expected:?}"),
             SPAWN_OBSERVE,
             || {
-                let meta = read_session_metadata(&session_dir).map_err(|e| e.to_string())?;
+                let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+                    .map_err(|e| e.to_string())?;
                 match meta.harness_resume_token.as_deref() {
                     Some(token) if token == expected => Ok(()),
                     other => Err(format!("recorded token is {other:?}")),
@@ -253,7 +254,8 @@ async fn a_warp_session_records_its_type_and_worktree_and_no_model() {
     let session_id = daemon.start(a_warp_start_request()).await.unwrap();
 
     // Then
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).unwrap();
+    let meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id)).unwrap();
     assert_eq!(meta.session_type.as_deref(), Some("warp-cli"));
     assert_eq!(meta.model, None);
     assert!(meta.pid.is_some());
@@ -270,7 +272,8 @@ async fn a_warp_session_runs_in_its_own_worktree_on_a_warp_cli_branch() {
     let session_id = daemon.start(a_warp_start_request()).await.unwrap();
 
     // Then
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).unwrap();
+    let meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id)).unwrap();
     let worktree = PathBuf::from(meta.repo_path.expect("a worktree"));
     assert!(worktree.components().any(|c| c.as_os_str() == ".worktrees"));
     assert!(
@@ -343,7 +346,7 @@ async fn an_exit_that_prints_no_token_keeps_the_recorded_one() {
     daemon.warp_has_exited(STOPPED_SESSION_ID).await;
 
     // Then
-    let meta = read_session_metadata(&session_dir).unwrap();
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(meta.harness_resume_token.as_deref(), Some("tok-earlier"));
 }
 
@@ -390,7 +393,7 @@ async fn resuming_a_warp_session_marks_it_active_again() {
     daemon.resume(STOPPED_SESSION_ID).await.unwrap();
 
     // Then
-    let meta = read_session_metadata(&session_dir).unwrap();
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(meta.status, "active");
     assert!(meta.pid.is_some());
     assert_eq!(meta.session_type.as_deref(), Some("warp-cli"));

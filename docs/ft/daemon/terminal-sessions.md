@@ -510,6 +510,8 @@ restarts:
   process exits, **before** the terminal leaves the registry: whoever finds `main` gone finds the
   recording complete. A jailed `main` is recorded the same way; its final write happens when the
   session's sandbox state is removed (delete, or a resume replacing it).
+- **Deleting** a session ends its recording before its directory is removed: nothing the agent's exit
+  writes brings the directory of a deleted session back.
 - `GetTerminalHistory` for `main` of a session with **no running `main`** answers from that file, with
   the same chunks, offsets and `at_oldest` / `at_end` flags the live terminal answered.
 - A **running** `main` always answers from its live capture; its recording is never read.

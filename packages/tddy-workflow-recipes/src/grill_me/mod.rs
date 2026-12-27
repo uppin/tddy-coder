@@ -24,17 +24,32 @@ use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
 use crate::SessionArtifactManifest;
 
 /// **Grill-me** recipe: **`grill`** → **`create-plan`** → **`end`**.
-#[derive(Clone, Copy, Default, Debug)]
-pub struct GrillMeRecipe;
+#[derive(Clone, Debug)]
+pub struct GrillMeRecipe {
+    /// The filesystem port its document reads and hooks go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl GrillMeRecipe {
+    /// The recipe over `fs`, which its hooks and document reads use.
+    #[must_use]
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+}
 
 impl WorkflowRecipe for GrillMeRecipe {
     fn name(&self) -> &str {
         "grill-me"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
         log::info!("GrillMeRecipe::build_graph: grill -> create-plan -> end");
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         let grill = Arc::new(BackendInvokeTask::from_recipe(
             "grill",
             GoalId::new("grill"),
@@ -62,7 +77,7 @@ impl WorkflowRecipe for GrillMeRecipe {
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         log::debug!("GrillMeRecipe::create_hooks");
-        Arc::new(GrillMeWorkflowHooks::new(event_tx))
+        Arc::new(GrillMeWorkflowHooks::new(event_tx, self.fs.clone()))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {
@@ -177,8 +192,8 @@ impl WorkflowRecipe for GrillMeRecipe {
             return Some(vec![prompt::grill_host_gate_question()]);
         };
         let path = dir.join(".workflow").join("grill_ask_answers.txt");
-        if tddy_fs::Fs::exists(&tddy_fs::DiskFs, &path) {
-            if let Ok(s) = tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, &path) {
+        if self.fs.exists(&path) {
+            if let Ok(s) = self.fs.read_to_string(&path) {
                 if !s.trim().is_empty() {
                     return None;
                 }
@@ -219,7 +234,7 @@ mod plan_refinement_tests {
     #[test]
     fn plan_refinement_goal_is_create_plan_not_grill() {
         // Given
-        let r = GrillMeRecipe;
+        let r = GrillMeRecipe::new(tddy_fs_testing::disk_fs());
 
         // When / Then — refinement goal must be create-plan, not the entry grill goal
         assert_eq!(r.plan_refinement_goal(), GoalId::new("create-plan"));
@@ -235,7 +250,7 @@ mod exploration_artifact_tests {
     #[test]
     fn grill_me_manifest_registers_the_exploration_artifact() {
         // Given
-        let recipe = GrillMeRecipe;
+        let recipe = GrillMeRecipe::new(tddy_fs_testing::disk_fs());
 
         // When / Then
         assert!(

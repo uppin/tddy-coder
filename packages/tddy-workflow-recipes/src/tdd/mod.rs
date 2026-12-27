@@ -39,11 +39,15 @@ use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender
 pub struct TddRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
+    /// The filesystem port its document reads and hooks go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl TddRecipe {
-    pub fn new(git: GitProgram) -> Self {
-        Self { git }
+    /// The recipe running `git` over `fs`, which its hooks and document reads use.
+    #[must_use]
+    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { git, fs }
     }
 }
 
@@ -157,7 +161,11 @@ impl WorkflowRecipe for TddRecipe {
         "tdd"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         graph::build_full_tdd_workflow_graph(backend, recipe, fs)
     }
@@ -170,6 +178,7 @@ impl WorkflowRecipe for TddRecipe {
             recipe,
             manifest,
             event_tx,
+            self.fs.clone(),
         ))
     }
 
@@ -276,7 +285,7 @@ impl WorkflowRecipe for TddRecipe {
 
     fn read_primary_session_document_utf8(&self, session_dir: &Path) -> Option<String> {
         self.primary_document_basename()
-            .and_then(|b| crate::read_session_artifact_utf8_on(&tddy_fs::DiskFs, session_dir, &b))
+            .and_then(|b| crate::read_session_artifact_utf8_on(&*self.fs, session_dir, &b))
     }
 
     fn goal_requires_session_dir(&self, goal_id: &GoalId) -> bool {
@@ -356,7 +365,10 @@ mod planning_intent_tests {
     #[test]
     fn agent_cli_plan_mode_is_true_only_for_plan_goal() {
         // Given
-        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let r = TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When / Then
         assert!(
@@ -392,7 +404,10 @@ mod planning_intent_tests {
     #[test]
     fn orchestration_system_prompt_describes_transition_and_subagent_protocol() {
         // Given
-        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let r = TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
         let current = GoalId::new("interview");
 
         // When
@@ -415,7 +430,10 @@ mod planning_intent_tests {
     /// `system_prompt`), not the generic fallback, for a known goal.
     #[test]
     fn goal_instructions_returns_per_goal_static_instructions() {
-        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let r = TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
         let red = r.goal_instructions(&GoalId::new("red"));
         assert!(red.contains("Red phase"), "red instructions: {red}");
         assert!(
@@ -428,7 +446,10 @@ mod planning_intent_tests {
     #[test]
     fn plan_refinement_goal_is_plan_not_interview() {
         // Given
-        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let r = TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When / Then
         assert_eq!(r.plan_refinement_goal(), GoalId::new("plan"));
@@ -444,7 +465,10 @@ mod exploration_artifact_tests {
     #[test]
     fn tdd_manifest_registers_the_exploration_artifact() {
         // Given
-        let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let recipe = TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When / Then
         assert!(

@@ -68,19 +68,19 @@ tddy_rust_crate(
         "@platforms//os:linux": ["//packages/tddy-sandbox-cgroups"],
         "//conditions:default": [],
     }),
-    excluded_tests = [
-        # Starts a LiveKit Docker container via `testcontainers` (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
-        "tests/session_room_acceptance.rs",
-    ],
     # Two kinds of test Bazel's sandbox cannot host, one capability per file (a list: one per platform).
     #
     # Host tools Bazel does not deliver: `tmux` (on macOS off the sandbox's `PATH`), `ssh` and `ssh-keygen` (a target reached
-    # over the host's OpenSSH): `bazel test --config=host-tools`, which forwards the host's `PATH`
-    # (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+    # over the host's OpenSSH): `bazel test --config=host-tools`, which forwards the host's `PATH`.
+    #
+    # A LiveKit server (`LIVEKIT_TESTKIT_WS_URL`): `bazel test --config=livekit`, through
+    # `scripts/bazel-livekit.sh`.
     #
     # A real jail: on Linux it needs user namespaces and a delegated cgroup v2 subtree (`--config=cgroups`); macOS refuses a
     # Seatbelt profile inside Bazel's own (`--config=seatbelt`, lesson 51). A file with both halves takes both.
     nonhermetic_tests = {
+        # A LiveKit server
+        "tests/session_room_acceptance.rs": "livekit",
         # tmux
         "tests/claude_cli_tmux_reattach_acceptance.rs": "host-tools",
         "tests/claude_cli_tmux_session_acceptance.rs": "host-tools",

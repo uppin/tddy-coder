@@ -55,8 +55,8 @@ pub fn read_test_binary_move(workspace: &Workspace<'_>, op: &RefactorOp) -> Resu
     })?;
 
     Ok(TestBinaryMove {
-        origin: Destination::read(workspace.root, &crate_dir)?,
-        destination: Destination::read(workspace.root, to)?,
+        origin: Destination::read_on(workspace.fs, workspace.root, &crate_dir)?,
+        destination: Destination::read_on(workspace.fs, workspace.root, to)?,
         source,
         name,
     })

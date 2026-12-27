@@ -57,8 +57,9 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
         }
     }
 
-    let resolved = resolve_chain_integration_base_ref_from_parent_session(
+    let resolved = resolve_chain_integration_base_ref_from_parent_session_on(
         git,
+        &tddy_fs::DiskFs,
         sessions_root,
         parent_session_id,
         child_project_repo,
@@ -74,6 +75,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     if child_session_dir.is_dir() && child_project_repo.exists() {
         integrate_chain_base_into_session_worktree_bootstrap(
             git,
+            &tddy_fs::DiskFs,
             sessions_root,
             parent_session_id,
             child_session_dir,
@@ -113,10 +115,11 @@ pub(super) fn sorted_projects_for_workflow_spawn(
 ) -> anyhow::Result<Vec<ProjectData>> {
     let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
     // A soft-deleted project is offered by no picker.
-    let mut projects: Vec<ProjectData> = project_storage::read_projects(&projects_dir)?
-        .into_iter()
-        .filter(|p| !p.is_deleted())
-        .collect();
+    let mut projects: Vec<ProjectData> =
+        project_storage::read_projects_on(&tddy_fs::DiskFs, &projects_dir)?
+            .into_iter()
+            .filter(|p| !p.is_deleted())
+            .collect();
     projects.sort_by(|a, b| a.project_id.cmp(&b.project_id));
     Ok(projects)
 }
@@ -192,8 +195,9 @@ impl TelegramWorkflowSpawn {
             .ok_or_else(|| anyhow::anyhow!("LiveKit not configured"))?;
         let projects_dir = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| anyhow::anyhow!("could not resolve projects path"))?;
-        let project = project_storage::find_project(&projects_dir, project_id)?
-            .ok_or_else(|| anyhow::anyhow!("project not found"))?;
+        let project =
+            project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)?
+                .ok_or_else(|| anyhow::anyhow!("project not found"))?;
         project_storage::refuse_if_deleted(&project).map_err(|s| anyhow::anyhow!(s.message))?;
         let repo_path = PathBuf::from(&project.main_repo_path);
         if !repo_path.exists() {
@@ -242,8 +246,10 @@ impl TelegramWorkflowSpawn {
     ) -> anyhow::Result<spawner::SpawnResult> {
         let inputs = self.resolve_spawn_inputs(project_id, agent, recipe)?;
         let opts = telegram_spawn_options(&inputs, project_id, new_session_id);
-        let coder_log_yaml =
-            spawner::coder_log_config_yaml(self.config.coder_config_path.as_deref());
+        let coder_log_yaml = spawner::coder_log_config_yaml_on(
+            &tddy_fs::DiskFs,
+            self.config.coder_config_path.as_deref(),
+        );
         if let Some(ref client) = self.spawn_client {
             let req = spawn_worker::build_spawn_request(
                 &self.os_user,
@@ -261,6 +267,7 @@ impl TelegramWorkflowSpawn {
             let (child_log_level, child_log_format) =
                 spawner::child_log_yaml_tuning(self.config.log.as_ref());
             spawner::spawn_as_user(
+                &tddy_fs::DiskFs,
                 &self.os_user,
                 &inputs.tool_path,
                 &self.tddy_data_dir,
@@ -298,12 +305,19 @@ impl TelegramWorkflowSpawn {
                     &inputs.livekit,
                     telegram_spawn_options(&inputs, project_id, new_session_id),
                     self.config.log.as_ref(),
-                    spawner::coder_log_config_yaml(self.config.coder_config_path.as_deref()),
+                    spawner::coder_log_config_yaml_on(
+                        &tddy_fs::DiskFs,
+                        self.config.coder_config_path.as_deref(),
+                    ),
                     spawner::StartupWatch::from_config(&self.config),
                 );
                 match tokio::time::timeout(
                     timeout,
-                    tddy_spawn::supervisor_spawn::spawn_session_via_supervisor(&socket_path, &req),
+                    tddy_spawn::supervisor_spawn::spawn_session_via_supervisor(
+                        &tddy_fs::DiskFs,
+                        &socket_path,
+                        &req,
+                    ),
                 )
                 .await
                 {

@@ -7,7 +7,7 @@
 use std::os::unix::fs::PermissionsExt;
 
 use pretty_assertions::assert_eq;
-use tddy_vm::library::generate_vm_ssh_keypair;
+use tddy_vm::library::generate_vm_ssh_keypair_on;
 use tempfile::tempdir;
 
 #[test]
@@ -16,7 +16,8 @@ fn writes_the_keypair_under_the_conventional_per_vm_filenames() {
     let dir = tempdir().unwrap();
 
     // When a keypair is generated for the VM
-    let keys = generate_vm_ssh_keypair(dir.path(), "web").expect("keypair must be generatable");
+    let keys = generate_vm_ssh_keypair_on(&tddy_fs_testing::DiskFs, dir.path(), "web")
+        .expect("keypair must be generatable");
 
     // Then it follows the library's documented `id_<name>` / `id_<name>.pub` layout
     assert_eq!(keys.private_key_path, dir.path().join("id_web"));
@@ -27,7 +28,8 @@ fn writes_the_keypair_under_the_conventional_per_vm_filenames() {
 fn locks_the_private_key_to_owner_read_write_only() {
     // Given a generated keypair
     let dir = tempdir().unwrap();
-    let keys = generate_vm_ssh_keypair(dir.path(), "web").expect("keypair must be generatable");
+    let keys = generate_vm_ssh_keypair_on(&tddy_fs_testing::DiskFs, dir.path(), "web")
+        .expect("keypair must be generatable");
 
     // When the private key's mode is inspected
     let mode = std::fs::metadata(&keys.private_key_path)
@@ -44,7 +46,8 @@ fn locks_the_private_key_to_owner_read_write_only() {
 fn generates_a_public_key_openssh_recognises() {
     // Given a generated keypair
     let dir = tempdir().unwrap();
-    let keys = generate_vm_ssh_keypair(dir.path(), "web").expect("keypair must be generatable");
+    let keys = generate_vm_ssh_keypair_on(&tddy_fs_testing::DiskFs, dir.path(), "web")
+        .expect("keypair must be generatable");
 
     // When the public key is read
     let public = std::fs::read_to_string(&keys.public_key_path).unwrap();
@@ -66,8 +69,10 @@ fn generates_a_distinct_keypair_for_each_vm() {
     std::fs::create_dir_all(&second_dir).unwrap();
 
     // When each gets a keypair
-    let first = generate_vm_ssh_keypair(&first_dir, "one").expect("keypair must be generatable");
-    let second = generate_vm_ssh_keypair(&second_dir, "two").expect("keypair must be generatable");
+    let first = generate_vm_ssh_keypair_on(&tddy_fs_testing::DiskFs, &first_dir, "one")
+        .expect("keypair must be generatable");
+    let second = generate_vm_ssh_keypair_on(&tddy_fs_testing::DiskFs, &second_dir, "two")
+        .expect("keypair must be generatable");
 
     // Then the keys differ — one VM's key must not open another
     let first_public = std::fs::read_to_string(&first.public_key_path).unwrap();

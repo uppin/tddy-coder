@@ -52,6 +52,8 @@ libc = "0.2"
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# `os_user::this_os_user`: the one, thread-safe passwd lookup the tests share.
+tddy-testing-commons = { path = "../tddy-testing-commons" }
 libc = "0.2"
 pretty_assertions = { workspace = true }
 rstest = { workspace = true }

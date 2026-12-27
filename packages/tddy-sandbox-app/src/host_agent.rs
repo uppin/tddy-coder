@@ -183,6 +183,7 @@ pub fn build_host_agent_argv(args: HostAgentArgs) -> Result<Vec<String>> {
         .filter(|tool| !natives.contains(tool))
         .collect();
     let rendered = slots::render(
+        &tddy_fs::DiskFs,
         &spec,
         &SlotInputs {
             workdir: host_config_dir.clone(),

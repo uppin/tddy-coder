@@ -1058,7 +1058,7 @@ mod startup_and_warmup_timing_tests {
         let path = dir.path().join("daemon.yaml");
         std::fs::write(&path, yaml).expect("write daemon.yaml");
         std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("write users.yaml");
-        DaemonConfig::load(&path)
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
     }
 
     #[test]
@@ -1151,7 +1151,8 @@ mod startup_and_warmup_timing_tests {
         std::fs::write(&path, "listen:\n  web_port: 8899\n").expect("write daemon.yaml");
 
         // When it is loaded the way the daemon loads it
-        let refused = DaemonConfig::load(&path).expect_err("a missing users.yaml must not load");
+        let refused = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+            .expect_err("a missing users.yaml must not load");
 
         // Then the failure names the missing file, never an empty mapping
         let message = format!("{refused:#}");
@@ -1347,7 +1348,12 @@ mod harness_binary_resolution_tests {
         }
 
         // When — resolving the real host agent for that home, with no extra PATH dirs
-        let resolved = agent_cli::find_real_harness_in("agent", Some(home.path()), &[]);
+        let resolved = agent_cli::find_real_harness_in(
+            &tddy_fs_testing::DiskFs,
+            "agent",
+            Some(home.path()),
+            &[],
+        );
 
         // Then — it is located there, as the absolute path under ~/.local/bin
         assert_eq!(resolved.as_deref(), Some(agent.as_path()));
@@ -1370,6 +1376,7 @@ mod harness_binary_resolution_tests {
 
         // When — resolving with that dir on the search path
         let resolved = agent_cli::find_real_harness_in(
+            &tddy_fs_testing::DiskFs,
             "agent",
             Some(home.path()),
             &[path_dir.path().to_path_buf()],
@@ -1397,7 +1404,8 @@ mod harness_binary_resolution_tests {
         }
 
         // When — resolving the harness by its bare name for that home
-        let resolved = find_real_harness_in("muse", Some(home.path()), &[]);
+        let resolved =
+            find_real_harness_in(&tddy_fs_testing::DiskFs, "muse", Some(home.path()), &[]);
 
         // Then — it is located there, as the absolute path under ~/.local/bin
         assert_eq!(resolved.as_deref(), Some(muse.as_path()));

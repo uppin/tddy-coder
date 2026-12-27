@@ -105,10 +105,6 @@ fn group_exists(group: libc::pid_t) -> bool {
     unsafe { libc::killpg(group, 0) == 0 }
 }
 
-/// Clone `git_url` into `destination` as `os_user`, with `env` on the git child. Calls `on_started`
-/// once git is running and `on_progress` for each throttled progress line; returns when git does.
-/// Skips (Ok) when `destination` already exists.
-#[cfg(unix)]
 /// What to clone, where to, as which user, and with what added to git's environment.
 pub struct CloneSpec<'a> {
     pub os_user: &'a str,
@@ -117,9 +113,13 @@ pub struct CloneSpec<'a> {
     pub env: &'a [(&'a str, &'a str)],
 }
 
+/// Clone `git_url` into `destination` as `os_user`, with `env` on the git child. Calls `on_started`
+/// once git is running and `on_progress` for each throttled progress line; returns when git does.
+/// Skips (Ok) when `destination` already exists.
+#[cfg(unix)]
 pub fn clone_with_progress(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &CloneSpec<'_>,
     on_started: impl FnOnce(CloneHandle),
     on_progress: impl FnMut(GitProgress),
@@ -173,11 +173,8 @@ pub fn clone_with_progress(
 #[cfg(not(unix))]
 pub fn clone_with_progress(
     _git: &GitProgram,
-    _fs: &dyn tddy_fs::Fs,
-    _os_user: &str,
-    _git_url: &str,
-    _destination: &Path,
-    _env: &[(&str, &str)],
+    _fs: &dyn tddy_fs_contract::Fs,
+    _spec: &CloneSpec<'_>,
     _on_started: impl FnOnce(CloneHandle),
     _on_progress: impl FnMut(GitProgress),
 ) -> anyhow::Result<()> {
@@ -195,7 +192,7 @@ fn partial_sibling(destination: &Path) -> anyhow::Result<PathBuf> {
 }
 
 #[cfg(unix)]
-fn remove_partial(fs: &dyn tddy_fs::Fs, partial: &Path) {
+fn remove_partial(fs: &dyn tddy_fs_contract::Fs, partial: &Path) {
     if let Err(e) = fs.remove_dir_all(partial) {
         if e.kind() != std::io::ErrorKind::NotFound {
             log::warn!(

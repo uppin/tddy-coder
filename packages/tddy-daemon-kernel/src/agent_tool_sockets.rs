@@ -90,7 +90,7 @@ pub trait UserScopedService: Send + Sync {
 
 use crate::agent_tool_sockets::bind::acquire_agent_tool_socket_on;
 pub use crate::agent_tool_sockets::bind::{
-    adopt_user_descriptors, adopt_user_sockets_from_environment,
+    adopt_user_descriptors_on, adopt_user_sockets_from_environment,
 };
 
 /// Which agent-tool socket a session is told about.
@@ -128,13 +128,13 @@ enum ServedFile {
 
 impl BoundServer {
     /// Whether sessions told [`Self::path`] still reach this server.
-    fn still_serves(&self, fs: &dyn tddy_fs::Fs) -> bool {
+    fn still_serves(&self, fs: &dyn tddy_fs_contract::Fs) -> bool {
         !self.task.is_finished() && self.file_is_still_its_own(fs)
     }
 
     /// Whether the file at [`Self::path`] is this server's: always for a handed socket, whose path
     /// this daemon may not stat; for one bound here, while it is the very file bound.
-    fn file_is_still_its_own(&self, fs: &dyn tddy_fs::Fs) -> bool {
+    fn file_is_still_its_own(&self, fs: &dyn tddy_fs_contract::Fs) -> bool {
         match self.file {
             ServedFile::Handed => true,
             ServedFile::BoundHere { identity } => fs
@@ -159,6 +159,8 @@ pub struct AgentToolSockets {
     placement: AgentToolSocketPlacement,
     /// Speaks RPC over each accepted connection; chosen by the composition root.
     framing: Framing,
+    /// The filesystem the sockets are bound, checked and removed through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The daemon's finished roster; empty until [`Self::install_roster`]. Read at every accept, so
     /// a socket bound before the roster exists still serves it once it does.
     roster: Arc<std::sync::Mutex<Vec<ServiceEntry>>>,
@@ -175,11 +177,16 @@ pub struct AgentToolSockets {
 }
 
 impl AgentToolSockets {
-    /// Sockets placed as `placement`, serving no roster until [`Self::install_roster`].
-    pub fn new(placement: AgentToolSocketPlacement, framing: Framing) -> Self {
+    /// Sockets placed as `placement` on `fs`, serving no roster until [`Self::install_roster`].
+    pub fn new(
+        placement: AgentToolSocketPlacement,
+        framing: Framing,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             placement,
             framing,
+            fs,
             roster: Arc::default(),
             servers: std::sync::Mutex::default(),
             inherited: std::sync::Mutex::default(),
@@ -230,11 +237,11 @@ impl AgentToolSockets {
     /// supervisor starts next is handed it again. A later [`Self::ensure_bound`] binds afresh a
     /// socket this daemon bound.
     pub fn stop_serving(&self) {
-        self.stop_serving_on(&tddy_fs::DiskFs)
+        self.stop_serving_on(&*self.fs)
     }
 
     /// [`Self::stop_serving`] through the filesystem port.
-    pub fn stop_serving_on(&self, fs: &dyn tddy_fs::Fs) {
+    pub fn stop_serving_on(&self, fs: &dyn tddy_fs_contract::Fs) {
         let servers: Vec<BoundServer> = self
             .servers
             .lock()
@@ -255,14 +262,13 @@ impl AgentToolSockets {
     /// already. Refuses a user it cannot give an owner-only socket to — under the supervisor, a user
     /// not listed under `agent_tool_sockets:` — naming the setting to add.
     pub async fn ensure_bound(&self, os_user: &str, data_dir: &Path) -> anyhow::Result<PathBuf> {
-        self.ensure_bound_on(&tddy_fs::DiskFs, os_user, data_dir)
-            .await
+        self.ensure_bound_on(&*self.fs, os_user, data_dir).await
     }
 
     /// [`Self::ensure_bound`] through the filesystem port.
     pub async fn ensure_bound_on(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         os_user: &str,
         data_dir: &Path,
     ) -> anyhow::Result<PathBuf> {
@@ -281,13 +287,13 @@ impl AgentToolSockets {
     /// path this daemon may not stat, look only at whether it is still served. `HostSessionSockets`
     /// does the same work on a worker.
     pub fn ensure_bound_blocking(&self, os_user: &str, data_dir: &Path) -> anyhow::Result<PathBuf> {
-        self.ensure_bound_blocking_on(&tddy_fs::DiskFs, os_user, data_dir)
+        self.ensure_bound_blocking_on(&*self.fs, os_user, data_dir)
     }
 
     /// [`Self::ensure_bound_blocking`] through the filesystem port.
     pub fn ensure_bound_blocking_on(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         os_user: &str,
         data_dir: &Path,
     ) -> anyhow::Result<PathBuf> {

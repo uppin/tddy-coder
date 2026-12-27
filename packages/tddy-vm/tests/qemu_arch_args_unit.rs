@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use pretty_assertions::assert_eq;
 use tddy_vm::cloud_init::NinePShare;
 use tddy_vm::qemu::{
-    ensure_uefi_vars_file, qemu_binary, scp_opts, scp_to_guest_argv, ssh_destination, ssh_opts,
+    ensure_uefi_vars_file_on, qemu_binary, scp_opts, scp_to_guest_argv, ssh_destination, ssh_opts,
     QemuVmArgs,
 };
 use tddy_vm::vm::{PortForward, RunningVm, UefiFirmware, VmAccel, VmArch, VmConfig, VmLogin};
@@ -486,7 +486,8 @@ fn creates_the_uefi_variables_store_at_the_exact_size_qemu_pflash_requires() {
     let vars = vm_dir.path().join("guest-vars.fd");
 
     // When the store is ensured
-    ensure_uefi_vars_file(&vars).expect("the UEFI variables store must be creatable");
+    ensure_uefi_vars_file_on(&tddy_fs_testing::DiskFs, &vars)
+        .expect("the UEFI variables store must be creatable");
 
     // Then it is exactly 64 MiB — QEMU refuses a pflash unit of any other size
     let size = std::fs::metadata(&vars)
@@ -503,7 +504,8 @@ fn leaves_an_existing_uefi_variables_store_untouched() {
     std::fs::write(&vars, "Boot0001: debian").expect("the UEFI variables store must be writable");
 
     // When the same VM is started again
-    ensure_uefi_vars_file(&vars).expect("the UEFI variables store must be ensurable");
+    ensure_uefi_vars_file_on(&tddy_fs_testing::DiskFs, &vars)
+        .expect("the UEFI variables store must be ensurable");
 
     // Then the entries survive the restart, rather than being zeroed back to 64 MiB
     let contents =

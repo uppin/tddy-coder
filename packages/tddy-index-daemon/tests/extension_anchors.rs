@@ -70,9 +70,15 @@ fn a_workspace_holding_the_app_config() -> tempfile::TempDir {
 /// The built-ins — Rust launching [`NO_RUST_ANALYZER`] — then the extensions installed under
 /// `data`: the registry a host builds.
 fn the_supports_installed_under(data: &Path) -> SupportRegistry {
-    let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(NO_RUST_ANALYZER));
+    let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(
+        NO_RUST_ANALYZER,
+        tddy_fs_testing::disk_fs(),
+    ));
     let failures = supports
-        .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
+        .with_installed_extensions(
+            tddy_fs_testing::disk_fs(),
+            &ExtensionsDir::under_data_dir(data),
+        )
         .expect("the extensions register");
     assert!(
         failures.is_empty(),
@@ -90,6 +96,7 @@ fn a_host_over(supports: SupportRegistry) -> tddy_rpc::ServiceEntry {
     );
     build_code_index_entry_with_supports(
         CodeIndexPorts {
+            fs: tddy_fs_testing::disk_fs(),
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },

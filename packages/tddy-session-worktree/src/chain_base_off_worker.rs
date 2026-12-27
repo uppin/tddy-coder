@@ -14,6 +14,7 @@ use tddy_git_exec_contract::GitProgram;
 /// cancelled) is a refusal naming that.
 pub async fn resolve_chain_base_ref_off_worker(
     git: GitProgram,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     work_queue_parent: Option<String>,
     repo_root: PathBuf,
@@ -23,6 +24,7 @@ pub async fn resolve_chain_base_ref_off_worker(
     tokio::task::spawn_blocking(move || {
         crate::session_chain::resolve_chain_base_ref(
             &git,
+            std::sync::Arc::clone(&fs),
             &sessions_base,
             work_queue_parent.as_deref(),
             &repo_root,

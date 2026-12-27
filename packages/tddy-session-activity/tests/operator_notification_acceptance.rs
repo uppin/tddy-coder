@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::session_notification::{AgentNotification, NotificationLevel};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Code, Request, Status};
@@ -169,7 +169,8 @@ fn write_session(sessions_base: &Path, session_type: &str, hook_token: Option<&s
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 // ---------------------------------------------------------------------------

@@ -106,8 +106,12 @@ impl ConversingSession {
         let session_id = "1780828020299-another".to_string();
         let session_dir = unified_session_dir_path(self._sessions.path(), &session_id);
         std::fs::create_dir_all(&session_dir).expect("create the other session dir");
-        tddy_core::write_session_metadata(&session_dir, &a_managed_session(&session_id))
-            .expect("write the other session's metadata");
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &session_dir,
+            &a_managed_session(&session_id),
+        )
+        .expect("write the other session's metadata");
         session_id
     }
 }
@@ -121,8 +125,12 @@ async fn a_session_conversing_with_a_local_agent(model: StubModel) -> Conversing
     let session_id = "1780828020298-conversation".to_string();
     let session_dir = unified_session_dir_path(sessions.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata(&session_dir, &a_managed_session(&session_id))
-        .expect("write session metadata");
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_managed_session(&session_id),
+    )
+    .expect("write session metadata");
 
     let service = test_service(sessions.path().to_path_buf());
     // Read the way a client reads it: a hand-spelled "explorer@some-host" would pass while the

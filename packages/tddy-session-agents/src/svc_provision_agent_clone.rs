@@ -353,12 +353,13 @@ impl AgentRoster {
         if !records_a_session(&session_dir)? {
             return Ok(Vec::new());
         }
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|error| {
-            Status::internal(format!(
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            .map_err(|error| {
+                Status::internal(format!(
                 "the record of session {session_id} cannot be read, so the agent clones it names \
                  are unknown: {error}"
             ))
-        })?;
+            })?;
         Ok(metadata
             .agents
             .into_iter()

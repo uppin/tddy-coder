@@ -10,6 +10,8 @@ publish = false
 
 [dependencies]
 tddy-vm = { path = "../tddy-vm" }
+tddy-fs-contract = { path = "../tddy-fs/contract", features = ["tokio"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 anyhow = "1"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "net", "process", "fs", "time"] }
 

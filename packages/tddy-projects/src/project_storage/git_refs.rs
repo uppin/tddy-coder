@@ -1,6 +1,6 @@
-use crate::project_storage::find_project;
-use crate::project_storage::read_projects;
-use crate::project_storage::write_projects;
+use crate::project_storage::find_project_on;
+use crate::project_storage::read_projects_on;
+use crate::project_storage::write_projects_on;
 use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
@@ -15,6 +15,7 @@ use tddy_git_exec_contract::GitProgram;
 /// 3. **`origin`** — last-resort fallback when neither signal is available.
 pub fn effective_remote_name_for_project(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
@@ -32,7 +33,7 @@ pub fn effective_remote_name_for_project(
         );
         return Ok(detected);
     }
-    let project = find_project(projects_dir, project_id)?
+    let project = find_project_on(fs, projects_dir, project_id)?
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     if let Some(configured) = project
         .remote_name
@@ -63,6 +64,7 @@ pub fn effective_remote_name_for_project(
 /// legacy-only and loses effect once a default is stored.
 pub fn effective_integration_base_ref_for_project(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
 ) -> anyhow::Result<String> {
@@ -70,7 +72,7 @@ pub fn effective_integration_base_ref_for_project(
         "effective_integration_base_ref_for_project: project_id={}",
         project_id
     );
-    let project = find_project(projects_dir, project_id)?
+    let project = find_project_on(fs, projects_dir, project_id)?
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     match &project.main_branch_ref {
         Some(r) => {
@@ -90,7 +92,7 @@ pub fn effective_integration_base_ref_for_project(
             );
             let repo_root = std::path::Path::new(&project.main_repo_path);
             let remote =
-                effective_remote_name_for_project(git, projects_dir, project_id, repo_root)?;
+                effective_remote_name_for_project(git, fs, projects_dir, project_id, repo_root)?;
             tddy_core::resolve_default_integration_base_ref_with_remote(
                 git,
                 repo_root,
@@ -113,6 +115,7 @@ pub fn effective_integration_base_ref_for_project(
 /// touching the registry, so a rejected ref never mutates `projects.yaml`. Errors when `project_id`
 /// is unknown.
 pub fn set_project_default_branch(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     main_branch_ref: &str,
@@ -124,11 +127,11 @@ pub fn set_project_default_branch(
     );
     tddy_core::validate_chain_pr_integration_base_ref(main_branch_ref)
         .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
-    let mut projects = read_projects(projects_dir)?;
+    let mut projects = read_projects_on(fs, projects_dir)?;
     let project = projects
         .iter_mut()
         .find(|p| p.project_id == project_id)
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     project.main_branch_ref = Some(main_branch_ref.to_string());
-    write_projects(projects_dir, &projects)
+    write_projects_on(fs, projects_dir, &projects)
 }

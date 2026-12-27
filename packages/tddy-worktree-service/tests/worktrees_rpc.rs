@@ -28,7 +28,7 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
@@ -184,7 +184,7 @@ async fn list_worktrees_refresh_returns_git_worktree_rows() {
         lifecycle: Default::default(),
     };
 
-    project_storage::add_project(&projects_dir, project).unwrap();
+    project_storage::add_project_on(&tddy_fs_testing::DiskFs, &projects_dir, project).unwrap();
 
     // When
     let res = service
@@ -276,7 +276,8 @@ async fn clean_worktree_primary_is_failed_precondition() {
     let main_repo_path = repo.canonicalize().unwrap();
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -351,7 +352,8 @@ async fn clean_worktree_clears_secondary_and_invalidates_cache() {
 
     let main_repo_path = repo.canonicalize().unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -465,7 +467,8 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
     let main_repo_path = repo.canonicalize().unwrap();
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -494,7 +497,7 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
         effective_worktree_integration_base_ref: Some("origin/master".to_string()),
         ..Default::default()
     };
-    tddy_core::write_changeset(&session_dir, &changeset).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &changeset).unwrap();
 
     // When the session's worktree is restored
     let resp = service

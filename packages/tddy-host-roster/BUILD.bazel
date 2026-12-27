@@ -14,4 +14,5 @@ tddy_rust_crate(
         "//packages/tddy-task",
         "//packages/tddy-worktree-service",
     ],
+    dev_deps = ["//packages/tddy-sandbox-fixtures"],
 )

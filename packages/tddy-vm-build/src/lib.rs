@@ -8,7 +8,7 @@
 use clap::Parser;
 use std::path::{Path, PathBuf};
 use tddy_vm::cloud_init::{
-    build_cloud_init_image, cloud_init_library_paths, CloudInitBuildOptions, CloudInitUserData,
+    build_cloud_init_image_on, cloud_init_library_paths, CloudInitBuildOptions, CloudInitUserData,
     IsoTool,
 };
 use tddy_vm::qemu::uefi_firmware_for;
@@ -84,9 +84,15 @@ pub async fn run_build_image(args: BuildImageArgs) -> anyhow::Result<PathBuf> {
         .map_err(|e| anyhow::anyhow!("failed to read spec {}: {e}", args.spec.display()))?;
 
     let format: ImageFormat = args.format.into();
-    tddy_vm::build_image(&spec, &args.output, format, &|line| eprintln!("{line}"))
-        .await
-        .map_err(|e| anyhow::anyhow!("{e}"))
+    tddy_vm::build_image_on(
+        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &spec,
+        &args.output,
+        format,
+        &|line| eprintln!("{line}"),
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 /// Arguments for the `cloud-init` subcommand: build a cloud-init-provisioned VM image
@@ -250,7 +256,7 @@ pub async fn run_cloud_init_build(args: CloudInitBuildArgs) -> anyhow::Result<Pa
              (no $HOME available to fall back to)"
             )
         })?;
-    let library = VmLibrary::new(library_root);
+    let library = VmLibrary::with_fs(library_root, std::sync::Arc::new(tddy_fs::DiskFs));
     library
         .init()
         .map_err(|e| anyhow::anyhow!("failed to initialize the VM & Image Library: {e}"))?;
@@ -282,14 +288,18 @@ pub async fn run_cloud_init_build(args: CloudInitBuildArgs) -> anyhow::Result<Pa
         ssh_public_key: args.ssh_public_key,
         arch,
         accel: VmAccel::host_default(),
-        firmware: uefi_firmware_for(arch, &scratch_dir, &name)
+        firmware: uefi_firmware_for(&tddy_fs::DiskFs, arch, &scratch_dir, &name)
             .map_err(|e| anyhow::anyhow!("failed to prepare the bake's UEFI firmware: {e}"))?,
         nine_p_shares: vec![],
     };
 
-    build_cloud_init_image(&opts, &|line| eprintln!("{line}"))
-        .await
-        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    build_cloud_init_image_on(
+        &tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &opts,
+        &|line| eprintln!("{line}"),
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
 
     Ok(paths.prepared_overlay_output)
 }

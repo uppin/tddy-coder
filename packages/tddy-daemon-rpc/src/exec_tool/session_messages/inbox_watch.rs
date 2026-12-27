@@ -51,7 +51,7 @@ impl ExecToolRpcHandler {
         }
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, &req.session_id);
-        tddy_core::read_session_metadata(&session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .is_ok_and(|metadata| session_tool_role(&metadata) != SessionToolRole::ProjectHome)
     }
 
@@ -70,12 +70,13 @@ impl ExecToolRpcHandler {
         let os_user = self.os_user_of(&req.session_token)?;
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, &req.session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-            Status::permission_denied(format!(
-                "tool {} is refused: cannot read session {}'s record ({e})",
-                req.tool_name, req.session_id
-            ))
-        })?;
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            .map_err(|e| {
+                Status::permission_denied(format!(
+                    "tool {} is refused: cannot read session {}'s record ({e})",
+                    req.tool_name, req.session_id
+                ))
+            })?;
         let owner = WatchOwner {
             project_id: metadata.project_id,
             session_id: req.session_id.clone(),
@@ -290,7 +291,7 @@ impl ExecToolRpcHandler {
         if wake {
             let takes_a_turn = sessions_base_for_user(&owner.os_user, Some(&self.tddy_data_dir))
                 .map(|base| unified_session_dir_path(&base, &owner.session_id))
-                .and_then(|dir| tddy_core::read_session_metadata(&dir).ok())
+                .and_then(|dir| tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).ok())
                 .and_then(|metadata| self.wake_submit_key(&metadata, &owner.session_id))
                 .is_some();
             if !takes_a_turn {

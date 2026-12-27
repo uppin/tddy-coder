@@ -51,7 +51,8 @@ fn a_service(sessions_base: PathBuf) -> TestDaemon {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap();
+    let config =
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     let base = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver =
@@ -77,6 +78,7 @@ fn write_changeset(
 ) {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &dir,
         changeset.clone(),
         stack.clone(),
@@ -133,7 +135,7 @@ fn a_link_request(node_id: &str) -> LinkWorkItemRequest {
 /// The stack the orchestrator holds on disk after a call.
 fn stack_on_disk(sessions_base: &Path) -> WorkQueue {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(ORCHESTRATOR);
-    tddy_changeset::work_queue_fixtures::stack_on_disk(&dir)
+    tddy_changeset::work_queue_fixtures::stack_on_disk(std::sync::Arc::new(tddy_fs::DiskFs), &dir)
 }
 
 #[tokio::test]

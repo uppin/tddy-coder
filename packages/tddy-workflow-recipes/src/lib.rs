@@ -36,8 +36,8 @@ pub use merge_pr::merge_pr_github_tools_awareness_line;
 pub use merge_pr::MergePrRecipe;
 pub use parser::{
     parse_acceptance_tests_response, parse_analyze_response, parse_demo_response,
-    parse_evaluate_response, parse_green_response, parse_planning_response,
-    parse_planning_response_with_base, parse_red_response, parse_refactor_response,
+    parse_evaluate_response, parse_green_response, parse_planning_response_on,
+    parse_planning_response_with_base_on, parse_red_response, parse_refactor_response,
     parse_update_docs_response, parse_validate_subagents_response,
     validate_red_marker_source_paths, AcceptanceTestInfo, AcceptanceTestsOutput, AnalyzeOutput,
     DemoOutput, DemoPlan, DemoResults, DemoStep, EvaluateAffectedTest, EvaluateBuildResult,
@@ -64,27 +64,27 @@ pub use tdd_small::{
     TddSmallWorkflowHooks,
 };
 pub use writer::{
-    create_session_dir_in, create_session_dir_under, create_session_dir_with_id,
-    default_tddy_data_dir, read_impl_session_file, read_session_file, slugify_directory_name,
-    update_acceptance_tests_file, update_progress_file, write_acceptance_tests_file,
-    write_artifacts, write_demo_plan_file, write_demo_results_file, write_evaluation_report,
-    write_impl_session_file, write_progress_file, write_red_output_file, write_session_file,
-    SESSIONS_SUBDIR,
+    create_session_dir_in_on, create_session_dir_under_on, create_session_dir_with_id_on,
+    default_tddy_data_dir, read_impl_session_file_on, read_session_file_on, slugify_directory_name,
+    update_acceptance_tests_file_on, update_progress_file_on, write_acceptance_tests_file_on,
+    write_artifacts_on, write_demo_plan_file_on, write_demo_results_file_on,
+    write_evaluation_report_on, write_impl_session_file_on, write_progress_file_on,
+    write_red_output_file_on, write_session_file_on, SESSIONS_SUBDIR,
 };
 
 pub(crate) fn resolve_session_artifact_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &std::path::Path,
     basename: &str,
 ) -> Option<std::path::PathBuf> {
-    tddy_fs::first_existing_file(
+    tddy_fs_contract::first_existing_file(
         fs,
         tddy_workflow::session_artifact_candidates(session_dir, basename),
     )
 }
 
 pub(crate) fn read_session_artifact_utf8_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &std::path::Path,
     basename: &str,
 ) -> Option<String> {

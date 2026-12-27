@@ -43,10 +43,12 @@ fn resolve_pack_execution(
     let Some(projects_dir) = projects_dir_resolver(os_user) else {
         return pack_execution_for_session(local_repo_path, "", "");
     };
-    let project = match project_storage::find_project_by_ref(&projects_dir, project_ref) {
-        Ok(Some(p)) => p,
-        _ => return pack_execution_for_session(local_repo_path, "", ""),
-    };
+    let project =
+        match project_storage::find_project_by_ref_on(&tddy_fs::DiskFs, &projects_dir, project_ref)
+        {
+            Ok(Some(p)) => p,
+            _ => return pack_execution_for_session(local_repo_path, "", ""),
+        };
     let sessions = list_sessions_in_dir(&sessions_base, live).unwrap_or_default();
     let Some(session) = best_ssh_session_for_project(&sessions, &project.project_id) else {
         return pack_execution_for_session(local_repo_path, "", "");
@@ -91,8 +93,8 @@ mod tests {
 
     use std::path::Path;
 
-    use tddy_core::{write_session_metadata, SessionMetadata};
-    use tddy_projects::project_storage::{write_projects, ProjectData};
+    use tddy_core::{write_session_metadata_on, SessionMetadata};
+    use tddy_projects::project_storage::{write_projects_on, ProjectData};
     use tddy_worktree_service::remote_git_service::{PackExecution, PackExecutionContext};
 
     use super::*;
@@ -107,7 +109,8 @@ mod tests {
     ) {
         let session_dir = sessions_base.join("sessions").join(session_id);
         std::fs::create_dir_all(&session_dir).expect("session dir");
-        write_session_metadata(
+        write_session_metadata_on(
+            &tddy_fs::DiskFs,
             &session_dir,
             &SessionMetadata {
                 owner_subject: None,
@@ -160,7 +163,8 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects(
+        write_projects_on(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             &[ProjectData {
                 project_id: "proj-1".to_string(),
@@ -213,7 +217,8 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects(
+        write_projects_on(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             &[ProjectData {
                 project_id: "proj-1".to_string(),
@@ -284,7 +289,8 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects(
+        write_projects_on(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             &[ProjectData {
                 project_id: "proj-1".to_string(),
@@ -356,7 +362,8 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects(
+        write_projects_on(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             &[ProjectData {
                 project_id: "proj-1".to_string(),

@@ -139,7 +139,7 @@ fn a_config_for(os_user: &str, dir: &Path) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 fn a_session_record(data_dir: &Path, worktree: &Path) {
@@ -184,7 +184,7 @@ fn a_session_record(data_dir: &Path, worktree: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::session_metadata::write_session_metadata(&session_dir, &meta)
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

@@ -20,7 +20,7 @@ impl tddy_daemon_kernel::live_sessions::HeldSessions for CliSessionManager {
     }
 
     async fn stop_session(&self, session_id: &str) {
-        CliSessionManager::stop_session(self, session_id).await;
+        self.stop_session_for_delete(session_id).await;
     }
 }
 
@@ -238,6 +238,13 @@ impl CliSessionManager {
             .await
             .begin_unheld_stop(session_id);
         self.stop_session(session_id).await;
+    }
+
+    /// [`Self::stop_session`] for a session whose directory is about to be deleted: its terminal is
+    /// not recorded again, so once this returns no recording is written into that directory.
+    pub async fn stop_session_for_delete(&self, session_id: &str) {
+        self.stop_session(session_id).await;
+        super::capture_recorder::discard_main_recording(&self.main_recordings, session_id).await;
     }
 
     /// Empty the terminal index, returning every terminal's task. A tmux-run main is only a tmux

@@ -75,7 +75,7 @@ pub fn target_sessions_of_project(
             )
         })
         .filter_map(|dir| {
-            let metadata = tddy_core::read_session_metadata(&dir).ok()?;
+            let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).ok()?;
             (metadata.project_id == project_id)
                 .then(|| target_session_from(&dir, metadata))
                 .flatten()

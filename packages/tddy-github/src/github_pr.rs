@@ -207,6 +207,7 @@ pub fn update_pull_request(
 
 /// Create a pull request over the network (used by MCP). Requires `curl` on `PATH`.
 pub fn create_pull_request_via_rest_api(
+    fs: &dyn tddy_fs_contract::Fs,
     params: &CreatePullRequestParams,
     token: &str,
 ) -> Result<u64, GithubPrError> {
@@ -224,7 +225,7 @@ pub fn create_pull_request_via_rest_api(
         params.owner, params.repo
     );
     let body = build_create_pull_request_json(params);
-    let (status, raw) = curl_github_json("POST", &url, &body, token)?;
+    let (status, raw) = curl_github_json(fs, "POST", &url, &body, token)?;
     if !(200..300).contains(&status) {
         log::debug!(
             target: "tddy_workflow_recipes::github_pr",
@@ -255,6 +256,7 @@ pub fn create_pull_request_via_rest_api(
 
 /// Update a pull request over the network (used by MCP). Requires `curl` on `PATH`.
 pub fn update_pull_request_via_rest_api(
+    fs: &dyn tddy_fs_contract::Fs,
     params: &UpdatePullRequestParams,
     token: &str,
 ) -> Result<(), GithubPrError> {
@@ -273,7 +275,7 @@ pub fn update_pull_request_via_rest_api(
         params.owner, params.repo, params.pull_number
     );
     let body = build_update_pull_request_json(params);
-    let (status, raw) = curl_github_json("PATCH", &url, &body, token)?;
+    let (status, raw) = curl_github_json(fs, "PATCH", &url, &body, token)?;
     if !(200..300).contains(&status) {
         log::debug!(
             target: "tddy_workflow_recipes::github_pr",
@@ -295,6 +297,7 @@ pub fn update_pull_request_via_rest_api(
 }
 
 fn curl_github_json(
+    fs: &dyn tddy_fs_contract::Fs,
     method: &str,
     url: &str,
     json_body: &Value,
@@ -303,8 +306,7 @@ fn curl_github_json(
     let dir = tempfile::tempdir().map_err(|e| GithubPrError::Rest(e.to_string()))?;
     let body_path = dir.path().join("body.json");
     let out_path = dir.path().join("out.json");
-    tddy_fs::Fs::write(
-        &tddy_fs::DiskFs,
+    fs.write(
         &body_path,
         &serde_json::to_vec(json_body).map_err(|e| GithubPrError::Rest(e.to_string()))?,
     )
@@ -350,7 +352,8 @@ fn curl_github_json(
         ))
     })?;
 
-    let bytes = tddy_fs::Fs::read(&tddy_fs::DiskFs, &out_path)
+    let bytes = fs
+        .read(&out_path)
         .map_err(|e| GithubPrError::Rest(e.to_string()))?;
     Ok((status, bytes))
 }

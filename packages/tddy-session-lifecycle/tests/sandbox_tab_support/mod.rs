@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 
 use bytes::Bytes;
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::tab_roster::{read_tab_roster, TabEntry, TabRoster};
+use tddy_core::tab_roster::{read_tab_roster_on, TabEntry, TabRoster};
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::sandbox_session::{SandboxSessionState, SandboxSessionStateInit};
@@ -158,7 +158,7 @@ fn a_recorded_session(sessions_base: &Path, worktree: &Path, sandboxed: bool) {
         .without_pid()
         .build();
     metadata.sandbox = sandboxed.then_some(true);
-    write_session_yaml(&dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
 }
 
 fn a_session_host(
@@ -264,7 +264,8 @@ impl SandboxedTabDaemon {
 
     /// The session's roster, as the file beside its `.session.yaml` holds it.
     pub fn roster(&self) -> TabRoster {
-        read_tab_roster(&self.session_dir()).expect("the session's tabs.yaml reads")
+        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir())
+            .expect("the session's tabs.yaml reads")
     }
 
     /// The roster's entry for `terminal_id`.

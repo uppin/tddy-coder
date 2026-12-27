@@ -17,6 +17,6 @@ pub use plan::{
     shell_interactive_policy, ProcessPlanRequest, RunnerPlanRequest, SandboxRecipe,
 };
 pub use tool_grants::{
-    lower_files, lower_home, lower_network, lower_policy, lower_secrets, lower_tools,
+    lower_files_on, lower_home, lower_network, lower_policy, lower_secrets, lower_tools,
     BinaryLibraries, FileGrants, HomeGrant, HostBinaryLibraries, JailPaths, ToolGrants,
 };

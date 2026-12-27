@@ -22,7 +22,7 @@ use tddy_code_restructuring::runner::{check_plan, Command, Options};
 use tddy_code_restructuring::{
     Anchor, ItemPath, LanguageSupport, Plan, RefactorKind, RestructureError, SupportRegistry,
 };
-use tddy_zed_extensions::{load_installed, InstalledExtensions, OutlineEntry};
+use tddy_zed_extensions::{load_installed_on, InstalledExtensions, OutlineEntry};
 use tokio_util::sync::CancellationToken;
 
 /// `config/app.toml::<segments>`.
@@ -54,7 +54,8 @@ fn an_extension_language_claims_its_suffixes() {
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
 
     // When its languages are loaded
-    let languages = load_installed(&installed.extensions).expect("the extensions load");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("the extensions load");
 
     // Then its one language is a support named after it (R1) that claims its `path_suffixes` and
     // nothing else (R2)
@@ -74,9 +75,9 @@ fn an_extension_language_claims_its_suffixes() {
 fn a_builtin_keeps_a_suffix_an_extension_also_claims() {
     // Given the built-ins, then the demo-toml extension, which also claims `rs`
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
-    let mut supports = SupportRegistry::with_builtins();
+    let mut supports = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
     let failures = supports
-        .with_installed_extensions(&installed.extensions)
+        .with_installed_extensions(tddy_fs_testing::disk_fs(), &installed.extensions)
         .expect("the extensions register");
 
     // When a Rust file and a TOML file are routed
@@ -98,7 +99,8 @@ fn a_builtin_keeps_a_suffix_an_extension_also_claims() {
 fn the_outline_lists_each_item_with_its_context() {
     // Given the demo-toml language
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
-    let languages = load_installed(&installed.extensions).expect("the extensions load");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("the extensions load");
 
     // When the app config is outlined
     let outline = languages.supports[0].outline_of(APP_TOML);
@@ -130,12 +132,19 @@ fn anchors_print_an_item_path_and_fingerprint_per_entry() {
     // Given a workspace with the app config, and the demo-toml language built over it
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
     let workspace = a_workspace_holding_the_app_config();
-    let languages = load_installed(&installed.extensions).expect("the extensions load");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("the extensions load");
     let mut registry = a_backend_registry_of(&languages, &workspace);
 
     // When `anchors --items server` is asked of the file
-    let anchor = items_anchor(workspace.root(), APP, &names(&["server"]), &mut registry)
-        .expect("the anchor is emitted");
+    let anchor = items_anchor(
+        &tddy_fs_testing::DiskFs,
+        workspace.root(),
+        APP,
+        &names(&["server"]),
+        &mut registry,
+    )
+    .expect("the anchor is emitted");
 
     // Then it names the entry by `<file>::<name>` and carries the fingerprint of its whole lines,
     // as Rust's anchors do (R4, R5)
@@ -154,7 +163,8 @@ fn an_at_anchor_names_the_innermost_entry_with_its_context() {
     // Given a workspace with the app config, and the demo-toml language built over it
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
     let workspace = a_workspace_holding_the_app_config();
-    let languages = load_installed(&installed.extensions).expect("the extensions load");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("the extensions load");
     let mut registry = a_backend_registry_of(&languages, &workspace);
 
     // When `anchors --at 3:3` is asked of the file — inside `port`, inside `[server]`
@@ -185,7 +195,8 @@ fn an_items_anchor_over_adjacent_entries_resolves() {
     // Given a plan line anchored on two adjacent tables, `server` then `database`
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
     let workspace = a_workspace_holding_the_app_config();
-    let languages = load_installed(&installed.extensions).expect("the extensions load");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("the extensions load");
     let mut registry = a_backend_registry_of(&languages, &workspace);
     let anchor = Anchor::Items {
         file: APP.to_string(),
@@ -197,7 +208,13 @@ fn an_items_anchor_over_adjacent_entries_resolves() {
     };
 
     // When the anchor is resolved the way a run resolves it
-    let covered = span_of(&anchor, workspace.root(), &mut registry).expect("the anchor resolves");
+    let covered = span_of(
+        &tddy_fs_testing::DiskFs,
+        &anchor,
+        workspace.root(),
+        &mut registry,
+    )
+    .expect("the anchor resolves");
 
     // Then it covers both tables, the blank line between them included (R5)
     assert_eq!(covered, span(at(1, 1), at(7, 9)));
@@ -208,11 +225,13 @@ fn non_adjacent_entries_are_refused() {
     // Given the demo-toml language built over a workspace with the app config
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
     let workspace = a_workspace_holding_the_app_config();
-    let languages = load_installed(&installed.extensions).expect("the extensions load");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("the extensions load");
     let mut registry = a_backend_registry_of(&languages, &workspace);
 
     // When `anchors --items server,logging` names two tables with `[database]` between them
     let refused = items_anchor(
+        &tddy_fs_testing::DiskFs,
         workspace.root(),
         APP,
         &names(&["server", "logging"]),
@@ -241,8 +260,11 @@ fn check_reports_a_stale_fingerprint() {
     let fingerprint_before =
         serde_json::to_string(&the_fingerprint_of_lines(1, 3)).expect("a fingerprint is JSON");
     workspace.rewrite_the_app_config(&APP_TOML.replace("port = 8080", "port = 9090"));
-    let digest = tddy_code_restructuring::apply::hash_file(&workspace.root().join(APP))
-        .expect("hash the app config");
+    let digest = tddy_code_restructuring::apply::hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &workspace.root().join(APP),
+    )
+    .expect("hash the app config");
     let plan = Plan::parse(&format!(
         "{{\"v\":1,\"snapshot\":{{\"{APP}\":\"{digest}\"}}}}\n\
          {{\"op\":\"extract_module\",\"anchor\":{{\"kind\":\"items\",\"file\":\"{APP}\",\
@@ -252,7 +274,7 @@ fn check_reports_a_stale_fingerprint() {
     .expect("the plan parses");
     let mut supports = SupportRegistry::new();
     supports
-        .with_installed_extensions(&installed.extensions)
+        .with_installed_extensions(tddy_fs_testing::disk_fs(), &installed.extensions)
         .expect("the extensions register");
 
     // When a static check is run over it, with the installed languages and no server
@@ -262,7 +284,7 @@ fn check_reports_a_stale_fingerprint() {
         Options {
             command: Command::Check,
             installed: Arc::new(supports),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         },
         None,
         CancellationToken::new(),
@@ -282,7 +304,8 @@ fn a_rename_is_unsupported_without_a_server() {
     // Given the demo-toml language, which runs no server
     let installed = an_extensions_dir_with(&[AFixtureExtension::DemoToml]);
     let workspace = a_workspace_holding_the_app_config();
-    let languages = load_installed(&installed.extensions).expect("the extensions load");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("the extensions load");
     let mut registry = a_backend_registry_of(&languages, &workspace);
 
     // When a rename is routed to a file of it
@@ -314,7 +337,8 @@ fn a_broken_grammar_is_reported_once_and_spares_other_languages() {
     ]);
 
     // When the installed languages are loaded
-    let languages = load_installed(&installed.extensions).expect("one broken grammar fails no run");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("one broken grammar fails no run");
 
     // Then the grammar is reported once, naming its extension and itself, and only demo-toml's
     // language is a support (R8)
@@ -343,7 +367,8 @@ fn a_grammar_load_failure_says_which_extension_and_grammar() {
     let installed = an_extensions_dir_with(&[AFixtureExtension::BrokenGrammar]);
 
     // When the installed languages are loaded
-    let languages = load_installed(&installed.extensions).expect("one broken grammar fails no run");
+    let languages = load_installed_on(tddy_fs_testing::disk_fs(), &installed.extensions)
+        .expect("one broken grammar fails no run");
 
     // Then the one report reads as the PRD words it (R8)
     let report = languages.failures[0].to_string();
@@ -372,7 +397,7 @@ fn a_snapshot_re_resolves_an_extension_languages_item_anchors_without_a_server()
     .expect("write the plan");
     let mut supports = SupportRegistry::new();
     supports
-        .with_installed_extensions(&installed.extensions)
+        .with_installed_extensions(tddy_fs_testing::disk_fs(), &installed.extensions)
         .expect("the extensions register");
 
     // When its snapshot is rewritten with no language server
@@ -382,7 +407,7 @@ fn a_snapshot_re_resolves_an_extension_languages_item_anchors_without_a_server()
             command: Command::Snapshot,
             target: Some(plan),
             installed: Arc::new(supports),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         },
         None,
         CancellationToken::new(),

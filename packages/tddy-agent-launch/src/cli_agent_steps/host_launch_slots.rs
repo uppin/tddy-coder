@@ -48,6 +48,7 @@ pub(crate) fn render_host_launch_slots(
         None => (None, session_dir.to_path_buf()),
     };
     slots::render(
+        &tddy_fs::DiskFs,
         &agent.spec,
         &SlotInputs {
             workdir: worktree.to_path_buf(),

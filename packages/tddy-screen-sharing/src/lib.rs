@@ -71,7 +71,7 @@ mod tests {
     fn a_service() -> ScreenSharingServiceImpl {
         let user_resolver: UserResolver = Arc::new(|_| None);
         let sessions_base: SessionsBase = Arc::new(|_| None);
-        ScreenSharingServiceImpl::new(user_resolver, sessions_base)
+        ScreenSharingServiceImpl::new(tddy_fs_testing::disk_fs(), user_resolver, sessions_base)
     }
 
     #[test]

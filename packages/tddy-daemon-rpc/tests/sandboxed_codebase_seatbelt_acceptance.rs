@@ -73,11 +73,7 @@ fn tools_binary() -> PathBuf {
 /// `testdev`, which does not resolve during the claude-cli spawn — and unlike the workspace-only
 /// suites next door, this one actually completes one.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// This daemon's signing identity: the key the browser's credential below is signed with, and the
@@ -90,8 +86,11 @@ fn this_daemons_session_tokens() -> &'static SessionTokens {
     static TOKENS: OnceLock<SessionTokens> = OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = DaemonSigningKey::load_or_generate(&home.path().join("signing_key.pem"))
-            .expect("the daemon generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &home.path().join("signing_key.pem"),
+        )
+        .expect("the daemon generates its keypair");
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory))
     })
 }
@@ -185,7 +184,8 @@ fn a_git_repo_with_origin() -> tempfile::TempDir {
 }
 
 fn register_project(sessions_base: &Path, repo_path: &Path) {
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join("projects"),
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -285,13 +285,15 @@ async fn a_jailed_codebase_session() -> AJailedCodebase {
         .into_inner();
 
     let agent_dir = unified_session_dir_path(sessions.path(), &started.session_id);
-    let agent = tddy_core::read_session_metadata(&agent_dir).expect("agent session metadata");
+    let agent = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &agent_dir)
+        .expect("agent session metadata");
     let checkout_session_id = agent
         .codebase_session_id
         .expect("the agent half must record the workspace session holding its checkout");
 
     let checkout_dir = unified_session_dir_path(sessions.path(), &checkout_session_id);
-    let checkout = tddy_core::read_session_metadata(&checkout_dir).expect("checkout metadata");
+    let checkout = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &checkout_dir)
+        .expect("checkout metadata");
 
     let checkout_is_jailed = checkout.sandbox;
     let agent_is_jailed = agent.sandbox;

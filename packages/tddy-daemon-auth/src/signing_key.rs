@@ -86,10 +86,13 @@ fn signing_key_dir(config: &DaemonConfig) -> anyhow::Result<(&'static str, PathB
 ///
 /// A failure names the setting that chose the path, because that is what an operator changes:
 /// `config.auth_storage` when it is set, `config.tddy_data_dir` otherwise.
-pub fn load_signing_key(config: &DaemonConfig) -> anyhow::Result<DaemonSigningKey> {
+pub fn load_signing_key(
+    config: &DaemonConfig,
+    fs: &dyn tddy_fs_contract::Fs,
+) -> anyhow::Result<DaemonSigningKey> {
     let (setting, dir) = signing_key_dir(config)?;
     let path = dir.join(SIGNING_KEY_FILE);
-    DaemonSigningKey::load_or_generate(&path).with_context(|| {
+    DaemonSigningKey::load_or_generate_on(fs, &path).with_context(|| {
         format!(
             "{setting} ({}) cannot hold this daemon's session-token signing key {}; no session \
              can be signed or verified until it can",
@@ -116,12 +119,7 @@ impl DaemonSigningKey {
     /// signing key that a second account can read is a signing key the fleet cannot attribute.
     /// There is **no** in-memory fallback for an unwritable path — a daemon that cannot persist
     /// its identity would mint a fresh one on every restart and invalidate every live session.
-    pub fn load_or_generate(path: &Path) -> anyhow::Result<Self> {
-        Self::load_or_generate_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`Self::load_or_generate`] through the filesystem port.
-    pub fn load_or_generate_on(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<Self> {
+    pub fn load_or_generate_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<Self> {
         match fs.read(path) {
             Ok(pem) => Self::from_stored_on(fs, path, &pem),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Self::generate_into_on(fs, path),
@@ -170,7 +168,11 @@ impl DaemonSigningKey {
     /// A file that is present but unusable is a damaged or exposed identity, and replacing it would
     /// destroy the only copy of the key every peer has learned. The operator decides what happens
     /// to it; the daemon refuses to start.
-    fn from_stored_on(fs: &dyn tddy_fs::Fs, path: &Path, pem: &[u8]) -> anyhow::Result<Self> {
+    fn from_stored_on(
+        fs: &dyn tddy_fs_contract::Fs,
+        path: &Path,
+        pem: &[u8],
+    ) -> anyhow::Result<Self> {
         refuse_if_readable_by_others_on(fs, path)?;
         let pem = std::str::from_utf8(pem)
             .map_err(|_| anyhow::anyhow!("{} is not a PEM signing key", path.display()))?;
@@ -190,7 +192,7 @@ impl DaemonSigningKey {
     /// one data directory would otherwise each generate a key and the second rename would
     /// silently replace the first's — leaving the first signing with a key no restart will find.
     /// The loser discards its key and loads the winner's.
-    fn generate_into_on(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<Self> {
+    fn generate_into_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<Self> {
         let signing_key = SigningKey::generate(&mut rand_core::OsRng);
         let pem = signing_key
             .to_pkcs8_pem(LineEnding::LF)
@@ -229,7 +231,7 @@ impl DaemonSigningKey {
 
     /// Load the key another process published at `path` while this one was generating its own —
     /// the loser of a first-boot race keeps the winner's identity, never a second one.
-    fn adopt_concurrent_key_on(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<Self> {
+    fn adopt_concurrent_key_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<Self> {
         let pem = fs.read(path).with_context(|| {
             format!(
                 "reading the signing key {} another process wrote",
@@ -254,7 +256,10 @@ fn staging_path(path: &Path) -> PathBuf {
 /// There is deliberately no repair-and-continue: a key that has been readable may already have
 /// been read, and tightening the mode would hide that from the one person who can judge it.
 #[cfg(unix)]
-fn refuse_if_readable_by_others_on(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<()> {
+fn refuse_if_readable_by_others_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+) -> anyhow::Result<()> {
     // `metadata_follow`, as before: the key's own file is what must be closed.
     let mode = fs
         .metadata_follow(path)
@@ -275,7 +280,10 @@ fn refuse_if_readable_by_others_on(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow:
 }
 
 #[cfg(not(unix))]
-fn refuse_if_readable_by_others_on(_fs: &dyn tddy_fs::Fs, _path: &Path) -> anyhow::Result<()> {
+fn refuse_if_readable_by_others_on(
+    _fs: &dyn tddy_fs_contract::Fs,
+    _path: &Path,
+) -> anyhow::Result<()> {
     Ok(())
 }
 
@@ -286,13 +294,10 @@ fn refuse_if_readable_by_others_on(_fs: &dyn tddy_fs::Fs, _path: &Path) -> anyho
 /// because an operator's deliberate `chmod` is theirs to make. What it must not do is let a
 /// directory holding a private signing key drift open with nothing ever saying so.
 #[cfg(unix)]
-pub fn auth_storage_looser_than_owner_only(dir: &Path) -> Option<String> {
-    auth_storage_looser_than_owner_only_on(&tddy_fs::DiskFs, dir)
-}
-
-/// [`auth_storage_looser_than_owner_only`] through the filesystem port.
-#[cfg(unix)]
-pub fn auth_storage_looser_than_owner_only_on(fs: &dyn tddy_fs::Fs, dir: &Path) -> Option<String> {
+pub fn auth_storage_looser_than_owner_only_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    dir: &Path,
+) -> Option<String> {
     let mode = fs.metadata_follow(dir).ok()?.mode? & PERMISSION_BITS;
     (mode & GROUP_OR_OTHER_BITS != 0).then(|| {
         format!(
@@ -306,7 +311,10 @@ pub fn auth_storage_looser_than_owner_only_on(fs: &dyn tddy_fs::Fs, dir: &Path) 
 }
 
 #[cfg(not(unix))]
-pub fn auth_storage_looser_than_owner_only(_dir: &Path) -> Option<String> {
+pub fn auth_storage_looser_than_owner_only_on(
+    _fs: &dyn tddy_fs_contract::Fs,
+    _dir: &Path,
+) -> Option<String> {
     None
 }
 
@@ -475,14 +483,16 @@ mod tests {
     fn generates_a_keypair_on_first_use_and_reuses_it_across_restarts() {
         // Given a daemon that has booted once and generated its identity
         let home = a_data_directory();
-        let first_boot = DaemonSigningKey::load_or_generate(&the_key_path(&home))
-            .expect("a daemon generates a keypair on first use");
+        let first_boot =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&home))
+                .expect("a daemon generates a keypair on first use");
 
         let on_disk_before = std::fs::read(the_key_path(&home)).expect("the key file exists");
 
         // When it restarts and loads from the same data directory
-        let after_restart = DaemonSigningKey::load_or_generate(&the_key_path(&home))
-            .expect("a daemon reuses the keypair it already generated");
+        let after_restart =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&home))
+                .expect("a daemon reuses the keypair it already generated");
 
         // Then it is the same identity, read from a file left exactly as it was and still owner-only
         // — a fresh key on every restart would invalidate every live session and make the daemon a
@@ -505,9 +515,12 @@ mod tests {
         let other = a_data_directory();
 
         // When each generates its identity
-        let one = DaemonSigningKey::load_or_generate(&the_key_path(&one)).expect("one generates");
+        let one =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&one))
+                .expect("one generates");
         let other =
-            DaemonSigningKey::load_or_generate(&the_key_path(&other)).expect("the other generates");
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&other))
+                .expect("the other generates");
 
         // Then they are distinct, which is what lets a fleet attribute a token to its signer
         assert_ne!(one.key_id(), other.key_id());
@@ -518,7 +531,8 @@ mod tests {
         // Given a daemon generating its identity for the first time
         let home = a_data_directory();
         let path = the_key_path(&home);
-        DaemonSigningKey::load_or_generate(&path).expect("a daemon generates a keypair");
+        DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &path)
+            .expect("a daemon generates a keypair");
 
         // When the file it wrote is inspected
         let mode = mode_of(&path);
@@ -533,12 +547,13 @@ mod tests {
         // Given a key file left world-readable
         let home = a_data_directory();
         let path = the_key_path(&home);
-        DaemonSigningKey::load_or_generate(&path).expect("a daemon generates a keypair");
+        DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &path)
+            .expect("a daemon generates a keypair");
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644))
             .expect("the permissions are loosened");
 
         // When the daemon restarts and loads it
-        let refusal = DaemonSigningKey::load_or_generate(&path)
+        let refusal = DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &path)
             .err()
             .map(|e| format!("{e:#}"));
 
@@ -561,8 +576,9 @@ mod tests {
     fn the_key_id_is_the_one_its_own_tokens_carry() {
         // Given a daemon's identity
         let home = a_data_directory();
-        let daemon = DaemonSigningKey::load_or_generate(&the_key_path(&home))
-            .expect("a daemon generates a keypair");
+        let daemon =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&home))
+                .expect("a daemon generates a keypair");
 
         // When its signer stamps a token
         let token = daemon.signer().mint_access(&an_operator());
@@ -576,8 +592,9 @@ mod tests {
     fn signs_arbitrary_bytes_that_verify_under_its_own_public_key() {
         // Given a daemon's identity
         let home = a_data_directory();
-        let daemon = DaemonSigningKey::load_or_generate(&the_key_path(&home))
-            .expect("a daemon generates a keypair");
+        let daemon =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&home))
+                .expect("a daemon generates a keypair");
         let message = b"a peer advertisement this daemon attests to";
 
         // When it signs a message that is not a session token
@@ -597,8 +614,9 @@ mod tests {
     fn the_key_id_is_derived_from_the_public_half_it_publishes() {
         // Given a daemon's identity
         let home = a_data_directory();
-        let daemon = DaemonSigningKey::load_or_generate(&the_key_path(&home))
-            .expect("a daemon generates a keypair");
+        let daemon =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&home))
+                .expect("a daemon generates a keypair");
 
         // Then its id is exactly what a peer computes from the public key it receives, so no
         // separate announcement of the id can disagree with the key
@@ -613,7 +631,8 @@ mod tests {
             .expect("the permissions are loosened");
 
         // When its posture is checked
-        let warning = auth_storage_looser_than_owner_only(auth_storage.path());
+        let warning =
+            auth_storage_looser_than_owner_only_on(&tddy_fs_testing::DiskFs, auth_storage.path());
 
         // Then the operator is told, naming the mode they would have to change
         assert!(
@@ -630,7 +649,8 @@ mod tests {
             .expect("the permissions are set");
 
         // When its posture is checked
-        let warning = auth_storage_looser_than_owner_only(auth_storage.path());
+        let warning =
+            auth_storage_looser_than_owner_only_on(&tddy_fs_testing::DiskFs, auth_storage.path());
 
         // Then there is nothing to say
         assert_eq!(warning, None);
@@ -687,11 +707,15 @@ mod tests {
     fn refuses_a_peer_token_whose_key_the_directory_cannot_answer_for_without_waiting() {
         // Given a peer's token, and a directory whose lookup would have to wait on I/O
         let home = a_data_directory();
-        let daemon = DaemonSigningKey::load_or_generate(&the_key_path(&home))
-            .expect("a daemon generates a keypair");
+        let daemon =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&home))
+                .expect("a daemon generates a keypair");
         let peer_home = a_data_directory();
-        let peer = DaemonSigningKey::load_or_generate(&the_key_path(&peer_home))
-            .expect("a peer generates a keypair");
+        let peer = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
+            &the_key_path(&peer_home),
+        )
+        .expect("a peer generates a keypair");
         let token = peer.signer().mint_access(&an_operator());
         let verifier = DirectorySessionTokenVerifier::new(&daemon, Arc::new(AlwaysWaiting));
 

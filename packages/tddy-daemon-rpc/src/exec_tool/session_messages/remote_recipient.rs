@@ -76,7 +76,8 @@ impl DaemonSessionMessages {
             }
         }
         if named.is_none() {
-            let here = tddy_core::read_session_metadata(
+            let here = tddy_core::read_session_metadata_on(
+                &tddy_fs::DiskFs,
                 &tddy_core::session_lifecycle::unified_session_dir_path(&self.sessions_base, to),
             );
             if let Ok(metadata) = here {

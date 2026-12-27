@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -22,11 +22,7 @@ const VALID_TOKEN: &str = "valid-token";
 const TEST_PROJECT_ID: &str = "test-agy-project";
 
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 type AConfigAndItsAgents = (
@@ -49,7 +45,7 @@ fn write_config_with_antigravity_binary(
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("antigravity", std::path::Path::new(stub_binary))],
@@ -230,7 +226,8 @@ async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_over
         "agy process must not receive TDDY_SOCKET directly; got: {output:?}"
     );
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta = read_session_metadata(&session_dir).expect("read session metadata");
+    let meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("read session metadata");
     let worktree = PathBuf::from(meta.repo_path.expect("session worktree recorded"));
     let overlay_dir = worktree.join(".tddy/agy").join(&session_id);
     let expected_flag = format!("--add-dir {}", overlay_dir.display());

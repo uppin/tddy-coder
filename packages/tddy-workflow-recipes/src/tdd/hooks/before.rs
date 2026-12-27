@@ -18,7 +18,7 @@ use crate::tdd::{
 use crate::SessionArtifactManifest;
 
 pub(crate) fn before_interview(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context: &Context,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     log::debug!(
@@ -87,7 +87,7 @@ pub(crate) fn before_interview(
 }
 
 pub(crate) fn before_plan_with_interview(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context: &Context,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     hooks_common::before_plan(fs, context)?;
@@ -99,7 +99,7 @@ pub(crate) fn before_plan_with_interview(
 }
 
 pub(crate) fn before_acceptance_tests(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     recipe: &dyn WorkflowRecipe,
@@ -124,6 +124,7 @@ pub(crate) fn before_acceptance_tests(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -159,7 +160,7 @@ pub(crate) fn before_acceptance_tests(
 }
 
 pub(crate) fn before_red(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     recipe: &dyn WorkflowRecipe,
@@ -187,6 +188,7 @@ pub(crate) fn before_red(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -217,7 +219,7 @@ pub(crate) fn before_red(
 }
 
 pub(crate) fn before_demo(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     manifest: &dyn SessionArtifactManifest,
@@ -234,6 +236,7 @@ pub(crate) fn before_demo(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -253,7 +256,7 @@ pub(crate) fn before_demo(
 }
 
 pub(crate) fn before_evaluate(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     _recipe: &dyn WorkflowRecipe,
@@ -269,6 +272,7 @@ pub(crate) fn before_evaluate(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -288,7 +292,7 @@ pub(crate) fn before_evaluate(
 }
 
 pub(crate) fn before_validate(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     manifest: &dyn SessionArtifactManifest,
@@ -302,6 +306,7 @@ pub(crate) fn before_validate(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -321,7 +326,7 @@ pub(crate) fn before_validate(
 }
 
 pub(crate) fn before_refactor(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
     manifest: &dyn SessionArtifactManifest,
@@ -335,6 +340,7 @@ pub(crate) fn before_refactor(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        fs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -354,7 +360,7 @@ pub(crate) fn before_refactor(
 }
 
 pub(crate) fn before_update_docs(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     manifest: &dyn SessionArtifactManifest,
     session_dir: &Path,
     context: &Context,

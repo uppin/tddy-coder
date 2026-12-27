@@ -76,7 +76,8 @@ fn a_served_worktree_capped_at(cap: u64) -> ServedWorktree {
 
     let projects_dir = projects_path_for_user(&os_user, Some(data_dir.path())).expect("projects");
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -123,7 +124,7 @@ fn a_service(data_dir: PathBuf, os_user: &str, max_attachment_bytes: u64) -> Wor
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("load config");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("load config");
 
     WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),

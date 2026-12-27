@@ -28,13 +28,15 @@ _GIT_STUB = "//packages/tddy-git-stub:bin-tddy-git-stub"
 # the manifests.
 _VERSION = "0.1.0"
 
-# What a `cargo check` and the `rustfmt` after it need, all from the one toolchain repository: `bin/{cargo,rustc,rustfmt}` and
-# the libraries `rustc` finds relative to itself.
+# What a `cargo check`, the `rustfmt` after it, a `cargo clippy` and a `cargo doc` need, all from the toolchain's own
+# repositories: `bin/{cargo,cargo-clippy,rustc,rustdoc,rustfmt}` and the libraries `rustc` finds relative to itself.
 _TOOLCHAIN = [
+    "@rules_rust//rust/toolchain:current_cargo_clippy_files",
     "@rules_rust//rust/toolchain:current_cargo_files",
     "@rules_rust//rust/toolchain:current_rustc_files",
     "@rules_rust//rust/toolchain:current_rustc_lib_files",
     "@rules_rust//rust/toolchain:current_rust_stdlib_files",
+    "@rules_rust//rust/toolchain:current_rustdoc_files",
     "@rules_rust//rust/toolchain:current_rustfmt_files",
 ]
 
@@ -76,6 +78,7 @@ def tddy_rust_crate(
         proc_macro_deps = [],
         crate_features = [],
         bins = {},
+        bin_unit_tests = [],
         examples = {},
         lib = True,
         excluded_tests = [],
@@ -92,6 +95,8 @@ def tddy_rust_crate(
         test_bins = {},
         stage_test_bins = False,
         test_toolchain = False,
+        test_rust_analyzer = False,
+        per_test_attrs = {},
         git_stub = True,
         build_script = False,
         build_deps = [],
@@ -126,6 +131,9 @@ def tddy_rust_crate(
     the package path relative to it, so `env!("CARGO_MANIFEST_DIR")` names a directory that exists
     when the test runs. Runfiles are symlinks: a walk must follow a symlinked file to see it.
 
+    Every test is marked `TDDY_PROCESS_PER_TEST=1`: `//bazel/test_runner` gives each a process of its
+    own, so `#[serial]` orders nothing (`docs/dev/guides/bazel.md`, One process per test).
+
     Args:
         name: the Cargo package name.
         deps: workspace crates the package depends on (labels).
@@ -134,6 +142,8 @@ def tddy_rust_crate(
         crate_features: the package's own features as cargo resolves them for the workspace.
         bins: Cargo `[[bin]]` name → source file, for a package that has a library too.
         lib: False for a bin-only package; `bins` then holds its one binary.
+        bin_unit_tests: names of `bins` whose own `#[cfg(test)]` tests (`cargo test --bin <name>`) get a target,
+            `bin-<name>-unit`. Without one neither Bazel nor the lint compiles them.
         examples: Cargo example name → source file. The package needs a library.
         excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
         nonhermetic_tests: `tests/<stem>.rs` files that require host capabilities Bazel's sandbox
@@ -161,10 +171,17 @@ def tddy_rust_crate(
             test only (avoids replicating large filegroups like `//:workspace-cargo-files` across 100+
             test runfiles trees when only one guard test reads sibling crates).
         test_toolchain: True for tests whose code spawns `cargo` or `rustfmt` by name (the restructure engine's
-            compile gate and tidy): the Rust toolchain's own `cargo`, `rustc`, std and `rustfmt` join the test data and
-            `TDDY_TOOLCHAIN_CARGO`, `_RUSTC` and `_RUSTFMT` name them by runfiles path. The test calls
+            compile gate and tidy): the Rust toolchain's own `cargo`, `cargo-clippy`, `rustc`, `rustdoc`, std and
+            `rustfmt` join the test data and `TDDY_TOOLCHAIN_CARGO`, `_CARGO_CLIPPY`, `_RUSTC`, `_RUSTDOC` and
+            `_RUSTFMT` name them by runfiles path. The test calls
             `tddy_workspace_bins::toolchain::toolchain_on_path()` once, which makes that directory absolute and puts it
             first on `PATH` (a no-op under cargo). Never the host's or nix's tools (`#bazel-rust-2` 21/21).
+        test_rust_analyzer: True for tests that drive a language server (needs `test_toolchain`): the pinned
+            rust-analyzer of the Rust release (`bazel/rust_analyzer.bzl`) and that release's `rust-src` join the
+            test data, and `TDDY_TOOLCHAIN_RUST_ANALYZER` and `_RUST_SRC` name them by runfiles path, which
+            `toolchain_on_path()` puts in place. Never a rust-analyzer of the host.
+        per_test_attrs: `tests/<stem>.rs` → further attributes of that one `test-<stem>` target, such as `tags`
+            (what it reserves of the machine) and `timeout`.
         git_stub: whether the tests run against the stub git (`#bazel-rust-2` 8/19): `tddy-git-stub` joins
             every test target's `data` and `TDDY_GIT_BIN` names it. `False` only on the stub's own
             targets, which cannot depend on themselves.
@@ -277,6 +294,9 @@ def tddy_rust_crate(
     test_env = dict(rustc_env)
     test_env["CARGO_MANIFEST_DIR"] = native.package_name()
     run_env = dict(test_run_env)
+    # Every test the macro declares runs through //bazel/test_runner, which gives each test a
+    # process of its own, as cargo nextest does (bazel/test_runner/src/main.rs).
+    run_env["TDDY_PROCESS_PER_TEST"] = "1"
     bin_data = []
     bin_dirs = {}
     for bin_name, bin_label in test_bins.items():
@@ -306,8 +326,18 @@ def tddy_rust_crate(
         test_data = test_data + _TOOLCHAIN
         run_env["TDDY_TOOLCHAIN_CARGO"] = "$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)"
         run_env["TDDY_TOOLCHAIN_RUSTC"] = "$(rlocationpath @rules_rust//rust/toolchain:current_rustc_files)"
+        run_env["TDDY_TOOLCHAIN_CARGO_CLIPPY"] = "$(rlocationpath @rules_rust//rust/toolchain:current_cargo_clippy_files)"
+        run_env["TDDY_TOOLCHAIN_RUSTDOC"] = "$(rlocationpath @rules_rust//rust/toolchain:current_rustdoc_files)"
         # `rustfmt` has no one-file target: every file of it, from which the helper picks `rustfmt`.
         run_env["TDDY_TOOLCHAIN_RUSTFMT"] = "$(rlocationpaths @rules_rust//rust/toolchain:current_rustfmt_files)"
+
+    if test_rust_analyzer:
+        if not test_toolchain:
+            fail("test_rust_analyzer needs test_toolchain = True: rust-analyzer runs cargo and rustc")
+        src_manifest = "@rust_src//:lib/rustlib/src/rust/library/Cargo.toml"
+        test_data = test_data + ["//bazel:rust-analyzer", "@rust_src//:library", src_manifest]
+        run_env["TDDY_TOOLCHAIN_RUST_ANALYZER"] = "$(rlocationpath //bazel:rust-analyzer)"
+        run_env["TDDY_TOOLCHAIN_RUST_SRC"] = "$(rlocationpath %s)" % src_manifest
 
     # The tests run against the stub git, never the host's: TDDY_GIT_BIN names it (tddy-git-exec).
     if git_stub:
@@ -401,6 +431,21 @@ def tddy_rust_crate(
             platform = platform,
             **common
         )
+        if bin_name in bin_unit_tests:
+            rust_test(
+                name = "bin-" + bin_name + "-unit",
+                crate = ":" + (name if not lib else "bin-" + bin_name),
+                deps = test_deps,
+                proc_macro_deps = test_proc_macros,
+                data = package_files + test_data + bin_data,
+                env = run_env,
+                edition = edition,
+                version = _VERSION,
+                crate_features = crate_features,
+                rustc_env = test_env,
+                testonly = True,
+                platform = platform,
+            )
 
     # Cargo builds an example against the library with the dev-dependencies too, so it is `testonly` like a test.
     if examples and not lib:
@@ -427,11 +472,17 @@ def tddy_rust_crate(
     if type(nonhermetic_tests) != "dict":
         nonhermetic_tests = {test_src: nonhermetic_tag for test_src in nonhermetic_tests}
 
-    support_srcs = native.glob(["tests/*/**/*.rs"], allow_empty = True)
+    # `tests/fixtures/` holds data a test reads, not modules of it: left out of the sources, which the
+    # lint format-checks one by one (cargo fmt follows `mod` declarations only). A fixture a test does
+    # compile is still there for rustc, in `compile_data`.
+    support_srcs = native.glob(["tests/*/**/*.rs"], exclude = ["tests/fixtures/**"], allow_empty = True)
     integration_tests = native.glob(["tests/*.rs"], allow_empty = True)
     for test_src in per_test_data:
         if test_src not in integration_tests:
             fail("per_test_data names %s, which is not a tests/*.rs file of %s" % (test_src, native.package_name()))
+    for test_src in per_test_attrs:
+        if test_src not in integration_tests:
+            fail("per_test_attrs names %s, which is not a tests/*.rs file of %s" % (test_src, native.package_name()))
 
     for test_src in integration_tests:
         if test_src in excluded_tests or test_src in nonhermetic_tests:
@@ -456,6 +507,7 @@ def tddy_rust_crate(
             rustc_env = test_env,
             testonly = True,
             platform = platform,
+            **per_test_attrs.get(test_src, {})
         )
 
     for excluded in excluded_tests:

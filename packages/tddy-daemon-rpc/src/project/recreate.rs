@@ -40,9 +40,10 @@ impl ProjectRpcHandler {
         let caller = self.project_caller(session_token)?;
         self.restore_everywhere(&caller, session_token, project_id)
             .await?;
-        let row = project_storage::find_project(&caller.projects_dir, project_id)
-            .map_err(|e| Status::internal(e.to_string()))?
-            .ok_or_else(|| Status::internal("project vanished after restore"))?;
+        let row =
+            project_storage::find_project_on(&tddy_fs::DiskFs, &caller.projects_dir, project_id)
+                .map_err(|e| Status::internal(e.to_string()))?
+                .ok_or_else(|| Status::internal("project vanished after restore"))?;
         Ok(Response::new(AddProjectToHostResponse {
             project: Some(self.local_entry(&caller, &row).await),
         }))
@@ -55,8 +56,13 @@ pub(super) fn deleted_project_at(
     git_url: &str,
     checkout: &str,
 ) -> Result<Option<ProjectData>, Status> {
-    project_storage::find_deleted_project_matching(projects_dir, git_url, checkout)
-        .map_err(|e| Status::internal(e.to_string()))
+    project_storage::find_deleted_project_matching(
+        &tddy_fs::DiskFs,
+        projects_dir,
+        git_url,
+        checkout,
+    )
+    .map_err(|e| Status::internal(e.to_string()))
 }
 
 /// `destination` as a registered row records it: canonical when it exists.

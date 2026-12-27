@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use pretty_assertions::assert_eq;
 use support::{a_data_dir, a_fixture_registry, the_demo_lang_archive, the_demo_lang_fixture};
 use tddy_zed_extensions::{
-    install_from_path, install_from_registry, list, remove, ExtensionError, ExtensionSource,
-    ExtensionsDir, Index, InstallOutcome,
+    install_from_path_on, install_from_registry_on, list_on, remove_on, ExtensionError,
+    ExtensionSource, ExtensionsDir, Index, InstallOutcome,
 };
 
 const DEMO: &str = "demo-lang";
@@ -27,9 +27,15 @@ async fn installs_from_the_registry_into_the_installed_layout() {
         .await;
 
     // When
-    install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0"))
-        .await
-        .expect("installs");
+    install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await
+    .expect("installs");
 
     // Then
     assert_eq!(
@@ -52,12 +58,18 @@ async fn records_the_install_in_the_index() {
         .await;
 
     // When
-    install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0"))
-        .await
-        .expect("installs");
+    install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await
+    .expect("installs");
 
     // Then
-    let entry = Index::load(&data.extensions)
+    let entry = Index::load_on(&tddy_fs_testing::DiskFs, &data.extensions)
         .expect("index loads")
         .extensions[DEMO]
         .clone();
@@ -75,12 +87,18 @@ async fn lists_what_an_extension_provides() {
         .await
         .serving(DEMO, "0.1.0", the_demo_lang_archive().build())
         .await;
-    install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0"))
-        .await
-        .expect("installs");
+    install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await
+    .expect("installs");
 
     // When
-    let lines: Vec<String> = list(&data.extensions)
+    let lines: Vec<String> = list_on(&tddy_fs_testing::DiskFs, &data.extensions)
         .expect("lists")
         .iter()
         .map(|installed| installed.line())
@@ -101,7 +119,12 @@ fn installs_a_dev_extension_from_a_path() {
     let data = a_data_dir();
 
     // When
-    let outcome = install_from_path(&data.extensions, &the_demo_lang_fixture()).expect("installs");
+    let outcome = install_from_path_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &the_demo_lang_fixture(),
+    )
+    .expect("installs");
 
     // Then
     let InstallOutcome::Installed(entry) = outcome else {
@@ -142,7 +165,14 @@ async fn refuses_an_archive_entry_that_climbs_out() {
         .await;
 
     // When
-    let refusal = install_from_registry(&data.extensions, &registry.registry(), DEMO, None).await;
+    let refusal = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        None,
+    )
+    .await;
 
     // Then
     assert_eq!(
@@ -179,7 +209,14 @@ async fn refuses_a_chain_of_symlinks_that_resolves_outside() {
         .await;
 
     // When
-    let refusal = install_from_registry(&data.extensions, &registry.registry(), DEMO, None).await;
+    let refusal = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        None,
+    )
+    .await;
 
     // Then
     assert_eq!(
@@ -209,7 +246,14 @@ async fn refuses_a_language_config_that_does_not_parse() {
         .await;
 
     // When
-    let refusal = install_from_registry(&data.extensions, &registry.registry(), DEMO, None).await;
+    let refusal = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        None,
+    )
+    .await;
 
     // Then
     assert_eq!(
@@ -241,8 +285,14 @@ async fn refuses_a_grammar_the_archive_does_not_ship() {
         .await;
 
     // When
-    let refusal =
-        install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0")).await;
+    let refusal = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await;
 
     // Then
     assert_eq!(
@@ -272,8 +322,14 @@ async fn refuses_a_manifest_whose_id_differs() {
         .await;
 
     // When
-    let refusal =
-        install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0")).await;
+    let refusal = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await;
 
     // Then
     assert_eq!(
@@ -306,13 +362,25 @@ async fn a_refused_install_keeps_the_previous_version() {
                 .build(),
         )
         .await;
-    install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0"))
-        .await
-        .expect("first install");
+    install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await
+    .expect("first install");
 
     // When
-    let refusal =
-        install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.2.0")).await;
+    let refusal = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.2.0"),
+    )
+    .await;
 
     // Then
     assert_eq!(
@@ -320,7 +388,7 @@ async fn a_refused_install_keeps_the_previous_version() {
             refusal.is_err(),
             data.installed_version_of(DEMO),
             data.installed_dir_names(),
-            Index::load(&data.extensions)
+            Index::load_on(&tddy_fs_testing::DiskFs, &data.extensions)
                 .expect("index loads")
                 .extensions[DEMO]
                 .version
@@ -343,20 +411,35 @@ async fn reinstalling_the_same_version_changes_nothing() {
         .await
         .serving(DEMO, "0.1.0", the_demo_lang_archive().build())
         .await;
-    install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0"))
-        .await
-        .expect("first install");
-    let index_before = Index::load(&data.extensions).expect("index loads");
+    install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await
+    .expect("first install");
+    let index_before =
+        Index::load_on(&tddy_fs_testing::DiskFs, &data.extensions).expect("index loads");
 
     // When
-    let outcome =
-        install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0"))
-            .await
-            .expect("second install");
+    let outcome = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await
+    .expect("second install");
 
     // Then
     assert_eq!(
-        (outcome, Index::load(&data.extensions).expect("index loads")),
+        (
+            outcome,
+            Index::load_on(&tddy_fs_testing::DiskFs, &data.extensions).expect("index loads")
+        ),
         (
             InstallOutcome::AlreadyInstalled(index_before.extensions[DEMO].clone()),
             index_before
@@ -378,15 +461,26 @@ async fn reinstalling_a_different_version_replaces_it() {
             the_demo_lang_archive().with_version("0.2.0").build(),
         )
         .await;
-    install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.1.0"))
-        .await
-        .expect("first install");
+    install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.1.0"),
+    )
+    .await
+    .expect("first install");
 
     // When
-    let outcome =
-        install_from_registry(&data.extensions, &registry.registry(), DEMO, Some("0.2.0"))
-            .await
-            .expect("second install");
+    let outcome = install_from_registry_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &registry.registry(),
+        DEMO,
+        Some("0.2.0"),
+    )
+    .await
+    .expect("second install");
 
     // Then
     let InstallOutcome::Replaced {
@@ -410,17 +504,22 @@ async fn reinstalling_a_different_version_replaces_it() {
 fn removes_an_extension_and_its_index_entry() {
     // Given
     let data = a_data_dir();
-    install_from_path(&data.extensions, &the_demo_lang_fixture()).expect("installs");
+    install_from_path_on(
+        tddy_fs_testing::disk_fs(),
+        &data.extensions,
+        &the_demo_lang_fixture(),
+    )
+    .expect("installs");
 
     // When
-    let removed = remove(&data.extensions, DEMO).expect("removes");
+    let removed = remove_on(&tddy_fs_testing::DiskFs, &data.extensions, DEMO).expect("removes");
 
     // Then
     assert_eq!(
         (
             removed.id.as_str(),
             data.extensions.extension(DEMO).exists(),
-            Index::load(&data.extensions)
+            Index::load_on(&tddy_fs_testing::DiskFs, &data.extensions)
                 .expect("index loads")
                 .extensions
                 .contains_key(DEMO)
@@ -435,7 +534,7 @@ fn removing_an_unknown_id_names_it() {
     let data = a_data_dir();
 
     // When
-    let refusal = remove(&data.extensions, "no-such-ext");
+    let refusal = remove_on(&tddy_fs_testing::DiskFs, &data.extensions, "no-such-ext");
 
     // Then
     assert_eq!(
@@ -458,7 +557,8 @@ fn everything_happens_under_tddy_data_dir() {
     .expect("resolves");
 
     // When
-    install_from_path(&dir, &the_demo_lang_fixture()).expect("installs");
+    install_from_path_on(tddy_fs_testing::disk_fs(), &dir, &the_demo_lang_fixture())
+        .expect("installs");
 
     // Then
     assert_eq!(

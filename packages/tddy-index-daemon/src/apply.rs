@@ -172,12 +172,15 @@ fn apply_held_plan(
     // The gates run on a copy of the plan, outside the store's lock: the baseline compile check
     // takes minutes.
     let mut registry = runner::registry_for_waiting_on(
+        options.fs.clone(),
         root,
         client,
-        cancel.clone(),
-        progress,
-        logged_trace,
-        options.wait_heartbeat,
+        runner::ServerWait {
+            cancel: cancel.clone(),
+            progress,
+            trace: logged_trace,
+            heartbeat: options.wait_heartbeat,
+        },
         &options.installed_servers(),
     );
     let PlanRun {
@@ -253,7 +256,7 @@ fn apply_held_plan(
 
             if options.dry_run {
                 ledger.record(&resolved.edit);
-                overlay.record(root, &resolved.edit)?;
+                overlay.record(&*options.fs, root, &resolved.edit)?;
                 unreported.push((index, resolved));
             } else {
                 GroupRun::enter(&mut group, &plan, index, id, &resolved, &gate, &mut journal)?;

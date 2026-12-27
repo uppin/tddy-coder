@@ -114,14 +114,18 @@ pub fn project_main_repo_on_host(
     }
     let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
         .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-    project_storage::find_project(&projects_dir, project_id)
+    project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
 
-    let main_repo_str =
-        project_storage::main_repo_path_for_host(&projects_dir, project_id, local_id)
-            .map_err(|e| Status::internal(e.to_string()))?
-            .ok_or_else(|| Status::not_found("project not found"))?;
+    let main_repo_str = project_storage::main_repo_path_for_host(
+        &tddy_fs::DiskFs,
+        &projects_dir,
+        project_id,
+        local_id,
+    )
+    .map_err(|e| Status::internal(e.to_string()))?
+    .ok_or_else(|| Status::not_found("project not found"))?;
 
     let main_repo = PathBuf::from(&main_repo_str);
     if !main_repo.exists() {
@@ -347,12 +351,14 @@ impl WorktreeService for WorktreeServiceImpl {
                 Ok(
                     tddy_core::resolve_persisted_worktree_integration_base_for_session(
                         &git,
+                        &tddy_fs::DiskFs,
                         &session_dir_blocking,
                         &repo_blocking,
                     )
                     .and_then(|base_ref| {
                         tddy_core::setup_worktree_for_session_with_integration_base(
                             &git,
+                            &tddy_fs::DiskFs,
                             &repo_blocking,
                             &session_dir_blocking,
                             &base_ref,

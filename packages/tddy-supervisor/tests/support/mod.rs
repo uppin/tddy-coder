@@ -660,8 +660,8 @@ impl Drop for RunningSupervisor {
 /// with default `umask 0002`, a checkout or Bazel output base can sit under a `0775` directory
 /// (`Code/` or `.cache/bazel-default/`), which the supervisor's exec gate rightly refuses. Probe
 /// `CARGO_TARGET_TMPDIR` first when compiled by cargo, then `XDG_RUNTIME_DIR`, then the OS
-/// account's home directory from `getpwuid` (which works under `env -i` / Bazel strict action env),
-/// creating missing subdirectories with explicit mode `0700`.
+/// account's home directory from the passwd database (which works under `env -i` / Bazel strict
+/// action env), creating missing subdirectories with explicit mode `0700`.
 fn the_trusted_tmp_root() -> PathBuf {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt};
     use tddy_supervisor::policy::is_trusted_exec_path_entry;
@@ -675,19 +675,7 @@ fn the_trusted_tmp_root() -> PathBuf {
     if let Some(runtime_dir) = std::env::var_os("XDG_RUNTIME_DIR") {
         candidates.push(PathBuf::from(runtime_dir).join("tddy-supervisor-tests"));
     }
-    // SAFETY: `getpwuid` returns a pointer into static storage read immediately.
-    let home = unsafe {
-        let entry = libc::getpwuid(euid);
-        if entry.is_null() || (*entry).pw_dir.is_null() {
-            None
-        } else {
-            Some(PathBuf::from(
-                std::ffi::CStr::from_ptr((*entry).pw_dir)
-                    .to_string_lossy()
-                    .into_owned(),
-            ))
-        }
-    };
+    let home = Some(tddy_testing_commons::os_user::this_os_user().home);
     if let Some(home) = home {
         candidates.push(home.join(".cache/tddy-supervisor-tests"));
     }

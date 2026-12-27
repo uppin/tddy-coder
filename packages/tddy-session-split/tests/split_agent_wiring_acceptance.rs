@@ -224,8 +224,11 @@ struct AFacilitatingDaemon {
 impl AFacilitatingDaemon {
     fn new() -> Self {
         let identity = tempfile::tempdir().expect("identity dir");
-        let key = DaemonSigningKey::load_or_generate(&identity.path().join(SIGNING_KEY_FILE))
-            .expect("the facilitating daemon generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &identity.path().join(SIGNING_KEY_FILE),
+        )
+        .expect("the facilitating daemon generates its keypair");
         Self {
             config: DaemonConfig {
                 daemon_instance_id: Some(FACILITATING_HOST.to_string()),

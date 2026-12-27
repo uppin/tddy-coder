@@ -37,6 +37,18 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+# The manifest of every JavaScript package that has no BUILD.bazel of its own, for a test that asserts which
+# packages exist (`tddy-tool-engine`'s `work_queue_vocabulary`): without them a directory that must be absent
+# is absent from the runfiles whether or not the checkout has it.
+# A package with a BUILD.bazel is a Bazel package of its own, which this glob does not enter:
+# `scripts/bazel-excluded-tests.test.ts` asks the checkout itself that the forbidden names are not there.
+filegroup(
+    name = "js-package-manifests",
+    testonly = True,
+    srcs = glob(["packages/*/package.json"]),
+    visibility = ["//packages/tddy-tool-engine:__pkg__"],
+)
+
 # Tests that read the workspace as cargo sees it (`cargo metadata` over every member, a scan of every
 # crate's `src`, a sibling crate's manifest) take `//:workspace-cargo-files` as `test_data`: the root
 # manifest and lock, and for each member the files cargo reads to find its targets.
@@ -219,6 +231,7 @@ filegroup(
         "//packages/tddy-process-capture/whole:tddy-process-capture-whole-cargo-files",
         "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
         "//packages/tddy-session-lifecycle/whole/tools-cli-tests:tddy-session-lifecycle-whole-tools-cli-tests-cargo-files",
+        "//packages/tddy-subagent-worktree/whole/wiring-tests:tddy-subagent-worktree-whole-wiring-tests-cargo-files",
         "//packages/tddy-tools/whole:tddy-tools-whole-cargo-files",
         "//packages/tddy-vnc/whole:tddy-vnc-whole-cargo-files",
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
@@ -248,6 +261,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-session-lifecycle/whole/tools-cli-tests",
     "tddy-session-tool-client/api",
     "tddy-stdio/contract",
+    "tddy-subagent-worktree/whole/wiring-tests",
     "tddy-telegram-control/api",
     "tddy-telegram/api",
     "tddy-tools/whole",

@@ -14,7 +14,9 @@ use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
 use tddy_coding_agent_specs::slots::headless_mcp::mcp_written_paths;
 use tddy_coding_agent_specs::CodingAgentSpec;
 use tddy_coding_agent_specs::McpSlot;
-use tddy_coding_subagent::launcher::{record_written_files, SESSION_TOKEN_ENV, TDDY_TOOLS_MCP_ARG};
+use tddy_coding_subagent::launcher::{
+    record_written_files_on, SESSION_TOKEN_ENV, TDDY_TOOLS_MCP_ARG,
+};
 use tddy_coding_subagent::refuse_unless_registry_confinable;
 use tddy_coding_subagent::CodingAgentLaunch;
 use tddy_core::adapters::AdapterRegistry;
@@ -91,6 +93,7 @@ impl DaemonCodingAgentLauncher {
             .is_some_and(|headless| headless.approval_tool);
         let registers_inline = registers_mcp_inline(&agent.spec);
         let renderer = SpecHeadlessRenderer::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             agent.spec.clone(),
             agent.tool.clone(),
             &agent.deps,
@@ -173,7 +176,8 @@ impl DaemonCodingAgentLauncher {
                 tddy_fs::write_atomic_with_mode(&path, contents, 0o600).map_err(|e| e.to_string())
             })
             .and_then(|()| {
-                tddy_core::session_pointer::write_session_tools_wrapper(
+                tddy_core::session_pointer::write_session_tools_wrapper_on(
+                    &tddy_fs::DiskFs,
                     &scratch_dir.join(SESSION_TOOLS_BIN_SUBDIR),
                     real_tddy_tools,
                     &path,
@@ -287,14 +291,15 @@ impl DaemonCodingAgentLauncher {
             // offer.
             let git = tddy_git_exec::resolved_git_program()
                 .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
-            tddy_core::turn_files::exclude_from_git(
+            tddy_core::turn_files::exclude_from_git_on(
                 &git,
+                &tddy_fs::DiskFs,
                 &launch.worktree,
                 &format!("/{}", relative.display()),
             )
             .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
         }
-        record_written_files(scratch_dir, &written).map_err(|e| {
+        record_written_files_on(&tddy_fs::DiskFs, scratch_dir, &written).map_err(|e| {
             Self::refuse(
                 launch,
                 &format!("the files its turns will write could not be recorded: {e}"),
@@ -311,16 +316,20 @@ impl DaemonCodingAgentLauncher {
         conversation: &str,
     ) -> Result<ClaimedFiles, SubagentError> {
         let dir = wiring.data_dir.join(conversation);
-        tddy_coding_subagent::launcher::claim_headless_conversation_dir(&dir, &wiring.owner)
-            .map_err(|e| {
-                Self::refuse(
-                    launch,
-                    &format!(
-                        "its conversation's files could not be written under {}: {e}",
-                        dir.display()
-                    ),
-                )
-            })?;
+        tddy_coding_subagent::launcher::claim_headless_conversation_dir_on(
+            &tddy_fs::DiskFs,
+            &dir,
+            &wiring.owner,
+        )
+        .map_err(|e| {
+            Self::refuse(
+                launch,
+                &format!(
+                    "its conversation's files could not be written under {}: {e}",
+                    dir.display()
+                ),
+            )
+        })?;
         Ok(ClaimedFiles { dir, kept: false })
     }
 
@@ -418,7 +427,8 @@ pub fn sweep_headless_files_left_by_this_daemon(
     config: &DaemonConfig,
     tddy_data_dir: &Path,
 ) -> io::Result<Vec<String>> {
-    tddy_coding_subagent::launcher::sweep_headless_dirs(
+    tddy_coding_subagent::launcher::sweep_headless_dirs_on(
+        &tddy_fs::DiskFs,
         tddy_data_dir,
         &local_base_instance_id_for_config(config),
     )

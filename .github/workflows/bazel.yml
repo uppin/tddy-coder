@@ -14,6 +14,9 @@ name: Bazel
 #                         (scripts/bazel-junit.ts)
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
 #                         master ships (scripts/bazel-release-check.sh)
+#   Bazel lint            clippy and rustfmt over the whole workspace, whatever the selection, after
+#                         proving on canaries that both reject what they must (scripts/bazel-lint.sh).
+#                         Beside CI's `Rust lint`, which stays cargo's and stays required
 #   Bazel                 the check: passes only when none of the jobs above failed or was cancelled
 #   Bazel result          on a dispatch off the default branch: posts that outcome on the commit as the
 #                         status `Bazel`, which is how a #forcebazel run shows on its pull request, and
@@ -290,6 +293,15 @@ jobs:
           detailed_summary: true
           fail_on_failure: true
 
+      # One real capture of one crate's coverage through Bazel: the capture's unit tests stand a fake in for
+      # Bazel, and only this runs the coverage-harness build, the harnesses from their runfiles and the
+      # toolchain's llvm-cov. It runs on the one shard whose share builds tddy-tools, which it runs, also
+      # after a red test run: what it checks is not the shard's tests.
+      - name: Capture a crate's coverage through Bazel
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        timeout-minutes: 45
+        run: bun scripts/bazel-coverage-check.ts --shard "$RUNNER_TEMP/bazel-shard.txt"
+
   # What master ships is built with `-c opt`, where debug assertions are off: code that only breaks
   # there fails here, on the PR. The script first proves on //tools/release-canary that it can see it.
   bazel-release-check:
@@ -314,6 +326,32 @@ jobs:
           scripts/bazel-release-check.sh "$RUNNER_TEMP/selection/bazel-affected.txt"
 
       - name: Disk after the build
+        if: ${{ !cancelled() }}
+        run: df -h /
+
+  # Clippy and rustfmt over every Rust target, not the selection: cargo's `Rust lint` (ci.yml) covers
+  # the whole workspace, and the two are compared on the same commit.
+  bazel-lint:
+    name: Bazel lint
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - *checkout
+      - *reclaim-disk
+      - *host-packages
+      - *bazelisk
+      - *cache-key
+      - *cache-restore
+      - *ci-config
+
+      - name: Lint every Rust target
+        run: |
+          df -h /
+          scripts/bazel-lint.sh
+
+      - name: Disk after the lint
         if: ${{ !cancelled() }}
         run: df -h /
 
@@ -350,7 +388,10 @@ jobs:
       - *ci-config
 
       - name: Fetch what every target needs
-        run: scripts/bazel-run.sh build --nobuild --keep_going //...
+        # With the lint's aspects and its rustfmt wrapper, whose toolchains `//...` alone does not name.
+        run: >-
+          scripts/bazel-run.sh build --nobuild --keep_going --config=lint --config=format --
+          //... @rules_rust//tools/upstream_wrapper:rustfmt
 
       # Trim the repository cache (downloads, keyed by checksum) to this run's working set and check the
       # ceiling; `save=false` above it. Bazel touches a download on every cache hit, so what this run
@@ -377,7 +418,7 @@ jobs:
   # draft), as the whole check was before it had shards.
   bazel:
     name: Bazel
-    needs: [gate, bazel-select, bazel-shard, bazel-release-check]
+    needs: [gate, bazel-select, bazel-shard, bazel-release-check, bazel-lint]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

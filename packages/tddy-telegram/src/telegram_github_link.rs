@@ -153,28 +153,14 @@ fn mapping_file_version() -> u32 {
 
 /// Persistent store for Telegram → GitHub login associations (daemon data directory).
 pub struct TelegramGithubMappingStore {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     path: PathBuf,
 }
 
 impl TelegramGithubMappingStore {
-    pub fn open(path: impl AsRef<Path>) -> anyhow::Result<Self> {
-        let path = path.as_ref().to_path_buf();
-        log::debug!(
-            target: "tddy_daemon::telegram_github_link",
-            "TelegramGithubMappingStore::open path={}",
-            path.display()
-        );
-        Ok(Self {
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
-            path,
-        })
-    }
-
-    /// [`TelegramGithubMappingStore::open`] with the filesystem port the file runs through.
     pub fn open_on(
         path: impl AsRef<Path>,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> anyhow::Result<Self> {
         Ok(Self {
             fs,
@@ -300,7 +286,8 @@ mod tests {
         // Given
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = tmp.path().join("m.json");
-        let mut store = TelegramGithubMappingStore::open(&path).expect("open");
+        let mut store =
+            TelegramGithubMappingStore::open_on(&path, tddy_fs_testing::disk_fs()).expect("open");
 
         // When
         store.put(1, "u").expect("put must persist mapping");
@@ -335,7 +322,11 @@ mod tests {
             },
         );
         let tmp = tempfile::tempdir().expect("tempdir");
-        let mut store = TelegramGithubMappingStore::open(tmp.path().join("x.json")).expect("open");
+        let mut store = TelegramGithubMappingStore::open_on(
+            tmp.path().join("x.json"),
+            tddy_fs_testing::disk_fs(),
+        )
+        .expect("open");
 
         // When
         let login =

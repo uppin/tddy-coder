@@ -39,7 +39,8 @@ fn recipe_resolve_accepts_free_prompting_and_rejects_unknown() {
     assert!(
         workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            unknown
+            unknown,
+            tddy_fs_testing::disk_fs()
         )
         .is_err(),
         "unknown names must not resolve"
@@ -47,6 +48,7 @@ fn recipe_resolve_accepts_free_prompting_and_rejects_unknown() {
     let resolved = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "free-prompting",
+        tddy_fs_testing::disk_fs(),
     );
     assert!(
         resolved.is_ok(),
@@ -61,6 +63,7 @@ fn free_prompting_recipe_resolves_and_reports_prompting_state() {
     let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "free-prompting",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("free-prompting must resolve");
 
@@ -84,6 +87,7 @@ fn grill_me_recipe_resolves_and_reports_grill_me_state() {
     let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "grill-me",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("grill-me must resolve");
 
@@ -112,6 +116,7 @@ fn resolve_tdd_small_recipe() {
     let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "tdd-small",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("tdd-small must resolve via workflow_recipe_and_manifest_from_cli_name");
 
@@ -126,6 +131,7 @@ fn workflow_recipe_resolves_review() {
     let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "review",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("review must resolve");
 
@@ -152,6 +158,7 @@ fn review_recipe_elicitation_parity_with_grill_me() {
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
         "review",
+        tddy_fs_testing::disk_fs(),
     )
     .expect("review must resolve");
 

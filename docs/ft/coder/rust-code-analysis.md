@@ -2,7 +2,7 @@
 
 **Product area:** Coder / tddy-tools  
 **Status:** Active  
-**Updated:** 2026-09-16
+**Updated:** 2026-12-26
 
 ## Summary
 
@@ -26,10 +26,8 @@ near-silence otherwise — 55.8 minutes for a `tddy-daemon` capture, ~22 for dup
 phase a run is in is the only thing that distinguishes it from a hang. `Complexity` is unary: it is
 the one analysis operation cheap enough to be, and cheaper still on a warm process.
 
-**A capture cannot yet be stopped.** `capture_coverage` takes no cancellation surface, so a client
-that hangs up one minute in leaves the other 54 running; the progress sink notices the dropped
-receiver and stops sending, but cannot cancel. See
-[warm code-intelligence daemon](warm-code-intelligence-daemon.md).
+**A capture stops when its client hangs up**, at the next test. The instrumented build before the first test
+runs to its end. See [warm code-intelligence daemon](warm-code-intelligence-daemon.md).
 
 ## Complexity is cached by content, not by path
 
@@ -64,16 +62,74 @@ tddy-tools analyze duplicate-tests --coverage-dir <dir>
 
 Given a Rust crate path, `analyze coverage`:
 
-1. Builds instrumented tests (`cargo test --no-run`).
-2. Lists tests and runs each with `LLVM_PROFILE_FILE`.
+1. Builds the crate's tests with coverage instrumentation (the two ways below).
+2. Lists the tests of each harness and runs each one by itself with `LLVM_PROFILE_FILE`.
 3. Merges profiles and exports JSON via `llvm-cov` / `llvm-profdata`.
 4. Writes normalized artifacts under the coverage directory.
+
+A test runs from the package's own directory under cargo, as `cargo test` runs it, and from its runfiles under
+Bazel.
+
+Only the crate under analysis is instrumented, and only its sources are in the report.
+
+### Who builds the tests
+
+The crate's files decide, and nothing else: a crate with a `BUILD.bazel`, inside a workspace with a
+`MODULE.bazel`, is built with **Bazel**; any other with **cargo**. A Bazel query or build that fails is the
+capture's error. It never falls back to cargo.
+
+| | cargo | Bazel |
+|---|---|---|
+| Harnesses | what `cargo test --no-run` builds | every `rust_test` target of the package, `manual` and `nonhermetic` ones included |
+| Instrumentation | a generated `RUSTC_WRAPPER` | the workspace's `coverage-harness` config, filtered to the package |
+| Where a test runs | the crate's directory, with the caller's environment | the target's runfiles, with the environment `bazel test` gives it |
+| `llvm-cov`, `llvm-profdata` | from `PATH` (the nix dev shell) | the ones the workspace's Rust toolchain ships |
+| Bazel or cargo | `cargo` from `PATH` | `TDDY_BAZEL`, else `bazel` or `bazelisk` from `PATH` |
+
+A workspace captured through Bazel defines the config in its `.bazelrc`:
+
+```text
+build:coverage-harness --collect_code_coverage
+build:coverage-harness --instrument_test_targets
+build:coverage-harness --platform_suffix=coverage-harness
+build:coverage-harness --build_runfile_links
+```
+
+`--platform_suffix` gives the instrumented build an output tree of its own, so it does not replace the normal
+outputs, and only a command that names the config is affected. It costs disk and a second build of the crate's
+dependencies: with every output on disk, the tree measures about 60 MB for `tddy-code-analysis` and 350 MB for
+`tddy-supervisor` (340 tests). Trees of several crates share their dependencies. A Bazel server that alternates
+between a capture and an ordinary build analyses the build graph again each time.
+
+### What a capture does not run
+
+Each is printed as a note, by name:
+
+- an `#[ignore]`d test, unless the Bazel target's `args` hold `--ignored` or `--include-ignored`;
+- under Bazel, a target that Bazel says is incompatible with this platform (it is not built);
+- under Bazel, a test that the target's `args` filter out, as `bazel test` would;
+- under Bazel, an integration test, a binary or a library's tests that no `rust_test` target of the package
+  builds.
+
+A `nonhermetic` target runs on this host outside Bazel's sandbox, with the host's `PATH`, and a note names what it
+needs.
+
+A package whose Bazel targets are all incompatible with the platform is an error.
+
+### A failed test
+
+A test that fails, one that lacks a capability of the host among them, does not stop the capture, and
+`analyze coverage` exits 0. Its line stays on the console, the summary counts the failures, its `meta.json` says
+`failed`, and a note names it: what it did not reach counts as uncovered.
+
+A test that is killed or aborts writes no profile. It stops the capture, which names it.
 
 **Artifacts:**
 
 ```
 coverage/
   rust-coverage-final.json     # denominator: all regions + functions per file
+  capture-notes.json           # the notes and the failed tests; `analyze report` repeats them
   per-test/<id>.meta.json      # test metadata (id, name, spec, line, status, duration)
   per-test/<id>.rust.json      # regions this test executed
   report.html                  # written by `analyze report`
@@ -84,7 +140,7 @@ coverage/
 
 `rust-coverage-final.json` records `functions: [{ name, line, count }]` per source file. Per-test IDs are `md5(spec + "\0" + name)` truncated to 16 hex chars.
 
-The nix dev shell provides `llvm-tools-preview` on the rust-overlay toolchain (`llvm-cov`, `llvm-profdata` on PATH).
+For cargo, the nix dev shell provides `llvm-tools-preview` on the rust-overlay toolchain (`llvm-cov`, `llvm-profdata` on PATH). A Bazel capture needs neither nix nor cargo.
 
 ## Cyclomatic complexity
 
@@ -100,7 +156,13 @@ CRAP(f) = complexity(f)² × (1 − coverage(f))³ + complexity(f)
 
 Coverage is binary per function (entered or not). A covered function scores exactly its complexity. Join rate is reported so source-map/profile drift is visible.
 
-`analyze report` writes `coverage/report.html` (top CRAP leaderboard) and prints a console summary, e.g. `CRAP: N function(s) scored, worst name (score) · join rate X%`.
+The join does not reach 100%, whoever builds the tests. `llvm-cov` counts every closure as a function; the
+complexity walker scores a closure only when its body is a block. A closure such as `.map(|x| x.id)` is therefore
+unmatched. In `tddy-code-analysis` they are all of the unmatched, more than a quarter of the instrumented
+functions.
+
+`analyze report` writes `coverage/report.html` (the capture's notes, then the top CRAP leaderboard) and prints the
+notes and a console summary, e.g. `CRAP: N function(s) scored, worst name (score) · join rate X%`.
 
 ## Duplicate and subset tests
 
@@ -121,4 +183,6 @@ Per-test signatures union branch and statement region keys (`s:` / `b:` prefixes
 
 - Duplicate-test comparison is within one coverage run.
 - Binary per-function coverage makes CRAP coarser than a line-weighted variant.
-- End-to-end coverage capture on a fixture crate is not yet exercised in CI (unit tests cover CRAP join and bitset logic).
+- A real capture runs in CI through Bazel only, on `tddy-code-analysis` (`scripts/bazel-coverage-check.ts`, in the [Bazel check](../../dev/guides/ci.md#bazel-check), which does not run on every pull request). The cargo path has no real capture in CI.
+- A harness with no test contributes no file: a library whose unit harness is empty is absent from the report.
+- A test that spawns another instrumented program loses that program's coverage.

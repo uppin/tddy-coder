@@ -98,11 +98,11 @@ fn session_dir(host: &Host, session_id: &str) -> PathBuf {
 
 fn records_a_running_claude_session(host: &Host, session_id: &str) {
     let dir = session_dir(host, session_id);
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_type = Some("claude-cli".to_string());
     meta.pid = Some(std::process::id());
     meta.activity_status = Some("Running".to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 }
 
 // ── what the sessions do ─────────────────────────────────────────────────────────────────────
@@ -148,8 +148,12 @@ impl World {
 
     /// The orchestrator's hooks report `status`: recorded in its `.session.yaml`, and published.
     async fn the_orchestrator_reports(&self, status: &str) {
-        tddy_core::update_activity_status(&session_dir(&self.a, &self.orchestrator), status)
-            .expect("the status is recorded");
+        tddy_core::update_activity_status_on(
+            &tddy_fs::DiskFs,
+            &session_dir(&self.a, &self.orchestrator),
+            status,
+        )
+        .expect("the status is recorded");
         self.bus
             .publish(SessionNotification {
                 text: format!("Session main: {status}"),

@@ -70,6 +70,7 @@ fn the_session_host() -> &'static PathBuf {
         .get_or_init(|| {
             let data = tempfile::tempdir().unwrap();
             let (socket, requests) = start_toolcall_listener_with_handlers(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 None,
                 None,
                 data.path().to_path_buf(),

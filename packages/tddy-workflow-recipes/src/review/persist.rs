@@ -6,13 +6,8 @@ use super::parse::parse_branch_review_output;
 use super::REVIEW_MD_BASENAME;
 
 /// Write `session_dir/review.md` from a **`branch-review`** JSON payload (same shape as `tddy-tools submit`).
-pub fn persist_review_md_to_session_dir(session_dir: &Path, json: &str) -> Result<(), String> {
-    persist_review_md_to_session_dir_on(&tddy_fs::DiskFs, session_dir, json)
-}
-
-/// [`persist_review_md_to_session_dir`] through the filesystem port.
 pub fn persist_review_md_to_session_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     json: &str,
 ) -> Result<(), String> {

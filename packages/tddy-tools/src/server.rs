@@ -709,7 +709,7 @@ impl PermissionServer {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
-        match create_pull_request_via_rest_api(&params, &token) {
+        match create_pull_request_via_rest_api(&tddy_fs::DiskFs, &params, &token) {
             Ok(n) => {
                 log::debug!(
                     target: "tddy_tools::server",
@@ -756,7 +756,7 @@ impl PermissionServer {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
-        match update_pull_request_via_rest_api(&params, &token) {
+        match update_pull_request_via_rest_api(&tddy_fs::DiskFs, &params, &token) {
             Ok(()) => {
                 log::debug!(
                     target: "tddy_tools::server",
@@ -1144,7 +1144,7 @@ async fn take_a_turn(session_id: &str, request: TurnRequest, grace: std::time::D
             // about it again, and a cancelled entry nobody forgets is rescanned by every later
             // frame for the process lifetime.
             roster.close_conversation(session_id);
-            write_accounting_file(&sessions);
+            write_accounting_file(&tddy_fs::DiskFs, &sessions);
             drop(sessions);
             cancel_remote_conversation(remote).await;
             return subagent_error_json(reason);
@@ -1155,6 +1155,7 @@ async fn take_a_turn(session_id: &str, request: TurnRequest, grace: std::time::D
     };
     let awaiting_user = request.permission_deferred_to_user().is_some();
     let turn = DeferredTurn {
+        fs: std::sync::Arc::new(tddy_fs::DiskFs),
         response_id: uuid::Uuid::new_v4().to_string(),
         conversation_id: session_id.to_string(),
         request,
@@ -1324,7 +1325,7 @@ async fn close_conversation(
     // The roster tracks the same conversation, so that a later detach of its agent does not report
     // a cancellation for something the main agent already closed.
     crate::session_agents::session_agent_roster().close_conversation(session_id);
-    write_accounting_file(&sessions);
+    write_accounting_file(&tddy_fs::DiskFs, &sessions);
     drop(sessions);
     cancel_remote_conversation(remote).await;
     // After the retire, so nothing can prompt a conversation whose worktree is going away. Only a
@@ -2030,12 +2031,16 @@ fn subagent_tool_router() -> rmcp::handler::server::router::tool::ToolRouter<Per
 
 #[cfg(test)]
 mod tests {
+    // Every test that builds a `PermissionServer` is `#[serial]`: the server reads the process
+    // environment (`TDDY_SOCKET` and others), which some of these tests change while they run.
+
     use super::*;
     use rmcp::ServerHandler;
     use rstest::rstest;
     use serial_test::serial;
 
     #[test]
+    #[serial]
     fn mcp_server_declares_that_its_tool_list_can_change() {
         // Given a server whose advertised set follows the live roster rather than the router
         let server = PermissionServer::new();
@@ -2054,6 +2059,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn mcp_server_get_info_mentions_github_pr_tools() {
         // When
         let info = PermissionServer::new().get_info();
@@ -2074,6 +2080,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn approval_prompt_allows_bash_tddy_tools_submit() {
         // Given
         let input = serde_json::json!({
@@ -2093,6 +2100,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn approval_prompt_allows_bash_tddy_tools_ask() {
         // Given
         let input = serde_json::json!({
@@ -2112,6 +2120,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn approval_prompt_allows_bash_tddy_tools_get_schema() {
         // Given
         let input = serde_json::json!({
@@ -2131,6 +2140,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn approval_prompt_allows_mcp_tddy_tools_tool_calls() {
         // Given
         let input = serde_json::json!({
@@ -2151,6 +2161,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn approval_prompt_allows_mcp_tddy_tools_get_schema() {
         // Given
         let input = serde_json::json!({
@@ -2170,6 +2181,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn approval_prompt_denies_mcp_from_unknown_server() {
         // Given
         let input = serde_json::json!({ "query": "drop tables" });
@@ -2347,6 +2359,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn approval_prompt_denies_arbitrary_bash_commands() {
         // Given
         let input = serde_json::json!({
@@ -2453,6 +2466,7 @@ mod tests {
     /// (non-managed) session cannot spawn a follow-up conversation. In test builds the socket is
     /// disabled unless `TDDY_TOOLS_TEST_ALLOW_SOCKET=1`, so this exercises the guard deterministically.
     #[tokio::test]
+    #[serial]
     async fn spawn_conversation_errors_when_tddy_socket_is_unset() {
         // Given a permission server with no relay socket
         let server = PermissionServer::new();
@@ -2532,6 +2546,7 @@ mod tests {
                     let (tx, _rx) = std::sync::mpsc::sync_channel(1);
                     while let Ok((stream, _)) = listener.accept().await {
                         let service = tddy_core::toolcall::ToolcallRpcService::new(
+                            std::sync::Arc::new(tddy_fs::DiskFs),
                             tx.clone(),
                             std::sync::Arc::new(None),
                             std::sync::Arc::new(None),
@@ -2557,6 +2572,7 @@ mod tests {
     /// `call_tool_by_name` (the web Inspector invoke path) dispatches a side-effect-free MCP tool
     /// in-process and returns its result; an unknown name is a clean error, not a panic.
     #[tokio::test]
+    #[serial]
     async fn call_tool_by_name_dispatches_mcp_tool_and_rejects_unknown() {
         let server = PermissionServer::new();
 
@@ -2766,14 +2782,6 @@ mod tests {
 
     // ─── Opening a conversation under the caller's own system prompt ──────────
 
-    /// The roster snapshot these tests publish. The registry is process-wide and only moves
-    /// forward, so a literal revision would make them depend on the order they run in.
-    fn next_roster_rev() -> u64 {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static NEXT_REV: AtomicU64 = AtomicU64::new(1_000);
-        NEXT_REV.fetch_add(1, Ordering::SeqCst)
-    }
-
     /// The variables a remote route to the daemon is configured through. A test run inside a
     /// tddy session inherits them, and the transport then exists where the test expects none.
     const REMOTE_ROUTE_VARS: [&str; 5] = [
@@ -2821,7 +2829,7 @@ mod tests {
         crate::session_agents::session_agent_roster().apply_snapshot(
             tddy_service::proto::session_agents_svc::SessionAgentRoster {
                 session_id: "1790497976955-remote-roster".to_string(),
-                rev: next_roster_rev(),
+                rev: crate::next_roster_rev(),
                 agents: vec![tddy_service::proto::session_agents_svc::SessionAgentEntry {
                     agent_id: agent_id.to_string(),
                     name: name.to_string(),

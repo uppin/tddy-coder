@@ -21,7 +21,7 @@ use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_daemon_rpc::RpcHandlers;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
 use tddy_service::proto::activity::{ActivityService as _, IsSessionTerminalServedRequest};
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
@@ -122,7 +122,8 @@ impl InProcessPeers {
     /// A daemon's signing identity, generated under `dir` and announced to the fleet: the tokens it
     /// signs with, verifying every announced daemon's.
     pub fn signing_identity_in(self: &Arc<Self>, dir: &Path) -> tddy_daemon_auth::SessionTokens {
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &dir.join(tddy_daemon_auth::SIGNING_KEY_FILE),
         )
         .expect("a daemon generates a keypair");
@@ -350,15 +351,7 @@ pub fn a_daemon_as_current_user(
 
 /// The OS user this test process runs as, which resolves in the passwd database.
 pub fn current_os_user() -> String {
-    // SAFETY: `getuid` cannot fail, and `getpwuid` returns either null (checked below) or a pointer
-    // to a static passwd entry that stays valid until the next `getpw*` call on this thread.
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    // SAFETY: `pw` is non-null, and its `pw_name` is a NUL-terminated C string owned by that entry,
-    // copied out here before any other `getpw*` call.
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// The test config, with [`TEST_USER`] mapped to `os_user` rather than the fixture's `testdev`.
@@ -376,7 +369,8 @@ pub fn a_host_serving_another_user(instance_id: &str, peers: &Arc<InProcessPeers
         ),
     )
     .unwrap();
-    let config = tddy_daemon_kernel::config::DaemonConfig::load(&path).expect("config must parse");
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path)
+        .expect("config must parse");
     host_built_by(instance_id, peers, config)
 }
 
@@ -389,7 +383,8 @@ fn config_mapping_test_user_to(os_user: &str) -> tddy_daemon_kernel::config::Dae
         format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load(&path).expect("config must parse")
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path)
+        .expect("config must parse")
 }
 
 fn daemon_over(
@@ -669,7 +664,7 @@ impl Host {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata(&dir)
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -681,9 +676,10 @@ impl Host {
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 }
 
@@ -1292,7 +1288,8 @@ fn host_built_on_roster_named(
     let sessions = tempfile::tempdir().unwrap();
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),
@@ -1335,7 +1332,8 @@ fn host_built_with_host_service(
     let sessions = tempfile::tempdir().unwrap();
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),

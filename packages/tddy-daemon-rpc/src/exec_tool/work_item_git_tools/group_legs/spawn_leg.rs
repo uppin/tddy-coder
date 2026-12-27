@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use tddy_projects::project_storage::find_project;
+use tddy_projects::project_storage::find_project_on;
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::start_ledger::StartState;
 use tddy_tool_engine::start_session_args::StartSessionArgs;
@@ -105,7 +105,7 @@ impl DaemonStackGitTools {
         let queue_for_git = queue.clone();
         let group_id_for_git = group_id.to_string();
         let (trunk, branch, holder) = tokio::task::spawn_blocking(move || {
-            let project = find_project(&projects_dir, &project_id)
+            let project = find_project_on(&tddy_fs::DiskFs, &projects_dir, &project_id)
                 .map_err(|e| format!("project {project_id} could not be read: {e:#}"))?
                 .ok_or_else(|| format!("project {project_id} is not registered on this host"))?;
             let trunk = git_work::project_default_branch(&projects_dir, &project);
@@ -167,7 +167,7 @@ impl DaemonStackGitTools {
             &self.sessions_base,
             &caller.session_id,
         );
-        let caller_meta = tddy_core::read_session_metadata(&caller_dir).ok();
+        let caller_meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir).ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

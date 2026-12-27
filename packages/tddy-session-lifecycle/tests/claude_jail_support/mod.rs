@@ -22,7 +22,7 @@ use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{builtin_specs, load_agent_registry};
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -238,8 +238,8 @@ pub fn a_jailed_claude_daemon(spec: ADaemonSpec) -> AJailedClaudeDaemon {
             .with_credential_vaults(vaults_holding_a_gateway_account(vault_dir.path(), base_url));
     }
     if spec.coding_agents {
-        let registry =
-            load_agent_registry(&tddy_home.join("tools")).expect("the agent registry loads");
+        let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_home.join("tools"))
+            .expect("the agent registry loads");
         host = host.with_coding_agents(Arc::new(HostCodingAgents::new(
             registry,
             Arc::new(
@@ -329,7 +329,7 @@ impl AJailedClaudeDaemon {
 
     /// The record `session_id`'s start wrote.
     pub fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -351,7 +351,7 @@ impl AJailedClaudeDaemon {
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata(&self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }
@@ -421,7 +421,7 @@ allowed_tools:
         format!("- github_user: \"{OWNER}\"\n  os_user: \"{OWNER}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
