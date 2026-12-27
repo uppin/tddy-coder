@@ -40,8 +40,8 @@ pub(crate) struct MainRecording {
     /// The terminal's capture, which its PTY appends to.
     capture: Arc<std::sync::Mutex<TerminalCapture>>,
     /// Held for every write. `true` once nothing may write this recording again: its run has
-    /// exited, or a later registration replaced it. Holding it is what keeps a periodic write from
-    /// landing after the exit write with an older snapshot.
+    /// exited, a later registration replaced it, or its session is being deleted. Holding it is what
+    /// keeps a periodic write from landing after the exit write with an older snapshot.
     closed: Mutex<bool>,
 }
 
@@ -132,34 +132,49 @@ async fn record_periodically(
 }
 
 /// Writes the exit snapshot of `session_id`'s recording when its `main` run `task_id` has exited, and
-/// closes it. Called before the terminal leaves the index.
+/// closes it. Called before the terminal leaves the index. A recording [`discard_main_recording`]
+/// closed is not written.
+///
+/// It stays registered until the write is done: that is how a delete finds a write to wait out.
 pub(crate) async fn finish_main_recording(
     recordings: &MainRecordings,
     session_id: &str,
     task_id: &TaskId,
 ) {
-    let Some(recording) = take_registration(recordings, session_id, task_id).await else {
+    let registered = recordings.read().await.get(session_id).cloned();
+    let Some(recording) = registered.filter(|recording| recording.task_id == *task_id) else {
         return;
     };
-    let mut closed = recording.closed.lock().await;
-    recording.write_snapshot().await;
-    *closed = true;
+    {
+        let mut closed = recording.closed.lock().await;
+        if !*closed {
+            recording.write_snapshot().await;
+            *closed = true;
+        }
+    }
+    unregister(recordings, session_id, &recording).await;
 }
 
-/// Removes and returns the registration of `session_id` if it records the run `task_id`.
-async fn take_registration(
-    recordings: &MainRecordings,
-    session_id: &str,
-    task_id: &TaskId,
-) -> Option<Arc<MainRecording>> {
+/// Closes `session_id`'s recording without writing it, and returns once a write in flight is done:
+/// from then on nothing writes it, so its session's directory can be deleted. A write that came
+/// later would create the directory again.
+pub(crate) async fn discard_main_recording(recordings: &MainRecordings, session_id: &str) {
+    let registered = recordings.read().await.get(session_id).cloned();
+    let Some(recording) = registered else {
+        return;
+    };
+    *recording.closed.lock().await = true;
+    unregister(recordings, session_id, &recording).await;
+}
+
+/// Removes `recording` as `session_id`'s registration, unless a later one has replaced it.
+async fn unregister(recordings: &MainRecordings, session_id: &str, recording: &Arc<MainRecording>) {
     let mut registered = recordings.write().await;
     if registered
         .get(session_id)
-        .is_some_and(|recording| recording.task_id == *task_id)
+        .is_some_and(|current| Arc::ptr_eq(current, recording))
     {
-        registered.remove(session_id)
-    } else {
-        None
+        registered.remove(session_id);
     }
 }
 
@@ -172,3 +187,7 @@ async fn is_indexed(terminals: &TerminalIndex, session_id: &str, task_id: &TaskI
         .and_then(|tools| tools.get(MAIN_TERMINAL_ID))
         .is_some_and(|entry| entry.task_id == *task_id)
 }
+
+#[cfg(test)]
+#[path = "capture_recorder_tests.rs"]
+mod tests;

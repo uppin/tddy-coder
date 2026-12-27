@@ -526,8 +526,9 @@ impl LaunchSessions {
         // start's session token for it.
         self.host_session_sockets.registry().unregister(session_id);
         // Every terminal of the session — its main agent and each tab — is stopped with it: the
-        // recorded pid is not signalled, since nothing guarantees it still names this session.
-        self.cli_manager.stop_session(session_id).await;
+        // recorded pid is not signalled, since nothing guarantees it still names this session. Its
+        // terminal's recording ends with it, before the directory it is written into goes.
+        self.cli_manager.stop_session_for_delete(session_id).await;
         if let Some(sandbox) = self.sandbox_manager.get(session_id).await {
             sandbox.stop();
         }

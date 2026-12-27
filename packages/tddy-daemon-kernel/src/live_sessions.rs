@@ -84,7 +84,9 @@ pub trait HeldSessions: Send + Sync {
     /// The sessions with at least one live agent tab right now.
     async fn live_sessions(&self) -> LiveSessions;
 
-    /// Stop every process the daemon holds for `session_id`: its main agent and its tabs.
+    /// Stop every process the daemon holds for `session_id`, whose directory the caller is about to
+    /// delete: its main agent and its tabs. Once this returns, no recording of its terminal is
+    /// written into that directory.
     async fn stop_session(&self, session_id: &str);
 }
 
