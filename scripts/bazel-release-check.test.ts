@@ -151,7 +151,7 @@ describe("the Bazel check", () => {
     const release = Object.entries(jobs).find(([, job]) =>
       (job.steps ?? []).some((step) => (step.run ?? "").includes("scripts/bazel-release-check.sh")),
     );
-    const sum = Object.values(jobs).find((job) => job.name === "Rust tests");
+    const sum = jobs.bazel;
 
     // Then
     expect(release).toBeDefined();

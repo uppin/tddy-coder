@@ -43,11 +43,14 @@ jobs:
     name: Publish snapshot
     # The refusals here mirror publishDecision's order: this repository, a push run, no fork. The
     # decision script re-checks all of it (and the check set) before anything is touched.
+    # Off after a push since 2026-12-27 (operator): CI builds nothing to publish. TODO(re-enable): delete the
+    # `false` below when the build checks run again, see docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md.
     if: >-
       github.repository == 'uppin/tddy-coder' &&
       (
         github.event_name == 'workflow_dispatch' ||
         (
+          false &&
           github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_repository.full_name == github.repository

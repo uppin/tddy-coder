@@ -3,6 +3,22 @@
 CI runs on **GitHub Actions** (`.github/workflows/ci.yml`). The repo is public, so
 Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 
+## What runs today
+
+**Since 2026-12-27 CI runs only `Rust lint`** (operator decision). `Rust tests` and `Rust build` are placeholders:
+they pass at once because the ruleset requires their names, and **prove nothing**. Every other check on this page is
+switched off, and comes back one PR at a time
+([the plan](../todo/2026-12-27-ci-runs-only-the-rust-lint.md)). The rest of this page describes the checks as they
+are when switched on. To run them on a branch, start the workflow by hand:
+
+```bash
+gh workflow run ci.yml --ref <branch> -f disabled_checks=true    # also bazel.yml, web.yml, storybook.yml
+```
+
+`#forcebuild` on a draft starts what a ready pull request gets, so the lint only.
+
+## The checks
+
 Every pull request that is **ready for review** gets the checks in the table, plus the arm64 build
 described below. A **draft** PR builds nothing until it is marked ready or someone comments `#forcebuild` —
 see [Draft PRs](#draft-prs). The
@@ -13,7 +29,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | Check | What it runs | Cold-cache time |
 |-------|--------------|-----------------|
 | `Rust tests` | the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`, as one check of `bazel.yml`; see [Bazel check](#bazel-check) | |
-| `Rust lint` | `scripts/bazel-lint.sh`: clippy with `-Dwarnings` and rustfmt over every Rust target (`bazel.yml`) | |
+| `Rust lint` | `scripts/bazel-lint.sh`: clippy with `-Dwarnings` and rustfmt over the Rust targets the change is in (`bazel.yml`) | |
 | `Rust build` | `scripts/bazel-bins.sh`: the shipped and deployment binaries and `echo_server` of `bazel/binaries.tsv`, built with Bazel | not yet measured |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 37 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
@@ -176,7 +192,7 @@ every ready pull request and on every push to `master`. A red run blocks a merge
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
 | `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact, its JUnit as `junit-rust-shard-i` |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
-| `Rust lint` | `scripts/bazel-lint.sh`: clippy with `-Dwarnings` and rustfmt over every Rust target, whatever the selection ([bazel.md § Lint](bazel.md#lint)) |
+| `Rust lint` | `scripts/bazel-lint.sh`: clippy with `-Dwarnings` and rustfmt over the Rust targets the change is in, or all of them when a workspace-wide file changed ([bazel.md § Lint](bazel.md#lint)) |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Rust tests`: a failure here turns the run red, not that check |
 | **`Rust tests`** | the check: the sum of the selection, the shards and the release build; fails when any of them failed or was cancelled |
 
@@ -231,7 +247,12 @@ every ready pull request and on every push to `master`. A red run blocks a merge
   an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
   every target instead.
 - **Lint**: `Rust lint` takes rustc, clippy and rustfmt from Bazel's toolchains, and `-Dwarnings` with clippy's
-  defaults. It does not wait for the selection, so it also runs when the selection is `none`.
+  defaults. It selects for itself (`lintScope` in `scripts/bazel-affected.ts`): the targets whose `srcs` hold a
+  changed file, with the unit tests of a changed library; the whole package when its `BUILD.bazel` or `Cargo.toml`
+  changed or it lost a file; everything when the module, the flags, `bazel/`, the root manifests or the lint itself
+  changed. A pull request is compared with its merge-base with `master`, a push to `master` with the commit before
+  it, and a manual run on `master` lints everything. What depends on a changed target is **not** linted, so a caller
+  that no longer compiles is not seen. A change with no Rust target passes with a notice.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. The named capabilities'
   tests run after the hermetic ones — `qemu`'s with the QEMU of `//bazel:qemu`, which Bazel builds — and
   `seatbelt` is built, never run here.

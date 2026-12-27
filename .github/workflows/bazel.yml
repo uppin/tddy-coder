@@ -16,8 +16,8 @@ name: Bazel
 #                         junit-rust-shard artifacts (scripts/bazel-junit.ts)
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
 #                         master ships (scripts/bazel-release-check.sh); in the sum
-#   Rust lint             clippy and rustfmt over the whole workspace, whatever the selection, after
-#                         proving on canaries that both reject what they must (scripts/bazel-lint.sh)
+#   Rust lint             clippy and rustfmt over the Rust targets the change is in, after proving
+#                         on canaries that both reject what they must (scripts/bazel-lint.sh)
 #   Rust tests            the check: the sum of the selection, the shards and the release build;
 #                         passes only when none of them failed or was cancelled
 #
@@ -37,6 +37,11 @@ name: Bazel
 # The steps the jobs share are written once, as YAML anchors, so the cache key cannot drift between
 # them.
 
+# Most of this workflow is switched off (operator, 2026-12-27): CI runs only `Rust lint`. A job whose
+# condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
+# on, delete that prefix from its `if`. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md
+# The shards and the release build follow `bazel-select`, and the retention job follows `bazel-cache`.
+
 on:
   # The pull_request trigger is ci.yml's: every ready pull request builds and tests here.
   pull_request:
@@ -45,6 +50,13 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      disabled_checks:
+        description: >-
+          Run the checks that are switched off since 2026-12-27 (docs/dev/guides/ci.md § What runs today).
+        type: boolean
+        required: false
+        default: false
 
 # One run per branch: a new push to a pull request cancels the run in flight — the older result is
 # worthless once the branch moves.
@@ -69,7 +81,7 @@ jobs:
     needs: gate
     # `mode` is `full` unless the PR's cumulative diff is web-only or docs-only, which reach no
     # Bazel target.
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
+    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full' # TODO(re-enable)
     # Ubuntu 24.04 x86_64 (operator decision 2026-12-25), pinned so an image move to a newer
     # Ubuntu is a reviewed change. Bazel brings its own C/C++ toolchain and sysroot (#1369).
     runs-on: ubuntu-24.04
@@ -134,7 +146,8 @@ jobs:
         name: Turn on the ci Bazel config
         run: echo 'common --config=ci' > user.bazelrc
 
-      - name: Query the workspace
+      - &query
+        name: Query the workspace
         run: |
           set -euo pipefail
           scripts/bazel-run.sh query //... --output=streamed_jsonproto > "$RUNNER_TEMP/bazel-query.jsonl"
@@ -340,8 +353,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: df -h /
 
-  # The check named `Rust lint`, the name the ruleset requires. Clippy and rustfmt over every Rust
-  # target, not the selection, after the canaries proved both reject what they must.
+  # The check named `Rust lint`, the name the ruleset requires. Clippy and rustfmt over the Rust targets the
+  # change is in, after the canaries proved both reject what they must. What depends on a changed target is not
+  # linted (operator, 2026-12-27), so a caller that no longer compiles is not seen. A change that can alter how
+  # everything is linted lints everything (`lintScope` in scripts/bazel-affected.ts). The job selects for
+  # itself, so it is one job on one runner.
   bazel-lint:
     name: Rust lint
     needs: gate
@@ -349,18 +365,55 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
-      - *checkout
+      # The full history, which the diff needs.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - *reclaim-disk
+      - *setup-bun
       - *host-packages
       - *bazelisk
       - *cache-key
       - *cache-restore
       - *ci-config
+      - *query
+
+      # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A push to
+      # master: from the commit it was at before. A dispatch on master: everything.
+      - name: Select what to lint
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            range=(--master "$BEFORE" --head "$HEAD")
+          elif [ "$REF" = refs/heads/master ]; then
+            range=(--all)
+          else
+            range=(--master origin/master --head "$HEAD")
+          fi
+          bun scripts/bazel-affected.ts "${range[@]}" --query "$RUNNER_TEMP/bazel-query.jsonl" \
+            --out "$RUNNER_TEMP/bazel-affected.txt" --lint-out "$RUNNER_TEMP/lint-targets.txt" >> "$GITHUB_OUTPUT"
 
       - name: Lint every Rust target
+        if: steps.scope.outputs.lint == 'everything'
         run: |
           df -h /
           scripts/bazel-lint.sh
+
+      - name: Lint the changed Rust targets
+        if: steps.scope.outputs.lint == 'changed'
+        run: |
+          df -h /
+          scripts/bazel-lint.sh --targets-from "$RUNNER_TEMP/lint-targets.txt"
+
+      - name: No Rust target changed
+        if: steps.scope.outputs.lint == 'none'
+        run: echo "::notice::no Rust target changed, so nothing was linted"
 
       - name: Disk after the lint
         if: ${{ !cancelled() }}
@@ -372,7 +425,7 @@ jobs:
   bazel-cache:
     name: Bazel cache
     needs: gate
-    if: needs.gate.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' # TODO(re-enable)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -423,6 +476,17 @@ jobs:
           path: ~/.cache/bazel-repository-cache
           key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
 
+  # A placeholder: the ruleset requires a check of this name, and the operator switched the real one below off
+  # on 2026-12-27. It proves nothing. TODO(re-enable): delete it when `bazel` runs again.
+  rust-tests-placeholder:
+    name: Rust tests
+    if: ${{ !inputs.disabled_checks }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say that no test ran
+        run: echo "::warning title=Rust tests is switched off::No test ran. The operator disabled this check on 2026-12-27; it passes only because the ruleset requires its name."
+
   # The check named `Rust tests`, the name the ruleset requires. It runs also after a failure or a
   # cancellation, so that neither leaves it skipped, which GitHub counts as passing. A job that was
   # skipped had nothing to do: no target was affected, or the change reaches no Rust. It is itself
@@ -430,7 +494,7 @@ jobs:
   bazel:
     name: Rust tests
     needs: [gate, bazel-select, bazel-shard, bazel-release-check]
-    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    if: ${{ inputs.disabled_checks && always() && needs.gate.outputs.build != 'false' }} # TODO(re-enable)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -16,7 +16,7 @@ const jobsOf = (file: string) =>
   Object.values((Bun.YAML.parse(read(`.github/workflows/${file}`)) as { jobs: Record<string, Job> }).jobs);
 
 const commandsOf = (jobs: Job[]) => jobs.flatMap((job) => job.steps ?? []).map((step) => step.run ?? "").join("\n");
-const rustBuilds = () => jobsOf("ci.yml").filter((job) => /^Rust build( \(arm64\))?$/.test(job.name ?? ""));
+const rustBuilds = () => ["rust-build", "rust-build-arm64"].map((key) => (Bun.YAML.parse(read(".github/workflows/ci.yml")) as { jobs: Record<string, Job> }).jobs[key]);
 
 /** A shell script without its comment lines. */
 const codeOf = (script: string) => script.replace(/^\s*#.*$/gm, "");

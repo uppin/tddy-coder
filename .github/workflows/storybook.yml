@@ -4,12 +4,23 @@ name: Storybook
 # its own files, any workspace package it depends on, or a global input); otherwise the check passes
 # without building. See docs/dev/guides/ci.md § Web checks.
 
+# This workflow is switched off (operator, 2026-12-27): CI runs only `Rust lint`. A job whose
+# condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
+# on, delete that prefix from its `if` and from the `gate`'s where it has one. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md
+
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      disabled_checks:
+        description: >-
+          Run the checks that are switched off since 2026-12-27 (docs/dev/guides/ci.md § What runs today).
+        type: boolean
+        required: false
+        default: false
 
 # Keyed on the event too, so a manual dispatch never cancels the pull_request run of the same branch.
 concurrency:
@@ -26,12 +37,13 @@ env:
 
 jobs:
   gate:
+    if: inputs.disabled_checks # TODO(re-enable)
     uses: ./.github/workflows/build-gate.yml
 
   build:
     name: Storybook build
     needs: gate
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
+    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only' # TODO(re-enable)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

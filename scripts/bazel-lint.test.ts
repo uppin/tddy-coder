@@ -135,6 +135,52 @@ describe("bazel-lint.sh", () => {
     expect(queried(bazel)).toContain("set(//packages/tddy-core/...)");
   });
 
+  test("lints the targets a file names, thousands of them too, and not the crate roots of everything", () => {
+    // Given
+    const bazel = aBazelRejecting();
+    const file = join(mkdtempSync(join(tmpdir(), "bazel-lint-")), "targets.txt");
+    const labels = Array.from({ length: 4000 }, (_, i) => `//packages/tddy-some-long-crate-name-${i}:test-something`);
+    writeFileSync(file, [A_LIBRARY, ...labels].map((label) => `${label}\n`).join(""));
+
+    // When
+    const result = lint(bazel, "--targets-from", file);
+
+    // Then
+    expect(result.status).toBe(0);
+    expect(queried(bazel)).toContain(`set(${A_LIBRARY} ${labels[0]} `);
+    expect(queried(bazel)).toContain(`${labels.at(-1)})`);
+    expect(bazel.calls().flat()).not.toContain(A_TEST_ROOT);
+  });
+
+  test("a file that names only targets of another platform passes, and says that nothing was linted", () => {
+    // Given
+    const bazel = aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE], finds: [incompatible(AN_INCOMPATIBLE_TARGET)] });
+    const file = join(mkdtempSync(join(tmpdir(), "bazel-lint-")), "targets.txt");
+    writeFileSync(file, `${AN_INCOMPATIBLE_TARGET}\n`);
+
+    // When
+    const result = lint(bazel, "--targets-from", file);
+
+    // Then
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("nothing was linted");
+  });
+
+  test("a file that names no target fails: it does not mean everything", () => {
+    // Given
+    const bazel = aBazelRejecting();
+    const file = join(mkdtempSync(join(tmpdir(), "bazel-lint-")), "targets.txt");
+    writeFileSync(file, "\n");
+
+    // When
+    const result = lint(bazel, "--targets-from", file);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("names no target");
+    expect(bazel.calls()).toEqual([]);
+  });
+
   test("names the targets this host cannot build and lints the others", () => {
     // Given
     const bazel = aBazelRejecting();
@@ -455,19 +501,33 @@ describe(".bazelrc", () => {
 });
 
 describe("the Rust lint check", () => {
-  type Job = { name?: string; needs?: string | string[]; steps?: { run?: string }[] };
+  type Job = { name?: string; needs?: string | string[]; steps?: { id?: string; if?: string; env?: Record<string, string>; run?: string }[] };
   const jobs = () =>
     (Bun.YAML.parse(read(".github/workflows/bazel.yml")) as { jobs: Record<string, Job> }).jobs;
-  const keyOf = (name: string) => Object.entries(jobs()).find(([, job]) => job.name === name)?.[0] ?? "";
+  const keyOf = (name: string) => Object.entries(jobs()).find(([key, job]) => job.name === name && !key.endsWith("-placeholder"))?.[0] ?? "";
   const commandsOf = (name: string) => (jobs()[keyOf(name)]?.steps ?? []).map((step) => step.run ?? "").join("\n");
 
-  test("runs scripts/bazel-lint.sh over everything and no cargo", () => {
+  test("lints the changed targets, or everything, or says that there is nothing to lint, and runs no cargo", () => {
     // When
-    const commands = commandsOf("Rust lint");
+    const steps = jobs()["bazel-lint"].steps ?? [];
+    const under = (scope: string) => steps.find((step) => step.if === `steps.scope.outputs.lint == '${scope}'`)?.run ?? "";
 
     // Then
-    expect(commands).toMatch(/^\s*scripts\/bazel-lint\.sh\s*$/m);
-    expect(commands).not.toContain("cargo");
+    expect(under("everything")).toMatch(/^\s*scripts\/bazel-lint\.sh\s*$/m);
+    expect(under("changed")).toContain('scripts/bazel-lint.sh --targets-from "$RUNNER_TEMP/lint-targets.txt"');
+    expect(under("none")).toContain("nothing was linted");
+    expect(commandsOf("Rust lint")).not.toContain("cargo");
+  });
+
+  test("compares a pull request with master, a push to master with the commit before it, and lints all on a manual run there", () => {
+    // When
+    const select = (jobs()["bazel-lint"].steps ?? []).find((step) => step.id === "scope");
+
+    // Then
+    expect(select?.env).toMatchObject({ BEFORE: "${{ github.event.before }}" });
+    expect(select?.run).toMatch(/if \[ "\$EVENT" = push \]; then\s+range=\(--master "\$BEFORE" --head "\$HEAD"\)/);
+    expect(select?.run).toMatch(/refs\/heads\/master \]; then\s+range=\(--all\)/);
+    expect(select?.run).toMatch(/else\s+range=\(--master origin\/master --head "\$HEAD"\)/);
   });
 
   test("is its own check, outside the Rust tests sum", () => {
