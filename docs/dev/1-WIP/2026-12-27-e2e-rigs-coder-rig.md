@@ -26,7 +26,7 @@
 ## Boundaries
 
 - The suites that read a screen, `pty_full_workflow` and `pty_clarification` among them (n4), the LiveKit suites (n5), the script and VM suites (n2) and CI (n6).
-- No product code changes: no flag, no RPC, no log line is added to `tddy-coder`.
+- No flag, RPC or log line is added to `tddy-coder`. One product fix is in scope, because the rig exposed it: `--grpc` in the full workflow serves `TddyRemote` from the view factory, as stdio and LiveKit do, so a client that connects after a question was asked is told it.
 
 ## Placement
 

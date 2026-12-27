@@ -12,7 +12,6 @@ use tokio_stream::wrappers::ReceiverStream;
 use tonic::Request;
 
 use tddy_e2e_wire::remote::tddy_remote_client::TddyRemoteClient;
-use tddy_e2e_wire::remote::{client_message, ClientMessage, QueuePrompt};
 
 use crate::remote_stream::{RemoteStream, CHANNEL_CAPACITY};
 use crate::stdio;
@@ -151,10 +150,6 @@ impl CoderProcess {
             .unwrap_or_else(|_| panic!("connect to {address} timed out"))
             .unwrap_or_else(|error| panic!("connect to {address}: {error}"));
         let (intents, outgoing) = mpsc::channel(CHANNEL_CAPACITY);
-        intents
-            .send(opening_message())
-            .await
-            .expect("the call is open");
         let stream = client
             .stream(Request::new(ReceiverStream::new(outgoing)))
             .await
@@ -203,17 +198,6 @@ fn path_text(path: &Path) -> String {
     path.to_str()
         .unwrap_or_else(|| panic!("{} is not UTF-8", path.display()))
         .to_string()
-}
-
-/// The first message of a gRPC call: a benign intent the program answers with an `IntentReceived` echo. The call is
-/// opened with it, as the in-process suite before the move did. Measured on `grpc_clarification`, the first event
-/// arrived in 19 of 20 runs with it, against about 8 of 20 without it.
-fn opening_message() -> ClientMessage {
-    ClientMessage {
-        intent: Some(client_message::Intent::QueuePrompt(QueuePrompt {
-            text: String::new(),
-        })),
-    }
 }
 
 /// The repository the workflow works in: a commit on `master` and an `origin` that holds `origin/master`, as the workflow

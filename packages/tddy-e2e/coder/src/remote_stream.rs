@@ -201,7 +201,7 @@ impl RemoteStream {
     async fn next_message(&mut self, waiting_for: &str) -> ServerMessage {
         let item = match timeout(EVENT_TIMEOUT, self.events.recv()).await {
             Ok(item) => item,
-            Err(_) => panic!("no {waiting_for} within {EVENT_TIMEOUT:?}"),
+            Err(_) => panic!("waited {EVENT_TIMEOUT:?} for {waiting_for}"),
         };
         match item {
             Some(Ok(message)) => message,
