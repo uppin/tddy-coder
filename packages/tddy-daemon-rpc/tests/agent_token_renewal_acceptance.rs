@@ -3,7 +3,6 @@
 //!
 //! Incident: orchestrator 01a20f10 lost every tool when its 24 h agent token expired (2026-11-27).
 
-
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::exec_tools::{ExecToolService as _, ExecuteToolRequest};
