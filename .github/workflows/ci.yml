@@ -106,7 +106,7 @@ jobs:
       - name: Convert the test logs to JUnit
         if: ${{ !cancelled() }}
         run: >-
-          bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+          bun scripts/bazel-junit.ts --output-path "$(scripts/bazel-run.sh info output_path)" --out junit.xml
           --summary "$RUNNER_TEMP/bazel-report/livekit.txt"
 
       - name: Publish test report

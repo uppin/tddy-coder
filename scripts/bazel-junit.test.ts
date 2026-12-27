@@ -158,14 +158,16 @@ describe("junitOf", () => {
   });
 });
 
-/** A `bazel-testlogs` tree holding one target, `//packages/tddy-askpass:tddy-askpass-unit`. */
-function testlogsOfOneTarget({ errors }: { errors: number }): string {
-  const testlogs = mkdtempSync(join(tmpdir(), "testlogs-"));
-  const target = join(testlogs, "packages", "tddy-askpass", "tddy-askpass-unit");
-  mkdirSync(target, { recursive: true });
-  writeFileSync(join(target, "test.log"), "test asks_once ... ok\n");
-  writeFileSync(join(target, "test.xml"), `<testsuites>\n  <testsuite name="t" failures="0" errors="${errors}">`);
-  return testlogs;
+/** Bazel's output directory after the target `<pkg>:<name>` ran in `configuration`. */
+function anOutputPathOf(...targets: { configuration: string; pkg: string; name: string; errors: number }[]): string {
+  const outputPath = mkdtempSync(join(tmpdir(), "bazel-out-"));
+  for (const { configuration, pkg, name, errors } of targets) {
+    const target = join(outputPath, configuration, "testlogs", pkg, name);
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, "test.log"), "test asks_once ... ok\n");
+    writeFileSync(join(target, "test.xml"), `<testsuites>\n  <testsuite name="t" failures="0" errors="${errors}">`);
+  }
+  return outputPath;
 }
 
 describe("summaryOf", () => {
@@ -207,29 +209,48 @@ describe("summaryOf", () => {
   });
 
   test("the command takes a summary file beside the report, and does without one", () => {
-    expect(parseCliArgs(["--testlogs", "logs", "--out", "junit.xml", "--summary", "s.txt"]).summary).toBe("s.txt");
-    expect(parseCliArgs(["--testlogs", "logs", "--out", "junit.xml"]).summary).toBeUndefined();
+    expect(parseCliArgs(["--output-path", "bazel-out", "--out", "junit.xml", "--summary", "s.txt"]).summary).toBe("s.txt");
+    expect(parseCliArgs(["--output-path", "bazel-out", "--out", "junit.xml"]).summary).toBeUndefined();
   });
 });
 
 describe("readTestlogs", () => {
+  const ASKPASS = { configuration: "k8-fastbuild", pkg: "packages/tddy-askpass", name: "tddy-askpass-unit", errors: 0 };
+
   test("names each log's target and takes its verdict from test.xml", () => {
     // Given
-    const testlogs = testlogsOfOneTarget({ errors: 1 });
+    const outputPath = anOutputPathOf({ ...ASKPASS, errors: 1 });
 
     // When
-    const runs = readTestlogs(testlogs);
+    const runs = readTestlogs(outputPath);
 
     // Then
     expect(runs.map(({ target, passed }) => ({ target, passed }))).toEqual([{ target: TARGET, passed: false }]);
   });
 
-  test("a run that tested nothing has no targets to report", () => {
-    // Given: Bazel creates bazel-testlogs only when it runs a test
-    const testlogs = join(mkdtempSync(join(tmpdir(), "testlogs-")), "never-written");
+  test("reads the tests of every configuration, such as those built for a platform of their own", () => {
+    // Given: Bazel keeps the logs of each configuration in a directory of its own
+    const outputPath = anOutputPathOf(ASKPASS, {
+      configuration: "k8-fastbuild-ST-6019f14eb3f5",
+      pkg: "packages/tddy-desktop/src-tauri",
+      name: "tddy-desktop-unit",
+      errors: 0,
+    });
 
     // When
-    const runs = readTestlogs(testlogs);
+    const runs = readTestlogs(outputPath);
+
+    // Then
+    expect(runs.map(({ target }) => target)).toEqual([TARGET, "//packages/tddy-desktop/src-tauri:tddy-desktop-unit"]);
+  });
+
+  test("a run that tested nothing has no targets to report", () => {
+    // Given: Bazel creates a configuration's testlogs only when it runs a test
+    const outputPath = mkdtempSync(join(tmpdir(), "bazel-out-"));
+    mkdirSync(join(outputPath, "k8-fastbuild", "bin"), { recursive: true });
+
+    // When
+    const runs = [...readTestlogs(outputPath), ...readTestlogs(join(outputPath, "never-written"))];
 
     // Then
     expect(runs).toEqual([]);

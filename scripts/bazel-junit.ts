@@ -2,13 +2,14 @@
  * Turns the logs of Bazel's Rust tests into one JUnit report with a case per Rust test. Bazel's own
  * `test.xml` has one case per target, which says that a suite failed and not which test.
  *
- *   bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+ *   bun scripts/bazel-junit.ts --output-path "$(scripts/bazel-run.sh info output_path)" --out junit.xml
  *
  * With `--summary <file>` it also writes the counts and the failed tests as plain text, which is what
  * `scripts/ci-status.sh` prints.
  *
- * The CLI reads every `test.log` under `--testlogs`; whether a target passed is what its `test.xml`
- * says.
+ * The CLI reads every `test.log` of every configuration under `--output-path`: a test built for a
+ * platform of its own (`tddy-desktop`'s) leaves its log apart from the others, and `bazel-testlogs`
+ * names only the default configuration's. Whether a target passed is what its `test.xml` says.
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -172,13 +173,23 @@ function passedAccordingTo(testXml: string): boolean {
   return suite.includes('errors="0"') && suite.includes('failures="0"');
 }
 
-/** Every test target Bazel left a log for; `<testlogs>/<package>/<name>/test.log` is `//<package>:<name>`. */
-export function readTestlogs(testlogs: string): TargetLog[] {
-  // A run that tested nothing leaves no directory at all.
-  if (!existsSync(testlogs)) return [];
+/**
+ * Every test target Bazel left a log for, whatever configuration it was built in:
+ * `<outputPath>/<configuration>/testlogs/<package>/<name>/test.log` is `//<package>:<name>`.
+ */
+export function readTestlogs(outputPath: string): TargetLog[] {
+  // A run that built nothing leaves no directory at all.
+  if (!existsSync(outputPath)) return [];
+  return readdirSync(outputPath)
+    .map((configuration) => join(outputPath, configuration, "testlogs"))
+    .filter((testlogs) => existsSync(testlogs))
+    .flatMap(logsUnder)
+    .sort((a, b) => (a.target < b.target ? -1 : 1));
+}
+
+function logsUnder(testlogs: string): TargetLog[] {
   return (readdirSync(testlogs, { recursive: true }) as string[])
     .filter((path) => basename(path) === "test.log")
-    .sort()
     .map((path) => {
       const relative = dirname(path);
       const pkg = dirname(relative) === "." ? "" : dirname(relative);
@@ -191,20 +202,20 @@ export function readTestlogs(testlogs: string): TargetLog[] {
     });
 }
 
-const USAGE = "usage: bun scripts/bazel-junit.ts --testlogs <dir> --out <xml> [--summary <file>]";
+const USAGE = "usage: bun scripts/bazel-junit.ts --output-path <dir> --out <xml> [--summary <file>]";
 
 /** Parse the CLI arguments; throws with the usage text on anything but the three flags, once each. */
-export function parseCliArgs(argv: readonly string[]): { testlogs: string; out: string; summary?: string } {
+export function parseCliArgs(argv: readonly string[]): { outputPath: string; out: string; summary?: string } {
   const values = new Map<string, string>();
   for (let i = 0; i < argv.length; i += 2) {
-    if (!["--testlogs", "--out", "--summary"].includes(argv[i]) || values.has(argv[i]) || argv[i + 1] === undefined) {
+    if (!["--output-path", "--out", "--summary"].includes(argv[i]) || values.has(argv[i]) || argv[i + 1] === undefined) {
       throw new Error(`bazel-junit: unexpected argument '${argv[i]}'\n${USAGE}`);
     }
     values.set(argv[i], argv[i + 1]);
   }
-  const [testlogs, out] = [values.get("--testlogs"), values.get("--out")];
-  if (!testlogs || !out) throw new Error(`bazel-junit: wrong arguments\n${USAGE}`);
-  return { testlogs, out, summary: values.get("--summary") };
+  const [outputPath, out] = [values.get("--output-path"), values.get("--out")];
+  if (!outputPath || !out) throw new Error(`bazel-junit: wrong arguments\n${USAGE}`);
+  return { outputPath, out, summary: values.get("--summary") };
 }
 
 if (import.meta.main) {
@@ -215,11 +226,11 @@ if (import.meta.main) {
     process.stderr.write(`${(error as Error).message}\n`);
     process.exit(2);
   }
-  const runs = readTestlogs(args.testlogs);
+  const runs = readTestlogs(args.outputPath);
   writeFileSync(args.out, junitOf(runs));
   if (args.summary) {
     mkdirSync(dirname(args.summary), { recursive: true });
     writeFileSync(args.summary, summaryOf(runs));
   }
-  process.stderr.write(`bazel-junit: ${runs.length} test target(s) under ${args.testlogs}\n`);
+  process.stderr.write(`bazel-junit: ${runs.length} test target(s) under ${args.outputPath}\n`);
 }

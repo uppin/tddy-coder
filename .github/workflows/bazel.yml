@@ -267,7 +267,7 @@ jobs:
       - name: Convert the test logs to JUnit
         if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
         run: >-
-          bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+          bun scripts/bazel-junit.ts --output-path "$(scripts/bazel-run.sh info output_path)" --out junit.xml
           --summary "$RUNNER_TEMP/bazel-report/shard-${{ matrix.shard }}.txt"
 
       # The counts and the failed tests, which scripts/ci-status.sh reads.
