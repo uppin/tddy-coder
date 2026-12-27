@@ -22,4 +22,4 @@ can come from a server that lost its participant's node, and only the listing sa
 is gone. `unavailable` only — any other error means the removal was refused, and waiting would hide
 it.
 
-PR: see the commit that added this file.
+PR: [#1443](https://github.com/uppin/tddy-coder/pull/1443).
