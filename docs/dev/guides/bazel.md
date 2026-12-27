@@ -750,10 +750,10 @@ A test that includes a source file with `include_str!(concat!(env!("CARGO_MANIFE
 to the test file instead (`include_str!("../src/x.rs")`): `CARGO_MANIFEST_DIR` is a runfiles-relative path under Bazel,
 and `include_str!` resolves a relative path against the source file.
 A test that reads the repository root (`CARGO_MANIFEST_DIR/../..`) gets the files it reads as `test_data`
-(`//:e2e-root-files` for `tddy-e2e`'s script contracts), and makes that root absolute before it hands a child another working
+(`//:e2e-root-files` for `tddy-e2e-scripts`), and makes that root absolute before it hands a child another working
 directory. Bazel's test runner puts `.` first on `PATH` (`test-setup.sh`), so a test that runs a script from a directory
 holding a file named like a command the script calls (`install`) passes the child
-`tddy_e2e::test_util::path_without_relative_entries()` as `PATH`. Lesson 75.
+`tddy_e2e_scripts::path_without_relative_entries()` as `PATH`. Lesson 75.
 A test that leaves a child running when it ends (a stand-in `sleep 300` registered with a daemon that keeps it) times out:
 Bazel's test runner waits for every process the test started: stop the child when the test lets it go. A suite whose daemon looks for `tddy-tools` beside its own executable
 names the staged test-bin directory in `TDDY_TOOLCHAIN_DIR` (`test_run_env`). Lesson 77.

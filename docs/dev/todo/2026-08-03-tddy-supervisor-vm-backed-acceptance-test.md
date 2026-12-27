@@ -68,7 +68,7 @@ Two traps found while surveying, worth carrying:
 - **`daemon_config_yaml` in `tddy_host.rs` emits no `github:`, `users:` or `supervisor:` block**, so
   guest config emission has to be extended or written directly.
 
-Live where it creates no cycle: `packages/tddy-e2e/tests/` (it already holds `install_supervisor.rs`;
+Live where it creates no cycle: `packages/tddy-e2e/vm/tests/` (the other VM suites are there;
 `tddy-vm` depends on neither the daemon nor the supervisor). **Not** `packages/tddy-supervisor/tests/`,
 which would need `tddy-daemon` for the client side and that is a cycle. Follow the existing production
 test conventions — `#[ignore]` + `#[serial]` + env-gate + early return — so `./test` stays unaffected.

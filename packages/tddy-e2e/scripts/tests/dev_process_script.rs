@@ -12,14 +12,14 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::time::{Duration, Instant};
 
-use tddy_e2e::dev_script_contract::shell_code_lines;
+use tddy_e2e_scripts::dev_script_contract::shell_code_lines;
 
 const SCRIPT: &str = "scripts/dev-process.sh";
 
 /// Absolute, because the checkouts a port is derived from run the script from another directory;
 /// `CARGO_MANIFEST_DIR` is relative under Bazel (a no-op under cargo).
 fn repo_root() -> PathBuf {
-    std::path::absolute(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
+    std::path::absolute(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.."))
         .expect("absolute repo root")
 }
 
@@ -97,7 +97,7 @@ fn free_port_outside_ephemeral_range() -> u16 {
 /// `bash -n` must accept the script: `./web-dev` sources it under `set -euo pipefail`.
 #[test]
 fn dev_process_script_bash_syntax_is_valid() {
-    tddy_e2e::dev_script_contract::verify_syntax(&repo_root().join(SCRIPT));
+    tddy_e2e_scripts::dev_script_contract::verify_syntax(&repo_root().join(SCRIPT));
 }
 
 /// A port something already listens on is an error naming the port and what it is for — never a

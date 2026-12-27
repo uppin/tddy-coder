@@ -1,0 +1,14 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The VM suites (`#[ignore]`d, they boot guests): non-hermetic qemu targets, run by `scripts/bazel-vm-tests.sh`.
+tddy_rust_crate(
+    name = "tddy-e2e-vm",
+    testonly = True,
+    lib = False,
+    dev_deps = ["//packages/tddy-vm-testkit"],
+    nonhermetic_tests = [
+        "tests/tddy_image_chain_acceptance.rs",
+        "tests/vm_cgroups_acceptance.rs",
+        "tests/vm_workspace_tool_sandbox_acceptance.rs",
+    ],
+)

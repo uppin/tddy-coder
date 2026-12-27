@@ -4,13 +4,14 @@
 
 use std::path::PathBuf;
 
-use tddy_e2e::dev_script_contract::{
+use tddy_e2e_scripts::dev_script_contract::{
     read_repo_file, verify_dev_set_covers_installed_siblings, verify_syntax, BINARIES_TABLE,
     STAGING_SCRIPT,
 };
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("..")
         .join("..")
 }

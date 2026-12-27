@@ -1,15 +1,16 @@
 //! Acceptance tests for `desktop-dev` — the Tauri-app counterpart of `web-dev`.
-//! Static contract checks — no app, no build. See [`tddy_e2e::dev_script_contract`].
+//! Static contract checks — no app, no build. See [`tddy_e2e_scripts::dev_script_contract`].
 
 use std::path::PathBuf;
 
-use tddy_e2e::dev_script_contract::{
+use tddy_e2e_scripts::dev_script_contract::{
     read_repo_file, verify_build_flag_stages_the_dev_set, verify_declares_and_consumes_new_flags,
     verify_private_repo_flag_delegates_to_local_registry, verify_syntax,
 };
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("..")
         .join("..")
 }

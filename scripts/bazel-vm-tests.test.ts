@@ -256,7 +256,7 @@ describe("bazel-vm-tests.sh, which targets it runs", () => {
     runSuite(bazel, ["--all"]);
 
     // Then
-    expect(targetsOf(bazel)).toContain(`//packages/tddy-e2e:nonhermetic-test-vm_cgroups_acceptance`);
+    expect(targetsOf(bazel)).toContain(`//packages/tddy-e2e/vm:nonhermetic-test-vm_cgroups_acceptance`);
     expect(targetsOf(bazel)).not.toContain("//packages/tddy-vm:nonhermetic-test-library_unit");
     expect(bazel.callsOf("test").flat()).toContain("--test_arg=--ignored");
   });

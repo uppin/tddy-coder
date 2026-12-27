@@ -242,7 +242,7 @@ and the thing under test *is* kernel behaviour. That is why binaries arrive by s
 executed by a test or exercised against a `tempfile::tempdir()` — which accepts any bytes,
 enforces no limit, and returns `ENOTEMPTY` forever where the kernel returns `EBUSY`, so
 scope removal's retry path and success path had never run. The production tests in
-`packages/tddy-e2e/tests/vm_cgroups_acceptance.rs` assert delegation the kernel actually
+`packages/tddy-e2e/vm/tests/vm_cgroups_acceptance.rs` assert delegation the kernel actually
 honoured, `EBUSY` on a populated scope, `pids.max` refusing a fork, and a root supervisor
 with an already-dropped daemon.
 

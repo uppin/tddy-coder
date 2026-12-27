@@ -9,7 +9,7 @@
 
 use std::path::PathBuf;
 
-use tddy_e2e::dev_script_contract::{
+use tddy_e2e_scripts::dev_script_contract::{
     in_binary_set, read_repo_file, release_builds, shell_code_lines, BINARIES_TABLE, DEV_SET,
 };
 
@@ -17,6 +17,7 @@ const HELPER: &str = "tddy-git-clone";
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("..")
         .join("..")
 }

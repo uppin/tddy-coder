@@ -1,0 +1,14 @@
+[package]
+name = "tddy-e2e-vm"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Production tests that boot a QEMU guest and check tddy inside it"
+
+[dependencies]
+
+[dev-dependencies]
+# Depends on neither the daemon nor the supervisor: both are installed in the guest and met there.
+tddy-vm-testkit = { path = "../../tddy-vm-testkit" }
+tokio = { version = "1", features = ["full"] }
+serial_test = "3"

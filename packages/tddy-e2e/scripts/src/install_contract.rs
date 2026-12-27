@@ -449,6 +449,7 @@ mod granular_tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
             .join("..")
+            .join("..")
             .join("install")
     }
 
@@ -459,6 +460,7 @@ mod granular_tests {
 
     fn repo_daemon_yaml_production_path() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
             .join("..")
             .join("..")
             .join("daemon.yaml.production")
