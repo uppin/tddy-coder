@@ -18,8 +18,6 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-freeze-capture.md
 
-#![allow(unexpected_cfgs)]
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
