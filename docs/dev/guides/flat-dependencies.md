@@ -331,6 +331,12 @@ still lead to `tddy-fs`: `P461` (`tddy-daemon-rpc`), `P527` (`tddy-session-lifec
 (`tddy-telegram-control`) are libraries that still build a filesystem at their own call sites, cut by a later node;
 `P477`, `P500`, `P505` and `P552` are programs that build their own filesystem.
 
+`#flat-api 2/9` (#1457) deleted 4 rows (`P549`, `P515`, `P457`, `P577`): 487 → 483 `P`
+rows; the `T` rows stay at 53. It added `tddy-task/api` and the library part `tddy-task/idle`, and
+`tddy-task`'s fan-in from other deep modules' production edges went 29 → 25. `tddy-spawn` and
+`tddy-session-actions` take `TaskStatus` and the child-exit channel from `tddy-task/api`;
+`tddy-daemon-kernel` and `tddy-worktree-service` take `IdleTimeoutTracker` from `tddy-task-idle`.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

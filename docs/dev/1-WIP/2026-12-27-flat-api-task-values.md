@@ -99,10 +99,10 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
-- [ ] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6) — the `:api` and the idle part hold what the four edges need; the rest of § Responsibility's list follows with the rows it unblocks (see the PR's `## Decisions`)
+- [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -136,6 +136,7 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator, via the orchestrator, 2026-12-27): a shared library is the `library` / `contract` class only; every other target is reached through an `:api` or interface.
 - **`IdleTimeoutTracker` is a library**, not part of the `:api`: it keeps a `Mutex<Instant>`, which an interface may not.
 - **`TaskRegistry` and the task-body context stay**: they keep state; whether they become traits is tranche 3 (24 rows wait on a `Tasks` port and moved tests).
+- **The `:api` holds what the four edges need** (green, 2026-12-27): `TaskStatus` and the child-exit channel. `TaskRegistryEvent` cannot move while it carries `Arc<TaskHandle>`, which keeps state — the reasoning of the `IdleTimeoutTracker` decision applies; the remaining values of § Responsibility (`TaskId`, `ChannelKind`, `TaskLabels`, `Retention`, `TaskFilter`, `TaskState`, the log/grep values, `CaptureChunk`, `ScreenSnapshot`) stay in the implementation and follow with the rows they unblock (tranche 3). The child-exit channel's tests stay with `tddy-task`: an `:api` target is a `rust_library` alone and carries no test target.
 
 ## TODO
 
@@ -144,6 +145,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
