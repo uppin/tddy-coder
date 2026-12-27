@@ -920,10 +920,10 @@ jobs:
 
   # Packaging the release set into the snapshot's per-platform assets (#snapshot 3/4). Release runs
   # only: the set it packages is this run's own release build. Each job downloads its platform's
-  # `tddy-release-<triple>`, makes the binaries portable (the nix-shell ELF interpreter and RPATH
-  # point into this runner's /nix/store), smoke-runs every binary on stock Ubuntu 22.04 and 24.04 —
-  # the glibc floor the release notes state is measured here, not promised — and builds the tarball
-  # and the .deb with scripts/package-deb.sh, the same script publish.sh calls. One artifact per
+  # `tddy-release-<triple>`, checks that the binaries are portable (they need no nix and no
+  # rewriting), builds the tarball, smoke-runs every binary out of it on stock Ubuntu 22.04 and
+  # 24.04 — the glibc floor the release notes state is measured here, not promised — and builds
+  # the .deb with scripts/package-deb.sh, the same script publish.sh calls. One artifact per
   # platform; the publisher (.github/workflows/snapshot.yml) collects both plus the web bundle.
   #
   # These jobs are part of the gate: their check names are the SNAPSHOT_CHECKS the publisher
@@ -943,67 +943,50 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: false # rust-build is the sole writer; see the comment there
-
       - name: Download the release set
         uses: actions/download-artifact@v7
         with:
           name: tddy-release-x86_64-unknown-linux-gnu
           path: release-set
 
-      # The binaries were linked by the nix dev shell: their ELF interpreter and RPATH are absolute
-      # /nix/store paths that exist only on this runner. The interpreter becomes the system loader
-      # (read off a system binary) and the RPATH goes away entirely, so on a stock distribution
-      # every library resolves from the system — which the smoke step then proves, image by image.
-      - name: Make the binaries portable
+      # Bazel links against its Debian Bullseye sysroot (glibc 2.31) and the system loader, so the
+      # binaries are checked here and never rewritten. A symbol newer than the sysroot's, a loader
+      # or a search path of the build host's means the toolchain regressed. The highest glibc any
+      # of them needs is the floor the release notes state.
+      - name: Check the binaries are portable
         run: |
           set -euo pipefail
-          loader="$(./dev patchelf --print-interpreter /bin/bash)"
-          echo "system loader: $loader"
-          symbols=()
-          for b in release-set/tddy-*; do
-            ./dev patchelf --set-interpreter "$loader" --remove-rpath "$b"
-            # std's weak pidfd references are stamped GLIBC_2.39 by the nix link
-            # (glibc 2.42); unversion them so the loader on the 22.04 floor
-            # (glibc 2.35) binds them to 0 and std takes its fallback path.
-            if ! dg_out="$(python3 scripts/downgrade-weak-glibc.py "$b" 2>&1)"; then
-              echo "::error::downgrade-weak-glibc failed for $b: $(printf '%s' "$dg_out" | tail -5 | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
-              echo "$dg_out"
-              exit 1
-            fi
-            echo "$dg_out"
-            symbols+=("$(grep -aoE 'GLIBC_[0-9]+(\.[0-9]+)+' "$b" || true)")
-          done
-          # The highest glibc symbol version any shipped binary requires — the floor the release
-          # notes state. No versioned symbol at all is not a floor anyone believes; refuse rather
-          # than publish a note that omits it.
-          floor="$(printf '%s\n' "${symbols[@]}" | sed -n 's/^GLIBC_//p' | sort -Vu | tail -1)"
-          [ -n "$floor" ] || { echo "::error::no versioned GLIBC symbol found in the release binaries"; exit 1; }
-          echo "glibc floor: $floor"
-          echo "$floor" > glibc-floor.txt
+          scripts/check-portable-binary.sh --glibc-max 2.31 release-set/tddy-* release-set/examples/* > glibc-floor.txt
+          echo "glibc floor: $(cat glibc-floor.txt)"
 
-      # The smoke proves the loader, interpreter and every needed shared library resolve on a stock
-      # distribution; what the binary thinks of `--version` is its own business — tddy-askpass
-      # refuses any non-askpass prompt and tddy-git-clone any non-clone command line, both by
-      # design. Exit 127 is exec/loader failure, and the only red this step raises on its own.
+      # The tarball: every shipped binary (the release set) plus the files ./install reads out of a
+      # checkout — install itself, the two config templates, the AppArmor profile — flat, as the
+      # deployment set stages them.
+      - name: Build the snapshot tarball
+        run: |
+          set -euo pipefail
+          # The artifact download restores no file mode; the archive hands the binaries on runnable.
+          chmod 0755 release-set/tddy-* release-set/examples/*
+          cp install daemon.yaml.production supervisor.yaml.production release-set/
+          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
+          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
+
+      # The smoke runs what the tarball holds. It proves the loader, interpreter and every needed
+      # shared library resolve on a stock distribution; what the binary thinks of `--version` is its
+      # own business — tddy-askpass refuses any non-askpass prompt and tddy-git-clone any non-clone
+      # command line, both by design. Red are 126 (not executable), 127 (exec/loader failure) and
+      # 128 and above (death by a signal), except tddy-remote-git-repo's own 128.
       - name: Smoke the binaries on stock Ubuntu 22.04 and 24.04
         run: |
           set -euo pipefail
+          mkdir smoke
+          tar -xzf "tddy-snapshot-${TRIPLE}.tar.gz" -C smoke
           failed=0
           for image in ubuntu:22.04 ubuntu:24.04; do
-            for b in release-set/tddy-*; do
-              name="$(basename "$b")"
+            for b in smoke/tddy-* smoke/examples/*; do
+              name="${b#smoke/}"
               echo "::group::$image $name"
-              if ! docker run --rm -e BIN="$name" -v "$PWD/release-set:/set:ro" "$image" \
+              if ! docker run --rm -e BIN="$name" -v "$PWD/smoke:/set:ro" "$image" \
                 bash -c '
                   ldd "/set/$BIN" > /tmp/ldd.txt 2>&1 || true
                   if grep -qE "not found|not a dynamic executable" /tmp/ldd.txt; then
@@ -1015,8 +998,12 @@ jobs:
                   timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
                   rc=$?
                   set -e
-                  if [ "$rc" -eq 127 ]; then
-                    echo "::error::$BIN could not start (exit 127: interpreter or library missing)"
+                  # 128 is what tddy-remote-git-repo answers to any command line that is not
+                  # a git request, and it alone may.
+                  if [ "$BIN" = tddy-remote-git-repo ] && [ "$rc" -eq 128 ]; then
+                    :
+                  elif [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -ge 128 ]; then
+                    echo "::error::$BIN could not run (exit $rc: not executable, not loadable or crashed)"
                     cat /tmp/out.txt
                     exit 1
                   fi
@@ -1033,15 +1020,9 @@ jobs:
             exit 1
           fi
 
-      # The tarball: every shipped binary (the release set) plus the files ./install reads out of a
-      # checkout — install itself, the two config templates, the AppArmor profile — flat, as the
-      # deployment set stages them.
-      - name: Build the snapshot tarball
-        run: |
-          set -euo pipefail
-          cp install daemon.yaml.production supervisor.yaml.production release-set/
-          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
-          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
+      # Bun builds the web bundle and names the .deb's version; dpkg-deb, readelf, curl, tar and
+      # node are the runner image's own.
+      - uses: oven-sh/setup-bun@v2
 
       # The .deb: package-deb.sh reads the shipped set from install's INSTALLED_BINARIES, so the
       # deb's binary list cannot drift from what ./install ships. The web bundle is built here from
@@ -1054,10 +1035,10 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a /tmp/deb-step.log) 2>&1
-          ./dev bun install --frozen-lockfile
-          ./dev bun run build
+          bun install --frozen-lockfile
+          bun run build
           crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
-          deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
+          deb_version="$(bun scripts/snapshot-release.ts deb-version \
             --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA" | tail -n 1)"
           codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
           if [ ! -f "$codex_acp" ]; then
@@ -1073,7 +1054,7 @@ jobs:
             codex_acp="/tmp/codex-acp/bin/codex-acp"
           fi
           ls -la node_modules/@zed-industries/ || true
-          ./dev bash scripts/package-deb.sh \
+          bash scripts/package-deb.sh \
             --release-dir release-set \
             --web-dist packages/tddy-web/dist \
             --codex-acp "$codex_acp" \
@@ -1112,50 +1093,38 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
-
       - name: Download the release set
         uses: actions/download-artifact@v7
         with:
           name: tddy-release-aarch64-unknown-linux-gnu
           path: release-set
 
-      - name: Make the binaries portable
+      - name: Check the binaries are portable
         run: |
           set -euo pipefail
-          loader="$(./dev patchelf --print-interpreter /bin/bash)"
-          echo "system loader: $loader"
-          symbols=()
-          for b in release-set/tddy-*; do
-            ./dev patchelf --set-interpreter "$loader" --remove-rpath "$b"
-            # std's weak pidfd references are stamped GLIBC_2.39 by the nix link
-            # (glibc 2.42); unversion them so the loader on the 22.04 floor
-            # (glibc 2.35) binds them to 0 and std takes its fallback path.
-            if ! dg_out="$(python3 scripts/downgrade-weak-glibc.py "$b" 2>&1)"; then
-              echo "::error::downgrade-weak-glibc failed for $b: $(printf '%s' "$dg_out" | tail -5 | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
-              echo "$dg_out"
-              exit 1
-            fi
-            echo "$dg_out"
-            symbols+=("$(grep -aoE 'GLIBC_[0-9]+(\.[0-9]+)+' "$b" || true)")
-          done
-          floor="$(printf '%s\n' "${symbols[@]}" | sed -n 's/^GLIBC_//p' | sort -Vu | tail -1)"
-          [ -n "$floor" ] || { echo "::error::no versioned GLIBC symbol found in the release binaries"; exit 1; }
-          echo "glibc floor: $floor"
-          echo "$floor" > glibc-floor.txt
+          scripts/check-portable-binary.sh --glibc-max 2.31 release-set/tddy-* release-set/examples/* > glibc-floor.txt
+          echo "glibc floor: $(cat glibc-floor.txt)"
+
+      - name: Build the snapshot tarball
+        run: |
+          set -euo pipefail
+          # The artifact download restores no file mode; the archive hands the binaries on runnable.
+          chmod 0755 release-set/tddy-* release-set/examples/*
+          cp install daemon.yaml.production supervisor.yaml.production release-set/
+          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
+          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
 
       - name: Smoke the binaries on stock Ubuntu 22.04 and 24.04
         run: |
           set -euo pipefail
+          mkdir smoke
+          tar -xzf "tddy-snapshot-${TRIPLE}.tar.gz" -C smoke
           failed=0
           for image in ubuntu:22.04 ubuntu:24.04; do
-            for b in release-set/tddy-*; do
-              name="$(basename "$b")"
+            for b in smoke/tddy-* smoke/examples/*; do
+              name="${b#smoke/}"
               echo "::group::$image $name"
-              if ! docker run --rm -e BIN="$name" -v "$PWD/release-set:/set:ro" "$image" \
+              if ! docker run --rm -e BIN="$name" -v "$PWD/smoke:/set:ro" "$image" \
                 bash -c '
                   ldd "/set/$BIN" > /tmp/ldd.txt 2>&1 || true
                   if grep -qE "not found|not a dynamic executable" /tmp/ldd.txt; then
@@ -1167,8 +1136,12 @@ jobs:
                   timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
                   rc=$?
                   set -e
-                  if [ "$rc" -eq 127 ]; then
-                    echo "::error::$BIN could not start (exit 127: interpreter or library missing)"
+                  # 128 is what tddy-remote-git-repo answers to any command line that is not
+                  # a git request, and it alone may.
+                  if [ "$BIN" = tddy-remote-git-repo ] && [ "$rc" -eq 128 ]; then
+                    :
+                  elif [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -ge 128 ]; then
+                    echo "::error::$BIN could not run (exit $rc: not executable, not loadable or crashed)"
                     cat /tmp/out.txt
                     exit 1
                   fi
@@ -1185,12 +1158,9 @@ jobs:
             exit 1
           fi
 
-      - name: Build the snapshot tarball
-        run: |
-          set -euo pipefail
-          cp install daemon.yaml.production supervisor.yaml.production release-set/
-          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
-          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
+      # Bun builds the web bundle and names the .deb's version; dpkg-deb, readelf, curl, tar and
+      # node are the runner image's own.
+      - uses: oven-sh/setup-bun@v2
 
       - name: Build the .deb
         id: deb
@@ -1199,10 +1169,10 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a /tmp/deb-step.log) 2>&1
-          ./dev bun install --frozen-lockfile
-          ./dev bun run build
+          bun install --frozen-lockfile
+          bun run build
           crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
-          deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
+          deb_version="$(bun scripts/snapshot-release.ts deb-version \
             --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA" | tail -n 1)"
           codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
           if [ ! -f "$codex_acp" ]; then
@@ -1218,7 +1188,7 @@ jobs:
             codex_acp="/tmp/codex-acp/bin/codex-acp"
           fi
           ls -la node_modules/@zed-industries/ || true
-          ./dev bash scripts/package-deb.sh \
+          bash scripts/package-deb.sh \
             --release-dir release-set \
             --web-dist packages/tddy-web/dist \
             --codex-acp "$codex_acp" \
@@ -1639,6 +1609,8 @@ jobs:
           ./scripts/snapshot-release.test.ts
           ./scripts/snapshot-workflow.test.ts
           ./scripts/package-deb.test.ts
+          ./scripts/check-portable-binary.test.ts
+          ./scripts/snapshot-packages-ci.test.ts
           ./scripts/snapshot-desktop.test.ts
           ./scripts/ci-web-only.test.ts
           ./scripts/ci-web-only-ci.test.ts

@@ -46,7 +46,8 @@ Bazel through `scripts/bazel-run.sh` (empty environment, no nix, the committed v
 `bazel` or `bazelisk` kept off that `PATH`. It needs neither nix nor bun. To add a shipped binary, add its row.
 
 The binaries link against the Bullseye sysroot and the system loader: no nix store path, no RPATH, nothing to
-`patchelf` and no loader closure to ship. `-c opt` matches cargo's release profile (this workspace sets no
+`patchelf` and no loader closure to ship (the Snapshot package jobs hold them to this with
+`scripts/check-portable-binary.sh`). `-c opt` matches cargo's release profile (this workspace sets no
 `[profile.release]`): optimisation level 3, no debuginfo, unwinding panics, no LTO.
 
 What differs from a binary cargo builds, and matters to product code:

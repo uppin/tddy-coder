@@ -881,15 +881,22 @@ never contain the commit; the CLI `.deb`'s *package version*
 snapshots by build time and below the release they precede.
 
 **What is checked before a publish.** CI's `Snapshot package (<triple>)` jobs
-run on release runs only: they download the platform's
-`tddy-release-<triple>`, rewrite each binary's ELF interpreter to the system
-loader and drop the `/nix/store` RPATH (`patchelf`), smoke-run every binary on
-stock `ubuntu:22.04` and `ubuntu:24.04`, and measure the **glibc floor** — the
-highest `GLIBC_x.y` symbol version any shipped binary requires. The smoke
-proves the loader, the interpreter and every shared library resolve; a binary
-that cannot start (exit 127) fails the run and nothing is published. (It does
-not require `--version` to exit 0: `tddy-askpass` refuses any non-askpass
-prompt and `tddy-git-clone` any non-clone command line, both by design.)
+run on release runs only, without nix: they download the platform's
+`tddy-release-<triple>` and check it with `scripts/check-portable-binary.sh
+--glibc-max 2.31` (`readelf`; nothing is rewritten): the system's loader, no
+RPATH or RUNPATH, no library named by path, and no glibc symbol newer than the
+Bullseye sysroot's. The check prints the **glibc floor** — the highest
+`GLIBC_x.y` symbol version any shipped binary requires. The jobs then build the
+tarball (restoring mode 755, which the artifact download drops) and smoke-run
+every binary **out of the tarball** on stock `ubuntu:22.04` and `ubuntu:24.04`.
+The smoke proves the loader and every shared library resolve; a binary that is
+not executable (exit 126), cannot start (127) or dies by a signal (128 and
+above) fails the run and nothing is published; `tddy-remote-git-repo` alone may
+answer 128, its own exit for a request that is not git's. (It does not require `--version` to exit 0:
+`tddy-askpass` refuses any non-askpass prompt and `tddy-git-clone` any
+non-clone command line, both by design.) The jobs take `bun` from
+`oven-sh/setup-bun` and `readelf`, `dpkg-deb`, `node`, `curl` and `tar` from the
+runner image.
 The Web workflow hands its bundle on as `tddy-web-dist`, release runs only.
 
 CI's `Snapshot desktop (<triple>)` jobs run on release runs too, one per
