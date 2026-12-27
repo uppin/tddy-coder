@@ -42,7 +42,7 @@ fn main() {
     if !marked || answers_itself {
         replace_with(program, rest);
     }
-    let options = match Options::parse(rest) {
+    let options = match Options::parse(rest, std::env::var_os("RUST_TEST_THREADS")) {
         Ok(options) => options,
         Err(message) => fail(&message),
     };

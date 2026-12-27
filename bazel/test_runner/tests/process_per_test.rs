@@ -146,7 +146,7 @@ fn every_test_has_a_process_of_its_own() {
         .says("running 2 tests")
         .says("test env_one ... ok")
         .says("test env_two ... ok")
-        .sums_up("ok. 2 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out");
+        .sums_up("ok. 2 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out");
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn a_failure_is_reported_as_libtest_reports_it() {
         .says("test passes ... ok")
         .says("test fails ... FAILED")
         .says("    fails")
-        .sums_up("FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out");
+        .sums_up("FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out");
 
     let section = run.section_of("fails");
     assert!(
@@ -164,6 +164,61 @@ fn a_failure_is_reported_as_libtest_reports_it() {
         "{section:?}"
     );
     assert!(section[1].contains("the sum is off"), "{section:?}");
+}
+
+#[test]
+fn a_test_that_should_have_panicked_says_that_it_did_not() {
+    let run = run(&mut the_sample(&["--exact", "never_panics"])).failed();
+    let section = run.section_of("never_panics").join("\n");
+    assert!(
+        section.contains("test did not panic as expected"),
+        "{section}"
+    );
+}
+
+#[test]
+fn words_of_a_test_that_look_like_libtests_are_kept_with_all_that_follows() {
+    let run = run(&mut the_sample(&["--exact", "says_ok_and_fails"])).failed();
+    let section = run.section_of("says_ok_and_fails");
+    assert_eq!(
+        section[..2],
+        ["ok", "test result: ok. 1 passed; as another suite said"]
+    );
+    assert!(section.join("\n").contains("after the ok"), "{section:?}");
+}
+
+#[test]
+fn a_test_that_exits_with_a_status_says_which() {
+    let run = run(&mut the_sample(&["--exact", "exits_with_three"])).failed();
+    let section = run.section_of("exits_with_three").join("\n");
+    assert!(section.contains("exit status: 3"), "{section}");
+}
+
+#[test]
+fn one_at_a_time_means_in_the_order_of_the_list() {
+    let run = run(&mut the_sample(&[
+        "--test-threads=1",
+        "--exact",
+        "passes",
+        "env_two",
+        "env_one",
+    ]))
+    .passed();
+    assert_eq!(
+        run.starting_with("test ")[..3],
+        [
+            "test env_one ... ok",
+            "test env_two ... ok",
+            "test passes ... ok"
+        ]
+    );
+}
+
+#[test]
+fn a_thread_count_that_is_no_number_is_refused() {
+    let run = run(the_sample(&["passes"]).env("RUST_TEST_THREADS", "many"));
+    assert_eq!(run.code, Some(2), "{}", run.output);
+    assert!(run.output.contains("RUST_TEST_THREADS"), "{}", run.output);
 }
 
 #[test]
@@ -185,7 +240,7 @@ fn what_each_process_says_about_itself_is_not_repeated() {
 fn a_test_that_has_to_panic_passes_when_it_does() {
     let run = run(&mut the_sample(&["--exact", "must_panic"]))
         .passed()
-        .sums_up("ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out");
+        .sums_up("ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out");
     assert_eq!(run.starting_with("test must_panic").len(), 1);
 }
 
@@ -260,7 +315,7 @@ fn an_ignored_test_is_named_with_its_reason_and_not_run() {
         .passed()
         .says("running 2 tests")
         .says("test is_ignored ... ignored, needs a printer")
-        .sums_up("ok. 1 passed; 0 failed; 1 ignored; 0 measured; 11 filtered out");
+        .sums_up("ok. 1 passed; 0 failed; 1 ignored; 0 measured; 14 filtered out");
 }
 
 #[test]
@@ -268,7 +323,7 @@ fn ignored_runs_only_the_ignored_tests() {
     run(&mut the_sample(&["--ignored"]))
         .passed()
         .says("test is_ignored ... ok")
-        .sums_up("ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out");
+        .sums_up("ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out");
 }
 
 #[test]
@@ -282,7 +337,7 @@ fn include_ignored_runs_both() {
     .passed()
     .says("test passes ... ok")
     .says("test is_ignored ... ok")
-    .sums_up("ok. 2 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out");
+    .sums_up("ok. 2 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out");
 }
 
 #[test]
@@ -290,7 +345,7 @@ fn skip_leaves_tests_out() {
     run(&mut the_sample(&["env_", "--skip", "env_two"]))
         .passed()
         .says("test env_one ... ok")
-        .sums_up("ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out");
+        .sums_up("ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out");
 }
 
 #[test]
@@ -298,7 +353,7 @@ fn a_name_nothing_matches_runs_nothing_and_passes() {
     run(&mut the_sample(&["no_such_test"]))
         .passed()
         .says("running 0 tests")
-        .sums_up("ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out");
+        .sums_up("ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out");
 }
 
 #[test]
@@ -308,7 +363,7 @@ fn a_test_that_aborts_fails_alone() {
         .says("test aborts ... FAILED")
         .says("test passes ... ok")
         .says("test env_one ... ok")
-        .sums_up("FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out");
+        .sums_up("FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out");
     let section = run.section_of("aborts").join("\n");
     assert!(section.contains("signal: 6"), "{section}");
 }

@@ -28,8 +28,11 @@ pub struct Selection {
 
 impl Options {
     /// Reads the arguments of a marked suite. An option the runner does not take is an error naming
-    /// it; nothing runs.
-    pub fn parse(arguments: &[OsString]) -> Result<Self, String> {
+    /// it; nothing runs. `rust_test_threads` is the variable's value.
+    pub fn parse(
+        arguments: &[OsString],
+        rust_test_threads: Option<OsString>,
+    ) -> Result<Self, String> {
         let mut threads = None;
         let mut nocapture = false;
         let mut show_output = false;
@@ -38,10 +41,10 @@ impl Options {
         while let Some(argument) = remaining.next() {
             let name = argument.to_string_lossy();
             if let Some(value) = name.strip_prefix("--test-threads=") {
-                threads = Some(threads_of(value)?);
+                threads = Some(threads_of("--test-threads", value)?);
             } else if argument.as_os_str() == "--test-threads" {
                 let value = remaining.next().ok_or("--test-threads needs a number")?;
-                threads = Some(threads_of(&value.to_string_lossy())?);
+                threads = Some(threads_of("--test-threads", &value.to_string_lossy())?);
             } else if argument.as_os_str() == "--nocapture"
                 || argument.as_os_str() == "--no-capture"
             {
@@ -69,8 +72,16 @@ impl Options {
                 selection.filters.push(argument.clone());
             }
         }
+        if selection.ignored && selection.include_ignored {
+            return Err("--ignored and --include-ignored exclude each other".to_owned());
+        }
+        let threads = match (threads, rust_test_threads) {
+            (Some(threads), _) => threads,
+            (None, Some(value)) => threads_of("RUST_TEST_THREADS", &value.to_string_lossy())?,
+            (None, None) => cpus(),
+        };
         Ok(Self {
-            threads: threads.unwrap_or_else(default_threads),
+            threads,
             nocapture,
             show_output,
             selection,
@@ -84,21 +95,17 @@ fn is_an_option(argument: &OsString) -> bool {
     name.starts_with('-') && name != "-"
 }
 
-fn threads_of(value: &str) -> Result<usize, String> {
+fn threads_of(setting: &str, value: &str) -> Result<usize, String> {
     value
         .parse::<usize>()
         .ok()
         .filter(|threads| *threads > 0)
-        .ok_or_else(|| format!("--test-threads takes a number of threads, not `{value}`"))
+        .ok_or_else(|| format!("{setting} takes a number of threads, not `{value}`"))
 }
 
-/// `RUST_TEST_THREADS`, else the CPUs, as libtest counts them.
-fn default_threads() -> usize {
-    std::env::var("RUST_TEST_THREADS")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .filter(|threads| *threads > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |cpus| cpus.get()))
+/// The CPUs, as libtest counts them.
+fn cpus() -> usize {
+    std::thread::available_parallelism().map_or(1, |cpus| cpus.get())
 }
 
 #[cfg(test)]
@@ -106,14 +113,16 @@ mod tests {
     use super::*;
 
     fn parse(arguments: &[&str]) -> Result<Options, String> {
-        Options::parse(&arguments.iter().map(OsString::from).collect::<Vec<_>>())
+        parse_with(arguments, None)
+    }
+
+    fn parse_with(arguments: &[&str], rust_test_threads: Option<&str>) -> Result<Options, String> {
+        let arguments: Vec<OsString> = arguments.iter().map(OsString::from).collect();
+        Options::parse(&arguments, rust_test_threads.map(OsString::from))
     }
 
     #[test]
-    fn falls_back_to_the_cpus_when_nothing_names_a_thread_count() {
-        // Given
-        std::env::remove_var("RUST_TEST_THREADS");
-
+    fn takes_as_many_threads_as_cpus_when_nothing_names_a_count() {
         // When
         let options = parse(&[]).expect("no arguments are taken");
 
@@ -129,15 +138,18 @@ mod tests {
 
     #[test]
     fn reads_rust_test_threads_when_no_option_names_a_thread_count() {
-        // Given
-        std::env::set_var("RUST_TEST_THREADS", "2");
-
         // When
-        let options = parse(&[]).expect("no arguments are taken");
+        let named_by_variable = parse_with(&[], Some("2")).expect("a count is taken");
+        let named_by_both = parse_with(&["--test-threads=3"], Some("2")).expect("a count is taken");
 
         // Then
-        assert_eq!(options.threads, 2);
-        std::env::remove_var("RUST_TEST_THREADS");
+        assert_eq!(named_by_variable.threads, 2);
+        assert_eq!(named_by_both.threads, 3);
+    }
+
+    #[test]
+    fn refuses_both_ways_to_take_ignored_tests_at_once() {
+        assert!(parse(&["--ignored", "--include-ignored"]).is_err());
     }
 
     #[test]
@@ -205,6 +217,7 @@ mod tests {
         // Then
         assert!(zero.is_err());
         assert!(word.is_err());
+        assert!(parse_with(&[], Some("many")).is_err());
     }
 
     #[test]

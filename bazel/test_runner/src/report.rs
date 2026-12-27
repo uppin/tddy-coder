@@ -53,8 +53,8 @@ pub fn failures(failed: &[&TestResult]) -> String {
     for result in failed {
         sections.push_str(&format!("---- {} stdout ----\n", result.name));
         sections.push_str(&result.output);
-        if let Some(status) = &result.status {
-            sections.push_str(status);
+        if let Some(ending) = &result.ending {
+            sections.push_str(ending);
             sections.push('\n');
         }
         sections.push('\n');
@@ -92,13 +92,13 @@ pub fn summary(
 mod tests {
     use super::*;
 
-    fn a_failure(name: &str, output: &str, status: Option<String>) -> TestResult {
+    fn a_failure(name: &str, output: &str, ending: Option<String>) -> TestResult {
         TestResult {
             name: name.to_owned(),
             passed: false,
             should_panic: false,
             output: output.to_owned(),
-            status,
+            ending,
         }
     }
 
@@ -108,7 +108,7 @@ mod tests {
             passed: true,
             should_panic: false,
             output: output.to_owned(),
-            status: None,
+            ending: None,
         }
     }
 

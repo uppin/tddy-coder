@@ -127,10 +127,8 @@ def tddy_rust_crate(
     the package path relative to it, so `env!("CARGO_MANIFEST_DIR")` names a directory that exists
     when the test runs. Runfiles are symlinks: a walk must follow a symlinked file to see it.
 
-    Every test is marked `TDDY_PROCESS_PER_TEST=1`, which puts it under `//bazel/test_runner`: one
-    process per test, as cargo nextest runs them (`docs/dev/guides/bazel.md`). `#[serial]` does not
-    order a target's tests any more; a target that guards something outside its process takes
-    `args = ["--test-threads=1"]` on its own `test-<stem>` declaration, with the reason.
+    Every test is marked `TDDY_PROCESS_PER_TEST=1`: `//bazel/test_runner` gives each a process of its
+    own, so `#[serial]` orders nothing (`docs/dev/guides/bazel.md`, One process per test).
 
     Args:
         name: the Cargo package name.

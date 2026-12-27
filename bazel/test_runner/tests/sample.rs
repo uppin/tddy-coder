@@ -24,6 +24,23 @@ fn must_panic() {
 }
 
 #[test]
+#[should_panic]
+fn never_panics() {}
+
+/// A line that is libtest's own word for a pass, and then the reason of the failure.
+#[test]
+fn says_ok_and_fails() {
+    println!("ok");
+    println!("test result: ok. 1 passed; as another suite said");
+    panic!("after the ok");
+}
+
+#[test]
+fn exits_with_three() {
+    std::process::exit(3);
+}
+
+#[test]
 #[ignore = "needs a printer"]
 fn is_ignored() {}
 

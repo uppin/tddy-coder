@@ -86,23 +86,19 @@ What differs from a binary cargo builds, and matters to product code:
 
 ### One process per test
 
-`.bazelrc` puts `//bazel/test_runner` in front of every test (`build --run_under`), and
-`tddy_rust_crate` marks every Rust test with `TDDY_PROCESS_PER_TEST=1`. The runner starts the test
-binary once per selected test, as `cargo nextest` does for the required checks, and prints one
-libtest report, so the logs read as they always did. A test that dies with a signal, or that ends
-before it reported a result, fails alone instead of taking the whole target down.
+Every Rust test that `tddy_rust_crate` declares runs in a process of its own, as under `cargo nextest`. `.bazelrc` puts
+`//bazel/test_runner` in front of every test (`build --run_under`), and the macro marks its tests with
+`TDDY_PROCESS_PER_TEST=1`; anything unmarked runs as it is. The runner prints what libtest prints. A test that crashes
+or exits early fails alone, and the log says how its process ended.
 
-That takes `#[serial]`'s ordering away: it orders tests within one process, and there is no longer
-one. Tests that leaned on it, or on each other's environment variables, now run side by side — as
-they do under nextest. A test that guards something outside its process (a port, a named server, a
-fixed path) is serialised for Bazel only, with `args = ["--test-threads=1"]` on its own
-`test-<stem>` target in the package's `BUILD.bazel` (`per_test_attrs` in `tddy_rust_crate`) and a
-one-line reason next to it.
-
-To compare one command without the runner, take the marker away; the runner then hands the process
-over to the test binary unchanged, as it does for `bazel run` and for the non-Rust tests:
-
-    bazel test --test_env=TDDY_PROCESS_PER_TEST= //packages/<pkg>:all
+- **`#[serial]` orders nothing here**: it is a lock inside one process. Tests that share something outside their process
+  (a port, a named server, a fixed path) take turns with `per_test_attrs = {"tests/<name>.rs": {"args":
+  ["--test-threads=1"]}}` in their `BUILD.bazel`, with the reason beside it.
+- **Options**: name filters, `--exact`, `--skip`, `--ignored`, `--include-ignored`, `--test-threads`, `--nocapture`,
+  `--show-output`, `--color` and `--list`. Any other option is refused.
+- **To compare with libtest's one process**, put something else in front:
+  `scripts/bazel-run.sh test --run_under=/usr/bin/env //packages/<pkg>:all`. Bazel refuses an empty `--run_under=`, and
+  `--test_env` cannot take the mark away.
 
 `./web-dev`, `./desktop-dev` and `./run-index-daemon` stage what they start into `target/debug` with
 `scripts/bazel-bins.sh`: `./web-dev` builds `BUILD_TARGETS` (binary names of `bazel/binaries.tsv`, or Cargo

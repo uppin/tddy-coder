@@ -1,10 +1,11 @@
 //! One process per test, and what each process's end means.
 //!
-//! Each test runs `<program> --exact <name> --nocapture` with its stdout and stderr in one temporary
+//! Each test runs `<program> --exact <name> --nocapture --test-threads=2` (why two: `strip.rs`) with its stdout and stderr in one temporary
 //! file (in `TEST_TMPDIR` when Bazel set it): a child the test leaves behind holds no pipe open. With
 //! `--nocapture` the file is followed while the process runs and its own words are printed as they
 //! arrive. A test passes when its process ended with 0 and its own summary said `1 passed`.
 
+use std::collections::VecDeque;
 use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
@@ -14,7 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::report;
-use crate::strip::Stripper;
+use crate::strip::Words;
 
 /// How often a running process is looked at: its output, its end, its age.
 const POLL: Duration = Duration::from_millis(10);
@@ -28,8 +29,8 @@ pub struct TestResult {
     pub should_panic: bool,
     /// What the test printed, libtest's own words taken out.
     pub output: String,
-    /// Why the process's end alone fails the test: `signal: 6 (SIGABRT)` or `reported no result`.
-    pub status: Option<String>,
+    /// What the test's own words cannot say: that its process ended without a result, or failed after it.
+    pub ending: Option<String>,
 }
 
 /// Starts one process per test, as many at once as libtest would run threads, and reports each one
@@ -41,15 +42,17 @@ pub fn run_all(
     nocapture: bool,
     forward: Option<&str>,
 ) -> Result<Vec<TestResult>, String> {
-    let mut pending: Vec<String> = names.to_vec();
+    let mut pending: VecDeque<&String> = names.iter().collect();
     let mut results = Vec::new();
     let mut running: Vec<Running> = Vec::new();
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
     loop {
         while running.len() < threads {
-            let Some(name) = pending.pop() else { break };
-            match Running::start(program, name, forward) {
+            let Some(name) = pending.pop_front() else {
+                break;
+            };
+            match Running::start(program, name.clone(), forward) {
                 Ok(test) => running.push(test),
                 Err(message) => {
                     stop(&mut running);
@@ -58,7 +61,10 @@ pub fn run_all(
             }
         }
         for test in &mut running {
-            test.look_at(&mut out, nocapture);
+            if let Err(message) = test.look_at(&mut out, nocapture) {
+                stop(&mut running);
+                return Err(message);
+            }
         }
         let mut index = 0;
         while index < running.len() {
@@ -74,20 +80,34 @@ pub fn run_all(
                 index += 1;
                 continue;
             };
-            let test = running.swap_remove(index);
-            let result = test.finish(status, &mut out, nocapture);
-            let line = report::result_line(&result.name, result.passed, result.should_panic);
-            out.write_all(line.as_bytes())
-                .map_err(|error| format!("the runner's own output: {error}"))?;
-            out.flush()
-                .map_err(|error| format!("the runner's own output: {error}"))?;
-            results.push(result);
+            let ended = running
+                .swap_remove(index)
+                .finish(status, &mut out, nocapture)
+                .and_then(|result| {
+                    let line =
+                        report::result_line(&result.name, result.passed, result.should_panic);
+                    say(&mut out, &line)?;
+                    Ok(result)
+                });
+            match ended {
+                Ok(result) => results.push(result),
+                Err(message) => {
+                    stop(&mut running);
+                    return Err(message);
+                }
+            }
         }
         if running.is_empty() && pending.is_empty() {
             return Ok(results);
         }
         std::thread::sleep(POLL);
     }
+}
+
+fn say(out: &mut impl Write, words: &str) -> Result<(), String> {
+    out.write_all(words.as_bytes())
+        .and_then(|()| out.flush())
+        .map_err(|error| format!("the runner's own output: {error}"))
 }
 
 /// The lines `<program> --exact <names>` prints for the ignored tests: it runs none of them and
@@ -136,9 +156,7 @@ struct Running {
     /// The file the child's stdout and stderr both go to, read from its beginning.
     output: File,
     path: PathBuf,
-    stripper: Stripper,
-    /// Everything the child wrote, libtest's words included: its summary is read here.
-    raw: String,
+    words: Words,
     /// What the test printed, libtest's words taken out.
     own: String,
     /// How much of `own` has been printed while the test runs (`--nocapture`).
@@ -149,7 +167,7 @@ struct Running {
 
 impl Running {
     fn start(program: &OsStr, name: String, forward: Option<&str>) -> Result<Self, String> {
-        let path = a_file_of(&name)?;
+        let path = a_new_file();
         // One file for stdout and stderr: they share the offset, so their words interleave as they
         // were written, and a child the test leaves behind holds no pipe open.
         let written = OpenOptions::new()
@@ -162,7 +180,10 @@ impl Running {
             .try_clone()
             .map_err(|error| format!("{path:?}: {error}"))?;
         let mut command = Command::new(program);
-        command.arg("--exact").arg(&name).arg("--nocapture");
+        command
+            .arg("--exact")
+            .arg(&name)
+            .args(["--nocapture", "--test-threads=2"]);
         if let Some(flag) = forward {
             command.arg(flag);
         }
@@ -174,14 +195,13 @@ impl Running {
             .spawn()
             .map_err(|error| format!("could not start {}: {error}", program.to_string_lossy()))?;
         let output = File::open(&path).map_err(|error| format!("{path:?}: {error}"))?;
-        let stripper = Stripper::new(&name);
+        let words = Words::of(&name);
         Ok(Self {
             name,
             child,
             output,
             path,
-            stripper,
-            raw: String::new(),
+            words,
             own: String::new(),
             printed: 0,
             started: Instant::now(),
@@ -189,122 +209,77 @@ impl Running {
         })
     }
 
-    /// Follows the file while the process runs, prints what arrived (`--nocapture`), and names a
-    /// test that has been running for over a minute, as libtest does.
-    fn look_at(&mut self, out: &mut impl Write, nocapture: bool) {
-        if let Err(error) = self.follow() {
-            let _ = writeln!(out, "test_runner: {}: {error}", self.name);
-        }
+    /// Reads on while the process runs, prints what arrived (`--nocapture`), and names a test that has
+    /// been running for over a minute, as libtest does.
+    fn look_at(&mut self, out: &mut impl Write, nocapture: bool) -> Result<(), String> {
+        self.read_on()?;
         if !self.warned && self.started.elapsed() >= RUNS_FOR_TOO_LONG {
             self.warned = true;
             let name = &self.name;
-            let _ = writeln!(out, "test {name} has been running for over 60 seconds");
+            say(
+                out,
+                &format!("test {name} has been running for over 60 seconds\n"),
+            )?;
         }
-        if nocapture && self.own.len() > self.printed {
-            let bytes = self.own.as_bytes();
-            let _ = out.write_all(&bytes[self.printed..]);
-            let _ = out.flush();
-            self.printed = self.own.len();
+        if nocapture {
+            self.print_on(out)?;
         }
+        Ok(())
     }
 
-    fn finish(mut self, ended: ExitStatus, out: &mut impl Write, nocapture: bool) -> TestResult {
-        if let Err(error) = self.follow() {
-            let _ = writeln!(out, "test_runner: {}: {error}", self.name);
+    fn finish(
+        mut self,
+        ended: ExitStatus,
+        out: &mut impl Write,
+        nocapture: bool,
+    ) -> Result<TestResult, String> {
+        self.read_on()?;
+        self.words.finish(&mut self.own);
+        if nocapture {
+            self.print_on(out)?;
         }
-        self.stripper.finish(&mut self.own);
-        if nocapture && self.own.len() > self.printed {
-            let bytes = self.own.as_bytes();
-            let _ = out.write_all(&bytes[self.printed..]);
-            let _ = out.flush();
-        }
-        let said_one_passed = one_passed(&self.raw);
-        let passed = ended.code() == Some(0) && said_one_passed;
-        let status = match ended.code() {
-            Some(0) if !said_one_passed => Some("reported no result".to_owned()),
-            // A signal: name it, as ExitStatus prints it.
-            Some(_) => None,
-            None => Some(ended.to_string()),
+        let ending = if !self.words.has_a_result() {
+            Some(format!("the test reported no result ({ended})"))
+        } else if self.words.passed() && !ended.success() {
+            Some(format!(
+                "the test passed, and then its process failed ({ended})"
+            ))
+        } else {
+            None
         };
-        drop(self.output);
-        let _ = std::fs::remove_file(&self.path);
-        TestResult {
+        std::fs::remove_file(&self.path).map_err(|error| format!("{:?}: {error}", self.path))?;
+        Ok(TestResult {
             name: self.name,
-            passed,
-            should_panic: self.stripper.should_panic(),
+            passed: ended.success() && self.words.passed(),
+            should_panic: self.words.should_panic(),
             output: self.own,
-            status,
-        }
+            ending,
+        })
     }
 
-    /// What the child has written since the last look.
-    fn follow(&mut self) -> std::io::Result<()> {
-        let mut bytes = Vec::new();
-        self.output.read_to_end(&mut bytes)?;
-        if bytes.is_empty() {
-            return Ok(());
-        }
-        let chunk = String::from_utf8_lossy(&bytes).into_owned();
-        self.raw.push_str(&chunk);
-        self.stripper.feed(&chunk, &mut self.own);
+    /// Takes what the process has written since the last look.
+    fn read_on(&mut self) -> Result<(), String> {
+        let mut written = Vec::new();
+        self.output
+            .read_to_end(&mut written)
+            .map_err(|error| format!("{:?}: {error}", self.path))?;
+        self.words.take(&written, &mut self.own);
+        Ok(())
+    }
+
+    /// Prints what the test has printed since the last time.
+    fn print_on(&mut self, out: &mut impl Write) -> Result<(), String> {
+        say(out, &self.own[self.printed..])?;
+        self.printed = self.own.len();
         Ok(())
     }
 }
 
-/// A file of this runner's own in `TEST_TMPDIR`, where Bazel's sandbox gives the test a directory of
-/// its own, or in the system's temporary directory.
-fn a_file_of(name: &str) -> Result<PathBuf, String> {
+/// A path for one test's output, in `TEST_TMPDIR`, where Bazel gives the target a directory of its own, or
+/// in the system's temporary directory. A test's name can be longer than a file's may be, so it is no part.
+fn a_new_file() -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let directory = std::env::var_os("TEST_TMPDIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
+    let directory = std::env::var_os("TEST_TMPDIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    let pid = std::process::id();
-    Ok(directory.join(format!("test_runner-{pid}-{number}-{name}.log")))
-}
-
-/// Whether the child's own summary said `1 passed`.
-fn one_passed(raw: &str) -> bool {
-    raw.lines()
-        .filter_map(|line| line.strip_prefix("test result: "))
-        .filter_map(|line| line.split_once('.'))
-        .filter_map(|(_, counts)| {
-            counts
-                .split(';')
-                .find_map(|count| count.trim().strip_suffix(" passed"))
-        })
-        .filter_map(|number| number.trim().parse::<usize>().ok())
-        .any(|passed| passed == 1)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_summary_of_one_passed_says_so() {
-        // Given
-        let raw = "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-
-        // When / Then
-        assert!(one_passed(raw));
-    }
-
-    #[test]
-    fn a_summary_of_eleven_passed_is_not_one() {
-        // Given
-        let raw = "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-
-        // When / Then
-        assert!(!one_passed(raw));
-    }
-
-    #[test]
-    fn a_run_that_ended_before_its_summary_never_passed() {
-        // Given
-        let raw = "\nrunning 1 test\n";
-
-        // When / Then
-        assert!(!one_passed(raw));
-    }
+    directory.join(format!("test_runner-{}-{number}.log", std::process::id()))
 }

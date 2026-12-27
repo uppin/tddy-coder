@@ -1,27 +1,40 @@
-//! Takes libtest's own words out of what one test's process printed.
+//! Tells the words of a test from libtest's around them, in what one test's process wrote.
 //!
-//! The child runs `<program> --exact <name> --nocapture`, so its output mixes the test's own words
-//! with libtest's report of the run: "running 1 test", the prefix `test <name>[ - should panic] ... `
-//! (the test's first line follows it on the same line when libtest prints the prefix before the
-//! test), the final "ok"/"FAILED", and the summary with its failure list. Everything the test printed
-//! itself is kept, a line a line — a script looks for `SKIP:` at a line's start. The one ambiguity
-//! libtest's own capture has too: a lone "ok" or "FAILED" line the test printed before its end is
-//! taken for libtest's result word.
+//! The process runs `<program> --exact <name> --nocapture --test-threads=2`. With more than one thread
+//! libtest writes nothing about a test before it has ended, so its words are, in this order:
+//! "running 1 test"; `test <name>[ - should panic] ... ok` or `... FAILED`, on the line the test may have
+//! left unfinished; and the summary. Only these are taken out, each once: a test may print an "ok" or
+//! another suite's summary, and what it printed is what explains its failure.
 
-pub struct Stripper {
-    name: String,
-    summary: bool,
-    should_panic: bool,
-    unfinished: String,
+/// Where the process is in libtest's report.
+#[derive(PartialEq)]
+enum At {
+    BeforeTheRun,
+    TheTest,
+    TheSummary,
+    AfterTheRun,
 }
 
-impl Stripper {
-    pub fn new(name: &str) -> Self {
+pub struct Words {
+    name: String,
+    at: At,
+    /// In the summary: under `---- <name> stdout ----`, where libtest adds a reason of its own.
+    in_reason: bool,
+    should_panic: bool,
+    passed: bool,
+    /// The bytes of the line that has not ended yet: a read can stop in the middle of a character.
+    unfinished: Vec<u8>,
+}
+
+impl Words {
+    pub fn of(name: &str) -> Self {
         Self {
             name: name.to_owned(),
-            summary: false,
+            at: At::BeforeTheRun,
+            in_reason: false,
             should_panic: false,
-            unfinished: String::new(),
+            passed: false,
+            unfinished: Vec::new(),
         }
     }
 
@@ -30,231 +43,186 @@ impl Stripper {
         self.should_panic
     }
 
-    /// Takes a chunk the child wrote; the test's own complete lines are appended to `own`.
-    pub fn feed(&mut self, chunk: &str, own: &mut String) {
-        self.unfinished.push_str(chunk);
-        while let Some(end) = self.unfinished.find('\n') {
-            let line = self.unfinished[..end].to_owned();
-            self.unfinished.drain(..=end);
-            self.line_of(&line, own);
+    /// Whether libtest summed the run up as one test that passed.
+    pub fn passed(&self) -> bool {
+        self.passed
+    }
+
+    /// Whether libtest reported how the test ended.
+    pub fn has_a_result(&self) -> bool {
+        self.at == At::AfterTheRun
+    }
+
+    /// Takes what the process wrote; the test's own complete lines are appended to `own`.
+    pub fn take(&mut self, written: &[u8], own: &mut String) {
+        self.unfinished.extend_from_slice(written);
+        while let Some(end) = self.unfinished.iter().position(|byte| *byte == b'\n') {
+            let line: Vec<u8> = self.unfinished.drain(..=end).collect();
+            self.take_line(&String::from_utf8_lossy(&line[..end]), own);
         }
     }
 
-    /// Takes the last, unfinished line: the process ended before it wrote a newline.
+    /// Takes the line the process left unfinished when it ended.
     pub fn finish(&mut self, own: &mut String) {
         let line = std::mem::take(&mut self.unfinished);
         if !line.is_empty() {
-            self.line_of(&line, own);
+            self.take_line(&String::from_utf8_lossy(&line), own);
         }
     }
 
-    fn line_of(&mut self, line: &str, own: &mut String) {
-        // From the result on, libtest only repeats itself: the failure list and the counts.
-        if self.summary {
-            return;
-        }
-        if starts_with_running(line) || line.starts_with("test result: ") {
-            return;
-        }
-        if let Some((after, should_panic)) = prefix_of(&self.name, line) {
-            self.should_panic |= should_panic;
-            if is_a_result(after) {
-                self.summary = true;
-            } else if !after.is_empty() {
-                // The test's first line, printed on the prefix's line.
-                own.push_str(after);
-                own.push('\n');
+    fn take_line(&mut self, line: &str, own: &mut String) {
+        match self.at {
+            At::BeforeTheRun => {
+                if line == "running 1 test" {
+                    self.at = At::TheTest;
+                } else if !line.is_empty() {
+                    keep(line, own);
+                }
             }
-            return;
+            At::TheTest => {
+                if let Some((before, should_panic)) = result_of(&self.name, line) {
+                    self.should_panic = should_panic;
+                    self.at = At::TheSummary;
+                    if !before.is_empty() {
+                        keep(before, own);
+                    }
+                } else if line != format!("test {} has been running for over 60 seconds", self.name)
+                {
+                    keep(line, own);
+                }
+            }
+            At::TheSummary => {
+                if line.starts_with("test result: ") {
+                    self.passed = line.starts_with("test result: ok. 1 passed; ");
+                    self.at = At::AfterTheRun;
+                } else if line == format!("---- {} stdout ----", self.name) {
+                    self.in_reason = true;
+                } else if line == "failures:" {
+                    self.in_reason = false;
+                } else if self.in_reason && !line.is_empty() {
+                    keep(line, own);
+                }
+            }
+            At::AfterTheRun => {
+                if !line.is_empty() {
+                    keep(line, own);
+                }
+            }
         }
-        if line == "ok" || line == "FAILED" {
-            self.summary = true;
-            return;
-        }
-        own.push_str(line);
-        own.push('\n');
     }
 }
 
-/// `running N tests`, one test or many.
-fn starts_with_running(line: &str) -> bool {
-    line.strip_prefix("running ")
-        .and_then(|rest| rest.split_once(' '))
-        .is_some_and(|(count, noun)| {
-            count.parse::<usize>().is_ok() && (noun == "tests" || noun == "test")
-        })
+fn keep(line: &str, own: &mut String) {
+    own.push_str(line);
+    own.push('\n');
 }
 
-/// The words after the `test <name>[ - should panic] ... ` prefix, and whether the prefix named a
-/// `should_panic` test.
-fn prefix_of<'a>(name: &str, line: &'a str) -> Option<(&'a str, bool)> {
-    let rest = line.strip_prefix("test ")?.strip_prefix(name)?;
-    if let Some(after) = rest.strip_prefix(" ... ") {
-        return Some((after, false));
-    }
-    let after = rest.strip_prefix(" - should panic ... ")?;
-    Some((after, true))
-}
-
-/// The words libtest puts after the prefix when the test has ended: its verdict.
-fn is_a_result(after: &str) -> bool {
-    after == "ok" || after == "FAILED" || after.starts_with("ignored")
+/// What stands before libtest's result on the line that ends the test, and whether the test had to panic.
+fn result_of<'a>(name: &str, line: &'a str) -> Option<(&'a str, bool)> {
+    let announced = line
+        .strip_suffix(" ... ok")
+        .or_else(|| line.strip_suffix(" ... FAILED"))?;
+    let named = announced.strip_suffix(" - should panic");
+    let before = named
+        .unwrap_or(announced)
+        .strip_suffix(name)?
+        .strip_suffix("test ")?;
+    Some((before, named.is_some()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn stripped(output: &str) -> String {
-        stripped_of("fails", output)
-    }
+    const PASSED: &str = "\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n";
+    const FAILED: &str = "\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n";
 
-    fn stripped_of(name: &str, output: &str) -> String {
-        let mut stripper = Stripper::new(name);
+    /// The words of the test `it`, and what libtest said about it.
+    fn read(written: &str) -> (String, Words) {
+        let mut words = Words::of("it");
         let mut own = String::new();
-        stripper.feed(output, &mut own);
-        stripper.finish(&mut own);
-        own
-    }
-
-    const PANIC: &str = "thread 'fails' (3896099) panicked at sample.rs:17:5:\nthe sum is off\n";
-
-    #[test]
-    fn keeps_what_a_passing_test_printed() {
-        // Given
-        let output = "\nrunning 1 test\na line on stdout\na line on stderr\ntest prints_and_passes ... ok\n\n\
-                      test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
-
-        // When
-        let own = stripped_of("prints_and_passes", output);
-
-        // Then
-        assert_eq!(own, "\na line on stdout\na line on stderr\n");
+        words.take(written.as_bytes(), &mut own);
+        words.finish(&mut own);
+        (own, words)
     }
 
     #[test]
-    fn keeps_the_first_line_that_follows_the_prefix() {
-        // Given
-        let output = "\nrunning 1 test\ntest prints_and_passes ... a line on stdout\na line on stderr\nok\n\n\
-                      test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+    fn keeps_what_a_passing_test_printed_and_nothing_else() {
+        let (own, words) = read(&format!(
+            "\nrunning 1 test\nfirst\n\nsecond\ntest it ... ok\n{PASSED}"
+        ));
 
-        // When
-        let own = stripped_of("prints_and_passes", output);
-
-        // Then
-        assert_eq!(own, "\na line on stdout\na line on stderr\n");
+        assert_eq!(own, "first\n\nsecond\n");
+        assert!(words.passed() && words.has_a_result());
     }
 
     #[test]
-    fn keeps_a_panic_that_arrives_before_the_result_line() {
-        // Given — the panic goes to stderr at once, the result line comes when the test has ended.
-        let output = format!("\nrunning 1 test\n\n{PANIC}note: run with `RUST_BACKTRACE=1` to display a backtrace\n\
-                              test fails ... FAILED\n\nfailures:\n\nfailures:\n    fails\n\n\
-                              test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n");
+    fn keeps_lines_that_look_like_libtests() {
+        let printed = "running 1 test\nok\nFAILED\ntest other ... ok\ntest result: ok. 1 passed; 0 failed\nfailures:\n";
+        let (own, words) = read(&format!(
+            "\nrunning 1 test\n{printed}test it ... FAILED\n\nfailures:\n\nfailures:\n    it\n{FAILED}"
+        ));
 
-        // When
-        let own = stripped(&output);
-
-        // Then
-        assert_eq!(
-            own,
-            format!("\n\n{PANIC}note: run with `RUST_BACKTRACE=1` to display a backtrace\n")
-        );
+        assert_eq!(own, printed);
+        assert!(!words.passed() && words.has_a_result());
     }
 
     #[test]
-    fn drops_the_summary_from_the_result_on() {
-        // Given
-        let output = "\nrunning 1 test\ntest fails ... FAILED\n\nfailures:\n\n---- fails stdout ----\nwhatever\n\n\
-                      failures:\n    fails\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out\n";
+    fn keeps_the_words_a_test_left_on_the_line_of_its_result() {
+        let (own, _) = read(&format!(
+            "\nrunning 1 test\nno newlinetest it ... ok\n{PASSED}"
+        ));
 
-        // When
-        let own = stripped(output);
-
-        // Then
-        assert_eq!(own, "\n");
+        assert_eq!(own, "no newline\n");
     }
 
     #[test]
-    fn says_whether_the_prefix_named_a_should_panic_test() {
-        // Given
-        let mut stripper = Stripper::new("must_panic");
-        let mut own = String::new();
+    fn keeps_the_reason_libtest_gives_itself() {
+        let (own, words) = read(&format!(
+            "\nrunning 1 test\ntest it - should panic ... FAILED\n\nfailures:\n\n---- it stdout ----\nnote: test did not panic as expected\n\nfailures:\n    it\n{FAILED}"
+        ));
 
-        // When
-        stripper.feed("\nrunning 1 test\ntest must_panic - should panic ... ok\n\ntest result: ok. 1 passed\n", &mut own);
-
-        // Then
-        assert!(stripper.should_panic());
-        assert_eq!(own, "\n");
+        assert_eq!(own, "note: test did not panic as expected\n");
+        assert!(words.should_panic());
     }
 
     #[test]
-    fn takes_the_last_unfinished_line_as_it_is() {
-        // When
-        let own = stripped("\nrunning 1 test\npartial output without a newline");
+    fn keeps_what_a_process_said_that_never_got_to_its_test() {
+        let (own, words) = read("error while loading shared libraries: no such file\n");
 
-        // Then
-        assert_eq!(own, "\npartial output without a newline\n");
-    }
-
-    #[test]
-    fn takes_an_unfinished_prefix_for_nothing() {
-        // Given — the test aborted after libtest printed the prefix and before it wrote more.
-        let mut stripper = Stripper::new("aborts");
-        let mut own = String::new();
-
-        // When
-        stripper.feed("\nrunning 1 test\ntest aborts ... ", &mut own);
-        stripper.finish(&mut own);
-
-        // Then
-        assert_eq!(own, "\n");
-    }
-
-    #[test]
-    fn reassembles_lines_taken_apart_across_chunks() {
-        // Given
-        let mut stripper = Stripper::new("fails");
-        let mut own = String::new();
-
-        // When
-        stripper.feed("\nrunning 1 t", &mut own);
-        stripper.feed("est\nthe sum is off\n", &mut own);
-        stripper.finish(&mut own);
-
-        // Then
-        assert_eq!(own, "\nthe sum is off\n");
-    }
-
-    #[test]
-    fn keeps_a_lone_ok_that_the_test_printed_before_its_end() {
-        // Given — only a lone "ok" before the summary is libtest's result word; one with words on
-        // the line is the test's own.
-        let output = "\nrunning 1 test\nok from the test itself\ntest passes ... ok\n\ntest result: ok. 1 passed\n";
-
-        // When
-        let own = stripped_of("passes", output);
-
-        // Then
-        assert_eq!(own, "\nok from the test itself\n");
-    }
-
-    #[test]
-    fn keeps_what_a_child_printed_before_libtest_started() {
-        // Given — a child that dies before libtest said it started: its words are the only account
-        // of why.
-        let mut stripper = Stripper::new("aborts");
-        let mut own = String::new();
-
-        // When
-        stripper.feed(
-            "error while loading shared libraries: no such file\n",
-            &mut own,
-        );
-        stripper.finish(&mut own);
-
-        // Then
         assert_eq!(own, "error while loading shared libraries: no such file\n");
+        assert!(!words.has_a_result());
+    }
+
+    #[test]
+    fn has_no_result_when_the_process_ended_before_its_summary() {
+        let (own, words) =
+            read("\nrunning 1 test\ntest result: ok. 1 passed; 0 failed\nunfinished");
+
+        assert_eq!(own, "test result: ok. 1 passed; 0 failed\nunfinished\n");
+        assert!(!words.passed() && !words.has_a_result());
+    }
+
+    #[test]
+    fn leaves_the_word_on_a_slow_test_to_the_runner() {
+        let (own, _) = read(&format!(
+            "\nrunning 1 test\ntest it has been running for over 60 seconds\ntest it ... ok\n{PASSED}"
+        ));
+
+        assert_eq!(own, "");
+    }
+
+    #[test]
+    fn puts_together_a_line_and_a_character_that_two_reads_took_apart() {
+        let written = format!("\nrunning 1 test\n✓ done\ntest it ... ok\n{PASSED}");
+        let inside_the_mark = written.find('✓').expect("the mark") + 1;
+        let (first, rest) = written.as_bytes().split_at(inside_the_mark);
+        let mut words = Words::of("it");
+        let mut own = String::new();
+
+        words.take(first, &mut own);
+        words.take(rest, &mut own);
+
+        assert_eq!(own, "✓ done\n");
     }
 }
