@@ -1,8 +1,9 @@
 name: Bazel
 
 # Builds every Bazel target and runs the tests among them — the hermetic ones, then the host-tools,
-# host-root and cgroups ones — through scripts/bazel-acceptance.sh, the runner developers use. qemu and
-# seatbelt tests are not run here.
+# host-root, cgroups and qemu ones — through scripts/bazel-acceptance.sh, the runner developers use.
+# The qemu tests run with the QEMU of //bazel:qemu, which Bazel builds (scripts/bazel-qemu.sh); the
+# seatbelt ones are macOS's and are not run here.
 #
 # Runs on every push to master, and on a pull request only when someone comments `#forcebazel` on it
 # (forcebazel.yml), which dispatches this workflow on the PR's head branch. It is not started by pull
@@ -208,14 +209,16 @@ jobs:
       # (bazel/linux_desktop_sysroot.bzl). What is left:
       # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
       # zsh, the login shell tddy-agent-launch's Coder back-channel test starts; tmux, OpenSSH and
-      # ripgrep, which the host-tools tests run (scripts/bazel-capabilities.sh names them).
+      # ripgrep, which the host-tools tests run, and xorriso, which the qemu tests start to make the
+      # seed ISOs (the QEMU itself is //bazel:qemu, which Bazel builds — scripts/bazel-capabilities.sh
+      # names what each capability needs).
       - &host-packages
-        name: Install pkg-config, zsh, tmux, OpenSSH and ripgrep
+        name: Install pkg-config, zsh, tmux, OpenSSH, ripgrep and xorriso
         run: |
           set -euo pipefail
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
-            pkg-config zsh tmux openssh-client openssh-server ripgrep
+            pkg-config zsh tmux openssh-client openssh-server ripgrep xorriso
 
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses;
       # without this they skip themselves, which the runner reports as a failure. It would also make
@@ -255,7 +258,7 @@ jobs:
           scripts/bazel-run.sh shutdown
           sudo systemd-run --pipe --wait --collect --quiet --same-dir \
             -p Delegate=yes -p User="$(id -un)" -p LimitNOFILE=65536 -p TasksMax=infinity --setenv=HOME="$HOME" -- \
-            "$PWD/scripts/bazel-acceptance.sh" --capabilities host-tools,host-root,cgroups "$RUNNER_TEMP/bazel-shard.txt"
+            "$PWD/scripts/bazel-acceptance.sh" --capabilities host-tools,host-root,cgroups,qemu "$RUNNER_TEMP/bazel-shard.txt"
 
       # The three steps below run after a red build too, but only when this shard got as far as its
       # share: a skipped `shard` step leaves no `targets`, which is not `'0'`.

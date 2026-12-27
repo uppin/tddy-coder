@@ -18,9 +18,11 @@
 # A list holds one directive per line (blank lines and `#` comments are ignored):
 #   build    <label>                 the target must build
 #   test     <label>                 the target must build and its test must pass
-#   qemu-test <label>                a non-hermetic qemu target: it must build here, and it is NOT
-#                                    run in this hermetic check (its qemu comes from the nix dev
-#                                    shell); run it with `./dev bazel test --config=qemu <label>`
+#   qemu-test <label>                a non-hermetic qemu target: it must build here, and it is run
+#                                    exactly like a `nonhermetic-test qemu <label>` line — only when
+#                                    `--capabilities` names `qemu`, with the QEMU of //bazel:qemu
+#                                    first on the tests' PATH on Linux (the host's on macOS);
+#                                    without it, built and not run
 #   nonhermetic-test <tag> <label>   a non-hermetic target requiring host capability `<tag>` (e.g.
 #                                    `host-root`, `cgroups`): it must build here, and it is run only
 #                                    when `--capabilities` names `<tag>`. `seatbelt` (the target applies
@@ -85,7 +87,6 @@ fi
 
 build_labels=()
 test_labels=()
-qemu_labels=()
 nonhermetic_entries=()
 macos_only_labels=()
 on_macos=false
@@ -112,7 +113,8 @@ for list in "${lists[@]}"; do
         ;;
       qemu-test)
         [[ ${#words[@]} -eq 2 ]] || die "$where: expected 'qemu-test <label>'"
-        qemu_labels+=("${words[1]}")
+        # A `qemu` capability runs them like any other named tag's, so they are a non-hermetic entry of it.
+        nonhermetic_entries+=("qemu ${words[1]}")
         build_labels+=("${words[1]}")
         ;;
       nonhermetic-test)
@@ -174,9 +176,6 @@ unique_tests=()
 while IFS= read -r label; do unique_tests+=("$label"); done < <(mapfile_unique "${test_labels[@]+"${test_labels[@]}"}")
 
 echo "bazel-acceptance: ${#lists[@]} list(s), ${#all_labels[@]} label(s) to build, ${#unique_tests[@]} test(s) to run, with $bazel_bin"
-if [[ ${#qemu_labels[@]} -gt 0 ]]; then
-  echo "bazel-acceptance: ${#qemu_labels[@]} non-hermetic qemu test(s) are built here but NOT run: their qemu comes from the nix dev shell — run them with ./dev bazel test --config=qemu ${qemu_labels[*]}"
-fi
 # The tags whose tests run here: the ones the caller names, in that order, and `seatbelt` on macOS.
 run_tags=(${capabilities[@]+"${capabilities[@]}"})
 $on_macos && run_tags+=(seatbelt)
@@ -250,7 +249,16 @@ while IFS= read -r tag; do
   fi
   marker="$(mktemp "${TMPDIR:-/tmp}/bazel-acceptance.XXXXXX")"
   tag_rc=0
-  run_bazel test --config="$tag" --test_arg=--show-output --keep_going -- "${tag_labels[@]}" || tag_rc=$?
+  extra=()
+  if [[ "$tag" == qemu ]]; then
+    # The tests start Bazel's QEMU (scripts/bazel-qemu.sh), first on the PATH they get; the rest is
+    # the clean PATH bazel-run.sh gives, which holds the xorriso and ssh they still take from the
+    # host. On macOS the module has no QEMU and the config forwards this PATH, which the capability
+    # check held the host's qemu-img on.
+    qemu_bin_dir="$("$ROOT/scripts/bazel-qemu.sh")" || die "building //bazel:qemu for the qemu tests failed; see the output above"
+    [[ -z "$qemu_bin_dir" ]] || extra+=("--test_env=PATH=$qemu_bin_dir:$CLEAN_PATH")
+  fi
+  run_bazel test --config="$tag" --test_arg=--show-output --keep_going ${extra[@]+"${extra[@]}"} -- "${tag_labels[@]}" || tag_rc=$?
   skips_nothing "$tag_rc" "$marker" "${tag_labels[@]}" || test_rc=1
   [[ $tag_rc -eq 0 ]] || test_rc=$tag_rc
   rm -f "$marker"
