@@ -1060,6 +1060,28 @@ in exchange for the same running-call behaviour locally and on a target, where t
 `printf` into `.tddy/hooks.log`. A matcher regex excluding the question tools was not used: the
 client-side rule is pinned by this repo's tests, Claude's matcher syntax is not.
 
+### The reporting hook refuses pattern kills
+
+Every agent session on a host shares one OS user, so a kill by pattern reaches the other sessions'
+agents, the daemon's spawn worker and their terminals. On 2026-12-26 an agent ran
+`pkill -f 'du -sk' -u <user>`: BSD `pkill` (macOS) stops reading options at the first operand, so
+`-u` and `<user>` became two more `-f` patterns, and the SIGTERM went to every process whose
+command line held the user's name. The reporting `PreToolUse` hook therefore reads the Bash command
+before reporting it and, when `session_hook::process_kill_guard` refuses it, prints Claude's own
+decision — `permissionDecision: "deny"` with a reason — before anything is reported, so a slow or
+unreachable daemon can never let the call through:
+
+- **Refused:** `pkill` with `-f` / `--full`, wherever the `f` sits (`-lf`, `-9 -f`, behind `sudo`,
+  `timeout`, `env`, `nice`, `xargs`, …), and any option written after the pattern of a `pkill` or a
+  `pgrep` — BSD reads it as another pattern, not an option.
+- **Allowed:** exact kills (`pkill -x name`), signals (`-9`, `-TERM`), `--`, redirections, and
+  `pgrep -f` with its options before the pattern — listing exactly what a kill would reach is how
+  pids should be chosen. Text that only mentions pkill (`echo`, `git commit -m`) passes.
+
+The reason names the safe alternatives: keep `$!` and `kill` that pid, or list with `pgrep -lf` and
+kill the exact pids. Only Claude sessions are covered: Antigravity has its own guard and decision
+shape, and sessions on a coder target run a POSIX hook without `tddy-tools`.
+
 ### Which transport a hook reports over
 
 Every hook command a host launch writes carries `--daemon <daemon_url> --daemon-socket '<path>'`, and
