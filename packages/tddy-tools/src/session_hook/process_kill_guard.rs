@@ -357,7 +357,7 @@ mod tests {
 
     #[test]
     fn the_incident_command_is_refused() {
-        let reason = refused("pkill -f 'du -sk' -u <user> 2>/dev/null; S=/tmp/x; cat $S/orph.txt");
+        let reason = refused("pkill -f 'du -sk' -u dev 2>/dev/null; S=/tmp/x; cat $S/orph.txt");
         assert!(reason.contains("pkill -f"), "{reason}");
     }
 
@@ -385,9 +385,9 @@ mod tests {
     #[test]
     fn an_option_after_the_pattern_is_refused_for_pkill_and_pgrep() {
         for command in [
-            "pkill node -u <user>",
+            "pkill node -u dev",
             "pkill -x cad-viewer -9",
-            "pgrep 'du -sk' -u <user>",
+            "pgrep 'du -sk' -u dev",
             "pgrep -l vite -f",
         ] {
             let reason = refused(command);
@@ -400,10 +400,10 @@ mod tests {
         for command in [
             "pgrep -lf 'tddy-coder/.worktrees/mine'",
             "pgrep -f vite",
-            "pgrep -u <user> -l node",
+            "pgrep -u dev -l node",
             "pkill -x cad-viewer",
             "pkill -TERM -x cad-viewer",
-            "pkill -u <user> -x cad-viewer",
+            "pkill -u dev -x cad-viewer",
             "kill 12345",
             "pkill -x -- -weird-name",
             "pkill -U 501 -x cad-viewer",
@@ -434,7 +434,7 @@ mod tests {
         let stdin = serde_json::json!({
             "hook_event_name": "PreToolUse",
             "tool_name": "Bash",
-            "tool_input": { "command": "pkill -f 'du -sk' -u <user>" }
+            "tool_input": { "command": "pkill -f 'du -sk' -u dev" }
         })
         .to_string();
 

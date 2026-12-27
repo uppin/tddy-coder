@@ -35,7 +35,7 @@ fn a_bash_call(command: &str) -> String {
 #[test]
 fn the_incident_command_is_denied_with_the_reason() {
     // Given the command that SIGTERMed every agent on the host
-    let stdin = a_bash_call("pkill -f 'du -sk' -u <user> 2>/dev/null; ls");
+    let stdin = a_bash_call("pkill -f 'du -sk' -u dev 2>/dev/null; ls");
 
     // When
     let decision =
@@ -56,7 +56,7 @@ fn the_incident_command_is_denied_with_the_reason() {
 
 #[test]
 fn an_option_after_a_pgrep_pattern_is_denied() {
-    let stdin = a_bash_call("pgrep 'du -sk' -u <user>");
+    let stdin = a_bash_call("pgrep 'du -sk' -u dev");
 
     let decision =
         pre_tool_use_guard_decision(&the_catch_all_pre_tool_use_hook(), "PreToolUse", &stdin)
