@@ -135,8 +135,9 @@ The `--daemon` flag starts a headless gRPC server (no TUI) suitable for systemd 
 The `tddy-e2e` package provides end-to-end tests using this gRPC interface:
 
 - **gRPC-driven tests**: Connect as a client, send intents, assert on presenter events (e.g. `grpc_clarification`, `grpc_full_workflow` in `packages/tddy-e2e/coder/tests/`, which start `tddy-coder` through the `tddy-e2e-coder` rig)
-- **PTY tests**: Spawn the binary in a pseudo-terminal, assert on rendered screen output (`pty_clarification` with termwright, run with `--ignored`)
-- Uses `tddy-demo` with StubBackend for deterministic, fast tests
+- **Terminal tests**: Read the terminal the program streams to a remote client and press its keys (`grpc_terminal_rpc`, `grpc_terminal_clients`, `grpc_terminal_snapshot`, in the same directory)
+- **Tests of the program's own terminal**: Start the program in a pseudo-terminal, assert on what it draws there (`own_terminal`)
+- The program runs with the stub agent (`--agent stub`) for deterministic, fast tests
 
 ## Affected Features
 

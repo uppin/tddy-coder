@@ -44,7 +44,6 @@ mod livekit_tests {
     }
 
     /// After interview→plan handoff, the stub may skip plan clarify; these markers cover the full stub run.
-    /// Kept 1:1 with `grpc_terminal_rpc` (see that file's header: same assertions, same strictness).
     fn stub_workflow_progressed(text: &str) -> bool {
         text.contains("Session dir:")
             || text.contains("AcceptanceTesting")

@@ -7,7 +7,7 @@
  *   1. Desktop (1280×720) must keep its terminal rendering unchanged when mobile joins.
  *   2. Mobile (375×667) must receive its own terminal output (not blank).
  *
- * Mirrors the gRPC-level test in grpc_concurrent_resize.rs but exercises the
+ * Mirrors the gRPC-level test in tddy-e2e/coder/tests/grpc_terminal_clients.rs but exercises the
  * full production LiveKit data-channel path.
  *
  * Requires:

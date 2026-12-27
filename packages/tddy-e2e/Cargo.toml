@@ -29,7 +29,5 @@ prost = "0.13"
 clap = { version = "4", features = ["derive"] }
 crossterm = "0.29"
 tokio = { version = "1", features = ["full"] }
-tokio-stream = "0.1"
-tonic = "0.12"
 uuid = { version = "1", features = ["v4"] }
 tddy-git-exec = { path = "../tddy-git-exec" }

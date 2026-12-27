@@ -676,7 +676,6 @@ esac
       "khronos-egl-no-pkg-config.patch",
       "wayland-sys-no-pkg-config.patch",
       "libspa-sys-manifest-dir.patch",
-      "yeslogic-fontconfig-sys-no-pkg-config.patch",
     ]);
     for (const patch of patches) {
       expect(existsSync(join(ROOT, "bazel", patch))).toBe(true);

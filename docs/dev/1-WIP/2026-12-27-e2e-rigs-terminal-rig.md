@@ -19,8 +19,8 @@ The suites serve `TerminalServiceVirtualTui` from a thread of the test. After th
 
 - `packages/tddy-e2e/screen` (`tddy-e2e-screen`, class `e2e_rig`): `screen_parser` and `input_encoding`, which need no workspace crate. `tddy-tui-testkit` re-exports both, so its users do not change.
 - `tddy_e2e_wire::terminal`, `CoderProcess::terminal()` and `.mouse()`.
-- `pty_full_workflow`, its screen read from the program's own terminal, and `pty_clarification`, which starts `tddy-demo` in a PTY.
-- `grpc_terminal_rpc`, `grpc_reconnect_acceptance`, `grpc_concurrent_resize`, `virtual_tui_sessions` and `virtual_tui_snapshot` as clients of the program.
+- The terminal suites as clients of the program: `grpc_terminal_rpc`, `grpc_terminal_clients` (concurrent, resizing and returning clients) and `grpc_terminal_snapshot`. Duplicates among the seven old files are merged with the union of their assertions.
+- `own_terminal`: `tddy-coder` in a pseudo-terminal, in place of `pty_full_workflow` and `pty_clarification`.
 - `virtual_tui_large_echo_char_by_char_direct_vt100`, in-process by design, moves to `packages/tddy-tui-testkit/tests/`; `rpc_frontend_resize` moves to the tests of the screen part.
 
 ## Boundaries
@@ -61,7 +61,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ### ⚠ DURING — rename the Rust `*_ghostty_virtual_terminal_e2e` tests — [`2026-11-08-rename-rust-ghostty-virtual-terminal-e2e-tests.md`](../todo/2026-11-08-rename-rust-ghostty-virtual-terminal-e2e-tests.md)
 
-This node renames the gRPC one. n5 renames the LiveKit one and closes the entry.
+The gRPC one is gone: its assertions are in `keys_lead_the_workflow_from_question_to_question`. n5 renames the LiveKit one and closes the entry.
 
 ## Technical Changes
 
@@ -75,19 +75,21 @@ They read the terminal the program serves.
 
 ## Acceptance Tests
 
-- `packages/tddy-e2e/coder/tests/grpc_terminal_rpc.rs` — its 8 gRPC tests
-- `…/pty_full_workflow.rs`, `…/pty_clarification.rs` — 1 each
-- `…/grpc_reconnect_acceptance.rs`, `…/grpc_concurrent_resize.rs`, `…/virtual_tui_sessions.rs` — 1 each
-- `…/virtual_tui_snapshot.rs` — both tests; the mouse one starts the program with `--mouse`
+- `packages/tddy-e2e/coder/tests/grpc_terminal_rpc.rs` — 5 tests
+- `…/grpc_terminal_clients.rs` — 3 tests
+- `…/grpc_terminal_snapshot.rs` — 2 tests; the mouse one starts the program with `--mouse`
+- `…/own_terminal.rs` — 2 tests
 - `packages/tddy-tui-testkit/tests/large_echo_direct.rs` — the in-process test
 - `packages/tddy-e2e/screen/tests/resize_encoding.rs` — the 2 encoding tests
 
 ## Scope
 
-- [ ] **Implementation**: the responsibilities above
-- [ ] **Testing**: every suite named above passes
+- [x] **Implementation**: the responsibilities above
+- [x] **Testing**: every suite named above passes
 - [ ] **Measured**: workspace libraries each moved suite links, and the minutes to rebuild and relink after a change in `tddy-core`, before and after
-- [ ] **Package Documentation**: `docs/dev/guides/testing.md` and the package's `README.md`
+- [x] **Package Documentation**: `docs/dev/guides/testing.md` and the package's `README.md`
+
+- [x] **Dependencies**: `termwright` and the 33 other third-party crates only it needed leave `Cargo.lock`, with the two Bazel annotations and the patch that existed for them
 
 ## Decisions & Trade-offs
 
@@ -99,12 +101,12 @@ _Recorded in the PR under `## Decisions`._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] PRD: none — test and build structure only, no product requirement changes
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)

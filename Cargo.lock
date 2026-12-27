@@ -13333,8 +13333,6 @@ dependencies = [
  "tddy-tui-testkit",
  "tddy-workflow-recipes",
  "tokio",
- "tokio-stream",
- "tonic 0.12.3",
  "uuid",
 ]
 
