@@ -519,7 +519,7 @@ mod livekit_tests {
 
         // Then — the full segmented echo appears in the vt100-parsed output
         // (120s as in the gRPC twin, so the test reports its own failure before
-        // nextest's 180s slow-timeout termination.)
+        // the target's timeout.)
         eventually_segmented_echo(
             &buf,
             &expected,

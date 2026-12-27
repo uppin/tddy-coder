@@ -10,8 +10,8 @@
 //! `cargo check --all-targets` and clippy are the assertions no edit that merely looks right can
 //! satisfy; the run's own report lines say what was widened, so a reviewer can see it.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 mod same_crate;

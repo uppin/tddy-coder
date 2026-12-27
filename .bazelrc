@@ -34,8 +34,8 @@ common --experimental_convenience_symlinks=ignore
 
 test --test_output=errors
 
-# Every Rust test runs through //bazel/test_runner, which gives each test a process of its own, as
-# cargo nextest does (docs/dev/guides/bazel.md). Set for `build`, which `test` and `run` inherit, so
+# Every Rust test runs through //bazel/test_runner, which gives each test a process of its own
+# (docs/dev/guides/bazel.md). Set for `build`, which `test` and `run` inherit, so
 # switching commands does not throw Bazel's analysis away.
 build --run_under=//bazel/test_runner
 
@@ -85,7 +85,7 @@ test:seatbelt --test_tag_filters=seatbelt
 # `scripts/bazel-run.sh`'s empty environment. A run without a server fails the tests loudly.
 test:livekit --test_env=LIVEKIT_TESTKIT_WS_URL
 test:livekit --test_tag_filters=livekit
-# As nextest ran them: up to four tests against the one server at a time (a 4-core runner's width,
+# Up to four tests against the one server at a time (a 4-core runner's width,
 # one test per process). A test that joins a server under its own room runs beside the others.
 test:livekit --local_test_jobs=4
 test:livekit --test_arg=--test-threads=1

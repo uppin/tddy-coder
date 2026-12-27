@@ -4,8 +4,7 @@
 //! `target/debug/<bin>`, which made every such suite debug-only: compiled with `--release`, it would
 //! either fail ("not built") or quietly execute a stale debug binary. These functions answer
 //! `target/<profile>/<bin>` for the profile the running test was built in, so the same suite runs
-//! against debug binaries under `cargo test` and against release binaries under
-//! `cargo test --release` or `cargo nextest run --cargo-profile release`.
+//! against debug binaries in a debug build and against release binaries in a release build.
 //!
 //! [`WORKSPACE_BIN_DIR_ENV`] overrides the directory, for a CI job that stages binaries elsewhere.
 //!

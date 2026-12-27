@@ -52,10 +52,8 @@ const A_WAIT_A_TEST_CAN_OUTLAST: Duration = Duration::from_secs(180);
 /// One rust-analyzer at a time within this binary.
 ///
 /// These suites are load-sensitive: two servers indexing at once on a shared runner is how a
-/// generous budget still expires. Under `cargo nextest` each test is its own process and the
-/// `rust-analyzer` test group in `.config/nextest.toml` is what holds the line; this is the same
-/// rule for a plain `cargo test`, which runs a binary's tests on several threads and never reads
-/// that file.
+/// generous budget still expires. Each test is a process of its own and the Bazel target runs them
+/// one at a time; this is the same rule for a test binary run by hand, whose tests share a process.
 ///
 /// Tokio's mutex rather than the standard library's: the guard is held across the server spawn,
 /// which is an await, and it does not poison — a test that fails holding it leaves the next one

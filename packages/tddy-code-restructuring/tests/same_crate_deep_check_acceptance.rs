@@ -10,8 +10,8 @@
 //! The acceptance suites for the two operations apply plans; none of them ran `check --deep`, which is
 //! why nothing caught it before a real plan did.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 mod same_crate;

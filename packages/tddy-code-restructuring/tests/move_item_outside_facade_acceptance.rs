@@ -10,8 +10,8 @@
 //! The consumer is a second package in the workspace, so "outside the crate" is a fact the reference
 //! set states and not a guess from a visibility keyword.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 mod same_crate;

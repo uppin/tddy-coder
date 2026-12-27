@@ -9,8 +9,8 @@
 //! wrong self type, a path left naming the old type or a `use` missing all fail it. A caller left
 //! pointing at the old type fails it too, and that is the documented outcome, not a defect.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 mod same_crate;
