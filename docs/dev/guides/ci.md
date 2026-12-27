@@ -17,8 +17,8 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
 and a test alone when only it changed. Everything is selected when the module, the flags, `bazel/`, the root manifests
-or the lint changed. A pull request is compared with its merge-base with `master`, a push to `master` with the commit
-before it.
+or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
+the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
 
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those jobs, in this order. With no
 Rust change they pass. When the compile job fails, the other two never start and all three checks are red. A test that

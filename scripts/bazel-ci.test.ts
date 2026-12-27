@@ -316,17 +316,18 @@ describe("the Bazel workflow", () => {
   });
 
   /** The range the selection step picks, with the scripts it runs replaced by a print of their arguments. */
-  const rangeFor = (env: { EVENT: string; REF: string }) => {
+  const rangeFor = (env: { EVENT: string; REF: string; PASSED?: string }) => {
     const select = stepRunning(job("bazel-changed"), /bazel-affected\.ts/)?.run ?? "";
     const out = join(mkdtempSync(join(tmpdir(), "select-")), "output");
-    const script = `bun() { echo "$@"; }\n${select}`;
-    spawnSync("bash", ["-c", script], { env: { PATH: process.env.PATH, RUNNER_TEMP: "/t", GITHUB_OUTPUT: out, BEFORE: "before", HEAD: "head", ...env } });
+    const script = `bun() { echo "$@"; }; gh() { echo "\${PASSED:-}"; }\n${select}`;
+    spawnSync("bash", ["-c", script], { env: { PATH: process.env.PATH, RUNNER_TEMP: "/t", GITHUB_OUTPUT: out, GITHUB_REPOSITORY: "o/r", HEAD: "head", ...env } });
     return /bazel-affected\.ts (.*) --query/.exec(readFileSync(out, "utf8"))?.[1];
   };
 
   test.each([
     ["a pull request is compared with master", { EVENT: "pull_request", REF: "refs/pull/1/merge" }, "--master origin/master --head head"],
-    ["a push to master is compared with the commit before it", { EVENT: "push", REF: "refs/heads/master" }, "--master before --head head"],
+    ["a push to master is compared with the last commit that passed", { EVENT: "push", REF: "refs/heads/master", PASSED: "passed" }, "--master passed --head head"],
+    ["a push to master takes everything when none has passed", { EVENT: "push", REF: "refs/heads/master" }, "--all"],
     ["a manual run on master takes everything", { EVENT: "workflow_dispatch", REF: "refs/heads/master" }, "--all"],
   ])("%s", (_, env, range) => {
     expect(rangeFor(env)).toBe(range);
@@ -390,7 +391,7 @@ describe("the Bazel workflow", () => {
     expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
   });
 
-  test("asks for no more than read access, plus the retention jobs' actions write", () => {
+  test("asks for no more than read access, and for actions write in the retention jobs alone", () => {
     // When
     const { permissions, jobs } = bazel();
     const widened = Object.entries(jobs).flatMap(([key, of]) => (of.permissions ? [[key, of.permissions]] : []));
@@ -398,6 +399,7 @@ describe("the Bazel workflow", () => {
     // Then
     expect(permissions).toEqual({ contents: "read", "pull-requests": "read" });
     expect(Object.fromEntries(widened)).toEqual({
+      "bazel-changed": { actions: "read", contents: "read" },
       "bazel-cache-retention": { actions: "write", contents: "read" },
       "bazel-changed-retention": { actions: "write", contents: "read", "pull-requests": "read" },
     });

@@ -371,6 +371,9 @@ jobs:
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    permissions:
+      actions: read # the runs of master
+      contents: read
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
       compiled: ${{ steps.compiled.outputs.key }}
@@ -389,18 +392,21 @@ jobs:
       - *query
 
       # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A push to
-      # master: from the commit it was at before. A dispatch on master: everything.
+      # master: from the last commit whose own run passed, since GitHub drops a waiting run when the next push comes,
+      # and what that one would have tested is then tested here. A dispatch on master: everything.
       - name: Select the changed Rust code
         id: scope
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then
-            range=(--master "$BEFORE" --head "$HEAD")
+            passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/bazel.yml/runs?branch=master&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty')"
+            if [ -n "$passed" ]; then range=(--master "$passed" --head "$HEAD"); else range=(--all); fi
           elif [ "$REF" = refs/heads/master ]; then
             range=(--all)
           else
