@@ -72,24 +72,26 @@ async fn builds_the_same_service_roster_for_the_embedded_runtime_as_for_the_bina
 
 #[tokio::test]
 async fn leaves_the_configured_web_port_unbound_when_built_for_an_embedded_host() {
-    // Given a configuration naming a web port that is free
+    // Given a configuration naming a web port, held bound by this test for the whole build —
+    // a runtime that bound the port would fail its build against the held listener
     let port = a_free_tcp_port().await;
     let data_dir = tempfile::tempdir().expect("a data directory");
+    let _listener = TcpListener::bind(("127.0.0.1", port))
+        .await
+        .expect("no loopback port was available");
 
-    // When the runtime is built for an embedding process
-    let _runtime = runtime::build(
+    // When the runtime is built for an embedding process while the port is held
+    let built = runtime::build(
         a_daemon_config_with_a_livekit_block(port, data_dir.path()),
         RuntimeOptions::for_embedded(
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         ),
     )
-    .await
-    .expect("the embedded runtime did not build");
+    .await;
 
-    // Then the port is still free — an embedded daemon serves no HTTP
-    TcpListener::bind(("127.0.0.1", port))
-        .await
-        .expect("the embedded runtime bound the configured web port");
+    // Then the build succeeds — an embedded daemon serves no HTTP, so the held port was never
+    // contended
+    let _runtime = built.expect("the embedded runtime did not build");
 }
 
 #[tokio::test]

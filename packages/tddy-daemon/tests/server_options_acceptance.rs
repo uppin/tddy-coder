@@ -1,24 +1,22 @@
-//! Acceptance: `run_server` takes its wiring as a `RunServerOptions` struct and serves exactly
+//! Acceptance: `run_server_on` takes its wiring as a `RunServerOptions` struct and serves exactly
 //! the surface it served as twelve positional arguments — the bundle, the SPA fallback,
-//! `/api/config` and the ConnectRPC route.
+//! `/api/config` and the ConnectRPC route — on a listener the caller already bound.
 //!
 //! The `docs/dev/todo/` entry that asked for this is closed and removed; the reasoning lives in
 //! `docs/dev/changesets/2026-09-09-unbundle-host-worktree-services.md`.
 
 use std::path::Path;
-use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::json;
 use tddy_coder::web_server::{ClientAllowedAgent, ClientSandboxedCodebaseSupport};
 use tddy_daemon::config::DaemonConfig;
-use tddy_daemon::server::{run_server, serving_sandboxed_codebase_support, RunServerOptions};
+use tddy_daemon::server::{run_server_on, serving_sandboxed_codebase_support, RunServerOptions};
 use tddy_daemon_auth::auth::github_auth_flow;
 use tddy_daemon_sandbox::workspace_tool_sandbox::workspace_sandbox_platform_support;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, ServiceEntry};
-use tddy_testing_commons::wait::eventually_awaiting;
 use tempfile::TempDir;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
@@ -43,10 +41,8 @@ fn a_web_bundle() -> TempDir {
 
 /// Options that serve `bundle` on loopback with the full client-visible configuration a daemon
 /// with LiveKit switched on would carry, so `/api/config` has something meaningful to serve.
-fn options_serving(bundle: &Path, port: u16) -> RunServerOptions {
+fn options_serving(bundle: &Path) -> RunServerOptions {
     RunServerOptions {
-        host: "127.0.0.1".to_string(),
-        port,
         bundle_path: bundle.to_path_buf(),
         rpc_entries: vec![],
         livekit_url: Some("wss://livekit.example".to_string()),
@@ -69,18 +65,7 @@ fn options_serving(bundle: &Path, port: u16) -> RunServerOptions {
     }
 }
 
-/// A port that is free at this moment, so the server under test binds where the test looks.
-async fn a_free_tcp_port() -> u16 {
-    let listener = TcpListener::bind(("127.0.0.1", 0))
-        .await
-        .expect("no loopback port was available");
-    listener
-        .local_addr()
-        .expect("the bound listener has no address")
-        .port()
-}
-
-/// A running `run_server`: where to reach it, and how to stop it.
+/// A running `run_server_on`: where to reach it, and how to stop it.
 struct RunningServer {
     host: String,
     port: u16,
@@ -105,41 +90,31 @@ impl RunningServer {
     }
 }
 
-/// `run_server` running with `options`, once it answers on the port they name.
+/// `run_server_on` running with `options`, on a listener the test bound itself — the port is
+/// never released between the bind and the server taking it, and a bound listener accepts at
+/// once, so there is no readiness wait.
 ///
 /// The harness replaces `options.shutdown_rx` with its own channel, because stopping the server
 /// is how every test in this file ends.
 async fn a_server_running_with(options: RunServerOptions) -> RunningServer {
     let (stop, shutdown_rx) = oneshot::channel();
-    let host = options.host.clone();
-    let port = options.port;
-    let served = tokio::spawn(run_server(RunServerOptions {
-        shutdown_rx: Some(shutdown_rx),
-        ..options
-    }));
-
-    // 5s: a safety net for a loaded machine's first bind, not an expected duration — the probe
-    // returns as soon as the listener accepts, which is milliseconds locally.
-    let address = format!("{host}:{port}");
-    eventually_awaiting(
-        "the server to accept connections",
-        Duration::from_secs(5),
-        || {
-            let address = address.clone();
-            async move {
-                let reached: Result<(), String> = TcpStream::connect(&address)
-                    .await
-                    .map(|_| ())
-                    .map_err(|error| format!("connecting to {address} failed: {error}"));
-                reached
-            }
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("no loopback port was available");
+    let address = listener
+        .local_addr()
+        .expect("the bound listener has no address");
+    let served = tokio::spawn(run_server_on(
+        listener,
+        RunServerOptions {
+            shutdown_rx: Some(shutdown_rx),
+            ..options
         },
-    )
-    .await;
+    ));
 
     RunningServer {
-        host,
-        port,
+        host: address.ip().to_string(),
+        port: address.port(),
         stop,
         served,
     }
@@ -166,11 +141,42 @@ async fn body_of(url: String) -> String {
 }
 
 #[tokio::test]
+async fn serves_on_a_listener_its_caller_already_bound() {
+    // Given a listener the test bound itself, on the port it therefore still holds
+    let bundle = a_web_bundle();
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("no loopback port was available");
+    let address = listener
+        .local_addr()
+        .expect("the bound listener has no address");
+    let (stop, shutdown_rx) = oneshot::channel();
+    let served = tokio::spawn(run_server_on(
+        listener,
+        RunServerOptions {
+            shutdown_rx: Some(shutdown_rx),
+            ..options_serving(bundle.path())
+        },
+    ));
+
+    // When the page it serves is fetched
+    let page = body_of(format!("http://{}/", address)).await;
+
+    // Then it answers at the coordinate the caller bound, not one the server chose itself
+    assert_eq!(page, "<!doctype html><title>tddy</title>");
+    stop.send(())
+        .expect("the server stopped listening for shutdown");
+    served
+        .await
+        .expect("the server task panicked")
+        .expect("run_server did not exit cleanly");
+}
+
+#[tokio::test]
 async fn serves_the_bundle_index_at_the_root_path() {
     // Given
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
-    let server = a_server_running_with(options_serving(bundle.path(), port)).await;
+    let server = a_server_running_with(options_serving(bundle.path())).await;
 
     // When
     let page = body_of(server.url("/")).await;
@@ -184,8 +190,7 @@ async fn serves_the_bundle_index_at_the_root_path() {
 async fn serves_a_bundle_asset_at_its_own_path() {
     // Given
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
-    let server = a_server_running_with(options_serving(bundle.path(), port)).await;
+    let server = a_server_running_with(options_serving(bundle.path())).await;
 
     // When
     let asset = body_of(server.url("/assets/app.js")).await;
@@ -199,8 +204,7 @@ async fn serves_a_bundle_asset_at_its_own_path() {
 async fn falls_back_to_the_bundle_index_for_a_client_side_route() {
     // Given
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
-    let server = a_server_running_with(options_serving(bundle.path(), port)).await;
+    let server = a_server_running_with(options_serving(bundle.path())).await;
 
     // When
     let page = body_of(server.url("/sessions/some-session-id")).await;
@@ -214,8 +218,7 @@ async fn falls_back_to_the_bundle_index_for_a_client_side_route() {
 async fn serves_the_client_configuration_the_options_carry_at_api_config() {
     // Given
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
-    let server = a_server_running_with(options_serving(bundle.path(), port)).await;
+    let server = a_server_running_with(options_serving(bundle.path())).await;
 
     // When
     let config: serde_json::Value = serde_json::from_str(&body_of(server.url("/api/config")).await)
@@ -241,10 +244,9 @@ async fn serves_the_client_configuration_the_options_carry_at_api_config() {
 async fn tells_the_page_livekit_is_off_when_the_options_disable_it() {
     // Given
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
     let server = a_server_running_with(RunServerOptions {
         livekit_enabled: false,
-        ..options_serving(bundle.path(), port)
+        ..options_serving(bundle.path())
     })
     .await;
 
@@ -261,12 +263,11 @@ async fn tells_the_page_livekit_is_off_when_the_options_disable_it() {
 async fn serves_the_jail_capability_the_options_carry_at_api_config() {
     // Given a daemon whose workspace jail confines filesystem writes outside the checkout
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
     let server = a_server_running_with(RunServerOptions {
         sandboxed_codebase: Some(ClientSandboxedCodebaseSupport {
             confines_filesystem: true,
         }),
-        ..options_serving(bundle.path(), port)
+        ..options_serving(bundle.path())
     })
     .await;
 
@@ -287,12 +288,11 @@ async fn serves_the_jail_capability_the_options_carry_at_api_config() {
 async fn serves_the_jail_capability_of_a_host_whose_jail_shares_the_filesystem_root() {
     // Given a daemon whose jail confines process and network but not writes outside the checkout
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
     let server = a_server_running_with(RunServerOptions {
         sandboxed_codebase: Some(ClientSandboxedCodebaseSupport {
             confines_filesystem: false,
         }),
-        ..options_serving(bundle.path(), port)
+        ..options_serving(bundle.path())
     })
     .await;
 
@@ -313,10 +313,9 @@ async fn serves_the_jail_capability_of_a_host_whose_jail_shares_the_filesystem_r
 async fn omits_the_jail_capability_entirely_for_a_host_that_can_hold_no_jail() {
     // Given a daemon on a platform with no sandbox backend to hold a jail
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
     let server = a_server_running_with(RunServerOptions {
         sandboxed_codebase: None,
-        ..options_serving(bundle.path(), port)
+        ..options_serving(bundle.path())
     })
     .await;
 
@@ -345,10 +344,9 @@ fn a_daemon_config_with_github(github: Option<&str>) -> DaemonConfig {
 /// binary decides it.
 async fn api_config_of_a_daemon_configured_with(config: &DaemonConfig) -> serde_json::Value {
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
     let server = a_server_running_with(RunServerOptions {
         auth_flow: github_auth_flow(config),
-        ..options_serving(bundle.path(), port)
+        ..options_serving(bundle.path())
     })
     .await;
     let served = serde_json::from_str(&body_of(server.url("/api/config")).await)
@@ -439,13 +437,12 @@ fn tells_the_page_a_linux_jail_does_not_confine_writes_outside_the_checkout() {
 async fn answers_the_rpc_route_with_a_service_the_options_carry() {
     // Given
     let bundle = a_web_bundle();
-    let port = a_free_tcp_port().await;
     let server = a_server_running_with(RunServerOptions {
         rpc_entries: vec![ServiceEntry {
             name: "tddy.EchoService",
             service: std::sync::Arc::new(EchoService),
         }],
-        ..options_serving(bundle.path(), port)
+        ..options_serving(bundle.path())
     })
     .await;
 

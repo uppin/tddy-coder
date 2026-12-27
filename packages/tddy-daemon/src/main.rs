@@ -204,30 +204,32 @@ fn main() -> anyhow::Result<()> {
             }
         });
 
-        let res = tddy_daemon::server::run_server(tddy_daemon::server::RunServerOptions {
+        let res = tddy_daemon::server::run_server(
             host,
             port,
-            bundle_path,
-            rpc_entries: daemon.entries,
-            livekit_url,
-            common_room,
-            livekit_enabled,
-            daemon_instance_id,
-            // The same capability the common-room advertisement publishes, read from the same
-            // function — so a daemon with no common room still tells the page it serves whether it
-            // can hold a jailed checkout, and what that jail confines.
-            sandboxed_codebase: tddy_daemon::server::serving_sandboxed_codebase_support(),
-            // The flow of the auth service `daemon.entries` registered, decided by the same function
-            // that registered it — and the one `GetClientConfig` answers from.
-            auth_flow: tddy_daemon_auth::auth::github_auth_flow(&daemon.config),
-            allowed_agents,
-            debug: web_debug,
-            lifecycle_telegram: daemon.lifecycle_telegram,
-            // The serving path wraps the roster in the instrumented service, so every web RPC
-            // is counted on the same registry the private listener scrapes.
-            metrics: daemon.metrics.clone(),
-            shutdown_rx: daemon.relay_shutdown, // Some(rx) in relay mode; None otherwise
-        })
+            tddy_daemon::server::RunServerOptions {
+                bundle_path,
+                rpc_entries: daemon.entries,
+                livekit_url,
+                common_room,
+                livekit_enabled,
+                daemon_instance_id,
+                // The same capability the common-room advertisement publishes, read from the same
+                // function — so a daemon with no common room still tells the page it serves whether it
+                // can hold a jailed checkout, and what that jail confines.
+                sandboxed_codebase: tddy_daemon::server::serving_sandboxed_codebase_support(),
+                // The flow of the auth service `daemon.entries` registered, decided by the same function
+                // that registered it — and the one `GetClientConfig` answers from.
+                auth_flow: tddy_daemon_auth::auth::github_auth_flow(&daemon.config),
+                allowed_agents,
+                debug: web_debug,
+                lifecycle_telegram: daemon.lifecycle_telegram,
+                // The serving path wraps the roster in the instrumented service, so every web RPC
+                // is counted on the same registry the private listener scrapes.
+                metrics: daemon.metrics.clone(),
+                shutdown_rx: daemon.relay_shutdown, // Some(rx) in relay mode; None otherwise
+            },
+        )
         .await;
 
         // Stop the private listener with the web one: the sender's drop resolves the serve

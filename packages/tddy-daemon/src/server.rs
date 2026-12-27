@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_coder::web_server::{
-    serve_web_bundle_with_shutdown, ClientAllowedAgent, ClientConfig,
+    serve_web_bundle_on, serve_web_bundle_with_shutdown, ClientAllowedAgent, ClientConfig,
     ClientSandboxedCodebaseSupport,
 };
 use tddy_connectrpc::connect_router;
@@ -15,16 +15,14 @@ use crate::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_telegram_control::telegram_notifier::{send_daemon_lifecycle_message, TelegramSender};
 
-/// Everything [`run_server`] needs to bring the daemon's HTTP surface up.
+/// Everything [`run_server`] and [`run_server_on`] need to bring the daemon's HTTP surface up.
 ///
 /// One struct rather than a positional list because the fields are wiring a caller assembles
 /// piecemeal — every one of them reads as a name at the call site, and adding or removing a
-/// service is a field, not a renumbering.
+/// service is a field, not a renumbering. Where the listener binds is not one of them: the
+/// caller binds and hands the listener to [`run_server_on`], or names the address to
+/// [`run_server`].
 pub struct RunServerOptions {
-    /// Interface the HTTP listener binds to (daemon `listen.web_host`).
-    pub host: String,
-    /// Port the HTTP listener binds to (daemon `listen.web_port`).
-    pub port: u16,
     /// Directory holding the built `tddy-web` bundle, served as static files with an
     /// `index.html` fallback for client-side routes. Empty in relay mode, which serves no page.
     pub bundle_path: PathBuf,
@@ -99,11 +97,51 @@ pub fn rpc_service_for(
     }
 }
 
-/// Start the web server with static bundle and RPC services.
-pub async fn run_server(options: RunServerOptions) -> anyhow::Result<()> {
+/// Start the web server with static bundle and RPC services, binding `host:port` first.
+///
+/// The Telegram "started" message goes out before the bind, so a daemon that cannot reach
+/// Telegram fails startup rather than running unannounced; a bind failure surfaces as the error
+/// [`serve_web_bundle_with_shutdown`] names.
+pub async fn run_server(
+    host: impl AsRef<str>,
+    port: u16,
+    options: RunServerOptions,
+) -> anyhow::Result<()> {
+    serve(
+        options,
+        ToBind {
+            host: host.as_ref().to_string(),
+            port,
+        },
+    )
+    .await
+}
+
+/// Start the web server on a listener the caller already bound.
+///
+/// The caller binds — with port 0 when it does not care which port it gets — and keeps the
+/// listener, so the port is never released between the bind and the server taking it. Use
+/// [`run_server`] when the server itself should bind.
+pub async fn run_server_on(
+    listener: tokio::net::TcpListener,
+    options: RunServerOptions,
+) -> anyhow::Result<()> {
+    serve(options, ListenerAlreadyBound(listener)).await
+}
+
+/// What [`serve`] starts the HTTP server on: a listener the caller bound, or an address to bind.
+enum ToBindOrAlreadyBound {
+    ListenerAlreadyBound(tokio::net::TcpListener),
+    ToBind { host: String, port: u16 },
+}
+
+use ToBindOrAlreadyBound::{ListenerAlreadyBound, ToBind};
+
+/// Everything [`run_server`] and [`run_server_on`] do besides taking the listener: the Telegram
+/// "started" message, the RPC router, the client configuration and the shutdown wiring — shared,
+/// because the two entry points differ only in who holds the bind.
+async fn serve(options: RunServerOptions, on: ToBindOrAlreadyBound) -> anyhow::Result<()> {
     let RunServerOptions {
-        host,
-        port,
         bundle_path,
         rpc_entries,
         livekit_url,
@@ -164,15 +202,29 @@ pub async fn run_server(options: RunServerOptions) -> anyhow::Result<()> {
         }
     };
 
-    serve_web_bundle_with_shutdown(
-        host.as_str(),
-        port,
-        bundle_path,
-        rpc_router,
-        Some(client_config),
-        shutdown,
-    )
-    .await
+    match on {
+        ListenerAlreadyBound(listener) => {
+            serve_web_bundle_on(
+                listener,
+                bundle_path,
+                rpc_router,
+                Some(client_config),
+                shutdown,
+            )
+            .await
+        }
+        ToBind { host, port } => {
+            serve_web_bundle_with_shutdown(
+                host,
+                port,
+                bundle_path,
+                rpc_router,
+                Some(client_config),
+                shutdown,
+            )
+            .await
+        }
+    }
 }
 
 async fn shutdown_signal() {

@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use tddy_daemon::server::{rpc_service_for, run_server, RunServerOptions};
+use tddy_daemon::server::{rpc_service_for, run_server_on, RunServerOptions};
 use tddy_metrics::DaemonMetrics;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, ServiceEntry};
 
@@ -35,36 +35,30 @@ fn a_message() -> RpcMessage {
     )
 }
 
-/// A free loopback port, discovered by binding port 0 first. The bind is released before the
-/// server takes it, so a parallel test could steal it in theory — the standard test tradeoff,
-/// and a stolen port fails the bind loudly rather than serving the wrong thing.
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .expect("bind a discovery listener")
-        .local_addr()
-        .expect("a bound listener has a local address")
-        .port()
+/// The web server's options over `bundle_path`, with the shutdown channel that stops it.
+fn web_options(
+    bundle_path: std::path::PathBuf,
+) -> (RunServerOptions, tokio::sync::oneshot::Sender<()>) {
+    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
+    let options = RunServerOptions {
+        bundle_path,
+        rpc_entries: vec![],
+        livekit_url: None,
+        common_room: None,
+        livekit_enabled: false,
+        daemon_instance_id: "metrics-test".to_string(),
+        sandboxed_codebase: None,
+        auth_flow: None,
+        allowed_agents: vec![],
+        debug: None,
+        lifecycle_telegram: None,
+        metrics: None,
+        shutdown_rx: Some(shutdown_rx),
+    };
+    (options, shutdown_tx)
 }
 
-/// Wait until the listener accepts connections (5 s safety net for a loaded machine's first
-/// bind — the probe returns as soon as the listener accepts, milliseconds locally).
-async fn wait_until_accepting(port: u16) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    loop {
-        if tokio::net::TcpStream::connect(("127.0.0.1", port))
-            .await
-            .is_ok()
-        {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the web listener never started accepting connections"
-        );
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    }
-}
-
+/// The response body of `GET path` on the web listener at `port`.
 async fn get(path: &str, port: u16) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
@@ -83,39 +77,20 @@ async fn get(path: &str, port: u16) -> String {
     response
 }
 
-fn web_options(
-    port: u16,
-    bundle_path: std::path::PathBuf,
-) -> (RunServerOptions, tokio::sync::oneshot::Sender<()>) {
-    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
-    let options = RunServerOptions {
-        host: "127.0.0.1".to_string(),
-        port,
-        bundle_path,
-        rpc_entries: vec![],
-        livekit_url: None,
-        common_room: None,
-        livekit_enabled: false,
-        daemon_instance_id: "metrics-test".to_string(),
-        sandboxed_codebase: None,
-        auth_flow: None,
-        allowed_agents: vec![],
-        debug: None,
-        lifecycle_telegram: None,
-        metrics: None,
-        shutdown_rx: Some(shutdown_rx),
-    };
-    (options, shutdown_tx)
-}
-
 #[tokio::test]
 async fn the_web_listener_serves_no_metrics() {
-    // Given the daemon's own web listener on a free port, over an empty bundle directory
+    // Given the daemon's own web server on a listener the test bound itself, over an empty
+    // bundle directory — the port stays the test's, so no other process can take it in between
     let bundle = tempfile::tempdir().expect("a bundle dir");
-    let port = free_port();
-    let (options, shutdown) = web_options(port, bundle.path().to_path_buf());
-    let server = tokio::spawn(run_server(options));
-    wait_until_accepting(port).await;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("a loopback port");
+    let port = listener
+        .local_addr()
+        .expect("a bound listener has a local address")
+        .port();
+    let (options, shutdown) = web_options(bundle.path().to_path_buf());
+    let server = tokio::spawn(run_server_on(listener, options));
 
     // When scraped where the private listener would answer
     let response = get("/metrics", port).await;
