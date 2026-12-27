@@ -127,8 +127,8 @@ describe("bazel-changed.ts", () => {
     for (const [name, labels] of Object.entries(lists)) writeFileSync(join(dir, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
     return dir;
   };
-  const run = (command: string, selection: string, env: Record<string, string>) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dir, "bazel-changed.ts"), command, "--selection", selection], {
+  const run = (command: string, selection: string, env: Record<string, string>, ...more: string[]) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dir, "bazel-changed.ts"), command, "--selection", selection, ...more], {
       env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env },
       encoding: "utf8",
     });
@@ -175,6 +175,23 @@ describe("bazel-changed.ts", () => {
 
   test("a Bazel that leaves no events fails the tests", () => {
     expect(run("test", selection, aFakeBazel().env).status).toBe(1);
+  });
+
+  test("names the tests that failed in a file, and not those without a result", () => {
+    // Given: a Bazel that reports one failed test, and stops before the other is done
+    const [bin, failed] = [mkdtempSync(join(tmpdir(), "bazel-")), join(mkdtempSync(join(tmpdir(), "failed-")), "tests.txt")];
+    const event = JSON.stringify({ id: { testSummary: { label: TEST } }, testSummary: { overallStatus: "FAILED" } });
+    writeFileSync(join(bin, "bazel"), `#!/bin/sh\nfor arg; do case "$arg" in --build_event_json_file=*) echo '${event}' > "\${arg#*=}";; esac; done\nexit 3\n`, { mode: 0o755 });
+
+    // When
+    run("test", aSelection({ build: [], check: [], tests: [TEST, OTHER_TEST] }), { TDDY_BAZEL: join(bin, "bazel") }, "--failed-tests", failed);
+
+    // Then
+    expect(readFileSync(failed, "utf8")).toBe(`${TEST}\n`);
+  });
+
+  test.each([["build", "--discard-tested"], ["lint", "--failed-tests=x"], ["test", "--retry"]])("%s refuses %s", (command, option) => {
+    expect(run(command, selection, aFakeBazel().env, option).status).toBe(2);
   });
 
   test("a selection with no test to run passes without starting Bazel", () => {

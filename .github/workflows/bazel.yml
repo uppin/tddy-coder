@@ -615,7 +615,7 @@ jobs:
         run: |
           set -euo pipefail
           serve=(--dir ~/.cache/bazel-results --from ~/.cache/bazel-results-of-master --read ~/.cache/bazel-changed)
-          if [ "$KIND" = tests ]; then serve+=(--tests); fi
+          if [ "$KIND" = tests ]; then serve+=(--tests --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"); fi
           nohup bun scripts/bazel-results-cache.ts --port 8917 "${serve[@]}" > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
@@ -633,7 +633,9 @@ jobs:
 
       - name: Run the tests
         id: work
-        run: bun scripts/bazel-changed.ts test --selection ~/.cache/bazel-changed/selection --discard-tested
+        run: >-
+          bun scripts/bazel-changed.ts test --selection ~/.cache/bazel-changed/selection --discard-tested
+          --failed-tests "$RUNNER_TEMP/failed-tests.txt"
 
       # The three steps below run after a red test run too, but not when the job never got to the tests.
       - name: Convert the test logs to JUnit
@@ -661,15 +663,15 @@ jobs:
           annotate_only: true
           detailed_summary: true
 
-      # After a failure and a cancellation too: the next run then repeats only what failed or changed. Of a cancelled
-      # run nobody knows what would have failed.
+      # After a failure and a cancellation too: the next run then repeats only what failed or changed.
+      # This step is red when a test passed with the inputs it failed with in an earlier run: a flaky test is red.
       - &finish-results
-        name: Drop the oldest results above 2 GB
+        name: Fail on a flaky test, and drop the oldest results above 2 GB
         if: ${{ always() && steps.work.outcome != 'skipped' }}
-        env:
-          FAILURES: ${{ steps.work.outcome != 'cancelled' && '&failures=keep' || '' }}
         run: |
-          curl --silent --show-error --fail -X POST "http://127.0.0.1:8917/finish?above=2000000000$FAILURES"
+          failed="$RUNNER_TEMP/failed-tests.txt"
+          touch "$failed" # the lint has none, and a cancelled run may have written none
+          curl --silent --show-error --fail-with-body -X POST --data-binary "@$failed" 'http://127.0.0.1:8917/finish?above=2000000000'
           du -sh ~/.cache/bazel-results
 
       - &save-results
