@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use tddy_supervisor::request::{SessionState, SessionStatus};
 
-pub use tddy_task::child_exit::{exit_channel, ChildExit, ExitReceiver, ExitSender, HolderGone};
+pub use tddy_task_api::api::{exit_channel, ChildExit, ExitReceiver, ExitSender, HolderGone};
 
 use crate::child_signal::{ReapGate, ToolSignal};
 use crate::spawn_worker::{SpawnClient, SpawnRequest, WorkerRequest, WorkerResponse};

@@ -24,7 +24,7 @@ use tddy_service::proto::worktree::{
     SessionWorktreeRequest, StreamWorktreeStatsRequest, WorktreeDirEntry, WorktreeFileChunk,
     WorktreeRow, WorktreeService, WorktreeStatsEvent, WorktreeSyncState,
 };
-use tddy_task::IdleTimeoutTracker;
+use tddy_task_idle::IdleTimeoutTracker;
 
 use crate::project_storage;
 use crate::pull_request_view::SessionPullRequests;

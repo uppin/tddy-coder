@@ -17,7 +17,8 @@ tddy-changeset = { path = "../tddy-changeset" }
 # `#fs-port`: job layout, job records and channel manifests go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-session-store = { path = "../tddy-session-store" }
-# The task registry an action job is tracked in. Depends on no crate above this one.
+# The task registry an action job is tracked in. Depends on no crate above this one; the
+# job's status type is `tddy-task`'s interface value, reached through this crate's re-export.
 tddy-task = { path = "../tddy-task" }
 
 [dev-dependencies]

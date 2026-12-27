@@ -32,7 +32,7 @@ tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-fs-mem = { path = "../tddy-fs/mem" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-task = { path = "../tddy-task" }
+tddy-task-idle = { path = "../tddy-task/idle" }
 tokio-stream = "0.1"
 tddy-service = { path = "../tddy-service" }
 tddy-projects = { path = "../tddy-projects" }
