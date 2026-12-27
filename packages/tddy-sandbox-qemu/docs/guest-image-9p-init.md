@@ -46,9 +46,9 @@ Runs as the last BusyBox `sysvinit` script (`/etc/init.d/S99tddy-sandbox`, invok
 
 1. Mounts the two reserved 9p shares read-only: `tddy-plan` (carries `plan.json`, written
    host-side by `plan_config_dir()`/`guest_plan_json()` in
-   [`../src/argv.rs`](../src/argv.rs)) and `tddy-runner` (the directory containing the
-   cross-compiled `tddy-sandbox-runner` binary, see
-   [`../../tddy-sandbox-runner/docker/musl-cross/`](../../tddy-sandbox-runner/docker/musl-cross/)).
+   [`../src/argv.rs`](../src/argv.rs)) and `tddy-runner` (the directory containing a
+   `tddy-sandbox-runner` binary that runs in the guest; nothing in this repository builds one
+   for a musl guest).
 2. Reads `plan.json`'s `mounts` array and mounts each host-declared share (tags
    `tddy-mount0`, `tddy-mount1`, ... — assigned by *array position*, see the gotcha below)
    at its `jail` path (or `host` path, if `jail` is `null` — same "None = same path"

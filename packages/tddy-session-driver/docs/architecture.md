@@ -12,7 +12,7 @@ It is **not** shipped: `./release`, `./install`, `./publish.sh` and the
 `dev` set of `bazel/binaries.tsv` do not build or install it. Run it from the checkout:
 
 ```bash
-cargo run -p tddy-session-driver -- --target coder:<owner>/<workspace> --worktree <path> --agent claude …
+scripts/bazel-run.sh run //packages/tddy-session-driver -- --target coder:<owner>/<workspace> --worktree <path> --agent claude …
 ```
 
 ## Usage

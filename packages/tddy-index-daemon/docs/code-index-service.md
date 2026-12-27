@@ -399,6 +399,6 @@ Every suite runs against `fake_lsp`, `tddy-lsp`'s deterministic fake, reached th
 Run the production tier deliberately:
 
 ```bash
-./dev cargo test -p tddy-index-daemon --test warm_index_production -- --ignored --test-threads=1
-./dev cargo test -p tddy-index-daemon --test detached_daemon_production -- --ignored --test-threads=1
+./test -p tddy-index-daemon --test warm_index_production -- --ignored --test-threads=1
+./test -p tddy-index-daemon --test detached_daemon_production -- --ignored --test-threads=1
 ```

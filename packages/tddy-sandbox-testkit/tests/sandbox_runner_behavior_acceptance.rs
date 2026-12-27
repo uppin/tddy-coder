@@ -119,7 +119,7 @@ async fn sandbox_runner_streams_demo_tui_dimensions_on_session_channel() {
         let demo_tui = demo_tui_binary();
         assert!(
             demo_tui.exists(),
-            "build tddy-demo-tui before running: cargo build -p tddy-demo-tui"
+            "tddy-demo-tui not built. Run the test with ./test, which builds it"
         );
         let tmp = tempfile::tempdir().unwrap();
         let (args, egress, plan) = runner_args(tmp.path(), &demo_tui);

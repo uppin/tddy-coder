@@ -5,8 +5,8 @@ The workflow engine: runs a recipe's goal graph against a coding backend, drives
 ## Quick Start
 
 ```bash
-cargo build -p tddy-workflow-engine
-cargo test -p tddy-workflow-engine
+scripts/bazel-run.sh build //packages/tddy-workflow-engine:all
+./test -p tddy-workflow-engine
 ```
 
 ## Dependencies

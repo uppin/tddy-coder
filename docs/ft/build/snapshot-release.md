@@ -14,8 +14,8 @@ notes name the commit, the build time and every checksum. The previous
 snapshot's assets are replaced in place, so the download URLs never change.
 
 To make that snapshot mean something, master CI itself switches to release: it
-builds release binaries, runs the Rust tests and the web tests against them,
-and only then publishes. PR CI keeps building debug.
+builds the release binaries, and the Bazel checks run the Rust tests and lint
+on the same commit. PR CI keeps building debug.
 
 ## Downloading
 
@@ -49,11 +49,9 @@ of them ran on stock Ubuntu 22.04 and 24.04 — and that the desktop bundles nee
   (`scripts/bazel-bins.sh`, `-c opt`), the same way `./release` does, and only
   the final binaries leave the job. They link against the system loader, so
   none of them needs a nix store path.
-- `Rust tests`, `Rust e2e tests` and the web shards run against release
-  binaries; suites resolve workspace binaries by profile, never by a literal
-  `target/debug/` path.
-- A check-less **cache feed** still compiles the debug workspace and test
-  targets so PR runs restore warm caches. PR runs are unchanged.
+- `Rust tests` (the Bazel shards and the release build) and the web shards run
+  against release binaries; suites resolve workspace binaries by profile, never
+  by a literal `target/debug/` path.
 - `Snapshot package (<triple>)` checks that the binaries are portable
   (`scripts/check-portable-binary.sh`, no rewriting, no nix), packs them and
   smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` builds the desktop bundles.
@@ -85,8 +83,9 @@ published. Every decision the workflow makes lives in
 
 ## Publisher behaviour
 
-Runs on `workflow_run` of CI and Web (completed, master only — never a PR, a
-fork, or a dispatch on another branch), serialised (`snapshot-release`
+Runs on `workflow_run` of CI, Web and Bazel (completed, master only — never a
+PR, a fork, or a dispatch on another branch); the run it publishes is the CI
+push run of the same commit. Serialised (`snapshot-release`
 concurrency, no cancellation). It force-moves the `snapshot` tag, uploads
 assets with the same names (`--clobber`), deletes assets no longer produced,
 rewrites the notes, and marks the release a pre-release. It never moves

@@ -30,7 +30,7 @@ fn tools_binary() -> PathBuf {
 /// probe exits and the seatbelt diagnostics, so a spawn failure can be read by a human. It
 /// asserts nothing, so it can never fail — and running it on every `cargo test` would pay for a
 /// real Seatbelt spawn to produce output nobody reads. Run it deliberately:
-/// `cargo test -p tddy-daemon-sandbox --test sandbox_runner_inspect -- --ignored --nocapture`.
+/// `./test -p tddy-daemon-sandbox --test sandbox_runner_inspect -- --ignored --nocapture`.
 #[test]
 #[ignore = "debugging script: prints seatbelt spawn diagnostics, asserts nothing"]
 fn sandbox_runner_inspect_seatbelt_spawn() {

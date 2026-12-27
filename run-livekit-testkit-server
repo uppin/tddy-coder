@@ -13,7 +13,7 @@
 #
 # To reuse in tests:
 #   export LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:PORT
-#   cargo test -p tddy-livekit -p tddy-livekit-testkit
+#   scripts/bazel-livekit.sh
 #
 # Or: eval $(./run-livekit-testkit-server | grep '^export ')
 #
@@ -105,6 +105,6 @@ echo "LiveKit testkit server at ${ws_url} (container: ${CONTAINER_NAME})"
 echo ""
 echo "To run tests against this instance:"
 echo "  export LIVEKIT_TESTKIT_WS_URL=${ws_url}"
-echo "  cargo test -p tddy-livekit -p tddy-livekit-testkit"
+echo "  scripts/bazel-livekit.sh"
 echo ""
 echo "To stop and remove: ./run-livekit-testkit-server --stop"

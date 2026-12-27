@@ -8,12 +8,12 @@ dispatches the tool call.
 
 ### Build
 ```bash
-cargo build -p tddy-session-tool-client
+scripts/bazel-run.sh build //packages/tddy-session-tool-client:all
 ```
 
 ### Test
 ```bash
-cargo test -p tddy-session-tool-client
+./test -p tddy-session-tool-client
 ```
 
 ## Architecture

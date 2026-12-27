@@ -24,7 +24,7 @@ Check for development documentation and active investigations, and show the rele
 
 ### 1. Discover Failures
 
-- Run `cargo test` to get the full picture of failing tests.
+- Run `./test -p <package>` to get the full picture of the failing tests.
 - If the output is too large, use `./verify` and read `.verify-result.txt`.
 - List all failing tests with their package and module.
 
@@ -36,7 +36,7 @@ Order failing tests by dependency -- fix foundational/unit tests before integrat
 
 For each failing test, in order. Do not move on to the next test until the current fix is verified.
 
-**a. Isolate**: Run the single test with `cargo test -p <package> -- <test_name>` to get detailed output. Enable debug logging for full visibility while diagnosing (e.g. `DEBUG=*`, or a narrower `DEBUG=<namespace>:*`, for the JS/Cypress packages). Isolation removes noise from other tests and makes the root cause easier to see.
+**a. Isolate**: Run the single test with `./test -p <package> -- <test_name>` to get detailed output. Enable debug logging for full visibility while diagnosing (e.g. `DEBUG=*`, or a narrower `DEBUG=<namespace>:*`, for the JS/Cypress packages). Isolation removes noise from other tests and makes the root cause easier to see.
 
 **b. Diagnose root cause**: Determine if the failure is:
 - **Production code issue** -- the code has a bug and the test is correct.
@@ -59,13 +59,13 @@ Also ask:
 - Tests are linear: setup, act, assert
 - Given/When/Then structure, one behavior per test, named page-object/driver helpers (no raw selectors in test bodies), meaningful fixture values
 
-**e. Verify**: Run `cargo test -p <package> -- <test_name>` to confirm the fix. Confirm the fix addresses the root cause, not the symptom, that the test passes consistently, and that any temporary debug logging added while diagnosing has been removed.
+**e. Verify**: Run `./test -p <package> -- <test_name>` to confirm the fix. Confirm the fix addresses the root cause, not the symptom, that the test passes consistently, and that any temporary debug logging added while diagnosing has been removed.
 
 ### 4. Full Suite Verification
 
 After fixing all individual tests:
-- Run `cargo test` for the full suite.
-- Run `cargo clippy -- -D warnings`.
+- Run `./test -p <package>` for the whole package; the rest is CI's.
+- Run `scripts/bazel-lint.sh //packages/<pkg>:all`.
 - Confirm: no newly skipped tests (without a stated reason), no flaky tests, and no leftover debug code in production or test files.
 
 ## Common Failure Patterns
@@ -89,7 +89,7 @@ After fixing all individual tests:
 ### Final Results
 
 ```
-<full cargo test output>
+<full test output>
 ```
 
 - Total: X tests

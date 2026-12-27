@@ -7,7 +7,7 @@ and — for tasks that ask for them — a bounded line log, labels and a persist
 
 ### Development
 ```bash
-cargo build -p tddy-task
+scripts/bazel-run.sh build //packages/tddy-task:all
 ```
 
 ### Testing

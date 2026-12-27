@@ -6,8 +6,8 @@
 //! members, at the positions the edits address; that what lands compiles and lints clean; and that
 //! `check --deep` says, before anything is written, every widening `apply` then makes.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 

@@ -15,7 +15,7 @@ When **`livekit.common_room`** is configured, the daemon runs **`oauth_loopback_
 Module tests live in **`oauth_loopback_tunnel.rs`** (metadata pick helpers) and **`codex_oauth_participant_metadata.rs`** (the metadata shape). Full LiveKit coverage remains in **`tddy-livekit`** **`rpc_scenarios`** when a testkit is available.
 
 ```bash
-cargo test -p tddy-daemon-livekit oauth
+./test -p tddy-daemon-livekit -- oauth
 ```
 
 ## Logging

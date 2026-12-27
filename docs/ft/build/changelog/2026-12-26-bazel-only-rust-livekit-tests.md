@@ -10,7 +10,7 @@
   `LIVEKIT_TESTKIT_WS_URL`, runs the set through `bazel test --config=livekit`, and stops what it
   started — a failed run included, its status kept. A run without a server fails the tests loudly
   instead of starting 37 containers.
-- **`--config=livekit`** forwards the server variable and keeps nextest's width
+- **`--config=livekit`** forwards the server variable and runs four suites at a time
   (`--local_test_jobs=4`, `--test-threads=1`); `livekit` is a capability of
   `scripts/bazel-capabilities.sh` (`docker`, `curl`).
 - **CI's `Rust LiveKit e2e tests`** runs the script on ubuntu-24.04 through the Bazel check's recipe

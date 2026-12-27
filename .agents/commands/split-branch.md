@@ -212,9 +212,9 @@ git commit -m "Split: [new branch functionality]"
 
 Verify it builds and passes its own tests **with the other slice absent**:
 ```bash
-cargo build
-cargo clippy -- -D warnings
-cargo fmt
+scripts/bazel-run.sh build //packages/<pkg>:all
+scripts/bazel-lint.sh //packages/<pkg>:all
+scripts/bazel-lint.sh --fix-format
 ./test -p <touched-package>      # fast loop
 ./test                           # full workspace before pushing
 ```
@@ -247,8 +247,8 @@ git commit -m "Split: removed [moved functionality]"
 
 Verify the same way:
 ```bash
-cargo build
-cargo clippy -- -D warnings
+scripts/bazel-run.sh build //packages/<pkg>:all
+scripts/bazel-lint.sh //packages/<pkg>:all
 ./test
 ```
 
@@ -257,16 +257,16 @@ cargo clippy -- -D warnings
 **New branch:**
 ```bash
 git switch new-feature-branch
-cargo build
-cargo clippy -- -D warnings
+scripts/bazel-run.sh build //packages/<pkg>:all
+scripts/bazel-lint.sh //packages/<pkg>:all
 ./test
 ```
 
 **Original branch:**
 ```bash
 git switch original-branch
-cargo build
-cargo clippy -- -D warnings
+scripts/bazel-run.sh build //packages/<pkg>:all
+scripts/bazel-lint.sh //packages/<pkg>:all
 ./test
 ```
 
@@ -274,7 +274,7 @@ Both must build, lint clean, and have working tests. Two further checks that a p
 catch:
 
 - **Tests went with their code.** A slice whose tests all landed on the other branch is not
-  independently reviewable, whatever `cargo build` says. Each branch should own the tests that prove
+  independently reviewable, whatever `scripts/bazel-run.sh build //packages/<pkg>:all` says. Each branch should own the tests that prove
   its own behaviour.
 - **No leftover stubs.** If either branch needed an `unimplemented!()`, a `todo!()` or a `TODO(split)`
   to compile, the slices are dependent — restore from backup and use `/split-pr-to-stack`. Any
@@ -294,7 +294,7 @@ Mark procedure complete in `tmp/split-*.md`:
 ✅ Complete
 
 ## Verification
-- New branch builds (`cargo build`): ✅
+- New branch builds (`scripts/bazel-run.sh build //packages/<pkg>:all`): ✅
 - New branch clippy clean: ✅
 - New branch tests pass (`./test`): ✅
 - Original branch builds: ✅
@@ -343,8 +343,8 @@ per branch with a **distinct slug**, per `docs/dev/guides/changelog-merge-hygien
 - [X files changed]
 
 **Status:**
-- `cargo build`: ✅
-- `cargo clippy -- -D warnings`: ✅
+- `scripts/bazel-run.sh build //packages/<pkg>:all`: ✅
+- `scripts/bazel-lint.sh //packages/<pkg>:all`: ✅
 - `./test`: ✅ (evidence: `.verify-result.txt`)
 - Commit: [commit hash]
 
@@ -355,8 +355,8 @@ per branch with a **distinct slug**, per `docs/dev/guides/changelog-merge-hygien
 - [Y files changed]
 
 **Status:**
-- `cargo build`: ✅
-- `cargo clippy -- -D warnings`: ✅
+- `scripts/bazel-run.sh build //packages/<pkg>:all`: ✅
+- `scripts/bazel-lint.sh //packages/<pkg>:all`: ✅
 - `./test`: ✅ (evidence: `.verify-result.txt`)
 - Commit: [commit hash]
 - Force-push required (branch was reset): yes/no
@@ -445,7 +445,7 @@ whichever branch merges first, or on `master` as a separate small PR
 
 **Clippy fails on one branch only:**
 - Dead code, unused imports or unused `mod` left behind by the removal
-**Fix**: `cargo clippy -- -D warnings` on both branches is part of verification, not an afterthought
+**Fix**: `scripts/bazel-lint.sh //packages/<pkg>:all` on both branches is part of verification, not an afterthought
 
 **One branch silently became the other's dependency:**
 - A trait, type or module the second branch uses only exists on the first

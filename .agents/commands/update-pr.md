@@ -22,8 +22,8 @@ branch is already current, so running it costs nothing.
 You should:
 
 1. Run code quality checks and fix any issues, scoped to what you touched:
-   - `cargo fmt`
-   - `cargo clippy -- -D warnings`
+   - `scripts/bazel-lint.sh --fix-format`
+   - `scripts/bazel-lint.sh //packages/<pkg>:all`
    - `./test -p <package>` for the packages this branch changes (`./test` also writes
      `.verify-result.txt` — read it for evidence rather than trusting an exit code you cannot see).
      Say which packages you scoped the run to.

@@ -1,7 +1,7 @@
 name: Snapshot release
 
-# Publishes the rolling `snapshot` pre-release: after every push to master whose CI and Web runs
-# both finished green, release `snapshot` (a pre-release) points at that commit and carries the
+# Publishes the rolling `snapshot` pre-release: after every push to master whose CI, Web and Bazel
+# runs all finished green, release `snapshot` (a pre-release) points at that commit and carries the
 # platform tarballs, the .debs, the Linux desktop app's .debs and AppImages, the web bundle and
 # SHA256SUMS, with notes naming the commit, the build time, the glibc floor and every checksum
 # (#snapshot 3/4; the desktop assets #snapshot 4/4).
@@ -18,7 +18,7 @@ name: Snapshot release
 
 on:
   workflow_run:
-    workflows: ["CI", "Web"]
+    workflows: ["CI", "Web", "Bazel"]
     types: [completed]
     branches: [master]
   workflow_dispatch:
@@ -80,8 +80,11 @@ jobs:
           restore-prefixes-first-match: nix-${{ runner.os }}-
           save: false # ci.yml's rust-build is the sole writer; see the comment there
 
-      # The run whose artifacts get published: the triggering run, or the latest successful push
-      # run on master for a hand dispatch.
+      # The run whose artifacts get published: for a hand dispatch the latest successful CI push run on
+      # master; for a workflow_run trigger the CI push run of the same commit — the triggering run may be
+      # Web's or Bazel's, and the binaries are CI's artifacts, so CI's run of that commit is looked up.
+      # A commit with no CI push run leaves the run id empty: the decision below refuses it for its
+      # unfinished checks, and nothing else reads the id.
       - name: Resolve the CI run to publish
         id: ci-run
         run: |
@@ -90,8 +93,12 @@ jobs:
             read -r run_id sha <<< "$(gh run list --workflow CI --branch master --event push \
               --status success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')"
           else
-            run_id="${{ github.event.workflow_run.id }}"
             sha="${{ github.event.workflow_run.head_sha }}"
+            run_id="$(gh run list --workflow CI --branch master --event push --status success \
+              --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            if [ -z "$run_id" ]; then
+              echo "no CI push run of $sha yet — the decision refuses on its unfinished checks"
+            fi
           fi
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -129,8 +136,8 @@ jobs:
         run: |
           echo "snapshot not published: ${{ steps.decide.outputs.reason }}"
 
-      # The decision already proved every check on this sha green — including Web's — so a
-      # successful Web run for it exists; this names it so its bundle can be fetched.
+      # The decision already proved every check on this sha green — Web's and Bazel's included — so
+      # a successful Web run for it exists; this names it so its bundle can be fetched.
       - name: Resolve the Web run for the same commit
         if: steps.decide.outputs.publish == 'true'
         id: web-run

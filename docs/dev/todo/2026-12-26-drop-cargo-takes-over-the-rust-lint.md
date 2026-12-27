@@ -1,28 +1,22 @@
-# 2026-12-26 — Move the required `Rust lint` check to `scripts/bazel-lint.sh`
+# 2026-12-26 — the Rust lint is Bazel's; the lint-coverage guard still misses a binary's modules
 
 **Category:** Future enhancement
 **Source:** [#1402](https://github.com/uppin/tddy-coder/pull/1402) (`#bazel-only-rust` 6/16), for 15/16 drop-cargo
 
-## What remains
+## What closed
 
-`Rust lint` in `ci.yml` runs cargo's `fmt` and `clippy` and is the required check. `Bazel lint` in `bazel.yml` runs
-`scripts/bazel-lint.sh` beside it ([bazel.md § Lint](../guides/bazel.md#lint)).
+`Rust lint` runs `scripts/bazel-lint.sh` over everything and no workflow lints with cargo; the required name is
+Bazel's, asserted by `scripts/rust-tests-ci.test.ts`. The `Bazel lint` job left `bazel.yml`, so one head is linted
+once.
 
-## Why deferred
+## What is still open
 
-cargo stays until Bazel covers what its lint covers, and the two have not been compared on one head in CI.
+`scripts/bazel-lint.test.ts`'s guard for uncompiled binary tests ("a binary whose own file holds tests has a target
+that compiles them") reads only the binary's root file for `#[cfg(test)]`, not the modules under it: a binary whose
+in-crate tests live in a module file still compiles none of them, and the guard passes. Extend the check to follow
+the binary's modules (`mod` declarations of the root file, recursively) the way the rustfmt aspect follows a crate's
+module tree.
 
-## What would close it
-
-drop-cargo asserts, with tests:
-
-- The job named `Rust lint` in `ci.yml` runs `scripts/bazel-lint.sh` and no cargo. The ruleset requires that name.
-- `Bazel lint` leaves `bazel.yml` and the `Bazel` check's `needs`, so one head is linted once.
-- The lint runner names no target it cannot build.
-- Both lints have been green on one head.
-
-Settle before cargo goes:
-
-- rustfmt is the nightly `rules_rust` pins, not stable.
-- Nothing lints `cfg(not(tddy_bazel_api))` code.
-- `scripts/bazel-lint.test.ts` finds untested binaries by their root file only, not by the modules under it.
+Two standing facts, not defects to fix here: rustfmt is the dated nightly `rules_rust` pins, not cargo's stable one
+([bazel.md § Lint](../guides/bazel.md#lint)); `cfg(not(tddy_bazel_api))` code lints empty until the dual API builds
+go, which is [16/16's](2026-12-26-drop-cargo-after-every-build-is-on-bazel.md) work.

@@ -54,8 +54,8 @@ first as the first slice of this one.
 **Done 2026-11-15** (`livekit-compat-tests` changeset, `docs/dev/changesets/2026-11-15-livekit-compat-tests.md`):
 clause 3's package and clause 4's CI half. `tddy-livekit-compat-tests` now holds the 24 LiveKit
 contract suites from `tddy-livekit`, `tddy-daemon-livekit`, `tddy-e2e` and `tddy-coder-cli`, moved
-with `move_test_binary_to_crate`; `.config/rust-livekit-e2e.filterset` selects that package plus the
-testkit's own suites, and `Rust LiveKit e2e tests` is its own PR check. `livekit_test_placement.rs`
+with `move_test_binary_to_crate`; they are `livekit` Bazel targets, and `Rust LiveKit e2e tests` is
+their own PR check. `livekit_test_placement.rs`
 in that package pins the split and names the logic suites below as the remaining set.
 
 **Done 2026-11-15, second node** (`docs/dev/changesets/2026-11-15-in-memory-common-room.md`): the

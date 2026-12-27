@@ -1,6 +1,7 @@
 //! `LiveKitRoomConnector` joins a real LiveKit room and wraps it as a `RoomSession` — see `packages/tddy-room-client/docs/room-client.md`.
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests --test room_connector
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-room_connector`
 
 use std::sync::Arc;
 use std::time::Duration;

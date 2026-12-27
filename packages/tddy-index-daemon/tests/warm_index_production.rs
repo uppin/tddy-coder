@@ -9,7 +9,7 @@
 //! Run them deliberately:
 //!
 //! ```bash
-//! ./dev cargo test -p tddy-index-daemon --test warm_index_production -- --ignored --test-threads=1
+//! ./test -p tddy-index-daemon --test warm_index_production -- --ignored --test-threads=1
 //! ```
 //!
 //! `--test-threads=1` is not optional: two rust-analyzers indexing at once on one machine is how a

@@ -3,8 +3,8 @@
 //! item on the crate's public path, and the names only the parent's tests reach re-exported for the
 //! test build alone.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 

@@ -8,8 +8,8 @@
 //! already-extracted module. The assist had repointed that module's import and then rewritten the
 //! call beside it as `modname::split_claude_extra_args(…)`, a path that names nothing there.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 

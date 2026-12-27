@@ -10,7 +10,7 @@ then runs the mirror. Credentials, the room join, the sync loop and the git comm
 [`tddy-session-sync`](../tddy-session-sync/README.md), which names no LiveKit crate and builds no binary.
 
 ```bash
-cargo build --release -p tddy-session-sync-cli    # what ./release runs
+./release    # what ships the binary
 ```
 
 `tests/cli_acceptance.rs` runs the built binary, including that it never prints the value of a token

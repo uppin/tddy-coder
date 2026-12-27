@@ -23,14 +23,8 @@ const workflow = (file: string) =>
   };
 const text = (file: string) => readFileSync(join(WORKFLOWS, file), "utf8");
 
-/** ci.yml jobs that compile or test Rust today (release-only snapshot/cache-feed jobs included). */
+/** ci.yml jobs that compile or test Rust. */
 const RUST_JOBS = [
-  "rust-lint",
-  "rust-test-build",
-  "rust-test-shard",
-  "rust-test",
-  "rust-e2e-shard",
-  "rust-e2e",
   "rust-livekit-e2e",
   "rust-build",
   "rust-build-arm64",

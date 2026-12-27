@@ -84,7 +84,7 @@ the wrap is the operator's, in an order they choose and track themselves, and it
   merge, release and deploy, and a manual check the operator runs in their own environment
   ("restart `./web-dev`, sign in, see the prompt").
 - **Pre-wrap, a checklist item**: a scope item, an acceptance criterion, a named test, and a scoped
-  local gate (`./test -p <pkg>`, `cargo clippy -p <pkg>`) — each `[x]` with its evidence, or a
+  local gate (`./test -p <pkg>`, `scripts/bazel-lint.sh //packages/<pkg>:all`) — each `[x]` with its evidence, or a
   recorded deferral.
 
 Every box is therefore closable before the wrap, and a wrapped change carries no unchecked ones. A

@@ -1,4 +1,4 @@
-# 2026-12-22 — Bazel: `sandbox_runner_behavior_acceptance` is not confirmed on macOS
+# 2026-12-22 — Bazel: `sandbox_runner_behavior_acceptance` is not confirmed on macOS, and its failures print nothing
 
 **Category:** Future enhancement
 **Source:** `#bazel-rust-2` 12/19 (`feature/bazel-rust-2/sandbox-runner`, PR #1313); narrowed by `#bazel-only-rust` 5/16 (PR #1401)
@@ -13,10 +13,10 @@ That test also failed on a macOS host, with no failure text, **and it failed the
 path may not be the macOS cause, and the test has not been run on macOS since. The acceptance lists run it on every
 host, so `scripts/bazel-acceptance.sh --all` on macOS may fail on it.
 
-The missing failure text has its own cause: the test runs the runner in-process
-(`run_exec_plan`), which replaces the process's panic hook with one that writes to the egress dir
-(`install_sandbox_panic_hook`, `packages/tddy-sandbox-runner/src/runner.rs`). A failed assertion in any of the
-file's tests therefore prints nothing.
+The missing failure text is still in the code: the test runs the runner in-process (`run_exec_plan`), and
+`install_sandbox_panic_hook` (`packages/tddy-sandbox-runner/src/runner.rs`) replaces the process's panic hook with one
+that writes the panic to the boot log and the failure marker only — it does not call the hook it replaced. A failed
+assertion in any of the file's tests therefore prints nothing.
 
 ## What would close it
 

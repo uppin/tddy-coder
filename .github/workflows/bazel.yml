@@ -5,30 +5,25 @@ name: Bazel
 # The qemu tests run with the QEMU of //bazel:qemu, which Bazel builds (scripts/bazel-qemu.sh); the
 # seatbelt ones are macOS's and are not run here.
 #
-# Runs on every push to master, and on a pull request only when someone comments `#forcebazel` on it
-# (forcebazel.yml), which dispatches this workflow on the PR's head branch. It is not started by pull
-# requests themselves (operator decision, 2026-12-26): beside the cargo checks it jammed CI.
+# Bazel is the only thing that builds this repository's Rust. This workflow carries the two Rust
+# checks the master ruleset requires, by name: the sum of the jobs below is the check `Rust tests`
+# and its lint is the check `Rust lint`. It runs on every pull request, every push to master and a
+# manual dispatch.
 #
 #   Bazel selection       picks the targets (scripts/bazel-affected.ts) and hands the list on
 #   Bazel shard i/N       builds and tests its share of the list (scripts/bazel-shards.ts) and
-#                         reports one case per Rust test on the job and in its bazel-report artifact
-#                         (scripts/bazel-junit.ts)
+#                         reports one case per Rust test on the job and in its bazel-report and
+#                         junit-rust-shard artifacts (scripts/bazel-junit.ts)
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
-#                         master ships (scripts/bazel-release-check.sh)
-#   Bazel lint            clippy and rustfmt over the whole workspace, whatever the selection, after
-#                         proving on canaries that both reject what they must (scripts/bazel-lint.sh).
-#                         Beside CI's `Rust lint`, which stays cargo's and stays required
-#   Bazel                 the check: passes only when none of the jobs above failed or was cancelled
-#   Bazel result          on a dispatch off the default branch: posts that outcome on the commit as the
-#                         status `Bazel`, which is how a #forcebazel run shows on its pull request, and
-#                         each shard's as `Bazel / tests shard i/N`
-#
-# Not a required check: cargo stays the build of record, a red run blocks no merge, and the
-# snapshot release (snapshot.yml) waits only on CI and Web. See docs/dev/guides/ci.md § Bazel check.
+#                         master ships (scripts/bazel-release-check.sh); in the sum
+#   Rust lint             clippy and rustfmt over the whole workspace, whatever the selection, after
+#                         proving on canaries that both reject what they must (scripts/bazel-lint.sh)
+#   Rust tests            the check: the sum of the selection, the shards and the release build;
+#                         passes only when none of them failed or was cancelled
 #
 # Runs on Ubuntu 24.04. The C/C++ toolchain, libclang and the media libraries (PipeWire, SPA,
-# GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369), so this check needs #1369 on its base; the
-# jobs install only what Bazel does not deliver, and what the capability tests run.
+# GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369); the jobs install only what Bazel does not
+# deliver, and what the capability tests run.
 #
 # A Bazel cache (the repository cache's downloads) is written by `master` only: on a push to master,
 # `Bazel cache` fetches everything every target needs, trims the repository cache to what that
@@ -43,13 +38,16 @@ name: Bazel
 # them.
 
 on:
+  # The pull_request trigger is ci.yml's: every ready pull request builds and tests here.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   # Every target, and the only runs that save the cache.
   push:
     branches: [master]
-  # A dispatch, which is also what a `#forcebazel` comment sends, builds every target.
   workflow_dispatch:
 
-# One run per branch: a second `#forcebazel` on a PR replaces the run in flight.
+# One run per branch: a new push to a pull request cancels the run in flight — the older result is
+# worthless once the branch moves.
 #
 # A master push is never cancelled: each one is the run that saves the cache, and cancelling it for
 # the next push would leave a busy master never saving. Master runs queue instead.
@@ -142,10 +140,9 @@ jobs:
           scripts/bazel-run.sh query //... --output=streamed_jsonproto > "$RUNNER_TEMP/bazel-query.jsonl"
           echo "$(wc -l < "$RUNNER_TEMP/bazel-query.jsonl") rule(s) in the workspace"
 
-      # Pushes and dispatches build everything. The pull_request half has no trigger while the check runs
-      # on request only; it stays for the day Bazel is the build of record and runs on every PR again.
-      # A pull_request's checkout is the merge commit; the diff runs from the merge-base with
-      # origin/master to the PR head — cumulative, so a stacked PR builds its parents' changes too.
+      # Pull requests build what they affect: the diff runs from the merge-base with origin/master
+      # to the PR head — cumulative, so a stacked PR builds its parents' changes too. Master
+      # pushes and dispatches build everything.
       - name: Select affected targets
         id: select
         env:
@@ -270,16 +267,27 @@ jobs:
       - name: Convert the test logs to JUnit
         if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
         run: >-
-          bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+          bun scripts/bazel-junit.ts --output-path "$(scripts/bazel-run.sh info output_path)" --out junit.xml
           --summary "$RUNNER_TEMP/bazel-report/shard-${{ matrix.shard }}.txt"
 
-      # The counts and the failed tests, which scripts/ci-status.sh and `Bazel result` read.
+      # The counts and the failed tests, which scripts/ci-status.sh reads.
       - name: Keep the shard's report
         if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
         uses: actions/upload-artifact@v7
         with:
           name: bazel-report-${{ matrix.shard }}
           path: ${{ runner.temp }}/bazel-report/shard-${{ matrix.shard }}.txt
+          if-no-files-found: error
+          overwrite: true # a re-run of this job replaces its own report
+          retention-days: 14
+
+      # The JUnit report, one case per Rust test, for anything the counts do not cover.
+      - name: Upload the shard's JUnit report
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-rust-shard-${{ matrix.shard }}
+          path: junit.xml
           if-no-files-found: error
           overwrite: true # a re-run of this job replaces its own report
           retention-days: 14
@@ -332,10 +340,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: df -h /
 
-  # Clippy and rustfmt over every Rust target, not the selection: cargo's `Rust lint` (ci.yml) covers
-  # the whole workspace, and the two are compared on the same commit.
+  # The check named `Rust lint`, the name the ruleset requires. Clippy and rustfmt over every Rust
+  # target, not the selection, after the canaries proved both reject what they must.
   bazel-lint:
-    name: Bazel lint
+    name: Rust lint
     needs: gate
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-24.04
@@ -369,7 +377,7 @@ jobs:
     timeout-minutes: 60
     env:
       # The trimmed repository cache above this is not saved: an entry this size already pushes the
-      # repository's 10 GB toward evicting the cargo keys.
+      # repository's 10 GB toward evicting the other jobs' caches.
       BAZEL_CACHE_MAX_GB: "4"
     # For the retention job: whether this run saved an entry, and the os/arch/image prefix to trim.
     outputs:
@@ -415,13 +423,13 @@ jobs:
           path: ~/.cache/bazel-repository-cache
           key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
 
-  # The check named `Bazel`. It runs also after a failure or a cancellation, so that neither leaves it
-  # skipped, which GitHub counts as passing. A job that was skipped had nothing to do: no target was
-  # affected, or the change reaches no Rust. It is itself skipped only when the build gate said no (a
-  # draft), as the whole check was before it had shards.
+  # The check named `Rust tests`, the name the ruleset requires. It runs also after a failure or a
+  # cancellation, so that neither leaves it skipped, which GitHub counts as passing. A job that was
+  # skipped had nothing to do: no target was affected, or the change reaches no Rust. It is itself
+  # skipped only when the build gate said no (a draft).
   bazel:
-    name: Bazel
-    needs: [gate, bazel-select, bazel-shard, bazel-release-check, bazel-lint]
+    name: Rust tests
+    needs: [gate, bazel-select, bazel-shard, bazel-release-check]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -433,81 +441,9 @@ jobs:
           echo "needed jobs: $RESULTS"
           for result in $RESULTS; do
             if [ "$result" != success ] && [ "$result" != skipped ]; then
-              echo "::error::a job behind Bazel ended '$result', not 'success' or 'skipped'"
+              echo "::error::a job behind Rust tests ended '$result', not 'success' or 'skipped'"
               exit 1
             fi
-          done
-
-  # A dispatched run's checks are not listed on its pull request, so its outcome is posted on the
-  # commit as the status `Bazel` (forcebazel.yml posts it `pending`). The run reports itself: nothing
-  # outside it is told that it ended. It runs after a failure or a cancellation too.
-  report:
-    name: Bazel result
-    needs: [bazel]
-    if: >-
-      always() &&
-      github.event_name == 'workflow_dispatch' &&
-      github.ref_name != github.event.repository.default_branch
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read # the runs of the same commit, and this run's jobs
-      statuses: write # the `Bazel` statuses
-    steps:
-      # A status of the steps' own: they run in a cancelled run too.
-      - name: Fetch the shards' reports
-        if: always()
-        uses: actions/download-artifact@v7
-        with:
-          pattern: bazel-report-*
-          path: ${{ runner.temp }}/reports
-          merge-multiple: true
-
-      - name: Post the result on the commit
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SHA: ${{ github.sha }}
-          CONCLUSION: ${{ needs.bazel.result }}
-          REPORTS: ${{ runner.temp }}/reports
-        run: |
-          set -euo pipefail
-          # A second request cancels the first run, whose end must not overwrite the second one's status.
-          newest=$(gh api "repos/$REPO/actions/workflows/bazel.yml/runs?event=workflow_dispatch&head_sha=$SHA&per_page=1" \
-                     --jq '.workflow_runs[0].id')
-          if [ "$newest" != "$RUN_ID" ]; then
-            echo "Run $newest replaced run $RUN_ID on $SHA: it reports."
-            exit 0
-          fi
-          post() { # context, state, description, url
-            gh api --silent -X POST "repos/$REPO/statuses/$SHA" \
-              -f context="$1" -f state="$2" -f description="$3" -f target_url="$4"
-            echo "$1 on $SHA: $2 ($3)"
-          }
-          # Only a success is posted as one: a `skipped` check ran nothing.
-          state=failure
-          if [ "$CONCLUSION" = success ]; then state=success; fi
-          post Bazel "$state" "Bazel run: $CONCLUSION" "$RUN_URL"
-
-          # One status a shard. A commit status cannot be filed under another workflow.
-          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
-            --jq '.jobs[] | select(.name | startswith("Bazel shard ")) | [.name, .conclusion // "unfinished", .html_url] | @tsv' |
-          while IFS=$'\t' read -r name conclusion url; do
-            share="${name#Bazel shard }" # 1/4
-            report="$REPORTS/shard-${share%/*}.txt"
-            counts=""
-            if [ -f "$report" ]; then counts="$(head -n 1 "$report")"; fi
-            case "$conclusion" in
-              success)
-                # A shard that ran no test is not posted as passed, nor as anything.
-                case "$counts" in "" | "0 tests run,"*) ;; *) post "Bazel / tests shard $share" success "$counts" "$url" ;; esac ;;
-              skipped) ;;
-              failure) post "Bazel / tests shard $share" failure "${counts:-failed with no test report}" "$url" ;;
-              *) post "Bazel / tests shard $share" error "the shard was $conclusion" "$url" ;;
-            esac
           done
 
   # Deletes the older master entries of the prefix just saved, and any bazel- entry on another ref,

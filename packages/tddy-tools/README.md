@@ -11,7 +11,7 @@ names no LiveKit crate and has no `livekit` feature.
 
 ### Build
 ```bash
-cargo build -p tddy-tools-cli   # builds the `tddy-tools` binary
+scripts/bazel-run.sh build //packages/tddy-tools-cli:all   # builds the `tddy-tools` binary
 ```
 
 ### Run
@@ -23,8 +23,8 @@ tddy-tools list-schemas
 
 ### Test
 ```bash
-cargo test -p tddy-tools       # the library
-cargo test -p tddy-tools-cli   # the suites that run the binary
+./test -p tddy-tools       # the library
+./test -p tddy-tools-cli   # the suites that run the binary
 ```
 
 ## Architecture

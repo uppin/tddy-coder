@@ -35,7 +35,7 @@ Development documentation serves as the **stable, read-only technical reference*
 
 ## Monorepo Structure
 
-**Rust workspace**: Root `Cargo.toml` defines workspace members in `packages/`. Build/test from root: `cargo build`, `cargo test`, or `cargo build -p {crate-name}` for a single crate. See [tech-stack.md](../../docs/dev/guides/tech-stack.md#monorepo-workspace).
+**Rust workspace**: Root `Cargo.toml` defines workspace members in `packages/`. Build and test with Bazel from the root: `scripts/bazel-run.sh build //packages/{crate-name}:all` and `./test -p {crate-name}`. See [tech-stack.md](../../docs/dev/guides/tech-stack.md#monorepo-workspace) and [bazel.md](../../docs/dev/guides/bazel.md).
 
 **Package types**: Rust crates (`packages/*/Cargo.toml`) in the workspace.
 
@@ -88,12 +88,12 @@ Brief description of what this package does (2-3 sentences max).
 
 ### Development
 \`\`\`bash
-cargo run
+scripts/bazel-run.sh build //packages/{package-name}:all
 \`\`\`
 
 ### Testing
 \`\`\`bash
-cargo test
+./test -p {package-name}
 \`\`\`
 
 ## Architecture

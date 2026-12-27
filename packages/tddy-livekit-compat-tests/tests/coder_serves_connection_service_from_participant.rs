@@ -6,7 +6,8 @@
 //! daemon participant (`daemon-{instanceId}`), which owns process teardown (changeset
 //! `2026-07-12-fast-session-change`). This test therefore does not exercise delete/signal.
 //!
-//! Run: `cargo test -p tddy-livekit-compat-tests --test coder_serves_connection_service_from_participant`
+//! Run: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-coder_serves_connection_service_from_participant`
 //! With shared kit: `eval $(./run-livekit-testkit-server | grep '^export ')` then same command.
 
 use anyhow::Result;

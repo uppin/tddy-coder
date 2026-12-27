@@ -14,8 +14,8 @@
 //! declaring a module that is no longer beside it, or a `super::` path that now means something else,
 //! fails it.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 mod same_crate;

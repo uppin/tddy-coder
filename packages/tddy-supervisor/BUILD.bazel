@@ -20,10 +20,6 @@ tddy_rust_crate(
         "//packages/tddy-coding-agent-specs:specs",
     ],
     test_bins = {"tddy-supervisor": ":bin-tddy-supervisor"},
-    # Fails the same way under cargo on this host (macOS: a half-closed socket reports the caller gone).
-    unit_test_skips = [
-        "relay::tests::half_closing_stdin_delivers_eof_and_lets_child_finish_without_reporting_caller_gone",
-    ],
     # Real OS ancestor-ownership checks walk up to `/` expecting uid 0 or euid. Bazel's
     # `linux-sandbox` runs inside an unprivileged user namespace where host uid 0 is unmapped
     # (`uid 65534` / `nobody`), which `tddy-supervisor` must refuse. Run these outside the sandbox

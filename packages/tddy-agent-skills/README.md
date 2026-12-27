@@ -5,8 +5,8 @@ Project agent skills (`.agents/skills/<folder>/SKILL.md`): discovery, validation
 ## Quick Start
 
 ```bash
-cargo build -p tddy-agent-skills
-cargo test -p tddy-agent-skills
+scripts/bazel-run.sh build //packages/tddy-agent-skills:all
+./test -p tddy-agent-skills
 ```
 
 ## Dependencies

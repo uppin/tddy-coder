@@ -90,8 +90,8 @@ fn without_the_variable_the_program_is_the_stub_in_the_workspace_bin_dir() {
 }
 
 #[test]
-#[should_panic(expected = "cargo build -p tddy-git-stub")]
-fn a_missing_stub_panics_naming_the_command_that_builds_it() {
+#[should_panic(expected = "run the test with ./test")]
+fn a_missing_stub_panics_naming_the_test_run_that_builds_it() {
     // Given
     let empty_bin_dir = tempfile::tempdir().unwrap();
     let _env = Env::take()
@@ -102,7 +102,7 @@ fn a_missing_stub_panics_naming_the_command_that_builds_it() {
 }
 
 #[test]
-#[should_panic(expected = "cargo build -p tddy-git-stub")]
+#[should_panic(expected = "run the test with ./test")]
 fn git_on_path_is_never_the_answer() {
     // Given
     let empty_bin_dir = tempfile::tempdir().unwrap();

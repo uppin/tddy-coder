@@ -266,7 +266,7 @@ A node is **ready** when all of these hold:
 own Rust `target/` (several GB per worktree, more with `tddy-web` deps) and, where it builds with Bazel,
 its own output base (10–65 GB, outside the worktree), every green that lands on a
 stacked node makes the layers above it stale (`/plan-streak` Step 10 § *What concurrency costs*), and
-parallel cargo builds compete for the machine. Dispatch is **proactive**: `[G]` always takes the next
+parallel builds compete for the machine. Dispatch is **proactive**: `[G]` always takes the next
 ready node in **streak order**, blockers first, as dependencies deliver, so its lane never idles while
 a ready node exists — whichever stack it is in, or none. State the caps in the Step 1 streak map and
 its `## Decisions` entry; the user may change them at any time, nothing waits for it. Say there too that a **sweep node** will be
@@ -331,7 +331,7 @@ git fetch origin "feature/<slug>/<node>"
 git worktree add "$W" "feature/<slug>/<node>"            # must succeed: nothing pins the branch
 git -C "$W" status --porcelain | grep -v '^?? '          # must be empty
 git -C "$W" rev-list --count "origin/feature/<slug>/<node>..HEAD"   # must be 0
-(cd "$W" && ./dev cargo build -p <pkg>)                  # each package in scope; never a workspace build
+(cd "$W" && scripts/bazel-run.sh build //packages/<pkg>:all)                  # each package in scope; never a workspace build
 (cd "$W" && ./dev bun run local-registry-install)        # only if the node touches a web package
 ```
 
@@ -352,7 +352,7 @@ branch, which is the opposite of what is wanted. Bind in the prompt, and say all
   rebase. `/pr-stack-rebase` in single mode is the only rebase. Never amend, never `--no-verify`.
 - Say whether the node is **stacked** (its predecessor's branch is its base, and successors are based
   on it) or **standalone** (its base is the trunk, nothing is based on it).
-- **Scoped gates only** — `./test -p <pkg>`, `cargo clippy -p <pkg> -- -D warnings`, the single spec
+- **Scoped gates only** — `./test -p <pkg>`, `scripts/bazel-lint.sh //packages/<pkg>:all`, the single spec
   under change; never a bare `./test` or a full Cypress run
   ([AGENTS.md § Verification](../../AGENTS.md#verification-scope-it-locally-run-it-in-full-on-ci)).
 - **Commit and push** before reporting — a stacked branch is a successor's base, and an unpushed

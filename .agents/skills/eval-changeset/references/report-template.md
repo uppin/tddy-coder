@@ -103,7 +103,7 @@ weak evidence and should be read as such.>
 
 - **Atomic core:** <n> files — <the keystone edit, and what exists only to satisfy it>
 - **Separable remainder:** <n> files — <what it was: a rename, a docs sweep, a second responsibility>
-- **Decided by:** <read from the diff | proven — reverted `<paths>`, `cargo check -p <crate>` passed
+- **Decided by:** <read from the diff | proven — reverted `<paths>`, `scripts/bazel-run.sh build //packages/<crate>:all` passed
   / failed on `<symbol>`>
 - **Finding: <planning | design>**
   - *planning* → <the split that was available, in linear order; goes to § 8 Planning>

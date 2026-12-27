@@ -14,11 +14,13 @@ exports_files([
 # (`generate_context!` reads `packages/tddy-web/dist` through tauri.conf.json's `frontendDist`). Made
 # by bun (`./release --desktop`, the Snapshot desktop jobs). Before it is built this target is incompatible
 # (packages/tddy-web/BUILD.bazel), so naming the production binary fails; the development targets need none of it.
+# `manual`, because the Bazel check names every other target of the workspace and must not name this one.
 # The glob lives in //packages/tddy-web: `dist/` is inside that package (its BUILD.bazel ends the
 # root package), so a root-package glob stopped seeing the files when the package got one.
 alias(
     name = "tddy-web-dist",
     actual = "//packages/tddy-web:dist",
+    tags = ["manual"],
     visibility = ["//visibility:public"],
 )
 

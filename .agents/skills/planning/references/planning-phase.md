@@ -230,7 +230,7 @@ Include all required sections:
 - [ ] Analyze code quality (/analyze-clean-code)
 - [ ] Refactor code quality issues
 - [ ] Final validation (/validate-changes)
-- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
+- [ ] Linting and formatting (`scripts/bazel-lint.sh //packages/{package}:all`, `scripts/bazel-lint.sh --fix-format`)
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
 ```
 
@@ -240,7 +240,7 @@ the operator's environment — is the operator's to sequence, never an item here
 See `/wrap-context-docs` § *Checklists end at the wrap*.
 
 Scope test runs to the packages you touched (`./test -p {package}`) — never a full `./test`
-locally. Whole-workspace health is CI's, read after the wrap. `cargo build -p {package}` covers
+locally. Whole-workspace health is CI's, read after the wrap. `scripts/bazel-run.sh build //packages/{package}:all` covers
 compilation when you only need to check that a package still builds.
 
 ## Rules

@@ -8,7 +8,8 @@
 //! participant dropped at 17:17:56 and stayed gone for 12h40m until the app was restarted.
 //!
 //! Run (requires Docker LiveKit or `LIVEKIT_TESTKIT_WS_URL`):
-//! `cargo test -p tddy-livekit-compat-tests --test common_room_rpc_participant_rejoin_repro -- --nocapture`
+//! `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-common_room_rpc_participant_rejoin_repro`
 
 use std::path::PathBuf;
 use std::sync::Arc;

@@ -12,7 +12,7 @@ Extracted from `tddy-daemon` by `#unbundle` node 7.
 
 ### Testing
 ```bash
-cargo test -p tddy-session-agents
+./test -p tddy-session-agents
 ```
 
 47 unit tests, in three modules. The four acceptance suites that cover this subsystem live in

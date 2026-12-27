@@ -8,7 +8,7 @@ engine. The `tddy-tool-engine` tools and the `tddy-daemon-rpc` ports sit above i
 
 ### Testing
 ```bash
-cargo test -p tddy-automations
+./test -p tddy-automations
 ```
 
 ## Architecture

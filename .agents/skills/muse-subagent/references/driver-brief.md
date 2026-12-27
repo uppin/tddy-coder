@@ -113,7 +113,7 @@ no killing other tmux sessions, terminals or processes, no `pkill`/`killall` by 
 this branch only. No `gh stack sync`, `gh stack rebase`, `gh stack submit`, or cascade rebase;
 `/pr-stack-rebase` in single mode is the only rebase. Never amend, never `--no-verify`, never
 force-push. Commit only the relevant files. Scoped gates only — `./test -p <pkg>`,
-`cargo clippy -p <pkg> -- -D warnings`, the single spec under change; never a bare `./test`, a
+`scripts/bazel-lint.sh //packages/<pkg>:all`, the single spec under change; never a bare `./test`, a
 workspace build or a full Cypress run. Never print to stdout/stderr in code paths that run under the
 TUI. Never add a fallback.
 

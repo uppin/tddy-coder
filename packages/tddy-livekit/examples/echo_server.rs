@@ -4,7 +4,8 @@
 //! Prints READY to stdout when connected so test infrastructure can detect readiness.
 //!
 //! Usage:
-//!   cargo run --example echo_server -- --url ws://127.0.0.1:7880 --token <JWT> [--room <room>]
+//!   scripts/bazel-run.sh run //packages/tddy-livekit:example-echo_server \
+//!     -- --url ws://127.0.0.1:7880 --token <JWT> [--room <room>]
 //!
 //! Requires LIVEKIT_TESTKIT_WS_URL to be set or --url provided. Token must be generated
 //! externally (e.g. by livekit-server-sdk in Node.js).

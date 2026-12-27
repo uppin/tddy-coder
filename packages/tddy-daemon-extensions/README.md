@@ -8,7 +8,7 @@ integration implements its ports; only the crates that build a binary bring the 
 
 ### Test
 ```bash
-cargo test -p tddy-daemon-extensions
+./test -p tddy-daemon-extensions
 ```
 
 ## Architecture

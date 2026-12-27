@@ -71,8 +71,8 @@ describe("retention", () => {
       entry(1, `${PREFIX}a-1`, MASTER, "2026-12-25T10:00:00Z"),
       entry(2, "bazel-v1-Linux-ARM64-ubuntu24-a-1", MASTER, "2026-12-20T10:00:00Z"),
       entry(3, "nix-Linux-abc", MASTER, "2026-12-01T10:00:00Z"),
-      entry(4, "v0-rust-test-shard-1-Linux-x64-abc", "refs/pull/9/merge", "2026-12-01T10:00:00Z"),
-      entry(5, "webrtc-a545de4-linux-x64-release", MASTER, "2026-11-01T10:00:00Z"),
+      entry(4, "nix-Linux-ARM64-abc", "refs/pull/9/merge", "2026-12-01T10:00:00Z"),
+      entry(5, "debian-cloud-image-debian-12-genericcloud-amd64.qcow2-v1", MASTER, "2026-11-01T10:00:00Z"),
     ];
 
     // When

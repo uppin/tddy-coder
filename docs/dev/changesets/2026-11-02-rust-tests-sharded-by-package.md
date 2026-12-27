@@ -2,7 +2,7 @@
 
 **Type:** Fix (CI)
 
-Guide: [Continuous integration](../guides/ci.md#rust-tests-and-rust-e2e-tests).
+Guide: [Continuous integration](../guides/ci.md#rust-tests).
 
 `Rust tests` ran the whole workspace on one runner in two windows, and even half of the ~1,250 test
 binaries no longer fit it (run 41440040890: the runner itself died with `No space left on device`).

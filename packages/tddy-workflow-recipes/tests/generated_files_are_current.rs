@@ -43,7 +43,8 @@ fn assert_current(name: &str) {
     assert_eq!(
         committed(name),
         regenerated.file(name),
-        "generated/{name} is out of date: run `cargo build -p tddy-workflow-recipes` and commit it"
+        "generated/{name} is out of date: regenerate it from `goals.json` \
+         (`build/generate.rs`) and commit it"
     );
 }
 

@@ -5,7 +5,7 @@
 //! `TddyRemoteService` already serves to the web unchanged. Here the agent is `tddy-acp-stub`
 //! scripted with a scenario, so each run is deterministic and needs no real agent.
 //!
-//! Run: cargo test -p tddy-integration-tests --test acp_host_bridge_acceptance -- --test-threads=1
+//! Run: ./test -p tddy-integration-tests --test acp_host_bridge_acceptance -- --test-threads=1
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -38,7 +38,7 @@ fn bridge_for_scenario(scenario_path: &Path) -> AcpHostBridge {
     let stub = stub_agent_path();
     assert!(
         stub.exists(),
-        "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
+        "tddy-acp-stub not built. Run the test with ./test, which builds it"
     );
     AcpHostBridge::with_agent_command(
         stub,

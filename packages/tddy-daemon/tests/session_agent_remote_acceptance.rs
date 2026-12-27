@@ -8,7 +8,7 @@
 //! answer every one of them from the wrong place while passing.
 //!
 //! `#[serial]` and the LiveKit testkit, following `multi_host_acceptance.rs`. `#[serial]` only
-//! orders the tests inside one process; under nextest each test is its own process, and they run
+//! orders the tests inside one process; each test is its own process, and they run
 //! concurrently against one shared LiveKit server. That is safe only because every LiveKit room a
 //! fleet uses is unique to it: the common room (`room()`) and the session room, named from the
 //! fleet's session id (`a_fleet_with_peers`). Daemon identities are fixed and repeat across

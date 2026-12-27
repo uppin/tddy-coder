@@ -5,8 +5,8 @@ Session actions run against one session: listing and invoking them from a sessio
 ## Quick Start
 
 ```bash
-cargo build -p tddy-session-actions
-cargo test -p tddy-session-actions
+scripts/bazel-run.sh build //packages/tddy-session-actions:all
+./test -p tddy-session-actions
 ```
 
 ## Dependencies

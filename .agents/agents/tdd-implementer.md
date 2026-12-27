@@ -69,7 +69,7 @@ your final report. If no plan was provided, derive the approach from the tests a
 
 ### 1. Review the failing tests
 
-Run the specific failing test(s) you were pointed at (scoped — e.g. `cargo test -p <package>
+Run the specific failing test(s) you were pointed at (scoped — e.g. `./test -p <package>
 <test_name>` or `bun test <file>` or a targeted Cypress `--spec`) and read the full test file(s).
 Extract from the tests:
 - The exact public API (function/struct/method signatures, import paths, prop names) — this is
@@ -89,7 +89,7 @@ meaningful change, re-run the targeted test(s) to check progress before moving o
 
 Once the targeted test(s) pass:
 - Run the surrounding test module/package to check for regressions.
-- Run lint/format checks for the touched language (`cargo clippy -- -D warnings` / `cargo fmt`,
+- Run lint/format checks for the touched language (`scripts/bazel-lint.sh //packages/<pkg>:all` / `scripts/bazel-lint.sh --fix-format`,
   or the project's TypeScript/ESLint equivalent).
 - If you were given a fuller verification checklist in your task brief, run every item in it —
   do not stop at the first green result.

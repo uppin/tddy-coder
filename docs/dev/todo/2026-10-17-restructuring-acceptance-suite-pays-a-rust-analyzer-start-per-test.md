@@ -6,10 +6,9 @@
 
 ## The problem
 
-52 `tddy-code-restructuring` acceptance binaries (320 tests) run one at a time — the
-`rust-analyzer = { max-threads = 1 }` group in `.config/nextest.toml` — and sum to **24.5 min**, which
-is the whole run phase of the e2e leg. Sharding (#637) spreads that group over runners; it does not
-make the tests cheaper. They are also what makes `./test -p tddy-code-restructuring` slow on a laptop.
+52 `tddy-code-restructuring` acceptance binaries (320 tests) each start a rust-analyzer per test. Run one at
+a time, as CI did when this was measured, they sum to **24.5 min**. Bazel runs the binaries beside each
+other; it does not make the tests cheaper. They are also what makes `./test -p tddy-code-restructuring` slow on a laptop.
 
 The cost is not spread evenly. It is bimodal:
 
@@ -106,8 +105,7 @@ Moving a test must not drop a case. For every test that leaves the live suite:
    (`extract_method_clean`, `retarget_impl`) — recorded server responses replayed by a fake client,
    against unit tests of the repair functions over JSON fixtures — and decide what to recommend only
    then. Do not build recording infrastructure first.
-4. Shrink `[[profile.default.overrides]]` in `.config/nextest.toml` as binaries leave the group; the
-   group list there is derivable from the binaries that still spawn a server.
+4. Shrink the list of live rust-analyzer suites in the crate's `BUILD.bazel` as binaries stop starting a server.
 
 ## Risks
 

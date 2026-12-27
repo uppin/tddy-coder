@@ -2,7 +2,8 @@
 //! joining its room is `Connected`, one whose server does not answer is `Unreachable`.
 //!
 //! Run (requires Docker LiveKit or `LIVEKIT_TESTKIT_WS_URL`):
-//! `cargo test -p tddy-livekit-compat-tests --test common_room_integration_status`
+//! `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-common_room_integration_status`
 
 use std::sync::Arc;
 use std::time::Duration;

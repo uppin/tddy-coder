@@ -305,8 +305,8 @@ git commit -m "Split: keep [B1 slice] on this PR"
 Never `--no-verify`. B1 must **build**:
 
 ```bash
-cargo build
-cargo clippy -- -D warnings
+scripts/bazel-run.sh build //packages/<pkg>:all
+scripts/bazel-lint.sh //packages/<pkg>:all
 ```
 
 If it does not build, stop — the slice boundary is wrong. Do not force-push a broken B1, and do not
@@ -356,8 +356,8 @@ here is sane.
 ```bash
 ./test -p <touched-package>          # fast loop while iterating
 ./test                               # full workspace before pushing
-cargo clippy -- -D warnings
-cargo fmt
+scripts/bazel-lint.sh //packages/<pkg>:all
+scripts/bazel-lint.sh --fix-format
 ```
 
 `./test` also writes its output to `.verify-result.txt`; read that file rather than trusting an exit
@@ -515,7 +515,7 @@ A (`<A>`) → B1 (`<B>`, PR #<n1>) → B2 (`<B2>`, PR #<n2>) → C (`<C>`, PR #<
 ### Invariant
 - `git diff orig_B B2` empty: ✅
 - B1 builds and its own tests pass (`./test`, `.verify-result.txt`): ✅
-- `cargo clippy -- -D warnings` clean on every rewritten branch: ✅
+- `scripts/bazel-lint.sh //packages/<pkg>:all` clean on every rewritten branch: ✅
 
 ### Backups (FROZEN)
 - `backup/<B>-<ts>` @ <sha>

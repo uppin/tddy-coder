@@ -10,15 +10,13 @@ This document outlines the technology stack used in this project for consistent 
 
 ## Development Tools & Build System
 
-1. **rustup** — Rust toolchain installer and version manager
-2. **cargo** — Build, test, and dependency management
-3. **cargo-watch** — Re-run commands on file changes (optional, for rapid feedback)
-4. **rustfmt** — Code formatting
-5. **clippy** — Linting and idiomatic Rust suggestions
+1. **Bazel** — Builds, tests, and lints the Rust workspace ([bazel.md](bazel.md))
+2. **rustfmt** — Code formatting
+3. **clippy** — Linting and idiomatic Rust suggestions
 
 ## Testing & Quality Assurance
 
-1. **cargo test** — Built-in test runner for unit and integration tests
+1. **Bazel test** — Runs every unit and integration test, one process per test
 2. **criterion** — Benchmarking for performance-critical code
 3. **proptest** or **quickcheck** — Property-based testing
 4. **mockall** — Mocking for unit tests
@@ -42,9 +40,9 @@ tddy-coder/
 │   └── tddy-permission/    # Permission MCP server
 ```
 
-- **Build from root**: `cargo build` (all crates) or `cargo build -p tddy-core` (single crate)
-- **Test from root**: `cargo test` or `cargo test -p tddy-core`
-- **Add new crate**: Create `packages/{name}/` with `Cargo.toml` and add to workspace `members` in root `Cargo.toml`
+- **Build from root**: `scripts/bazel-run.sh build //packages/<pkg>:all` (one package) or `./release` (the shipped binaries); [bazel.md](bazel.md) is the reference
+- **Test from root**: `./test -p <pkg>`
+- **Add new crate**: Create `packages/{name}/` with `Cargo.toml` and add to workspace `members` in root `Cargo.toml`, then a `BUILD.bazel` ([bazel.md](bazel.md))
 
 ### Crate Layout
 
@@ -99,10 +97,10 @@ my-crate/
 
 ## Development Environment
 
-- **Toolchain**: Stable Rust (`rustup default stable`)
-- **Format on save**: `cargo fmt` before commit
-- **Lint**: `cargo clippy` with `-D warnings` in CI
-- **Documentation**: `cargo doc --open` for API docs
+- **Toolchain**: The Rust release Bazel pins (`MODULE.bazel`); the nix dev shell carries the same version
+- **Format on save**: `scripts/bazel-lint.sh --fix-format` before commit
+- **Lint**: `scripts/bazel-lint.sh //packages/<pkg>:all`, with `-D warnings` on CI
+- **Documentation**: rust-analyzer's hover and go-to-definition in the editor
 
 ## Development Environment (Nix)
 
@@ -114,7 +112,7 @@ nix develop
 
 With **direnv**: add `use flake` to `.envrc`, run `direnv allow` once, and the environment loads automatically when you `cd` into the project.
 
-The dev shell provides: `rustc`, `cargo`, `rustfmt`, `clippy`, `rust-analyzer`.
+The dev shell provides: `rustc`, `cargo`, `rustfmt`, `clippy`, `rust-analyzer` at the version Bazel pins.
 
 ### Per-machine Cargo config
 
@@ -144,14 +142,13 @@ Without `LK_CUSTOM_WEBRTC`, `webrtc-sys` downloads libwebrtc from the livekit Gi
 
 ## Commands Reference
 
+Bazel builds this repository's Rust ([bazel.md](bazel.md) is the reference).
+
 | Action | Command |
 |--------|---------|
-| Build | `cargo build` |
-| Build (release) | `cargo build --release` |
-| Test | `cargo test` |
-| Test (doc tests) | `cargo test --doc` |
-| Lint | `cargo clippy` |
-| Format | `cargo fmt` |
-| Check (no build) | `cargo check` |
-| Doc | `cargo doc --open` |
-| Run | `cargo run` |
+| Build (one package) | `scripts/bazel-run.sh build //packages/<pkg>:all` |
+| Build (release) | `./release` |
+| Test | `./test -p <pkg>` |
+| Lint | `scripts/bazel-lint.sh //packages/<pkg>:all` |
+| Format | `scripts/bazel-lint.sh --fix-format` |
+| Run | `scripts/bazel-run.sh run //packages/<pkg>:<target>` |

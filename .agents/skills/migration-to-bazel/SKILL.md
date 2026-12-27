@@ -5,9 +5,8 @@ description: Playbook for moving a Rust crate of this workspace onto the host-on
 
 # Migration to Bazel
 
-Bazel builds the Rust workspace **beside** nix + cargo. cargo is the build of record; CI's only Bazel job is
-the non-required `Bazel` check, which builds and tests every target on `master`, and on a PR when a `#forcebazel`
-comment asks for it. The
+Bazel builds all of the Rust in this workspace, on hosts and in CI; the required `Rust tests` and
+`Rust lint` checks are its (`.github/workflows/bazel.yml`). The
 reference for what is in place is
 [`docs/dev/guides/bazel.md`](../../../docs/dev/guides/bazel.md); this skill is how to move a crate and
 what has gone wrong before.
@@ -30,13 +29,10 @@ are a **backlog to burn down**, not a resting state. So:
 ## The rules
 
 - **Only a Bazel layer.** `MODULE.bazel`, `BUILD.bazel`, `.bazelrc`, `bazel/*.bzl`, the acceptance
-  lists and scripts. Change Rust code only where Bazel genuinely needs it, keep cargo, nix, `./test`
-  and CI green, and give every such change a cargo test of its own.
-- **The `Bazel` check is the only CI job that runs Bazel** (operator decision 2026-12-25, `#bazel-rust-3`
-  11/12): a crate PR changes no workflow — moving a crate onto Bazel puts its targets under that check
-  automatically, and the check only reports (it is not required). It does not run on a PR by itself (operator
-  decision 2026-12-26): comment `#forcebazel` on a crate PR to run it. Still no change to `Cargo.toml`,
-  `Cargo.lock`, `flake.nix`, `./test`, `./dev` or `.cargo/config.toml`.
+  lists and scripts. Change Rust code only where Bazel genuinely needs it, keep `./test` and CI green, and
+  give every such change a test of its own.
+- **A crate PR changes no workflow.** A new `BUILD.bazel` puts its targets under the required `Rust tests` and
+  `Rust lint` checks by itself.
 - **What nix provides comes through Bazel**: the Rust toolchain from rules_rust, protoc from the BCR.
   Nothing on the acceptance path may resolve under `/nix`.
 - **A crate whose third-party native build needs more than crate_universe annotations** leaves the

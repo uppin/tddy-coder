@@ -9,14 +9,13 @@ Land every PR in a stack, in three waves:
 | Wave | Scope | What it does | Gate |
 |---|---|---|---|
 | **1 — Sweep** | whole stack, once | validate every open review comment against the code, signal each verdict with a **reaction**, route each fix to the PR that owns it in a living merge plan | the plan is written and its decisions recorded |
-| **2 — Fix** | PR-by-PR, bottom-up | apply each PR's assigned fixes, **local pass only** (`cargo fmt` / `cargo clippy` / `./test -p …`) — push and move on, **never waiting for CI** | local checks green |
+| **2 — Fix** | PR-by-PR, bottom-up | apply each PR's assigned fixes, **local pass only** (`scripts/bazel-lint.sh --fix-format` / `scripts/bazel-lint.sh //packages/<pkg>:all` / `./test -p …`) — push and move on, **never waiting for CI** | local checks green |
 | **3 — Merge** | PR-by-PR, bottom-up | re-sweep new comments, fix whatever CI surfaced, clear the required checks, squash-merge with **`gh stack merge`** (a registered stack; `#automerge` fails on a stack member), then verify the successor — GitHub retargets it itself; only an *unregistered* chain needs a **repoint** | the required checks green, per PR |
 
 Wave 2 exists so every PR's fixes are pushed early: by the time Wave 3 reaches a PR, its CI has been
 running since Wave 2 pushed it — the fix pass and the CI runs pipeline instead of serializing. That
-matters more here than it looks: a cold-cache `Rust tests` run is ~15 minutes and `Rust build` ~10,
-and the test checks *wait on the build*, so a serialized stack of five PRs spends hours in a queue
-it never needed to form.
+matters more here than it looks: a full `Rust tests` run takes about an hour, so a serialized stack of
+five PRs spends hours in a queue it never needed to form.
 
 That pipelining assumes the PRs are **built**. CI skips a draft PR unless it carries a `#forcebuild`
 comment ([ci.md § Draft PRs](../../docs/dev/guides/ci.md#draft-prs)) — so a stack still in draft gets
@@ -490,17 +489,19 @@ branches freed per Step 0. Per layer K, bottom-up:
    with `TODO`/`FIXME`, and ask before adding a dependency or deleting a file.
 5. **Local pass only** — the same four things CI will check, scoped to what this layer touched:
    ```bash
-   cargo fmt
-   cargo clippy -- -D warnings
+   scripts/bazel-lint.sh --fix-format
+   scripts/bazel-lint.sh //packages/<pkg>:all
    ./test -p <package>                                   # or ./test -- <test_name>; output → .verify-result.txt
    ./dev bun run --filter tddy-web cypress:component     # only if the layer touched web
    ```
    Fix until green **locally**. Scope to the packages the layer touched and say so — a
    full-workspace run carries pre-existing noise, and attributing that noise to this layer wastes
-   everyone's time. If the layer changed dependencies, commit `Cargo.lock` / `bun.lock`: every CI
-   cargo invocation is `--locked` and a stale lockfile fails all three Rust checks at once. If it
-   added a test that shells out to a workspace binary, add that binary to the fixture-staging list
-   in `.github/workflows/ci.yml` — otherwise it passes here and fails in CI with "not built".
+   everyone's time. If the layer changed dependencies, commit `Cargo.lock` / `bun.lock`: Bazel
+   resolves what the lock file is missing by itself and says nothing, so `scripts/cargo-lock.ts`
+   refuses a lock file that lags the manifests and the stale one fails `Generated code`. If it
+   added a test that shells out to a workspace binary, stage it where the test finds it
+   (`test_bins` in the package's BUILD.bazel) — otherwise it passes here and fails in CI with
+   "not built".
 6. **Commit and push** — only fix-relevant files, message referencing the threads addressed. Never
    `--no-verify`, never amend. `git push --force-with-lease origin "$B"` (the rebase in step 3
    makes force-with-lease the norm here; the review approvals these pushes dismiss were recorded at
@@ -587,20 +588,19 @@ report-and-stop unless it is a hard stop.
 
 | Check | Runs | Typical cause of red |
 |---|---|---|
-| `Rust lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | formatting (mechanical — `cargo fmt`), or a genuine clippy finding. Do not `#[allow]` past one without saying why |
-| `Rust build` | `cargo build --workspace --bins --examples --locked` | a stale `Cargo.lock`; an example or bin that only the workspace build compiles |
-| `Rust tests` | `cargo nextest run --profile ci --locked` as 3 package shards (`Rust tests shard i/3`, one `Rust tests` check), minus the e2e set in `.config/rust-e2e.filterset` | change-caused failures; a test shelling out to a workspace binary that is not in the `rust-fixture-bins` artifact ("not built") |
+| `Rust lint` | `scripts/bazel-lint.sh` over everything | a formatting finding (mechanical), or a genuine clippy finding. Do not `#[allow]` past one without saying why |
+| `Rust build` | `scripts/bazel-bins.sh`: the shipped binaries, built with Bazel (`.github/workflows/ci.yml`) | a binary that does not build with `-c opt` |
+| `Rust tests` | the Bazel test shards (`.github/workflows/bazel.yml`) | change-caused failures; a test that cannot start the workspace binary it shells out to |
 | `web / <package> tests` (one per JS workspace package, only those the PR affects) | that package's `bun install --frozen-lockfile`, its build, `test:ci` and `cypress:component:ci` | a stale `bun.lock` under `--frozen-lockfile`; a component spec; a failed `changes` job (the check fails rather than skips) |
 
-`Rust e2e tests` runs the e2e set — tests needing a real LiveKit server or a real supervisor / index-daemon / daemon / coder process — and is required only if branch protection says so; read its result like `Rust tests`. `VM boot control` (`.github/workflows/vm-tests.yml`) also runs but is **not required** — deliberately,
+The non-hermetic suites (LiveKit, QEMU, the jail capabilities) build hermetically in the Bazel run and run when their capability is named ([bazel.md § Non-hermetic tests](../../docs/dev/guides/bazel.md#non-hermetic-tests)). `VM boot control` (`.github/workflows/vm-tests.yml`) also runs but is **not required** — deliberately,
 because a QEMU flake would block every merge. Report a red one; do not treat it as a gate.
 
 **A red check is work, not a stop.** Pull the failing test names with `--failures`, reproduce
 locally (`./test -p <package>`, `./test -- <test_name>`), fix it in the PR that broke — not by
 patching over it in a successor, and not by force-merging. Classify before fixing: change-caused and
-lint failures go in the fix queue; a **flaky** one is red too — fix the race in the PR that owns it. The `ci` nextest profile retries twice with backoff and reports a retried test as *flaky*
-rather than passing it silently; the known instance is the LiveKit testkit's port TOCTOU
-(`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). **Never cancel or force a workflow;
+lint failures go in the fix queue; a **flaky** one is red too — fix the race in the PR that owns it; the known instance is the LiveKit testkit's port TOCTOU
+(`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). No check retries a test. **Never cancel or force a workflow;
 re-run only a genuine infra failure, once, recorded.** If the same check fails on a third consecutive
 push to one PR, stop and rediagnose (with the orchestrator when there is one) instead of pushing
 again.

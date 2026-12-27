@@ -33,8 +33,8 @@ For each issue:
 
 After changing code:
 ```bash
-cargo build # verifies types
-cargo test # transpiles only & checks logic
+scripts/bazel-run.sh build //packages/<pkg>:all # verifies types
+./test -p <pkg> # compiles and checks logic
 ```
 
 ## Common Refactoring Patterns
@@ -144,8 +144,8 @@ function formatDate(date: Date): string {
 
 ### Verification
 ```bash
-cargo test        # ✅ All passing
-cargo check  # ✅ No errors
+./test -p <pkg>        # ✅ All passing
+scripts/bazel-run.sh build //packages/<pkg>:all  # ✅ No errors
 ```
 
 ### Quality Impact

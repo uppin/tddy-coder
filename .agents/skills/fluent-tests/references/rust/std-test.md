@@ -47,8 +47,8 @@ mod tests {
 
 ## Test Names as a Specification
 
-The function name *is* the sentence — no `test_` prefix, no `should`. `cargo test` and
-`cargo nextest` print the names, so they read as a spec:
+The function name *is* the sentence — no `test_` prefix, no `should`. The test runner prints the
+names, so they read as a spec:
 
 ```rust
 #[test]
@@ -516,5 +516,5 @@ Rust has no built-in per-test timeout, so the discipline is structural: a `#[tes
 real I/O is an integration test and belongs in `tests/` with an in-memory or containerized
 dependency, not a unit test reaching for the network or filesystem. Unit tests in
 `#[cfg(test)] mod tests` should finish in well under a second each — a slow unit test almost
-always means a missing fake. Run with `cargo nextest run` for parallel execution and clear
-per-test timing.
+always means a missing fake. Run with `./test` for parallel execution and clear per-test timing
+(each Rust test is a process of its own under Bazel, `docs/dev/guides/bazel.md`).

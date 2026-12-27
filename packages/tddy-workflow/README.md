@@ -5,8 +5,8 @@ The vocabulary a workflow is described in, plus session artifact layout.
 ## Quick Start
 
 ```bash
-cargo build -p tddy-workflow
-cargo test -p tddy-workflow
+scripts/bazel-run.sh build //packages/tddy-workflow:all
+./test -p tddy-workflow
 ```
 
 ## Architecture

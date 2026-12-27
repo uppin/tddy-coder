@@ -49,7 +49,7 @@ For each piece of functionality:
 ### Phase 3: Verify Tests Fail Correctly
 
 ```bash
-cargo test path/to/test.rs
+./test -p <pkg> -- <test name>
 ```
 
 Tests should fail for **right reasons**:
@@ -180,7 +180,7 @@ function myFeature(input: InputType): OutputType
 
 ### Test Results
 ```bash
-cargo test feature.rs
+./test -p <pkg> -- <test name>
 ```
 ❌ All tests failing (expected - no implementation yet)
 

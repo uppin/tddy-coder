@@ -4,7 +4,8 @@
 //! `ListParticipants` actually return land in the wire types the rooms panel renders. The panel's
 //! arithmetic (what a roster *pair* turns into) is pinned separately by `diff_rosters`.
 //!
-//! Run: `cargo test -p tddy-livekit-compat-tests --test room_roster_livekit`
+//! Run: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-room_roster_livekit`
 //! With shared kit: `eval $(./run-livekit-testkit-server | grep '^export ')` then the same command.
 //!
 //! Feature: `docs/ft/web/livekit-rooms-panel.md`

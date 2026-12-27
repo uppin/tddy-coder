@@ -11,12 +11,12 @@ This package is the wiring crate. `src/main.rs` parses the command line and hand
 names no LiveKit crate and builds no binary.
 
 ```bash
-cargo build --release -p tddy-remote-git-repo-cli    # what ./release runs
+./release    # what ships the binary
 ```
 
 `tests/cli_acceptance.rs` runs the built binary: its `--help` text, and the exit code of a rejected
 command line. It lives here because `CARGO_BIN_EXE_*` is defined only in the package that owns the
-binary, and because a workspace `cargo test` therefore builds the binary that the `tddy-worktree-service`
+binary, and because a workspace test run therefore builds the binary that the `tddy-worktree-service`
 and `tddy-session-lifecycle` suites resolve beside their own executable.
 
 Feature: [docs/ft/daemon/remote-git-repo.md](../../docs/ft/daemon/remote-git-repo.md). The rule that

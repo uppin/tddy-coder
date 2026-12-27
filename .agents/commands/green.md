@@ -135,7 +135,7 @@ Then verify all three before trusting the mode:
 2. **The binaries source** — the launchers export `TDDY_WORKSPACE_BIN_DIR=<cache>` from
    `~/.cache/tddy/snapshots/<sha>/` (`./web-dev`, `./desktop-dev`, the web test path); the node's
    web work resolves binaries from that cache, not `target/`.
-3. **One Rust build refused** — run any Rust build once (`./dev cargo build -p <pkg>`) and confirm
+3. **One Rust build refused** — run any Rust build once (`scripts/bazel-run.sh build //packages/<pkg>:all`) and confirm
    it exits non-zero with exactly the approved error:
    `snapshot-only mode: Rust builds are disabled in this worktree (snapshot <sha>). Run
    ./snapshot-mode off to build Rust.`
@@ -174,8 +174,7 @@ Understand what needs to be implemented:
 
 Run tests to see current state:
 ```bash
-cargo test -p package-name
-# Or: cd packages/package-name && cargo test
+./test -p package-name
 ```
 
 ### 2. Delegate to tdd-implementer Subagent
@@ -232,7 +231,7 @@ git push origin "$(git branch --show-current)"
 
 ```bash
 ./test -p <package>    # the slice's own tests pass
-cargo build            # the branch still builds
+scripts/bazel-run.sh build //packages/<pkg>:all            # the branch still builds
 ```
 
 Other tests in this PR may still be red for parts not yet implemented; never the ones covering what you just pushed. **Never push half-finished implementation to "share progress"** — code that works for one case is worse for a dependent than nothing, because it surfaces as *their* bug. Not finished and green? Hold it and push when it is.
@@ -368,7 +367,7 @@ Remove any such comments if you see them.
 
 ### Test Results
 ```bash
-cargo test -p package-name
+./test -p package-name
 ```
 
 **Output:**

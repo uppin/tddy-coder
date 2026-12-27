@@ -4,7 +4,8 @@
 //! then echoes each line the client types.
 //!
 //! Usage:
-//!   cargo run -p tddy-livekit --example echo_terminal -- --url ws://127.0.0.1:7880 --token <JWT> [--room <room>]
+//!   scripts/bazel-run.sh run //packages/tddy-livekit:example-echo_terminal \
+//!     -- --url ws://127.0.0.1:7880 --token <JWT> [--room <room>]
 //!
 //! Requires LIVEKIT_TESTKIT_WS_URL or --url. Token from livekit-server-sdk.
 

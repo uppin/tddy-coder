@@ -5,8 +5,8 @@ A session's git worktree: creating and reusing it from the session's `changeset.
 ## Quick Start
 
 ```bash
-cargo build -p tddy-session-worktree
-cargo test -p tddy-session-worktree
+scripts/bazel-run.sh build //packages/tddy-session-worktree:all
+./test -p tddy-session-worktree
 ```
 
 ## Dependencies

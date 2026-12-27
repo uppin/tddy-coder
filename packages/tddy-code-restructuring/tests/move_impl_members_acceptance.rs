@@ -7,8 +7,8 @@
 //! its type, a call that no longer sees a private method, or a field read from outside the struct's
 //! module all fail it.
 //!
-//! Load-sensitive: one server at a time, enforced by the harness within this binary and by the
-//! `rust-analyzer` test group in `.config/nextest.toml` across processes.
+//! Load-sensitive: one server at a time, enforced by the harness within a process and by its
+//! Bazel target, which runs its tests one at a time and declares the CPUs and memory they take.
 
 mod harness;
 mod same_crate;

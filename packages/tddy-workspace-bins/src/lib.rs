@@ -4,8 +4,7 @@
 //! `target/debug/<bin>`, which made every such suite debug-only: compiled with `--release`, it would
 //! either fail ("not built") or quietly execute a stale debug binary. These functions answer
 //! `target/<profile>/<bin>` for the profile the running test was built in, so the same suite runs
-//! against debug binaries under `cargo test` and against release binaries under
-//! `cargo test --release` or `cargo nextest run --cargo-profile release`.
+//! against debug binaries in a debug build and against release binaries in a release build.
 //!
 //! [`WORKSPACE_BIN_DIR_ENV`] overrides the directory, for a CI job that stages binaries elsewhere.
 //!
@@ -118,25 +117,15 @@ pub fn workspace_example(name: &str) -> PathBuf {
         .join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
-/// [`workspace_bin`], or a panic saying `<path> is not built` and the cargo command that builds it
-/// for this profile. A suite that silently skipped a missing binary would not be testing it.
+/// [`workspace_bin`], or a panic saying `<path> is not built` and the test run that builds it.
+/// A suite that silently skipped a missing binary would not be testing it.
 pub fn built_workspace_bin(name: &str) -> PathBuf {
     let path = workspace_bin(name);
     if path.is_file() {
         return path;
     }
-    let profile = path
-        .parent()
-        .and_then(|dir| dir.file_name())
-        .and_then(|name| name.to_str())
-        .unwrap_or_default();
-    let release = if profile == "release" {
-        " --release"
-    } else {
-        ""
-    };
     panic!(
-        "{} is not built — `cargo build{release} -p <package>` builds it for this profile",
+        "{} is not built — run the test with ./test, which builds it",
         path.display()
     );
 }

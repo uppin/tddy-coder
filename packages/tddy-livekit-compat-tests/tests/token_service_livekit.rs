@@ -1,6 +1,7 @@
 //! E2E acceptance test: TokenService GenerateToken over LiveKit.
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests token_service_generate
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-token_service_livekit`
 //! Requires: LiveKit testkit (testcontainers or LIVEKIT_TESTKIT_WS_URL)
 //!
 //! Uses #[serial] to avoid parallel execution with other LiveKit tests.

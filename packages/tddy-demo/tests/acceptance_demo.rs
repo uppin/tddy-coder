@@ -6,6 +6,6 @@
 #[test]
 fn tddy_demo_package_builds() {
     // Given the tddy-demo package is part of the workspace
-    // When cargo test -p tddy-demo compiles and runs this file
+    // When ./test -p tddy-demo compiles and runs this file
     // Then reaching this point confirms the package builds successfully
 }

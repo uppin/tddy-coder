@@ -50,10 +50,10 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 /// The common room both daemons meet in, named afresh for each fixture — not once per process.
 /// The LiveKit server is shared with every other checkout running these suites against the same
 /// testkit container, and daemons with this suite's fixed instance ids in a fixed room would
-/// discover — and collide with — another run's. Bazel runs the `#[serial]` tests of one binary in
-/// one process (nextest gave each its own), so four daemon generations would otherwise reuse one
-/// lobby and fight over the same two identities: a generation's participant leaving as the next
-/// joins is a duplicate-identity fight the peer registry reads as the peer's departure.
+/// discover — and collide with — another run's. The `#[serial]` tests of one binary run one
+/// after another, so four daemon generations would otherwise reuse one lobby and fight over the
+/// same two identities: a generation's participant leaving as the next joins is a
+/// duplicate-identity fight the peer registry reads as the peer's departure.
 fn a_common_room() -> String {
     format!("session-room-split-lobby-{}", uuid::Uuid::new_v4())
 }

@@ -3,7 +3,8 @@
 //! Verifies that a server participant can connect using TokenGenerator instead of
 //! a pre-generated token, and that `run_with_reconnect` keeps one room session up.
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests token_generation
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-token_generation_livekit`
 //! Requires: LiveKit testkit (testcontainers or LIVEKIT_TESTKIT_WS_URL)
 
 mod livekit_tests {

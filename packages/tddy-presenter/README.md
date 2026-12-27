@@ -5,8 +5,8 @@ The presenter (MVP): application state and workflow orchestration behind every v
 ## Quick Start
 
 ```bash
-cargo build -p tddy-presenter
-cargo test -p tddy-presenter
+scripts/bazel-run.sh build //packages/tddy-presenter:all
+./test -p tddy-presenter
 ```
 
 ## Dependencies

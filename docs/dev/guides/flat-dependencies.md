@@ -3,8 +3,7 @@
 The planning policy for the dependency graph of the Rust packages (`packages/*`). It keeps the graph shallow, so that a
 change rebuilds few packages, compilation runs in parallel, and a crate can be understood, tested and replaced on its
 own. It is the policy of `tinker-studio` (`docs/architecture/flat-dependencies.md` there), adapted to this repository:
-the crate names, the `api/` of a package, Cargo as the build of record, and Bazel on developer hosts only, with no CI
-job.
+the crate names, the `api/` of a package, and Bazel as the only build of the Rust, on hosts and in CI.
 
 Every planner reads this file before adding a crate, a part of a crate or an edge between packages. Every plan reviewer
 checks a plan against it.
@@ -489,5 +488,5 @@ scripts/flat-dependencies-check.sh      # bazel test of the guard and the line c
 python3 tools/flat-dependencies/lines.py | head -20
 ```
 
-Bazel runs on developer hosts only: there is **no CI job**, and cargo stays the build of record. A PR that changes the
-graph runs the check on its host and quotes the result.
+Bazel builds the Rust on hosts and in CI; the required Rust checks run it (`.github/workflows/bazel.yml`). A PR that changes the
+graph runs the check on its host and quotes the result, and CI's Bazel run confirms it.

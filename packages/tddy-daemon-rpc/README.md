@@ -8,7 +8,7 @@ the session-host state that family reads.
 
 ### Build
 ```bash
-cargo build -p tddy-daemon-rpc
+scripts/bazel-run.sh build //packages/tddy-daemon-rpc:all
 ```
 
 ### Test

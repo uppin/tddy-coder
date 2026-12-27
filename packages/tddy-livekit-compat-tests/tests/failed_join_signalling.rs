@@ -5,7 +5,8 @@
 //! they already hold through tddy's `LiveKitParticipant::connect` — a failed or cancelled join closes
 //! its signalling. They stay so an SDK change that reopens the leak is caught. The last is #bounds n10's.
 //!
-//! Run with: cargo test -p tddy-livekit-compat-tests --test failed_join_signalling
+//! Run with: `scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all`; this suite is
+//! `nonhermetic-test-failed_join_signalling`
 
 use std::time::Duration;
 

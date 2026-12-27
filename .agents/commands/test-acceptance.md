@@ -28,10 +28,10 @@ From the changeset or changed files, determine which Rust packages have relevant
 For each affected package, run:
 
 ```
-cargo test -p <package-name>
+./test -p <package-name>
 ```
 
-Run every acceptance test, not just a subset. Use a bare `cargo test` from the repo root when the full workspace is in scope.
+Run every acceptance test, not just a subset. Use `./test` from the repo root when the full workspace is in scope (a CI-sized job).
 
 Capture the full output including individual test results.
 

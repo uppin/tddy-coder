@@ -149,9 +149,8 @@ a generated workspace and a live rust-analyzer, with `assert_compiles_with_its_t
 `same_crate_widening_acceptance`, `move_fidelity_acceptance` and
 `anchors_package_relative_path`. `same_crate_widening_acceptance` covers the member and tree widenings and
 the emptied directories; the member widening, the tree visibilities, the survey bound and the sweep are
-also unit-tested in their modules, from outline JSON and texts, with no server. Every live
-rust-analyzer suite of the package is listed in `.config/rust-e2e.filterset` and the `rust-analyzer`
-group of `.config/nextest.toml`, which runs them one server at a time.
+also unit-tested in their modules, from outline JSON and texts, with no server. The package's
+`BUILD.bazel` lists every live rust-analyzer suite, with the time each is allowed.
 
 ## Limits
 

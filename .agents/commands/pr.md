@@ -81,7 +81,7 @@ Do NOT assume the base is `origin/master`. Detect it:
 ### 5. Verify Before Push — scoped
 
 - Run the **scoped** gates for the packages this branch touched (`./test -p <pkg>`,
-  `cargo clippy -p <pkg> -- -D warnings`, the single spec or story under change) — never a
+  `scripts/bazel-lint.sh //packages/<pkg>:all`, the single spec or story under change) — never a
   full-workspace run (AGENTS.md § *Verification*). A docs- or skill-only branch has no code gate:
   say so.
 - If a scoped gate fails, stop and inform the user. Do not push broken code.

@@ -14,12 +14,12 @@ fn tddy_demo_binary() -> PathBuf {
 }
 
 #[tokio::test]
-#[ignore = "PTY test: run with --ignored; requires tddy-demo binary (cargo build -p tddy-demo)"]
+#[ignore = "PTY test: run with --ignored; needs tddy-demo, which ./test stages"]
 async fn clarification_question_appears_on_screen() {
     // Given
     let bin = tddy_demo_binary();
     if !bin.exists() {
-        eprintln!("Skipping: tddy-demo not built. Run: cargo build -p tddy-demo");
+        eprintln!("Skipping: tddy-demo not built. Run the test with ./test, which builds it");
         return;
     }
 
