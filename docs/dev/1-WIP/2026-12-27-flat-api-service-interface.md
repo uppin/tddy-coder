@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 5 — about 950 caller files renamed by script, a new interface crate with a build script, a codegen path change
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-api/service-interface` · **Title**: `refactor(service): move the generated protocol into tddy-service-interface (#flat-api 1/9)`
+**PR**: `#1456` · **Branch**: `feature/flat-api/service-interface` · **Title**: `refactor(service): move the generated protocol into tddy-service-interface (#flat-api 1/9)`
 
 ## Initial Discovery
 
@@ -204,8 +204,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
