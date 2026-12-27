@@ -144,12 +144,13 @@ impl Store {
     }
 }
 
-/// Write `bytes` to `path` through a temporary sibling, creating directories.
+/// Write `bytes` to `path` through a temporary sibling, creating directories. The sibling's name ends in
+/// `.lock`, as git's own does, so another git listing `refs/` meanwhile does not take it for a ref.
 pub fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    let tmp = path.with_extension(format!("tmp{}.lock", std::process::id()));
     fs::write(&tmp, bytes)?;
     fs::rename(&tmp, path)
 }
