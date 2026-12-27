@@ -34,7 +34,7 @@ pub fn successes(results: &[TestResult]) -> String {
         }
     }
     if !sections.is_empty() {
-        lines.push_str("\n");
+        lines.push('\n');
         lines.push_str(&sections);
     }
     lines.push_str("\nsuccesses:\n");
@@ -60,7 +60,7 @@ pub fn failures(failed: &[&TestResult]) -> String {
         sections.push('\n');
     }
     if !sections.is_empty() {
-        lines.push_str("\n");
+        lines.push('\n');
         lines.push_str(&sections);
     }
     lines.push_str("\nfailures:\n");

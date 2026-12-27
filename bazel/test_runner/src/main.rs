@@ -64,7 +64,9 @@ fn run_marked(program: &OsStr, options: &Options) -> i32 {
             .unwrap_or_else(|message| fail(&message));
         (ignored, None)
     };
-    let total = listing::all(program).unwrap_or_else(|message| fail(&message)).len();
+    let total = listing::all(program)
+        .unwrap_or_else(|message| fail(&message))
+        .len();
     let running = selected.len();
 
     print_flush(&report::running(running));

@@ -80,7 +80,9 @@ impl Stripper {
 fn starts_with_running(line: &str) -> bool {
     line.strip_prefix("running ")
         .and_then(|rest| rest.split_once(' '))
-        .is_some_and(|(count, noun)| count.parse::<usize>().is_ok() && (noun == "tests" || noun == "test"))
+        .is_some_and(|(count, noun)| {
+            count.parse::<usize>().is_ok() && (noun == "tests" || noun == "test")
+        })
 }
 
 /// The words after the `test <name>[ - should panic] ... ` prefix, and whether the prefix named a
@@ -154,7 +156,10 @@ mod tests {
         let own = stripped(&output);
 
         // Then
-        assert_eq!(own, format!("\n\n{PANIC}note: run with `RUST_BACKTRACE=1` to display a backtrace\n"));
+        assert_eq!(
+            own,
+            format!("\n\n{PANIC}note: run with `RUST_BACKTRACE=1` to display a backtrace\n")
+        );
     }
 
     #[test]
@@ -243,7 +248,10 @@ mod tests {
         let mut own = String::new();
 
         // When
-        stripper.feed("error while loading shared libraries: no such file\n", &mut own);
+        stripper.feed(
+            "error while loading shared libraries: no such file\n",
+            &mut own,
+        );
         stripper.finish(&mut own);
 
         // Then

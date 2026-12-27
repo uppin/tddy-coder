@@ -201,7 +201,8 @@ impl Running {
             let _ = writeln!(out, "test {name} has been running for over 60 seconds");
         }
         if nocapture && self.own.len() > self.printed {
-            let _ = out.write_all(self.own[self.printed..].as_bytes());
+            let bytes = self.own.as_bytes();
+            let _ = out.write_all(&bytes[self.printed..]);
             let _ = out.flush();
             self.printed = self.own.len();
         }
@@ -213,7 +214,8 @@ impl Running {
         }
         self.stripper.finish(&mut self.own);
         if nocapture && self.own.len() > self.printed {
-            let _ = out.write_all(self.own[self.printed..].as_bytes());
+            let bytes = self.own.as_bytes();
+            let _ = out.write_all(&bytes[self.printed..]);
             let _ = out.flush();
         }
         let said_one_passed = one_passed(&self.raw);
