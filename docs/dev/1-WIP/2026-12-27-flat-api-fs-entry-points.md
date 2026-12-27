@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 5 — three large deep modules take the port from their caller (about 500 `DiskFs` uses), four programs get `whole` wiring parts
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-api/fs-entry-points` · **Title**: `refactor(fs): build DiskFs only at program entry points (#flat-api 9/9)`
+**PR**: `#1464` · **Branch**: `feature/flat-api/fs-entry-points` · **Title**: `refactor(fs): build DiskFs only at program entry points (#flat-api 9/9)`
 
 ## Initial Discovery
 
@@ -152,8 +152,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes

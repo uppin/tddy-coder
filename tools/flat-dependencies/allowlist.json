@@ -2038,11 +2038,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P439",
-      "from": "tddy-code-restructuring",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P440",
       "from": "tddy-code-restructuring",
       "to": "tddy-task"
@@ -2093,11 +2088,6 @@
       "to": "tddy-actions"
     },
     {
-      "row": "P461",
-      "from": "tddy-daemon-rpc",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P462",
       "from": "tddy-daemon-rpc",
       "to": "tddy-git-exec"
@@ -2131,11 +2121,6 @@
       "row": "P476",
       "from": "tddy-host-service",
       "to": "tddy-task"
-    },
-    {
-      "row": "P477",
-      "from": "tddy-index-daemon",
-      "to": "tddy-fs"
     },
     {
       "row": "P478",
@@ -2183,11 +2168,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P500",
-      "from": "tddy-sandbox-qemu",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P501",
       "from": "tddy-sandbox-qemu",
       "to": "tddy-sandbox"
@@ -2201,11 +2181,6 @@
       "row": "P504",
       "from": "tddy-sandbox-recipes",
       "to": "tddy-sandbox"
-    },
-    {
-      "row": "P505",
-      "from": "tddy-sandbox-runner",
-      "to": "tddy-fs"
     },
     {
       "row": "P506",
@@ -2263,11 +2238,6 @@
       "to": "tddy-actions"
     },
     {
-      "row": "P527",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P528",
       "from": "tddy-session-lifecycle",
       "to": "tddy-git-exec"
@@ -2318,11 +2288,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P541",
-      "from": "tddy-session-sync",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P542",
       "from": "tddy-session-tool-client",
       "to": "tddy-sandbox"
@@ -2338,19 +2303,9 @@
       "to": "tddy-task"
     },
     {
-      "row": "P552",
-      "from": "tddy-supervisor",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P553",
       "from": "tddy-supervisor",
       "to": "tddy-stdio"
-    },
-    {
-      "row": "P556",
-      "from": "tddy-telegram-control",
-      "to": "tddy-fs"
     },
     {
       "row": "P557",
