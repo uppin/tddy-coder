@@ -15,7 +15,8 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 2. **Compile everything the lint needs**: the libraries of the changed crates, and every dependency of what is linted,
    third-party crates and macros included (`bazel/lint_prerequisites.bzl`). The tests link the same. No program is built
    here, because the lint needs none.
-3. **Test and lint at the same time**, in one Bazel command that reuses all of that (`scripts/bazel-changed.ts`). It
+3. **Test and lint at the same time**, in one Bazel command that reuses all of that (`scripts/bazel-changed.ts`). Each
+   test's program is deleted as soon as the test is done, so that they do not fill the disk. It
    links the program of each test it runs, and the programs those tests start. A lint finding does not stop the tests,
    nor the other way round.
 

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BuildEvent, lintPasses, testsPass, verdictOf } from "./bazel-changed";
+import { type BuildEvent, discardTested, lintPasses, testsPass, verdictOf } from "./bazel-changed";
 import { aFakeBazel } from "./fixtures/fake-bazel";
 
 /** `scripts/bazel-changed.ts` builds the changed Rust code, then tests and lints it in one Bazel command. */
@@ -72,6 +72,62 @@ describe("telling the tests from the lint in one Bazel run", () => {
     ["crashed", [tested(TEST, "PASSED"), finished(37)]],
   ])("a run that %s fails both", (_, events) => {
     expect(outcomeOf(events, [TEST])).toEqual({ tests: false, lint: false });
+  });
+});
+
+describe("discarding the programs of finished tests", () => {
+  const aRun = () => {
+    const dir = mkdtempSync(join(tmpdir(), "tested-"));
+    const events = join(dir, "events.json");
+    const program = (label: string) => join(dir, "bin", label.slice(2).replace(":", "/"));
+    mkdirSync(join(dir, "bin/packages/core"), { recursive: true });
+    for (const label of [TEST, OTHER_TEST, LIBRARY]) writeFileSync(program(label), "12345");
+    const discard = discardTested(events, join(dir, "bin"), [TEST, OTHER_TEST]);
+    const report = (text: string) => {
+      appendFileSync(events, text);
+      discard.poll();
+    };
+    return { discard, report, left: () => [TEST, OTHER_TEST, LIBRARY].filter((label) => existsSync(program(label))) };
+  };
+  const line = (event: BuildEvent) => `${JSON.stringify(event)}\n`;
+
+  test("a program goes once its test is done, passed or failed, and the others stay", () => {
+    // Given
+    const bazel = aRun();
+    bazel.discard.poll(); // before Bazel wrote anything
+
+    // When
+    bazel.report(line(tested(TEST, "FAILED")));
+
+    // Then
+    expect(bazel.left()).toEqual([OTHER_TEST, LIBRARY]);
+    expect(bazel.discard.total).toEqual({ programs: 1, bytes: 5 });
+  });
+
+  test("an event that Bazel has half written counts once it is whole", () => {
+    // Given
+    const bazel = aRun();
+    const event = line(tested(TEST, "PASSED"));
+
+    // When
+    bazel.report(event.slice(0, 20));
+    const before = bazel.left();
+    bazel.report(event.slice(20));
+
+    // Then
+    expect(before).toContain(TEST);
+    expect(bazel.left()).not.toContain(TEST);
+  });
+
+  test("only a test's own program goes", () => {
+    // Given
+    const bazel = aRun();
+
+    // When
+    bazel.report(line(tested(LIBRARY, "PASSED")) + line(skipped(TEST)));
+
+    // Then
+    expect(bazel.left()).toEqual([TEST, OTHER_TEST, LIBRARY]);
   });
 });
 

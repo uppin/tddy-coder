@@ -11,6 +11,7 @@
   selected.
 - End-to-end tests, now tagged `e2e`, and tests that need something of the host are linted, neither
   linked nor run. A link error in a program that no test starts is not seen.
+- The program of a test is deleted once the test is done (`--discard-tested`): together they take about 40 GB.
 - The job deletes tools from the runner image only when everything is selected, and installs only `pkg-config` and
   `zsh`.
 - A push to `master` keeps the compiled third-party crates on GitHub, one entry per state of the dependencies and the

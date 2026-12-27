@@ -2,7 +2,7 @@
  * Compiles everything the lint of the changed Rust code needs, then tests and lints it at the same time.
  *
  *   bun scripts/bazel-changed.ts build --selection <dir>
- *   bun scripts/bazel-changed.ts check --selection <dir>
+ *   bun scripts/bazel-changed.ts check --selection <dir> [--discard-tested]
  *
  * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. `check` runs one `bazel test` with the
  * lint's aspects on, because one workspace runs one Bazel command at a time, and one command reuses what `build`
@@ -11,9 +11,12 @@
  *
  * Not run: tests that need something of the host (tagged `external`) and end-to-end tests (tagged `e2e`). They are
  * only linted.
+ *
+ * `--discard-tested` deletes each test's program as soon as the test is done, because all of them together do not
+ * fit on a runner beside the rest. Bazel links them again in the next run, so this is for CI only.
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -84,6 +87,40 @@ export function verdictOf(events: BuildEvent[], expectedTests: readonly string[]
 export const testsPass = ({ failedTests, missingTests, other }: Verdict) => failedTests.length + missingTests.length + other.length === 0;
 export const lintPasses = ({ lintFindings, other }: Verdict) => lintFindings.length + other.length === 0;
 
+/**
+ * Follows Bazel's event file and deletes the program of every test in `tests` that is done. `poll` reads what is new.
+ * Bazel starts no test twice in one run and nothing else uses a test's program, so it misses none of them.
+ */
+export function discardTested(events: string, bin: string, tests: readonly string[]) {
+  const waiting = new Set(tests);
+  const total = { programs: 0, bytes: 0 };
+  let offset = 0;
+  let unfinished = Buffer.alloc(0);
+
+  const discard = (label: string) => {
+    const program = join(bin, label.slice(2).replace(":", "/"));
+    if (!waiting.delete(label) || !existsSync(program)) return;
+    total.bytes += statSync(program).size;
+    total.programs += 1;
+    rmSync(program);
+  };
+  const poll = () => {
+    if (!existsSync(events)) return;
+    const added = Buffer.alloc(statSync(events).size - offset);
+    const file = openSync(events, "r");
+    offset += readSync(file, added, 0, added.length, offset);
+    closeSync(file);
+    const read = Buffer.concat([unfinished, added]);
+    const end = read.lastIndexOf("\n") + 1;
+    unfinished = read.subarray(end);
+    for (const line of read.subarray(0, end).toString().split("\n")) {
+      const label = line.includes('"testSummary"') ? (JSON.parse(line) as BuildEvent).id.testSummary?.label : undefined;
+      if (label) discard(label);
+    }
+  };
+  return { poll, total };
+}
+
 const root = resolve(import.meta.dir, "..");
 /** Runs a script of this repository with its output on this one's stderr; stdout is for $GITHUB_OUTPUT. */
 const run = (script: string, ...args: string[]) => spawnSync(join(root, "scripts", script), args, { cwd: root, stdio: ["ignore", 2, 2] }).status ?? 1;
@@ -103,15 +140,18 @@ function build(selection: string): boolean {
   return run("bazel-run.sh", "build", ...COMMON, ...prerequisites, `--target_pattern_file=${targets}`) === 0;
 }
 
-function check(selection: string): boolean {
+async function check(selection: string, discardsTested: boolean): Promise<boolean> {
   const targets = join(selection, "check.txt");
   const tests = labelsOf(join(selection, "tests.txt"));
   console.error(`bazel-changed: linting ${labelsOf(targets).length} target(s) and running ${tests.length} test target(s)`);
   // The lint must first show that it can fail.
   const canaries = run("bazel-lint.sh", "--canaries") === 0;
   const events = join(mkdtempSync(join(tmpdir(), "bazel-changed-")), "events.json");
-  run(
-    "bazel-run.sh",
+  const bin = discardsTested ? spawnSync(join(root, "scripts/bazel-run.sh"), ["info", "bazel-bin"], { cwd: root, encoding: "utf8" }).stdout.trim() : "";
+  if (discardsTested && !bin) throw new Error("bazel-changed: Bazel does not say where the test programs are");
+  const discard = discardTested(events, bin, discardsTested ? tests : []);
+  const timer = setInterval(discard.poll, 500);
+  const arguments_ = [
     "test",
     ...COMMON,
     "--config=lint",
@@ -119,7 +159,12 @@ function check(selection: string): boolean {
     "--test_tag_filters=-external,-e2e",
     `--build_event_json_file=${events}`,
     `--target_pattern_file=${targets}`,
-  );
+  ];
+  const bazel = spawn(join(root, "scripts/bazel-run.sh"), arguments_, { cwd: root, stdio: ["ignore", 2, 2] });
+  await new Promise((done) => bazel.on("close", done).on("error", done));
+  clearInterval(timer);
+  discard.poll();
+  if (discardsTested) console.error(`bazel-changed: discarded ${discard.total.programs} test program(s), ${Math.round(discard.total.bytes / 1e6)} MB`);
   const lines = existsSync(events) ? readFileSync(events, "utf8").split("\n").filter((line) => line.trim() !== "") : [];
   const verdict = verdictOf(lines.map((line) => JSON.parse(line) as BuildEvent), tests);
 
@@ -139,10 +184,12 @@ function check(selection: string): boolean {
 }
 
 if (import.meta.main) {
-  const [command, flag, selection, ...rest] = process.argv.slice(2);
-  if (!["build", "check"].includes(command) || flag !== "--selection" || !selection || rest.length > 0) {
-    console.error("usage: bun scripts/bazel-changed.ts build|check --selection <dir>");
+  const [command, flag, selection, discard, ...rest] = process.argv.slice(2);
+  const discards = discard === "--discard-tested" && command === "check";
+  if (!["build", "check"].includes(command) || flag !== "--selection" || !selection || (discard && !discards) || rest.length > 0) {
+    console.error("usage: bun scripts/bazel-changed.ts build --selection <dir> | check --selection <dir> [--discard-tested]");
     process.exit(2);
   }
-  process.exit((command === "build" ? build : check)(resolve(selection)) ? 0 : 1);
+  const passed = command === "build" ? build(resolve(selection)) : await check(resolve(selection), discards);
+  process.exit(passed ? 0 : 1);
 }

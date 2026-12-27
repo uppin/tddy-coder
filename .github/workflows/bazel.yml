@@ -455,7 +455,7 @@ jobs:
       - name: Test and lint, at the same time
         id: check
         if: steps.scope.outputs.scope != 'none'
-        run: bun scripts/bazel-changed.ts check --selection "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
+        run: bun scripts/bazel-changed.ts check --selection "$RUNNER_TEMP/changed" --discard-tested >> "$GITHUB_OUTPUT"
 
       # After the tests and the lint, which compile more crates, and whatever it and the tests found.
       - name: Save the compiled third-party crates
