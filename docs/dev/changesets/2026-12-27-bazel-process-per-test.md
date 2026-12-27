@@ -57,7 +57,7 @@ Two ways to compare a suite with libtest's one process, both in the guide: run w
 
 ## Tests
 
-- `bazel/test_runner/tests/process_per_test.rs`: 22 tests over `tests/sample.rs`, whose tests pass,
+- `bazel/test_runner/tests/process_per_test.rs`: 27 tests over `tests/sample.rs`, whose tests pass,
   fail, panic, abort, exit early and leave children on purpose. Those that describe libtest's own
   output already pass with the stub, which runs the suite as it is; the behaviour tests were red
   first (`every_test_has_a_process_of_its_own`, `a_test_that_aborts_fails_alone`,
