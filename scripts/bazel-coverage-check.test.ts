@@ -165,7 +165,7 @@ describe("the Bazel check", () => {
     );
     const condition = jobs["bazel-shard"]?.steps?.[capturing]?.if;
     const limit = jobs["bazel-shard"]?.steps?.[capturing]?.["timeout-minutes"];
-    const sum = Object.values(jobs).find((job) => job.name === "Bazel");
+    const sum = Object.values(jobs).find((job) => job.name === "Rust tests");
 
     // Then
     expect(building).toBeGreaterThanOrEqual(0);
