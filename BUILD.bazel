@@ -236,6 +236,8 @@ filegroup(
         "//packages/tddy-daemon-rpc/whole/wiring-tests:tddy-daemon-rpc-whole-wiring-tests-cargo-files",
         # Nested below `packages/tddy-desktop` and named unlike its path, so not one of `_ON_BAZEL`'s.
         "//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files",
+        "//packages/tddy-e2e/coder:tddy-e2e-coder-cargo-files",
+        "//packages/tddy-e2e/wire:tddy-e2e-wire-cargo-files",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract-cargo-files",
         "//packages/tddy-fs/contract:tddy-fs-contract-cargo-files",
         "//packages/tddy-fs/mem:tddy-fs-mem-cargo-files",
@@ -263,6 +265,8 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-daemon-rpc/api",
     "tddy-daemon-rpc/whole/wiring-tests",
     "tddy-desktop/src-tauri",
+    "tddy-e2e/coder",
+    "tddy-e2e/wire",
     "tddy-git-exec/contract",
     "tddy-fs/contract",
     "tddy-fs/mem",

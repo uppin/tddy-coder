@@ -16,6 +16,8 @@ LOCK = "MAY_STAY in tools/flat-dependencies/guard_test.py"
 
 LEAF, INTERFACE, DEEP, WIRING = "library or contract", "interface", "deep module", "wiring node"
 FOR_TESTS = "library for tests"
+# TODO(e2e-rigs coder-rig): judge the edges of these two in `problems`, `_holds` and `_edge_forbidden`.
+WIRE, RIG = "wire-protocol target", "e2e rig"
 PRODUCTION, TEST_ONLY = "production", "test-only"
 
 # The class of a row of crates.json, as the rule judges it.
@@ -27,6 +29,8 @@ CLASS_WORDS = {
     "deep_module": DEEP,
     "wiring": WIRING,
     "wiring_tests_only": WIRING,
+    "wire_protocol": WIRE,
+    "e2e_rig": RIG,
 }
 SUFFIX = "-interface"
 API = ":api"

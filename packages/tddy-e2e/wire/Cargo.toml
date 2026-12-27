@@ -1,0 +1,13 @@
+[package]
+name = "tddy-e2e-wire"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wire-protocol types of the programs the e2e rigs drive, generated from their .proto files"
+
+[dependencies]
+prost = "0.13"
+tonic = "0.12"
+
+[build-dependencies]
+tonic-build = "0.12"

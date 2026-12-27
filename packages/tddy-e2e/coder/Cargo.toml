@@ -1,0 +1,17 @@
+[package]
+name = "tddy-e2e-coder"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "E2E rig of tddy-coder: starts the program and drives it over gRPC and stdio"
+
+[dependencies]
+tddy-e2e-wire = { path = "../wire" }
+prost = "0.13"
+tempfile = "3"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+tokio-stream = "0.1"
+tonic = "0.12"
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }

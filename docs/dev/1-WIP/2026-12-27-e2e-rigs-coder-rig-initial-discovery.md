@@ -1,7 +1,6 @@
 # Initial Discovery: drive the tddy-coder program from the workflow suites instead of linking it
 
 **Changeset**: [2026-12-27-e2e-rigs-coder-rig.md](./2026-12-27-e2e-rigs-coder-rig.md)
-
 **Date**: 2026-12-27
 **Passes**: 1
 
@@ -57,3 +56,17 @@ is the point. Out of scope.
 7. `packages/tddy-livekit/src`: `client.rs`, `envelope.rs`, `chunking.rs` and `token.rs` use no service type; only
    `room_roster.rs` imports `tddy_service`, and only `participant.rs` imports `tddy_changeset`.
 8. `bazel query … --output=graph` over both packages, closures counted per target.
+
+## Exploration 2: the built program against the in-process suites (2026-12-27)
+
+`tddy-coder --agent stub --recipe tdd --stdio --grpc 0`, started in a temporary git repository and driven over stdio by a
+throwaway script that answered every question with its first option:
+
+- 19 state transitions, the same list and order as `EXPECTED` in `grpc_full_workflow.rs`, in 0.2 s.
+- The questions were `Feature scope`, `Constraints` and `Permission`, and one document to approve.
+- `WorkflowComplete` carried `ok`, and `ModeChanged(FeatureInput)` followed it.
+- `--prompt "CLARIFY test feature"` gave the same questions and result.
+- A subscriber that connects late gets a snapshot of the current mode first (`open_view_stream` in
+  `packages/tddy-service/src/service.rs`), so a question that is already open is not lost.
+
+No product change is needed. The recipe must be named: without `--recipe` the program runs `free-prompting`.
