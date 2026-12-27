@@ -9,4 +9,5 @@ one of them linked all of `tddy-e2e`'s dependencies.
 
 It is a move: test names and bodies are unchanged, and 181 tests pass through Bazel's targets before and after (the VM
 targets are built; their tests are `#[ignore]`d). `tddy-e2e` no longer declares dependencies that nothing in it uses.
+CI runs the script and install-config suites: the `e2e` tag covers only the suites left in `packages/tddy-e2e`.
 Where a suite belongs: [testing.md](../guides/testing.md#where-a-suite-lives-decides-what-it-links).

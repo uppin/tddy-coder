@@ -452,6 +452,9 @@ own. Under `packages/tddy-e2e` there are three:
 A new script test goes in `scripts`. A test that needs a crate of this repository is an integration test, not an e2e
 test, and goes in a package that declares that crate.
 
+CI runs the suites of `scripts` and `install-config`. It builds and lints those of `packages/tddy-e2e` itself without
+running them (tag `e2e`, see [ci.md](./ci.md)), and the `vm` suites are `external` targets that `./vm-tests` runs.
+
 ## LiveKit and gRPC terminal RPC E2E
 
 End-to-end tests for `StreamTerminalIO`, `VirtualTui`, and Ghostty live in `packages/tddy-e2e`. For protocol behavior, assertion strategies, flaky-test notes, and source references, see [livekit-terminal-rpc-e2e.md](./livekit-terminal-rpc-e2e.md).
