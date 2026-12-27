@@ -228,7 +228,7 @@ describe("the Bazel workflow", () => {
     const serve = indexRunning(changed, /bazel-results-cache\.ts/);
 
     // Then
-    expect(restores.map((step) => step.with?.["restore-keys"])).toEqual(["${{ steps.compiled.outputs.master }}", "${{ steps.compiled.outputs.own }}"]);
+    expect(restores.map((step) => step.with?.["restore-keys"])).toEqual(["${{ steps.compiled.outputs.master }}\n${{ steps.compiled.outputs.before }}\n", "${{ steps.compiled.outputs.own }}"]);
     expect(restores[1].if).toBe("steps.scope.outputs.scope != 'none' && env.ON_MASTER != 'true'");
     expect([master, aside, own, serve]).toEqual([master, aside, own, serve].toSorted((a, b) => a - b));
     expect(steps(changed)[serve].run).toContain("--dir ~/.cache/bazel-changed --port 8917");
@@ -245,7 +245,7 @@ describe("the Bazel workflow", () => {
 
     // Then
     const id = "bazel-changed-v2-Linux-X64-u24-";
-    expect(output).toBe(`master=${id}master-\nown=${id}${of}\nkey=${id}${of}7-1\n`);
+    expect(output).toBe(`master=${id}master-\nbefore=bazel-changed-v1-Linux-X64-u24-\nown=${id}${of}\nkey=${id}${of}7-1\n`);
   });
 
   test.each([

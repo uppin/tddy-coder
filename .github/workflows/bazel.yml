@@ -444,18 +444,22 @@ jobs:
           fi
           {
             echo "master=$id-master-"
+            echo "before=${id/v2/v1}-"
             echo "own=$id-$of-"
             echo "key=$id-$of-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           } >> "$GITHUB_OUTPUT"
 
       # Bazel looks a result up by everything it is made from, so an older entry misses what changed and is never wrong.
+      # The second key is the name before 2026-12-27, for the time until a push to master has saved under the new one.
       - name: Take what master compiled last
         if: steps.scope.outputs.scope != 'none'
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bazel-changed
           key: ${{ steps.compiled.outputs.key }}
-          restore-keys: ${{ steps.compiled.outputs.master }}
+          restore-keys: |
+            ${{ steps.compiled.outputs.master }}
+            ${{ steps.compiled.outputs.before }}
 
       # An entry is restored only to the directory it was saved from. Only what this run uses of it goes into its own.
       - name: Put it aside
