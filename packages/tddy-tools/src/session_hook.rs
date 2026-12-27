@@ -16,6 +16,11 @@
 //! **Fail-quiet contract**: any error (parse, network, daemon rejection) is printed to stderr and
 //! swallowed — the process always exits 0. Claude Code must never be blocked by a failing hook,
 //! and a failure in one report must not prevent the other.
+//!
+//! **One refusal**: a Claude `PreToolUse` of a Bash command that kills processes by pattern
+//! (`pkill -f`, or an option after a `pkill` / `pgrep` pattern) is denied before anything is
+//! reported — see [`process_kill_guard`]. Every agent on a host shares one OS user, so such a kill
+//! reaches other sessions.
 
 use clap::Args;
 use prost::Message as _;
@@ -26,6 +31,7 @@ use tddy_service::proto::activity::{
 };
 
 mod await_answer;
+pub mod process_kill_guard;
 
 use await_answer::{await_answer, await_question_decision};
 
@@ -191,6 +197,27 @@ pub async fn run_session_hook(args: SessionHookArgs) {
     // Always exit 0 — never block Claude Code.
 }
 
+/// Claude's `PreToolUse` decision denying the call in `stdin_json`, when it is a Bash command
+/// [`process_kill_guard`] refuses; `None` for every other hook, tool and agent protocol.
+///
+/// Only the catch-all `PreToolUse` hook decides: the one that waits for an orchestrator's answer
+/// (`--await-answer`, matched to `AskUserQuestion`) never sees a Bash call, and one decision per
+/// call is what Claude reads.
+#[must_use]
+pub fn pre_tool_use_guard_decision(
+    args: &SessionHookArgs,
+    hook_event_name: &str,
+    stdin_json: &str,
+) -> Option<String> {
+    if !matches!(args.protocol, HookProtocol::Claude)
+        || hook_event_name != "PreToolUse"
+        || args.await_answer
+    {
+        return None;
+    }
+    process_kill_guard::claude_denial(stdin_json)
+}
+
 async fn try_run_session_hook(
     args: SessionHookArgs,
     antigravity_written: &mut bool,
@@ -214,6 +241,12 @@ async fn try_run_session_hook(
         .map(|ev| ev.hook_event_name.as_str())
         .filter(|s| !s.is_empty())
         .unwrap_or(args.event.as_str());
+
+    // Decided before any report, so a daemon that is down or slow never lets the call through.
+    if let Some(denial) = pre_tool_use_guard_decision(&args, hook_event_name, &stdin_buf) {
+        // Claude reads the decision from stdout; nothing else this hook writes goes there.
+        println!("{denial}");
+    }
 
     // Agent-activity report (PreToolUse / PostToolUse only). Independent of the status report: a
     // failure here is logged and swallowed so it never blocks the status report or Claude Code.
