@@ -2073,11 +2073,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P457",
-      "from": "tddy-daemon-kernel",
-      "to": "tddy-task"
-    },
-    {
       "row": "P460",
       "from": "tddy-daemon-rpc",
       "to": "tddy-actions"
@@ -2228,11 +2223,6 @@
       "to": "tddy-session-store"
     },
     {
-      "row": "P515",
-      "from": "tddy-session-actions",
-      "to": "tddy-task"
-    },
-    {
       "row": "P521",
       "from": "tddy-session-catalog",
       "to": "tddy-session-store"
@@ -2318,11 +2308,6 @@
       "to": "tddy-session-store"
     },
     {
-      "row": "P549",
-      "from": "tddy-spawn",
-      "to": "tddy-task"
-    },
-    {
       "row": "P552",
       "from": "tddy-supervisor",
       "to": "tddy-fs"
@@ -2361,11 +2346,6 @@
       "row": "P572",
       "from": "tddy-workflow-engine",
       "to": "tddy-session-store"
-    },
-    {
-      "row": "P577",
-      "from": "tddy-worktree-service",
-      "to": "tddy-task"
     },
     {
       "row": "P580",

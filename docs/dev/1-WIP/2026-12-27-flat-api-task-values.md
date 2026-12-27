@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 3 — a new `:api` and a small library part, 4 callers
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-api/task-values` · **Title**: `refactor(task): give tddy-task an api of its values and the idle tracker a library (#flat-api 2/9)`
+**PR**: `#1457` · **Branch**: `feature/flat-api/task-values` · **Title**: `refactor(task): give tddy-task an api of its values and the idle tracker a library (#flat-api 2/9)`
 
 ## Initial Discovery
 
@@ -141,8 +141,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
