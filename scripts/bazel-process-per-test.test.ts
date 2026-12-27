@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Every Rust test runs in a process of its own under Bazel, as under nextest: `.bazelrc` puts
+ * Every Rust test runs in a process of its own under Bazel: `.bazelrc` puts
  * `//bazel/test_runner` in front of every test, and it acts on the targets `tddy_rust_crate` marks. What the
  * runner prints is `bazel/test_runner/tests/process_per_test.rs`'s.
  */
