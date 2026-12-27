@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** The `Rust tests` check is the sum of its shards, and each shard says which Rust tests it ran. */
+/** The full list of targets, switched off for now: its check is the sum of its shards, and each says what it ran. */
 
 type Step = { id?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 type Job = {
@@ -19,9 +19,9 @@ const jobs = () => (Bun.YAML.parse(readFileSync(WORKFLOW, "utf8")) as { jobs: Re
 
 /** The job that runs the shards, by its key in the workflow. */
 function shards(): [string, Job] {
-  const sharded = Object.entries(jobs()).filter(([, job]) => job.strategy?.matrix?.shard !== undefined);
-  expect(sharded).toHaveLength(1);
-  return sharded[0];
+  const key = "bazel-shard";
+  expect(jobs()[key]?.strategy?.matrix?.shard).toBeDefined();
+  return [key, jobs()[key]];
 }
 const stepsOf = (job: Job) => job.steps ?? [];
 

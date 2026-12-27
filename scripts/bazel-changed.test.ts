@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BuildEvent, discardTested, testsPass, verdictOf } from "./bazel-changed";
+import { testsOfShard } from "./bazel-test-shards";
 import { aFakeBazel } from "./fixtures/fake-bazel";
 
 /** `scripts/bazel-changed.ts` compiles what the changed Rust code needs, tests it, and lints it: one command each. */
@@ -159,6 +160,10 @@ describe("bazel-changed.ts", () => {
     expect(run("build", selection, aFakeBazel({ exits: { build: 1 } }).env).status).toBe(1);
   });
 
+  /** The targets a call of Bazel was given. */
+  const targetsOf = (call: string[]) =>
+    readFileSync((call.find((arg) => arg.startsWith("--target_pattern_file=")) ?? "").replace(/^[^=]*=/, ""), "utf8").split("\n").filter(Boolean);
+
   test("runs the tests of the selection, without the lint, the end-to-end tests and those that need the host", () => {
     // Given
     const bazel = aFakeBazel();
@@ -169,8 +174,27 @@ describe("bazel-changed.ts", () => {
     // Then
     const [call, ...others] = bazel.callsOf("test");
     expect(others).toEqual([]);
-    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external,-e2e", `--target_pattern_file=${join(selection, "tests.txt")}`]));
+    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external,-e2e"]));
+    expect(targetsOf(call)).toEqual([TEST]);
     expect(call).not.toContain("--config=lint");
+  });
+
+  test("runs only the tests of its shard", () => {
+    // Given
+    const all = Array.from({ length: 40 }, (_, i) => `//packages/core:test-${i}`);
+    const bazel = aFakeBazel();
+
+    // When
+    run("test", aSelection({ build: [], check: [], tests: all }), bazel.env, "--shard", "3of6");
+
+    // Then
+    const [call] = bazel.callsOf("test");
+    expect(targetsOf(call)).toEqual(testsOfShard(all, "3of6"));
+    expect(targetsOf(call).length).toBeLessThan(all.length);
+  });
+
+  test("a shard is for the tests alone", () => {
+    expect(run("lint", selection, aFakeBazel().env, "--shard", "3of6").status).not.toBe(0);
   });
 
   test("a Bazel that leaves no events fails the tests", () => {

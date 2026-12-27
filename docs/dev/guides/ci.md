@@ -5,26 +5,41 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 
 ## What runs today
 
-**Since 2026-12-27 CI checks only the changed Rust code** (operator decision), in three jobs of `bazel.yml`:
+**Since 2026-12-27 CI checks only the changed Rust code** (operator decision), in three steps of `bazel.yml`:
 
 1. **`Compile changed Rust code`** selects the changed crates (`scripts/bazel-affected.ts --changed-out`) and compiles
    everything their lint and tests need: their libraries, and every dependency, third-party crates and macros included
    (`bazel/lint_prerequisites.bzl`). It builds no program. All of it goes into one entry of the Actions cache.
 2. **`Lint changed Rust code`** starts from that entry and runs Clippy and rustfmt.
-3. **`Test changed Rust code`** starts from it too, at the same time, on a runner of its own. It links the program of
-   each test it runs, and the programs those tests start. A test's program is deleted as soon as the test is done:
-   together they take about 73 GB.
+3. **`Test changed Rust code (kof6)`** starts from it too, at the same time, in up to six jobs, each on a runner of its
+   own ([the shards](#the-test-shards)). A job links the program of each test it runs, and the programs those tests
+   start. A test's program is deleted as soon as the test is done: together they take about 73 GB.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
 and a test alone when only it changed. Everything is selected when the module, the flags, `bazel/`, the root manifests
 or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
 the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
 
-The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those jobs, in this order. With no
-Rust change they pass. When the compile job fails, the other two never start and all three checks are red. A test that
-does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no
+The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
+`Rust tests` is green only when every shard is. With no Rust change they pass. When the compile job fails, the other
+jobs never start and all three checks are red. A test that does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no
 longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests
 (tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of the host (tag `external`).
+
+### The test shards
+
+The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
+`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests among them. It then deals the tests to six
+shards (`scripts/bazel-test-shards.ts`) and starts a job for each shard that got one.
+
+- **The shard of a test follows from its label alone** (its SHA-256 modulo 6). So a test stays in its shard in every
+  run, whatever else changed, and the shard finds the test's result in the entry it saved before.
+- **The tests of one crate are spread over all shards,** because most changes touch few crates. The split is by number
+  of tests, not by duration: linking the programs takes longer than running them.
+- **To change the number,** change `--of 6` in the compile job. The number is in the names of the shards and of their
+  entries, so the new shards start without results.
+
+### What a run keeps
 
 **The cache entries** (`bazel-changed-v2-…`) are one per run: the key ends in the run's id. The compile job starts from
 two of them, and compiles only what neither holds:
@@ -44,8 +59,10 @@ two of them, and compiles only what neither holds:
   used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request. If
   the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
 
-**The lint and the tests keep their results too** (`bazel-changed-v2-…-lint-…` and `-tests-…`), added up over the runs
-in the same way. So a run repeats only what failed or changed:
+**The lint and the tests keep their results too** (`bazel-changed-v2-…-lint-…` and one entry for each
+shard, such as `-tests-3of6-…`), added up over the runs
+in the same way. A shard starts from `master`'s entry of the same shard and its own newest one of the pull request. So a run repeats only
+what failed or changed:
 
 - **Changed means: any file of the crate, or something it depends on.** The tests of a crate have all its files as
   inputs, so one changed file runs all of that crate's tests again.
@@ -87,7 +104,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 
 | Check | What it runs | Cold-cache time |
 |-------|--------------|-----------------|
-| `Rust build`, `Rust tests`, `Rust lint` | the results of the three jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
+| `Rust build`, `Rust tests`, `Rust lint` | the results of the jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
 | `Rust tests (all shards)` | off: the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`; see [Bazel check](#bazel-check) | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the shipped and deployment binaries and `echo_server` of `bazel/binaries.tsv`, built with Bazel (`ci.yml`) | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 37 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
@@ -243,7 +260,7 @@ not have changed a Rust outcome. A change that later touches a Rust path flips t
 
 `.github/workflows/bazel.yml` is where the Rust checks live: Bazel is the only thing that builds
 this repository's Rust, and the workflow carries the three names the `master` ruleset requires:
-**`Rust build`**, **`Rust tests`** and **`Rust lint`**, the results of its three jobs for the changed Rust code
+**`Rust build`**, **`Rust tests`** and **`Rust lint`**, the results of its jobs for the changed Rust code
 ([What runs today](#what-runs-today)). They run on every ready pull request and on every push to `master`. A red one
 blocks a merge. The other jobs in this table are switched off.
 
