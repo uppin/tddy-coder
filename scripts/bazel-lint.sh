@@ -3,7 +3,7 @@
 #
 #   scripts/bazel-lint.sh                       every Rust target (//...)
 #   scripts/bazel-lint.sh //packages/tddy-core/...
-#   scripts/bazel-lint.sh --targets-from <file>  the targets the file names, one label a line
+#   scripts/bazel-lint.sh --canaries             only prove that the lint can fail
 #   scripts/bazel-lint.sh --fix-format [<label>...]   rewrite instead of check formatting
 #   scripts/bazel-lint.sh --list-uncovered      the Rust files no Bazel target declares, without Bazel
 #
@@ -142,27 +142,20 @@ uncovered_files() {
 }
 
 fix_format=false
-from_file=false
 targets=()
-while [[ $# -gt 0 ]]; do
-  arg="$1"
-  shift
+for arg in "$@"; do
   case "$arg" in
     --fix-format) fix_format=true ;;
-    --targets-from)
-      [[ $# -gt 0 && -r "$1" ]] || die "--targets-from needs a readable file"
-      while IFS= read -r label; do [[ -z "$label" ]] || targets+=("$label"); done <"$1"
-      # Never fall through to everything: an empty file asks for nothing.
-      [[ ${#targets[@]} -gt 0 ]] || die "$1 names no target"
-      from_file=true
-      shift
+    --canaries)
+      check_canaries
+      exit 0
       ;;
     --list-uncovered)
       uncovered_files
       exit 0
       ;;
     -*)
-      echo "usage: scripts/bazel-lint.sh [--fix-format] [--targets-from <file>] [<label>...] | --list-uncovered" >&2
+      echo "usage: scripts/bazel-lint.sh [--fix-format] [<label>...] | --canaries | --list-uncovered" >&2
       exit 2
       ;;
     *) targets+=("$arg") ;;
@@ -211,11 +204,6 @@ done < <(sed 's/^@@//' <<<"$listing" | sort -k1,1 -k2,2 | awk '!seen[$1]++')
 if [[ ${#skipped[@]} -gt 0 ]]; then
   echo "bazel-lint: this host cannot build ${#skipped[@]} Rust target(s), so they are not linted:"
   printf '  %s\n' "${skipped[@]}"
-fi
-# A change may touch code for another platform only, which is no fault of the change.
-if [[ ${#linted[@]} -eq 0 && "$from_file" == true ]]; then
-  echo "bazel-lint: every target asked for is for another platform, so nothing was linted"
-  exit 0
 fi
 [[ ${#linted[@]} -gt 0 ]] || die "nothing was linted: this host can build no Rust target of: ${targets[*]}"
 

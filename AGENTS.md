@@ -18,8 +18,9 @@
 
 **Nix** provides the development environment (rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node).
 
-**CI runs only `Rust lint` since 2026-12-27; `Rust tests` and `Rust build` are placeholders that prove nothing**
-([ci.md § What runs today](docs/dev/guides/ci.md#what-runs-today)). So run the tests of what you touch locally.
+**CI builds, tests and lints only the changed crates since 2026-12-27**, not the crates that depend on them, and runs
+no end-to-end or web test ([ci.md § What runs today](docs/dev/guides/ci.md#what-runs-today)). So check locally what
+your change reaches beyond its crate.
 
 **Bazel builds the Rust of this repository, on hosts and in CI.** The required `Rust tests` and `Rust lint`
 checks (`.github/workflows/bazel.yml`, Ubuntu 24.04) run the Bazel shards and the Bazel lint on every ready

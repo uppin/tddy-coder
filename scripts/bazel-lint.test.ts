@@ -135,50 +135,21 @@ describe("bazel-lint.sh", () => {
     expect(queried(bazel)).toContain("set(//packages/tddy-core/...)");
   });
 
-  test("lints the targets a file names, thousands of them too, and not the crate roots of everything", () => {
+  test("--canaries proves that the lint can fail and lints nothing", () => {
     // Given
     const bazel = aBazelRejecting();
-    const file = join(mkdtempSync(join(tmpdir(), "bazel-lint-")), "targets.txt");
-    const labels = Array.from({ length: 4000 }, (_, i) => `//packages/tddy-some-long-crate-name-${i}:test-something`);
-    writeFileSync(file, [A_LIBRARY, ...labels].map((label) => `${label}\n`).join(""));
 
     // When
-    const result = lint(bazel, "--targets-from", file);
+    const result = lint(bazel, "--canaries");
 
     // Then
     expect(result.status).toBe(0);
-    expect(queried(bazel)).toContain(`set(${A_LIBRARY} ${labels[0]} `);
-    expect(queried(bazel)).toContain(`${labels.at(-1)})`);
-    expect(bazel.calls().flat()).not.toContain(A_TEST_ROOT);
+    expect(bazel.callsOf("build")).toHaveLength(LABELS.length);
+    expect(workspaceBuilds(bazel)).toEqual([]);
   });
 
-  test("a file that names only targets of another platform passes, and says that nothing was linted", () => {
-    // Given
-    const bazel = aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE], finds: [incompatible(AN_INCOMPATIBLE_TARGET)] });
-    const file = join(mkdtempSync(join(tmpdir(), "bazel-lint-")), "targets.txt");
-    writeFileSync(file, `${AN_INCOMPATIBLE_TARGET}\n`);
-
-    // When
-    const result = lint(bazel, "--targets-from", file);
-
-    // Then
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("nothing was linted");
-  });
-
-  test("a file that names no target fails: it does not mean everything", () => {
-    // Given
-    const bazel = aBazelRejecting();
-    const file = join(mkdtempSync(join(tmpdir(), "bazel-lint-")), "targets.txt");
-    writeFileSync(file, "\n");
-
-    // When
-    const result = lint(bazel, "--targets-from", file);
-
-    // Then
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("names no target");
-    expect(bazel.calls()).toEqual([]);
+  test("--canaries fails when the lint accepts one", () => {
+    expect(lint(aBazelAnswering({ failing: LABELS.slice(1) }), "--canaries").status).toBe(1);
   });
 
   test("names the targets this host cannot build and lints the others", () => {
@@ -501,44 +472,10 @@ describe(".bazelrc", () => {
 });
 
 describe("the Rust lint check", () => {
-  type Job = { name?: string; needs?: string | string[]; steps?: { id?: string; if?: string; env?: Record<string, string>; run?: string }[] };
-  const jobs = () =>
-    (Bun.YAML.parse(read(".github/workflows/bazel.yml")) as { jobs: Record<string, Job> }).jobs;
-  const keyOf = (name: string) => Object.entries(jobs()).find(([key, job]) => job.name === name && !key.endsWith("-placeholder"))?.[0] ?? "";
-  const commandsOf = (name: string) => (jobs()[keyOf(name)]?.steps ?? []).map((step) => step.run ?? "").join("\n");
-
-  test("lints the changed targets, or everything, or says that there is nothing to lint, and runs no cargo", () => {
-    // When
-    const steps = jobs()["bazel-lint"].steps ?? [];
-    const under = (scope: string) => steps.find((step) => step.if === `steps.scope.outputs.lint == '${scope}'`)?.run ?? "";
-
-    // Then
-    expect(under("everything")).toMatch(/^\s*scripts\/bazel-lint\.sh\s*$/m);
-    expect(under("changed")).toContain('scripts/bazel-lint.sh --targets-from "$RUNNER_TEMP/lint-targets.txt"');
-    expect(under("none")).toContain("nothing was linted");
-    expect(commandsOf("Rust lint")).not.toContain("cargo");
-  });
-
-  test("compares a pull request with master, a push to master with the commit before it, and lints all on a manual run there", () => {
-    // When
-    const select = (jobs()["bazel-lint"].steps ?? []).find((step) => step.id === "scope");
-
-    // Then
-    expect(select?.env).toMatchObject({ BEFORE: "${{ github.event.before }}" });
-    expect(select?.run).toMatch(/if \[ "\$EVENT" = push \]; then\s+range=\(--master "\$BEFORE" --head "\$HEAD"\)/);
-    expect(select?.run).toMatch(/refs\/heads\/master \]; then\s+range=\(--all\)/);
-    expect(select?.run).toMatch(/else\s+range=\(--master origin\/master --head "\$HEAD"\)/);
-  });
-
-  test("is its own check, outside the Rust tests sum", () => {
-    // When
-    const needs = ([] as string[]).concat(jobs()[keyOf("Rust tests")]?.needs ?? []);
-
-    // Then
-    expect(needs).not.toContain(keyOf("Rust lint"));
-    expect(needs).toContain("bazel-shard");
-    expect(needs).toContain("bazel-release-check");
-  });
+  type Job = { name?: string; steps?: { run?: string }[] };
+  const jobs = () => (Bun.YAML.parse(read(".github/workflows/bazel.yml")) as { jobs: Record<string, Job> }).jobs;
+  const commandsOf = (name: string) =>
+    Object.values(jobs()).filter((job) => job.name === name).flatMap((job) => job.steps ?? []).map((step) => step.run ?? "").join("\n");
 
   test("finds what the lint downloads in the cache master saves", () => {
     // When
