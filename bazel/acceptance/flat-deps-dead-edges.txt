@@ -346,6 +346,7 @@ test //packages/tddy-tools:test-session_agent_conversation_client_acceptance
 test //packages/tddy-tools:test-session_agent_roster_client_acceptance
 test //packages/tddy-tools:test-session_hook_conversation_rotation
 test //packages/tddy-tools:test-session_hook_pending_question
+test //packages/tddy-tools:test-session_hook_process_kill_guard
 test //packages/tddy-tools:test-session_source_unit
 test //packages/tddy-tools:test-session_tool_livekit_dispatch
 test //packages/tddy-tools:test-session_tool_livekit_room_cache
