@@ -833,7 +833,8 @@ async fn a_tmux_run_agent_whose_client_detached_lists_active_while_the_daemon_wa
     // Given a running tmux-run session, watched every 50 ms, whose client detaches while its agent
     // keeps running
     let daemon = a_daemon_over(
-        CliSessionManager::new().with_detach_watch_interval(std::time::Duration::from_millis(50)),
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_detach_watch_interval(std::time::Duration::from_millis(50)),
     )
     .await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
