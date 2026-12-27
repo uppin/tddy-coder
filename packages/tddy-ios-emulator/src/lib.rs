@@ -7,11 +7,6 @@
 //! screen and maps device pixels to points on it, which the input adapter sends as positions on the
 //! device screen.
 
-#![allow(unexpected_cfgs)]
-
-#[cfg(not(tddy_bazel_api))]
-pub(crate) use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 pub(crate) use tddy_screenshare_api::api as screenshare_api;
 
 pub mod client;

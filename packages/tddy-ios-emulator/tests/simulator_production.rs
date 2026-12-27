@@ -5,11 +5,6 @@
 //! Run: `scripts/bazel-run.sh test //packages/tddy-ios-emulator:test-simulator_production
 //! --test_env=TDDY_IOS_SIM_UDID=<udid> --test_arg=--ignored`
 
-#![allow(unexpected_cfgs)]
-
-#[cfg(not(tddy_bazel_api))]
-use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 use tddy_screenshare_api::api as screenshare_api;
 
 use pretty_assertions::assert_ne;
