@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "description": "The allowlist of today's violations of the flat-dependency rule (docs/dev/guides/flat-dependencies.md \u00a7 Allowlist). Only deep module -> deep module edges may stand here: P rows are edges of a program or library, T rows edges that only tests have. The list may only shrink: the change that cuts an edge deletes its row here and its line in MAY_STAY of tools/flat-dependencies/guard_test.py in the same commit. A new row is forbidden, and the number of a deleted row is never used again. `waits_for` names the pull request that brings a crate of the row onto Bazel; until then the guard cannot see the edge.",
+  "description": "The allowlist of today's violations of the flat-dependency rule (docs/dev/guides/flat-dependencies.md § Allowlist). Only deep module -> deep module edges may stand here: P rows are edges of a program or library, T rows edges that only tests have. The list may only shrink: the change that cuts an edge deletes its row here and its line in MAY_STAY of tools/flat-dependencies/guard_test.py in the same commit. A new row is forbidden, and the number of a deleted row is never used again. `waits_for` names the pull request that brings a crate of the row onto Bazel; until then the guard cannot see the edge.",
   "rows": [
     {
       "row": "P1",
@@ -1963,11 +1963,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P416",
-      "from": "tddy-agent-backend",
-      "to": "tddy-session-store"
-    },
-    {
       "row": "P417",
       "from": "tddy-agent-launch",
       "to": "tddy-actions"
@@ -2008,11 +2003,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P432",
-      "from": "tddy-changeset",
-      "to": "tddy-session-store"
-    },
-    {
       "row": "P434",
       "from": "tddy-cli-sessions",
       "to": "tddy-pty"
@@ -2051,11 +2041,6 @@
       "row": "P446",
       "from": "tddy-coding-agent-specs",
       "to": "tddy-actions"
-    },
-    {
-      "row": "P449",
-      "from": "tddy-core",
-      "to": "tddy-session-store"
     },
     {
       "row": "P455",
@@ -2136,11 +2121,6 @@
       "row": "P488",
       "from": "tddy-model-registry",
       "to": "tddy-task"
-    },
-    {
-      "row": "P490",
-      "from": "tddy-presenter",
-      "to": "tddy-session-store"
     },
     {
       "row": "P493",
@@ -2293,11 +2273,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P546",
-      "from": "tddy-session-worktree",
-      "to": "tddy-session-store"
-    },
-    {
       "row": "P552",
       "from": "tddy-supervisor",
       "to": "tddy-fs"
@@ -2331,16 +2306,6 @@
       "row": "P568",
       "from": "tddy-vm",
       "to": "tddy-task"
-    },
-    {
-      "row": "P572",
-      "from": "tddy-workflow-engine",
-      "to": "tddy-session-store"
-    },
-    {
-      "row": "P580",
-      "from": "tddy-zed-extensions",
-      "to": "tddy-session-store"
     },
     {
       "row": "P581",

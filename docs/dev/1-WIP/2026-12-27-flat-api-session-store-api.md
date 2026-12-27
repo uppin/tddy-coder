@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 3 — a new `:api`, session-dir creators move to `tddy-changeset`, 7 callers, `tddy-core` re-exports
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-api/session-store-api` · **Title**: `refactor(session-store): give tddy-session-store an api of its errors, paths and action values (#flat-api 4/9)`
+**PR**: `#1459` · **Branch**: `feature/flat-api/session-store-api` · **Title**: `refactor(session-store): give tddy-session-store an api of its errors, paths and action values (#flat-api 4/9)`
 
 ## Initial Discovery
 
@@ -147,8 +147,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
