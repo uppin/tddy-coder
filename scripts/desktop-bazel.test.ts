@@ -41,6 +41,13 @@ describe("the production binary", () => {
     // Then: `manual` keeps it out of the Bazel check's selection, the incompatible bundle out of the lint's.
     expect(production).toHaveLength(2);
     expect(production.filter((rule) => !rule.includes('tags = ["manual"]'))).toEqual([]);
+    // The bundle's own two targets are `manual` too: the check names what it selects, and a named target
+    // that cannot be built fails it.
+    const bundle = [
+      read("BUILD.bazel").match(/^alias\(\n    name = "tddy-web-dist",[\s\S]*?^\)/m)?.[0] ?? "",
+      read("packages/tddy-web/BUILD.bazel").match(/^filegroup\(\n    name = "dist",[\s\S]*?^\)/m)?.[0] ?? "",
+    ];
+    expect(bundle.map((target) => target.includes('tags = ["manual"]'))).toEqual([true, true]);
     expect(read("packages/tddy-web/BUILD.bazel")).toContain(
       'target_compatible_with = [] if glob(["dist/index.html"], allow_empty = True) else ["@platforms//:incompatible"]',
     );
