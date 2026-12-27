@@ -24,6 +24,8 @@ const DEV_API_KEY: &str = "devkey";
 const DEV_API_SECRET: &str = "secret";
 const API_READY_TIMEOUT: Duration = Duration::from_secs(15);
 const API_READY_INTERVAL: Duration = Duration::from_millis(200);
+/// How long a participant that was leaving when its removal arrived may still be listed.
+const PARTICIPANT_LEAVE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Bind to :0 to let the OS assign a free TCP port; returns that port.
 ///
@@ -344,6 +346,17 @@ impl LiveKitTestkit {
     /// hide; [`Self::remove_participant`] stays strict for callers that need the removal itself
     /// to have happened.
     pub async fn ensure_participant_absent(&self, room: &str, identity: &str) -> Result<()> {
+        self.ensure_participant_absent_within(room, identity, PARTICIPANT_LEAVE_TIMEOUT)
+            .await
+    }
+
+    async fn ensure_participant_absent_within(
+        &self,
+        room: &str,
+        identity: &str,
+        // TODO: wait this long for a participant that is leaving
+        _leave_timeout: Duration,
+    ) -> Result<()> {
         let http_url = format!("http://{}", self.ws_url.trim_start_matches("ws://"));
         match RoomClient::with_api_key(&http_url, DEV_API_KEY, DEV_API_SECRET)
             .remove_participant(room, identity)
@@ -443,5 +456,198 @@ mod quarantine_tests {
             let second = fresh_port(true, &quarantined, &mut used);
             assert_ne!(first, second);
         }
+    }
+}
+
+/// Making a participant absent, against a stand-in for the server's room API: the answer a removal
+/// gets when the participant is leaving at that same moment cannot be asked of a real server.
+#[cfg(test)]
+mod participant_absence_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::sync::{Arc, Mutex};
+
+    const ROOM: &str = "absence-room";
+    const DAEMON_C: &str = "daemon-c";
+    /// What LiveKit answers a removal whose participant left after the server looked it up.
+    const NO_RESPONSE: (u16, &str) = (
+        503,
+        r#"{"code":"unavailable","msg":"no response from servers"}"#,
+    );
+
+    /// A room API that answers every removal with one error, and each listing with the next entry
+    /// of a script; the last entry repeats.
+    struct RoomApiStandIn {
+        testkit: LiveKitTestkit,
+        calls: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl RoomApiStandIn {
+        fn answering_removals_with(
+            removal: (u16, &'static str),
+            listings: &[&[&'static str]],
+        ) -> Self {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind the stand-in");
+            let address = listener.local_addr().expect("the stand-in's address");
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let listings: Vec<Vec<&'static str>> = listings.iter().map(|l| l.to_vec()).collect();
+            let seen = Arc::clone(&calls);
+            std::thread::spawn(move || {
+                let mut listed = 0;
+                for stream in listener.incoming() {
+                    let mut stream = stream.expect("accept a call");
+                    let method = read_call(&mut stream);
+                    let (status, body) = if method == "RemoveParticipant" {
+                        (removal.0, removal.1.as_bytes().to_vec())
+                    } else {
+                        let entry = &listings[listed.min(listings.len() - 1)];
+                        listed += 1;
+                        (200, participants_response(entry))
+                    };
+                    seen.lock().unwrap().push(method);
+                    let head = format!(
+                        "HTTP/1.1 {status} Answer\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    stream.write_all(head.as_bytes()).expect("answer the call");
+                    stream.write_all(&body).expect("answer the call");
+                }
+            });
+            Self {
+                testkit: LiveKitTestkit {
+                    _container: None,
+                    ws_url: format!("ws://{address}"),
+                },
+                calls,
+            }
+        }
+
+        fn calls(&self) -> Vec<String> {
+            self.calls.lock().unwrap().clone()
+        }
+    }
+
+    /// Reads one whole request and returns the room API method it calls.
+    fn read_call(stream: &mut std::net::TcpStream) -> String {
+        let mut request = Vec::new();
+        let mut chunk = [0u8; 4096];
+        loop {
+            let text = String::from_utf8_lossy(&request).to_ascii_lowercase();
+            if let Some(end) = text.find("\r\n\r\n") {
+                let length = text[..end]
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length:"))
+                    .map_or(0, |value| value.trim().parse::<usize>().unwrap());
+                if request.len() >= end + 4 + length {
+                    break;
+                }
+            }
+            let read = stream.read(&mut chunk).expect("read the call");
+            assert!(read > 0, "the call ended early");
+            request.extend_from_slice(&chunk[..read]);
+        }
+        let line = String::from_utf8_lossy(&request);
+        let path = line.split_whitespace().nth(1).expect("a request path");
+        path.rsplit('/').next().unwrap().to_string()
+    }
+
+    /// `ListParticipantsResponse { participants: [ParticipantInfo { identity }] }` on the wire.
+    fn participants_response(identities: &[&str]) -> Vec<u8> {
+        let mut response = Vec::new();
+        for identity in identities {
+            let mut participant = vec![0x12, identity.len() as u8];
+            participant.extend_from_slice(identity.as_bytes());
+            response.extend_from_slice(&[0x0a, participant.len() as u8]);
+            response.extend_from_slice(&participant);
+        }
+        response
+    }
+
+    #[tokio::test]
+    async fn a_participant_that_leaves_during_its_removal_is_absent_once_the_server_lists_it_no_more(
+    ) {
+        // Given a participant that is still listed when its removal finds nobody to answer
+        let server = RoomApiStandIn::answering_removals_with(
+            NO_RESPONSE,
+            &[&["daemon-a", DAEMON_C], &["daemon-a"]],
+        );
+
+        // When
+        let absent = server
+            .testkit
+            .ensure_participant_absent(ROOM, DAEMON_C)
+            .await;
+
+        // Then
+        absent.expect("the participant left, so it is absent");
+        assert_eq!(
+            server.calls(),
+            ["RemoveParticipant", "ListParticipants", "ListParticipants"],
+            "removed once, then waited until the server listed it no more"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_participant_the_server_keeps_listing_is_not_absent() {
+        // Given a participant that stays in the room although its removal went unanswered
+        let server = RoomApiStandIn::answering_removals_with(NO_RESPONSE, &[&[DAEMON_C]]);
+
+        // When
+        let absent = server
+            .testkit
+            .ensure_participant_absent_within(ROOM, DAEMON_C, Duration::from_millis(300))
+            .await;
+
+        // Then
+        let error = absent.expect_err("it is still in the room").to_string();
+        assert!(
+            error.contains(DAEMON_C) && error.contains("no response from servers"),
+            "names the participant and what the removal answered: {error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_participant_the_server_does_not_know_is_absent() {
+        // Given
+        let server = RoomApiStandIn::answering_removals_with(
+            (
+                404,
+                r#"{"code":"not_found","msg":"participant does not exist"}"#,
+            ),
+            &[&[]],
+        );
+
+        // When
+        let absent = server
+            .testkit
+            .ensure_participant_absent(ROOM, DAEMON_C)
+            .await;
+
+        // Then
+        absent.expect("nobody by that name is in the room");
+        assert_eq!(server.calls(), ["RemoveParticipant"]);
+    }
+
+    #[tokio::test]
+    async fn a_removal_the_server_refuses_fails_at_once() {
+        // Given
+        let server = RoomApiStandIn::answering_removals_with(
+            (
+                403,
+                r#"{"code":"permission_denied","msg":"no room admin grant"}"#,
+            ),
+            &[&[]],
+        );
+
+        // When
+        let absent = server
+            .testkit
+            .ensure_participant_absent(ROOM, DAEMON_C)
+            .await;
+
+        // Then
+        let error = absent.expect_err("the removal was refused").to_string();
+        assert!(error.contains("no room admin grant"), "{error}");
+        assert_eq!(server.calls(), ["RemoveParticipant"]);
     }
 }
