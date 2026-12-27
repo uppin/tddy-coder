@@ -27,10 +27,7 @@ pub(crate) fn open<I, O>(
     program: ParticipantIdentity,
     service: &str,
     method: &str,
-) -> (
-    mpsc::Sender<I>,
-    mpsc::UnboundedReceiver<Result<O, String>>,
-)
+) -> (mpsc::Sender<I>, mpsc::UnboundedReceiver<Result<O, String>>)
 where
     I: Message + 'static,
     O: Message + Default + 'static,
@@ -135,7 +132,8 @@ async fn receive<O: Message + Default>(
 
 /// The message of a response, or `None` when the program ended the call.
 fn response_message<O: Message + Default>(bytes: &[u8]) -> Result<Option<O>, String> {
-    let undecodable = |error: prost::DecodeError| format!("a response that is no protobuf: {error}");
+    let undecodable =
+        |error: prost::DecodeError| format!("a response that is no protobuf: {error}");
     let response = RpcResponse::decode(bytes).map_err(undecodable)?;
     if let Some(error) = response.error {
         return Err(format!("{}: {}", error.code, error.message));

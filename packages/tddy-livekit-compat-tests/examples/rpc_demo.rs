@@ -24,10 +24,10 @@ use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen};
 
 use tddy_core::backend::SharedBackend;
 use tddy_core::Presenter;
-use tddy_tui_testkit::input_encoding::{encode_resize, event_to_bytes};
 use tddy_service::TerminalServiceVirtualTui;
 use tddy_service::{start_virtual_tui_session, VirtualTuiSession};
 use tddy_tui::raw::{disable_raw_mode, enable_raw_mode_keep_sig};
+use tddy_tui_testkit::input_encoding::{encode_resize, event_to_bytes};
 use tddy_workflow_recipes::TddRecipe;
 
 #[derive(Parser)]

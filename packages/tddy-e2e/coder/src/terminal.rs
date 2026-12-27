@@ -60,7 +60,11 @@ impl Terminal {
         tokio::spawn(async move {
             while let Some(item) = stream.message().await.transpose() {
                 let failed = item.is_err();
-                if sink.send(item.map_err(|status| status.to_string())).is_err() || failed {
+                if sink
+                    .send(item.map_err(|status| status.to_string()))
+                    .is_err()
+                    || failed
+                {
                     return;
                 }
             }

@@ -30,9 +30,12 @@ pub struct Room {
 /// A new room on the server `LIVEKIT_TESTKIT_WS_URL` names.
 pub fn a_room() -> Room {
     static NEXT: AtomicU32 = AtomicU32::new(0);
-    let url = std::env::var(SERVER_ENV)
-        .unwrap_or_else(|_| panic!("{SERVER_ENV} is unset: run the suite with scripts/bazel-livekit.sh"));
-    let since_epoch = std::time::UNIX_EPOCH.elapsed().expect("the clock is past 1970");
+    let url = std::env::var(SERVER_ENV).unwrap_or_else(|_| {
+        panic!("{SERVER_ENV} is unset: run the suite with scripts/bazel-livekit.sh")
+    });
+    let since_epoch = std::time::UNIX_EPOCH
+        .elapsed()
+        .expect("the clock is past 1970");
     let name = format!(
         "tddy-e2e-{}-{}-{}",
         std::process::id(),

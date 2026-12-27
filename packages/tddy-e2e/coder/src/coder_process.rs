@@ -244,10 +244,14 @@ impl Workplace {
     /// What the program wrote to stderr, which it moves into its log directory once it has one.
     fn last_words(&self) -> String {
         let logs = self.session.join("logs");
-        [&self.stderr, &logs.join("stdio_stderr.log"), &logs.join("daemon_stderr.log")]
-            .into_iter()
-            .map(|path| read_text(path))
-            .collect()
+        [
+            &self.stderr,
+            &logs.join("stdio_stderr.log"),
+            &logs.join("daemon_stderr.log"),
+        ]
+        .into_iter()
+        .map(|path| read_text(path))
+        .collect()
     }
 }
 
