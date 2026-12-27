@@ -3,8 +3,6 @@
 //!
 //! Depends only on `//packages/tddy-telegram/api:api` and `std`; no deep-module types and no I/O.
 
-#![allow(unexpected_cfgs)]
-
 use std::time::Duration;
 
 use tddy_telegram_api::api::InlineKeyboardRows;
