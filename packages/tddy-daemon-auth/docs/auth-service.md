@@ -391,7 +391,7 @@ note. `tddy-host-service` set the same precedent in node 1.
 ## Tests
 
 ```bash
-cargo test -p tddy-daemon-auth
+./test -p tddy-daemon-auth
 ```
 
 | Suite | Covers |

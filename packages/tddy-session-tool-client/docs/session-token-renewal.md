@@ -64,7 +64,7 @@ a `tddy-tools` that finds its session only through the pointer reads no file tok
 ## Tests
 
 ```bash
-cargo test -p tddy-session-tool-client --test session_token_renewal_acceptance
+./test -p tddy-session-tool-client --test session_token_renewal_acceptance
 ```
 
 `tests/session_token_renewal_acceptance.rs` — a real Unix-socket daemon stub that accepts one token

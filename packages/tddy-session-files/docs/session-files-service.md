@@ -114,7 +114,7 @@ silently drops — stays representable and therefore refusable.
 
 ## Tests
 
-`cargo test -p tddy-session-files` is 155 tests. The suites that carry the cross-cutting proof:
+`./test -p tddy-session-files` is 155 tests. The suites that carry the cross-cutting proof:
 
 | Suite | Where | What it pins |
 |---|---|---|

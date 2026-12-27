@@ -24,8 +24,8 @@ Errors surface as **`CodexOAuthRelayError::Validation(...)`** with **`CodexOAuth
 ## Tests
 
 ```bash
-cargo test -p tddy-daemon-auth codex_oauth_relay::tests -- --test-threads=1
-cargo test -p tddy-integration-tests --test codex_oauth_web_relay_acceptance -- --test-threads=1
+./test -p tddy-daemon-auth -- codex_oauth_relay::tests --test-threads=1
+./test -p tddy-integration-tests --test codex_oauth_web_relay_acceptance -- --test-threads=1
 ```
 
 ## Related package docs

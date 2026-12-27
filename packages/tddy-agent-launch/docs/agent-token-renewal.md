@@ -90,8 +90,8 @@ test pins them equal.
 ## Tests
 
 ```bash
-cargo test -p tddy-agent-launch --test agent_token_file_renewal
-cargo test -p tddy-session-lifecycle --test session_tool_env_acceptance --test ensure_project_home_session_acceptance --test token_renewal_constants_agree
+./test -p tddy-agent-launch --test agent_token_file_renewal
+./test -p tddy-session-lifecycle --test session_tool_env_acceptance --test ensure_project_home_session_acceptance --test token_renewal_constants_agree
 ```
 
 `tests/agent_token_file_renewal.rs` — real `SessionTokens` and a temp session directory: the file is

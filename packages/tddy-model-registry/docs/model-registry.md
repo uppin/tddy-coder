@@ -120,7 +120,7 @@ rows return `AlreadyExists`.
 
 ## Tests
 
-Five suites moved with the code and run under `cargo test -p tddy-model-registry`:
+Five suites moved with the code and run with `./test -p tddy-model-registry`:
 `model_registry_store_unit` (55), `ollama_provider_client_integration` (22),
 `model_registry_service_acceptance` (21), `model_acp_service_acceptance` (17) and
 `model_registry_reserved_names_unit` (8). Two stay in `tddy-daemon`, because their subject is the

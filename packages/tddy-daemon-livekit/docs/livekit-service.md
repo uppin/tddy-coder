@@ -292,7 +292,7 @@ would silently break every filter already selecting it.
 ## Tests
 
 ```bash
-cargo test -p tddy-daemon-livekit -- --test-threads=1
+./test -p tddy-daemon-livekit -- --test-threads=1
 ```
 
 `--test-threads=1` is not decoration. The four Docker-backed suites are `#[serial]` *within* a
