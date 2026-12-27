@@ -84,6 +84,22 @@ What differs from a binary cargo builds, and matters to product code:
   tests; other variables of the shell do not.
 - No nix and no cargo: `TDDY_BAZEL` names a launcher kept off the default `PATH`.
 
+### One process per test
+
+Every Rust test that `tddy_rust_crate` declares runs in a process of its own, as under `cargo nextest`. `.bazelrc` puts
+`//bazel/test_runner` in front of every test (`build --run_under`), and the macro marks its tests with
+`TDDY_PROCESS_PER_TEST=1`; anything unmarked runs as it is. The runner prints what libtest prints. A test that crashes
+or exits early fails alone, and the log says how its process ended.
+
+- **`#[serial]` orders nothing here**: it is a lock inside one process. Tests that share something outside their process
+  (a port, a named server, a fixed path) take turns with `per_test_attrs = {"tests/<name>.rs": {"args":
+  ["--test-threads=1"]}}` in their `BUILD.bazel`, with the reason beside it.
+- **Options**: name filters, `--exact`, `--skip`, `--ignored`, `--include-ignored`, `--test-threads`, `--nocapture`,
+  `--show-output`, `--color` and `--list`. Any other option is refused.
+- **To compare with libtest's one process**, put something else in front:
+  `scripts/bazel-run.sh test --run_under=/usr/bin/env //packages/<pkg>:all`. Bazel refuses an empty `--run_under=`, and
+  `--test_env` cannot take the mark away.
+
 `./web-dev`, `./desktop-dev` and `./run-index-daemon` stage what they start into `target/debug` with
 `scripts/bazel-bins.sh`: `./web-dev` builds `BUILD_TARGETS` (binary names of `bazel/binaries.tsv`, or Cargo
 packages) and `--build` adds the `dev` set, `./desktop-dev` builds the `dev` set, and `./run-index-daemon` builds

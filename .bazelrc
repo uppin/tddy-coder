@@ -34,6 +34,11 @@ common --experimental_convenience_symlinks=ignore
 
 test --test_output=errors
 
+# Every Rust test runs through //bazel/test_runner, which gives each test a process of its own, as
+# cargo nextest does (docs/dev/guides/bazel.md). Set for `build`, which `test` and `run` inherit, so
+# switching commands does not throw Bazel's analysis away.
+build --run_under=//bazel/test_runner
+
 # Lint, on request only: `scripts/bazel-lint.sh` turns both on. An aspect's checks are outputs of their own,
 # outside a target's default outputs: without `--output_groups` Bazel applies the aspect, runs neither
 # clippy nor rustfmt, and reports success (the recorded miss of #1376). Naming the groups also drops the
