@@ -12,13 +12,16 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
    production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file, and a test alone when only it
    changed. Everything is selected when the module, the flags, `bazel/`, the root manifests or the lint changed. A pull
    request is compared with its merge-base with `master`, a push to `master` with the commit before it.
-2. **Build** their production code and tests.
-3. **Test and lint at the same time**, in one Bazel command that reuses the build (`scripts/bazel-changed.ts`). A lint
-   finding does not stop the tests, nor the other way round.
+2. **Build the libraries** that the lint and the tests both use: those of the changed crates and of everything they and
+   their tests depend on. No program is built here, because the lint needs none.
+3. **Test and lint at the same time**, in one Bazel command that reuses those libraries (`scripts/bazel-changed.ts`). It
+   links the program of each test it runs, and the programs those tests start. A lint finding does not stop the tests,
+   nor the other way round.
 
 The required checks `Rust build`, `Rust tests` and `Rust lint` are the three results of that job. With no Rust change
-they pass, and the job says so. **Not seen:** a crate that depends on a changed one and no longer compiles. **Built and
-linted but not run:** end-to-end tests (tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of
+they pass, and the job says so. `Rust build` stands for the libraries: a test or a program that does not compile turns
+`Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no longer compiles, and a link
+error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests (tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of
 the host (tag `external`).
 
 **Compiled third-party crates are kept on GitHub** (`bazel-crates-v1-…` in the Actions cache), one entry per state of
@@ -213,7 +216,7 @@ blocks a merge. The other jobs in this table are switched off.
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
 | `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact, its JUnit as `junit-rust-shard-i` |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
-| `Changed Rust code` | builds the changed crates, then tests and lints them at the same time (`scripts/bazel-changed.ts`) |
+| `Changed Rust code` | builds the libraries of the changed crates, then tests and lints them at the same time (`scripts/bazel-changed.ts`) |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of any required check: a failure here turns the run red |
 | `Rust tests (all shards)` | the sum of the selection, the shards and the release build; fails when any of them failed or was cancelled |
 

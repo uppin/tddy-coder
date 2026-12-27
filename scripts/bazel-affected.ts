@@ -235,15 +235,16 @@ export function selectTargets(changes: Change[], graph: Graph, options: { all?: 
 }
 
 /** The rules that hold Rust code, which are the ones the lint reads. */
+const RUST_LIBRARY = /^rust_(library|proc_macro|shared_library|static_library)$/;
 const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_library)$/;
 
 /** The changed Rust code: what to build, what to lint and test, and which of that are tests that must run. */
 export type ChangedScope = {
   scope: "everything" | "changed" | "none";
   reason: string;
-  /** built first: production code and tests, those that are not run too */
+  /** built first: the libraries that linting and running `check` both use. No program: only a test's own run needs its */
   build: string[];
-  /** linted, and tested where it is a test: `build` and the `manual` production targets, which are only linted */
+  /** linted, and tested where it is a test; of the `manual` targets only the production code, which is linted */
   check: string[];
   /** the tests that run: not the ones that need something of the host, nor the end-to-end ones */
   tests: string[];
@@ -287,7 +288,7 @@ const isCanary = (rule: Rule) => /^\/\/tools\/(lint|release)-canary:/.test(rule.
  */
 export function changedScope(changes: Change[], graph: Graph, options: { all?: boolean } = {}): ChangedScope {
   const trigger = options.all ? "every target was asked for (--all)" : changes.find(({ path }) => changesEverything(path))?.path;
-  if (trigger) return scopeOf("everything", trigger, graph.rules);
+  if (trigger) return scopeOf("everything", trigger, graph.rules, graph);
 
   const files = new Set<string>();
   const packages = new Set<string>();
@@ -300,21 +301,36 @@ export function changedScope(changes: Change[], graph: Graph, options: { all?: b
   const changed = new Set(rust.filter((r) => r.sources?.some((source) => files.has(source))));
   for (const r of changed) if (!isTest(r)) packages.add(packageOfLabel(r.label));
   const selected = rust.filter((r) => changed.has(r) || packages.has(packageOfLabel(r.label)));
-  return scopeOf("changed", `the change is in ${[...new Set(selected.map((r) => packageOfLabel(r.label)))].length} package(s)`, selected);
+  return scopeOf("changed", `the change is in ${[...new Set(selected.map((r) => packageOfLabel(r.label)))].length} package(s)`, selected, graph);
 }
 
-function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[]): ChangedScope {
+function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph): ChangedScope {
   const real = rules.filter((r) => !isCanary(r));
   const built = real.filter((r) => !isManual(r));
   const linted = real.filter((r) => isManual(r) && !isTest(r) && RUST_RULE.test(r.kind));
-  const check = sorted([...built, ...linted].map((r) => r.label));
+  const checked = [...built, ...linted];
+  const check = sorted(checked.map((r) => r.label));
   return {
     scope: check.length > 0 ? scope : "none",
     reason,
-    build: sorted(built.map((r) => r.label)),
+    build: sorted(librariesOf(checked, graph).map((r) => r.label)),
     check,
     tests: sorted(built.filter((r) => isTest(r) && !r.tags.includes("external") && !r.tags.includes("e2e")).map((r) => r.label)),
   };
+}
+
+/** The libraries of this repository among `rules` and everything they use. */
+function librariesOf(rules: Rule[], graph: Graph): Rule[] {
+  const byLabel = new Map(graph.rules.map((r) => [r.label, r]));
+  const used = new Set(rules);
+  // A Set hands out what is added while it is walked.
+  for (const r of used) {
+    for (const input of r.inputs) {
+      const next = byLabel.get(input);
+      if (next) used.add(next);
+    }
+  }
+  return [...used].filter((r) => RUST_LIBRARY.test(r.kind));
 }
 
 /** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual` out. */
