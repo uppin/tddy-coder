@@ -396,7 +396,8 @@ an ordinary, still read-only session, and main is set up once more.
     wrapped, ready for review, mergeable and green on its current head — and any blocker on that path
     (a red check, a conflict, a moved base, a stuck or silent child, a pending question, a full disk,
     an unreachable host) is P0, handled before new work starts. What is ready it lands itself, with
-    no operator approval: a standalone PR with `#automerge`, a stack bottom-up with `gh stack merge`.
+    no operator approval: a standalone PR with `gh pr merge --auto --squash`, a stack
+    bottom-up with `gh stack merge`.
   - **The operator is only in the orchestrator's session.** No child relies on the operator reading
     its view: every item that waits on the operator is named in the orchestrator's own replies, in a
     closing **Waiting on you** list — which session or PR, what to do, where to do it, since when — or

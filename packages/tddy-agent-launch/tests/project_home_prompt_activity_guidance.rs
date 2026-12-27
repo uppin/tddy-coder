@@ -111,8 +111,20 @@ fn the_prompt_has_the_orchestrator_ask_when_the_model_is_unspecified_and_verify_
 fn the_prompt_has_the_orchestrator_land_ready_work_without_operator_approval() {
     assert!(
         PROMPT.contains("no approval needed")
-            && PROMPT.contains("`#automerge`")
+            && PROMPT.contains("`gh pr merge <N> --auto --squash`")
             && PROMPT.contains("`gh stack merge`"),
-        "the role prompt never has the orchestrator land green standalone PRs with #automerge and stacks with gh stack merge"
+        "the role prompt never has the orchestrator land green standalone PRs with gh pr merge and stacks with gh stack merge"
+    );
+}
+
+#[test]
+fn the_prompt_has_the_orchestrator_merge_itself_and_never_on_skipped_checks() {
+    assert!(
+        !PROMPT.contains("#automerge"),
+        "the role prompt names #automerge, a comment only some repositories answer, and whose merges start no run on master"
+    );
+    assert!(
+        PROMPT.contains("wait until its new run has started"),
+        "the role prompt never warns that gh pr merge takes the skipped checks of a draft just marked ready as passed"
     );
 }
