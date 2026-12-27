@@ -1,7 +1,10 @@
 # build(bazel): build the VM and QEMU library crates with Bazel (#bazel-rust-2 14/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/vm-libs.txt
-# qemu-test targets are built here and run from the nix dev shell (qemu from pkgs.qemu):
-#   ./dev bazel test --config=qemu //packages/tddy-vm:nonhermetic-test-library_unit
+# qemu-test targets are built here; on Linux they run with the QEMU of //bazel:qemu
+# (scripts/bazel-vm-tests.sh puts it on the tests' PATH):
+#   scripts/bazel-vm-tests.sh vm_boot_control_acceptance   # a guest suite
+#   scripts/bazel-vm-tests.sh --qemu-img                   # the tests that boot nothing
+# or, named as a capability, scripts/bazel-acceptance.sh --capabilities qemu <list>
 build //packages/tddy-build-qemu:tddy-build-qemu
 test  //packages/tddy-build-qemu:tddy-build-qemu-unit
 qemu-test //packages/tddy-build-qemu:nonhermetic-test-example_qemu_image

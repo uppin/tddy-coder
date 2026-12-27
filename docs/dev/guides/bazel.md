@@ -389,12 +389,14 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   //packages/tddy-livekit-testkit:nonhermetic-test-livekit_testkit_integration …`. A run without a
   server fails the tests loudly; a `--config=livekit` target is tagged `external`, so Bazel never
   counts a cached pass for it.
-- **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`
-  from the nix dev shell (`flake.nix` ships `pkgs.qemu`). Forwards `PATH` from the dev shell:
-  `./dev bazel test --config=qemu //packages/tddy-vm:nonhermetic-test-library_unit`.
-  The targets whose tests are `#[ignore]`d boot guests (or build an image with Docker) and need a cloud
-  image; run them, and the qemu set as a whole, with `scripts/bazel-vm-tests.sh`
+- **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`. On Linux
+  they start the QEMU of `//bazel:qemu` (the pinned prebuilts of `rules_qemu`), which
+  `scripts/bazel-qemu.sh` builds and puts first on the PATH the config forwards; xorriso and ssh still
+  come from the host's PATH behind it. On macOS the module has no binaries and the tests start the host's
+  QEMU. Run them, and the qemu set as a whole, with `scripts/bazel-vm-tests.sh`
   ([ci.md § VM tests](ci.md#vm-tests-separate-workflow)).
+  The targets whose tests are `#[ignore]`d boot guests (or build an image with Docker) and need a cloud
+  image; without `--ignored` only the tests that drive `qemu-img` run, and no guest boots.
 - **`--config=host-root`** (`nonhermetic_tag = "host-root"`): `tddy-supervisor` tests that verify
   real OS ancestor ownership all the way up to root-owned `/`. Bazel's `linux-sandbox` enters an
   unprivileged user namespace that maps only the caller's uid, leaving host uid 0 unmapped as
@@ -434,7 +436,7 @@ target hermetically. The runner then **runs** the capabilities the caller names,
 naming the command:
 
 ```bash
-scripts/bazel-acceptance.sh --capabilities host-tools,host-root,cgroups bazel/acceptance/<node>.txt
+scripts/bazel-acceptance.sh --capabilities host-tools,host-root,cgroups,qemu bazel/acceptance/<node>.txt
 ```
 
 **Naming a capability says the host offers it, so each of its tests has to run there.** A test that finds its
@@ -452,8 +454,9 @@ caller, on temporary directories.
 
 Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
 names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
-`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`; `livekit`: `docker` and `curl`). qemu tests are never
-run by the runner. `seatbelt`
+`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`; `qemu`: `xorriso`, `ssh-keygen` and `ssh`, plus the
+host's `qemu-img` on macOS only — on Linux the runner builds the QEMU of `//bazel:qemu` itself;
+`livekit`: `docker` and `curl`). `seatbelt`
 needs no naming: on macOS the runner runs those itself (they need no nix).
 
 ## Conventions of `tddy_rust_crate`

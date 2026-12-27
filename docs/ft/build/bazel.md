@@ -70,12 +70,13 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part.
 - A test that needs something Bazel cannot deliver carries a capability: `host-tools` (the host's `tmux`, OpenSSH,
   `rg`), `host-root` (real root-owned ancestors), `cgroups` (a delegated cgroup v2 subtree and unprivileged user
-  namespaces), `seatbelt` (macOS), `qemu`, or `livekit` (a LiveKit server in Docker, which `scripts/bazel-livekit.sh`
+  namespaces), `seatbelt` (macOS), `qemu` (on Linux the QEMU of `//bazel:qemu`, which Bazel builds; on macOS the
+  host's `qemu-img`, with `xorriso` and ssh from the host), or `livekit` (a LiveKit server in Docker, which `scripts/bazel-livekit.sh`
   starts or reuses and stops — the 37 suites that join one, against a single shared server).
   `scripts/bazel-acceptance.sh --capabilities <tag,…>` runs the named
   sets after the hermetic tests, and fails before Bazel starts when a tool one needs is missing; a set not named
   is built and not run. A test of a named set that skips itself (`SKIP: <why>`), or a target of one that leaves no
-  log, fails the run, which names it. The `Bazel` PR check names `host-tools`, `host-root` and `cgroups`.
+  log, fails the run, which names it. The `Bazel` PR check names `host-tools`, `host-root`, `cgroups` and `qemu`.
 - The end-to-end suites build and test on Bazel too: all 24 of `tddy-e2e`'s (the PTY, gRPC and stdio workflows against
   staged `tddy-coder` and `tddy-demo` binaries, and the script contracts against the repository's root scripts and
   templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-server

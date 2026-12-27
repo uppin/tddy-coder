@@ -147,7 +147,8 @@ def tddy_rust_crate(
         examples: Cargo example name → source file. The package needs a library.
         excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
         nonhermetic_tests: `tests/<stem>.rs` files that require host capabilities Bazel's sandbox
-            cannot provide (e.g. `qemu-img` / `qemu-system-*` from the nix dev shell, a real
+            cannot provide (e.g. `qemu-img` / `qemu-system-*` — on Linux the QEMU of `//bazel:qemu`,
+            on macOS the host's —, a real
             root-owned `/` outside `linux-sandbox`'s unprivileged user namespace, or a delegated
             writable cgroup v2 subtree). Each gets a separate `nonhermetic-test-<stem>` target
             tagged `external` (never cached), `no-sandbox`, `nonhermetic`, and its capability,

@@ -1,6 +1,7 @@
 //! QEMU concrete implementation of `Vm`.
 //!
-//! `QemuVm` boots `qemu-system-<arch>` (nix-provided) with:
+//! `QemuVm` boots `qemu-system-<arch>` (found on `PATH`; under Bazel's VM tests on Linux that is
+//! the QEMU of `//bazel:qemu`, elsewhere the dev shell's or the host's) with:
 //! - the machine type and accelerator the config names
 //! - virtio drive from the qcow2 image, plus an optional UEFI pflash pair
 //! - user-mode networking (slirp) with `hostfwd` specs for SSH + app ports
@@ -459,7 +460,8 @@ impl QemuVmArgs {
 
 /// QEMU concrete implementation of [`Vm`].
 ///
-/// Boots `qemu-system-<arch>` (resolved via `$PATH`, provided by the nix dev shell),
+/// Boots `qemu-system-<arch>` (resolved via `$PATH`; under Bazel's VM tests on Linux that is the
+/// QEMU of `//bazel:qemu`, elsewhere the dev shell's or the host's),
 /// deploys via SSH over the slirp hostfwd port, and verifies the app via SSH command.
 #[derive(Debug, Default)]
 pub struct QemuVm;
