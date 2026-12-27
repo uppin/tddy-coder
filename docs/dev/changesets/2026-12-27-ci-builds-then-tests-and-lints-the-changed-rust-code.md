@@ -16,5 +16,5 @@
 - The test job deletes tools from the runner image, only when everything is selected. The jobs install only
   `pkg-config` and `zsh`.
 - `scripts/bazel-results-cache.ts` is the HTTP cache on the runner that fills the entry and serves it. The entry is for
-  its own run only; no later run starts from it yet.
+  its own run only (#1447 lets later runs start from it).
 - `scripts/bazel-lint.sh` has `--canaries` instead of `--targets-from`.

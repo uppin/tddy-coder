@@ -17,8 +17,8 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
 and a test alone when only it changed. Everything is selected when the module, the flags, `bazel/`, the root manifests
-or the lint changed. A pull request is compared with its merge-base with `master`, a push to `master` with the commit
-before it.
+or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
+the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
 
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those jobs, in this order. With no
 Rust change they pass. When the compile job fails, the other two never start and all three checks are red. A test that
@@ -26,9 +26,38 @@ does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate t
 longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests
 (tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of the host (tag `external`).
 
-**The cache entry** (`bazel-changed-v1-…`) belongs to one run: its key ends in the run's id. The jobs reach it through a
-small HTTP cache on the runner (`scripts/bazel-results-cache.ts`), which the last two only read. A `--disk_cache` would
-keep a second copy of every test program. **No run starts from the entry of an earlier one yet.**
+**The cache entries** (`bazel-changed-v2-…`) are one per run: the key ends in the run's id. The compile job starts from
+two of them, and compiles only what neither holds:
+
+| Entry | Holds | Who reads it |
+|---|---|---|
+| the newest one of `master` | what the whole workspace needs | every run |
+| the newest one of this pull request | everything its runs compiled, and what they used of `master`'s | its own runs only: GitHub shows it to no other |
+
+- **A pull request's newest entry is the sum of its runs.** Each run saves what it started from together with what it
+  compiled, also when the compilation fails or a push cancels it. A run cancelled before it compiles saves nothing.
+- **A push to `master` compiles everything**, most of it from the entry before, so that its entry is whole. It saves
+  only when that succeeds.
+- **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
+  missing.
+- **Size.** The whole workspace is 6.3 GB, 1.6 GB in the Actions cache. Above 8 GB a pull request's entry drops what was
+  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request. If
+  the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
+
+**The lint and the tests keep their results too** (`bazel-changed-v2-…-lint-…` and `-tests-…`), added up over the runs
+in the same way. So a run repeats only what failed or changed:
+
+- **Changed means: any file of the crate, or something it depends on.** The tests of a crate have all its files as
+  inputs, so one changed file runs all of that crate's tests again.
+- **The programs of the tests are not kept,** only their digests: together they take about 40 GB. Bazel finds the pass of
+  a test by the digest, and links a program again only when its test has to run (`--rewind_lost_inputs`).
+- **A failure is never kept.** Bazel stores only what succeeded, and no test is tried twice.
+- **A flaky test does not turn into a pass.** A test that passes with exactly the inputs it failed with before is named in
+  a warning on the job, and its pass is not kept: it runs in every run until its inputs change. A flaky test that passed
+  the first time is not noticed. The push to `master` runs it again, because a pull request's results are not `master`'s.
+
+The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
+only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.
 
 Every other check on this page is switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
@@ -843,7 +872,7 @@ build outputs:
 | Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a shard reads only its own share. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
 | Trim | a marker is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the fetch neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost. A failed fetch saves nothing and the previous entry stays |
 | Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed repository cache; above it the save is skipped with a warning naming the size |
-| Retention | after a save, the `Bazel cache retention` job — the only job with `actions: write` — runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-` entry on another ref. Nothing outside `bazel-` is touched |
+| Retention | after a save, the `Bazel cache retention` job runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-v1-` entry on another ref. Nothing outside `bazel-v1-` is touched |
 | GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |
 
 Steady state is one entry per os/arch of at most 4 GB. The operator chose
