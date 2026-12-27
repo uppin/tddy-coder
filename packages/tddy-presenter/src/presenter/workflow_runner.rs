@@ -12,10 +12,10 @@ use std::sync::mpsc;
 use crate::workflow::graph::{ElicitationEvent, ExecutionResult, ExecutionStatus};
 use crate::workflow::recipe::WorkflowRecipe;
 use crate::{
-    get_session_for_tag, read_changeset_on, write_changeset_atomic_on, ClarificationQuestion,
-    GithubPrStatus, SharedBackend, WorkflowEngine,
+    get_session_for_tag, read_changeset_on, ClarificationQuestion, SharedBackend, WorkflowEngine,
 };
 
+use super::post_workflow_rounds::run_post_workflow_elicitation_rounds;
 use super::{WorkflowCompletePayload, WorkflowEvent};
 use tddy_workflow::context_keys::GITHUB_PR_TOOLS_AVAILABLE_KEY;
 
@@ -143,90 +143,10 @@ fn handle_clarification_round(
     }
 }
 
-/// After the engine reports success, optionally run post-workflow operator prompts (GitHub PR, worktree)
-/// before [`WorkflowEvent::WorkflowComplete`]. Persists answers to `changeset.yaml`.
-fn run_post_workflow_elicitation_rounds(
-    session_dir: &Path,
-    event_tx: &mpsc::Sender<WorkflowEvent>,
-    answer_rx: &mpsc::Receiver<String>,
-) -> Result<(), ()> {
-    use crate::post_workflow::{
-        github_pr_operator_question, post_workflow_github_pr_operator_elicitation_pending,
-        post_workflow_session_worktree_elicitation_pending, session_worktree_removal_question,
-        GITHUB_PR_OPERATOR_LABEL_YES, SESSION_WORKTREE_LABEL_YES,
-    };
-
-    let mut cs = match read_changeset_on(&tddy_fs::DiskFs, session_dir) {
-        Ok(c) => c,
-        Err(e) => {
-            log::debug!(
-                target: "tddy_core::presenter::workflow_runner",
-                "post-workflow elicitation: skip — read_changeset: {e}"
-            );
-            return Ok(());
-        }
-    };
-
-    let mut user_consented_github_pr = false;
-
-    if post_workflow_github_pr_operator_elicitation_pending(cs.workflow.as_ref()) {
-        let _ = event_tx.send(WorkflowEvent::ClarificationNeeded {
-            questions: vec![github_pr_operator_question()],
-        });
-        let answers = answer_rx.recv().map_err(|_| ())?;
-        let first = answers.lines().next().unwrap_or("").trim();
-        user_consented_github_pr = first == GITHUB_PR_OPERATOR_LABEL_YES;
-
-        let wf = cs.workflow.get_or_insert_with(Default::default);
-        wf.github_pr_status = Some(GithubPrStatus {
-            phase: if user_consented_github_pr {
-                "in_progress".into()
-            } else {
-                "skipped_no_pr".into()
-            },
-            url: None,
-            error: None,
-        });
-        if let Err(e) = write_changeset_atomic_on(&tddy_fs::DiskFs, session_dir, &cs) {
-            log::warn!(
-                target: "tddy_core::presenter::workflow_runner",
-                "post-workflow: persist github_pr_status failed: {e}"
-            );
-        }
-    } else if let Some(wf) = &cs.workflow {
-        if let Some(st) = &wf.github_pr_status {
-            let p = st.phase.as_str();
-            user_consented_github_pr = !p.is_empty() && p != "skipped_no_pr" && p != "failed";
-        }
-    }
-
-    if post_workflow_session_worktree_elicitation_pending(
-        cs.workflow.as_ref(),
-        user_consented_github_pr,
-    ) {
-        let _ = event_tx.send(WorkflowEvent::ClarificationNeeded {
-            questions: vec![session_worktree_removal_question()],
-        });
-        let answers = answer_rx.recv().map_err(|_| ())?;
-        let first = answers.lines().next().unwrap_or("").trim();
-        let remove = first == SESSION_WORKTREE_LABEL_YES;
-        let wf = cs.workflow.get_or_insert_with(Default::default);
-        wf.operator_remove_session_worktree = Some(remove);
-        if let Err(e) = write_changeset_atomic_on(&tddy_fs::DiskFs, session_dir, &cs) {
-            log::warn!(
-                target: "tddy_core::presenter::workflow_runner",
-                "post-workflow: persist operator_remove_session_worktree failed: {e}"
-            );
-        }
-    }
-
-    Ok(())
-}
-
 /// Handle an ElicitationNeeded result: show approval UI, handle refinement loop.
 /// Returns once the user approves the plan.
 fn handle_elicitation(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     event: &ElicitationEvent,
     session_dir: &Path,
     ctx: &ElicitationContext<'_>,
@@ -257,14 +177,14 @@ fn handle_elicitation(
                     )));
                     return false;
                 }
-                let feature_input = read_changeset_on(&tddy_fs::DiskFs, session_dir)
+                let feature_input = read_changeset_on(&**fs, session_dir)
                     .ok()
                     .and_then(|c| c.initial_prompt.clone())
                     .unwrap_or_else(|| "feature".to_string());
-                let session_id_for_refine = read_changeset_on(&tddy_fs::DiskFs, session_dir)
+                let session_id_for_refine = read_changeset_on(&**fs, session_dir)
                     .ok()
                     .and_then(|c| get_session_for_tag(&c, ctx.recipe.start_goal().as_str()));
-                let output_dir_refine = read_changeset_on(&tddy_fs::DiskFs, session_dir)
+                let output_dir_refine = read_changeset_on(&**fs, session_dir)
                     .ok()
                     .and_then(|c| c.repo_path.clone())
                     .map(PathBuf::from)
@@ -274,11 +194,12 @@ fn handle_elicitation(
                     crate::workflow::session::workflow_engine_storage_dir(session_dir);
                 fs.create_dir_all(&refine_storage).ok();
                 let refine_hooks = ctx.recipe.create_hooks(Some(ctx.event_tx.clone()));
-                let refine_engine = WorkflowEngine::new(
+                let refine_engine = WorkflowEngine::with_fs(
                     ctx.recipe.clone(),
                     ctx.backend.clone(),
                     refine_storage,
                     Some(refine_hooks),
+                    std::sync::Arc::clone(fs),
                 );
                 let mut refine_ctx = std::collections::HashMap::new();
                 refine_ctx.insert(
@@ -366,7 +287,7 @@ fn handle_elicitation(
 /// Returns Some(session_dir) on success, None when the caller should return.
 #[allow(clippy::too_many_arguments)]
 fn run_start_goal_without_output_dir(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     recipe: Arc<dyn WorkflowRecipe>,
     backend: &SharedBackend,
     event_tx: &mpsc::Sender<WorkflowEvent>,
@@ -410,7 +331,7 @@ fn run_start_goal_without_output_dir(
     }
     let mut session_dir: Option<PathBuf> = match (&session_base_opt, session_id) {
         (Some(base), Some(sid)) => Some(
-            crate::output::create_session_dir_with_id_on(&tddy_fs::DiskFs, base, sid)
+            crate::output::create_session_dir_with_id_on(&**fs, base, sid)
                 .unwrap_or_else(|_| base.join(crate::output::SESSIONS_SUBDIR).join(sid)),
         ),
         _ => None,
@@ -430,7 +351,7 @@ fn run_start_goal_without_output_dir(
                 serde_json::to_value(&base).unwrap(),
             );
         }
-        match crate::output::create_session_dir_in_on(&tddy_fs::DiskFs, &base) {
+        match crate::output::create_session_dir_in_on(&**fs, &base) {
             Ok(dir) => {
                 let Some(sid) = dir
                     .file_name()
@@ -459,7 +380,13 @@ fn run_start_goal_without_output_dir(
     };
     fs.create_dir_all(&storage_dir).ok();
     let hooks = recipe.create_hooks(Some(event_tx.clone()));
-    let engine = WorkflowEngine::new(recipe.clone(), backend.clone(), storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend.clone(),
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::clone(fs),
+    );
     if let Some(ref dir) = session_dir {
         let recipe_name = recipe.name().to_string();
         let init_cs = crate::changeset::Changeset {
@@ -472,11 +399,11 @@ fn run_start_goal_without_output_dir(
             "[workflow_runner] run_start_goal_without_output_dir: wrote changeset.yaml recipe={}",
             recipe_name
         );
-        if let Err(e) = crate::changeset::write_changeset_on(&tddy_fs::DiskFs, dir, &init_cs) {
+        if let Err(e) = crate::changeset::write_changeset_on(&**fs, dir, &init_cs) {
             log::warn!("write_changeset (run_start_goal_without_output_dir): {}", e);
         }
         if let Err(e) = crate::session_metadata::write_initial_tool_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &**fs,
             dir,
             crate::session_metadata::InitialToolSessionMetadataOpts {
                 project_id: String::new(),
@@ -505,10 +432,7 @@ fn run_start_goal_without_output_dir(
         if let Some(ref dir) = session_dir {
             let logs = dir.join("logs");
             let _ = fs.create_dir_all(&logs);
-            crate::redirect_debug_output(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                &logs.join("debug.log"),
-            );
+            crate::redirect_debug_output(std::sync::Arc::clone(fs), &logs.join("debug.log"));
             log::set_max_level(log::LevelFilter::Debug);
         }
     }
@@ -582,7 +506,7 @@ fn run_start_goal_without_output_dir(
                     "workflow_runner: session_dir missing; materializing from session_base {:?} and session_id",
                     base
                 );
-                match crate::output::create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, &sid) {
+                match crate::output::create_session_dir_with_id_on(&**fs, &base, &sid) {
                     Ok(p) => p,
                     Err(e) => {
                         let _ = event_tx.send(WorkflowEvent::WorkflowComplete(Err(e.to_string())));
@@ -609,7 +533,7 @@ fn run_start_goal_without_output_dir(
     };
 
     let conversation_output_resolved = crate::resolve_log_defaults(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::clone(fs),
         conversation_output_path.clone(),
         debug_output_path,
         &session_dir,
@@ -654,7 +578,7 @@ fn run_start_goal_without_output_dir(
 /// Run the full workflow in a blocking thread. Sends events to event_tx, receives answers from answer_rx.
 #[allow(clippy::too_many_arguments)]
 pub fn run_workflow(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     recipe: Arc<dyn WorkflowRecipe>,
     backend: SharedBackend,
     event_tx: mpsc::Sender<WorkflowEvent>,
@@ -728,7 +652,7 @@ pub fn run_workflow(
     };
 
     let conversation_output_path = crate::resolve_log_defaults(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::clone(fs),
         conversation_output_path,
         debug_output_path,
         &session_dir,
@@ -740,7 +664,7 @@ pub fn run_workflow(
     // respawn. Reuses the session bootstrap above (session_dir resolved). Otherwise falls through to
     // the engine path below (unchanged).
     if super::agent_driven_enabled() && super::backend_is_agent_driven(backend.as_arc().name()) {
-        let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).ok();
+        let cs = read_changeset_on(&**fs, &session_dir).ok();
         let feature_prompt = initial_prompt_for_ctx
             .clone()
             .or_else(|| cs.as_ref().and_then(|c| c.initial_prompt.clone()))
@@ -756,6 +680,7 @@ pub fn run_workflow(
         let working_dir = worktree_dir.clone().or_else(|| Some(output_dir.clone()));
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
         rt.block_on(super::run_agent_session(super::AgentSessionConfig {
+            fs: std::sync::Arc::clone(fs),
             recipe: recipe.clone(),
             backend: backend.clone(),
             event_tx: event_tx.clone(),
@@ -772,7 +697,7 @@ pub fn run_workflow(
         return;
     }
 
-    let cs_pre = read_changeset_on(&tddy_fs::DiskFs, &session_dir).ok();
+    let cs_pre = read_changeset_on(&**fs, &session_dir).ok();
     // Use repo_path from changeset for resume from any directory; fall back to resolved output_dir.
     let effective_output_dir = cs_pre
         .as_ref()
@@ -807,8 +732,13 @@ pub fn run_workflow(
             let storage_dir = crate::workflow::session::workflow_engine_storage_dir(&session_dir);
             fs.create_dir_all(&storage_dir).ok();
             let hooks = recipe.create_hooks(Some(event_tx.clone()));
-            let engine =
-                WorkflowEngine::new(recipe.clone(), backend.clone(), storage_dir, Some(hooks));
+            let engine = WorkflowEngine::with_fs(
+                recipe.clone(),
+                backend.clone(),
+                storage_dir,
+                Some(hooks),
+                std::sync::Arc::clone(fs),
+            );
             let mut ctx = std::collections::HashMap::new();
             ctx.insert("feature_input".to_string(), serde_json::json!(input));
             ctx.insert(
@@ -868,7 +798,7 @@ pub fn run_workflow(
         }
     }
 
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).ok();
+    let cs = read_changeset_on(&**fs, &session_dir).ok();
     // Feature text for PlanTask: UI prompt wins; otherwise resume from changeset when session_dir was set without initial_prompt.
     let mut feature_input_for_workflow = initial_prompt_for_ctx.clone().or_else(|| {
         cs.as_ref()
@@ -884,8 +814,7 @@ pub fn run_workflow(
     // Record the recipe now that the resume-vs-fresh-start decisions above have already read
     // `cs` — done here (not earlier) so an eagerly-created changeset.yaml never masquerades as
     // pre-existing session state to the `start_goal`/`feature_input_for_workflow` resolution above.
-    if let Err(e) =
-        crate::changeset::ensure_changeset_recipe_on(&tddy_fs::DiskFs, &session_dir, recipe.name())
+    if let Err(e) = crate::changeset::ensure_changeset_recipe_on(&**fs, &session_dir, recipe.name())
     {
         log::warn!("ensure_changeset_recipe (run_workflow): {}", e);
     }
@@ -919,7 +848,13 @@ pub fn run_workflow(
     fs.create_dir_all(&storage_dir).ok();
     let hooks = recipe.create_hooks(Some(event_tx.clone()));
     let backend_for_refine = backend.clone();
-    let engine = WorkflowEngine::new(recipe.clone(), backend, storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend,
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::clone(fs),
+    );
 
     let mut context_values = std::collections::HashMap::new();
     context_values.insert(
@@ -972,7 +907,7 @@ pub fn run_workflow(
     loop {
         match &result.status {
             ExecutionStatus::Completed => {
-                if run_post_workflow_elicitation_rounds(&session_dir, &event_tx, &answer_rx)
+                if run_post_workflow_elicitation_rounds(fs, &session_dir, &event_tx, &answer_rx)
                     .is_err()
                 {
                     return;

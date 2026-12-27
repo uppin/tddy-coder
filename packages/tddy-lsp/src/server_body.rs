@@ -1,23 +1,26 @@
 //! The long-running task body that owns one language-server process for its whole
 //! lifetime. Unlike a run-to-completion process body, it streams stdout/stdin
-//! incrementally and never returns until cancelled (or the child exits).
+//! incrementally and never returns until cancelled, or the server stops being able to answer: it
+//! exits, or closes its stdout. Either way the client is told, so that nobody waits on it.
 
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_task::{TaskBody, TaskContext, TaskStatus};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
 
 use crate::allowlist::LaunchSpec;
 use crate::client::LspClient;
 use crate::error::LspError;
 use crate::spawn_observer::{ProcessOutcome, ProcessStart, ProcessToken, SpawnObserver};
+use crate::stderr_tail::StderrTail;
 
 /// The purpose a language server started by this crate is recorded under.
 ///
@@ -27,6 +30,13 @@ const LANGUAGE_SERVER: &str = "language-server";
 /// How long a wedged server is given to shut down gracefully before its child is
 /// force-killed by this body (the registry provides a further SIGTERM→SIGKILL net).
 const GRACEFUL_SHUTDOWN: Duration = Duration::from_millis(500);
+
+/// How long a server that closed its stdout is given to exit before it is treated as stuck.
+const EXIT_AFTER_OUTPUT: Duration = Duration::from_secs(5);
+
+/// How long what an exited server wrote is waited for. Longer only if a process the server started
+/// still holds the pipe.
+const OUTPUT_DRAIN: Duration = Duration::from_secs(1);
 
 /// Buffer size for streaming the server's stdout to subscribers.
 const STDOUT_CHUNK: usize = 8192;
@@ -189,7 +199,7 @@ impl LspServerBody {
         // Stream the child's stdout to channel subscribers incrementally.
         let child_stdout = child.stdout.take();
         let out_for_reader = Arc::clone(&out_channel);
-        let stdout_task = tokio::spawn(async move {
+        let mut stdout_task = tokio::spawn(async move {
             let Some(mut stdout) = child_stdout else {
                 return;
             };
@@ -208,7 +218,9 @@ impl LspServerBody {
         // requests — a diagnostic channel becoming a deadlock. It goes to the log rather than to
         // this process's stderr because a consumer of this crate may be speaking a protocol there.
         let child_stderr = child.stderr.take();
-        let stderr_task = tokio::spawn(async move {
+        let stderr_tail = Arc::new(Mutex::new(StderrTail::default()));
+        let tail_of_the_reader = Arc::clone(&stderr_tail);
+        let mut stderr_task = tokio::spawn(async move {
             let Some(mut stderr) = child_stderr else {
                 return;
             };
@@ -218,6 +230,7 @@ impl LspServerBody {
                     Ok(0) => break,
                     Ok(n) => {
                         let text = String::from_utf8_lossy(&buf[..n]);
+                        tail_of_the_reader.lock().unwrap().push(&text);
                         log::debug!(target: STDERR_LOG_TARGET, "{}", text.trim_end());
                     }
                     Err(_) => break,
@@ -280,38 +293,130 @@ impl LspServerBody {
         };
         let _ = client_tx.send(Ok(Arc::clone(&client)));
 
-        // Run until cancelled or the child exits on its own.
-        let cancel = ctx.cancel_token();
-        tokio::select! {
-            _ = cancel.cancelled() => {}
-            result = child.wait() => {
-                stdin_task.abort();
-                stdout_task.abort();
-                stderr_task.abort();
-                if let Ok(status) = &result {
-                    report_end(&record, Ok(*status));
-                }
-                if ctx.is_cancelled() {
-                    return TaskStatus::Cancelled;
-                }
-                return match result {
-                    Ok(exit) => TaskStatus::Completed { exit_code: exit.code() },
-                    Err(err) => TaskStatus::Failed {
-                        message: format!("language server wait failed: {err}"),
-                    },
-                };
-            }
-        }
-
-        // Cancellation requested: attempt graceful shutdown (bounded so a wedged
-        // server can't stall us), then ensure the child is gone.
-        let _ = tokio::time::timeout(GRACEFUL_SHUTDOWN, client.shutdown()).await;
-        let _ = child.start_kill();
-        report_end(&record, child.wait().await);
+        // Run until cancelled, or the server can no longer answer.
+        let running = RunningServer {
+            child: &mut child,
+            stdout: &mut stdout_task,
+            stderr: &mut stderr_task,
+            stderr_tail: &stderr_tail,
+            record: &record,
+        };
+        let (status, how) = running.until_it_is_let_go(&client, &ctx).await;
+        client.server_ended(how);
         stdin_task.abort();
         stdout_task.abort();
         stderr_task.abort();
-        TaskStatus::Cancelled
+        status
+    }
+}
+
+/// The observer watching a server's process, and what it calls that process.
+type Record = Option<(Arc<dyn SpawnObserver>, ProcessToken)>;
+
+/// A server that has come up: its process, and the tasks reading what it writes.
+struct RunningServer<'a> {
+    child: &'a mut Child,
+    stdout: &'a mut JoinHandle<()>,
+    stderr: &'a mut JoinHandle<()>,
+    stderr_tail: &'a Mutex<StderrTail>,
+    record: &'a Record,
+}
+
+impl RunningServer<'_> {
+    /// Run until the host cancels the task or the server can no longer answer. Returns the status
+    /// the task ends with, and what happened to the server, for whoever is still waiting on it.
+    async fn until_it_is_let_go(
+        mut self,
+        client: &LspClient,
+        ctx: &TaskContext,
+    ) -> (TaskStatus, String) {
+        match self.end(ctx).await {
+            End::Cancelled => self.stopped_by_its_host(client).await,
+            End::Exited(result) => self.exited(result, ctx).await,
+            End::StoppedAnswering => self.stopped_for_not_answering().await,
+        }
+    }
+
+    async fn end(&mut self, ctx: &TaskContext) -> End {
+        let cancel = ctx.cancel_token();
+        tokio::select! {
+            _ = cancel.cancelled() => End::Cancelled,
+            result = self.child.wait() => End::Exited(result),
+            // Its stdout closes as it exits; a server that stays alive will never answer again.
+            _ = &mut *self.stdout => {
+                match tokio::time::timeout(EXIT_AFTER_OUTPUT, self.child.wait()).await {
+                    Ok(result) => End::Exited(result),
+                    Err(_) => End::StoppedAnswering,
+                }
+            }
+        }
+    }
+
+    async fn stopped_by_its_host(self, client: &LspClient) -> (TaskStatus, String) {
+        // Attempt graceful shutdown (bounded so a wedged server can't stall us), then ensure the
+        // child is gone.
+        let _ = tokio::time::timeout(GRACEFUL_SHUTDOWN, client.shutdown()).await;
+        let _ = self.child.start_kill();
+        report_end(self.record, self.child.wait().await);
+        (
+            TaskStatus::Cancelled,
+            "it was stopped by its host".to_string(),
+        )
+    }
+
+    async fn exited(
+        self,
+        result: std::io::Result<ExitStatus>,
+        ctx: &TaskContext,
+    ) -> (TaskStatus, String) {
+        drained(self.stdout).await;
+        drained(self.stderr).await;
+        let words = self.stderr_tail.lock().unwrap().account();
+        match result {
+            Ok(exit) => {
+                report_end(self.record, Ok(exit));
+                let status = if ctx.is_cancelled() {
+                    TaskStatus::Cancelled
+                } else {
+                    TaskStatus::Completed {
+                        exit_code: exit.code(),
+                    }
+                };
+                (status, format!("{exit}; {words}"))
+            }
+            Err(err) => {
+                let message = format!("language server wait failed: {err}");
+                let how = format!("{message}; {words}");
+                (TaskStatus::Failed { message }, how)
+            }
+        }
+    }
+
+    async fn stopped_for_not_answering(self) -> (TaskStatus, String) {
+        let _ = self.child.start_kill();
+        report_end(self.record, self.child.wait().await);
+        drained(self.stderr).await;
+        let words = self.stderr_tail.lock().unwrap().account();
+        let message = "language server closed its stdout while still running".to_string();
+        let how = format!("it closed its stdout while still running, and was stopped; {words}");
+        (TaskStatus::Failed { message }, how)
+    }
+}
+
+/// Why a server that had come up is being let go.
+enum End {
+    /// The host cancelled the task.
+    Cancelled,
+    /// The process ended on its own.
+    Exited(std::io::Result<ExitStatus>),
+    /// It closed its stdout and went on running.
+    StoppedAnswering,
+}
+
+/// Wait, for a bounded time, until `reader` has read its stream to the end.
+async fn drained(reader: &mut JoinHandle<()>) {
+    if !reader.is_finished() {
+        let _ = tokio::time::timeout(OUTPUT_DRAIN, reader).await;
     }
 }
 
@@ -324,10 +429,7 @@ enum Handshake {
 }
 
 /// Tell the observer how the child ended, when one is watching and the wait produced a status.
-fn report_end(
-    record: &Option<(Arc<dyn SpawnObserver>, ProcessToken)>,
-    status: std::io::Result<ExitStatus>,
-) {
+fn report_end(record: &Record, status: std::io::Result<ExitStatus>) {
     if let (Some((observer, token)), Ok(status)) = (record, status) {
         observer.ended(*token, &outcome_of(status));
     }

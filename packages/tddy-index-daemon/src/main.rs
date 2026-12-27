@@ -137,7 +137,15 @@ async fn main() -> ExitCode {
             else {
                 return ExitCode::FAILURE;
             };
-            match serve::serve(transports, service, servers, tasks).await {
+            match serve::serve(
+                transports,
+                service,
+                servers,
+                tasks,
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
+            .await
+            {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(failure) => {
                     log::error!(target: MAIN, "{failure:#}");
@@ -183,6 +191,7 @@ fn wired(
             CodeIndexPorts {
                 servers: servers.clone(),
                 wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+                fs: std::sync::Arc::new(tddy_fs::DiskFs),
             },
             Arc::new(supports),
         )
@@ -228,8 +237,9 @@ fn send_stderr_to(path: &std::path::Path) -> anyhow::Result<()> {
 /// does not load logged once, by name. The cold CLI registers the same through `tddy-tools`, which
 /// is what keeps the two answering the same anchors.
 fn installed_languages(rust_analyzer: &str) -> anyhow::Result<tddy_index_daemon::HostLanguages> {
-    tddy_index_daemon::host_languages_launching(RustSupport::launching(
-        rust_analyzer,
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    ))
+    let fs: std::sync::Arc<dyn tddy_fs::Fs> = std::sync::Arc::new(tddy_fs::DiskFs);
+    tddy_index_daemon::host_languages_launching(
+        std::sync::Arc::clone(&fs),
+        RustSupport::launching(rust_analyzer, fs),
+    )
 }

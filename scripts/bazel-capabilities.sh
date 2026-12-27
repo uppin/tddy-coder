@@ -4,7 +4,8 @@
 #   scripts/bazel-capabilities.sh require <capability>...
 #
 # Capabilities: host-tools (tmux, ssh, sshd, ssh-keygen, ssh-agent, ssh-add and rg on PATH), host-root,
-# cgroups, seatbelt (sandbox-exec), qemu (qemu-img). `host-root` and `cgroups` are properties of the
+# cgroups, seatbelt (sandbox-exec), qemu (qemu-img), livekit (docker and curl, for the server
+# scripts/bazel-livekit.sh starts or the tests join). `host-root` and `cgroups` are properties of the
 # host that no tool on PATH tells, so nothing is checked for them here: their tests fail without them, or
 # skip themselves, which `scripts/bazel-acceptance.sh --capabilities` turns into a failure.
 # Exit 0 when every tool the named capabilities need is there; 1 with one line per missing tool; 2 for
@@ -27,8 +28,9 @@ for capability in "$@"; do
     host-root | cgroups) ;;
     seatbelt) tools+=(sandbox-exec) ;;
     qemu) tools+=(qemu-img) ;;
+    livekit) tools+=(docker curl) ;;
     *)
-      echo "bazel-capabilities: unknown capability '$capability' (expected host-tools, host-root, cgroups, seatbelt or qemu)" >&2
+      echo "bazel-capabilities: unknown capability '$capability' (expected host-tools, host-root, cgroups, seatbelt, qemu or livekit)" >&2
       exit 2
       ;;
   esac

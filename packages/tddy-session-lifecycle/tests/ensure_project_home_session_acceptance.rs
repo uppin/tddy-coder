@@ -256,10 +256,13 @@ async fn setting_up_main_resolves_the_default_branch_when_the_project_stores_non
     let home = world.home_worktree_of(&session.session_id);
     assert_eq!(head_of(&home), world.origin_main());
     assert!(is_detached(&home), "the home worktree is on no branch");
-    let stored =
-        project_storage::find_project(&world.home.data.path().join("projects"), PROJECT_ID)
-            .expect("projects.yaml reads")
-            .expect("the project is registered");
+    let stored = project_storage::find_project_on(
+        &tddy_fs_testing::DiskFs,
+        &world.home.data.path().join("projects"),
+        PROJECT_ID,
+    )
+    .expect("projects.yaml reads")
+    .expect("the project is registered");
     assert_eq!(
         stored.main_branch_ref, None,
         "the resolved ref is not written back: it stays a runtime property"

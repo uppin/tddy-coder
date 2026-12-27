@@ -111,8 +111,11 @@ const PEER_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(45);
 fn the_signing_key_of(instance_id: &str) -> DaemonSigningKey {
     static KEYS: OnceLock<tempfile::TempDir> = OnceLock::new();
     let keys = KEYS.get_or_init(|| tempfile::tempdir().expect("a directory for this run's keys"));
-    DaemonSigningKey::load_or_generate(&keys.path().join(format!("{instance_id}-signing_key.pem")))
-        .expect("a daemon generates its keypair")
+    DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &keys.path().join(format!("{instance_id}-signing_key.pem")),
+    )
+    .expect("a daemon generates its keypair")
 }
 
 /// The credential the browser presents on `ResumeSession`, signed by this daemon — the one the
@@ -137,11 +140,7 @@ fn a_caller_token() -> &'static str {
 /// The OS user the test process runs as: a real, resolvable user, so the claude-cli spawn needs no
 /// privilege drop.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// The identity a daemon actually serves `the pre-unbundle monolithic RPC coordinate` on. Fixed `daemon-` prefix,
@@ -193,8 +192,8 @@ livekit:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config =
-        tddy_daemon_kernel::config::DaemonConfig::load(&config_path).expect("config must parse");
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+        .expect("config must parse");
     (dir, config)
 }
 

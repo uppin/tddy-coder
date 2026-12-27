@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
@@ -187,7 +187,8 @@ async fn a_claude_capable_project_home_world() -> World {
 async fn a_project_home_world_on(service: TestDaemon, sessions: tempfile::TempDir) -> World {
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),
@@ -219,11 +220,7 @@ async fn a_project_home_world_on(service: TestDaemon, sessions: tempfile::TempDi
 /// impersonates the resolved user, and a fabricated name does not resolve there (same pattern as
 /// `sandboxed_codebase_lifecycle_exec_tool_acceptance.rs`).
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon config for the current user; the host's `claude` is `/bin/cat` — a stub that works in a PTY without the real
@@ -244,7 +241,7 @@ fn a_config_with_a_stub_claude() -> DaemonConfig {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&config_path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse")
 }
 
 fn listed_ids(response: &ExecuteToolResponse) -> Vec<String> {

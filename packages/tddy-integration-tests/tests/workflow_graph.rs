@@ -27,7 +27,7 @@ use tddy_core::workflow::task::{BackendInvokeTask, FailingTask, NextAction, Task
 use tddy_core::GoalId;
 use tddy_workflow_recipes::tdd::graph::{build_full_tdd_workflow_graph, build_tdd_workflow_graph};
 use tddy_workflow_recipes::{
-    parse_acceptance_tests_response, parse_green_response, parse_planning_response,
+    parse_acceptance_tests_response, parse_green_response, parse_planning_response_on,
     parse_red_response, parse_update_docs_response, PlanTask, PlanningOutput,
 };
 
@@ -269,7 +269,7 @@ async fn stub_backend_plan_returns_valid_structured_response() {
     let output = ch
         .take_for_goal("plan")
         .expect("stub stores plan via tool executor");
-    let parsed = parse_planning_response(&output).expect("should parse plan");
+    let parsed = parse_planning_response_on(&tddy_fs::DiskFs, &output).expect("should parse plan");
     assert!(!parsed.prd.is_empty());
 }
 
@@ -411,7 +411,7 @@ async fn backend_invoke_task_submit_takes_priority_over_questions() {
         allow_other: true,
     }];
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions(plan_json, "sess-1", stale_questions);
     // Pre-populate submit channel to simulate tddy-tools submit (agent submitted despite stale questions)
     backend
@@ -462,7 +462,7 @@ async fn stub_backend_fail_parse_returns_malformed() {
     let req = stub_invoke_request("Add auth FAIL_PARSE", "plan");
 
     let resp = backend.invoke(req).await.unwrap();
-    let result = parse_planning_response(&resp.output);
+    let result = parse_planning_response_on(&tddy_fs::DiskFs, &resp.output);
     assert!(result.is_err());
 }
 
@@ -552,7 +552,11 @@ async fn plan_task_run_writes_parsed_planning_to_context() {
         create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
 
     let backend = Arc::new(StubBackend::new());
-    let task = PlanTask::new(backend, common::tdd_recipe());
+    let task = PlanTask::new(
+        backend,
+        common::tdd_recipe(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
 
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Add user auth SKIP_QUESTIONS");
@@ -1102,11 +1106,12 @@ async fn engine_returns_elicitation_needed_to_caller() {
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         tddy_core::SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = std::collections::HashMap::new();
@@ -1162,11 +1167,12 @@ async fn engine_run_workflow_from_returns_elicitation_needed() {
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         tddy_core::SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = std::collections::HashMap::new();

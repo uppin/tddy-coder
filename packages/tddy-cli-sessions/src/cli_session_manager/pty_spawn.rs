@@ -202,6 +202,7 @@ impl CliSessionManager {
             }
             None => {
                 PtyRuntime::spawn_with_exit_hook(
+                    &tddy_fs::DiskFs,
                     &self.task_registry,
                     &self.pty_registry,
                     spec,
@@ -265,13 +266,13 @@ impl CliSessionManager {
             .into_iter()
             .collect::<std::collections::BTreeMap<_, _>>();
         let spawned = tddy_spawn::supervisor_pty::spawn_pty_via_supervisor(
+            &tddy_fs::DiskFs,
             socket_path,
             user,
             &spec.argv,
             env,
             Some(spec.worktree_path.clone()),
-            tddy_pty::DEFAULT_TERM_ROWS,
-            tddy_pty::DEFAULT_TERM_COLS,
+            (tddy_pty::DEFAULT_TERM_ROWS, tddy_pty::DEFAULT_TERM_COLS),
         )
         .await?;
         let pid = spawned.pid;

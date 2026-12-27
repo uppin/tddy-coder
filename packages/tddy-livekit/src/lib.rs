@@ -42,7 +42,7 @@ pub use livekit::prelude::RoomOptions;
 pub use livekit::webrtc::prelude::ContinualGatheringPolicy;
 pub use participant::{
     merge_participant_metadata_json, owned_project_count_for_projects_dir,
-    spawn_local_participant_metadata_watcher, JoinedParticipant, LiveKitParticipant,
+    spawn_local_participant_metadata_watcher, JoinedParticipant, LiveKitParticipant, Watched,
     OWNED_PROJECT_COUNT_METADATA_KEY,
 };
 pub use room_metadata::{livekit_http_url, RoomMetadataClient};

@@ -27,7 +27,7 @@ fn a_registry_with_alpha(extra: &str) -> tempfile::TempDir {
 }
 
 fn stored_row(dir: &std::path::Path) -> ProjectData {
-    project_storage::find_project(dir, ALPHA)
+    project_storage::find_project_on(&tddy_fs_testing::DiskFs, dir, ALPHA)
         .expect("read registry")
         .expect("project row is present")
 }
@@ -62,7 +62,15 @@ fn a_row_written_before_soft_delete_existed_reads_as_live() {
 fn a_live_row_writes_no_tombstone_keys() {
     // Given a live row rewritten by this daemon
     let dir = a_registry_with_alpha("");
-    project_storage::update_project(dir.path(), ALPHA, Some("alpha-renamed"), None, None).unwrap();
+    project_storage::update_project(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some("alpha-renamed"),
+        None,
+        None,
+    )
+    .unwrap();
 
     // Then the file carries no lifecycle keys an older daemon would trip over
     let yaml = std::fs::read_to_string(dir.path().join("projects.yaml")).unwrap();
@@ -78,9 +86,15 @@ fn deleting_a_project_tombstones_its_row_at_the_row_level_and_keeps_every_other_
     let before = stored_row(dir.path());
 
     // When it is deleted
-    let row = project_storage::mark_project_deleted(dir.path(), ALPHA, EARLY, "octocat")
-        .unwrap()
-        .expect("the row exists");
+    let row = project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        EARLY,
+        "octocat",
+    )
+    .unwrap()
+    .expect("the row exists");
 
     // Then the row carries the tombstone and nothing else changed
     assert!(row.is_deleted());
@@ -108,10 +122,24 @@ fn deleting_a_project_tombstones_its_row_at_the_row_level_and_keeps_every_other_
 fn deleting_an_already_deleted_project_keeps_the_first_tombstone() {
     // Given a project deleted earlier by someone else
     let dir = a_registry_with_alpha("");
-    project_storage::mark_project_deleted(dir.path(), ALPHA, EARLY, "first").unwrap();
+    project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        EARLY,
+        "first",
+    )
+    .unwrap();
 
     // When it is deleted again
-    project_storage::mark_project_deleted(dir.path(), ALPHA, LATER, "second").unwrap();
+    project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        LATER,
+        "second",
+    )
+    .unwrap();
 
     // Then the original tombstone stands
     assert_eq!(stored_row(dir.path()).lifecycle, deleted(EARLY, "first"));
@@ -122,8 +150,14 @@ fn deleting_an_unknown_project_reports_no_row_and_writes_nothing() {
     let dir = a_registry_with_alpha("");
     let before = std::fs::read_to_string(dir.path().join("projects.yaml")).unwrap();
 
-    let outcome =
-        project_storage::mark_project_deleted(dir.path(), UNKNOWN, EARLY, "octocat").unwrap();
+    let outcome = project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        UNKNOWN,
+        EARLY,
+        "octocat",
+    )
+    .unwrap();
 
     assert_eq!(outcome, None);
     assert_eq!(
@@ -136,12 +170,20 @@ fn deleting_an_unknown_project_reports_no_row_and_writes_nothing() {
 fn restoring_clears_the_tombstone_and_records_when() {
     // Given a deleted project
     let dir = a_registry_with_alpha("");
-    project_storage::mark_project_deleted(dir.path(), ALPHA, EARLY, "octocat").unwrap();
+    project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        EARLY,
+        "octocat",
+    )
+    .unwrap();
 
     // When it is restored
-    let row = project_storage::mark_project_restored(dir.path(), ALPHA, LATER)
-        .unwrap()
-        .expect("the row exists");
+    let row =
+        project_storage::mark_project_restored(&tddy_fs_testing::DiskFs, dir.path(), ALPHA, LATER)
+            .unwrap()
+            .expect("the row exists");
 
     // Then it is live again, and the restore is recorded
     assert!(!row.is_deleted());
@@ -157,9 +199,10 @@ fn restoring_a_live_project_changes_nothing() {
     let dir = a_registry_with_alpha("");
     let before = std::fs::read_to_string(dir.path().join("projects.yaml")).unwrap();
 
-    let row = project_storage::mark_project_restored(dir.path(), ALPHA, LATER)
-        .unwrap()
-        .expect("the row exists");
+    let row =
+        project_storage::mark_project_restored(&tddy_fs_testing::DiskFs, dir.path(), ALPHA, LATER)
+            .unwrap()
+            .expect("the row exists");
 
     assert!(!row.is_deleted());
     assert_eq!(
@@ -175,9 +218,16 @@ fn renaming_changes_only_the_name() {
     let before = stored_row(dir.path());
 
     // When it is renamed
-    let row = project_storage::update_project(dir.path(), ALPHA, Some("Alpha App"), None, None)
-        .unwrap()
-        .expect("the row exists");
+    let row = project_storage::update_project(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some("Alpha App"),
+        None,
+        None,
+    )
+    .unwrap()
+    .expect("the row exists");
 
     // Then the name changed, and the repository identity did not
     assert_eq!(row.name, "Alpha App");
@@ -194,7 +244,15 @@ fn renaming_changes_only_the_name() {
 fn renaming_an_unknown_project_reports_no_row() {
     let dir = a_registry_with_alpha("");
     assert_eq!(
-        project_storage::update_project(dir.path(), UNKNOWN, Some("x"), None, None).unwrap(),
+        project_storage::update_project(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            UNKNOWN,
+            Some("x"),
+            None,
+            None
+        )
+        .unwrap(),
         None
     );
 }
@@ -253,21 +311,35 @@ fn a_delete_and_a_restore_at_the_same_instant_resolve_to_deleted() {
 fn a_host_adopts_a_newer_tombstone_and_ignores_an_older_one() {
     // Given a host whose row was restored after an early delete
     let dir = a_registry_with_alpha("");
-    project_storage::mark_project_deleted(dir.path(), ALPHA, EARLY, "first").unwrap();
-    project_storage::mark_project_restored(dir.path(), ALPHA, LATER).unwrap();
+    project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        EARLY,
+        "first",
+    )
+    .unwrap();
+    project_storage::mark_project_restored(&tddy_fs_testing::DiskFs, dir.path(), ALPHA, LATER)
+        .unwrap();
 
     // When an older tombstone from another host is offered, nothing changes
-    assert!(
-        !project_storage::adopt_project_lifecycle(dir.path(), ALPHA, &deleted(EARLY, "old"))
-            .unwrap()
-    );
+    assert!(!project_storage::adopt_project_lifecycle(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        &deleted(EARLY, "old")
+    )
+    .unwrap());
     assert_eq!(stored_row(dir.path()).lifecycle, restored(LATER));
 
     // When a newer one is offered, it is adopted as is
-    assert!(
-        project_storage::adopt_project_lifecycle(dir.path(), ALPHA, &deleted(LATEST, "new"))
-            .unwrap()
-    );
+    assert!(project_storage::adopt_project_lifecycle(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        &deleted(LATEST, "new")
+    )
+    .unwrap());
     assert_eq!(stored_row(dir.path()).lifecycle, deleted(LATEST, "new"));
 }
 
@@ -275,16 +347,25 @@ fn a_host_adopts_a_newer_tombstone_and_ignores_an_older_one() {
 fn a_deleted_project_is_found_by_its_git_url_or_its_checkout() {
     // Given a deleted project
     let dir = a_registry_with_alpha("");
-    project_storage::mark_project_deleted(dir.path(), ALPHA, EARLY, "octocat").unwrap();
+    project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        EARLY,
+        "octocat",
+    )
+    .unwrap();
 
     // Then it is found by the same repository, however the URL is padded, or by its checkout
     let by_url = project_storage::find_deleted_project_matching(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         " https://github.com/acme/alpha.git ",
         "/elsewhere",
     )
     .unwrap();
     let by_path = project_storage::find_deleted_project_matching(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "https://x/y.git",
         "/repos/alpha",
@@ -298,6 +379,7 @@ fn a_deleted_project_is_found_by_its_git_url_or_its_checkout() {
 fn a_live_project_is_never_matched_as_deleted() {
     let dir = a_registry_with_alpha("");
     let found = project_storage::find_deleted_project_matching(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "https://github.com/acme/alpha.git",
         "/repos/alpha",
@@ -309,7 +391,14 @@ fn a_live_project_is_never_matched_as_deleted() {
 #[test]
 fn a_deleted_project_is_refused_for_new_work_naming_it() {
     let dir = a_registry_with_alpha("");
-    project_storage::mark_project_deleted(dir.path(), ALPHA, EARLY, "octocat").unwrap();
+    project_storage::mark_project_deleted(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        EARLY,
+        "octocat",
+    )
+    .unwrap();
 
     let refusal = project_storage::refuse_if_deleted(&stored_row(dir.path())).unwrap_err();
 

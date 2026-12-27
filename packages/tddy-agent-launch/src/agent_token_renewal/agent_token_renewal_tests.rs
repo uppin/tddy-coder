@@ -70,8 +70,9 @@ fn now_unix() -> u64 {
 
 fn a_daemons_tokens() -> (SessionTokens, tempfile::TempDir) {
     let home = tempfile::tempdir().expect("daemon key dir");
-    let key = DaemonSigningKey::load_or_generate(&home.path().join("signing.key"))
-        .expect("daemon signing key");
+    let key =
+        DaemonSigningKey::load_or_generate_on(&tddy_fs::DiskFs, &home.path().join("signing.key"))
+            .expect("daemon signing key");
     (
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
         home,

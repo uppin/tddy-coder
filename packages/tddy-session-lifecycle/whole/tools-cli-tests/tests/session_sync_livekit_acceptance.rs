@@ -43,7 +43,7 @@ use tddy_daemon_livekit::{LiveKitSessionReach, LIVEKIT_INTEGRATION_ID};
 use tddy_livekit::room_connector::LiveKitRoomConnector;
 use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_livekit_testkit::LiveKitTestkit;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{RequestMetadata, RequestTransport, RpcMessage, RpcResult};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
 use tddy_service::proto::session_room::OpenSessionRoomRequest;
@@ -185,7 +185,12 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
     let data_dir = home.path().join("tddy-data");
     let projects_dir = data_dir.join("projects");
     std::fs::create_dir_all(&projects_dir).expect("create the projects directory");
-    write_projects(&projects_dir, &[a_project_at(&repo)]).expect("write projects.yaml");
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        &[a_project_at(&repo)],
+    )
+    .expect("write projects.yaml");
 
     let agent = tempfile::tempdir().expect("tempdir");
     let agent_binary = a_stub_agent_script(agent.path(), "stub-claude.sh")
@@ -210,7 +215,8 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("daemon.yaml must load");
+    let config =
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("daemon.yaml must load");
 
     // The daemon's real surfaces, composed the way `runtime::build` composes them: the session
     // identity (whose `auth.LiveKitTokenService` is the mint the git transport calls), GitHub
@@ -220,10 +226,16 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
         &config,
         Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+        &tddy_fs::DiskFs,
     )
     .expect("the session identity builds");
-    let auth = tddy_daemon_auth::auth::build_auth_entries(&config, "127.0.0.1", 0)
-        .expect("the daemon's auth must build");
+    let auth = tddy_daemon_auth::auth::build_auth_entries(
+        &config,
+        "127.0.0.1",
+        0,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .expect("the daemon's auth must build");
     let user_resolver: UserResolver = session.user_resolver.clone();
     let tokens = session.tokens.clone();
 
@@ -381,6 +393,7 @@ impl AMirroredSession {
                 &credentials,
                 attached,
                 Arc::new(LocalRepoRemote(repo_path)),
+                tddy_fs_testing::disk_fs(),
             )
             .await
             {

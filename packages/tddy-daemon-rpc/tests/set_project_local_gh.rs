@@ -103,7 +103,8 @@ fn a_daemon_with_a_project_row(
     let data_dir = tempfile::tempdir().unwrap();
     let projects_dir =
         user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -141,7 +142,7 @@ fn a_daemon(os_user: &str, tddy_data_dir: PathBuf) -> TestDaemon {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).unwrap();
     let sessions_base = tddy_data_dir.clone();
     let eligible: Arc<dyn EligibleDaemonSource> =
         Arc::new(LocalOnlyEligibleDaemonSource::for_config(&config));
@@ -197,7 +198,7 @@ impl World {
         let projects_dir =
             user_sessions_path::projects_path_for_user(&self.os_user, Some(self.data_dir.path()))
                 .unwrap();
-        project_storage::find_project(&projects_dir, PROJECT_ID)
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
             .expect("read registry")
             .expect("project is registered")
     }

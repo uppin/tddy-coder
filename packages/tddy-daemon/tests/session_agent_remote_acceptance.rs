@@ -318,8 +318,8 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         repos_bases.push(repos_base);
         let (cfg_dir, cfg_path, _cursor_binary) =
             write_daemon_yaml(&ws_url, Some(instance_id), &os_user, &repos_base_path);
-        let config =
-            tddy_daemon_kernel::config::DaemonConfig::load(&cfg_path).expect("peer config");
+        let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path)
+            .expect("peer config");
         configs.push(cfg_dir);
 
         let sessions = tempfile::tempdir().expect("peer sessions tempdir");
@@ -393,8 +393,8 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
     repos_bases.push(repos_base_a);
     let (cfg_dir_a, cfg_path_a, cursor_binary_a) =
         write_daemon_yaml(&ws_url, None, &os_user, &repos_base_path_a);
-    let config_a =
-        tddy_daemon_kernel::config::DaemonConfig::load(&cfg_path_a).expect("daemon A config");
+    let config_a = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path_a)
+        .expect("daemon A config");
     configs.push(cfg_dir_a);
 
     let sessions_a = tempfile::tempdir().expect("sessions A tempdir");
@@ -691,7 +691,8 @@ livekit:
 
 fn write_project_registry(tddy_data_dir: &Path, repo_path: &Path) {
     let projects_dir = tddy_data_dir.join("projects");
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

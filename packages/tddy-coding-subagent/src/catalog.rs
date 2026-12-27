@@ -94,10 +94,11 @@ fn allowed_agent_def(id: &str, label: &Option<String>, default_model: &str) -> C
 /// [`coding_agent_defs_from`] over the harness profiles in `agents_dir` (`<tddyhome>/agents`) — what
 /// a daemon resolves a listing, an attach and an open against, so the three read one list.
 pub fn coding_agent_defs_in(
+    fs: &dyn tddy_fs_contract::Fs,
     registry: &CodingAgentRegistry,
     agents_dir: &std::path::Path,
     allowed_agent_ids: &[(String, Option<String>)],
 ) -> Vec<CodingAgentDef> {
-    let profiles = tddy_discovery::harness_profile::load_harness_profiles(agents_dir);
+    let profiles = tddy_discovery::harness_profile::load_harness_profiles_on(fs, agents_dir);
     coding_agent_defs_from(registry, &profiles, allowed_agent_ids)
 }

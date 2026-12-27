@@ -270,13 +270,7 @@ pub(crate) fn in_rebase(repo: &Repo) -> bool {
     rebase_dir(repo).is_dir() || repo.git_path("rebase-apply").is_dir()
 }
 
-pub(crate) fn remove_dir(path: &std::path::Path) -> R<()> {
-    match fs::remove_dir_all(path) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e.into()),
-    }
-}
+pub(crate) use crate::fsutil::remove_dir;
 
 // ---------------------------------------------------------------------------
 // `git merge`

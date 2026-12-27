@@ -253,11 +253,7 @@ pub fn tddy_tools_binary() -> PathBuf {
 /// The OS user the test process runs as — a real, resolvable user, so a host spawn needs no
 /// privilege drop.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A stub agent: touches `marker`, reports its argv, cwd and the route variables
@@ -538,7 +534,8 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config_without_agent_sections();
-    let registry = CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the coding-agent registry loads");
     let vault_dir = spec.meta_account.then(|| tempfile::tempdir().unwrap());
     let vaults = vault_dir
         .as_ref()
@@ -861,8 +858,8 @@ impl ARegistryDaemon {
     pub fn restart_with_tool(mut self, name: &str, yaml: &str) -> Self {
         let tools_dir = self.tddy_home.join("tools");
         std::fs::write(tools_dir.join(name), yaml).unwrap();
-        self.registry =
-            CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+        self.registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+            .expect("the coding-agent registry loads");
         self.manager = Arc::new(CliSessionManager::new());
         self.service = a_running_daemon(
             &self.config,
@@ -1068,7 +1065,7 @@ fn a_daemon_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig)
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -1080,7 +1077,8 @@ fn this_daemons_session_tokens() -> &'static tddy_daemon_auth::SessionTokens {
         std::sync::OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");

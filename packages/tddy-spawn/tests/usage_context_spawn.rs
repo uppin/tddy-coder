@@ -36,7 +36,8 @@ fn recorded_context(opts: SpawnOptions<'_>, session_id: &str) -> Option<UsageCon
     let data_dir = tempfile::tempdir().unwrap();
     let tools = tempfile::tempdir().unwrap();
     let tool = a_tool_that_stays_alive(tools.path());
-    let plan = spawner::plan_session_child(
+    let plan = spawner::plan_session_child_on(
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.to_str().unwrap(),
         data_dir.path(),
@@ -51,7 +52,7 @@ fn recorded_context(opts: SpawnOptions<'_>, session_id: &str) -> Option<UsageCon
     assert_eq!(plan.session_id, session_id);
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(data_dir.path(), session_id);
-    read_usage_context_on(&tddy_fs::DiskFs, &session_dir)
+    read_usage_context_on(&tddy_fs_testing::DiskFs, &session_dir)
 }
 
 #[test]

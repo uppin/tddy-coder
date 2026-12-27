@@ -44,13 +44,13 @@ test  //packages/tddy-daemon:test-startup_stack_migration_acceptance
 test  //packages/tddy-daemon:test-test_placement
 test  //packages/tddy-daemon:test-unbundle_endpoint
 test  //packages/tddy-daemon:test-unbundle_tools_dependency_dropped
-excluded packages/tddy-daemon/tests/common_room_key_trust_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
-excluded packages/tddy-daemon/tests/first_login_enrolment_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
-excluded packages/tddy-daemon/tests/remote_managed_worktree_cross_host_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
-excluded packages/tddy-daemon/tests/runtime_signing_identity_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
-excluded packages/tddy-daemon/tests/session_agent_remote_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
-excluded packages/tddy-daemon/tests/session_room_cross_host_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
-excluded packages/tddy-daemon/tests/split_session_resume_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+nonhermetic-test livekit //packages/tddy-daemon:nonhermetic-test-common_room_key_trust_acceptance
+nonhermetic-test livekit //packages/tddy-daemon:nonhermetic-test-first_login_enrolment_acceptance
+nonhermetic-test livekit //packages/tddy-daemon:nonhermetic-test-remote_managed_worktree_cross_host_acceptance
+nonhermetic-test livekit //packages/tddy-daemon:nonhermetic-test-runtime_signing_identity_acceptance
+nonhermetic-test livekit //packages/tddy-daemon:nonhermetic-test-session_agent_remote_acceptance
+nonhermetic-test livekit //packages/tddy-daemon:nonhermetic-test-session_room_cross_host_acceptance
+nonhermetic-test livekit //packages/tddy-daemon:nonhermetic-test-split_session_resume_acceptance
 test  //packages/tddy-model-registry:tddy-model-registry-unit
 test  //packages/tddy-model-registry:test-model_registry_service_acceptance
 test  //tools/flat-dependencies:guard_test

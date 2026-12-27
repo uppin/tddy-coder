@@ -74,10 +74,14 @@ impl World {
 
     /// The session id the project records as its main, read back from `projects.yaml`.
     pub fn recorded_main(&self) -> Option<String> {
-        project_storage::find_project(&self.home.data.path().join("projects"), PROJECT_ID)
-            .expect("projects.yaml reads")
-            .expect("the project is registered")
-            .home_session_id
+        project_storage::find_project_on(
+            &tddy_fs_testing::DiskFs,
+            &self.home.data.path().join("projects"),
+            PROJECT_ID,
+        )
+        .expect("projects.yaml reads")
+        .expect("the project is registered")
+        .home_session_id
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {

@@ -227,6 +227,7 @@ async fn cut_session_home_worktree(
             .await?;
     let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
         git,
+        &tddy_fs::DiskFs,
         &projects_dir,
         &project.project_id,
     )

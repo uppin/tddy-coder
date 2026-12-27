@@ -18,6 +18,13 @@ pub enum AnalysisError {
     NotACrate { path: String },
     #[error("cargo failed: {0}")]
     Cargo(String),
+    /// A `bazel` query or build of the harnesses failed, or answered with nothing a capture can run. Never
+    /// answered by building with cargo instead: the two builds do not compile the same targets.
+    #[error("bazel failed: {0}")]
+    Bazel(String),
+    /// A built harness, or the toolchain's `llvm-profdata` or `llvm-cov`, could not be run or failed.
+    #[error("coverage tooling failed: {0}")]
+    Harness(String),
     /// The work was asked to stop before it finished, by the predicate its caller supplied (see
     /// [`crate::cancellation`]). Its own variant rather than an `Ok` with less in it: a capture
     /// that stopped half way has written per-test artefacts but no denominator, so a caller told

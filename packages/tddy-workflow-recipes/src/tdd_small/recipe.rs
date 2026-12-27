@@ -21,11 +21,15 @@ use crate::SessionArtifactManifest;
 pub struct TddSmallRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
+    /// The filesystem port its document reads and hooks go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl TddSmallRecipe {
-    pub fn new(git: GitProgram) -> Self {
-        Self { git }
+    /// The recipe running `git` over `fs`, which its hooks and document reads use.
+    #[must_use]
+    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { git, fs }
     }
 }
 
@@ -48,7 +52,11 @@ impl WorkflowRecipe for TddSmallRecipe {
         "tdd-small"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
         log::info!("TddSmallRecipe::build_graph: constructing tdd-small workflow graph");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         build_tdd_small_workflow_graph(backend, recipe, fs)
@@ -62,6 +70,7 @@ impl WorkflowRecipe for TddSmallRecipe {
             recipe,
             manifest,
             event_tx,
+            self.fs.clone(),
         ))
     }
 
@@ -200,7 +209,7 @@ impl WorkflowRecipe for TddSmallRecipe {
 
     fn read_primary_session_document_utf8(&self, session_dir: &Path) -> Option<String> {
         self.primary_document_basename()
-            .and_then(|b| crate::read_session_artifact_utf8_on(&tddy_fs::DiskFs, session_dir, &b))
+            .and_then(|b| crate::read_session_artifact_utf8_on(&*self.fs, session_dir, &b))
     }
 
     fn plain_goal_cli_output(
@@ -259,7 +268,10 @@ mod tests {
     #[test]
     fn tdd_small_goal_ids_includes_post_green_review() {
         // Given
-        let r = TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let r = TddSmallRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When
         let ids: Vec<String> = r
@@ -285,7 +297,10 @@ mod exploration_artifact_tests {
     #[test]
     fn tdd_small_manifest_registers_the_exploration_artifact() {
         // Given
-        let recipe = TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program());
+        let recipe = TddSmallRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When / Then
         assert!(

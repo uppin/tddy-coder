@@ -74,7 +74,7 @@ allowed_tools:
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -135,7 +135,8 @@ fn minimal_service(
     let tools_dir = sessions_base.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
     let registry =
-        tddy_coding_agent_specs::load_agent_registry(&tools_dir).expect("the agent registry loads");
+        tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, &tools_dir)
+            .expect("the agent registry loads");
     let tool_bin = sessions_base.join("tool-bin");
     std::fs::create_dir_all(&tool_bin).unwrap();
     std::os::unix::fs::symlink(tddy_tools_binary(), tool_bin.join("tddy-tools")).unwrap();

@@ -3,9 +3,9 @@
 **Category:** Defect
 **Source:** `2026-12-05-lazy-code-index` (#1155), `/green-yolo` code-issues gate
 
-`tddy-code-analysis`'s `capture_one_test` (`src/coverage.rs:242`) gives each test one fixed
-`LLVM_PROFILE_FILE`, `tddy-coverage-{id}.profraw`, with no `%p`. `run_single_test` sets it on the
-harness, and every instrumented binary the test spawns inherits it, so the harness and its children
+`tddy-code-analysis`'s `capture_one_test` (`src/coverage.rs`) gives each test one fixed
+`LLVM_PROFILE_FILE`, `tddy-coverage-{id}.profraw`, with no `%p`. `run_single_test`
+(`src/harness_source.rs`) sets it on the harness, and every instrumented binary the test spawns inherits it, so the harness and its children
 write the same file.
 
 Two consequences, both seen on 2026-12-06:

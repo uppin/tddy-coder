@@ -54,8 +54,11 @@ fn this_daemons_session_tokens() -> &'static SessionTokens {
     static TOKENS: OnceLock<SessionTokens> = OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = DaemonSigningKey::load_or_generate(&home.path().join("signing_key.pem"))
-            .expect("the daemon generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &home.path().join("signing_key.pem"),
+        )
+        .expect("the daemon generates its keypair");
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory))
     })
 }
@@ -81,11 +84,7 @@ fn a_caller_token() -> &'static str {
 /// resolve during the claude-cli spawn, and these are the first sandboxed-codebase suites that
 /// actually complete one. Same pattern as `claude_cli_session_acceptance.rs`.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
@@ -122,7 +121,8 @@ fn a_git_repo_with_origin_at(path: &Path) {
 }
 
 fn register_project(sessions_base: &Path, repo_path: &Path) {
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join("projects"),
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

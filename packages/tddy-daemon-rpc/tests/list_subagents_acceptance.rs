@@ -62,7 +62,7 @@ fn minimal_daemon_config() -> DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 /// With no `<tddyhome>/agents` directory at all (a fresh install), `ListSubagents` succeeds and

@@ -28,7 +28,7 @@ pub(crate) fn recorded_transcript(
     session_id: &str,
     conversation_id: &str,
 ) -> Result<Vec<AcpAgentMessage>, Status> {
-    read_conversation_transcript(session_dir, conversation_id)
+    read_conversation_transcript(&tddy_fs::DiskFs, session_dir, conversation_id)
         .map_err(|e| Status::internal(format!("read transcript: {e}")))?
         .ok_or_else(|| {
             Status::not_found(format!(

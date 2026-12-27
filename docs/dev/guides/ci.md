@@ -15,7 +15,7 @@ tests that failed.
 | `Rust build` | `scripts/bazel-bins.sh`: the shipped and test-fixture binaries of `bazel/binaries.tsv`, built with Bazel | not yet measured |
 | `Rust tests` | `cargo nextest run --profile ci`, minus the e2e set, over the workspace as 3 shards (`Rust tests shard i/3`), each a sliding window of package batches (`scripts/nextest-windowed.ts --shard i/3`); one `Rust tests` check stands for them | |
 | `Rust e2e tests` | `cargo nextest run --archive-file … --profile ci`, restricted to the e2e set, run as 6 shards from an archive of just the e2e test targets — tests that need real infrastructure | |
-| `Rust LiveKit e2e tests` | `cargo nextest run --profile ci -p tddy-livekit-compat-tests -p tddy-livekit-testkit`, restricted to `.config/rust-livekit-e2e.filterset` against one shared LiveKit server — the LiveKit adapter contract suites only, no product logic | |
+| `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 37 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web build` | every web workspace package's `build:ci` (`web.yml`); see [Web checks](#web-checks) | |
 | `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
@@ -33,7 +33,7 @@ tests — they belong to a different package:
 | `target/debug/tddy-sandbox-runner` | `tddy-daemon-sandbox` `sandbox_runner_stdio_acceptance` |
 | `target/debug/tddy-acp-stub` | `tddy-integration-tests` `acp_*`, `codex_acp_*` |
 | `target/debug/examples/echo_server` | `tddy-livekit-rpc-web` Cypress specs; a `Web tests` shard that runs those specs builds its own, so no Rust test job needs this one |
-| `target/debug/tddy-remote-git-repo` | `tddy-worktree-service` `remote_git_livekit_acceptance`, `tddy-session-lifecycle` `session_sync_livekit_acceptance` |
+| `target/debug/tddy-remote-git-repo` | `tddy-worktree-service` `real_git_interop`, `remote_git_livekit_acceptance` and `tddy-session-lifecycle` `session_sync_livekit_acceptance` — LiveKit suites now run under Bazel, which stages the binary (`test_bins`); the `rust-fixture-bins` artifact keeps it for any cargo run |
 | `target/debug/tddy-index-daemon` | `tddy-tools` `index_daemon_client_acceptance` |
 
 Jobs get separate runners, so the build publishes these, and the rest of the staging list in
@@ -145,7 +145,7 @@ the e2e set. nextest hashes each *test* (binary id and test name), not each bina
 phase when it was one process — is spread across the shards, and adding a binary rebalances nothing by
 hand. Every shard is its own nextest process and so has its own copy of the group
 (`max-threads = 1` is per process: one rust-analyzer indexing at a time per runner, which is what the
-group protects). Each shard starts its own shared LiveKit server. Shard count is the length of the
+group protects). Shard count is the length of the
 `matrix.shard` list in `ci.yml`; the partition reads it from `strategy.job-total`.
 
 **One check stands for the shards.** Branch protection requires checks by name, so the shards must not
@@ -161,27 +161,36 @@ tests are listed under `Rust e2e tests`.
 
 **Each set is written once: [`.config/rust-e2e.filterset`](../../../.config/rust-e2e.filterset) and
 [`.config/rust-livekit-e2e.filterset`](../../../.config/rust-livekit-e2e.filterset).** The `e2e`
-leg runs the first, the LiveKit leg runs the second, and the unit leg runs the complement of both,
-all with `-E`, which nextest combines with the profile's `default-filter` — so the exclusions below
-apply to every leg and no suite runs twice. A test belongs in the e2e file when it **drives a live
+leg runs the first, and the unit leg runs the complement of both, all with `-E`, which nextest
+combines with the profile's `default-filter` — so the exclusions below apply to every cargo leg.
+The LiveKit set no longer runs under nextest at all: those 37 suites are `livekit` targets under
+Bazel, and this filterset's job is to keep them out of the unit shards (`Rust LiveKit e2e tests`
+runs them once, against one server). A test belongs in the e2e file when it **drives a live
 rust-analyzer** (in `tddy-code-restructuring`: it uses the `tests/harness` module, which spawns the
 server over a real cargo workspace) or **execs a real supervisor, index-daemon, daemon or coder
 process**; a test that builds the same thing in process does not. A test belongs in the LiveKit file
 only through its package: it is a suite in `tddy-livekit-compat-tests` (or the testkit's own suite
 in `tddy-livekit-testkit`) whose job is to prove a LiveKit adapter connects and honours the RPC
-contract. Logic suites never go there — they run in the crate that owns the logic, over a cheap
+contract — or one of the daemon, session-lifecycle and worktree-service suites named there
+individually, the last crates whose LiveKit suites run against a server. The package terms carry
+`not binary(…)` exclusions for the suites of those two packages that need no server
+(`livekit_test_placement`, `livekit_tests_use_unique_rooms`, `unique_room`): they run in
+`Rust tests`, and a new serverless suite of either package must join a `not` term or it runs in no
+cargo leg — the script test `scripts/bazel-livekit.test.ts` ("and no other suite are selected by the
+LiveKit filterset") fails when the filterset selects anything but the 37. Logic suites never go
+there — they run in the crate that owns the logic, over a cheap
 transport, in `Rust tests`. The logic suites still converting onto those transports are named in
-`tddy-livekit-compat-tests`' placement test; until they land they stay in the e2e set, which is why
-that leg still starts a shared LiveKit server. The `tddy-e2e` package is named for its purpose, but
+`tddy-livekit-compat-tests`' placement test. The `tddy-e2e` package is named for its purpose, but
 most of it — the gRPC and PTY workflow tests — runs the presenter in memory and stays in
 `Rust tests`; only `stdio_remote_control_acceptance` (a real `tddy-coder`) is in the e2e set.
 
 When you add a test that uses the restructuring harness or spawns one of those binaries, add its
 binary to the e2e filterset. When you add a LiveKit contract suite, add it to
-`tddy-livekit-compat-tests` — the package term in the LiveKit filterset selects it, and the LiveKit
-override of the `ci` profile in `.config/nextest.toml` (which bounds a stuck test with
-`slow-timeout`, see [The shared LiveKit server](#the-shared-livekit-server)) covers the whole
-package. LiveKit tests run in parallel; none belongs in a
+`tddy-livekit-compat-tests` — the package term in the LiveKit filterset selects it, and its Bazel
+target (a `nonhermetic_tests` entry of the crate's `BUILD.bazel`) is what `scripts/bazel-livekit.sh`
+runs. A `binary()` term is package-qualified whenever the binary name exists in more than one
+package (`real_git_interop` is `tddy-worktree-service`'s, not `tddy-agent-launch`'s; a bare term
+would drop the other package's suite from the cargo legs). LiveKit tests run in parallel; none belongs in a
 serial test-group (any group with `max-threads = 1`). The script test
 `scripts/nextest-serial-groups.test.ts` checks it, in the `Generated code` job: it fails if a binary that starts the
 LiveKit testkit is put in a serial group, or if a serial group's filter names a binary or package
@@ -214,14 +223,15 @@ made required, a red `Rust e2e tests` does not block a merge.
 - **Per shard**, on each shard's step summary: the run's wall time, each test binary with its time and
   test count, the 20 slowest tests, and the `rust-analyzer` group's serial sum against the run's wall
   time. A shard whose wall time is much above its group's serial sum is waiting on something other than
-  the group (CPU, or a slow LiveKit test); a shard at about 100% is bound by the group, and more shards
+  the group (CPU, or a slow test outside the group); a shard at about 100% is bound by the group, and more shards
   would help. Read from the JUnit nextest already wrote (`scripts/ci-e2e-timing.ts junit`), so it adds
   no run time.
 - **Across shards**, on the `Rust e2e tests` summary: the same tables merged
   (`scripts/ci-e2e-timing.ts merge`), which is where an uneven partition shows.
 - **Live**, in each shard's log: the `ci` profile prints failures, retries and any test still running
   after 60 seconds (`status-level = "slow"`, `slow-timeout`), so a slow test is named while the run is
-  still going. LiveKit binaries keep their own `60s × 3` bound that terminates a stuck test.
+  still going. The LiveKit suites run under Bazel (`--config=livekit`, four tests at a time against
+  the one server); a stuck one is the leg's problem, named in its log.
 - **Compile share**, on demand: dispatch the workflow manually (a person, not `#forcebuild`'s bot
   dispatch) and the `Rust compile timings` job
   runs `cargo test --no-run --workspace --locked --timings` **cold**, uploads the HTML as the
@@ -359,8 +369,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
 | `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
+| `Bazel lint` | `scripts/bazel-lint.sh`: clippy with `-Dwarnings` and rustfmt over every Rust target, whatever the selection ([bazel.md § Lint](bazel.md#lint)) |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
-| **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
+| **`Bazel`** | the check itself: fails when the gate, the selection, a shard, the release build or the lint failed or was cancelled |
 | `Bazel result` | on a dispatch off `master` only: posts `Bazel`'s outcome as the commit status `Bazel`, and each shard's as `Bazel / tests shard i/4`. The one job with `statuses: write` |
 
 - **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
@@ -386,6 +397,13 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
   otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
   fails the run, which names it: the runner reads the targets' logs.
+- **Coverage capture**: the shard whose share builds `tddy-tools` then runs `scripts/bazel-coverage-check.ts`: a
+  real `tddy-tools analyze coverage` and `report` of `packages/tddy-code-analysis` through Bazel, which checks that
+  both kinds of harness ran and passed, that sources are named by their repository paths and that the report joins
+  them. Nothing else runs a real capture. It builds the crate and its dependencies a second time, instrumented:
+  about 60 MB of outputs, 84 s cold and 17 s of tests on a developer host with 8 jobs; a runner's time is not
+  measured. The step has a time limit of its own. Pinned by `scripts/bazel-coverage-check.test.ts`, in
+  *CI script tests*.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests,
   from the `bazel-report-i` artifacts of the newest Bazel run on the head.
@@ -407,6 +425,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
   an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
   every target instead.
+- **Lint**: `Rust lint` in `ci.yml` is still cargo's and still the required check; `Bazel lint` runs beside it, so
+  one head shows both. It takes rustc, clippy and rustfmt from Bazel's toolchains, and `-Dwarnings` with clippy's
+  defaults, as cargo's does. It does not wait for the selection, so it also runs when the selection is `none`.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
   `seatbelt` tests are built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
@@ -420,7 +441,7 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
 `scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts`,
-`scripts/ci-status.test.ts` and `scripts/bazel-release-check.test.ts`; the
+`scripts/ci-status.test.ts`, `scripts/bazel-release-check.test.ts` and `scripts/bazel-lint.test.ts`; the
 splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
 *CI script tests*.
 
@@ -660,14 +681,21 @@ coming back. A false green is worse than a red one.
 
 ## The shared LiveKit server
 
-The `Rust e2e tests` leg starts one LiveKit server per shard before nextest and removes it after, as two
-workflow steps (`Start shared LiveKit server`, and `Stop shared LiveKit server` with `if: always()`),
-both `scripts/livekit-ci-server.sh`. `start` runs the pinned image, waits for the Twirp API (bounded by
+The `Rust LiveKit e2e tests` leg runs the whole LiveKit set through `scripts/bazel-livekit.sh`, which
+owns the server: with `LIVEKIT_TESTKIT_WS_URL` set it uses that server and leaves it running; without
+it, the script starts one with `scripts/livekit-ci-server.sh` and stops it on every exit, a failed run
+included. `start` runs the pinned image, waits for the Twirp API (bounded by
 `LIVEKIT_CI_READY_TIMEOUT_SECS`, default 60; on timeout it prints the URL and the container's logs and
-fails), and appends `LIVEKIT_TESTKIT_WS_URL` to `$GITHUB_ENV`, so `LiveKitTestkit::start()` reuses it
+fails), and appends `LIVEKIT_TESTKIT_WS_URL` to the file `$GITHUB_ENV` names, so `LiveKitTestkit::start()` reuses it
 instead of launching a container. Each of the three ports (7880 signalling, 7881 ICE/TCP, 7882
 ICE/UDP) is published on the same number inside and outside the container, because LiveKit embeds
 its container ports in ICE candidates. `stop` is safe to run twice. The unit leg starts nothing.
+
+Locally the script is the way in: `scripts/bazel-livekit.sh` — or `scripts/bazel-livekit.sh <label>`
+for one suite — builds the `livekit` targets (`--config=livekit`, four tests at a time against the
+one server) and cleans its server up. Bazel runs the script's Bazel through
+`scripts/bazel-run.sh`'s empty environment, so the URL reaches the tests as an explicit
+`--test_env`, never as an inherited variable.
 
 The image is pinned in one file, `.config/livekit-server.image`, read by the script,
 `./run-livekit-testkit-server` and (compiled in) the testkit. It is never `:master`. Changing it is
@@ -680,31 +708,22 @@ timeout would otherwise also cover the pull on a fresh runner, and a slow pull f
 `before all` hooks.
 `./run-livekit-testkit-server --stop` removes the local reusable server.
 
-The LiveKit override of the `ci` profile in `.config/nextest.toml` carries a `slow-timeout` with `terminate-after`, so a
-LiveKit test stuck on a dead server is killed and named in minutes rather than at the job's limit.
-It is `60s × 3`: a green e2e run's slowest single test took 40 s and the next 20 s, so a test still
-running after three minutes is stuck, not slow. Re-size it from the per-binary table when the
-slowest test changes.
-
-### The hang-protection drill
-
-Dispatch the workflow by hand with `kill_livekit_after_seconds` set (say `120`) and the e2e leg
-removes the shared server that many seconds after its start step (`scripts/livekit-ci-server.sh
-stop-after SECONDS`, detached so it lands while nextest runs). The leg must then fail within minutes
-with the stuck tests named, not run on to the job limit. Leave the input empty for a normal run.
+The LiveKit override of the `ci` profile in `.config/nextest.toml` still carries a `slow-timeout` with
+`terminate-after`; no nextest leg runs the LiveKit set any more, and the override waits there for one
+that does again.
 
 ## Flaky tests
 
 The LiveKit tests used to run one at a time in a `docker` test-group, because each started its own
 container on a port found by binding `:0` and releasing it, and two tests could race for the same
-port. On CI that race is gone: each e2e shard runs every LiveKit test it holds against one shared server, each
+port. On CI that race is gone: the leg runs every LiveKit test against one shared server, each
 in its own room, so the group was lifted and they run with nextest's default parallelism. Measured
 on the JUnit (`scripts/ci-e2e-timing.ts junit`): the 168 LiveKit tests ran in a ~105 s window instead
 of a 328 s serial one, at about 4× parallelism on the runner's four vCPUs — CPU is the limit, not the
-server. A test
-stuck on a dead server is still killed by the `slow-timeout` above, not left to the job limit. (A
-local run without `LIVEKIT_TESTKIT_WS_URL` still starts a container per test and can still lose
-that race; `./run-livekit-testkit-server` avoids it.)
+server. Under Bazel the `livekit` config keeps the same width (`--local_test_jobs=4`,
+`--test-threads=1`). A local
+cargo run without `LIVEKIT_TESTKIT_WS_URL` still starts a container per test and can still lose
+that race; `./run-livekit-testkit-server` avoids it.
 
 The `ci` profile retries up to twice with exponential backoff. Retried tests are reported as
 **flaky**, not silently passed, so the signal survives. They were added for the port race, which is

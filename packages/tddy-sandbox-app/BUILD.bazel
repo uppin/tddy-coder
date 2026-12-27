@@ -30,6 +30,7 @@ tddy_rust_crate(
         "//packages/tddy-workspace-bins",
     ],
     bins = {"tddy-sandbox-app": "src/main.rs"},
+    bin_unit_tests = ["tddy-sandbox-app"],
     # `sandboxed_codebase_seatbelt_acceptance` starts the runner and `tddy-tools` (binaries of two packages, staged in one
     # directory) and applies a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox: `--config=seatbelt`.
     test_bins = {

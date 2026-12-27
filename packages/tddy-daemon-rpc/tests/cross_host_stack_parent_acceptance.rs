@@ -146,11 +146,7 @@ impl ADaemonInTheCommonRoom {
 /// The OS user the test process runs as — the config must map a real user, because a request that
 /// got past the refusal under test would spawn as that user.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon in the common room, holding the project's repository and whatever sessions
@@ -186,8 +182,8 @@ livekit:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config =
-        tddy_daemon_kernel::config::DaemonConfig::load(&config_path).expect("load daemon config");
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+        .expect("load daemon config");
 
     let base = data_dir.path().to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));

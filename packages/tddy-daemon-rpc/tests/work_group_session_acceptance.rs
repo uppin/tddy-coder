@@ -31,7 +31,7 @@ use tddy_core::changeset::{GroupStack, WorkItem, WorkItemGroup, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_daemon_rpc::exec_tool::{GroupSessionStarts, WorktreeFreeSpace};
-use tddy_projects::project_storage::read_projects;
+use tddy_projects::project_storage::read_projects_on;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
@@ -343,12 +343,15 @@ impl World {
 impl Host {
     /// The project's main repository: the checkout the member worktrees hang off.
     fn project_repo(&self) -> PathBuf {
-        read_projects(&self.sessions.path().join("projects"))
-            .unwrap()
-            .into_iter()
-            .find(|row| row.project_id == THIS_PROJECT)
-            .map(|row| PathBuf::from(row.main_repo_path))
-            .expect("the project is registered")
+        read_projects_on(
+            &tddy_fs_testing::DiskFs,
+            &self.sessions.path().join("projects"),
+        )
+        .unwrap()
+        .into_iter()
+        .find(|row| row.project_id == THIS_PROJECT)
+        .map(|row| PathBuf::from(row.main_repo_path))
+        .expect("the project is registered")
     }
 }
 

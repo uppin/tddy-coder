@@ -61,11 +61,7 @@ pub fn tddy_tools_binary() -> PathBuf {
 /// The OS user the test process runs as — a real, resolvable user, so a host spawn needs no
 /// privilege drop.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A stub `agent`: mints [`STUB_CHAT_ID`] for `create-chat`; otherwise runs the worktree's
@@ -195,7 +191,8 @@ impl Drop for AJailGuard {
 pub fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     let tools_dir = tddy_home.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
-    let registry = load_agent_registry(&tools_dir).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the agent registry loads");
     let tool_bin = tddy_home.join("tool-bin");
     std::fs::create_dir_all(&tool_bin).unwrap();
     let _ = std::os::unix::fs::symlink(tddy_tools_binary(), tool_bin.join("tddy-tools"));
@@ -289,7 +286,8 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config();
-    let registry = load_agent_registry(&tddy_home.join("tools")).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_home.join("tools"))
+        .expect("the agent registry loads");
     let host = a_session_host(config, tddy_home.clone()).with_coding_agents(Arc::new(
         HostCodingAgents::new(
             registry,
@@ -306,6 +304,7 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
                 tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded,
                 tddy_stdio::framing(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ),
         ))
     } else {
@@ -562,7 +561,7 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 

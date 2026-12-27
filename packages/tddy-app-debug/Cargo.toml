@@ -26,5 +26,6 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
 
 [dev-dependencies]
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

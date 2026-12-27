@@ -71,7 +71,11 @@ fn manifest_for_recipe(
         log::debug!("session_context_docs: blank recipe name — no context docs");
         return None;
     }
-    match workflow_recipe_and_manifest_from_cli_name(git, recipe_name) {
+    match workflow_recipe_and_manifest_from_cli_name(
+        git,
+        recipe_name,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ) {
         Ok((_, manifest)) => Some(manifest),
         Err(e) => {
             log::debug!("session_context_docs: unknown recipe {recipe_name:?}: {e}");

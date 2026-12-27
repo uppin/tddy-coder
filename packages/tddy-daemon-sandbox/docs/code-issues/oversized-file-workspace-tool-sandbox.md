@@ -23,6 +23,7 @@
 | 2026-11-03 | 715 | **worse** by 2 in PR #799 (`#agent-tools` 10/12): the workspace tool jail's plan sets `context_dir` and `stdio`. Not split: deferred to the #agent-tools sweep node (developer) |
 | 2026-11-26 | 715 → 739 (+24) | **worse** by 24 in #1047 (`#fs-port` 3/13): the jail-tree preparation and runner-path seams through the port (`_on` forms + `MemFs` behaviour test). Not split here: only this node touches this file in the stack, but the split buries the migration diff — deferred to the sweep node after the stack lands |
 | 2026-12-26 | 743 | **worse** by 4 (739 → 743): `#flat-deps` 6/15 (#1376) passes the filesystem port. Split deferred, see the PR |
+| 2026-12-26 | 745 | **worse** by 2 (743 → 745): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What would close it — designed seam
 

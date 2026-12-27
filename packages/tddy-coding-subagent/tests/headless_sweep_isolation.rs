@@ -9,7 +9,7 @@ use pretty_assertions::assert_eq;
 use tddy_coding_subagent::launcher::{
     claim_headless_conversation_dir_on, headless_conversation_dir, sweep_headless_dirs_on,
 };
-use tddy_fs::{Fs, FsMetadata, MemFs};
+use tddy_fs_testing::{Fs, FsMetadata, MemFs};
 
 #[derive(Debug)]
 struct FailingRemoveDirFs {

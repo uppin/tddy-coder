@@ -364,12 +364,7 @@ async fn unsandboxed_workspace_lsp_tool_is_refused_over_the_users_shell_rather_t
 
 #[cfg(unix)]
 fn current_os_user() -> String {
-    let uid = unsafe { libc::getuid() };
-    let pw = unsafe { libc::getpwuid(uid) };
-    assert!(!pw.is_null(), "current uid must resolve in passwd");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 #[test]

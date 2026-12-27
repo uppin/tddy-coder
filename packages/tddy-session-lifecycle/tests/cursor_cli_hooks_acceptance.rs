@@ -31,7 +31,7 @@ fn minimal_service(sessions_base: PathBuf) -> DaemonSessionHost {
         format!("- github_user: \"{TEST_OS_USER}\"\n  os_user: \"{TEST_OS_USER}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
 
     let base = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |os_user| {

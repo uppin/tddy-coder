@@ -25,26 +25,39 @@ pub fn unique_tddy_data_dir_for_test() -> PathBuf {
 
 /// Default TDD recipe for integration tests (same behavior as tddy-coder).
 pub fn tdd_recipe() -> Arc<dyn WorkflowRecipe> {
-    Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()))
+    Arc::new(TddRecipe::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ))
 }
 
 /// Bugfix workflow recipe for integration tests (same behavior as tddy-coder).
 pub fn bugfix_recipe() -> Arc<dyn WorkflowRecipe> {
     Arc::new(BugfixRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ))
 }
 
 /// Session artifact manifest paired with [`tdd_recipe`] (same [`TddRecipe`] instance semantics).
 pub fn tdd_manifest() -> Arc<dyn SessionArtifactManifest> {
-    Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()))
+    Arc::new(TddRecipe::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ))
 }
 
 /// [`WorkflowEngine`] wired with the TDD graph and hooks from [`tdd_recipe`].
 pub fn tdd_engine(backend: SharedBackend, storage_dir: PathBuf) -> WorkflowEngine {
     let recipe = tdd_recipe();
     let hooks = recipe.create_hooks(None);
-    WorkflowEngine::new(recipe, backend, storage_dir, Some(hooks))
+    WorkflowEngine::with_fs(
+        recipe,
+        backend,
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
 }
 
 /// Build an [`InvokeRequest`] using TDD recipe hints (for backend integration tests).

@@ -84,6 +84,7 @@ fn a_presenter(session_dir: &Path, worktree: Option<PathBuf>) -> Presenter {
         "model",
         std::sync::Arc::new(EmptyPresenterTestRecipe) as std::sync::Arc<dyn WorkflowRecipe>,
         session_dir.to_path_buf(),
+        tddy_fs_testing::disk_fs(),
     );
     presenter.set_agent_activity_context(session_dir.to_path_buf(), worktree, "coder");
     presenter
@@ -129,8 +130,8 @@ fn the_agent_makes(presenter: &mut Presenter, events: Vec<WorkflowEvent>) {
 /// The single call recorded in this session's `agent-activity.jsonl`, running and terminal rows
 /// already coalesced by the read side.
 fn the_recorded_call(session_dir: &Path) -> AgentActivityRecord {
-    let records =
-        read_agent_activity_on(&tddy_fs::DiskFs, session_dir).expect("must read the activity log");
+    let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, session_dir)
+        .expect("must read the activity log");
     assert_eq!(records.len(), 1, "expected exactly one recorded call");
     records.into_iter().next().expect("the one recorded call")
 }

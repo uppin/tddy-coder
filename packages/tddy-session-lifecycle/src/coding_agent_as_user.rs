@@ -64,6 +64,7 @@ impl DropContext {
                 gid,
                 privileged: uid == 0,
                 setpriv: tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+                    &tddy_fs::DiskFs,
                     "setpriv",
                 ),
             }

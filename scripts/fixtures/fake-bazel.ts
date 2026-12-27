@@ -22,11 +22,13 @@ type Answers = {
   exits?: Record<string, number>;
   /** Targets that do not build, or whose tests fail: a call naming one exits 1. */
   failing?: string[];
+  /** What a call naming the argument prints, besides `prints`: `{ "//pkg:target": "error: …" }`. */
+  says?: Record<string, string>;
   /** Files Bazel "built", by their path under its execution root. */
   built?: Record<string, string>;
 };
 
-export function aFakeBazel({ prints = {}, exits = {}, failing = [], built = {} }: Answers = {}): FakeBazel {
+export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, built = {} }: Answers = {}): FakeBazel {
   const dir = mkdtempSync(join(tmpdir(), "fake-bazel-"));
   const log = join(dir, "calls");
   const execroot = join(dir, "execroot");
@@ -47,6 +49,12 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], built = {} }
 
   writeFileSync(join(dir, "failing"), failing.map((target) => `${target}\n`).join(""));
 
+  // One line each; a newline inside a text is written out as `\n` and printed back as one.
+  writeFileSync(
+    join(dir, "says"),
+    Object.entries(says).map(([argument, text]) => `${argument}\t${text.replaceAll("\n", "\\n")}\n`).join(""),
+  );
+
   const launcher = join(dir, "bazel");
   writeFileSync(
     launcher,
@@ -55,7 +63,9 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], built = {} }
       `{ printf '%s\\x1f' "$@"; printf '\\x1e'; } >> '${log}'`,
       'for a in "$@"; do case "$a" in --*) ;; *) command="$a"; break ;; esac; done',
       `[ -f '${dir}'/"$command.out" ] && cat '${dir}'/"$command.out"`,
-      `for a in "$@"; do grep -qxF -- "$a" '${dir}/failing' && exit 1; done`,
+      // One process per answer, not per argument: a lint names thousands.
+      `while IFS=$'\\t' read -r argument text; do printf '%s\\n' "$@" | grep -qxF -- "$argument" && printf '%b\\n' "$text"; done < '${dir}/says'`,
+      `printf '%s\\n' "$@" | grep -qxFf '${dir}/failing' && exit 1`,
       `[ -f '${dir}'/"$command.exit" ] && exit "$(cat '${dir}'/"$command.exit")"`,
       "exit 0",
       "",

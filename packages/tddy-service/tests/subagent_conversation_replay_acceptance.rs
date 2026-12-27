@@ -158,12 +158,14 @@ fn a_conversation_transcript_reads_back_what_was_appended_in_order() {
     // Given
     let session_dir = tempfile::tempdir().expect("session dir");
     append_conversation_frame(
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         "conv-1",
         &agent_text_frame("Reading.", 1_000),
     )
     .expect("append");
     append_conversation_frame(
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         "conv-1",
         &agent_text_frame("Done.", 2_000),
@@ -171,9 +173,10 @@ fn a_conversation_transcript_reads_back_what_was_appended_in_order() {
     .expect("append");
 
     // When
-    let transcript = read_conversation_transcript(session_dir.path(), "conv-1")
-        .expect("read")
-        .expect("the conversation recorded something");
+    let transcript =
+        read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir.path(), "conv-1")
+            .expect("read")
+            .expect("the conversation recorded something");
 
     // Then
     assert_eq!(
@@ -191,7 +194,9 @@ fn a_conversation_that_recorded_nothing_reads_as_not_recorded() {
     let session_dir = tempfile::tempdir().expect("session dir");
 
     // When
-    let transcript = read_conversation_transcript(session_dir.path(), "conv-never").expect("read");
+    let transcript =
+        read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir.path(), "conv-never")
+            .expect("read");
 
     // Then
     assert_eq!(transcript, None);

@@ -117,7 +117,7 @@ fn a_host_with_a_vault_settle(
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     let settle = SessionVaultSettle::new(
         Arc::clone(&vaults),

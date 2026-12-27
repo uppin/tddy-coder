@@ -258,14 +258,7 @@ mod tests {
 
     /// The account the tests run as — the one user whose ownership a non-root test can assert.
     fn this_user() -> String {
-        // SAFETY: `getpwuid` returns a pointer into static storage that is read at once.
-        unsafe {
-            let entry = libc::getpwuid(libc::geteuid());
-            assert!(!entry.is_null(), "the test account has a passwd entry");
-            std::ffi::CStr::from_ptr((*entry).pw_name)
-                .to_string_lossy()
-                .into_owned()
-        }
+        tddy_testing_commons::os_user::this_os_user().name
     }
 
     fn a_workspace() -> tempfile::TempDir {

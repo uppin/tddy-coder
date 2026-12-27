@@ -18,6 +18,7 @@
 | 2026-11-20 | 521 → 527 | **Regressed by 6** in #958 (`#session-liveness` 1/4): `handle_list_sessions` reads the held live set before listing, and `handle_delete_session` stops what the daemon holds for the session. Not split: the file is stack-shared with n2–n4 of that stack |
 | 2026-12-26 | 527 → 529 | **worse** by 2: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 533 | **worse** by 4 (529 → 533): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 536 | **worse** by 3 (533 → 536): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

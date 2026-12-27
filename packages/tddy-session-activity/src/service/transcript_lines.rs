@@ -19,7 +19,7 @@ use std::path::Path;
 use tddy_coding_agent_specs::{ActivitySlot, SpokenRole, TranscriptEntry};
 use tddy_daemon_kernel::tool_turns::{SeenToolCall, ToolCallSource};
 use tddy_rpc::Status;
-use tddy_service::acp_replay::{append_acp_frame, session_update_frame};
+use tddy_service::acp_replay::{append_acp_frame_on, session_update_frame};
 use tddy_service::convert_acp::{agent_message_chunk, user_message_chunk};
 
 use crate::service::ActivityServiceImpl;
@@ -174,7 +174,7 @@ impl ActivityServiceImpl {
             spoken_chunk(role, text),
             i64::try_from(at).unwrap_or(i64::MAX),
         );
-        append_acp_frame(session_dir, &frame)
+        append_acp_frame_on(&tddy_fs::DiskFs, session_dir, &frame)
             .map_err(|e| Status::internal(format!("failed to append to the transcript: {e}")))?;
         // A live `StreamAcpReplay` tail follows the hub, not the file.
         self.ports.activity.publish_frame(session_id, frame);

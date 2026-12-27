@@ -57,6 +57,7 @@ pub(crate) fn github_api_for(
     socket: Option<&Path>,
 ) -> Result<RealGithubPrApi, String> {
     Ok(RealGithubPrApi::with_token(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         repo,
         github_token_from(socket)?,
     ))

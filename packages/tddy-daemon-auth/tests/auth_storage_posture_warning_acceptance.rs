@@ -70,10 +70,13 @@ fn an_auth_storage_with_mode(mode: u32) -> tempfile::TempDir {
 fn starts_a_daemon_on(auth_storage: &Path) {
     install_recorder();
     let config = a_config_with_auth_storage(auth_storage);
-    let key = DaemonSigningKey::load_or_generate(&auth_storage.join(SIGNING_KEY_FILE))
-        .expect("the daemon generates its keypair");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs_testing::DiskFs,
+        &auth_storage.join(SIGNING_KEY_FILE),
+    )
+    .expect("the daemon generates its keypair");
     let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
-    build_auth_entries_with(&config, "127.0.0.1", 0, &tokens)
+    build_auth_entries_with(&config, "127.0.0.1", 0, &tokens, tddy_fs_testing::disk_fs())
         .expect("the daemon's auth services build");
 }
 
@@ -93,7 +96,7 @@ fn a_config_with_auth_storage(auth_storage: &Path) -> DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .expect("the users file is written");
-    DaemonConfig::load(&path).expect("the config fixture loads")
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config fixture loads")
 }
 
 /// Every warning under the auth log target that names `dir`.

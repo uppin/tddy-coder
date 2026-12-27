@@ -73,8 +73,11 @@ const A_FRAME_ARRIVES_WITHIN: Duration = Duration::from_secs(5);
 /// The daemon's signing identity, as the wiring layer would hand the socket its signer.
 fn a_daemon_key() -> (DaemonSigningKey, tempfile::TempDir) {
     let home = tempfile::tempdir().expect("create key tempdir");
-    let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE))
-        .expect("the daemon generates its keypair");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &home.path().join(SIGNING_KEY_FILE),
+    )
+    .expect("the daemon generates its keypair");
     (key, home)
 }
 
@@ -346,7 +349,8 @@ fn a_project_under(data_dir: &Path) -> AProject {
     );
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),

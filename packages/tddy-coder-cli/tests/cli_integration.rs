@@ -669,7 +669,7 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     const UPDATE_DOCS: &str =
         r#"{"goal":"update-docs","summary":"Documentation updated.","docs_updated":2}"#;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     backend.push_ok(ACCEPTANCE_TESTS);
     backend.push_ok(RED);
     backend.push_ok(GREEN);
@@ -681,20 +681,26 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-cli-full-wf-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let recipe: Arc<dyn WorkflowRecipe> =
-        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
-    let manifest: Arc<dyn SessionArtifactManifest> =
-        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
+    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
+    let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
     let hooks = Arc::new(TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
         recipe.clone(),
         manifest,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         recipe,
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(hooks),
+        tddy_fs_testing::disk_fs(),
     );
 
     let mut ctx = HashMap::new();

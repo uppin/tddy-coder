@@ -71,7 +71,7 @@ fn invoke_response_session_id_is_option() {
 #[test]
 fn coding_backend_has_name_method() {
     // Given
-    let backend = MockBackend::new();
+    let backend = MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs));
 
     // When / Then
     assert_eq!(

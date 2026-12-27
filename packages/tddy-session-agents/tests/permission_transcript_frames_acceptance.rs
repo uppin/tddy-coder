@@ -71,9 +71,10 @@ fn a_turn_paused_on_a_permission_request_records_it_under_the_permission_id() {
     .expect("the turn is recorded");
 
     // Then
-    let frames = read_conversation_transcript(session_dir.path(), "conv-1")
-        .expect("read")
-        .expect("recorded");
+    let frames =
+        read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir.path(), "conv-1")
+            .expect("read")
+            .expect("recorded");
     let call = tool_call_named(&frames, "permission:perm-1").unwrap_or_else(|| {
         panic!("the request is recorded under permission:perm-1, not the bare id: {frames:?}")
     });

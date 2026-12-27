@@ -78,9 +78,13 @@ pub fn find_registered_project(
     let projects_dir =
         tddy_daemon_kernel::user_paths::projects_path_for_user(os_user, Some(tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-    let project = tddy_projects::project_storage::find_project(&projects_dir, project_id)
-        .map_err(|e| Status::internal(e.to_string()))?
-        .ok_or_else(|| Status::not_found("project not found"))?;
+    let project = tddy_projects::project_storage::find_project_on(
+        &tddy_fs::DiskFs,
+        &projects_dir,
+        project_id,
+    )
+    .map_err(|e| Status::internal(e.to_string()))?
+    .ok_or_else(|| Status::not_found("project not found"))?;
     tddy_projects::project_storage::refuse_if_deleted(&project)?;
     Ok((projects_dir, project))
 }
@@ -114,7 +118,11 @@ pub fn supervised_shell_for_user(os_user: &str) -> Option<tddy_spawn::os_user_sh
     if !is_cross_user(os_user) {
         return None;
     }
-    let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(os_user, backend);
+    let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
+        os_user,
+        backend,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     if let Some(socket) = git_remote_ssh_env_for(os_user).agent_socket() {
         shell = shell.with_agent_socket(socket.to_path_buf());
     }

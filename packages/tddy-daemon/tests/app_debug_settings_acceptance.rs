@@ -101,7 +101,8 @@ impl ADaemon {
         let config_path = dir.path().join("daemon.yaml");
         std::fs::write(&config_path, &self.config_yaml).expect("the config file was not written");
         std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("users.yaml was not written");
-        let mut config = DaemonConfig::load(&config_path).expect("the config fixture did not load");
+        let mut config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+            .expect("the config fixture did not load");
         let users = LiveUsers::new(vec![UserMapping {
             github_user: OPERATOR_LOGIN.to_string(),
             os_user: OS_USER.to_string(),
@@ -110,7 +111,11 @@ impl ADaemon {
         let audit_dir = dir.path().join("audit");
         let tools = Arc::new(AppDebug::new(AppDebugParts {
             settings: config.app_debug_tools.clone().unwrap_or_default(),
-            projects: Arc::new(RegistryProjectSource::new(Some(data_dir.clone()), users)),
+            projects: Arc::new(RegistryProjectSource::new(
+                tddy_fs_testing::disk_fs(),
+                Some(data_dir.clone()),
+                users,
+            )),
             sessions: Arc::new(SessionsDirSource::new(
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 Some(data_dir),
@@ -197,7 +202,7 @@ impl RunningDaemon {
     }
 
     fn stored_section(&self) -> Option<AppDebugToolsConfig> {
-        DaemonConfig::load(&self.config_path)
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &self.config_path)
             .expect("the written config loads")
             .app_debug_tools
     }

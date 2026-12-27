@@ -88,7 +88,7 @@ async fn an_opted_in_extension_starts_the_server_its_wasm_names() {
         chosen,
         ServerChoice::Configured {
             server: FAKE_LS.to_string(),
-            launch: launch.clone(),
+            launch: Box::new(launch.clone()),
         }
     );
 
@@ -134,7 +134,7 @@ fn a_configured_binary_path_wins_over_the_wasm() {
         .with_deadline(A_SHORT_DEADLINE);
     let configured = ServerChoice::Configured {
         server: LOOPING_LS.to_string(),
-        launch: LaunchSpec::new("/opt/looping-ls"),
+        launch: Box::new(LaunchSpec::new("/opt/looping-ls")),
     };
 
     // When the language's server is chosen

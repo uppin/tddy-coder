@@ -100,11 +100,7 @@ fn an_existing_directory() -> tempfile::TempDir {
 
 /// The current OS user's home directory, as the passwd database names it, canonicalized.
 fn this_users_home() -> PathBuf {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    let home = unsafe { std::ffi::CStr::from_ptr((*pw).pw_dir) }
-        .to_string_lossy()
-        .into_owned();
+    let home = tddy_testing_commons::os_user::this_os_user().home;
     std::fs::canonicalize(home).expect("the user's home directory resolves")
 }
 
