@@ -92,7 +92,7 @@ pub(super) fn build_vm_manager(tddy_data_dir: &std::path::Path) -> Arc<tddy_vm::
             Some(tddy_data_dir),
         )
         .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
-        let library = tddy_vm::VmLibrary::new(base);
+        let library = tddy_vm::VmLibrary::with_fs(base, std::sync::Arc::new(tddy_fs::DiskFs));
         if let Err(e) = library.init() {
             log::error!(
                 "Failed to initialize VM & Image Library at {}: {e}",

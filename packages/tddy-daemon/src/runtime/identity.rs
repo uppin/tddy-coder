@@ -60,6 +60,7 @@ impl Identity {
             &keys.auth_config,
             directory,
             Arc::clone(&room_tokens),
+            &tddy_fs::DiskFs,
         )?;
         log::info!(
             target: tddy_daemon_auth::AUTH_LOG_TARGET,
@@ -81,6 +82,7 @@ impl Identity {
             (web_host.as_str(), web_port),
             &session.tokens,
             first_login_enrolment(config, options)?,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )?;
 
         // The room-JWT mint the web UI joins rooms through. Gated on the same session token as every

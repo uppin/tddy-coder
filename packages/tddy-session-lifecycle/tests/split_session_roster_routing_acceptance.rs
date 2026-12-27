@@ -204,7 +204,7 @@ fn a_daemon_in_the_common_room(sessions: tempfile::TempDir) -> ADaemonInTheCommo
         "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("load daemon config");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("load daemon config");
 
     let sessions_base = sessions.path().to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver =

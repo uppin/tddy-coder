@@ -139,7 +139,7 @@ fn a_config(stub_github: bool) -> (tddy_daemon_kernel::config::DaemonConfig, tem
     )
     .unwrap();
     (
-        tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap(),
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap(),
         dir,
     )
 }

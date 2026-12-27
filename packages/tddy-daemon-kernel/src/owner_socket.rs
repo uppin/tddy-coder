@@ -101,17 +101,8 @@ pub fn not_privileged_to_hand_over(
 }
 
 /// Bind `path` for `os_user` with no window in which anyone else can reach it. See the module docs.
-pub fn bind_owner_only(
-    path: &Path,
-    os_user: &str,
-    kind: OwnerSocketKind,
-) -> anyhow::Result<UnixListener> {
-    bind_owner_only_on(&tddy_fs::DiskFs, path, os_user, kind)
-}
-
-/// [`bind_owner_only`] through the filesystem port.
 pub fn bind_owner_only_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     os_user: &str,
     kind: OwnerSocketKind,
@@ -175,7 +166,7 @@ pub fn bind_owner_only_on(
 }
 
 fn socket_parent_dirs_on<'a>(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &'a Path,
 ) -> anyhow::Result<(&'a Path, &'a Path)> {
     let user_dir = path.parent().context("socket path has no directory")?;
@@ -187,7 +178,7 @@ fn socket_parent_dirs_on<'a>(
         .context("socket path has no data directory")?;
     let data_dir_exists = fs
         .metadata_follow(data_dir)
-        .is_ok_and(|meta| meta.kind == tddy_fs::FsKind::Dir);
+        .is_ok_and(|meta| meta.kind == tddy_fs_contract::FsKind::Dir);
     if !data_dir_exists {
         bail!("data dir {} does not exist", data_dir.display());
     }
@@ -195,28 +186,8 @@ fn socket_parent_dirs_on<'a>(
 }
 
 /// Remove what a failed bind created, so a refusal leaves nothing a later start could trust.
-pub fn undo(
-    path: &Path,
-    user_dir: &Path,
-    run_dir: &Path,
-    created_user: bool,
-    created_run: bool,
-    bound: bool,
-) {
-    undo_on(
-        &tddy_fs::DiskFs,
-        path,
-        user_dir,
-        run_dir,
-        created_user,
-        created_run,
-        bound,
-    )
-}
-
-/// [`undo`] through the filesystem port.
 pub fn undo_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     user_dir: &Path,
     run_dir: &Path,
@@ -237,18 +208,8 @@ pub fn undo_on(
 
 /// Make `dir` exist as a real directory with exactly `mode`, narrowing an existing one **before**
 /// the caller puts anything in it. `Ok(true)` when this call created it.
-pub fn ensure_dir(
-    dir: &Path,
-    mode: u32,
-    allowed_owners: &[u32],
-    must_narrow: bool,
-) -> anyhow::Result<bool> {
-    ensure_dir_on(&tddy_fs::DiskFs, dir, mode, allowed_owners, must_narrow)
-}
-
-/// [`ensure_dir`] through the filesystem port.
 pub fn ensure_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &Path,
     mode: u32,
     allowed_owners: &[u32],
@@ -256,7 +217,7 @@ pub fn ensure_dir_on(
 ) -> anyhow::Result<bool> {
     let created = match fs.metadata(dir) {
         Ok(meta) => {
-            if meta.kind != tddy_fs::FsKind::Dir {
+            if meta.kind != tddy_fs_contract::FsKind::Dir {
                 bail!("{} exists and is not a directory", dir.display());
             }
             if !meta.uid.is_some_and(|uid| allowed_owners.contains(&uid)) {
@@ -291,13 +252,8 @@ pub fn ensure_dir_on(
 
 /// Remove a socket file a dead daemon left — and only that: it must be a socket, owned by us or the
 /// target user, with nothing listening on it.
-pub fn clear_stale_socket(path: &Path, allowed_owners: &[u32]) -> anyhow::Result<()> {
-    clear_stale_socket_on(&tddy_fs::DiskFs, path, allowed_owners)
-}
-
-/// [`clear_stale_socket`] through the filesystem port.
 pub fn clear_stale_socket_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     allowed_owners: &[u32],
 ) -> anyhow::Result<()> {
@@ -306,7 +262,7 @@ pub fn clear_stale_socket_on(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(anyhow::Error::new(e).context(format!("stat {}", path.display()))),
     };
-    if meta.kind != tddy_fs::FsKind::Socket {
+    if meta.kind != tddy_fs_contract::FsKind::Socket {
         bail!(
             "{} exists and is not a socket; not removing it",
             path.display()
@@ -348,17 +304,8 @@ pub fn chown(path: &Path, uid: u32, gid: u32) -> anyhow::Result<()> {
 }
 
 /// Take ownership of `fd` as `os_user`'s socket of `kind`, if it is one. Closed otherwise.
-pub fn adopt_descriptor(
-    os_user: &str,
-    fd: RawFd,
-    kind: OwnerSocketKind,
-) -> Option<(UnixListener, PathBuf)> {
-    adopt_descriptor_on(&tddy_fs::DiskFs, os_user, fd, kind)
-}
-
-/// [`adopt_descriptor`] through the filesystem port.
 pub fn adopt_descriptor_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     fd: RawFd,
     kind: OwnerSocketKind,
@@ -400,22 +347,8 @@ pub fn adopt_descriptor_on(
 }
 
 /// The path `listener` is bound at, once it is shown to be `os_user`'s and nobody else's.
-pub fn vet(os_user: &str, listener: &UnixListener) -> Result<PathBuf, String> {
-    vet_on(&tddy_fs::DiskFs, os_user, listener)
-}
-
-/// [`vet`] through the filesystem port.
-///
-/// Where the path can be stat-ed, every fact is read from it, as ever. Where it cannot —
-/// the socket a supervisor hands over sits inside its user's `0700` directory, which
-/// this unprivileged daemon may not traverse — the owner is read from the **descriptor**
-/// instead (`fstat` reports the creating uid truthfully; its mode bits are always `0777`
-/// for a socket and say nothing). The mode guarantee in that case is the supervisor's:
-/// it alone could hand this process the descriptor, and it binds the socket owner-only
-/// in an owner-only directory. A genuine socket is therefore never refused for this
-/// daemon's lack of privilege rather than its own properties.
 pub fn vet_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     listener: &UnixListener,
 ) -> Result<PathBuf, String> {
@@ -430,7 +363,7 @@ pub fn vet_on(
     let target = crate::privilege_drop::resolve_pty_os_user(os_user)?;
     let (owner_uid, mode) = match fs.metadata(&path) {
         Ok(file) => {
-            if file.kind != tddy_fs::FsKind::Socket {
+            if file.kind != tddy_fs_contract::FsKind::Socket {
                 return Err(format!("{} is not a socket", path.display()));
             }
             (
@@ -522,7 +455,7 @@ mod tests {
     use super::*;
     use std::io;
     use std::path::Path;
-    use tddy_fs::FsMetadata;
+    use tddy_fs_contract::FsMetadata;
 
     #[test]
     fn a_refusal_to_hand_over_a_host_session_socket_names_users_yaml_and_no_supervisor_key() {
@@ -556,66 +489,66 @@ mod tests {
     #[derive(Debug)]
     struct PathBlindFs;
 
-    impl tddy_fs::Fs for PathBlindFs {
+    impl tddy_fs_contract::Fs for PathBlindFs {
         fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-            tddy_fs::DiskFs.read(path)
+            tddy_fs_testing::DiskFs.read(path)
         }
         fn read_to_string(&self, path: &Path) -> io::Result<String> {
-            tddy_fs::DiskFs.read_to_string(path)
+            tddy_fs_testing::DiskFs.read_to_string(path)
         }
         fn write(&self, path: &Path, contents: &[u8]) -> io::Result<()> {
-            tddy_fs::DiskFs.write(path, contents)
+            tddy_fs_testing::DiskFs.write(path, contents)
         }
         fn create_new(&self, path: &Path, contents: &[u8]) -> io::Result<()> {
-            tddy_fs::DiskFs.create_new(path, contents)
+            tddy_fs_testing::DiskFs.create_new(path, contents)
         }
         fn create_new_with_mode(&self, path: &Path, contents: &[u8], mode: u32) -> io::Result<()> {
-            tddy_fs::DiskFs.create_new_with_mode(path, contents, mode)
+            tddy_fs_testing::DiskFs.create_new_with_mode(path, contents, mode)
         }
         fn append(&self, path: &Path, contents: &[u8]) -> io::Result<()> {
-            tddy_fs::DiskFs.append(path, contents)
+            tddy_fs_testing::DiskFs.append(path, contents)
         }
         fn write_atomic(&self, path: &Path, contents: &[u8], mode: Option<u32>) -> io::Result<()> {
-            tddy_fs::DiskFs.write_atomic(path, contents, mode)
+            tddy_fs_testing::DiskFs.write_atomic(path, contents, mode)
         }
         fn create_dir_all_with_mode(&self, path: &Path, mode: u32) -> io::Result<()> {
-            tddy_fs::DiskFs.create_dir_all_with_mode(path, mode)
+            tddy_fs_testing::DiskFs.create_dir_all_with_mode(path, mode)
         }
         fn create_dir_all(&self, path: &Path) -> io::Result<()> {
-            tddy_fs::DiskFs.create_dir_all(path)
+            tddy_fs_testing::DiskFs.create_dir_all(path)
         }
         fn hard_link(&self, original: &Path, link: &Path) -> io::Result<()> {
-            tddy_fs::DiskFs.hard_link(original, link)
+            tddy_fs_testing::DiskFs.hard_link(original, link)
         }
         fn copy(&self, from: &Path, to: &Path) -> io::Result<()> {
-            tddy_fs::DiskFs.copy(from, to)
+            tddy_fs_testing::DiskFs.copy(from, to)
         }
         fn remove_file(&self, path: &Path) -> io::Result<()> {
-            tddy_fs::DiskFs.remove_file(path)
+            tddy_fs_testing::DiskFs.remove_file(path)
         }
         fn remove_dir(&self, path: &Path) -> io::Result<()> {
-            tddy_fs::DiskFs.remove_dir(path)
+            tddy_fs_testing::DiskFs.remove_dir(path)
         }
         fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
-            tddy_fs::DiskFs.remove_dir_all(path)
+            tddy_fs_testing::DiskFs.remove_dir_all(path)
         }
         fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-            tddy_fs::DiskFs.rename(from, to)
+            tddy_fs_testing::DiskFs.rename(from, to)
         }
         fn metadata_follow(&self, path: &Path) -> io::Result<FsMetadata> {
-            tddy_fs::DiskFs.metadata_follow(path)
+            tddy_fs_testing::DiskFs.metadata_follow(path)
         }
         fn metadata(&self, _path: &Path) -> io::Result<FsMetadata> {
             Err(io::Error::from(io::ErrorKind::PermissionDenied))
         }
         fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
-            tddy_fs::DiskFs.read_dir(path)
+            tddy_fs_testing::DiskFs.read_dir(path)
         }
         fn set_mode(&self, path: &Path, mode: u32) -> io::Result<()> {
-            tddy_fs::DiskFs.set_mode(path, mode)
+            tddy_fs_testing::DiskFs.set_mode(path, mode)
         }
         fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
-            tddy_fs::DiskFs.canonicalize(path)
+            tddy_fs_testing::DiskFs.canonicalize(path)
         }
     }
 

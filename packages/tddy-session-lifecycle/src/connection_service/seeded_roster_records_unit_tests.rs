@@ -31,7 +31,7 @@ fn a_daemon_with_no_peers(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHos
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = crate::config::DaemonConfig::load(&path).unwrap();
+    let config = crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     let base = tddy_data_dir.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver = Arc::new(|_| Some("u".to_string()));

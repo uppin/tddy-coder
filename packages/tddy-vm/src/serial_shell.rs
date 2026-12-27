@@ -762,8 +762,3 @@ fn read_stderr_log(path: &std::path::Path) -> std::io::Result<String> {
     log.read_to_string(&mut contents)?;
     Ok(contents)
 }
-
-#[cfg(not(unix))]
-fn read_stderr_log(path: &std::path::Path) -> std::io::Result<String> {
-    tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, path)
-}

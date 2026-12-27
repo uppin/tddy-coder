@@ -123,8 +123,11 @@ fn resolve_program(program: &Path) -> PathBuf {
     if program.is_absolute() {
         return program.to_path_buf();
     }
-    tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(&program.to_string_lossy())
-        .unwrap_or_else(|| program.to_path_buf())
+    tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+        &tddy_fs::DiskFs,
+        &program.to_string_lossy(),
+    )
+    .unwrap_or_else(|| program.to_path_buf())
 }
 
 struct PrivateSocket {

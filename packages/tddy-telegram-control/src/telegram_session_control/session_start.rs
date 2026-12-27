@@ -30,7 +30,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 "handle_start_workflow: github link required; mapping_path={}",
                 map_path.display()
             );
-            let store = TelegramGithubMappingStore::open(map_path)?;
+            let store = TelegramGithubMappingStore::open_on(
+                map_path,
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )?;
             if store.get_github_login(cmd.user_id).is_none() {
                 log::info!(
                     target: "tddy_daemon::telegram_session_control",
@@ -175,7 +178,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         self.ensure_authorized(chat_id)?;
 
         if let Some(ref map_path) = self.telegram_github_mapping_path {
-            let store = TelegramGithubMappingStore::open(map_path)?;
+            let store = TelegramGithubMappingStore::open_on(
+                map_path,
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )?;
             if store.get_github_login(user_id).is_none() {
                 anyhow::bail!(
                     "Telegram account is not linked to GitHub. Use the bot's /link-github flow (or web OAuth) to connect your GitHub identity before starting a session."

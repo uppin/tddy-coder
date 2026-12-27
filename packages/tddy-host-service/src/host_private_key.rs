@@ -146,8 +146,11 @@ impl HostUserFiles for SpawnedHostUserFiles {
         // Resolved before spawning, exactly as node 4's probes resolve `git` and `gh`:
         // `run_capture_as_user` anchors a relative program to the daemon's own toolchain root and
         // never consults `PATH`, so a bare "cat" would try to exec `<daemon-cwd>/cat`.
-        let cat = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("cat")
-            .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
+        let cat = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            &tddy_fs::DiskFs,
+            "cat",
+        )
+        .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
         // An OpenSSH private key is ASCII armour, so a lossy decode cannot alter one. A file that
         // is not one fails the parse, which is the same refusal a missing file gets.
         self.capture(os_user, &cat, &[path.display().to_string()])
@@ -169,8 +172,11 @@ impl HostUserFiles for SpawnedHostUserFiles {
     /// their own.
     #[cfg(unix)]
     fn list_files_as_user(&self, os_user: &str, dir: &Path) -> Result<Vec<PathBuf>, String> {
-        let find = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("find")
-            .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
+        let find = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            &tddy_fs::DiskFs,
+            "find",
+        )
+        .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
         let listed = self.capture(
             os_user,
             &find,

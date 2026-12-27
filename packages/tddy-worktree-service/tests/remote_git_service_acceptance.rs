@@ -42,7 +42,7 @@ fn a_daemon_config() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{GITHUB_USER}\"\n  os_user: \"{OS_USER}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 

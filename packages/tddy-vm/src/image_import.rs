@@ -192,8 +192,12 @@ const COMPARE_CHUNK_BYTES: usize = 64 * 1024;
 /// silent swap re-parents every layer chained onto it. Streamed in
 /// [`COMPARE_CHUNK_BYTES`] chunks — a base image is hundreds of megabytes, and neither of them
 /// needs to be resident to answer this.
-pub(crate) fn files_have_identical_content(a: &Path, b: &Path) -> Result<bool, VmError> {
-    if file_len(a)? != file_len(b)? {
+pub(crate) fn files_have_identical_content(
+    fs: &dyn tddy_fs_contract::Fs,
+    a: &Path,
+    b: &Path,
+) -> Result<bool, VmError> {
+    if file_len(fs, a)? != file_len(fs, b)? {
         return Ok(false);
     }
 
@@ -218,8 +222,8 @@ pub(crate) fn files_have_identical_content(a: &Path, b: &Path) -> Result<bool, V
     }
 }
 
-fn file_len(path: &Path) -> Result<u64, VmError> {
-    tddy_fs::Fs::metadata_follow(&tddy_fs::DiskFs, path)
+fn file_len(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<u64, VmError> {
+    fs.metadata_follow(path)
         .map(|m| m.len)
         .map_err(|e| read_failed(path, &e.to_string()))
 }
@@ -273,14 +277,6 @@ pub(crate) fn open_for_read(path: &Path) -> Result<FdReader, VmError> {
             std::os::fd::OwnedFd::from_raw_fd(fd)
         },
     })
-}
-
-#[cfg(not(unix))]
-pub(crate) fn open_for_read(path: &Path) -> Result<impl std::io::Read, VmError> {
-    use std::io::Read as _;
-    let bytes =
-        tddy_fs::Fs::read(&tddy_fs::DiskFs, path).map_err(|e| read_failed(path, &e.to_string()))?;
-    Ok(std::io::Cursor::new(bytes))
 }
 
 fn read_failed(path: &Path, reason: &str) -> VmError {
