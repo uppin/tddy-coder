@@ -1683,6 +1683,7 @@ jobs:
           ./scripts/bazel-capabilities.test.ts
           ./scripts/bazel-ci.test.ts
           ./scripts/forcebazel.test.ts
+          ./scripts/rust-analyzer-pin.test.ts
           ./scripts/bazel-cache.test.ts
           ./scripts/bazel-cache-ci.test.ts
           ./scripts/bazel-lint.test.ts

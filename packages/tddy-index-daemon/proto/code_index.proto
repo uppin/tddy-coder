@@ -19,8 +19,8 @@ package code_index;
 // failing into a dropped receiver is how this service learns its caller has gone away and cancels
 // the work. A unary handler has no way to find that out.
 service CodeIndexService {
-  // Load a workspace root's crate graph and report progress until it is ready. Idempotent: a root
-  // that is already warm completes immediately.
+  // Load a workspace root's crate graph and search its symbols, reporting progress until it is
+  // ready. Idempotent: a root that is already warm completes at once.
   rpc Warm(WarmRequest) returns (stream IndexProgress);
 
   // Follow a workspace root's index without starting one. Opens with the root's current state —
@@ -113,7 +113,8 @@ message IndexProgress {
   string phase      = 2;
   uint32 percentage = 3;
   string furthest   = 4;
-  // True on the final message of the stream, when the index is loaded and queryable.
+  // True on the final message of the stream, when the index is loaded and queryable, and, for a
+  // Rust root, its symbols have been searched so that the first reference search is fast.
   bool   ready      = 5;
   // Where the root's index stands.
   IndexState           state  = 6;

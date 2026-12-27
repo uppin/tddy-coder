@@ -469,8 +469,8 @@ packages of the root `BUILD.bazel`, so the test needs no shell), the classes fro
 is not on the allowlist, on a row whose edge is gone, on a row that is not in `MAY_STAY` or a `MAY_STAY` line with no row,
 and on an interface crate without a deep module. An `alias` is a target like any other, so it hides nothing. A target
 outside `packages/` is refused below a wiring node, because the guard does not see through it — except the files of the
-root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the build tool
-`//bazel:protoc`.
+root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the build tools
+`//bazel:protoc` and `//bazel:rust-analyzer`, pinned downloads that hold no code of this repository.
 
 It cannot see behaviour in an interface or in a wiring node; reviewers do. Size is not its business either: it is
 [rule 10](#planning-rules).

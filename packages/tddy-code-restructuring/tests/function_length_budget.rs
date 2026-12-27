@@ -368,11 +368,10 @@ fn a_function_of(name: &str, lines: usize) -> String {
 /// developer (`Deferred by developer 2026-10-22`): ten parameters including two closures, recorded in
 /// `docs/dev/todo/2026-10-09-restructure-has-no-operation-to-introduce-a-parameter-struct.md`, owned by the sweep node.
 // TODO(reshape-sweep): each entry is cut, and removed here, when the engine defect its todo names is fixed.
-const DEFERRED_BY_BACKEND_FN_SIZES: [(&str, &str); 6] = [
+const DEFERRED_BY_BACKEND_FN_SIZES: [(&str, &str); 5] = [
     ("backends/rust/import_text.rs", "choose_import"),
     ("backends/rust/detach_method/survey.rs", "survey"),
     ("backends/rust/imports.rs", "next_import"),
-    ("backends/rust.rs", "request"),
     ("backends/rust.rs", "assisted_edit"),
     ("backends/rust/item_move/sites.rs", "edits_for_file"),
 ];
