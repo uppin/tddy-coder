@@ -1,0 +1,41 @@
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+
+# What `.bazelrc` puts in front of every test (`test --run_under`): each Rust test gets a process of its own, as
+# `cargo nextest` gives it. Only Bazel runs it, so it is no member of cargo's workspace.
+rust_binary(
+    name = "test_runner",
+    srcs = ["src/main.rs"],
+    edition = "2021",
+    visibility = ["//visibility:public"],
+)
+
+rust_test(
+    name = "test_runner-unit",
+    crate = ":test_runner",
+    edition = "2021",
+)
+
+# The suite the runner is run over: some of its tests fail, abort or exit on purpose. `manual` keeps it out of `//...`.
+rust_test(
+    name = "sample",
+    srcs = ["tests/sample.rs"],
+    crate_root = "tests/sample.rs",
+    edition = "2021",
+    tags = ["manual"],
+)
+
+rust_test(
+    name = "test-process_per_test",
+    srcs = ["tests/process_per_test.rs"],
+    crate_name = "process_per_test",
+    crate_root = "tests/process_per_test.rs",
+    data = [
+        ":sample",
+        ":test_runner",
+    ],
+    edition = "2021",
+    env = {
+        "SAMPLE": "$(rootpath :sample)",
+        "TEST_RUNNER": "$(rootpath :test_runner)",
+    },
+)
