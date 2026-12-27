@@ -35,6 +35,7 @@ pub enum TurnEnd<'a> {
 /// Called once per turn, with the turn's outcome. Nothing is streamed into the transcript alongside it, so a
 /// turn's frames are written exactly once.
 pub fn record_turn(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     conversation_id: &str,
     prompt: Option<&str>,
@@ -42,7 +43,7 @@ pub fn record_turn(
     at_unix_ms: i64,
 ) -> io::Result<()> {
     for frame in whole_turn_frames(prompt, outcome, at_unix_ms) {
-        append_conversation_frame(&tddy_fs::DiskFs, session_dir, conversation_id, &frame)?;
+        append_conversation_frame(fs, session_dir, conversation_id, &frame)?;
     }
     Ok(())
 }

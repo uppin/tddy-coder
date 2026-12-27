@@ -34,7 +34,7 @@ impl ActivityServiceImpl {
             return Ok(());
         };
 
-        let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let meta = tddy_core::read_session_metadata_on(&*self.ports.fs, session_dir)
             .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let own_conversation = meta
             .agent_conversations
@@ -54,7 +54,7 @@ impl ActivityServiceImpl {
 
         let at = i64::try_from(tddy_daemon_kernel::now_unix_ms()).unwrap_or(i64::MAX);
         let frame = session_update_frame(super::transcript_lines::spoken_chunk(role, text), at);
-        append_acp_frame_on(&tddy_fs::DiskFs, session_dir, &frame)
+        append_acp_frame_on(&*self.ports.fs, session_dir, &frame)
             .map_err(|e| Status::internal(format!("failed to append to the transcript: {e}")))?;
         // A live `StreamAcpReplay` tail follows the hub, not the file.
         self.ports.activity.publish_frame(&req.session_id, frame);

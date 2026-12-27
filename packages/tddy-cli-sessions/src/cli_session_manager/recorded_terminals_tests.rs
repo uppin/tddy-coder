@@ -14,7 +14,7 @@ fn an_agent_holding_its_pty() -> RecordedTerminal {
 #[tokio::test]
 async fn a_terminal_started_under_a_recorded_id_is_listed_under_that_id() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
 
     // When
@@ -43,7 +43,7 @@ async fn a_terminal_started_under_a_recorded_id_is_listed_under_that_id() {
 #[tokio::test]
 async fn a_shell_started_under_a_recorded_id_is_a_bash_terminal() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
 
     // When
@@ -68,7 +68,7 @@ async fn a_shell_started_under_a_recorded_id_is_a_bash_terminal() {
 #[tokio::test]
 async fn the_main_id_is_refused() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
 
     // When
@@ -89,7 +89,7 @@ async fn the_main_id_is_refused() {
 #[tokio::test]
 async fn an_id_already_live_in_the_session_is_refused() {
     // Given a tab already running under the recorded id
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     manager
         .start_terminal_under_id(
@@ -124,7 +124,7 @@ const ANOTHER_USER: &str = "mantas-on-a-supervised-host";
 /// A manager on a supervised host whose supervisor is not answering: a tab the supervisor is asked
 /// for fails, so a tab that started anyway was started by this process, as its own user.
 fn a_manager_on_a_supervised_host(supervisor_dir: &std::path::Path) -> CliSessionManager {
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     manager.set_spawn_backend(
         tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor {
             socket_path: supervisor_dir.join("supervisor.sock"),

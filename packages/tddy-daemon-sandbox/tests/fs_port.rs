@@ -15,7 +15,7 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 fn workspace_jail_tree_is_prepared_through_the_fs_port() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a session dir on the port's filesystem
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let session = std::path::Path::new("/sessions/s1");
 
     // When the workspace jail tree is prepared through the port
@@ -31,7 +31,7 @@ fn workspace_jail_tree_is_prepared_through_the_fs_port() {
         "sandbox/egress",
     ] {
         assert!(
-            tddy_fs::Fs::metadata(&fs, &session.join(dir)).is_ok(),
+            tddy_fs_testing::Fs::metadata(&fs, &session.join(dir)).is_ok(),
             "workspace jail dir {dir} must exist through the port"
         );
     }

@@ -60,6 +60,8 @@ pub struct SessionAgentRosterStore {
     /// The coding agents this host declares: what a coding agent's `transport` and
     /// `permission_policy` on the wire are read from (`#agent-tools 27/28`).
     coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+    /// Where each session's `.session.yaml` roster is read and written.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 /// The two live stores a snapshot reads an entry's state from, taken together so neither can be
@@ -103,12 +105,14 @@ impl SessionAgentRosterStore {
         clones: Arc<SessionAgentCloneStore>,
         activity: Arc<SessionAgentActivityStore>,
         coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             sessions: Mutex::new(HashMap::new()),
             clones,
             activity,
             coding_agents,
+            fs,
         }
     }
 
@@ -170,7 +174,7 @@ impl SessionAgentRosterStore {
             }
             let mut next = state.agents.clone();
             next.push(record);
-            state.commit(session_id, session_dir, next, sources)
+            state.commit(&*self.fs, session_id, session_dir, next, sources)
         })
     }
 
@@ -195,7 +199,7 @@ impl SessionAgentRosterStore {
                 .filter(|a| a.agent_id != agent_id)
                 .cloned()
                 .collect();
-            state.commit(session_id, session_dir, next, sources)
+            state.commit(&*self.fs, session_id, session_dir, next, sources)
         })
     }
 
@@ -223,7 +227,7 @@ impl SessionAgentRosterStore {
                 .filter(|agent| !reads_it(agent))
                 .cloned()
                 .collect();
-            state.commit(session_id, session_dir, next, sources)?;
+            state.commit(&*self.fs, session_id, session_dir, next, sources)?;
             Ok(true)
         })
     }
@@ -297,7 +301,7 @@ impl SessionAgentRosterStore {
         if !sessions.contains_key(session_id) {
             sessions.insert(
                 session_id.to_string(),
-                load_roster(session_id, session_dir)?,
+                load_roster(&*self.fs, session_id, session_dir)?,
             );
         }
         let state = sessions
@@ -322,13 +326,14 @@ impl SessionRoster {
     /// operator was told had succeeded.
     fn commit(
         &mut self,
+        fs: &dyn tddy_fs_contract::Fs,
         session_id: &str,
         session_dir: &Path,
         next: Vec<SessionAgentRecord>,
         sources: SnapshotSources<'_>,
     ) -> Result<SessionAgentRoster, Status> {
         let next_rev = self.rev + 1;
-        persist_roster(session_dir, &next, next_rev)?;
+        persist_roster(fs, session_dir, &next, next_rev)?;
         self.agents = next;
         self.rev = next_rev;
         let snapshot = self.snapshot(session_id, sources);
@@ -344,8 +349,12 @@ impl SessionRoster {
 /// A session whose metadata cannot be read is `NOT_FOUND` rather than an empty roster: an empty
 /// roster is a legitimate answer, so returning one here would tell an in-jail `tddy-tools` that
 /// every agent it was seeded with had been detached.
-fn load_roster(session_id: &str, session_dir: &Path) -> Result<SessionRoster, Status> {
-    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|e| {
+fn load_roster(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_id: &str,
+    session_dir: &Path,
+) -> Result<SessionRoster, Status> {
+    let meta = tddy_core::read_session_metadata_on(fs, session_dir).map_err(|e| {
         Status::not_found(format!(
             "session '{session_id}' has no readable metadata at {}: {e}",
             session_dir.display()
@@ -365,20 +374,20 @@ fn load_roster(session_id: &str, session_dir: &Path) -> Result<SessionRoster, St
 /// web even while its agent process is alive
 /// (docs/dev/1-WIP/2026-08-16-atomic-session-file-writes.md).
 fn persist_roster(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     agents: &[SessionAgentRecord],
     rev: u64,
 ) -> Result<(), Status> {
-    let mut meta =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|e| {
-            Status::internal(format!(
-                "could not read {} to record the roster: {e}",
-                session_dir.display()
-            ))
-        })?;
+    let mut meta = tddy_core::read_session_metadata_on(fs, session_dir).map_err(|e| {
+        Status::internal(format!(
+            "could not read {} to record the roster: {e}",
+            session_dir.display()
+        ))
+    })?;
     meta.agents = agents.to_vec();
     meta.agents_rev = rev;
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).map_err(|e| {
+    tddy_core::write_session_metadata_on(fs, session_dir, &meta).map_err(|e| {
         Status::internal(format!(
             "could not record the roster in {}: {e}",
             session_dir.display()
@@ -465,7 +474,7 @@ mod tests {
         let dir = parent.path().join(&session_id);
         std::fs::create_dir_all(&dir).expect("create session dir");
         write_initial_tool_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             InitialToolSessionMetadataOpts {
                 project_id: "project-under-store".to_string(),
@@ -709,6 +718,7 @@ mod tests {
             Arc::new(SessionAgentCloneStore::new()),
             Arc::new(SessionAgentActivityStore::new()),
             Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            tddy_fs_testing::disk_fs(),
         );
         store
             .attach(&session_id, &session_dir, a_record("explorer@ws-01"))
@@ -719,6 +729,7 @@ mod tests {
             Arc::new(SessionAgentCloneStore::new()),
             Arc::new(SessionAgentActivityStore::new()),
             Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            tddy_fs_testing::disk_fs(),
         );
         let roster = restarted
             .snapshot(&session_id, &session_dir)

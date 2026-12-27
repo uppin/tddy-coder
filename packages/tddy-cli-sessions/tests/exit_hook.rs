@@ -51,7 +51,7 @@ async fn a_resume_waits_for_the_exit_hook_of_the_run_before() {
     let dir = tempfile::tempdir().unwrap();
     let binary = a_binary_printing(dir.path(), "last-line-before-exit");
     let binary = binary.to_string_lossy();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let (release_tx, release_rx) = oneshot::channel();
     let (hook, seen_rx) = a_hook_held_until(release_rx);
     manager
@@ -108,7 +108,7 @@ async fn a_resume_does_not_wait_for_a_run_that_is_still_going() {
     std::fs::write(&path, "#!/bin/sh\nexec sleep 30\n").unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     let binary = path.to_string_lossy();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let (_release_tx, release_rx) = oneshot::channel();
     let (hook, _seen_rx) = a_hook_held_until(release_rx);
     manager

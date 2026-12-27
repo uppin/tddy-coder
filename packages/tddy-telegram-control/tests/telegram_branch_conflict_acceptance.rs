@@ -249,7 +249,7 @@ async fn a_world_at_the_branch_pick() -> World {
     let projects_tmp = tempfile::tempdir().unwrap();
     register_project(projects_tmp.path(), repo_dir.path());
 
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let (mut harness, sender, tracked) = build_harness(
         sessions_tmp.path().to_path_buf(),
         projects_tmp.path().to_path_buf(),

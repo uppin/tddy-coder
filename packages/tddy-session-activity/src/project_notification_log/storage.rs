@@ -79,7 +79,10 @@ pub(super) struct Replayed {
 /// Every project with a notification file under `data_dir`. A daemon that has never recorded one
 /// has none, and an unreadable file is an error, so a log is never started over records it could
 /// not read.
-pub(super) fn replay_all(fs: &dyn tddy_fs::Fs, data_dir: &Path) -> anyhow::Result<Vec<Replayed>> {
+pub(super) fn replay_all(
+    fs: &dyn tddy_fs_contract::Fs,
+    data_dir: &Path,
+) -> anyhow::Result<Vec<Replayed>> {
     let dir = projects_dir(data_dir);
     let entries = match fs.read_dir(&dir) {
         Ok(entries) => entries,
@@ -96,7 +99,7 @@ pub(super) fn replay_all(fs: &dyn tddy_fs::Fs, data_dir: &Path) -> anyhow::Resul
         };
         let path = entry.join(NOTIFICATIONS_FILE);
         // `metadata_follow`, as before: `is_file` follows a link.
-        if !matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs::FsKind::File) {
+        if !matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs_contract::FsKind::File) {
             continue;
         }
         let (records, lines) = replay_file(fs, &path)?;
@@ -109,7 +112,7 @@ pub(super) fn replay_all(fs: &dyn tddy_fs::Fs, data_dir: &Path) -> anyhow::Resul
     Ok(replayed)
 }
 
-fn replay_file(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<(Vec<Held>, usize)> {
+fn replay_file(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<(Vec<Held>, usize)> {
     end_on_a_line_break(fs, path)?;
     let text = fs
         .read_to_string(path)
@@ -138,7 +141,7 @@ fn replay_file(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<(Vec<Held>, 
 /// A crash part-way through an append leaves a line with no line break; the next append would
 /// then run on into it and be lost with it. Ending the file on a line break first keeps the torn
 /// line alone, where the replay skips it.
-fn end_on_a_line_break(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<()> {
+fn end_on_a_line_break(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<()> {
     // The port has no seek, so the file is read whole and only its last byte decides.
     let bytes = fs
         .read(path)
@@ -154,7 +157,11 @@ fn end_on_a_line_break(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<()> 
 }
 
 /// Append `held` to the file at `path`, creating its directory and file as needed.
-pub(super) fn append(fs: &dyn tddy_fs::Fs, path: &Path, held: &Held) -> anyhow::Result<()> {
+pub(super) fn append(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+    held: &Held,
+) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         fs.create_dir_all(parent)
             .map_err(|e| anyhow::anyhow!("create {}: {e}", parent.display()))?;
@@ -169,7 +176,7 @@ pub(super) fn append(fs: &dyn tddy_fs::Fs, path: &Path, held: &Held) -> anyhow::
 /// Replace the file at `path` with `window`'s records, written to a sibling and renamed over it so
 /// a failure part-way leaves the previous file whole.
 pub(super) fn rewrite<'a>(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     window: impl Iterator<Item = &'a Held>,
 ) -> anyhow::Result<()> {

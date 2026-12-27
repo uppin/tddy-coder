@@ -57,3 +57,9 @@ pub const DISK_PROBE_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
 /// How long one probe (a state read, a remote `df`) may take before the host reads unreachable.
 pub const PROBE_DEADLINE: Duration = Duration::from_secs(15);
+
+/// Whether `path` is a directory on `fs`, following a final symlink.
+pub(crate) fn is_dir(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path) -> bool {
+    fs.metadata_follow(path)
+        .is_ok_and(|metadata| metadata.kind == tddy_fs_contract::FsKind::Dir)
+}

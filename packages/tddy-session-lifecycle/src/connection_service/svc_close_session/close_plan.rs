@@ -171,7 +171,7 @@ impl DaemonSessionHost {
             });
         }
         let path = PathBuf::from(&recorded);
-        if !records_its_own_worktree(&ctx.session_dir, &path) {
+        if !records_its_own_worktree(&tddy_fs::DiskFs, &ctx.session_dir, &path) {
             return None;
         }
         if self.another_live_session_works_in(ctx, &path).await {

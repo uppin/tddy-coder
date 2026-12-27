@@ -13,7 +13,9 @@ name = "tddy-sandbox-qemu"
 path = "src/main.rs"
 
 [dependencies]
-tddy-fs = { path = "../tddy-fs", features = ["tokio"] }
+# Only the `tddy-sandbox-qemu` binary builds the disk adapter; the library takes the port.
+tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract", features = ["tokio"] }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 anyhow = "1"

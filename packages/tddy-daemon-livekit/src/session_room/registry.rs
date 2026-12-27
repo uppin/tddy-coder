@@ -21,7 +21,7 @@ use tddy_livekit::{
 };
 use tddy_rpc::Status;
 
-use crate::session_room::same_worktree;
+use crate::session_room::same_worktree_on;
 use crate::session_room::SESSION_ROOM_TOKEN_TTL;
 
 /// This daemon, as configured, in its capacity as a host of session rooms.
@@ -129,6 +129,8 @@ impl RoomOpenFailure {
 pub struct SessionRoomRegistry {
     /// The git every hosted room measures its checkout and publishes its WIP ref with.
     pub(super) git: GitProgram,
+    /// Where the checkouts and sessions the rooms describe are read.
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     rooms: Mutex<HashMap<String, SessionRoomTask>>,
     /// One opening at a time per session, for [`SessionRoomRegistry::ensure_open`].
     ///
@@ -220,9 +222,10 @@ impl Drop for SessionRoomTask {
 }
 
 impl SessionRoomRegistry {
-    pub fn new(git: GitProgram) -> Self {
+    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             git,
+            fs,
             rooms: Mutex::default(),
             openings: Mutex::default(),
             agents_outbox: std::sync::OnceLock::new(),
@@ -370,7 +373,7 @@ impl SessionRoomRegistry {
             .filter(|(_, task)| {
                 task.worktree_root
                     .as_deref()
-                    .is_some_and(|held| same_worktree(held, worktree_root))
+                    .is_some_and(|held| same_worktree_on(&*self.fs, held, worktree_root))
             })
             .map(|(session_id, _)| session_id.clone())
             .collect();

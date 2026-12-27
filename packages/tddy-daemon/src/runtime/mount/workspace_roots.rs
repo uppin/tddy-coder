@@ -25,6 +25,7 @@ pub(super) fn bsp_session_resolver(
             .ok_or_else(|| tddy_rpc::Status::internal("could not resolve sessions path"))?;
         let repo_root =
             tddy_session_lifecycle::workspace_session::resolve_worktree_root_for_session(
+                &tddy_fs::DiskFs,
                 &sessions_base,
                 session_id,
             )?;

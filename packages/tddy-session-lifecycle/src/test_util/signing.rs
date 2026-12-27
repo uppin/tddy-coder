@@ -107,7 +107,7 @@ pub fn signing_test_host_as(
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         builtin_coding_agents(),
     )
     .with_session_tokens(tokens);

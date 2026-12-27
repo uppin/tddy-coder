@@ -6,6 +6,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use crate::launch_ports::LaunchSessions;
 use crate::peer_session_listing::PeerSessionListing;
+use crate::session_entry_wire::{liveness_on_the_wire, orchestration_mark_proto};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -247,6 +248,7 @@ impl LaunchSessions {
         // runs on the blocking pool under the same budget a local poll uses. A caller that gave up
         // waiting is a caller whose next tick will ask again.
         let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
+            &tddy_fs::DiskFs,
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,
@@ -384,8 +386,12 @@ pub(crate) async fn read_and_enrich_own_sessions(
     let sessions_base_blocking = sessions_base;
     let git = git.clone();
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
-        let sessions = session_reader::list_sessions_in_dir(&sessions_base_blocking, &live)
-            .map_err(|e| anyhow::anyhow!(e))?;
+        let sessions = session_reader::list_sessions_in_dir_on(
+            &tddy_fs::DiskFs,
+            &sessions_base_blocking,
+            &live,
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
         let host = ListingHost {
             git: &git,
@@ -456,17 +462,6 @@ fn session_entry_of_listing(
     }
 }
 
-fn orchestration_mark_proto(
-    mark: tddy_core::OrchestrationMark,
-) -> tddy_service::proto::session::OrchestrationMark {
-    tddy_service::proto::session::OrchestrationMark {
-        mark: mark.mark.as_str().to_string(),
-        note: mark.note.unwrap_or_default(),
-        set_by_session_id: mark.set_by_session_id,
-        at_unix_ms: mark.at_unix_ms,
-    }
-}
-
 /// What each listed session is enriched against: this daemon, and the user whose sessions they are.
 struct ListingHost<'a> {
     git: &'a GitProgram,
@@ -502,6 +497,7 @@ fn session_entry_from_listing(
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
         git,
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         coding_agents.map(|agents| agents.agents()),
         &session_dir,
         &mut conn_entry,
@@ -541,17 +537,3 @@ fn session_entry_from_listing(
 }
 
 pub use crate::{svc_resume_session, svc_signal_delete_session};
-
-/// `liveness` as `SessionEntry` carries it (`#live-truth` 3/5).
-fn liveness_on_the_wire(
-    liveness: tddy_session_activity::session_reader::SessionLiveness,
-) -> tddy_service::proto::session::SessionLiveness {
-    use tddy_service::proto::session::SessionLiveness as Wire;
-    use tddy_session_activity::session_reader::SessionLiveness;
-    match liveness {
-        SessionLiveness::Live => Wire::Live,
-        SessionLiveness::Unreachable => Wire::Unreachable,
-        SessionLiveness::WasLive => Wire::WasLive,
-        SessionLiveness::Stopped => Wire::Stopped,
-    }
-}

@@ -107,10 +107,10 @@ fn a_world() -> World {
     write_session(dir, ADA, LOCAL_SESSION, PROJECT);
     let child_dir = sessions_of(dir, ADA).join("sessions").join(CHILD);
     let mut changeset =
-        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir).unwrap_or_default();
+        tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &child_dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(ORCHESTRATOR.to_string());
     changeset.orchestrator_daemon_instance_id = Some(ORCHESTRATORS_HOST.to_string());
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &child_dir, &changeset).unwrap();
     let (log, bus) = a_log_over(dir);
     World {
         data_dir,
@@ -123,7 +123,8 @@ fn a_world() -> World {
 impl World {
     fn relay(&self) -> Arc<NotificationRelay> {
         Arc::new(
-            NotificationRelay::open(
+            NotificationRelay::open_on(
+                tddy_fs_testing::disk_fs(),
                 Arc::clone(&self.log),
                 Arc::new(FakePorts(
                     Arc::clone(&self.peers),
@@ -569,7 +570,8 @@ fn a_watchers_host() -> WatchersHost {
     let data_dir = tempfile::tempdir().unwrap();
     write_session(data_dir.path(), ADA, ORCHESTRATOR, PROJECT);
     let (log, _bus) = a_log_over(data_dir.path());
-    let watches = SessionWatchStore::open(data_dir.path()).expect("the store opens");
+    let watches = SessionWatchStore::open_on(tddy_fs_testing::disk_fs(), data_dir.path())
+        .expect("the store opens");
     WatchersHost {
         _data_dir: data_dir,
         log,
@@ -732,7 +734,8 @@ async fn a_host_off_the_roster_is_reported_to_the_watches_its_sessions_follow() 
     // child; the relay waits a host out before it says so
     let sender = a_world();
     *sender.peers.off_roster.lock().unwrap() = true;
-    let watches = SessionWatchStore::open(sender.data_dir.path()).expect("the store opens");
+    let watches = SessionWatchStore::open_on(tddy_fs_testing::disk_fs(), sender.data_dir.path())
+        .expect("the store opens");
     let _watch_id = watches
         .create(
             &WatchOwner {
@@ -754,7 +757,8 @@ async fn a_host_off_the_roster_is_reported_to_the_watches_its_sessions_follow() 
         .await
         .expect("the watch is created");
     let relay = Arc::new(
-        NotificationRelay::open(
+        NotificationRelay::open_on(
+            tddy_fs_testing::disk_fs(),
             Arc::clone(&sender.log),
             Arc::new(FakePorts(
                 Arc::clone(&sender.peers),

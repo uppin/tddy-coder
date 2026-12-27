@@ -585,9 +585,13 @@ pub fn wire_host_roster(
     let daemons = build_roster_daemon_disk(config, &local_id, tddy_data_dir, common_room_slot);
     let roster = Arc::new(HostRoster::new(HostRosterDeps {
         sessions_base_of: sessions_base_resolver.clone(),
+        fs: Arc::new(tddy_fs::DiskFs),
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
         launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
-        sessions: Arc::new(SessionDirRosterSource::new(local_id.clone())),
+        sessions: Arc::new(SessionDirRosterSource::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            local_id.clone(),
+        )),
         directory,
         lifecycles: Arc::clone(&lifecycles),
         tasks: task_registry.clone(),
@@ -610,6 +614,7 @@ pub fn wire_host_roster(
         task_registry,
         session_notification_bus,
         Arc::new(ConfiguredSessionOwners::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             os_users_of(config.users.clone()),
             sessions_base_resolver,
         )),

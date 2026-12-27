@@ -65,7 +65,7 @@ fn a_daemon() -> DormantTabDaemon {
         .build();
     let (config_dir, config) = a_config_naming_muse(&muse);
     let data_dir = tempfile::tempdir().unwrap();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
         .terminal_session_service();
     DormantTabDaemon {

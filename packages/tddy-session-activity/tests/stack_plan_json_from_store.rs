@@ -55,7 +55,7 @@ impl AHost {
         let dir = unified_session_dir_path(self.sessions_base(), session_id);
         std::fs::create_dir_all(&dir).expect("session dir");
         write_initial_tool_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             InitialToolSessionMetadataOpts {
                 project_id: project_id.to_string(),
@@ -68,18 +68,23 @@ impl AHost {
             recipe: Some("pr-stack".to_string()),
             ..Changeset::default()
         };
-        write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).expect("write changeset.yaml");
+        write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &changeset)
+            .expect("write changeset.yaml");
         if owns_queue {
-            seed_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), &dir, stack);
+            seed_session_stack(std::sync::Arc::new(tddy_fs_testing::DiskFs), &dir, stack);
         }
         dir
     }
 }
 
 fn the_listed_stack_plan_json(session_dir: &Path) -> String {
-    session_list_status_from_session_dir(Some(CodingAgentRegistry::builtin_cached()), session_dir)
-        .expect("enrich session row")
-        .work_queue_json
+    session_list_status_from_session_dir(
+        &tddy_fs_testing::disk_fs(),
+        Some(CodingAgentRegistry::builtin_cached()),
+        session_dir,
+    )
+    .expect("enrich session row")
+    .work_queue_json
 }
 
 fn a_legacy_stack() -> WorkQueue {
@@ -113,7 +118,7 @@ fn a_session_owning_a_queue_lists_it() {
     let host = a_host();
     let session = host.with_a_session("sess-owner", "proj-auth", a_legacy_stack(), true);
     // The queue as the session's record holds it — numbered by the store (`WorkQueue.revision`).
-    let stored = read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), &session)
+    let stored = read_session_stack(std::sync::Arc::new(tddy_fs_testing::DiskFs), &session)
         .expect("read the queue")
         .expect("the session owns a queue");
 

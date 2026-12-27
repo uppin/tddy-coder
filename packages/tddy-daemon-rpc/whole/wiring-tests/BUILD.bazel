@@ -8,6 +8,7 @@ tddy_rust_crate(
     testonly = True,
     lib = False,
     dev_deps = [
+        "//packages/tddy-fs-testing",
         "//packages/tddy-coding-subagent",
         "//packages/tddy-connectrpc",
         "//packages/tddy-core",

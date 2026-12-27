@@ -73,7 +73,7 @@ fn a_warp_daemon(on_exit: OnExit) -> WarpDaemon {
 
     let config = a_daemon_config();
     let sessions_base = sessions_dir.path().to_path_buf();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = session_host(
         config,
         "warp-cli",

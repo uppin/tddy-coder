@@ -32,21 +32,25 @@ use tddy_daemon_kernel::privilege_drop::{resolve_pty_os_user, EffectiveIdentity}
 /// `remain_on_exit` keeps the pane — dead, with its final screen — after the agent exits, so an
 /// exit hook can read it with [`capture_final_screen`] (`#tmux-agent` 3/3); the hook's owner then
 /// ends the session with [`kill_tmux_session`].
-pub fn start_agent_tmux_session(
-    os_user: &str,
-    name: &str,
-    worktree: &Path,
-    session_dir: &Path,
-    env: &[(String, String)],
-    argv: &[String],
-    remain_on_exit: bool,
-) -> Result<u32, TmuxError> {
+pub fn start_agent_tmux_session(start: &AgentTmuxStart<'_>) -> Result<u32, TmuxError> {
+    let AgentTmuxStart {
+        fs,
+        os_user,
+        name,
+        worktree,
+        session_dir,
+        env,
+        argv,
+        remain_on_exit,
+    } = start;
+    let (fs, remain_on_exit) = (&**fs, *remain_on_exit);
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
     let owner = (EffectiveIdentity::current().uid != account.uid).then_some(PaneEnvOwner {
         uid: account.uid,
         gid: account.gid,
     });
-    let env_file = write_pane_env_file(session_dir, owner, &pane_environment(&account, env))?;
+    let env_file =
+        write_pane_env_file(fs, session_dir, owner, &pane_environment(fs, &account, env))?;
     let started = create_tddy_tmux_session(
         os_user,
         name,
@@ -55,7 +59,7 @@ pub fn start_agent_tmux_session(
         remain_on_exit,
     );
     if let Err(error) = started {
-        remove_pane_env_file(&env_file);
+        remove_pane_env_file(fs, &env_file);
         return Err(error);
     }
     // A session whose clipboard cannot be enabled still runs its agent: copies from its programs
@@ -72,6 +76,8 @@ pub fn start_agent_tmux_session(
 /// An agent to start in tmux session `name` as `os_user`, in `worktree`; `session_dir` holds its
 /// pane environment file when this host writes it.
 pub struct AgentTmuxStart<'a> {
+    /// The filesystem the pane's environment file is written through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub os_user: &'a str,
     pub name: &'a str,
     pub worktree: &'a Path,
@@ -92,16 +98,7 @@ impl AgentTmuxStart<'_> {
         users_shell: Option<&dyn tddy_remote_shell::RemoteShell>,
     ) -> Result<u32, TmuxError> {
         if let Some(shell) = users_shell {
-            return start_agent_tmux_session_via_shell(
-                shell,
-                self.os_user,
-                self.name,
-                self.worktree,
-                self.env,
-                self.argv,
-                self.remain_on_exit,
-            )
-            .await;
+            return start_agent_tmux_session_via_shell(shell, &self).await;
         }
         let (os_user, name, worktree, session_dir) = (
             self.os_user.to_string(),
@@ -109,18 +106,20 @@ impl AgentTmuxStart<'_> {
             self.worktree.to_path_buf(),
             self.session_dir.to_path_buf(),
         );
+        let fs = self.fs.clone();
         let (env, argv, remain_on_exit) =
             (self.env.to_vec(), self.argv.to_vec(), self.remain_on_exit);
         tokio::task::spawn_blocking(move || {
-            start_agent_tmux_session(
-                &os_user,
-                &name,
-                &worktree,
-                &session_dir,
-                &env,
-                &argv,
+            start_agent_tmux_session(&AgentTmuxStart {
+                fs,
+                os_user: &os_user,
+                name: &name,
+                worktree: &worktree,
+                session_dir: &session_dir,
+                env: &env,
+                argv: &argv,
                 remain_on_exit,
-            )
+            })
         })
         .await
         .map_err(|error| TmuxError::new(format!("the tmux start did not finish: {error}")))?
@@ -133,16 +132,22 @@ impl AgentTmuxStart<'_> {
 /// shell's stdin, never on an argv. A start that fails removes the file through the shell itself.
 pub async fn start_agent_tmux_session_via_shell(
     shell: &dyn tddy_remote_shell::RemoteShell,
-    os_user: &str,
-    name: &str,
-    worktree: &Path,
-    env: &[(String, String)],
-    argv: &[String],
-    remain_on_exit: bool,
+    start: &AgentTmuxStart<'_>,
 ) -> Result<u32, TmuxError> {
+    let AgentTmuxStart {
+        fs,
+        os_user,
+        name,
+        worktree,
+        env,
+        argv,
+        remain_on_exit,
+        ..
+    } = start;
+    let (fs, remain_on_exit) = (&**fs, *remain_on_exit);
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
     let env_file =
-        write_pane_env_file_via_shell(shell, name, &pane_environment(&account, env)).await?;
+        write_pane_env_file_via_shell(shell, name, &pane_environment(fs, &account, env)).await?;
     let started = create_tddy_tmux_session(
         os_user,
         name,

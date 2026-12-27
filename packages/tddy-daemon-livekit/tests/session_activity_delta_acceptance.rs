@@ -117,6 +117,7 @@ fn writes_a_wip_tree_without_touching_the_agents_own_index() {
     // When the poll loop writes a WIP tree
     let tree = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -141,6 +142,7 @@ fn a_wip_tree_includes_a_file_git_has_never_been_told_about() {
     // When
     let tree = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -165,12 +167,14 @@ fn a_tick_delta_carries_a_newly_written_untracked_file() {
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
     std::fs::write(repo.path().join("brand-new.txt"), "hello\n").expect("write");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -200,12 +204,14 @@ fn a_tick_delta_carries_a_deletion() {
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
     std::fs::remove_file(repo.path().join("README.md")).expect("delete");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -235,6 +241,7 @@ fn a_tick_delta_carries_binary_content_byte_for_byte() {
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -242,6 +249,7 @@ fn a_tick_delta_carries_binary_content_byte_for_byte() {
     std::fs::write(repo.path().join("logo.png"), &bytes).expect("write");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -283,12 +291,14 @@ fn a_tick_delta_carries_a_mode_change() {
     let head = git(repo.path(), &["rev-parse", "HEAD"]).trim().to_string();
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -325,11 +335,13 @@ fn an_idle_tick_produces_an_empty_patch() {
     a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -357,6 +369,7 @@ fn publishes_the_uncommitted_state_as_a_ref_an_ordinary_git_fetch_can_reach() {
     std::fs::write(repo.path().join("two.txt"), "2\n").expect("write");
     let tree = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -411,6 +424,7 @@ fn parents_the_published_commit_on_the_head_it_was_taken_from() {
     std::fs::write(repo.path().join("dirty.txt"), "x\n").expect("write");
     let tree = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -441,6 +455,7 @@ fn keeps_the_wip_ref_out_of_the_branch_listing_an_agent_sees() {
     std::fs::write(repo.path().join("dirty.txt"), "x\n").expect("write");
     let tree = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -472,6 +487,7 @@ fn drops_the_wip_ref_when_the_session_ends_so_its_objects_stop_being_pinned() {
     std::fs::write(repo.path().join("dirty.txt"), "x\n").expect("write");
     let tree = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -511,6 +527,7 @@ fn writes_a_wip_tree_that_is_a_real_object_holding_the_dirty_file() {
     // When a tree is written for it
     let tree = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -554,6 +571,7 @@ fn scopes_a_calls_delta_to_the_files_that_call_touched() {
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -561,6 +579,7 @@ fn scopes_a_calls_delta_to_the_files_that_call_touched() {
     std::fs::write(repo.path().join("beta.txt"), "from call b\n").expect("write");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -613,6 +632,7 @@ fn scopes_a_rename_by_either_the_name_it_left_or_the_name_it_took() {
     let head_with_file = git(repo.path(), &["rev-parse", "HEAD"]).trim().to_string();
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -623,6 +643,7 @@ fn scopes_a_rename_by_either_the_name_it_left_or_the_name_it_took() {
     .expect("rename");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -672,6 +693,7 @@ fn scopes_a_calls_delta_to_a_file_whose_name_contains_a_space() {
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -679,6 +701,7 @@ fn scopes_a_calls_delta_to_a_file_whose_name_contains_a_space() {
     std::fs::write(repo.path().join("plain.txt"), "plain\n").expect("write");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -727,6 +750,7 @@ fn serves_a_change_no_call_declared_as_the_ticks_residual() {
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -734,6 +758,7 @@ fn serves_a_change_no_call_declared_as_the_ticks_residual() {
     std::fs::write(repo.path().join("undeclared.txt"), "a formatter did this\n").expect("write");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -777,6 +802,7 @@ fn every_call_scope_plus_the_residual_reconstructs_the_whole_tick() {
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -784,6 +810,7 @@ fn every_call_scope_plus_the_residual_reconstructs_the_whole_tick() {
     std::fs::write(repo.path().join("undeclared.txt"), "two\n").expect("write");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
@@ -838,12 +865,14 @@ fn gives_a_call_that_declared_nothing_an_empty_delta_rather_than_its_neighbours_
     let head = a_session_worktree(repo.path());
     let before = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );
     std::fs::write(repo.path().join("declared.txt"), "one\n").expect("write");
     let after = write_wip_tree_within(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         A_GENEROUS_BUDGET,
     );

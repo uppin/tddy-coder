@@ -27,39 +27,43 @@ pub(crate) const CODING_AGENT_TURN_SUBJECT: &str = "A coding agent's turn";
 /// works, so the open is where it is cut.
 pub(crate) async fn open_conversation_worktree(
     git: &GitProgram,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_worktree: &Path,
     session_id: &str,
     conversation_id: &str,
 ) -> Result<ConversationWorktree, Status> {
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|unsafe_id| Status::invalid_argument(unsafe_id.to_string()))?;
-    ConversationWorktrees::new(
-        git.clone(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        session_worktree,
-        session_id,
-    )
-    .ensure(&conversation)
-    .await
-    .map_err(|e| {
-        Status::internal(format!(
-            "conversation '{conversation_id}' could not get its own worktree: {e}"
-        ))
-    })
+    ConversationWorktrees::new(git.clone(), fs, session_worktree, session_id)
+        .ensure(&conversation)
+        .await
+        .map_err(|e| {
+            Status::internal(format!(
+                "conversation '{conversation_id}' could not get its own worktree: {e}"
+            ))
+        })
 }
 
 /// The conversation worktree of `conversation_id` on the worktree of the session `session_id`, for
 /// an agent whose launch does not already name that worktree.
 pub(crate) async fn open_session_clone(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     conversation_id: &str,
     session_dir: &Path,
     agent_id: &str,
 ) -> Result<ConversationWorktree, Status> {
-    let metadata = crate::seed_codebase::read_session_metadata(session_id, session_dir)?;
+    let metadata = crate::seed_codebase::read_session_metadata(&**fs, session_id, session_dir)?;
     let session_worktree = crate::coding_agent::session_worktree(session_id, agent_id, &metadata)?;
-    open_conversation_worktree(git, &session_worktree, session_id, conversation_id).await
+    open_conversation_worktree(
+        git,
+        fs.clone(),
+        &session_worktree,
+        session_id,
+        conversation_id,
+    )
+    .await
 }
 
 /// What a sync found, in the shape a turn's sync answers with: the caller's files as they are

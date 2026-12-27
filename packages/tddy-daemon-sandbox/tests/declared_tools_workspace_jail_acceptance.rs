@@ -91,15 +91,18 @@ fn the_spec_of(session: &ASession) -> WorkspaceSandboxSpec {
 }
 
 fn a_plan_for(session: &ASession, tools: Vec<ResolvedTool>) -> SandboxPlan {
-    build_workspace_tool_plan(WorkspaceToolPlanRequest {
-        layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
-        worktree_path: session.worktree.clone(),
-        session_id: "declared-tools".into(),
-        runner_path: "/usr/bin/true".into(),
-        tddy_tools_path: "/usr/bin/true".into(),
-        cgroup: Default::default(),
-        tools,
-    })
+    build_workspace_tool_plan(
+        tddy_fs_testing::disk_fs(),
+        WorkspaceToolPlanRequest {
+            layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
+            worktree_path: session.worktree.clone(),
+            session_id: "declared-tools".into(),
+            runner_path: "/usr/bin/true".into(),
+            tddy_tools_path: "/usr/bin/true".into(),
+            cgroup: Default::default(),
+            tools,
+        },
+    )
     .expect("the plan builds")
 }
 
@@ -118,6 +121,7 @@ fn a_host_that_cannot_resolve_rg_refuses_the_workspace_jail_at_start_naming_the_
     let empty_bin = tempfile::tempdir().unwrap();
     let tools_dir = tempfile::tempdir().unwrap();
     let provisioner = JailedWorkspaceSandboxProvisioner::new(
+        tddy_fs_testing::disk_fs(),
         tools_dir.path().to_path_buf(),
         Arc::new(a_host().with_path(&[empty_bin.path()])),
     );
@@ -155,6 +159,7 @@ fn an_override_in_tddyhome_tools_replaces_the_builtin_rg_and_the_jail_uses_it() 
     )
     .unwrap();
     let provisioner = JailedWorkspaceSandboxProvisioner::new(
+        tddy_fs_testing::disk_fs(),
         tools_dir.path().to_path_buf(),
         Arc::new(a_host().with_env("TDDY_PINNED_RG", &alt_rg)),
     );
@@ -203,7 +208,7 @@ mod under_seatbelt {
 
     /// Render `plan`, materialize its links, and run `argv` inside it with the plan's own `PATH`.
     fn run_in_jail(plan: &SandboxPlan, profile_dir: &Path, argv: &[&str]) -> std::process::Output {
-        tddy_sandbox::materialize_symlinks_on(&tddy_fs::DiskFs, &plan.symlinks)
+        tddy_sandbox::materialize_symlinks_on(&tddy_fs_testing::DiskFs, &plan.symlinks)
             .expect("the jail's links");
         let profile = profile_dir.join("probe.sb");
         std::fs::write(&profile, tddy_sandbox_darwin::render_plan(plan).unwrap()).unwrap();
@@ -224,6 +229,7 @@ mod under_seatbelt {
         let session = a_session_with_a_file_to_find();
         let tools_dir = tempfile::tempdir().unwrap();
         let provisioner = JailedWorkspaceSandboxProvisioner::new(
+            tddy_fs_testing::disk_fs(),
             tools_dir.path().to_path_buf(),
             Arc::new(a_host().with_path(&[&the_hosts_rg_dir(), Path::new("/usr/bin")])),
         );
@@ -266,6 +272,7 @@ mod under_seatbelt {
         std::fs::copy("/bin/echo", bin_dir.join("sibling")).unwrap();
         let tools_dir = tempfile::tempdir().unwrap();
         let provisioner = JailedWorkspaceSandboxProvisioner::new(
+            tddy_fs_testing::disk_fs(),
             tools_dir.path().to_path_buf(),
             Arc::new(a_host().with_path(&[&bin_dir])),
         );

@@ -144,7 +144,10 @@ fn local_build_tools(fs: Arc<dyn Fs>) -> Result<BuildTools> {
         Arc::new(ProcessToolHost::new(Arc::clone(&fs))),
     )
     .map_err(|e| anyhow::anyhow!(e.to_string()))?;
-    Ok(tools.with_sandbox(Arc::new(DaemonActionSandbox::new(home.join("build-jails")))))
+    Ok(tools.with_sandbox(Arc::new(DaemonActionSandbox::new(
+        Arc::clone(&fs),
+        home.join("build-jails"),
+    ))))
 }
 
 /// The tddy home a local build reads from: `TDDY_DATA_DIR` when it is set, else the profile default,

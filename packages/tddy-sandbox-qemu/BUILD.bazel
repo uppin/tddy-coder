@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-sandbox-qemu",
     deps = [
         "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-runner",
     ],

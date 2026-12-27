@@ -21,32 +21,17 @@ use tddy_coding_agent_specs::{CodingAgentRegistry, DEFAULT_ANSWER_WAIT_SECS};
 /// The file in a session directory holding the wait its start recorded, in milliseconds.
 pub const ANSWER_WAIT_FILE: &str = "answer-wait-ms";
 
-/// Record `wait` as the answer wait of the session in `session_dir` — what its launch wrote into
-/// the agent's hooks file.
-///
-/// # Errors
-/// When the record cannot be written.
-pub fn record_answer_wait(session_dir: &Path, wait: Duration) -> std::io::Result<()> {
-    record_answer_wait_on(&tddy_fs::DiskFs, session_dir, wait)
-}
-
-/// The answer wait the start of the session in `session_dir` recorded; `None` when it recorded
-/// none (or the record does not parse).
-#[must_use]
-pub fn recorded_answer_wait(session_dir: &Path) -> Option<Duration> {
-    recorded_answer_wait_on(&tddy_fs::DiskFs, session_dir)
-}
-
 /// How long the hook of the session in `session_dir`, of `session_type`, is held: its recorded
 /// wait, else its agent spec's `coding_agent.answer_wait_secs`, else
 /// [`tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS`].
 #[must_use]
 pub fn session_answer_wait(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_type: &str,
     agents: &CodingAgentRegistry,
 ) -> Duration {
-    recorded_answer_wait(session_dir).unwrap_or_else(|| {
+    recorded_answer_wait_on(fs, session_dir).unwrap_or_else(|| {
         Duration::from_secs(
             agents
                 .for_session_type(session_type)
@@ -55,9 +40,13 @@ pub fn session_answer_wait(
     })
 }
 
-/// [`record_answer_wait`] through the filesystem port.
+/// Record `wait` as the answer wait of the session in `session_dir` — what its launch wrote into
+/// the agent's hooks file.
+///
+/// # Errors
+/// When the record cannot be written.
 pub fn record_answer_wait_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     wait: Duration,
 ) -> std::io::Result<()> {
@@ -67,9 +56,13 @@ pub fn record_answer_wait_on(
     )
 }
 
-/// [`recorded_answer_wait`] through the filesystem port.
+/// The answer wait the start of the session in `session_dir` recorded; `None` when it recorded
+/// none (or the record does not parse).
 #[must_use]
-pub fn recorded_answer_wait_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> Option<Duration> {
+pub fn recorded_answer_wait_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Option<Duration> {
     let text = fs
         .read_to_string(&session_dir.join(ANSWER_WAIT_FILE))
         .ok()?;

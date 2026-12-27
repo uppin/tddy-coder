@@ -192,7 +192,12 @@ impl SessionMessagePort for DaemonSessionMessages {
         bus.publish(SessionNotification {
             session_id: caller.session_id.clone(),
             os_user: self.os_user.clone(),
-            label: resolve_session_label(None, &self.sessions_base, &caller.session_id),
+            label: resolve_session_label(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                None,
+                &self.sessions_base,
+                &caller.session_id,
+            ),
             kind: SessionNotificationKind::AttentionRequired,
             source: SessionNotificationSource::Message,
             text: request.text.clone(),

@@ -33,6 +33,8 @@ pub(crate) type MainRecordings = Arc<RwLock<HashMap<String, Arc<MainRecording>>>
 
 /// A session's `main` terminal registered for recording.
 pub(crate) struct MainRecording {
+    /// The filesystem the recording is written through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The task of the `main` terminal this recording follows. A later run of the session has another.
     task_id: TaskId,
     /// Where the recording is written.
@@ -49,12 +51,9 @@ impl MainRecording {
     /// Snapshot the capture and write it to the recording's path. A failed write is logged and the
     /// terminal carries on: the recording is a copy, and the live terminal does not depend on it.
     async fn write_snapshot(&self) {
-        if let Err(error) = CaptureRecording::record_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            &self.capture,
-            &self.path,
-        )
-        .await
+        if let Err(error) =
+            CaptureRecording::record_on(std::sync::Arc::clone(&self.fs), &self.capture, &self.path)
+                .await
         {
             log::warn!(
                 target: "tddy_daemon::claude_cli_session",
@@ -89,6 +88,7 @@ impl CliSessionManager {
             return;
         };
         let recording = Arc::new(MainRecording {
+            fs: Arc::clone(&self.fs),
             task_id: main.task_id.clone(),
             path,
             capture: Arc::clone(&main.capture),

@@ -82,6 +82,7 @@ fn a_finished_turn_records_its_prompt_and_answer() {
 
     // When
     record_turn(
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         "conv-1",
         Some("where is main?"),
@@ -126,6 +127,7 @@ fn a_turn_paused_on_a_permission_request_records_the_request() {
 
     // When
     record_turn(
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         "conv-1",
         Some("test it"),
@@ -373,6 +375,7 @@ fn a_daemon_serving_with(
     let session_dir: PathBuf = session_dir.to_path_buf();
     let clones = Arc::new(SessionAgentCloneStore::new());
     SessionAgentServiceImpl::new(SessionAgentPorts {
+        fs: tddy_fs_testing::disk_fs(),
         session_dirs: Arc::new(move |_token, _session_id| Ok(session_dir.clone())),
         local_instance_id: THIS_DAEMON.to_string(),
         roster_keepalive: Duration::from_secs(60),
@@ -380,6 +383,7 @@ fn a_daemon_serving_with(
             Arc::clone(&clones),
             Arc::new(SessionAgentActivityStore::new()),
             Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            tddy_fs_testing::disk_fs(),
         )),
         clones,
         conversations: Arc::new(OpenAgentConversations::new()),

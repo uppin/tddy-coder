@@ -72,6 +72,7 @@ impl SessionRoomRegistry {
         })?;
         Ok(Arc::new(LocalCheckout {
             git: self.git.clone(),
+            fs: self.fs.clone(),
             worktree_root: worktree_root.to_path_buf(),
             session_dir: hosting.session_dir.to_path_buf(),
             git_timeout: hosting.config.session_room_git_timeout(),
@@ -145,7 +146,7 @@ impl SessionRoomRegistry {
                 );
                 MeasuredWorktree {
                     snapshot: WorktreeSnapshot::default(),
-                    attachments: attachment_basenames(hosting.session_dir),
+                    attachments: attachment_basenames(&*self.fs, hosting.session_dir),
                 }
             }
         };
@@ -338,6 +339,7 @@ impl SessionRoomRegistry {
         let poll = tokio::spawn(
             SessionRoomPoll {
                 git: self.git.clone(),
+                fs: self.fs.clone(),
                 room_name: room_name.to_string(),
                 metrics: self.metrics.clone(),
                 session_id: hosting.codebase_session_id.to_string(),

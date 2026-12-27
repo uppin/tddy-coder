@@ -225,6 +225,7 @@ fn progress_of(host: &DaemonSessionHost, terminations: &ShutdownTerminations) ->
         .map(|task| ShutdownTaskRow {
             session_id: task.session_id.clone(),
             label: resolve_session_label(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                 Some(host.coding_agents().agents()),
                 host.tddy_data_dir(),
                 &task.session_id,

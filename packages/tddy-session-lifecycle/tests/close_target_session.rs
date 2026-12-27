@@ -99,7 +99,7 @@ fn a_daemon_with_a_reachable_target() -> ADaemonWithATarget {
     write_executable(&stub, &a_stub_agent(&runs));
     write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));
 
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = Arc::new(session_host(
         a_daemon_config(),
         SESSION_TYPE,

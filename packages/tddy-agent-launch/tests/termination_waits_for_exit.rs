@@ -112,6 +112,10 @@ fn deliver_sigkill(pid: u32) {
     assert_eq!(sent, 0, "SIGKILL of {pid}");
 }
 
+fn a_session_manager() -> Arc<CliSessionManager> {
+    Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()))
+}
+
 async fn a_stop_of(
     registry: &TaskRegistry,
     target: StopTarget,
@@ -182,7 +186,7 @@ async fn a_stop_answers_only_once_the_agent_it_killed_after_the_grace_is_gone() 
     // Given a stop of an agent whose SIGKILL has not landed yet
     let agent = Agent::alone();
     let registry = TaskRegistry::new();
-    let task = a_stop_of(&registry, agent.target(), GRACE, Arc::default(), None).await;
+    let task = a_stop_of(&registry, agent.target(), GRACE, a_session_manager(), None).await;
     the_log_says(&task, "ran out; SIGKILL now").await;
 
     // Then it does not answer while the agent runs
@@ -201,7 +205,7 @@ async fn a_cancelled_stop_answers_only_once_the_agent_it_killed_is_gone() {
     let agent = Agent::alone();
     let registry = TaskRegistry::new();
     let grace = Duration::from_secs(60);
-    let task = a_stop_of(&registry, agent.target(), grace, Arc::default(), None).await;
+    let task = a_stop_of(&registry, agent.target(), grace, a_session_manager(), None).await;
     the_log_says(&task, "waiting out").await;
     assert!(registry.cancel_task(&task.id).await);
     the_log_says(&task, "cancelled; SIGKILL now").await;
@@ -239,7 +243,7 @@ async fn a_stop_cancelled_during_its_capture_answers_only_once_the_agent_is_gone
         &registry,
         agent.target(),
         GRACE,
-        Arc::default(),
+        a_session_manager(),
         Some(CaptureStep {
             capturer: Arc::new(ACaptureThatNeverEnds {
                 started: Arc::clone(&started),
@@ -271,7 +275,7 @@ async fn a_stop_answers_only_once_every_process_of_the_group_it_killed_is_gone()
     // Given a stop of an agent leading a group with a second process in it
     let agent = Agent::with_a_process_in_its_group();
     let registry = TaskRegistry::new();
-    let task = a_stop_of(&registry, agent.target(), GRACE, Arc::default(), None).await;
+    let task = a_stop_of(&registry, agent.target(), GRACE, a_session_manager(), None).await;
     the_log_says(&task, "ran out; SIGKILL now").await;
 
     // When the SIGKILL lands on the agent alone
@@ -293,7 +297,7 @@ async fn a_stop_whose_kill_never_lands_answers_after_its_bound_and_says_what_sti
     let agent = Agent::alone();
     let pid = agent.leader.id();
     let registry = TaskRegistry::new();
-    let task = a_stop_of(&registry, agent.target(), GRACE, Arc::default(), None).await;
+    let task = a_stop_of(&registry, agent.target(), GRACE, a_session_manager(), None).await;
 
     // When the stop runs its course
     let outcome = answers(&task).await;
@@ -325,7 +329,7 @@ impl ProcessTabHolder for AHolderThatOnlyListens {
 #[tokio::test]
 async fn a_stop_of_a_process_tab_answers_only_once_its_holder_reports_the_childs_end() {
     // Given a stop of a tool session's process tab, whose child has not ended
-    let cli = Arc::new(CliSessionManager::new());
+    let cli = a_session_manager();
     let (child_end, exit) = exit_channel();
     cli.register_process_tab(
         "s-1",

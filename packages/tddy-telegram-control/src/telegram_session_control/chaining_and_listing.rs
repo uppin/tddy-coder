@@ -325,7 +325,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         self.ensure_authorized(chat_id)?;
 
         let live = self.held_sessions.live_sessions().await;
-        let mut sessions = tddy_session_lifecycle::session_reader::list_sessions_in_dir(
+        let mut sessions = tddy_session_lifecycle::session_reader::list_sessions_in_dir_on(
+            &tddy_fs::DiskFs,
             &self.sessions_base,
             &live,
         )?;
@@ -422,8 +423,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         // recorded pid is not signalled, since nothing guarantees it still names this session.
         self.held_sessions.stop_session(session_id.trim()).await;
         let git = (tddy_session_lifecycle::connection_service::git_resolver())()?;
-        tddy_session_lifecycle::session_deletion::delete_session_directory(
+        tddy_session_lifecycle::session_deletion::delete_session_directory_on(
             &git,
+            &tddy_fs::DiskFs,
             &self.sessions_base,
             session_id,
             None,

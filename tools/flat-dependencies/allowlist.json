@@ -2028,11 +2028,6 @@
       "to": "tddy-session-store"
     },
     {
-      "row": "P433",
-      "from": "tddy-cli-sessions",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P434",
       "from": "tddy-cli-sessions",
       "to": "tddy-pty"
@@ -2093,11 +2088,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P458",
-      "from": "tddy-daemon-livekit",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P460",
       "from": "tddy-daemon-rpc",
       "to": "tddy-actions"
@@ -2123,11 +2113,6 @@
       "to": "tddy-actions"
     },
     {
-      "row": "P465",
-      "from": "tddy-daemon-sandbox",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P466",
       "from": "tddy-daemon-sandbox",
       "to": "tddy-sandbox"
@@ -2136,11 +2121,6 @@
       "row": "P468",
       "from": "tddy-daemon-sandbox",
       "to": "tddy-task"
-    },
-    {
-      "row": "P473",
-      "from": "tddy-host-roster",
-      "to": "tddy-fs"
     },
     {
       "row": "P474",
@@ -2196,11 +2176,6 @@
       "row": "P497",
       "from": "tddy-sandbox-cgroups",
       "to": "tddy-sandbox"
-    },
-    {
-      "row": "P498",
-      "from": "tddy-sandbox-darwin",
-      "to": "tddy-fs"
     },
     {
       "row": "P499",
@@ -2266,16 +2241,6 @@
       "row": "P515",
       "from": "tddy-session-actions",
       "to": "tddy-task"
-    },
-    {
-      "row": "P516",
-      "from": "tddy-session-activity",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "P518",
-      "from": "tddy-session-agents",
-      "to": "tddy-fs"
     },
     {
       "row": "P521",

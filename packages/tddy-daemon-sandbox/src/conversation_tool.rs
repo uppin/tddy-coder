@@ -13,6 +13,7 @@ use tddy_tool_engine::{execute_tool_with_env, ToolOutcome};
 
 /// One tool call as the jail's session channel delivers it.
 pub(crate) struct ToolCall<'a> {
+    pub(crate) fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(crate) git: &'a GitProgram,
     /// The session worktree the call's session owns.
     pub worktree: &'a Path,
@@ -31,6 +32,7 @@ pub(crate) struct ToolCall<'a> {
 /// a tool error: the call never runs in the session worktree instead.
 pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
     let ToolCall {
+        fs,
         git,
         worktree,
         conversation_id,
@@ -42,13 +44,7 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
     } = call;
     if conversation_id.is_empty() {
         return execute_tool_with_env(
-            &tddy_fs::DiskFs,
-            worktree,
-            tool_name,
-            args_json,
-            registry,
-            session_id,
-            env,
+            &**fs, worktree, tool_name, args_json, registry, session_id, env,
         )
         .await;
     }
@@ -56,21 +52,10 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
         Ok(conversation) => conversation,
         Err(unsafe_id) => return refused(unsafe_id.to_string()),
     };
-    let worktrees = ConversationWorktrees::new(
-        git.clone(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        worktree,
-        session_id,
-    );
+    let worktrees = ConversationWorktrees::new(git.clone(), fs.clone(), worktree, session_id);
     let run = run_in_conversation(&worktrees, &conversation, tool_name, |root| async move {
         execute_tool_with_env(
-            &tddy_fs::DiskFs,
-            &root,
-            tool_name,
-            args_json,
-            registry,
-            session_id,
-            env,
+            &**fs, &root, tool_name, args_json, registry, session_id, env,
         )
         .await
     })

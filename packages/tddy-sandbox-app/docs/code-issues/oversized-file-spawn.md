@@ -17,6 +17,7 @@
 | 2026-11-07 | 668 | **better** by 2 over the 670 at #832's merge-base (`#agent-tools` 24/28): the runner argv no longer carries `--model`. Still 168 over. Not split: this PR did not grow it |
 | 2026-12-25 | 684 | **worse** by 2 (682 → 684): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 | 2026-12-26 | 690 | **worse** by 6 (684 → 690): `#flat-deps` 1/15 (#1371) passes the filesystem port at its sandbox calls. Split deferred, see the PR |
+| 2026-12-26 | 693 | **worse** by 3 (690 → 693): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

@@ -540,7 +540,7 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     let vaults = vault_dir
         .as_ref()
         .map(|dir| vaults_holding_the_meta_account(dir.path()));
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = a_running_daemon(
         &config,
         &tddy_home,
@@ -860,7 +860,7 @@ impl ARegistryDaemon {
         std::fs::write(tools_dir.join(name), yaml).unwrap();
         self.registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
             .expect("the coding-agent registry loads");
-        self.manager = Arc::new(CliSessionManager::new());
+        self.manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
         self.service = a_running_daemon(
             &self.config,
             &self.tddy_home,

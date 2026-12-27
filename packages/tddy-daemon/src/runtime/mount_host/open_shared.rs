@@ -35,7 +35,8 @@ impl BuildContext {
         // notification of a project's sessions, kept across restarts. Opened before the bus, which
         // it is registered on, so nothing published after the bus is assembled goes unrecorded.
         let project_notification_log = Arc::new(
-            tddy_session_activity::project_notification_log::ProjectNotificationLog::open(
+            tddy_session_activity::project_notification_log::ProjectNotificationLog::open_on(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 tddy_data_dir,
                 Arc::clone(sessions_base_resolver),
             )?,
@@ -145,6 +146,9 @@ fn open_session_watches(
     tddy_data_dir: &std::path::Path,
 ) -> anyhow::Result<Arc<tddy_session_activity::session_watches::SessionWatchStore>> {
     Ok(Arc::new(
-        tddy_session_activity::session_watches::SessionWatchStore::open(tddy_data_dir)?,
+        tddy_session_activity::session_watches::SessionWatchStore::open_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            tddy_data_dir,
+        )?,
     ))
 }

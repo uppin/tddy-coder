@@ -87,9 +87,9 @@ fn a_daemon_holding_two_orchestrators_and_their_children() -> ADaemon {
 fn started_by(data_dir: &Path, child: &str, orchestrator: &str) {
     let session_dir = sessions_of(data_dir, ADA).join("sessions").join(child);
     let mut changeset =
-        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap_or_default();
+        tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(orchestrator.to_string());
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &changeset)
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &changeset)
         .expect("the child's changeset");
 }
 

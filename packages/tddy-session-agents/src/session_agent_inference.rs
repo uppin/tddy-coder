@@ -161,16 +161,21 @@ pub fn session_agent_status(activity: Option<&AgentActivity>) -> SessionAgentSta
 ///
 /// A `std::sync::Mutex` rather than tokio's, because every operation is a map access with nothing
 /// awaited under it.
-#[derive(Default)]
 pub struct SessionAgentInferenceStore {
+    /// Where a session's transcript is read from.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     observed: Mutex<HashMap<String, AgentActivity>>,
     tailing: Mutex<HashSet<String>>,
 }
 
 impl SessionAgentInferenceStore {
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
+            fs,
+            observed: Mutex::default(),
+            tailing: Mutex::default(),
+        }
     }
 
     /// Record what a session was just seen doing. Last write wins: the signals arrive in the order
@@ -206,7 +211,7 @@ impl SessionAgentInferenceStore {
     /// Recorded **only when nothing has been observed**. A record that lands while the file is being
     /// read is already the newer fact, and must not be overwritten by what was on disk before it.
     pub fn seed_from_transcript(&self, session_id: &str, session_dir: &Path) -> io::Result<()> {
-        let frames = acp_replay::read_session_transcript(&tddy_fs::DiskFs, session_dir)?;
+        let frames = acp_replay::read_session_transcript(&*self.fs, session_dir)?;
         let Some(seed) = frames.iter().rev().find_map(activity_from_frame) else {
             return Ok(());
         };

@@ -47,6 +47,7 @@ pub const DEFAULT_CONTROL_PORT: u16 = 6700;
 /// guest command's output back. `SandboxHandle.grpc_socket_path`/`ready_marker_path` are
 /// placeholder paths — nothing populates them yet.
 pub fn spawn_plan_with(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
     opts: QemuBackendOptions,
 ) -> Result<SandboxHandle, SandboxError> {
@@ -61,7 +62,7 @@ pub fn spawn_plan_with(
 
     // 1. Create the ephemeral copy-on-write overlay so the base image is never written to.
     if let Some(parent) = opts.overlay_path.parent() {
-        tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, parent)
+        fs.create_dir_all(parent)
             .map_err(|e| SandboxError::Io(e.to_string()))?;
     }
     let overlay_output = Command::new("qemu-img")
@@ -78,10 +79,9 @@ pub fn spawn_plan_with(
     // 2. Write the guest plan config (mounts/env/cwd/command) to the host directory that
     //    will be 9p-mounted into the guest under `argv::PLAN_MOUNT_TAG`.
     let plan_dir = plan_config_dir(&opts);
-    tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &plan_dir)
+    fs.create_dir_all(&plan_dir)
         .map_err(|e| SandboxError::Io(e.to_string()))?;
-    tddy_fs::Fs::write(
-        &tddy_fs::DiskFs,
+    fs.write(
         &plan_dir.join("plan.json"),
         argv::guest_plan_json(&plan, &opts).as_bytes(),
     )
@@ -122,7 +122,7 @@ pub fn spawn_plan_with(
                 .await
                 .is_ok()
             {
-                if let Err(e) = tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs))
+                if let Err(e) = tddy_fs_contract::AsyncFs::new(fs)
                     .write(&ready_marker_writer, control_port.to_string().into_bytes())
                     .await
                 {
@@ -156,7 +156,10 @@ pub fn spawn_plan_with(
 /// [`spawn_plan_with`] with the image path resolved from [`IMAGE_PATH_ENV`], matching the
 /// `spawn_plan(SandboxPlan) -> Result<SandboxHandle, SandboxError>` signature the daemon
 /// dispatches to for the darwin/cgroups backends.
-pub fn spawn_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
+pub fn spawn_plan(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    plan: SandboxPlan,
+) -> Result<SandboxHandle, SandboxError> {
     let image_path = std::env::var(IMAGE_PATH_ENV)
         .map(PathBuf::from)
         .map_err(|_| {
@@ -169,6 +172,7 @@ pub fn spawn_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
         })?;
     let overlay_path = image_path.with_extension("overlay.qcow2");
     spawn_plan_with(
+        fs,
         plan,
         QemuBackendOptions {
             image_path,

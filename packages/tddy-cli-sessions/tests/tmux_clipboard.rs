@@ -12,7 +12,7 @@ use std::process::{Command, Output};
 use std::time::Duration;
 
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
-use tddy_cli_sessions::tmux::start_agent_tmux_session;
+use tddy_cli_sessions::tmux::{start_agent_tmux_session, AgentTmuxStart};
 use tddy_testing_commons::wait::eventually;
 use tokio::sync::broadcast;
 
@@ -97,15 +97,16 @@ fn this_os_user() -> String {
 
 /// A shell running in `name` as an agent session would: what [`start_agent_tmux_session`] starts.
 fn an_agent_session_in_tmux(worktree: &Path, session_dir: &Path, name: &str) {
-    start_agent_tmux_session(
-        &this_os_user(),
+    start_agent_tmux_session(&AgentTmuxStart {
+        fs: tddy_fs_testing::disk_fs(),
+        os_user: &this_os_user(),
         name,
         worktree,
         session_dir,
-        &[],
-        &["/bin/sh".to_string()],
-        false,
-    )
+        env: &[],
+        argv: &["/bin/sh".to_string()],
+        remain_on_exit: false,
+    })
     .expect("the agent session starts");
 }
 
@@ -116,7 +117,7 @@ struct AttachedClient {
 }
 
 async fn a_client_attached_to(worktree: &Path, name: &str) -> AttachedClient {
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let user = this_os_user();
     let handle = manager
         .attach_main_to_tmux(SESSION_ID, worktree.to_path_buf(), &user, "agent-cli", name)

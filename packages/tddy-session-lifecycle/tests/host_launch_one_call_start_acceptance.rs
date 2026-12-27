@@ -128,7 +128,7 @@ fn a_daemon_with_a_home_and_a_target() -> ADaemonWithAHomeAndATarget {
     let stub = stub_bin.join(AGENT_ID);
     write_executable(&stub, &a_stub_agent(&runs));
 
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = Arc::new(session_host(
         a_daemon_config(),
         SESSION_TYPE,
@@ -145,6 +145,7 @@ fn a_daemon_with_a_home_and_a_target() -> ADaemonWithAHomeAndATarget {
             let base = sessions_base.clone();
             Arc::new(move |_os_user: &str| Some(base.clone()))
         },
+        fs: Arc::new(tddy_fs::DiskFs),
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
         launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
         sessions: Arc::new(TheHomeSessionListsTheMachine),

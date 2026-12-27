@@ -199,7 +199,7 @@ mod reports;
 pub struct NotificationRelay {
     log: Arc<ProjectNotificationLog>,
     ports: Arc<dyn RelayPorts>,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     state_file: PathBuf,
     state: Mutex<RelayState>,
     /// Per session, the other host its orchestrator runs on and the orchestrator — read once from
@@ -221,17 +221,8 @@ pub struct NotificationRelay {
 impl NotificationRelay {
     /// The relay of `log`'s records over `ports`, its state kept under `state_dir`. An unreadable
     /// state file is an error: the relay does not start over cursors it could not read.
-    pub fn open(
-        log: Arc<ProjectNotificationLog>,
-        ports: Arc<dyn RelayPorts>,
-        state_dir: &Path,
-    ) -> anyhow::Result<Self> {
-        Self::open_on(Arc::new(tddy_fs::DiskFs), log, ports, state_dir)
-    }
-
-    /// [`NotificationRelay::open`] through the filesystem port.
     pub fn open_on(
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         log: Arc<ProjectNotificationLog>,
         ports: Arc<dyn RelayPorts>,
         state_dir: &Path,
@@ -422,7 +413,7 @@ impl NotificationRelay {
         }
         let found = self.ports.sessions_base_for(os_user).and_then(|base| {
             let changeset = tddy_core::read_changeset_on(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &unified_session_dir_path(&base, session_id),
             )
             .ok()?;
@@ -466,7 +457,7 @@ impl NotificationRelay {
 }
 
 fn write_atomically(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     state: &PersistedState,
 ) -> anyhow::Result<()> {

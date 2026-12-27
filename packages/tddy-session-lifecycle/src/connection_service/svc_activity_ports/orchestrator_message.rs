@@ -35,6 +35,7 @@ impl DaemonSessionHost {
         let agents = self.coding_agents.agents_shared();
         bus.publish(SessionNotification {
             label: tddy_session_activity::session_notification_publishing::resolve_session_label(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                 Some(&agents),
                 &sessions_base,
                 &message.session_id,
