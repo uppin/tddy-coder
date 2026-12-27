@@ -19,9 +19,7 @@ answer. A listing that fails is an error too, and every other removal error stil
 
 **Decisions.** Ask the server who is in the room rather than accept `unavailable`: the same answer
 can come from a server that lost its participant's node, and only the listing says the participant
-is gone. The deadline is judged on listings, not the clock alone: the wait can overshoot the
-timeout by at most one poll interval, but a participant that drops out on time is never declared
-gone-late from a listing that predates the deadline. `unavailable` only — any other error means the
-removal was refused, and waiting would hide it.
+is gone. `unavailable` only — any other error means the removal was refused, and waiting would hide
+it.
 
 PR: see the commit that added this file.

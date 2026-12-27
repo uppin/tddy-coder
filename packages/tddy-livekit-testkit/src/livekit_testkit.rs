@@ -342,12 +342,11 @@ impl LiveKitTestkit {
     /// Make sure `identity` is not in `room`.
     ///
     /// The removal is sent once. The server's `not_found` is proof it already left. Its
-    /// `unavailable` — the answer a removal gets when the participant left the room after the
-    /// server looked the removal up, and so found nobody to answer it — means the participant is
-    /// on its way out on its own: the room is re-listed until no participant of any state carries
-    /// the identity, for at most [`PARTICIPANT_LEAVE_TIMEOUT`]. Still listed at that deadline is
-    /// an error naming the identity, the room and what the removal answered; a listing that fails
-    /// is an error too. Every other removal error fails at once.
+    /// `unavailable` is what a removal gets when the participant leaves after the server looked it
+    /// up, so that nobody is left to answer: the room is re-listed until no participant in any
+    /// state carries the identity, for at most [`PARTICIPANT_LEAVE_TIMEOUT`]. Still listed at that
+    /// deadline is an error naming the identity, the room and what the removal answered; a listing
+    /// that fails is an error too. Every other removal error fails at once.
     ///
     /// [`Self::remove_participant`] stays strict for callers that need the removal itself to have
     /// happened.
@@ -364,26 +363,19 @@ impl LiveKitTestkit {
     ) -> Result<()> {
         let http_url = format!("http://{}", self.ws_url.trim_start_matches("ws://"));
         let client = RoomClient::with_api_key(&http_url, DEV_API_KEY, DEV_API_SECRET);
-        let removal_error = match client.remove_participant(room, identity).await {
-            Ok(()) => return Ok(()),
-            Err(ServiceError::Twirp(twirp)) => {
-                let TwirpError::Twirp(code) = &twirp else {
-                    return Err(anyhow::anyhow!(
-                        "remove participant {identity} from {room}: {twirp}"
-                    ));
-                };
-                if code.code == TwirpErrorCode::NOT_FOUND {
-                    return Ok(());
-                }
-                if code.code != TwirpErrorCode::UNAVAILABLE {
-                    return Err(anyhow::anyhow!(
-                        "remove participant {identity} from {room}: {twirp}"
-                    ));
-                }
-                anyhow::anyhow!("remove participant {identity} from {room}: {twirp}")
-            }
-            Err(e) => anyhow::anyhow!("remove participant {identity} from {room}: {e}"),
+        let Err(error) = client.remove_participant(room, identity).await else {
+            return Ok(());
         };
+        let answer = match &error {
+            ServiceError::Twirp(TwirpError::Twirp(answer)) => Some(answer.code.as_str()),
+            _ => None,
+        };
+        let removal_error = anyhow::anyhow!("remove participant {identity} from {room}: {error}");
+        match answer {
+            Some(TwirpErrorCode::NOT_FOUND) => return Ok(()),
+            Some(TwirpErrorCode::UNAVAILABLE) => {}
+            _ => return Err(removal_error),
+        }
 
         let deadline = tokio::time::Instant::now() + leave_timeout;
         loop {
@@ -399,7 +391,7 @@ impl LiveKitTestkit {
             if tokio::time::Instant::now() >= deadline {
                 return Err(anyhow::anyhow!(
                     "participant {identity} is still listed in {room} after \
-                     {leave_timeout:?} of waiting to leave: {removal_error}"
+                     {leave_timeout:?}: {removal_error}"
                 ));
             }
             tokio::time::sleep(PARTICIPANT_LEAVE_POLL_INTERVAL).await;

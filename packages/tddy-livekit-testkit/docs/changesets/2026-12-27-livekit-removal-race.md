@@ -3,8 +3,8 @@
 **Type:** Bug Fix
 
 **Problem.** A removal that arrives while its participant is leaving the room is answered twirp
-`unavailable` ("no response from servers") — the server looked the removal up, then found nobody to
-handle it. `ensure_participant_absent` accepted `not_found` as proof the participant already left,
+`unavailable` ("no response from servers") — the server looked the participant up, then found nobody to
+handle the removal. `ensure_participant_absent` accepted `not_found` as proof the participant already left,
 but took that `unavailable` as a failure, so an aborted daemon whose participant was mid-departure
 failed the "the daemon is gone" check.
 
