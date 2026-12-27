@@ -21,9 +21,6 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
 
-#[cfg(not(tddy_bazel_api))]
-use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 use tddy_screenshare_api::api as screenshare_api;
 
 use screenshare_api::{AuthenticationRefused, ConnectTarget, Credentials, ScreenSharingClient};
