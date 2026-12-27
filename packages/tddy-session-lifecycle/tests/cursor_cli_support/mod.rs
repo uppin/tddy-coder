@@ -481,6 +481,11 @@ impl ACursorDaemon {
     }
 
     /// What the stub `agent` of `session_id` reported, once it has reported all of it.
+    ///
+    /// Opened `FROM_OFFSET` 0: the whole retained output, then exactly what is written after it,
+    /// whenever the stream opens. A `TAIL` open replays the ring's tail and then resizes and drains
+    /// the broadcast by design, so what a stub prints around that moment is gone, `STUB-END`
+    /// included.
     pub async fn stub_report(&self, session_id: &str) -> AStubReport {
         let mut stream = self
             .service
@@ -489,9 +494,9 @@ impl ACursorDaemon {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
                 terminal_id: String::new(),
-                initial_cols: 200,
-                initial_rows: 24,
-                mode: StreamReplayMode::Tail as i32,
+                initial_cols: 0,
+                initial_rows: 0,
+                mode: StreamReplayMode::FromOffset as i32,
                 from_offset: 0,
                 control_token: String::new(),
             }))
