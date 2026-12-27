@@ -32,6 +32,15 @@ describe("a cargo build is found", () => {
     ["through nextest", "cargo nextest run --profile ci", "cargo nextest run --profile ci"],
     ["through a subcommand that builds", "cargo tauri build --bundles app", "cargo tauri build --bundles app"],
     ["inside a shell's -c string", "nix develop --command bash -c 'cargo build --release'", "cargo build --release"],
+    ["in a shell's -ec string", 'sh -ec "cargo build"', "cargo build"],
+    ["in a condition", "if ! cargo test; then exit 1; fi", "cargo test"],
+    ["in a loop's body", "while true; do cargo test; done", "cargo test"],
+    ["in a group", "{ cargo build; }", "cargo build"],
+    ["behind a command that takes a duration", "timeout -k 5 60 cargo test", "cargo test"],
+    ["behind a function of the script", "run_step cargo build", "cargo build"],
+    ["by its path", "~/.cargo/bin/cargo build", "~/.cargo/bin/cargo build"],
+    ["in quotes", '"cargo" build', "cargo build"],
+    ["in a trap", "trap 'cargo clean' EXIT", "cargo clean"],
   ])("%s", (_where, line, command) => {
     expect(commandsIn("release", line)).toEqual([command]);
   });
@@ -51,10 +60,18 @@ describe("a cargo build is found", () => {
     expect(commandsIn("package.json", '{ "scripts": { "build": "cargo build -p tddy-desktop && vite build" } }')).toEqual(["cargo build -p tddy-desktop"]);
   });
 
+  test("in a Dockerfile", () => {
+    expect(commandsIn("packages/x/docker/Dockerfile", "FROM rust:1", "RUN cd /src && cargo build --release")).toEqual(["cargo build --release"]);
+  });
+
   test("started from TypeScript", () => {
     expect(commandsIn("scripts/x.ts", 'Bun.spawnSync(["cargo", "build", "-p", name]);')).toHaveLength(1);
     expect(commandsIn("scripts/x.ts", 'spawnSync("cargo", ["test", "--workspace"]);')).toHaveLength(1);
     expect(commandsIn("scripts/x.ts", "await $`cargo check --workspace`;")).toHaveLength(1);
+    expect(commandsIn("scripts/x.ts", "spawnSync('cargo', ['build']);")).toHaveLength(1);
+    expect(commandsIn("scripts/x.ts", 'execSync("cd x && cargo build");')).toHaveLength(1);
+    expect(commandsIn("scripts/x.ts", 'spawnSync("bash", ["-c", "cargo build"]);')).toHaveLength(1);
+    expect(commandsIn("scripts/x.ts", `const quote = /["']/; spawnSync("cargo", ["build"]);`)).toHaveLength(1);
   });
 });
 
@@ -71,6 +88,8 @@ describe("what is not a cargo build", () => {
     ["a subcommand that compiles nothing", "scripts/x.sh", "cargo metadata --no-deps --format-version 1"],
     ["a file or variable with cargo in its name", "snapshot-mode", 'cp "$dir/cargo" "$dir/bazel"; build "$CARGO_TARGET_DIR"'],
     ["a list of names", "dev", "for wrapper in cargo bazel bazelisk; do"],
+    ["a list of names in TypeScript", "scripts/x.ts", 'const tools = ["bazel", "cargo"];'],
+    ["looking for cargo", "dev", "command -v cargo"],
   ])("%s", (_what, file, line) => {
     expect(commandsIn(file, line)).toEqual([]);
   });
@@ -82,7 +101,7 @@ describe("this repository", () => {
     const { files, builds } = cargoBuildsOf(ROOT);
 
     // Then: the guard read what it is meant to guard
-    for (const file of [".github/workflows/ci.yml", ".github/actions/bazel-setup/action.yml", "release", "scripts/bazel-bins.sh", "scripts/web-ci.ts", "packages/tddy-web/package.json"]) {
+    for (const file of [".github/workflows/ci.yml", ".github/actions/bazel-setup/action.yml", "release", "test", "scripts/bazel-bins.sh", "scripts/web-ci.ts", "packages/tddy-web/package.json"]) {
       expect(files).toContain(file);
     }
     expect(builds).toEqual([]);

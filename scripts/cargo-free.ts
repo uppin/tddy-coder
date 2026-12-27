@@ -5,471 +5,259 @@
  *
  *   bun scripts/cargo-free.ts [<root>]   # prints each build as file:line: command, exits 1 on one
  *
- * Scan covers git-tracked workflows and actions, the root scripts, shell and TypeScript scripts
- * under scripts/ and packages/, and every package.json's scripts. Test files, fixtures and
- * node_modules are left out. There is no list of excused files: a cargo build anywhere in the
- * scan is a failure.
+ * It reads the tracked workflows and actions, the root scripts, the shell and TypeScript scripts, the
+ * Dockerfiles and every package.json's scripts. Tests and fixtures are left out: they hold cargo
+ * commands as data. No file is excused by name. Python and Rust are not read.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "./real-git";
 
 export type CargoBuild = { file: string; line: number; command: string };
 
-type Tok = { text: string; line: number };
+type Word = { text: string; line: number };
 
-/** Subcommands that read metadata or talk to the registry and compile nothing. */
-const NON_BUILDING = new Set([
-  "metadata",
-  "tree",
-  "search",
-  "help",
-  "login",
-  "logout",
-  "owner",
-  "yank",
-  "config",
-  "--version",
-  "-V",
-]);
+/** Subcommands that read metadata or talk to the registry. Any other one compiles, or may. */
+const COMPILES_NOTHING = new Set(["metadata", "tree", "search", "help", "login", "logout", "owner", "yank", "config", "locate-project", "pkgid", "version"]);
 
-/** Flags of cargo whose next token is the flag's value, not the subcommand. */
-const VALUE_FLAGS = new Set([
-  "--config",
-  "--manifest-path",
-  "--target-dir",
-  "--target",
-  "--profile",
-  "--color",
-  "--message-format",
-  "--exclude",
-  "--package",
-  "--features",
-]);
+/** Flags of cargo whose next word is their value, not the subcommand. */
+const FLAGS_WITH_A_VALUE = new Set(["--config", "--color", "-C", "-Z"]);
 
-/** Commands a cargo command may sit behind (`./dev cargo test`, `sudo cargo …`). */
-function isWrapper(tok: Tok): boolean {
-  return (
-    ["sudo", "time", "env", "nice", "stdbuf", "nohup", "setsid", "xargs", "command", "exec"].includes(tok.text) ||
-    tok.text === "./dev" ||
-    tok.text.endsWith("/dev")
-  );
+/** What may stand before a command without being one: shell keywords and a Dockerfile's instructions. */
+const NOT_A_COMMAND = new Set(["if", "elif", "else", "then", "while", "until", "do", "!", "{", "time", "RUN", "CMD", "ENTRYPOINT"]);
+
+/** Commands whose arguments are text, names or files, never a command to run. */
+const TAKES_NO_COMMAND = new Set(["echo", "printf", "grep", "sed", "cat", "for", "case", "cp", "mv", "rm", "ln", "chmod", "which", "type", "[", "[["]);
+
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const isCargo = (word: string) => word === "cargo" || word.endsWith("/cargo");
+const unquoted = (word: string) => word.replace(/^(["'])(.*)\1$/s, "$2");
+const lineBreaks = (text: string) => text.split("\n").length - 1;
+
+/** The text of `$(…)` or `` `…` `` that opens at `start`, and the index past its end. */
+function substitution(text: string, start: number): { inner: string; end: number } {
+  const backtick = text[start] === "`";
+  const from = start + (backtick ? 1 : 2);
+  let open = 1;
+  let i = from;
+  for (; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (backtick ? text[i] === "`" : text[i] === ")") open--;
+    else if (!backtick && text[i] === "(") open++;
+    if (open === 0) break;
+  }
+  return { inner: text.slice(from, i), end: i + 1 };
 }
 
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-
 /**
- * Split shell text into command segments, keeping every token's line. Command substitutions
- * (`$(…)`, backticks) and a quoted `-c` string are command contexts of their own and are
- * scanned as segments too. Comments, quotes and `\`-newline continuations are handled.
+ * The commands of a shell text, each as its words with their lines. A quoted word keeps its quotes. What a
+ * command substitution runs is a command of its own, in double quotes too.
  */
-function shellSegments(text: string, startLine: number, out: Tok[][], depth: number): void {
-  let line = startLine;
-  let i = 0;
-  let seg: Tok[] = [];
-  let cur = "";
-  let curLine = -1;
-  let curQuoted = false;
-  const flushTok = () => {
-    if (cur) {
-      seg.push({ text: cur, line: curLine });
-      cur = "";
-      curLine = -1;
-      curQuoted = false;
-    }
+function shellCommands(text: string, firstLine: number): Word[][] {
+  const commands: Word[][] = [];
+  let words: Word[] = [];
+  let word = "";
+  let line = firstLine;
+  let wordLine = firstLine;
+  const add = (piece: string) => {
+    if (word === "") wordLine = line;
+    word += piece;
+    line += lineBreaks(piece);
   };
-  const flushSeg = () => {
-    flushTok();
-    if (seg.length) {
-      out.push(seg);
-      seg = [];
-    }
+  const endWord = () => {
+    if (word) words.push({ text: word, line: wordLine });
+    word = "";
+  };
+  const endCommand = () => {
+    endWord();
+    if (words.length > 0) commands.push(words);
+    words = [];
+  };
+  const opensSubstitution = (i: number) => text[i] === "`" || (text[i] === "$" && text[i + 1] === "(");
+  const readSubstitution = (i: number) => {
+    const { inner, end } = substitution(text, i);
+    commands.push(...shellCommands(inner, line));
+    add("$()");
+    line += lineBreaks(inner);
+    return end;
   };
 
-  while (i < text.length) {
+  for (let i = 0; i < text.length; ) {
     const c = text[i];
-    if (c === "\\" && text[i + 1] === "\n") {
+    if (c === "\\") {
+      if (text[i + 1] === "\n") line++;
+      else add(text.slice(i, i + 2));
       i += 2;
-      line++;
-      continue;
-    }
-    if (c === "\n") {
-      flushSeg();
-      line++;
-      i++;
-      continue;
-    }
-    if (c === ";" || c === "&" || c === "|" || c === "(" || c === ")") {
-      flushSeg();
-      i++;
-      continue;
-    }
-    // A comment runs from a `#` at a token start to the end of the line.
-    if (c === "#" && cur === "" && (seg.length === 0 || /\s/.test(text[i - 1] ?? " "))) {
-      while (i < text.length && text[i] !== "\n") i++;
-      continue;
-    }
-    if (c === " " || c === "\t" || c === "\r") {
-      flushTok();
-      i++;
-      continue;
-    }
-    if (curLine < 0) curLine = line;
-    if (c === "'") {
-      curQuoted = true;
-      cur += c;
-      i++;
-      while (i < text.length && text[i] !== "'") {
-        cur += text[i];
-        i++;
-      }
-      cur += "'";
-      i++;
-      continue;
-    }
-    if (c === '"') {
-      curQuoted = true;
-      cur += c;
+    } else if (opensSubstitution(i)) {
+      i = readSubstitution(i);
+    } else if (c === "'") {
+      const end = text.indexOf("'", i + 1);
+      const stop = end < 0 ? text.length : end + 1;
+      add(text.slice(i, stop));
+      i = stop;
+    } else if (c === '"') {
+      add(c);
       i++;
       while (i < text.length && text[i] !== '"') {
-        if (text[i] === "\\" && text[i + 1]) {
-          cur += text[i] + text[i + 1];
-          i += 2;
-          continue;
+        if (opensSubstitution(i)) {
+          i = readSubstitution(i);
+        } else {
+          const length = text[i] === "\\" ? 2 : 1;
+          add(text.slice(i, i + length));
+          i += length;
         }
-        if (text[i] === "\n") {
-          cur += text[i];
-          line++;
-          i++;
-          continue;
-        }
-        if ((text[i] === "$" && text[i + 1] === "(") || text[i] === "`") {
-          const [inner, end] = commandSubstitution(text, i);
-          if (depth < 8) shellSegments(inner, line, out, depth + 1);
-          line += (inner.match(/\n/g) ?? []).length;
-          cur += '""';
-          i = end;
-          continue;
-        }
-        cur += text[i];
-        i++;
       }
-      cur += '"';
+      add('"');
       i++;
-      continue;
-    }
-    if ((c === "$" && text[i + 1] === "(") || c === "`") {
-      const [inner, end] = commandSubstitution(text, i);
-      flushTok();
-      if (depth < 8) shellSegments(inner, line, out, depth + 1);
-      line += (inner.match(/\n/g) ?? []).length;
-      i = end;
-      continue;
-    }
-    cur += c;
-    i++;
-  }
-  flushSeg();
-  void curQuoted;
-}
-
-/** The inner text of `$(…)`, `` `…` `` or `${…}`-free backticks at `start`, and the index past its end. */
-function commandSubstitution(text: string, start: number): [string, number] {
-  const backtick = text[start] === "`";
-  const openEnd = backtick ? start + 1 : start + 2; // past ` or past $(
-  let depth = 1;
-  let i = openEnd;
-  while (i < text.length && depth > 0) {
-    if (!backtick && text[i] === "(") depth++;
-    if (!backtick && text[i] === ")") depth--;
-    if (backtick && text[i] === "`") depth--;
-    if (depth === 0) break;
-    if (text[i] === "\\") i++;
-    i++;
-  }
-  return [text.slice(openEnd, i), Math.min(i + 1, text.length)];
-}
-
-/** The subcommand word after `cargo`, past a `+toolchain` and the flags. */
-function subcommandAfter(tokens: Tok[], from: number): string | undefined {
-  let k = from;
-  while (k < tokens.length && (tokens[k].text.startsWith("+") || tokens[k].text.startsWith("-"))) {
-    if (VALUE_FLAGS.has(tokens[k].text)) k++;
-    k++;
-  }
-  return tokens[k]?.text;
-}
-
-function analyzeSegment(seg: Tok[], file: string, out: CargoBuild[], depth: number): void {
-  // A quoted `-c` string (bash -c '…', sh -c "…") is a script of its own.
-  for (let k = 0; k < seg.length; k++) {
-    if (seg[k].text === "-c" && seg[k + 1] && /^['"]/.test(seg[k + 1].text) && seg[k + 1].text.length >= 2 && depth < 8) {
-      const inner = seg[k + 1].text.slice(1, -1).replace(/\\(["'])/g, "$1");
-      const nested: Tok[][] = [];
-      shellSegments(inner, seg[k].line, nested, depth + 1);
-      for (const s of nested) analyzeSegment(s, file, out, depth + 1);
-    }
-  }
-
-  for (let k = 0; k < seg.length; k++) {
-    if (seg[k].text !== "cargo") continue;
-    const prev = seg[k - 1];
-    const commandPosition =
-      k === 0 ||
-      (prev !== undefined && (ENV_ASSIGNMENT.test(prev.text) || isWrapper(prev) || /["']/.test(prev.text) || prev.text.startsWith("$")));
-    if (!commandPosition) break; // one cargo word per segment is decided at the first eligible one
-    const sub = subcommandAfter(seg, k + 1);
-    if (sub === undefined) break; // a bare `cargo` word: a case pattern or a name, not an invocation
-    if (NON_BUILDING.has(sub)) break;
-    out.push({ file, line: seg[k].line, command: seg.slice(k).map((t) => t.text).join(" ") });
-    break;
-  }
-}
-
-function scanShell(text: string, file: string, startLine: number, out: CargoBuild[]): void {
-  const segments: Tok[][] = [];
-  shellSegments(text, startLine, segments, 0);
-  for (const seg of segments) analyzeSegment(seg, file, out, 0);
-}
-
-/** The `run` values of a workflow or an action: plain scalars and `|`/`>` blocks. */
-function scanYaml(text: string, file: string, out: CargoBuild[]): void {
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^(\s*)(?:-\s*)?run:\s*(.*)$/);
-    if (!m) continue;
-    const rest = m[2].trim();
-    if (/^[|>][+-]?$/.test(rest)) {
-      const content: string[] = [];
-      let blockIndent = -1;
-      for (let j = i + 1; j < lines.length; j++) {
-        const l = lines[j];
-        if (l.trim() === "") {
-          content.push("");
-          continue;
-        }
-        const indent = (l.match(/^\s*/) ?? [""])[0].length;
-        if (blockIndent < 0) blockIndent = indent;
-        if (indent < blockIndent) break;
-        content.push(l.slice(blockIndent));
-      }
-      scanShell(content.join("\n"), file, i + 2, out);
-    } else {
-      let scalar = rest;
-      if (
-        (scalar.startsWith("'") && scalar.endsWith("'") && scalar.length >= 2) ||
-        (scalar.startsWith('"') && scalar.endsWith('"') && scalar.length >= 2)
-      ) {
-        scalar = scalar.slice(1, -1);
-      }
-      scanShell(scalar, file, i + 1, out);
-    }
-  }
-}
-
-/** A package.json's `scripts` values, each at the line it is written on. */
-function scanPackageJson(text: string, file: string, out: CargoBuild[]): void {
-  let scripts: Record<string, unknown>;
-  try {
-    scripts = (JSON.parse(text) as { scripts?: Record<string, unknown> }).scripts ?? {};
-  } catch {
-    return;
-  }
-  const lines = text.split("\n");
-  for (const cmd of Object.values(scripts)) {
-    if (typeof cmd !== "string") continue;
-    const raw = JSON.stringify(cmd).slice(1, -1);
-    const idx = lines.findIndex((l) => l.includes(raw) || l.includes(cmd));
-    scanShell(cmd, file, idx >= 0 ? idx + 1 : 1, out);
-  }
-}
-
-function lineOf(text: string, index: number): number {
-  let line = 1;
-  for (let i = 0; i < index && i < text.length; i++) {
-    if (text[i] === "\n") line++;
-  }
-  return line;
-}
-
-/** Comments replaced by spaces (newlines kept), so strings and line numbers survive. */
-function stripTypeScriptComments(text: string): string {
-  let out = "";
-  let i = 0;
-  let inString: string | null = null;
-  while (i < text.length) {
-    const c = text[i];
-    const n = text[i + 1] ?? "";
-    if (inString) {
-      if (c === "\\") {
-        out += c + n;
-        i += 2;
-        continue;
-      }
-      if (c === inString) inString = null;
-      out += c;
-      i++;
-      continue;
-    }
-    if (c === "/" && n === "/") {
+    } else if (c === "#" && word === "") {
       while (i < text.length && text[i] !== "\n") i++;
+    } else if (/[\n;&|()]/.test(c)) {
+      endCommand();
+      if (c === "\n") line++;
+      i++;
+    } else if (/\s/.test(c)) {
+      endWord();
+      i++;
+    } else {
+      add(c);
+      i++;
+    }
+  }
+  endCommand();
+  return commands;
+}
+
+/** The subcommand cargo is given after `words[cargo]`, past a toolchain and its options. */
+function subcommand(words: string[], cargo: number): string | undefined {
+  let i = cargo + 1;
+  while (/^[+-]/.test(words[i] ?? "")) i += FLAGS_WITH_A_VALUE.has(words[i]) ? 2 : 1;
+  return words[i];
+}
+
+const builds = (words: string[], cargo: number) => {
+  const name = subcommand(words, cargo);
+  return name !== undefined && /^[a-z][a-z0-9-]*$/.test(name) && !COMPILES_NOTHING.has(name);
+};
+
+function inShell(text: string, file: string, firstLine: number): CargoBuild[] {
+  return shellCommands(text, firstLine).flatMap((words) => {
+    const plain = words.map((word) => unquoted(word.text));
+    const head = plain.findIndex((word) => !NOT_A_COMMAND.has(word) && !ASSIGNMENT.test(word));
+    if (head < 0 || TAKES_NO_COMMAND.has(plain[head])) return [];
+
+    // A script handed to a shell: bash -c '…', sh -ec "…", eval "…", trap '…' EXIT.
+    const scripts = words.flatMap((word, i) => {
+      const isScript = /^["']/.test(word.text) && (/^-[a-z]*c$/.test(plain[i - 1] ?? "") || (i === head + 1 && ["eval", "trap"].includes(plain[head])));
+      return isScript ? inShell(plain[i].replace(/\\(["'])/g, "$1"), file, word.line) : [];
+    });
+
+    const cargo = plain.findIndex((word, i) => i >= head && isCargo(word) && builds(plain, i));
+    const own = cargo < 0 ? [] : [{ file, line: words[cargo].line, command: plain.slice(cargo).join(" ") }];
+    return [...own, ...scripts];
+  });
+}
+
+/** The `run` values of a workflow or an action: plain scalars and `|` or `>` blocks. */
+function inYaml(text: string, file: string): CargoBuild[] {
+  const lines = text.split("\n");
+  const indentOf = (line: string) => line.length - line.trimStart().length;
+  return lines.flatMap((line, i) => {
+    const run = line.match(/^(\s*(?:-\s*)?)run:\s*(.*)$/);
+    if (!run) return [];
+    if (!/^[|>]/.test(run[2])) return inShell(unquoted(run[2].trim()), file, i + 1);
+    const after = lines.slice(i + 1);
+    const end = after.findIndex((next) => next.trim() !== "" && indentOf(next) <= run[1].length);
+    return inShell((end < 0 ? after : after.slice(0, end)).join("\n"), file, i + 2);
+  });
+}
+
+/** A package.json's `scripts`, each at the line it is written on. */
+function inPackageJson(text: string, file: string): CargoBuild[] {
+  const scripts = (JSON.parse(text) as { scripts?: Record<string, string> }).scripts ?? {};
+  const lines = text.split("\n");
+  return Object.values(scripts).flatMap((script) => inShell(script, file, lines.findIndex((line) => line.includes(JSON.stringify(script))) + 1));
+}
+
+/** A token of TypeScript: a string's or template's value, a name, or one character of punctuation. */
+type Token = { kind: "string" | "template" | "name" | "punctuation"; text: string; line: number };
+
+function typeScriptTokens(source: string): Token[] {
+  // In order: comments, strings, templates, names and numbers, any other character.
+  const TOKEN = /\/\/[^\n]*|\/\*[^]*?\*\/|"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*'|`(?:\\[^]|[^`\\])*`|[\w$.]+|\S/y;
+  const REGEX = /\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/\w*/y;
+  const tokens: Token[] = [];
+  let line = 1;
+  for (let at = 0; at < source.length; ) {
+    if (/\s/.test(source[at])) {
+      if (source[at] === "\n") line++;
+      at++;
       continue;
     }
-    if (c === "/" && n === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
-        if (text[i] === "\n") out += "\n";
-        i++;
-      }
-      i += 2;
-      continue;
+    // A slash after an operand divides; anywhere else it opens a comment or a regular expression.
+    const previous = tokens.at(-1);
+    const operand = previous && (previous.kind !== "punctuation" || /[)\]}]/.test(previous.text)) && previous.text !== "return";
+    const pattern = source[at] === "/" && !operand && !/[/*]/.test(source[at + 1] ?? "") ? REGEX : TOKEN;
+    pattern.lastIndex = at;
+    const text = pattern.exec(source)?.[0] ?? source[at];
+    const comment = text.startsWith("//") || text.startsWith("/*");
+    if (pattern === TOKEN && !comment) {
+      const quoted = text.length > 1 && /^["'`]/.test(text);
+      const kind = !quoted ? (/^[\w$.]/.test(text) ? "name" : "punctuation") : text[0] === "`" ? "template" : "string";
+      tokens.push({ kind, text: quoted ? text.slice(1, -1).replace(/\\(["'`])/g, "$1") : text, line });
     }
-    if (c === '"' || c === "'" || c === "`") inString = c;
-    out += c;
-    i++;
+    line += lineBreaks(text);
+    at += text.length;
   }
-  return out;
+  return tokens;
 }
 
-/** The string literals of an array, from its first `"`, up to the first non-string element. */
-function stringArrayItems(text: string, from: number): string[] {
-  const items: string[] = [];
-  let p = from;
-  for (;;) {
-    while (p < text.length && /\s/.test(text[p])) p++;
-    if (text[p] !== '"') break;
-    let value = "";
-    p++;
-    while (p < text.length && text[p] !== '"') {
-      if (text[p] === "\\" && text[p + 1]) {
-        value += text[p + 1];
-        p += 2;
-        continue;
-      }
-      value += text[p];
-      p++;
+function inTypeScript(source: string, file: string): CargoBuild[] {
+  const tokens = typeScriptTokens(source);
+  return tokens.flatMap((token, i) => {
+    if (token.kind !== "string" && token.kind !== "template") return [];
+    const before = tokens[i - 1]?.text ?? "";
+    const caller = before === "(" ? (tokens[i - 2]?.text ?? "") : "";
+
+    // ["cargo", "build", …] and spawn("cargo", ["build", …]): the literals that follow are its words.
+    if (isCargo(token.text) && /^[[(]$/.test(before)) {
+      const rest = tokens.slice(i + 1);
+      const end = rest.findIndex((next) => next.kind !== "string" && next.text !== "," && next.text !== "[");
+      const words = ["cargo", ...rest.slice(0, end < 0 ? undefined : end).filter((next) => next.kind === "string").map((next) => next.text)];
+      return builds(words, 0) ? [{ file, line: token.line, command: words.join(" ") }] : [];
     }
-    p++;
-    items.push(value);
-    while (p < text.length && /\s/.test(text[p])) p++;
-    if (text[p] === ",") {
-      p++;
-      continue;
-    }
-    break;
-  }
-  return items;
+
+    // $`…`, execSync("…") and ["bash", "-c", "…"]: the literal is a shell text.
+    const isShellText = before === "$" || before.endsWith(".$") || /(?:exec|spawn|run)\w*$/i.test(caller) || (before === "," && /^-[a-z]*c$/.test(tokens[i - 2]?.text ?? ""));
+    return isShellText ? inShell(token.text, file, token.line) : [];
+  });
 }
 
-/**
- * The identifier a `(` belongs to, scanned backwards (so no regex walks a long line):
- * `Bun.spawnSync(` → "Bun.spawnSync".
- */
-function callNameBefore(text: string, open: number): string {
-  let p = open - 1;
-  let name = "";
-  while (p >= 0 && /[A-Za-z0-9_.$]/.test(text[p])) {
-    name = text[p] + name;
-    p--;
-  }
-  return name;
+/** How `text`, the content of `file`, builds Rust with cargo. */
+export function cargoBuildsIn(file: string, text: string): CargoBuild[] {
+  if (/\.ya?ml$/.test(file)) return inYaml(text, file);
+  if (file.endsWith("package.json")) return inPackageJson(text, file);
+  if (/\.m?[jt]s$/.test(file)) return inTypeScript(text, file);
+  return inShell(text, file, 1);
 }
 
-function scanTypeScript(text: string, file: string, out: CargoBuild[]): void {
-  const source = stripTypeScriptComments(text);
-
-  // Plain character scans: a backtracking regex over a long line of minified source never ends.
-  let at = source.indexOf('"cargo"');
-  while (at >= 0) {
-    let before = at - 1;
-    while (before >= 0 && /\s/.test(source[before])) before--;
-    let after = at + '"cargo"'.length;
-    while (after < source.length && /\s/.test(source[after])) after++;
-    if (source[before] === "[") {
-      // An array literal whose first element is "cargo": a spawned command. A command has a
-      // subcommand (or at least a flag) as a literal of its own; ["cargo"] alone is a name.
-      const items = stringArrayItems(source, before + 1);
-      if (items.length >= 2) out.push({ file, line: lineOf(source, before), command: items.join(" ") });
-    } else if (source[before] === "(" && source[after] === "," ) {
-      // ("cargo", […]) as the argument of a call that spawns a program.
-      let p = after + 1;
-      while (p < source.length && /\s/.test(source[p])) p++;
-      if (source[p] === "[") {
-        const name = callNameBefore(source, before);
-        if (/spawn|exec|run/i.test(name)) {
-          const items = ["cargo", ...stringArrayItems(source, p + 1)];
-          if (items.length >= 2) out.push({ file, line: lineOf(source, before), command: items.join(" ") });
-        }
-      }
-    }
-    at = source.indexOf('"cargo"', at + 1);
-  }
-
-  // A `$`-tagged template literal is a shell command line.
-  let tick = source.indexOf("$`");
-  while (tick >= 0) {
-    const close = source.indexOf("`", tick + 2);
-    if (close < 0) break;
-    scanShell(source.slice(tick + 2, close), file, lineOf(source, tick), out);
-    tick = source.indexOf("$`", close + 1);
-  }
-}
-
-/** What the guard reads: workflows and actions, root scripts, shell and TypeScript scripts, package.json scripts. */
-function isScanned(file: string): boolean {
-  if (file === ".env" || /(^|\/)(node_modules|target|dist)(\/|$)/.test(file)) return false;
-  if (/(^|\/)(tests?|specs?|fixtures?|__tests__)(\/|$)/.test(file)) return false;
-  if (/\.test\.|\.spec\./.test(file)) return false;
+/** What the guard reads of the tracked files. */
+function isRead(file: string): boolean {
+  if (/(^|\/)(tests?|specs?|fixtures?|__tests__)\//.test(file) || /\.(test|spec|cy)\./.test(file)) return false;
   if (file.startsWith(".github/")) return /\.ya?ml$/.test(file);
-  if (!file.includes("/")) {
-    // The root scripts: extensionless (`dev`, `release`, `test`) or `.sh`. Manifests, lock files
-    // and markdown at the root are data, not commands.
-    const base = file.slice(file.lastIndexOf("/") + 1);
-    return !base.slice(1).includes(".") || file.endsWith(".sh");
-  }
-  if (file.endsWith(".sh")) return true;
-  if (file.endsWith(".ts")) return true;
-  if (file.endsWith("package.json")) return true;
-  return false;
-}
-
-function scanFile(absPath: string, file: string, out: CargoBuild[]): void {
-  const text = readFileSync(absPath, "utf8");
-  if (file.endsWith(".yml") || file.endsWith(".yaml")) scanYaml(text, file, out);
-  else if (file.endsWith("package.json")) scanPackageJson(text, file, out);
-  else if (file.endsWith(".ts")) scanTypeScript(text, file, out);
-  else scanShell(text, file, 1, out);
+  if (/^[^./]+$/.test(file)) return true; // a root script: dev, release, test
+  return /(\.sh|\.m?[jt]s|(^|\/)package\.json|(^|\/)Dockerfile[^/]*)$/.test(file);
 }
 
 /** How the repository at `root` builds its Rust: the files the guard read, and every cargo build in them. */
 export function cargoBuildsOf(root: string): { files: string[]; builds: CargoBuild[] } {
-  const tracked = git(["ls-files"], root)
+  const files = git(["ls-files"], root)
     .split("\n")
-    .filter((file) => file && isScanned(file));
-  const builds: CargoBuild[] = [];
-  for (const file of tracked) {
-    try {
-      scanFile(join(root, file), file, builds);
-    } catch {
-      // A tracked file that cannot be read is not a cargo build; the next one decides.
-    }
-  }
-  return { files: tracked, builds };
-}
-
-/** How `text` (the named file) builds Rust with cargo. */
-export function cargoBuildsIn(file: string, text: string): CargoBuild[] {
-  const builds: CargoBuild[] = [];
-  if (file.endsWith(".yml") || file.endsWith(".yaml")) scanYaml(text, file, builds);
-  else if (file.endsWith("package.json")) scanPackageJson(text, file, builds);
-  else if (file.endsWith(".ts")) scanTypeScript(text, file, builds);
-  else scanShell(text, file, 1, builds);
-  return builds;
+    .filter((file) => file && isRead(file) && existsSync(join(root, file)));
+  return { files, builds: files.flatMap((file) => cargoBuildsIn(file, readFileSync(join(root, file), "utf8"))) };
 }
 
 if (import.meta.main) {
-  const root = process.argv[2] ?? process.cwd();
-  const { builds } = cargoBuildsOf(root);
+  const { builds } = cargoBuildsOf(process.argv[2] ?? process.cwd());
   for (const build of builds) console.log(`${build.file}:${build.line}: ${build.command}`);
   if (builds.length > 0) process.exit(1);
 }
