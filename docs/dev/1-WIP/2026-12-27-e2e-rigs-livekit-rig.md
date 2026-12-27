@@ -19,7 +19,7 @@ The suites serve the terminal from a LiveKit participant inside the test and lin
 
 - The rig's own RPC client over a LiveKit data channel, from the third-party `livekit` crates and the wire types. `tddy-livekit` is not linked and does not change.
 - `packages/tddy-e2e/livekit` (class `e2e_rig`): one suite, `livekit_terminal_rpc`, against a `tddy-coder` that joined the room in daemon mode. The six tests of `livekit_terminal_rpc` and `terminal_service_livekit` are merged with the union of their assertions.
-- What is left of `tddy-e2e` once no suite uses it: the in-process presenters go, and the `rpc_demo` example moves to `tddy-livekit-compat-tests`.
+- What is left of `tddy-e2e` once no suite uses it: the in-process presenters go, and the `rpc_demo` example moves to `tddy-livekit-compat-tests`. Nothing is left then, because n2 moved the script and VM suites, so the crate `tddy-e2e` is removed. The packages below it stay.
 
 ## Boundaries
 
