@@ -123,7 +123,8 @@ fn a_service_serving_two_operators(storage: &Path) -> HostServiceImpl {
     std::fs::write(&config_path, TWO_OPERATOR_CONFIG).expect("a config for this host");
     std::fs::write(storage.join("users.yaml"), TWO_OPERATOR_USERS)
         .expect("a users file for this host");
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("a loadable config");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("a loadable config");
     let user_resolver: SessionUserResolver = Arc::new(|token| match token {
         TEST_TOKEN => Some(TEST_USER.to_string()),
         OTHER_TOKEN => Some(OTHER_GITHUB_USER.to_string()),
@@ -142,7 +143,8 @@ fn a_service_serving_two_operators(storage: &Path) -> HostServiceImpl {
         }),
         _ => None,
     });
-    HostServiceImpl::new(config, storage, user_resolver).with_caller_resolver(caller_resolver)
+    HostServiceImpl::new(config, storage, user_resolver, tddy_fs_testing::disk_fs())
+        .with_caller_resolver(caller_resolver)
 }
 
 fn a_host_with_an_encrypted_key(passphrase: &str) -> HostWithAnEncryptedKey {
@@ -177,7 +179,10 @@ fn a_host_where(
     an_encrypted_private_key_at(&other_key_path, passphrase);
 
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
-    let keypair = Arc::new(FileHostKeypair::new(storage.path()));
+    let keypair = Arc::new(FileHostKeypair::with_fs(
+        storage.path(),
+        tddy_fs_testing::disk_fs(),
+    ));
     let agent = Arc::new(RecordingAgent::default());
     let service = a_service_serving_two_operators(storage.path())
         .with_host_prompts(Arc::clone(&prompts) as Arc<dyn HostPromptRegistry>)
@@ -412,7 +417,7 @@ fn an_encrypted_private_key_at(path: &Path, passphrase: &str) -> String {
 /// produces it.
 fn a_ciphertext_for_another_host() -> Vec<u8> {
     let elsewhere = tempfile::tempdir().expect("a temp directory for another host");
-    let published = FileHostKeypair::new(elsewhere.path())
+    let published = FileHostKeypair::with_fs(elsewhere.path(), tddy_fs_testing::disk_fs())
         .published()
         .expect("another host's published key");
     encrypted_for(&published.spki_der, PASSPHRASE.as_bytes())
@@ -631,7 +636,7 @@ impl Drop for LogRecording {
 async fn answer_host_prompt_rejects_an_invalid_token() {
     // Given a host serving the add-key endpoints
     let dir = tempfile::tempdir().expect("a temp directory for this host");
-    let service = test_service(dir.path());
+    let service = test_service(dir.path(), tddy_fs_testing::disk_fs());
 
     // When an answer arrives on a session this host does not know
     let refused = service

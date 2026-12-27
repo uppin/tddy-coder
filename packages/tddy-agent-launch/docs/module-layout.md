@@ -352,7 +352,7 @@ Coverage: `tddy-session-lifecycle`'s `sandboxed_claude_launch_baseline` and
   `SessionAccountAccess::project_session_identity` resolves it; `session_identity_in` picks the source
   (the session's recorded `github-source.yaml`, else the row's `local_gh`) and resolves it.
 - `SessionAccountAccess::with_github_cli(GithubCli)` injects the `gh` the Local gh resolution asks;
-  the default is `GithubCli::on_spawn_child_path()`.
+  the default is `GithubCli::on_spawn_child_path(fs)` over `DiskFs`.
 - `SessionAccountAccess::acting_identity` is the paired resolution for commits and pushes; a record
   with no provider identifiers has them derived (`GET /user` with the account's token, asked through
   the `AccountIdentityProbe` — the real fetch unless `with_user_probe` names another) and stamped

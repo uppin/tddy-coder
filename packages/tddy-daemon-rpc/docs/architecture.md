@@ -110,7 +110,7 @@ list, `PlanStatus` journal counts. So the rows come from the plan file:
 
 | Step | What it does |
 |---|---|
-| `read_plan_rows` | reads the file through `read_worktree_file_utf8` (the listed-file gate and size cap of `WorktreeService`; a truncated read is refused), parses it with `tddy-code-restructuring`'s `Plan::parse`, assigns the ids the store assigns (`op-<n>`), and keeps each operation's id, kind, anchor item and file, and group |
+| `read_plan_rows` | reads the file through `read_worktree_file_utf8_on` (the listed-file gate and size cap of `WorktreeService`; a truncated read is refused), parses it with `tddy-code-restructuring`'s `Plan::parse`, assigns the ids the store assigns (`op-<n>`), and keeps each operation's id, kind, anchor item and file, and group |
 | `open_snapshot` | `LoadPlans` for the worktree, then `current_snapshot` |
 | `current_snapshot` | `PlanStatus`, then `snapshot_of` |
 | `snapshot_of` | lays the journal counts over the rows in plan order — completed `APPLIED`, then in flight, then `FAILED`, the rest `PENDING` — and sets each row's `stale_reason` from the store's stale list by op id. Exact for a plan run from its start; approximate for one whose journal does not describe a prefix of the plan |

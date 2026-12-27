@@ -98,7 +98,7 @@ async fn eventually(
 async fn the_handle_names_the_starts_task_and_host_before_the_start_ends() {
     // Given a start that has only named its task so far
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-b"));
 
@@ -124,7 +124,7 @@ async fn the_handle_names_the_starts_task_and_host_before_the_start_ends() {
 async fn the_record_follows_the_starts_step_and_ends_with_its_session() {
     // Given a begun start
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
@@ -168,7 +168,7 @@ async fn the_record_follows_the_starts_step_and_ends_with_its_session() {
 async fn a_start_ending_cancelled_reads_cancelled() {
     // Given a begun start
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
@@ -189,7 +189,7 @@ async fn a_start_ending_cancelled_reads_cancelled() {
 async fn a_start_failing_reads_failed_with_its_reason() {
     // Given a begun start
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
@@ -213,7 +213,7 @@ async fn a_start_failing_reads_failed_with_its_reason() {
 async fn a_stream_that_ends_without_a_result_reads_failed_saying_so() {
     // Given a begun start
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
@@ -234,7 +234,7 @@ async fn a_stream_that_ends_without_a_result_reads_failed_saying_so() {
 async fn a_start_refused_before_naming_its_task_is_the_callers_error() {
     // Given a start whose stream fails at once
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.fail(Status::invalid_argument("model is required for claude-cli"));
 
@@ -249,7 +249,7 @@ async fn a_start_refused_before_naming_its_task_is_the_callers_error() {
 async fn the_record_outlives_the_ledger_that_wrote_it() {
     // Given a finished start
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
@@ -261,7 +261,7 @@ async fn the_record_outlives_the_ledger_that_wrote_it() {
     .await;
 
     // When a fresh ledger reads the same session directory
-    let reread = StartLedger::in_session_dir(dir.path())
+    let reread = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs())
         .read(&handle.start_id)
         .unwrap();
 
@@ -274,14 +274,14 @@ async fn the_record_outlives_the_ledger_that_wrote_it() {
 async fn a_record_left_running_by_a_restart_reads_failed_naming_the_restart() {
     // Given a start whose stream is still open when the daemon goes away
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
     std::mem::forget(start);
 
     // When the restarted daemon recovers its ledger
-    let recovered = StartLedger::in_session_dir(dir.path())
+    let recovered = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs())
         .recover_interrupted()
         .unwrap();
 
@@ -298,7 +298,8 @@ fn an_unknown_start_is_refused_naming_it() {
     let dir = tempfile::tempdir().unwrap();
 
     // When
-    let refused = StartLedger::in_session_dir(dir.path()).read("no-such-start");
+    let refused = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs())
+        .read("no-such-start");
 
     // Then
     assert!(refused.unwrap_err().to_string().contains("no-such-start"));
@@ -362,7 +363,7 @@ fn the_worktree_was_cut(branch: &str, worktree: &str) -> Event {
 /// A begun start in a fresh ledger, and the handle's id.
 async fn a_begun_start() -> (tempfile::TempDir, StartLedger, ScriptedStart, String) {
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
@@ -633,7 +634,7 @@ async fn an_in_flight_line_never_carries_a_credential() {
 async fn a_step_that_says_what_it_waits_on_keeps_it_in_the_ledger() {
     // Given a begun start
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (start, events) = a_scripted_start();
     start.send(started("task-1", "host-a"));
     let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();

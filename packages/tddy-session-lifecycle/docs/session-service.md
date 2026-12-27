@@ -250,7 +250,7 @@ planned while another session this daemon holds a live agent for records it as i
 (`LiveSessions::ids` over the user's session records; the closing session never counts). Every
 worktree is read for what removing it would lose (`worktree_loss`), or carries
 why it could not be read. Presence is read with its error: a path that cannot be looked at is
-unreadable, never gone (`worktrees::path_is_present`, `target_worktrees::target_path_is_present`),
+unreadable, never gone (`worktrees::path_is_present_on`, `target_worktrees::target_path_is_present`),
 and `Removal::Local`/`Removal::Target` carry whether the plan found the worktree there. A
 conversation worktrees' directory that cannot be listed is one unreadable worktree. The codebase half
 is gone only when its daemon answers the exact not-held-here refusal
@@ -278,7 +278,7 @@ be read is `ClosePlan::unreadable_tabs`.
    removal is verified afterwards (gone from disk, unlisted by its clone). Each agent clone is torn
    down (`AgentRoster::tear_down_agent_clone`, which also drops the clone from `.session.yaml
    agents[]`).
-5. **Record** — `worktree_removed_marker::record_worktree_removed`, only when every removal went.
+5. **Record** — `worktree_removed_marker::record_worktree_removed_on`, only when every removal went.
 
 A `needs_confirmation` ending is `Completed(0)`; a cancelled task skips the removals and is
 `Cancelled`. While a close holds a session, `SessionCloses::refuse_while_closing` refuses

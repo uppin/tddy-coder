@@ -63,7 +63,7 @@ Documents live on the **orchestrator session**, under its artifacts root:
       changeset.md
 ```
 
-**Nesting under `prs/<node_id>/` is already supported by the read path.** `resolve_host_document`
+**Nesting under `prs/<node_id>/` is already supported by the read path.** `resolve_host_document_on`
 joins the full `relative_path` against the scope root (`host_documents.rs:211`) behind a
 canonicalize-and-contain guard on the parent (`:223-229`); `validate_relative_path` (`:40`) rejects
 `..`, `.` and absolute paths but permits separators. Only the final filename is segment-validated
@@ -150,7 +150,7 @@ Workspace and tool sessions ignore `initial_prompt` entirely and are untouched.
 
 ## Listing per-PR documents
 
-`context_docs_for_session` builds `SessionEntry.context_docs` from two sources: the recipe manifest's
+`context_docs_for_session_on` builds `SessionEntry.context_docs` from two sources: the recipe manifest's
 **static** basenames, and a **dynamic** scan of `artifacts/attachments/`. Per-PR documents are a
 third, dynamic source — `artifacts/prs/*/` — listed with `kind = MANIFEST` (they are recipe-owned,
 not user-attached).
@@ -177,7 +177,7 @@ fallback for a server that does not send it.
 ## Out of scope
 
 - **Creating GitHub draft PRs.** The draft-PR contract is document content; `GithubPrApi` is unchanged.
-- **A wire RPC to read a context document's contents.** `read_session_context_doc_utf8` still has no
+- **A wire RPC to read a context document's contents.** `read_session_context_doc_utf8_on` still has no
   RPC and no Docs tab consumes it. This feature improves what the *child agent* reads off disk.
 - **Attaching to an already-running session.** Attachments are supplied only at `StartSession`;
   there is no attach-after-start RPC. A child spawned before this ships does not retroactively

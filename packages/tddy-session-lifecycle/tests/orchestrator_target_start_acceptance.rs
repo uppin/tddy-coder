@@ -260,14 +260,19 @@ fn a_coder_world(callers: Vec<ACoderCaller>) -> ACoderWorld {
 
     let home = tempfile::tempdir().expect("operator home storage");
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
-    let service = HostServiceImpl::new(config, tddy_data.path(), resolver)
-        .with_host_user_files(Arc::new(AnOperatorHome {
-            home: home.path().to_path_buf(),
-        }))
-        .with_host_tooling(Arc::new(AHostWithTheCoderCli))
-        .with_coder_accounts(Arc::clone(&accounts) as Arc<dyn CoderAccountSource>)
-        .with_coder_credentials(accounts as Arc<dyn CoderCredentialSource>)
-        .with_coder_workspaces(Arc::new(deployments) as Arc<dyn CoderWorkspaceSource>);
+    let service = HostServiceImpl::new(
+        config,
+        tddy_data.path(),
+        resolver,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_host_user_files(Arc::new(AnOperatorHome {
+        home: home.path().to_path_buf(),
+    }))
+    .with_host_tooling(Arc::new(AHostWithTheCoderCli))
+    .with_coder_accounts(Arc::clone(&accounts) as Arc<dyn CoderAccountSource>)
+    .with_coder_credentials(accounts as Arc<dyn CoderCredentialSource>)
+    .with_coder_workspaces(Arc::new(deployments) as Arc<dyn CoderWorkspaceSource>);
     ACoderWorld {
         service,
         _config_dir: config_dir,

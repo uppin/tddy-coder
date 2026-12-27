@@ -164,7 +164,10 @@ fn the_peer_whose_vault_is_locked() -> ThePeer {
     );
     assert_eq!(vaults.state(OWNER), VaultState::Locked);
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
-    let keypair = Arc::new(FileHostKeypair::new(dir.path().join("keys")));
+    let keypair = Arc::new(FileHostKeypair::with_fs(
+        dir.path().join("keys"),
+        tddy_fs_testing::disk_fs(),
+    ));
     let endpoint = Arc::new(AskpassEndpoint::new(prompts.clone(), keypair.clone()));
     let throttle = Arc::new(UnlockThrottle::default());
     let settle = SessionVaultSettle::new(
@@ -174,10 +177,15 @@ fn the_peer_whose_vault_is_locked() -> ThePeer {
         Some(endpoint.clone()),
     );
     let (logins, callers) = callers();
-    let service = HostServiceImpl::new(config_of(PEER), dir.path(), logins)
-        .with_caller_resolver(callers)
-        .with_host_prompts(prompts)
-        .with_host_keypair(keypair);
+    let service = HostServiceImpl::new(
+        config_of(PEER),
+        dir.path(),
+        logins,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(prompts)
+    .with_host_keypair(keypair);
     ThePeer {
         vaults,
         clock,
@@ -319,12 +327,20 @@ fn the_serving_daemon_reaching(peer: &ThePeer) -> TheServingDaemon {
     let room: Arc<dyn PeerForwarder> = Arc::new(TheCommonRoom {
         peer: Arc::clone(&peer.service),
     });
-    let service = HostServiceImpl::new(config.clone(), dir.path(), logins)
-        .with_caller_resolver(callers)
-        .with_host_prompts(Arc::new(InMemoryHostPromptRegistry::new()))
-        .with_host_key_pins(Arc::new(HostKeyPins::open(dir.path())))
-        .with_eligible_daemon_source(Arc::new(ThePeerIsOnline))
-        .with_common_room(CommonRoom::new(room, &config));
+    let service = HostServiceImpl::new(
+        config.clone(),
+        dir.path(),
+        logins,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(Arc::new(InMemoryHostPromptRegistry::new()))
+    .with_host_key_pins(Arc::new(HostKeyPins::with_fs(
+        dir.path(),
+        tddy_fs_testing::disk_fs(),
+    )))
+    .with_eligible_daemon_source(Arc::new(ThePeerIsOnline))
+    .with_common_room(CommonRoom::new(room, &config));
     TheServingDaemon { service, _dir: dir }
 }
 

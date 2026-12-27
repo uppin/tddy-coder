@@ -124,13 +124,15 @@ fn a_service(data_dir: PathBuf, os_user: &str, max_attachment_bytes: u64) -> Wor
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("load config");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("load config");
 
     WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
         config,
         data_dir,
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string())),
+        tddy_fs_testing::disk_fs(),
     )
 }
 

@@ -113,6 +113,7 @@ fn a_host_service(data: &tempfile::TempDir, deadline: u64) -> HostServiceImpl {
         },
         data.path(),
         test_user_resolver(),
+        tddy_fs_testing::disk_fs(),
     )
     .with_host_lifecycles(Arc::new(HostLifecycles::new(Arc::new(TheDevboxKind(
         Arc::new(ARunningDevbox {

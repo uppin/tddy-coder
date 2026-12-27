@@ -177,8 +177,9 @@ impl DaemonSessionHost {
             )
             .await;
         }
-        let there = tddy_worktree_service::worktrees::path_is_present(&worktree)
-            .map_err(|error| error.to_string())?;
+        let there =
+            tddy_worktree_service::worktrees::path_is_present_on(&tddy_fs::DiskFs, &worktree)
+                .map_err(|error| error.to_string())?;
         if there && !planned_present {
             return Err(close_task::reappeared());
         }
@@ -186,7 +187,10 @@ impl DaemonSessionHost {
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::worktrees::force_remove_worktree_under_repo(
-                &git, &repo, &worktree,
+                &git,
+                &tddy_fs::DiskFs,
+                &repo,
+                &worktree,
             )
         })
         .await

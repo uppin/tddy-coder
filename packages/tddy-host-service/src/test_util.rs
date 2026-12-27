@@ -27,14 +27,14 @@ const USERS_YAML: &str = "- github_user: \"testuser\"\n  os_user: \"testdev\"\n"
 pub fn test_config() -> DaemonConfig {
     let dir = tempfile::tempdir().expect("create temp dir for test config");
     let path = dir.path().join("config.yaml");
-    tddy_fs::Fs::write(&tddy_fs::DiskFs, &path, CONFIG_YAML.as_bytes()).expect("write test config");
-    tddy_fs::Fs::write(
-        &tddy_fs::DiskFs,
-        &dir.path().join("users.yaml"),
-        USERS_YAML.as_bytes(),
-    )
-    .expect("write test users");
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("load test config")
+    // The config is read once, here, so it needs no disk: an in-memory tree at the same paths.
+    let fs = tddy_fs_mem::MemFs::new();
+    tddy_fs_contract::Fs::create_dir_all(&fs, dir.path())
+        .expect("create the test config directory");
+    tddy_fs_contract::Fs::write(&fs, &path, CONFIG_YAML.as_bytes()).expect("write test config");
+    tddy_fs_contract::Fs::write(&fs, &dir.path().join("users.yaml"), USERS_YAML.as_bytes())
+        .expect("write test users");
+    DaemonConfig::load_on(&fs, &path).expect("load test config")
 }
 
 /// The standard test token resolver: [`TEST_TOKEN`] is [`TEST_USER`], everything else is nobody.
@@ -65,14 +65,17 @@ pub fn test_caller_resolver() -> SessionCallerResolver {
 }
 
 /// Build a [`HostServiceImpl`] rooted at `tddy_data_dir` with the standard test resolvers.
-pub fn test_service(tddy_data_dir: &Path) -> HostServiceImpl {
-    HostServiceImpl::new(test_config(), tddy_data_dir, test_user_resolver())
+pub fn test_service(tddy_data_dir: &Path, fs: Arc<dyn tddy_fs_contract::Fs>) -> HostServiceImpl {
+    HostServiceImpl::new(test_config(), tddy_data_dir, test_user_resolver(), fs)
         .with_caller_resolver(test_caller_resolver())
 }
 
 /// [`test_service`], for a caller that already owns the path.
-pub fn test_service_owned(tddy_data_dir: PathBuf) -> HostServiceImpl {
-    test_service(&tddy_data_dir)
+pub fn test_service_owned(
+    tddy_data_dir: PathBuf,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+) -> HostServiceImpl {
+    test_service(&tddy_data_dir, fs)
 }
 
 /// Encrypt `plaintext` the way the browser does — RSA-OAEP(SHA-256) under a host's published SPKI

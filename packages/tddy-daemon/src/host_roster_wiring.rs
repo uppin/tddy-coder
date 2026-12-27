@@ -103,6 +103,7 @@ impl RosterHostDirectory {
             use tddy_host_service::host_tooling::HostToolingProbe as _;
             let probe = tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(
                 &probe_config,
+                std::sync::Arc::new(tddy_fs::DiskFs),
             );
             let probe = match &user_runner {
                 Some(runner) => probe.with_user_runner(Arc::clone(runner)),
@@ -123,8 +124,9 @@ impl RosterHostDirectory {
         os_user: &str,
     ) -> Vec<tddy_service::proto::host::DerivedHost> {
         let user_files = match &self.user_runner {
-            Some(runner) => SpawnedHostUserFiles::default().with_user_runner(Arc::clone(runner)),
-            None => SpawnedHostUserFiles::default(),
+            Some(runner) => SpawnedHostUserFiles::new(std::sync::Arc::new(tddy_fs::DiskFs))
+                .with_user_runner(Arc::clone(runner)),
+            None => SpawnedHostUserFiles::new(std::sync::Arc::new(tddy_fs::DiskFs)),
         };
         let mut derived = SshConfigDerivedHosts::new(
             Arc::new(user_files) as Arc<dyn tddy_host_service::host_private_key::HostUserFiles>,

@@ -82,7 +82,7 @@ fn write_session_metadata(session_dir: &std::path::Path, repo_path: Option<&str>
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta).unwrap();
 }
 
 /// AC(hd-1) — SESSION_ARTIFACT resolves under the caller's os_user data root.
@@ -92,8 +92,9 @@ fn read_host_document_resolves_session_artifact_scope_under_the_callers_os_user(
     let (data, _session_dir) = a_session_with_artifacts(Some(("PRD.md", b"plan")), None);
 
     // When
-    let doc = read_host_document_bytes(
+    let doc = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -118,8 +119,9 @@ fn read_host_document_resolves_session_upload_scope_with_upload_id_slash_file_na
     let (data, _session_dir) = a_session_with_artifacts(None, Some(("u1", "notes.txt", b"notes")));
 
     // When
-    let doc = read_host_document_bytes(
+    let doc = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -164,8 +166,9 @@ fn read_host_document_resolves_project_repo_scope_under_the_projects_main_repo_p
     .unwrap();
 
     // When
-    let doc = read_host_document_bytes(
+    let doc = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -189,8 +192,9 @@ fn read_host_document_refuses_a_relative_path_with_dotdot_segments() {
     let (data, _session_dir) = a_session_with_artifacts(Some(("PRD.md", b"x")), None);
 
     // When / Then
-    let err = read_host_document_bytes(
+    let err = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -216,8 +220,9 @@ fn read_host_document_refuses_a_session_upload_path_that_names_no_drop() {
     let (data, _session_dir) = a_session_with_artifacts(None, Some(("u1", "notes.txt", b"notes")));
 
     // When — the file is addressed without its drop
-    let err = read_host_document_bytes(
+    let err = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -247,8 +252,9 @@ fn read_host_document_refuses_an_absolute_relative_path() {
     let (data, _session_dir) = a_session_with_artifacts(Some(("PRD.md", b"x")), None);
 
     // When / Then
-    let err = read_host_document_bytes(
+    let err = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -273,8 +279,9 @@ fn read_host_document_refuses_a_file_over_the_cap_without_truncating() {
     );
 
     // When / Then
-    let err = read_host_document_bytes(
+    let err = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -297,8 +304,9 @@ fn read_host_document_returns_bytes_verbatim_for_a_binary_file() {
     let (data, _session_dir) = a_session_with_artifacts(Some(("img.bin", &bin)), None);
 
     // When
-    let doc = read_host_document_bytes(
+    let doc = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -347,8 +355,9 @@ fn read_host_document_refuses_a_worktree_relative_path_not_surfaced_by_the_listi
     write_session_metadata(&session_dir, Some(repo.path().to_str().unwrap()));
 
     // When / Then — the gitignored file is not surfaced by the listing, so it is refused
-    let err = read_host_document_bytes(
+    let err = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -378,8 +387,9 @@ fn read_host_document_refuses_a_symlinked_file_escaping_the_scope_root() {
     std::os::unix::fs::symlink(&outside_file, artifacts.join("escape.md")).unwrap();
 
     // When / Then — the symlink resolves outside the artifacts root, so it is refused
-    let err = read_host_document_bytes(
+    let err = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),

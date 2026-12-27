@@ -126,6 +126,7 @@ impl LaunchSessions {
             let trunk = main_branch_ref_of(&self.git_program()?, &projects_dir, &project)?;
             let worktree = ensure_session_home_worktree(
                 &self.git_program()?,
+                &tddy_fs::DiskFs,
                 &repo_root,
                 &worktrees_root,
                 &project.project_id,
