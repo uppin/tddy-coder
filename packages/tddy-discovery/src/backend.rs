@@ -24,6 +24,9 @@ use crate::discovery::extract_final_answer;
 use crate::openai::{discovery_tool_definitions, ChatCompletionRequest, ChatMessage, OpenAiClient};
 use crate::tools::ToolExecutor;
 
+/// Tells the time a model request is measured with; a test moves its own by hand.
+type Clock = std::sync::Arc<dyn Fn() -> std::time::Instant + Send + Sync>;
+
 /// A specialized agent's discovery backend — drives the multi-turn model loop for one
 /// [`SpecializedAgentDef`].
 ///
@@ -42,6 +45,7 @@ pub struct SpecializedAgentBackend {
     max_turns: u32,
     /// The filesystem port the loop's local tools and the request's prompt file are read through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    clock: Clock,
 }
 
 impl SpecializedAgentBackend {
@@ -56,6 +60,7 @@ impl SpecializedAgentBackend {
             api_key: def.api_key.clone(),
             max_turns: def.max_turns,
             fs,
+            clock: std::sync::Arc::new(std::time::Instant::now),
         }
     }
 }
@@ -149,11 +154,11 @@ impl CodingBackend for SpecializedAgentBackend {
                 max_tokens: None,
             };
 
-            let request_started = std::time::Instant::now();
+            let request_started = (self.clock)();
             let response = client.complete(req).await.map_err(|e| {
                 BackendError::InvocationFailed(format!("SpecializedAgentBackend: {e}"))
             })?;
-            let request_elapsed = request_started.elapsed();
+            let request_elapsed = (self.clock)().duration_since(request_started);
 
             if let Some(ref sink) = request.progress_sink {
                 sink.emit(&ProgressEvent::TaskProgress {
@@ -460,22 +465,24 @@ mod tests {
     /// (both silent).
     #[tokio::test]
     async fn invoke_emits_a_task_progress_event_with_elapsed_time_after_each_request() {
-        // Given — a mock server that delays its final-answer response by 150ms
+        // Given — a clock that moves only while the model answers, by 2.5 seconds
+        let now = Arc::new(Mutex::new(std::time::Instant::now()));
+        let moved_by_the_answer = now.clone();
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
-            .respond_with(
-                ResponseTemplate::new(200)
-                    .set_body_json(final_answer_response("src/lib.rs:1-1"))
-                    .set_delay(std::time::Duration::from_millis(150)),
-            )
+            .respond_with(move |_: &wiremock::Request| {
+                *moved_by_the_answer.lock().unwrap() += std::time::Duration::from_millis(2500);
+                ResponseTemplate::new(200).set_body_json(final_answer_response("src/lib.rs:1-1"))
+            })
             .mount(&server)
             .await;
 
-        let backend = SpecializedAgentBackend::from_def(
+        let mut backend = SpecializedAgentBackend::from_def(
             &a_def(server.uri(), "qwen2.5-coder:7b", 6),
             tddy_fs_testing::disk_fs(),
         );
+        backend.clock = Arc::new(move || *now.lock().unwrap());
         let recorded: Arc<Mutex<Vec<tddy_core::ProgressEvent>>> = Arc::new(Mutex::new(Vec::new()));
         let recorded_for_sink = recorded.clone();
         let progress_sink = tddy_core::backend::ProgressSink::new(move |ev| {
@@ -493,7 +500,7 @@ mod tests {
             .await
             .expect("invoke must succeed when the model produces a final answer");
 
-        // Then — exactly one TaskProgress event, naming turn 1/6 with a plausible elapsed time
+        // Then — exactly one TaskProgress event, naming turn 1/6 and the time the answer took
         let events = recorded.lock().unwrap();
         assert_eq!(
             events.len(),
@@ -502,16 +509,7 @@ mod tests {
         );
         match &events[0] {
             tddy_core::ProgressEvent::TaskProgress { description, .. } => {
-                assert!(
-                    description.starts_with("turn 1/6: model request complete ("),
-                    "description must name the turn and total; got {description:?}"
-                );
-                // The mock delayed its response by 150ms; the reported elapsed time must reflect
-                // real wall-clock time, not a hardcoded placeholder.
-                assert!(
-                    description.contains("0.1") || description.contains("0.2"),
-                    "elapsed time must reflect the mock's ~150ms delay; got {description:?}"
-                );
+                assert_eq!(description, "turn 1/6: model request complete (2.5s)");
             }
             other => panic!("expected ProgressEvent::TaskProgress, got {other:?}"),
         }

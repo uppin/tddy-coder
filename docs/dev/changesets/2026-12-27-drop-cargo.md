@@ -58,6 +58,11 @@ Feature docs: [build/bazel.md](../../ft/build/bazel.md).
   its own cache, shared by every worktree.
 - **The musl build is deleted, not ported.** Porting it to Bazel was the alternative, for a binary
   nothing uses. The orchestrator approved the deletion.
+- **The pull requests that landed just before this one skipped Bazel** (operator, 2026-12-27: #1440,
+  #1438, #1430, #1405, #1411, #1435, #1441). What Bazel shows red on `master` is fixed here, where
+  `Rust tests` and `Rust lint` are Bazel's and required. First one: a `tddy-discovery` test accepted
+  only 0.1 s or 0.2 s for a reply delayed by 150 ms, and failed on a loaded runner at 0.3 s. The
+  backend reads a clock now, and the test moves it by hand instead of waiting.
 - **macOS is unproven.** The Bazel build of `tddy-desktop` on macOS has not been run; the operator
   deferred that check on 2026-12-27, and it does not hold this change.
 - **Every nextest binary has a Bazel target.** The names of the tests are compared as well, on this
