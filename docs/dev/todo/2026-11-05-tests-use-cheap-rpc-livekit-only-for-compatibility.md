@@ -28,7 +28,7 @@ first as the first slice of this one.
 
 | Package | Files | Examples |
 |---|---:|---|
-| `tddy-daemon` | 11 | `multi_host_acceptance`, `session_room_cross_host_acceptance`, `session_attach_cross_host_acceptance`, `split_session_resume_acceptance`, `staging_forwarding_acceptance`, `remote_managed_worktree_cross_host_acceptance`, `session_agent_remote_acceptance`, `relay_e2e_acceptance`, `first_login_enrolment_acceptance`, `runtime_signing_identity_acceptance`, `common_room_key_trust_acceptance` |
+| `tddy-daemon` | 11 | `multi_host_acceptance`, `session_room_cross_host_acceptance`, `session_attach_cross_host_acceptance`, `split_session_resume_acceptance`, `staging_forwarding_acceptance`, `remote_managed_worktree_cross_host_acceptance`, `session_agent_remote_acceptance`, `relay_forwarding_acceptance`, `first_login_enrolment_acceptance`, `runtime_signing_identity_acceptance`, `common_room_key_trust_acceptance` |
 | `tddy-daemon-livekit` | 9 | `livekit_peer_daemons_acceptance`, `forward_to_peer_shared_registry`, `forwarded_rpc_is_stamped_by_the_receiver`, `session_room_livekit_acceptance`, four `common_room_*` repros, `livekit_integration_status` |
 | `tddy-livekit` | 8 | `rpc_scenarios`, `rpc_client_factory`, `rpc_three_participant_forward`, `room_connector`, `room_roster_livekit`, `broadcast_and_room_metadata`, `participant_metadata_acceptance`, `acp_session_livekit` |
 | `tddy-e2e` | 4 | `livekit_terminal_rpc`, `terminal_service_livekit`, `token_generation_livekit`, `token_service_livekit` |
@@ -63,7 +63,7 @@ discovery surface of clause 1. `CommonRoomPeerRegistry::sync_from_participant_fi
 transport-neutral snapshot entry (the LiveKit loop's classifier, shared), and `tddy-room-testkit`
 is the in-memory hub — rooms, advertisements, registry attach, participant RPC serving, a
 `PeerForwarder`, broadcasts, and a silenced-participant model. Four `tddy-daemon` suites converted
-(`relay_e2e_acceptance`, `session_attach_cross_host_acceptance`, `multi_host_acceptance`,
+(`relay_forwarding_acceptance`, `session_attach_cross_host_acceptance`, `multi_host_acceptance`,
 `staging_forwarding_acceptance`; 20 tests, seconds instead of container minutes) and left the
 placement test's remaining set, now 11. `remote_git_livekit_acceptance` stays: the shipped
 `tddy-remote-git-repo` shim itself speaks LiveKit, so that suite tests a LiveKit product feature,

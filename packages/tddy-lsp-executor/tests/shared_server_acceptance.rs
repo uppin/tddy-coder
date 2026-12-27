@@ -1,4 +1,4 @@
-//! End-to-end: drive the real `TddyLspExecutor` (target discovery → registry → LSP client)
+//! In one process: drive the real `TddyLspExecutor` (target discovery → registry → LSP client)
 //! against the deterministic `fake_lsp` server, over a two-target Rust workspace. Proves the
 //! headline contract: two targets in one workspace share a single reused server, and queries
 //! resolve through it.
@@ -23,7 +23,7 @@ struct TempRepo {
 impl TempRepo {
     fn with_build_yaml(body: &str) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "tddy-lsp-executor-e2e-{}-{}",
+            "tddy-lsp-executor-shared-server-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));

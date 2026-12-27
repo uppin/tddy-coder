@@ -27,7 +27,7 @@ test  //packages/tddy-daemon:test-orchestrator_target_start_acceptance
 test  //packages/tddy-daemon:test-plan_dialog_acceptance
 test  //packages/tddy-daemon:test-provider_model_probe
 test  //packages/tddy-daemon:test-provider_route_listing_acceptance
-test  //packages/tddy-daemon:test-relay_e2e_acceptance
+test  //packages/tddy-daemon:test-relay_forwarding_acceptance
 test  //packages/tddy-daemon:test-relay_idle_shutdown_acceptance
 test  //packages/tddy-daemon:test-relay_idle_wired_acceptance
 test  //packages/tddy-daemon:test-relay_runtime_acceptance
