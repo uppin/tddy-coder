@@ -101,22 +101,22 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("lints the whole workspace whenever the gate builds and the change can reach Rust, selection or not", () => {
+  test("lints whenever the gate builds and the change can reach Rust, whatever is switched off", () => {
     // When
     const lint = job("bazel-lint");
 
     // Then
     expect(lint.needs).toBe("gate");
-    expect(lint.if).toBe(selectJob().if);
+    expect(lint.if).toBe("needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'");
   });
 
   test("a run the gate does not build leaves the check skipped, not green", () => {
     // When
-    const [sum] = Object.values(bazel().jobs).filter((of) => of.name === "Rust tests");
+    const sum = job("bazel");
 
     // Then
     expect(sum.needs).toContain("gate");
-    expect(sum.if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(sum.if).toBe("${{ inputs.disabled_checks && always() && needs.gate.outputs.build != 'false' }}");
   });
 
   test("runs on GitHub's Ubuntu 24.04 x86_64 runner, pinned rather than ubuntu-latest, with a bounded timeout", () => {

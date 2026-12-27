@@ -41,7 +41,7 @@ describe("the Bazel check", () => {
     const [key] = shards();
 
     // When
-    const sum = Object.values(jobs()).find((job) => job.name === "Rust tests");
+    const sum = jobs().bazel;
 
     // Then
     expect([sum?.needs].flat()).toContain(key);

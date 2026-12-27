@@ -61,7 +61,8 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, b
     launcher,
     [
       "#!/bin/bash",
-      `{ printf '%s\\x1f' "$@"; printf '\\x1e'; } >> '${log}'`,
+      // A query file is recorded as the expression it holds: the script deletes it when it ends.
+      `{ for a in "$@"; do case "$a" in --query_file=*) a="$(<"\${a#*=}")" ;; esac; printf '%s\\x1f' "$a"; done; printf '\\x1e'; } >> '${log}'`,
       'for a in "$@"; do case "$a" in --*) ;; *) command="$a"; break ;; esac; done',
       `[ -f '${dir}'/"$command.out" ] && cat '${dir}'/"$command.out"`,
       // One process per answer, not per argument: a lint names thousands.

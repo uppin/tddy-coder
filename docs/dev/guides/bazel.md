@@ -120,12 +120,13 @@ In a [snapshot-mode worktree](ci.md#snapshot-only-worktree-mode), `scripts/bazel
 ```bash
 scripts/bazel-lint.sh                             # clippy and rustfmt over everything
 scripts/bazel-lint.sh //packages/tddy-core/...    # over part of it
+scripts/bazel-lint.sh --targets-from <file>       # over the labels a file names, one a line
 scripts/bazel-lint.sh --fix-format [<label>...]   # rewrite the formatting, then lint
 scripts/bazel-lint.sh --list-uncovered            # the files clippy cannot see (no Bazel run)
 ```
 
 `.bazelrc` defines the two configs the script builds with: `lint` (the clippy aspect, `-Dwarnings`) and `format`
-(the rustfmt aspect). The `Bazel lint` job runs the script over everything ([ci.md § Bazel check](ci.md#bazel-check)).
+(the rustfmt aspect). The `Rust lint` check runs the script over the targets a change is in ([ci.md § Bazel check](ci.md#bazel-check)).
 
 **A lint by hand can pass while checking nothing.** An aspect's checks are outputs of their own. Without
 `--output_groups=clippy_checks` (or `rustfmt_checks`) Bazel applies the aspect, never runs the tool, and reports
@@ -138,7 +139,8 @@ against each way of passing on nothing:
 - **No wildcard build.** The script builds the Rust rules `bazel cquery` lists, the canaries apart. `//...` skips
   `manual` targets, and every `cargo_build_script`'s binary is one.
 - **Targets this host cannot build** (`target_compatible_with`) are named and left out. Bazel skips them and
-  reports success, so a run that can build none of its targets fails.
+  reports success, so a run that can build none of its targets fails, except with `--targets-from`:
+  a change may touch another platform's code only.
 - **Skipping tags.** rules_rust's aspects pass over a target tagged `no-clippy`, `no-lint`, `no-rustfmt` or
   `no-format`. `scripts/bazel-lint.test.ts` fails on such a tag.
 - **rustfmt over the crate roots.** A run over everything also format-checks every workspace member's

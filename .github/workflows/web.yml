@@ -20,6 +20,10 @@ name: Web
 # A package declares what its tests need in its package.json `tddyCi.needs`; a shard prepares only
 # what its own share needs.
 
+# This workflow is switched off (operator, 2026-12-27): CI runs only `Rust lint`. A job whose
+# condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
+# on, delete that prefix from its `if` and from the `gate`'s where it has one. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md
+
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -33,6 +37,12 @@ on:
           with `release` runs this with it first: the desktop jobs there take its web bundle.
         required: false
         default: ""
+      disabled_checks:
+        description: >-
+          Run the checks that are switched off since 2026-12-27 (docs/dev/guides/ci.md § What runs today).
+        type: boolean
+        required: false
+        default: false
 
 # Keyed on the event too, so a manual dispatch never cancels the pull_request run of the same branch.
 concurrency:
@@ -46,12 +56,13 @@ permissions:
 
 jobs:
   gate:
+    if: inputs.disabled_checks # TODO(re-enable)
     uses: ./.github/workflows/build-gate.yml
 
   build:
     name: Web build
     needs: gate
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
+    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only' # TODO(re-enable)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -91,7 +102,7 @@ jobs:
   lint:
     name: Web lint
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' # TODO(re-enable)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -139,7 +150,7 @@ jobs:
   tests:
     name: Web tests shard ${{ matrix.shard }}/3
     needs: gate
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
+    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only' # TODO(re-enable)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:

@@ -5,6 +5,7 @@ import {
   type Change,
   fullRebuildReason,
   type Graph,
+  lintScope,
   parseCliArgs,
   parseNameStatus,
   parseQueryJsonl,
@@ -70,6 +71,84 @@ const directives = (list: string) =>
     .split("\n")
     .map((line) => line.replace(/#.*/, "").trim())
     .filter((line) => line.length > 0);
+
+describe("what the lint covers", () => {
+  const rust = (label: string, kind: string, sources: string[], more: Partial<Rule> = {}): Rule => ({ ...rule(label, kind, sources), sources, ...more });
+  /** Every target of a package holds all its files as data, as the `tddy_rust_crate` macro gives them. */
+  const CORE_FILES = ["Cargo.toml", "build.rs", "src/lib.rs", "tests/shape.rs", "tests/size.rs", "tests/support/mod.rs", "docs/core.md"].map((file) => `//packages/core:${file}`);
+  const core = (name: string, kind: string, sources: string[], more: Partial<Rule> = {}) =>
+    rust(`//packages/core:${name}`, kind, sources.map((file) => `//packages/core:${file}`), { inputs: CORE_FILES, ...more });
+  const LINTED: Graph = {
+    packages: ["", "packages/core", "packages/app"],
+    rules: [
+      core("core", "rust_library", ["src/lib.rs"]),
+      core("core-unit", "rust_test", [], { crate: "//packages/core:core" }),
+      core("test-shape", "rust_test", ["tests/shape.rs", "tests/support/mod.rs"]),
+      core("test-size", "rust_test", ["tests/size.rs", "tests/support/mod.rs"]),
+      core("build-script_", "rust_binary", ["build.rs"], { tags: ["manual"] }),
+      rule("//packages/core:core-cargo-files", "filegroup", CORE_FILES),
+      rust("//packages/app:app", "rust_library", ["//packages/app:src/lib.rs"], { inputs: ["//packages/app:src/lib.rs", "//packages/core:core"] }),
+    ],
+  };
+  const lintOf = (...changes: Change[]) => lintScope(changes, LINTED);
+  const targets = (...names: string[]) => ({ lint: "changed" as const, targets: names.map((name) => `//packages/core:${name}`) });
+  const ALL_OF_CORE = targets("build-script_", "core", "core-unit", "test-shape", "test-size");
+
+  test("a changed library is linted with its own unit tests, and nothing that depends on it", () => {
+    expect(lintOf(modified("packages/core/src/lib.rs"))).toEqual(targets("core", "core-unit"));
+  });
+
+  test("a changed test is linted alone, and a file tests share with each test that compiles it", () => {
+    expect(lintOf(modified("packages/core/tests/shape.rs"))).toEqual(targets("test-shape"));
+    expect(lintOf(modified("packages/core/tests/support/mod.rs"))).toEqual(targets("test-shape", "test-size"));
+  });
+
+  test("a changed build script is linted, though its target is manual", () => {
+    expect(lintOf(modified("packages/core/build.rs"))).toEqual(targets("build-script_"));
+  });
+
+  test.each([modified("packages/core/BUILD.bazel"), modified("packages/core/Cargo.toml"), deleted("packages/core/src/old.rs")])(
+    "%o lints its whole package and no other",
+    (change) => {
+      expect(lintOf(change)).toEqual(ALL_OF_CORE);
+    },
+  );
+
+  test("a change that is no Rust source lints nothing", () => {
+    expect(lintOf(modified("docs/dev/guides/ci.md"), modified("packages/core/docs/core.md"), deleted("docs/old.md"))).toEqual({ lint: "none", targets: [] });
+  });
+
+  test.each(["MODULE.bazel", ".bazelrc", "bazel/rust.bzl", "Cargo.lock", "Cargo.toml", "scripts/bazel-lint.sh", "tools/lint-canary/canaries.txt"])(
+    "a change to %s, which can change how everything is linted, lints everything",
+    (path) => {
+      expect(lintOf(modified("packages/core/src/lib.rs"), modified(path))).toEqual({ lint: "everything", targets: [] });
+    },
+  );
+
+  test("everything is linted when everything is asked for", () => {
+    expect(lintScope([], LINTED, { all: true })).toEqual({ lint: "everything", targets: [] });
+  });
+
+  test("the sources and the crate of a target come from Bazel's own answer", () => {
+    // Given
+    const attribute = (name: string, value: object) => ({ name, ...value });
+    const line = (name: string, ...attributes: object[]) => JSON.stringify({ type: "RULE", rule: { name, ruleClass: "rust_test", attribute: attributes, ruleInput: [] } });
+
+    // When
+    const { rules } = parseQueryJsonl(
+      [
+        line("//a:test-x", attribute("srcs", { stringListValue: ["//a:tests/x.rs"] })),
+        line("//a:a-unit", attribute("crate", { stringValue: "//a:a" })),
+      ].join("\n"),
+    );
+
+    // Then
+    expect(rules.map(({ sources, crate }) => ({ sources, crate }))).toEqual([
+      { sources: ["//a:tests/x.rs"], crate: undefined },
+      { sources: [], crate: "//a:a" },
+    ]);
+  });
+});
 
 describe("full-rebuild triggers", () => {
   test.each([
@@ -420,8 +499,9 @@ describe("query parser", () => {
         kind: "rust_test",
         tags: ["external", "nonhermetic", "qemu"],
         inputs: ["//packages/vm:tests/boot.rs", "//packages/vm:vm", "@crates//:serde"],
+        sources: [],
       },
-      { label: "//:workspace-cargo-files", kind: "filegroup", tags: [], inputs: [] },
+      { label: "//:workspace-cargo-files", kind: "filegroup", tags: [], inputs: [], sources: [] },
     ]);
     expect([...graph.packages].sort()).toEqual(["", "packages/vm"]);
   });

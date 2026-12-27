@@ -25,7 +25,7 @@ const needsOf = (job: Job) => [job.needs ?? []].flat();
 const jobsNamed = (name: string): [string, Job][] =>
   files().flatMap((file) =>
     Object.entries(workflow(file).jobs)
-      .filter(([, job]) => job.name === name)
+      .filter(([key, job]) => job.name === name && !key.endsWith("-placeholder"))
       .map(([key, job]): [string, Job] => [`${file}:${key}`, job]),
   );
 const theOnlyJobNamed = (name: string): [string, Job] => {
