@@ -10,8 +10,6 @@
 //! `RdpServer` uses `Rc` internally (making its futures `!Send`), so `FakeRdpServer`
 //! runs on a dedicated OS thread with a single-threaded Tokio runtime and a `LocalSet`.
 
-#![allow(unexpected_cfgs)]
-
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

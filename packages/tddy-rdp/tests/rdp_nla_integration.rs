@@ -9,8 +9,6 @@
 //! `RdpServer` uses `Rc` internally (its futures are `!Send`), so each desktop runs on a
 //! dedicated OS thread with a current-thread Tokio runtime and a `LocalSet`.
 
-#![allow(unexpected_cfgs)]
-
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::time::Duration;
 
