@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
@@ -14,7 +16,7 @@ import { join } from "node:path";
  * Plan: docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-pr-checks.md (#bazel-rust-3 11/12)
  */
 
-type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
+type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
 type Job = {
   name?: string;
   uses?: string;
@@ -204,15 +206,40 @@ describe("the Bazel workflow", () => {
     expect(stepRunning(changed, /rm -rf/)?.if).toBe("steps.scope.outputs.scope == 'everything'");
   });
 
-  test("a pull request is compared with master, a push to master with the commit before it, and a manual run there takes everything", () => {
-    // When
-    const select = stepRunning(job("bazel-changed"), /bazel-affected\.ts/);
+  /** The range the selection step picks, with the scripts it runs replaced by a print of their arguments. */
+  const rangeFor = (env: { EVENT: string; REF: string; CRATES_WANTED: string }) => {
+    const select = stepRunning(job("bazel-changed"), /bazel-affected\.ts/)?.run ?? "";
+    const out = join(mkdtempSync(join(tmpdir(), "select-")), "output");
+    const script = `bun() { echo "$@"; }\n${select}`;
+    spawnSync("bash", ["-c", script], { env: { PATH: process.env.PATH, RUNNER_TEMP: "/t", GITHUB_OUTPUT: out, BEFORE: "before", HEAD: "head", ...env } });
+    return /bazel-affected\.ts (.*) --query/.exec(readFileSync(out, "utf8"))?.[1];
+  };
+
+  test.each([
+    ["a pull request is compared with master", { EVENT: "pull_request", REF: "refs/pull/1/merge", CRATES_WANTED: "true" }, "--master origin/master --head head"],
+    ["a push to master is compared with the commit before it", { EVENT: "push", REF: "refs/heads/master", CRATES_WANTED: "false" }, "--master before --head head"],
+    ["a push to master that has to fill the crate cache takes everything", { EVENT: "push", REF: "refs/heads/master", CRATES_WANTED: "true" }, "--all"],
+    ["a manual run on master takes everything", { EVENT: "workflow_dispatch", REF: "refs/heads/master", CRATES_WANTED: "false" }, "--all"],
+  ])("%s", (_, env, range) => {
+    expect(rangeFor(env)).toBe(range);
+  });
+
+  test("a push to master alone collects and saves the compiled third-party crates, once per state of what they are built from", () => {
+    // Given
+    const changed = job("bazel-changed");
+    const lookup = steps(changed).findIndex((step) => step.id === "crates");
+    const collect = indexRunning(changed, /bazel-crate-cache\.ts/);
+    const save = steps(changed).findIndex((step) => step.uses?.startsWith("actions/cache/save") && step.with?.path === "~/.cache/bazel-crate-cache");
 
     // Then
-    expect(select?.env).toMatchObject({ BEFORE: "${{ github.event.before }}" });
-    expect(select?.run).toMatch(/if \[ "\$EVENT" = push \]; then\s+range=\(--master "\$BEFORE" --head "\$HEAD"\)/);
-    expect(select?.run).toMatch(/refs\/heads\/master \]; then\s+range=\(--all\)/);
-    expect(select?.run).toMatch(/else\s+range=\(--master origin\/master --head "\$HEAD"\)/);
+    expect(steps(changed)[lookup].with).toMatchObject({ "lookup-only": true, path: "~/.cache/bazel-crate-cache" });
+    for (const input of ["MODULE.bazel", ".bazelversion", ".bazelrc", "Cargo.lock", "bazel/**"]) expect(steps(changed)[lookup].with?.key).toContain(`'${input}'`);
+    for (const index of [collect, save]) {
+      expect(steps(changed)[index].if).toContain("github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.crates.outputs.cache-hit != 'true'");
+    }
+    expect(collect).toBeLessThan(indexRunning(changed, /bazel-changed\.ts build/));
+    expect(save).toBeGreaterThan(indexRunning(changed, /bazel-changed\.ts check/));
+    expect(steps(changed)[save].if).toContain("steps.build.outcome == 'success'");
   });
 
   test("checks out the full history, which the cumulative diff from origin/master needs", () => {
