@@ -21,21 +21,29 @@ Tool-backed targeting pass that feeds [`code-restructuring`](code-restructuring/
 
 Rust crate path (directory with `Cargo.toml`). State scope in the output.
 
+A crate with a `BUILD.bazel` in a Bazel workspace is captured through Bazel, any other through cargo
+([which and why](../../../docs/ft/coder/rust-code-analysis.md#who-builds-the-tests)).
+
 ### 2. Establish a green baseline
 
 ```bash
-./test -p <crate>
+./test -p <crate>                      # a cargo crate
+bazel test //packages/<crate>:all      # a Bazel crate
 ```
 
 Do not analyze a red tree. Record pass/fail counts.
 
 ### 3. Collect coverage
 
-From the repo root (nix dev shell required — `llvm-cov` / `llvm-profdata` on PATH):
+From the repo root. cargo needs the nix dev shell (`llvm-cov` / `llvm-profdata` on PATH); Bazel needs only
+`bazel` or `bazelisk` on PATH, or `TDDY_BAZEL` naming one:
 
 ```bash
 tddy-tools analyze coverage --path packages/<crate> --coverage-dir coverage
 ```
+
+Read the `note:` lines, which `analyze report` repeats: each names a test that this host did not run, ran
+outside Bazel's sandbox, or saw fail. Coverage missing for that reason is not a finding about the code.
 
 Produces:
 
@@ -98,7 +106,8 @@ These records are what planning Step 2b reads, and they are the one thing this s
 Summarize for the developer:
 
 - Top CRAP functions from `report.html` (complex **and** untested)
-- Join rate from stderr (low join → complexity/coverage path mismatch)
+- Join rate from stderr. Closures with an expression body are never joined, so about 70% is normal; far less
+  points to a path mismatch between complexity and coverage
 - Duplicate signature groups (if run)
 - The records written or reconciled, by path
 - Whether any finding is already **claimed** by an open PR — if so it stays open, and say which PR

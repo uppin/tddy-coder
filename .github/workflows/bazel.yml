@@ -293,6 +293,15 @@ jobs:
           detailed_summary: true
           fail_on_failure: true
 
+      # One real capture of one crate's coverage through Bazel: the capture's unit tests stand a fake in for
+      # Bazel, and only this runs the coverage-harness build, the harnesses from their runfiles and the
+      # toolchain's llvm-cov. It runs on the one shard whose share builds tddy-tools, which it runs, also
+      # after a red test run: what it checks is not the shard's tests.
+      - name: Capture a crate's coverage through Bazel
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        timeout-minutes: 45
+        run: bun scripts/bazel-coverage-check.ts --shard "$RUNNER_TEMP/bazel-shard.txt"
+
   # What master ships is built with `-c opt`, where debug assertions are off: code that only breaks
   # there fails here, on the PR. The script first proves on //tools/release-canary that it can see it.
   bazel-release-check:

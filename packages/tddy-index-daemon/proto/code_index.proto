@@ -431,6 +431,7 @@ message AnalyzeEvent {
     CaptureFinished     capture_finished     = 5;
     // The terminal event of a `DuplicateTests` run: everything the detection found.
     DuplicateTestsFound duplicate_tests      = 6;
+    CaptureNotice       capture_notice       = 7;
   }
 }
 
@@ -440,6 +441,12 @@ message BuildStarted {}
 
 message BuildFinished {
   uint32 harnesses = 1;
+}
+
+// Something a `Coverage` run has to say about the tests it does not run, or runs outside their build
+// system's sandbox. One per thing: after the build, or when the harness that ignores a test is listed.
+message CaptureNotice {
+  string message = 1;
 }
 
 message HarnessStarted {
