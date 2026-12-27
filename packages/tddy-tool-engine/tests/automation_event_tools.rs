@@ -6,9 +6,6 @@
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-#[cfg(not(tddy_bazel_api))]
-use tddy_automations::api::limits;
-#[cfg(tddy_bazel_api)]
 use tddy_automations_api::api::limits;
 use tddy_tool_engine::automation_tools::{
     automation_tool_defs, CREATE_AUTOMATION, UPDATE_AUTOMATION,
