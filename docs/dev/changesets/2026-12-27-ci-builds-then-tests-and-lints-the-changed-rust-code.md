@@ -1,9 +1,11 @@
 # 2026-12-27 — CI builds the changed Rust code, then tests and lints it at the same time
 
-- **Operator decision.** One job on one runner, `Changed Rust code`, builds the libraries that the lint and the tests
-  both use first, then runs the tests and the lint in one Bazel command, which reuses them and links the programs.
+- **Operator decision.** One job on one runner, `Changed Rust code`, first compiles everything the lint needs: our
+  libraries, third-party crates and macros (`bazel/lint_prerequisites.bzl`). Then it runs the tests and the lint in one
+  Bazel command, which reuses all of that and links the test programs.
 - `Rust build`, `Rust tests` and `Rust lint` are real checks again: each is one result of that job. `Rust build`
-  stands for the libraries: a test or a program that does not compile turns the other two red. The placeholders are gone, and the two jobs that are off under those names have other names.
+  stands for the first step: a test or a program that does not compile turns the other two red. The placeholders are
+  gone, and the two jobs that are off under those names have other names.
 - A crate is selected whole when its production code changed, a test alone when only it changed, and everything when
   the module, the flags, `bazel/`, the root manifests or the lint changed. Crates that depend on a changed one are not
   selected.

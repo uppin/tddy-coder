@@ -15,8 +15,8 @@ name: Bazel
 #                         junit-rust-shard artifacts (scripts/bazel-junit.ts)
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
 #                         master ships (scripts/bazel-release-check.sh); in the sum
-#   Changed Rust code     builds the libraries of the changed crates, then tests and lints them at the same
-#                         time (scripts/bazel-changed.ts); on one runner
+#   Changed Rust code     compiles everything the lint of the changed crates needs, then tests and lints them
+#                         at the same time (scripts/bazel-changed.ts); on one runner
 #   Rust build, Rust tests, Rust lint
 #                         the checks the ruleset requires: the three results of that job
 #   Rust tests (all shards)
@@ -355,8 +355,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: df -h /
 
-  # The changed Rust code, on one runner: first the libraries that the lint and the tests both use, then the tests
-  # and the lint at the same time. One job, so that both reuse those libraries (scripts/bazel-changed.ts).
+  # The changed Rust code, on one runner: first everything the lint needs compiled, which the tests link too, then
+  # the tests and the lint at the same time. One job, so that both reuse it (scripts/bazel-changed.ts).
   # What changed is a crate whose production code changed, with its tests, or a changed test alone; a change that
   # can alter every target selects everything (`changedScope` in scripts/bazel-affected.ts). The three checks the
   # ruleset requires read this job's outputs.
@@ -447,7 +447,7 @@ jobs:
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
 
-      - name: Build the libraries that the lint and the tests use
+      - name: Compile what the lint and the tests need
         id: build
         if: steps.scope.outputs.scope != 'none'
         run: bun scripts/bazel-changed.ts build --selection "$RUNNER_TEMP/changed"

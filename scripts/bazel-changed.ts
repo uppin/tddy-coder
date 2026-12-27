@@ -1,5 +1,5 @@
 /**
- * Builds the libraries of the changed Rust code, then tests and lints it at the same time.
+ * Compiles everything the lint of the changed Rust code needs, then tests and lints it at the same time.
  *
  *   bun scripts/bazel-changed.ts build --selection <dir>
  *   bun scripts/bazel-changed.ts check --selection <dir>
@@ -96,9 +96,11 @@ const COMMON = ["--keep_going", "--skip_incompatible_explicit_targets"];
 
 function build(selection: string): boolean {
   const targets = join(selection, "build.txt");
-  console.error(`bazel-changed: building ${labelsOf(targets).length} library target(s)`);
+  console.error(`bazel-changed: compiling what the lint and the tests of ${labelsOf(targets).length} target(s) need`);
   if (labelsOf(targets).length === 0) return true;
-  return run("bazel-run.sh", "build", ...COMMON, `--target_pattern_file=${targets}`) === 0;
+  // The libraries themselves, and of everything else only its dependencies: no program is linked here.
+  const prerequisites = ["--aspects=//bazel:lint_prerequisites.bzl%lint_prerequisites", "--output_groups=lint_prerequisites"];
+  return run("bazel-run.sh", "build", ...COMMON, ...prerequisites, `--target_pattern_file=${targets}`) === 0;
 }
 
 function check(selection: string): boolean {

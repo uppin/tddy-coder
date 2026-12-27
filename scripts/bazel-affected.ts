@@ -242,7 +242,7 @@ const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_l
 export type ChangedScope = {
   scope: "everything" | "changed" | "none";
   reason: string;
-  /** built first: the libraries that linting and running `check` both use. No program: only a test's own run needs its */
+  /** what is prepared first: `check` and every library of this repository it uses, down to the programs its tests start */
   build: string[];
   /** linted, and tested where it is a test; of the `manual` targets only the production code, which is linted */
   check: string[];
@@ -313,7 +313,7 @@ function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[],
   return {
     scope: check.length > 0 ? scope : "none",
     reason,
-    build: sorted(librariesOf(checked, graph).map((r) => r.label)),
+    build: sorted(new Set([...librariesOf(checked, graph).map((r) => r.label), ...check])),
     check,
     tests: sorted(built.filter((r) => isTest(r) && !r.tags.includes("external") && !r.tags.includes("e2e")).map((r) => r.label)),
   };

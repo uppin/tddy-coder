@@ -90,7 +90,7 @@ describe("bazel-changed.ts", () => {
   };
   const selection = aSelection({ build: [LIBRARY, TEST], check: [LIBRARY, TEST], tests: [TEST] });
 
-  test("builds what the selection names, all of it, before anything is tested", () => {
+  test("builds what the lint and the tests of the selection need, and no program, before anything is tested", () => {
     // Given
     const bazel = aFakeBazel();
 
@@ -100,7 +100,13 @@ describe("bazel-changed.ts", () => {
     // Then
     expect(result.status).toBe(0);
     expect(bazel.calls().map((call) => call[0])).toEqual(["build"]);
-    expect(bazel.calls()[0]).toContain(`--target_pattern_file=${join(selection, "build.txt")}`);
+    expect(bazel.calls()[0]).toEqual(
+      expect.arrayContaining([
+        "--aspects=//bazel:lint_prerequisites.bzl%lint_prerequisites",
+        "--output_groups=lint_prerequisites",
+        `--target_pattern_file=${join(selection, "build.txt")}`,
+      ]),
+    );
   });
 
   test("a build that fails fails", () => {

@@ -101,7 +101,7 @@ describe("the changed Rust code", () => {
   const ALL_OF_CORE = {
     scope: "changed" as const,
     reason: "the change is in 1 package(s)",
-    build: [...inCore("core"), "//packages/testkit:testkit", "//packages/wire:wire"],
+    build: [...inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"],
     check: inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"),
     tests: inCore("core-unit", "test-shape"),
   };
@@ -116,13 +116,13 @@ describe("the changed Rust code", () => {
     expect(scopeOf(change)).toEqual(ALL_OF_CORE);
   });
 
-  test("the libraries that the lint and the tests both use are built first, and no program is", () => {
+  test("what is linted and every library that it or its tests use is prepared first", () => {
     // Given a test alone, which uses the library it tests and a testkit with a library of its own
     const { build, check } = scopeOf(modified("packages/core/tests/shape.rs"));
 
     // Then
     expect(check).toEqual(inCore("test-shape"));
-    expect(build).toEqual([...inCore("core"), "//packages/testkit:testkit", "//packages/wire:wire"]);
+    expect(build).toEqual([...inCore("core", "test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"]);
   });
 
   test("tests that are end-to-end or need the host are linted, not run", () => {
@@ -155,7 +155,7 @@ describe("the changed Rust code", () => {
       expect({ scope, reason }).toEqual({ scope: "everything", reason: path });
       expect(check).toEqual(expect.arrayContaining(["//packages/app:app", ...ALL_OF_CORE.check]));
       expect(check).not.toContain("//tools/lint-canary:library");
-      expect(build).not.toContain("//packages/core:build-script_");
+      expect(build).toEqual(expect.arrayContaining(check));
     },
   );
 
