@@ -8,8 +8,6 @@
 //! TLSPlain by comparing the received username and password, Apple Remote Desktop by computing
 //! the Diffie-Hellman secret from the server's own private key and decrypting the credentials.
 
-#![allow(unexpected_cfgs)]
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

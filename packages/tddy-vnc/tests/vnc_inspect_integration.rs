@@ -6,8 +6,6 @@
 //! selected. It serves no sign-in at all: inspect has to have everything it needs before one would
 //! begin.
 
-#![allow(unexpected_cfgs)]
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

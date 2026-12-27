@@ -4,8 +4,6 @@
 //! Tests decode the QR from the client's RGBA framebuffer to assert the full
 //! encode → BGRA wire → BGRA→RGBA conversion → QR decode pipeline is correct.
 
-#![allow(unexpected_cfgs)]
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
