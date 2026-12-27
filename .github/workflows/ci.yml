@@ -858,6 +858,7 @@ jobs:
           ./scripts/linux-desktop-packages.test.ts
           ./scripts/web-ci.test.ts
           ./scripts/cargo-free.test.ts
+          ./scripts/cargo-lock.test.ts
           ./scripts/livekit-ci-server.test.ts
           ./scripts/local-package-cache.test.ts
           ./scripts/vite-prebundle.test.ts
