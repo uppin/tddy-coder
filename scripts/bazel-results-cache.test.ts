@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { serveResults } from "./bazel-results-cache";
+import { type Options, serveResults } from "./bazel-results-cache";
 
 /** `scripts/bazel-results-cache.ts` keeps what a Bazel run compiled in a directory. */
 
@@ -10,11 +10,11 @@ const HASH = "a".repeat(64);
 const servers: ReturnType<typeof serveResults>[] = [];
 afterEach(() => servers.splice(0).forEach((server) => server.stop(true)));
 
-const aCache = (dir = mkdtempSync(join(tmpdir(), "results-")), from?: string) => {
-  const server = serveResults(dir, 0, from);
+const aCache = (dir = mkdtempSync(join(tmpdir(), "results-")), options: Options = {}) => {
+  const server = serveResults(dir, 0, options);
   servers.push(server);
   const at = (path: string) => new URL(path, server.url);
-  return { dir, get: (path: string) => fetch(at(path)), put: (path: string, body: string) => fetch(at(path), { method: "PUT", body }), dropOldest: (above: number | string) => fetch(at(`/oldest?above=${above}`), { method: "DELETE" }) };
+  return { dir, get: (path: string) => fetch(at(path)), put: (path: string, body: string) => fetch(at(path), { method: "PUT", body }), finish: (above: number | string, more = "") => fetch(at(`/finish?above=${above}${more}`), { method: "POST" }) };
 };
 
 describe("the results cache", () => {
@@ -70,7 +70,7 @@ describe("the results cache", () => {
     for (const hash of [USED, UNUSED]) await master.put(`/cas/${hash}`, `master's ${hash[0]}`);
     const own = aCache();
     await own.put(`/cas/${OWN}`, "from a run before");
-    const cache = aCache(own.dir, master.dir);
+    const cache = aCache(own.dir, { from: master.dir });
 
     // When
     const used = await cache.get(`/cas/${USED}`);
@@ -108,13 +108,92 @@ describe("the results cache", () => {
     await cache.get(`/cas/${READ}`);
 
     // Then
-    expect(await (await cache.dropOldest(30)).text()).toBe("dropped 0, kept 3: 30 bytes\n");
-    expect(await (await cache.dropOldest(25)).text()).toBe("dropped 1, kept 2: 20 bytes\n");
+    expect(await (await cache.finish(30)).text()).toBe("dropped 0, kept 3: 30 bytes\n");
+    expect(await (await cache.finish(25)).text()).toBe("dropped 1, kept 2: 20 bytes\n");
     expect(readdirSync(join(cache.dir, "cas")).sort()).toEqual([READ, NEW]);
     expect(readdirSync(cache.dir)).toContain("note.txt");
   });
 
   test("asks how much to keep before it drops anything", async () => {
-    expect((await aCache().dropOldest("")).status).toBe(400);
+    expect((await aCache().finish("")).status).toBe(400);
+  });
+
+  test("answers from a directory to read, and adds nothing of it", async () => {
+    // Given
+    const compiled = aCache();
+    await compiled.put(`/cas/${HASH}`, "a compiled crate");
+    const cache = aCache(undefined, { read: compiled.dir });
+
+    // Then
+    expect(await (await cache.get(`/cas/${HASH}`)).text()).toBe("a compiled crate");
+    expect(readdirSync(join(cache.dir, "cas"))).toEqual([]);
+  });
+});
+
+describe("the results cache of the job that runs the tests", () => {
+  const [RUN, LOG, PROGRAM] = ["b", "c", "d"].map((digit) => digit.repeat(64));
+  /** What Bazel stores for a test that passed: its directory of outputs by path and digest, and the digest of its log. */
+  const aPass = (log: string) => `\n\x20bazel-out/k8-fastbuild/testlogs/packages/tddy-rpc/test-echo/test.outputs\x1a\x44\x0a\x40${"e".repeat(64)}\x10\x05\x32\x44\x0a\x40${log}`;
+  const tests = (dir?: string) => aCache(dir, { tests: true });
+
+  test("keeps a pass, and what linking gave, but not the program", async () => {
+    // Given
+    const cache = tests();
+
+    // When
+    await cache.put(`/cas/${PROGRAM}`, "x".repeat(4_000_001));
+    await cache.put(`/ac/${PROGRAM}`, `the program is ${PROGRAM}`);
+    await cache.put(`/cas/${LOG}`, "test echo ... ok");
+    await cache.put(`/ac/${RUN}`, aPass(LOG));
+
+    // Then: with the digest of the program Bazel finds the pass, and it links again only what it has to run
+    expect(readdirSync(join(cache.dir, "cas"))).toEqual([LOG]);
+    expect(readdirSync(join(cache.dir, "ac")).sort()).toEqual([RUN, PROGRAM]);
+  });
+
+  test("keeps no pass without its log", async () => {
+    // Given
+    const cache = tests();
+    await cache.put(`/cas/${LOG}`, "x".repeat(4_000_001));
+
+    // When
+    await cache.put(`/ac/${RUN}`, aPass(LOG));
+
+    // Then
+    expect((await cache.get(`/ac/${RUN}`)).status).toBe(404);
+  });
+
+  /** A run in which Bazel looks for the test's result, and stores one only if the test passes. */
+  const aRun = async (dir: string | undefined, { passes, finish = "&failures=keep" }: { passes: boolean; finish?: string }) => {
+    const cache = tests(dir);
+    const found = (await cache.get(`/ac/${RUN}`)).status === 200;
+    if (!found && passes) {
+      await cache.put(`/cas/${LOG}`, "test echo ... ok");
+      await cache.put(`/ac/${RUN}`, aPass(LOG));
+    }
+    return { dir: cache.dir, found, said: await (await cache.finish(1_000, finish)).text() };
+  };
+
+  test("a test that passes after it failed with the same inputs is flaky, and runs each time", async () => {
+    // Given
+    const { dir } = await aRun(undefined, { passes: false });
+
+    // When
+    const runs = [await aRun(dir, { passes: true }), await aRun(dir, { passes: true }), await aRun(dir, { passes: true })];
+
+    // Then
+    expect(runs.map(({ found }) => found)).toEqual([false, false, false]);
+    for (const { said } of runs) expect(said).toContain("::warning::flaky: packages/tddy-rpc/test-echo passed, and failed before with the same inputs\n");
+  });
+
+  test("a test that was still running when its run was cancelled has not failed", async () => {
+    // Given
+    const { dir } = await aRun(undefined, { passes: false, finish: "" });
+
+    // When
+    const runs = [await aRun(dir, { passes: true }), await aRun(dir, { passes: true })];
+
+    // Then
+    expect(runs.map(({ found }) => found)).toEqual([false, true]);
   });
 });

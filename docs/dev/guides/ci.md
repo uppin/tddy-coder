@@ -41,12 +41,23 @@ two of them, and compiles only what neither holds:
 - **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
   missing.
 - **Size.** The whole workspace is 6.3 GB, 1.6 GB in the Actions cache. Above 8 GB a pull request's entry drops what was
-  used longest ago. `Drop superseded compiled results` keeps one entry of `master` and one per open pull request. If
+  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request. If
   the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
 
-The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s is
-only read: what the run uses of it is added to its own. The lint and the tests only read. A `--disk_cache` would keep a
-second copy of every test program.
+**The lint and the tests keep their results too** (`bazel-changed-v2-…-lint-…` and `-tests-…`), added up over the runs
+in the same way. So a run repeats only what failed or changed:
+
+- **Changed means: any file of the crate, or something it depends on.** The tests of a crate have all its files as
+  inputs, so one changed file runs all of that crate's tests again.
+- **The programs of the tests are not kept,** only their digests: together they take about 40 GB. Bazel finds the pass of
+  a test by the digest, and links a program again only when its test has to run (`--rewind_lost_inputs`).
+- **A failure is never kept.** Bazel stores only what succeeded, and no test is tried twice.
+- **A flaky test does not turn into a pass.** A test that passes with exactly the inputs it failed with before is named in
+  a warning on the job, and its pass is not kept: it runs in every run until its inputs change. A flaky test that passed
+  the first time is not noticed. The push to `master` runs it again, because a pull request's results are not `master`'s.
+
+The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
+only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.
 
 Every other check on this page is switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as

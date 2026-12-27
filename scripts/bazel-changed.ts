@@ -27,14 +27,16 @@ export type BuildEvent = {
     targetCompleted?: { label?: string; aspect?: string };
   };
   action?: { type?: string; success?: boolean };
-  testSummary?: { overallStatus?: string };
+  testSummary?: { overallStatus?: string; totalNumCached?: number };
   aborted?: { reason?: string };
   finished?: { exitCode?: { name?: string; code?: number } };
 };
 
 export type Verdict = {
-  /** the tests that ran */
+  /** the tests that have a result */
   ran: number;
+  /** of those, the ones that passed before with the same inputs and did not run again */
+  cached: number;
   failedTests: string[];
   /** tests that were asked for and have no result: never a pass */
   missingTests: string[];
@@ -48,7 +50,7 @@ export type Verdict = {
 const [PASSED, BUILD_FAILED, TESTS_FAILED, NO_TESTS] = [0, 1, 3, 4];
 
 export function verdictOf(events: BuildEvent[], expectedTests: readonly string[]): Verdict {
-  const verdict: Verdict = { ran: 0, failedTests: [], missingTests: [], skippedTests: [], other: [] };
+  const verdict: Verdict = { ran: 0, cached: 0, failedTests: [], missingTests: [], skippedTests: [], other: [] };
   const seen = new Set<string>();
   let exitCode: number | undefined;
   for (const { id, action, testSummary, aborted, finished } of events) {
@@ -61,6 +63,7 @@ export function verdictOf(events: BuildEvent[], expectedTests: readonly string[]
       if (status !== "PASSED" && status !== "FAILED" && status !== "TIMEOUT") continue; // it has no result
       seen.add(label);
       verdict.ran += 1;
+      if (testSummary.totalNumCached) verdict.cached += 1;
       if (status !== "PASSED") verdict.failedTests.push(label);
     }
     if (id.targetCompleted && !id.targetCompleted.aspect && aborted?.reason === "SKIPPED") {
@@ -167,7 +170,7 @@ async function test(selection: string, discardsTested: boolean): Promise<boolean
   report("failed tests", verdict.failedTests);
   report("tests without a result", verdict.missingTests);
   report("failed besides the tests", verdict.other);
-  console.error(`bazel-changed: ${verdict.ran} test target(s) ran, ${verdict.failedTests.length} failed`);
+  console.error(`bazel-changed: ${verdict.ran} test target(s): ${verdict.failedTests.length} failed, ${verdict.cached} passed before with the same inputs`);
   return testsPass(verdict);
 }
 

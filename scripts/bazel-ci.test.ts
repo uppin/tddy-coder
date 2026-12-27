@@ -245,7 +245,7 @@ describe("the Bazel workflow", () => {
 
     // Then
     const id = "bazel-changed-v2-Linux-X64-u24-";
-    expect(output).toBe(`master=${id}master-\nbefore=bazel-changed-v1-Linux-X64-u24-\nown=${id}${of}\nkey=${id}${of}7-1\n`);
+    expect(output).toBe(`master=${id}master-\nbefore=bazel-changed-v1-Linux-X64-u24-\nown=${id}${of}\nkey=${id}${of}7-1\nentries=${id.slice(0, -1)}\nof=${of.slice(0, -1)}\n`);
   });
 
   test.each([
@@ -258,7 +258,7 @@ describe("the Bazel workflow", () => {
   test("a run that fails or is cancelled while it compiles saves too, except on master", () => {
     // Given
     const changed = job("bazel-changed");
-    const tidy = indexRunning(changed, /-X DELETE 'http:\/\/127\.0\.0\.1:8917\/oldest\?above=8000000000'/);
+    const tidy = indexRunning(changed, /-X POST 'http:\/\/127\.0\.0\.1:8917\/finish\?above=8000000000'/);
     const saved = cacheStep(changed, "save");
 
     // Then: a run cancelled before it compiles saves nothing, or an empty entry would become the newest
@@ -273,7 +273,7 @@ describe("the Bazel workflow", () => {
   test("the entry holds all that this run used, and the selection", () => {
     // Given
     const changed = job("bazel-changed");
-    const tidy = indexRunning(changed, /\/oldest/);
+    const tidy = indexRunning(changed, /\/finish/);
     const saved = cacheStep(changed, "save");
 
     // Then: Bazel fetches every result it finds, or the entry would lack the ones that only master's holds
@@ -290,7 +290,7 @@ describe("the Bazel workflow", () => {
     const retention = job("bazel-changed-retention");
 
     // Then
-    expect(retention.needs).toBe("bazel-changed");
+    expect(retention.needs).toEqual(["bazel-changed", "bazel-changed-tests", "bazel-changed-lint"]);
     expect(retention.if).toContain("!cancelled()");
     expect(retention.if).toContain("github.event.pull_request.head.repo.full_name == github.repository");
     expect(indexRunning(retention, /^bun scripts\/bazel-cache\.ts results-retention$/)).toBeGreaterThan(-1);
@@ -303,16 +303,72 @@ describe("the Bazel workflow", () => {
     // Given
     const follower = job(key);
     const restored = cacheStep(follower, "restore");
-    const serve = steps(follower).find((step) => /bazel-results-cache\.ts/.test(step.run ?? ""));
 
     // Then
     expect(follower.needs).toBe("bazel-changed");
     expect(follower.if).toBe("needs.bazel-changed.outputs.scope != 'none'");
     expect(steps(follower)[restored].with).toMatchObject({ key: "${{ needs.bazel-changed.outputs.compiled }}", "fail-on-cache-miss": true });
     expect(steps(follower)[restored].with).not.toHaveProperty("restore-keys");
-    expect(serve?.run).toContain("common --noremote_upload_local_results");
     expect(restored).toBeLessThan(indexRunning(follower, work));
     expect(cacheStep(follower, "save")).toBe(-1);
+  });
+
+  const RESULTS = "~/.cache/bazel-results";
+  const resultsSteps = (of: Job, action: string) => steps(of).filter((step) => step.uses?.startsWith(`actions/cache/${action}@`) && step.with?.path === RESULTS);
+
+  test.each([
+    ["bazel-changed-tests", "tests", " --tests"],
+    ["bazel-changed-lint", "lint", ""],
+  ])("%s starts from the results of master and of the branch's own runs, and adds to those", (key, kind, flags) => {
+    // Given
+    const follower = job(key);
+    const [master, own] = resultsSteps(follower, "restore");
+    const serve = steps(follower).find((step) => /bazel-results-cache\.ts/.test(step.run ?? ""))?.run ?? "";
+    const dir = mkdtempSync(join(tmpdir(), "serve-"));
+
+    // When
+    const { stdout } = spawnSync("bash", ["-c", `nohup() { echo "$@" >&3; }; curl() { :; }\n${serve}\nwait`], {
+      cwd: dir,
+      env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind },
+      stdio: ["ignore", "pipe", "pipe", 1],
+      encoding: "utf8",
+    });
+
+    // Then
+    expect((follower as { env?: Record<string, string> }).env?.KIND).toBe(kind);
+    expect(master.with?.["restore-keys"]).toBe("${{ needs.bazel-changed.outputs.entries }}-${{ env.KIND }}-master-");
+    expect(own.with?.["restore-keys"]).toBe("${{ needs.bazel-changed.outputs.entries }}-${{ env.KIND }}-${{ needs.bazel-changed.outputs.of }}-");
+    const order = [steps(follower).indexOf(master), indexRunning(follower, /mv ~\/\.cache\/bazel-results ~\/\.cache\/bazel-results-of-master/), steps(follower).indexOf(own), indexRunning(follower, /bazel-results-cache\.ts/)];
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(stdout.trim()).toBe(
+      `bun scripts/bazel-results-cache.ts --port 8917 --dir /h/.cache/bazel-results --from /h/.cache/bazel-results-of-master --read /h/.cache/bazel-changed${flags}`,
+    );
+  });
+
+  test.each(["bazel-changed-tests", "bazel-changed-lint"])("%s keeps its results after a failure and a cancellation too", (key) => {
+    // Given
+    const follower = job(key);
+    const work = steps(follower).findIndex((step) => step.id === "work");
+    const finish = indexRunning(follower, /finish\?above=2000000000\$FAILURES/);
+    const [saved] = resultsSteps(follower, "save");
+
+    // Then: of a cancelled run, what was still running has not failed
+    expect(steps(follower)[work].run).toContain("scripts/bazel-changed.ts");
+    expect(finish).toBeGreaterThan(work);
+    expect(steps(follower).indexOf(saved)).toBeGreaterThan(finish);
+    for (const step of [steps(follower)[finish], saved]) expect(step.if).toBe("${{ always() && steps.work.outcome != 'skipped' }}");
+    expect(steps(follower)[finish].env?.FAILURES).toBe("${{ steps.work.outcome != 'cancelled' && '&failures=keep' || '' }}");
+    expect(saved.with?.key).toEndWith("-${{ github.run_id }}-${{ github.run_attempt }}");
+  });
+
+  test("the tests' programs are not fetched, but linked again when a test has to run", () => {
+    // When
+    const settings = stepRunning(job("bazel-changed-tests"), /rewind_lost_inputs/)?.run ?? "";
+
+    // Then: with uploads in the background, a program could be deleted before it was read
+    for (const flag of ["--remote_download_outputs=minimal", "--remote_download_regex=.*/testlogs/.*", "--rewind_lost_inputs", "--noremote_cache_async"]) {
+      expect(settings).toContain(`echo 'test ${flag}'`);
+    }
   });
 
   /** The range the selection step picks, with the scripts it runs replaced by a print of their arguments. */
@@ -421,7 +477,7 @@ describe("the Bazel workflow", () => {
 
   test("a dispatch only restores the downloads; nothing but a master push saves them", () => {
     // When
-    const saves = allSteps().filter((step) => (step.uses ?? "").startsWith("actions/cache/save") && step.with?.path !== CACHE);
+    const saves = allSteps().filter((step) => (step.uses ?? "").startsWith("actions/cache/save") && ![CACHE, "~/.cache/bazel-results"].includes(String(step.with?.path)));
 
     // Then
     expect(saves.length).toBeGreaterThan(0);
