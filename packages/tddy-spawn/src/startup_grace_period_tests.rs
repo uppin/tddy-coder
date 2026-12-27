@@ -56,6 +56,7 @@ fn spawning_a_binary_that_exits_immediately_returns_an_error_with_its_stderr() {
 
     // When
     let result = spawn_as_user(
+        &tddy_fs_testing::DiskFs,
         &os_user,
         false_bin(),
         tddy_data_dir.path(),
@@ -96,6 +97,7 @@ fn spawning_a_process_that_outlives_the_grace_period_returns_ok() {
 
     // When
     let result = spawn_as_user(
+        &tddy_fs_testing::DiskFs,
         &os_user,
         script.to_str().unwrap(),
         tddy_data_dir.path(),

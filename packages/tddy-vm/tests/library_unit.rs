@@ -11,7 +11,7 @@ use tempfile::tempdir;
 #[test]
 fn accessors_resolve_the_01_base_02_prepared_base_and_per_vm_directories_under_the_root() {
     // Given a library rooted at a fixed path
-    let library = VmLibrary::new(PathBuf::from("/data/.tddy"));
+    let library = VmLibrary::with_fs(PathBuf::from("/data/.tddy"), tddy_fs_testing::disk_fs());
 
     // When resolving each library path
     // Then each matches the documented layout exactly
@@ -33,7 +33,7 @@ fn accessors_resolve_the_01_base_02_prepared_base_and_per_vm_directories_under_t
 fn init_creates_the_full_directory_tree() {
     // Given a fresh, empty root
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
 
     // When init is called
     library.init().unwrap();
@@ -48,7 +48,7 @@ fn init_creates_the_full_directory_tree() {
 
 /// An initialized library rooted at `dir`.
 fn a_library_in(dir: &tempfile::TempDir) -> VmLibrary {
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     library
 }
@@ -292,7 +292,7 @@ fn run_qemu_img(args: &[&str]) {
 fn import_base_image_rejects_a_qcow2_that_is_only_a_delta_of_another_image() {
     // Given an initialized library and a source that is a delta chained onto a parent
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     let chained_src = a_chained_qcow2_in(dir.path());
 

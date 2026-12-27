@@ -14,6 +14,7 @@
 |---|---|---|
 | 2026-10-22 | 737 | first record; 736 at PR #670's merge-base (`655970c72`), already over budget. +1 in #670: `route: None` on the standalone app's runner spawn. |
 | 2026-11-03 | 740 | **worse** by 3 in PR #799 (`#agent-tools` 10/12): the workspace jail's plan sets `context_dir` and `stdio: true`. Not split: deferred to the #agent-tools sweep node (developer) |
+| 2026-12-26 | 758 | unchanged (758 → 758): `#flat-deps` 12/15 (#1382) passed the `Fs` port through a call here and did not grow the file |
 
 ## What the tool found
 

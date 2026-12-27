@@ -22,6 +22,7 @@
 | 2026-11-03 | 2,854 | **worse** by 7 in PR #796 (`#agent-tools` 7/12): the in-jail tool-IPC server relays `tddy_service::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS` (`ReportSessionStatus`, `ReportAgentActivity`) to the host through `relays_to_the_host`, and the hand-built `spawn_runner_cursor` daemon path is gone. Not split: stack-shared, and deferred to the #agent-tools sweep node (developer, 2026-11-02) |
 | 2026-11-03 | 2,240 | **better** by 614 in PR #799 (`#agent-tools` 10/12): the agent modes are deleted (`spawn_claude_pty`, `spawn_cursor_pty`, the agent flags, the opencode/muse dispatch arm and `harness_pty.rs`); +10 back for `notify_when_the_process_exits` waiting on a detached thread instead of `spawn_blocking`. Still 4.5× over. Not split: deferred to the #agent-tools sweep node (developer) |
 | 2026-11-07 | 2,235 | **better** by 5 in PR #832 (`#agent-tools` 24/28): the vestigial `--model` argument is deleted from `SandboxRunnerArgs`. Still 4.5× over. Not split: this PR did not grow it |
+| 2026-12-26 | 2276 | unchanged (2276 → 2276): `#flat-deps` 12/15 (#1382) passed the `Fs` port through a call here and did not grow the file |
 
 ## What the tool found
 

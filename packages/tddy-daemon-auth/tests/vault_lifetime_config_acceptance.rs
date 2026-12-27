@@ -139,7 +139,7 @@ fn a_negative_lifetime_in_yaml_stops_the_config_load_naming_the_setting() {
     let path = a_config_file(dir.path(), "  open_vault_idle_ttl_seconds: -1\n", false);
 
     // When the daemon loads it
-    let refused = DaemonConfig::load(&path)
+    let refused = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
         .err()
         .map(|e| format!("{e:#}"))
         .unwrap_or_default();
@@ -163,7 +163,7 @@ fn a_daemon_configured_with(github_lines: &str, keeps_vaults: bool) -> AConfigur
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = a_config_file(dir.path(), github_lines, keeps_vaults);
     AConfiguredDaemon {
-        config: DaemonConfig::load(&path).expect("the config loads"),
+        config: DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
         _dir: dir,
     }
 }
@@ -192,7 +192,7 @@ fn a_config_file(dir: &Path, github_lines: &str, keeps_vaults: bool) -> std::pat
 
 /// How long the built vaults hold a pending sign-in, and an open vault nobody uses.
 fn the_vault_lifetimes_of(daemon: &AConfiguredDaemon) -> (Option<Duration>, Option<Duration>) {
-    let vaults = build_auth_entries(&daemon.config, "127.0.0.1", 0)
+    let vaults = build_auth_entries(&daemon.config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
         .expect("the daemon starts")
         .credential_vaults
         .expect("an auth_storage builds the credential vaults");
@@ -201,7 +201,7 @@ fn the_vault_lifetimes_of(daemon: &AConfiguredDaemon) -> (Option<Duration>, Opti
 
 /// Why wiring auth refused to start the daemon — `""` when it started.
 fn startup_error_of(daemon: &AConfiguredDaemon) -> String {
-    build_auth_entries(&daemon.config, "127.0.0.1", 0)
+    build_auth_entries(&daemon.config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
         .err()
         .map(|e| format!("{e:#}"))
         .unwrap_or_default()

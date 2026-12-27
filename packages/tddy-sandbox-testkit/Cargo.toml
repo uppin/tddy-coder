@@ -7,12 +7,12 @@ description = "Host-side SessionChannel driver for sandbox acceptance tests: the
 [dependencies]
 async-trait = "0.1"
 bytes = "1"
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 tddy-sandbox-darwin = { path = "../tddy-sandbox-darwin" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
-tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `sandbox_runner_behavior_acceptance` moved here from `tddy-sandbox-darwin` (a deep module may not depend
 # on its own test kit): it drives the runner through this kit's `SessionChannel` driver.
 tddy-sandbox = { path = "../tddy-sandbox" }

@@ -59,12 +59,13 @@ impl ExecPlan {
     /// bypassed.
     pub fn child_env(
         &self,
+        fs: &dyn tddy_fs_contract::Fs,
         jail_env: &BTreeMap<String, String>,
         shim_port: u16,
     ) -> BTreeMap<String, String> {
         let mut env = jail_env.clone();
         env.extend(self.env.clone());
-        let secrets = resolve_secret_envs(&env);
+        let secrets = resolve_secret_envs(fs, &env);
         env.retain(|name, _| !name.starts_with(SECRET_PREFIX));
         env.extend(secrets);
         if self.egress_shim {
@@ -107,7 +108,12 @@ impl ExecPlan {
 /// PTY with [`ExecPlan::child_env`]. The in-jail tool-IPC server is served as in the agent modes,
 /// because the plan's argv registers a `tddy-tools --mcp` server that dials it; no agent argv is
 /// built here: the plan's argv already registers whatever server its tool declares.
-pub async fn run_exec_plan(args: SandboxRunnerArgs, plan: PathBuf) -> Result<()> {
+pub async fn run_exec_plan(
+    args: SandboxRunnerArgs,
+    plan: PathBuf,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+) -> Result<()> {
+    crate::runner::set_runner_fs(fs);
     prepare_runner_boot("run_exec_plan", &args);
     let result = match ExecPlan::read(&plan) {
         Ok(plan) => run_sandbox_runner_inner(args, Some(plan)).await,
@@ -133,12 +139,12 @@ pub(crate) fn spawn_exec_plan_pty(
         .collect();
     // A `none` egress policy starts no shim, so a plan asking for one gets no proxy at all.
     let child_env = match shim_port {
-        Some(port) => plan.child_env(&jail_env, port),
+        Some(port) => plan.child_env(&*crate::runner::runner_fs(), &jail_env, port),
         None => ExecPlan {
             egress_shim: false,
             ..plan.clone()
         }
-        .child_env(&jail_env, 0),
+        .child_env(&*crate::runner::runner_fs(), &jail_env, 0),
     };
     spawn_generic_pty(
         plan.argv.clone(),
@@ -182,7 +188,7 @@ mod tests {
         let plan = a_plan(&[("HOME", "/tddy/homes/claude")], true);
 
         // When
-        let env = plan.child_env(&jail_env, SHIM_PORT);
+        let env = plan.child_env(&tddy_fs_testing::DiskFs, &jail_env, SHIM_PORT);
 
         // Then
         assert_eq!(
@@ -207,7 +213,7 @@ mod tests {
         let plan = a_plan(&[("HOME", "/tddy/homes/claude")], false);
 
         // When
-        let env = plan.child_env(&jail_env, SHIM_PORT);
+        let env = plan.child_env(&tddy_fs_testing::DiskFs, &jail_env, SHIM_PORT);
 
         // Then
         assert_eq!(
@@ -234,7 +240,7 @@ mod tests {
         );
 
         // When
-        let env = plan.child_env(&BTreeMap::new(), SHIM_PORT);
+        let env = plan.child_env(&tddy_fs_testing::DiskFs, &BTreeMap::new(), SHIM_PORT);
 
         // Then
         assert_eq!(
