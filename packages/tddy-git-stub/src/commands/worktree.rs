@@ -8,6 +8,7 @@ use crate::checkout::switch_tree;
 use crate::config::{ConfigFile, Key};
 use crate::cx::Cx;
 use crate::fail::{Fail, R};
+use crate::fsutil;
 use crate::head::{self, Head};
 use crate::index;
 use crate::oid::Oid;
@@ -422,8 +423,9 @@ fn delete(wt: &Worktree) -> R<()> {
 
 /// Delete a worktree's registration, `<common>/worktrees/<name>`.
 fn unregister(wt: &Worktree) -> R<()> {
-    fs::remove_dir_all(&wt.git_dir)?;
-    Ok(())
+    // A registration that is already gone is removed: another git's `worktree prune`
+    // drops it once the checkout is gone, and git's own remove goes on.
+    fsutil::remove_dir(&wt.git_dir)
 }
 
 fn is_dirty(cx: &Cx, wt: &Worktree) -> R<bool> {
@@ -536,6 +538,9 @@ mod tests {
         let removed = delete(&wt);
 
         // Then
-        assert!(removed.is_err(), "a registration left behind was not reported");
+        assert!(
+            removed.is_err(),
+            "a registration left behind was not reported"
+        );
     }
 }
