@@ -42,17 +42,10 @@ pub mod sessions;
 pub mod unlock_throttle;
 pub mod vault;
 
-// The interface: under Bazel the `tddy_credentials_api` crate, under Cargo the `api/` directory
-// beside this file. The implementation depends on its interface and re-exports it, so
-// `tddy_credentials::api::AccountId` is the same type for every caller; the root names stay while
-// the tree migrates to the `api::` paths. The `cfg` names the Bazel build (`.bazelrc` sets it for
-// every Rust target; Cargo never does).
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
-pub use api::{AccountId, ProviderId};
-#[cfg(tddy_bazel_api)]
+// The interface: the `tddy_credentials_api` crate, built from the `api/` directory beside this
+// file. The implementation depends on it and re-exports it.
 pub use tddy_credentials_api::api;
+pub use api::{AccountId, ProviderId};
 
 pub use record::{CredentialRecord, Tombstone, VaultEntry, FIRST_VERSION};
 pub use secret::{SecretBytes, SecretString};
