@@ -9,15 +9,8 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-engine-schedules.md
 
-#![allow(unexpected_cfgs)]
-
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
-
-pub use api::{limits, model};
-#[cfg(tddy_bazel_api)]
 pub use tddy_automations_api::api;
+pub use api::{limits, model};
 
 pub mod engine;
 pub mod error;
