@@ -13621,6 +13621,7 @@ dependencies = [
  "tddy-lsp",
  "tddy-rpc",
  "tddy-service",
+ "tddy-service-interface",
  "tddy-stdio",
  "tddy-task",
  "tddy-workspace-bins",
@@ -14489,18 +14490,17 @@ dependencies = [
  "log",
  "pretty_assertions",
  "prost 0.13.5",
- "prost-build 0.13.5",
  "prost-types 0.13.5",
  "reqwest 0.12.28",
  "rstest 0.24.0",
  "serde",
  "serde_json",
- "tddy-codegen",
  "tddy-connectrpc",
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
+ "tddy-service-interface",
  "tddy-testing-commons",
  "tddy-tui",
  "tddy-workflow",
@@ -14510,10 +14510,28 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tonic 0.12.3",
- "tonic-build",
  "tower 0.5.3",
- "url",
  "uuid",
+]
+
+[[package]]
+name = "tddy-service-interface"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "log",
+ "prost 0.13.5",
+ "prost-build 0.13.5",
+ "prost-types 0.13.5",
+ "serde",
+ "tddy-codegen",
+ "tddy-rpc",
+ "tokio",
+ "tokio-stream",
+ "tonic 0.12.3",
+ "tonic-build",
+ "url",
 ]
 
 [[package]]
@@ -15253,6 +15271,7 @@ dependencies = [
  "tddy-room-client",
  "tddy-rpc",
  "tddy-service",
+ "tddy-service-interface",
  "tddy-task",
  "tddy-testing-commons",
  "tempfile",

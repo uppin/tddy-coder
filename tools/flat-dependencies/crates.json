@@ -548,6 +548,11 @@
       "class": "deep_module",
       "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and drives a VirtualTui of tddy-tui. Corrected from library, see \u00a7 Corrections"
     },
+    "tddy-service-interface": {
+      "path": "packages/tddy-service-interface",
+      "class": "interface",
+      "note": "The generated protocol of tddy-service \u2014 protobuf, connect-rpc and tonic types, the descriptor, the wire constants and the pure frame builders. An interface crate beside the deep module it is the interface of"
+    },
     "tddy-session-actions": {
       "path": "packages/tddy-session-actions",
       "class": "deep_module",

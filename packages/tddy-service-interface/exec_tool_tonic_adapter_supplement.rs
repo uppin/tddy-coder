@@ -2,7 +2,7 @@
 // TODO: remove once tddy-codegen reliably emits this block for exec_tools.proto.
 
 use crate::proto::tonic_exec_tools::exec_tool_service_server;
-use tddy_service::to_tonic_status;
+use tddy_service_interface::to_tonic_status;
 
 /// Adapter to use ExecToolService with tonic gRPC server.
 pub struct ExecToolServiceTonicAdapter<T> {

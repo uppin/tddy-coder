@@ -40,8 +40,9 @@ tddy-core = { path = "../tddy-core" }
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The shared refusal conversion every generated tonic adapter routes through. Not incidental
-# coupling: `generate_tonic_adapter` emits calls to `tddy_service::to_tonic_status` by design, so
-# that one refusal cannot reach two transports as two different gRPC codes.
+# coupling: `generate_tonic_adapter` emits calls to `tddy_service_interface::to_tonic_status` by
+# design, so that one refusal cannot reach two transports as two different gRPC codes.
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-service = { path = "../tddy-service" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-task = { path = "../tddy-task" }

@@ -20,6 +20,7 @@ tddy-pty = { path = "../tddy-pty" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `pty_relay` speaks `connection.ConnectionService` and `auth.AuthService` to attach a session's
 # terminal from outside the daemon; the protos it encodes live in tddy-service.
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-service = { path = "../tddy-service" }
 # The client room transport port: pty-relay joins through it; the binary wires LiveKit.
 tddy-room-client = { path = "../tddy-room-client" }

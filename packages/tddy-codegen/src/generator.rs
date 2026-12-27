@@ -877,11 +877,12 @@ fn to_pascal_case(s: &str) -> String {
 
 /// Where the `Status` conversions every tonic adapter needs are published.
 ///
-/// Emitted adapters land in the `OUT_DIR` of `tddy-service` and its dependents, and convert a
-/// refusal through the same pair as the hand-written adapters in `tddy-daemon`, so a given refusal
-/// cannot reach two transports as two different gRPC codes. Not configurable: there is one such
-/// pair in the workspace, and an adapter that used a second one would be the drift this avoids.
-const TONIC_STATUS_PATH: &str = "tddy_service";
+/// Emitted adapters land in the `OUT_DIR` of `tddy-service-interface` and its dependents, and
+/// convert a refusal through the same pair as the hand-written adapters in `tddy-daemon`, so a
+/// given refusal cannot reach two transports as two different gRPC codes. Not configurable: there
+/// is one such pair in the workspace, and an adapter that used a second one would be the drift
+/// this avoids.
+const TONIC_STATUS_PATH: &str = "tddy_service_interface";
 
 /// Emit the adapter wrapper struct alone: a `.proto` with no tonic-build pass has no server trait
 /// to implement, so there is nothing to delegate to.

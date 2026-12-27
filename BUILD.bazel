@@ -163,6 +163,7 @@ _ON_BAZEL = [
     "tddy-screenshare",
     "tddy-semantic-index",
     "tddy-service",
+    "tddy-service-interface",
     "tddy-session-actions",
     "tddy-session-activity",
     "tddy-session-agents",
