@@ -4,13 +4,8 @@
 //! both checks travel in, so a crate that syncs — or renders the standing — depends on the port
 //! rather than on the engine.
 
-#![allow(unexpected_cfgs)]
-
 use serde::{Deserialize, Serialize};
 
-#[cfg(not(tddy_bazel_api))]
-use tddy_credentials::api::{AccountId, ProviderId};
-#[cfg(tddy_bazel_api)]
 use tddy_credentials_api::api::{AccountId, ProviderId};
 
 /// Stable identity of a peer daemon, as its transport names it.
