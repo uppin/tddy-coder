@@ -13838,6 +13838,7 @@ dependencies = [
  "tddy-host-service",
  "tddy-remote-shell",
  "tddy-rpc",
+ "tddy-sandbox-fixtures",
  "tddy-service",
  "tddy-session-activity",
  "tddy-task",
