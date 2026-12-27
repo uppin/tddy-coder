@@ -14,7 +14,7 @@ This change makes Bazel run each Rust test in a process of its own. No crate and
 
 ## The runner
 
-[`//bazel/test_runner`](../../bazel/test_runner/src/main.rs) is put in front of every test by
+[`//bazel/test_runner`](../../../bazel/test_runner/src/main.rs) is put in front of every test by
 `build --run_under=//bazel/test_runner` in `.bazelrc`. It acts only when `TDDY_PROCESS_PER_TEST=1` is
 in its environment, which `tddy_rust_crate` sets on every `rust_test` it declares; any other program
 (`bazel run`, the Python tests) it replaces itself with, arguments and all.
@@ -22,8 +22,8 @@ in its environment, which `tddy_rust_crate` sets on every `rust_test` it declare
 For a marked binary it lists the selected tests (`--list --format terse`), starts
 `<binary> --exact <name> --nocapture` for each, as many at once as libtest would run threads
 (`--test-threads`, else `RUST_TEST_THREADS`, else the CPUs), and prints one libtest report, so what
-reads a test log (`scripts/bazel-junit.ts`, `scripts/bazel-acceptance.sh`, `scripts/bazel-test.sh`,
-`scripts/bazel-vm-tests.sh`) stays as it is. Each process writes stdout and stderr into one file (in
+reads a test log (`scripts/bazel-junit.ts`, `scripts/bazel-acceptance.sh`, `scripts/bazel-test.sh`)
+stays as it is. Each process writes stdout and stderr into one file (in
 `TEST_TMPDIR`), so a child that a test leaves behind holds no pipe open. A test passes when its
 process ends with 0 **and** its own summary said `1 passed`; a process that ends without a result
 fails, and the report says how it ended (`exit status: 3`, `signal: 6 (SIGABRT)`). A test's own words
@@ -51,9 +51,9 @@ for this change (486 hermetic test targets ran with and without the runner, same
 | Fix the 136 places | Every new test can bring the race back, and most of the files are being changed by open PRs |
 | `test --run_under` | `bazel build` and `bazel test` then differ in an option, and each switch throws Bazel's analysis away (measured: 7 s for the workspace, against 1 s) |
 
-Two ways to compare a suite with libtest's one process, both in the guide: run with
-`--run_under=/usr/bin/env`, and know that Bazel refuses an empty `--run_under=` and that
-`--test_env=TDDY_PROCESS_PER_TEST=` cannot take the mark away (a target's own `env` wins).
+To compare a suite with libtest's one process, run it with `--run_under=/usr/bin/env`. Bazel refuses an
+empty `--run_under=`, and `--test_env=TDDY_PROCESS_PER_TEST=` cannot take the mark away (a target's own
+`env` wins).
 
 ## Tests
 
@@ -66,9 +66,9 @@ Two ways to compare a suite with libtest's one process, both in the guide: run w
 - `scripts/bazel-process-per-test.test.ts`: the option in `.bazelrc`, and the mark on every test the
   macro declares (in CI's script-test list).
 
-The proof on the unfixed host-shim test, 1,000 runs at a time: 42 failing runs without the runner
-(41 of them "Text file busy"), 0 with it, both directly and through Bazel
-(`--runs_per_test=1000`, `RUST_TEST_THREADS=8`). The ten largest suites (486 hermetic targets) ran
-one package at a time with the runner off, on, and three uncached repetitions on: every run of every
-package had the same outcome, and the repetitions never differed from the first on-run. The live
-rust-analyzer suites (#1404) passed 136 of 136 targets with the runner and without it.
+The proof on the unfixed host-shim test, 1,000 runs each: started directly, 42 runs fail without the
+runner (41 of them "Text file busy") and none with it; through Bazel (`--runs_per_test=1000`,
+`RUST_TEST_THREADS=8`), 16 and in a second measurement 12 runs fail without it, all "Text file busy", and
+none with it. Ten large packages (486 hermetic targets) had the same outcome in one run without the runner
+and four with it, and took no meaningfully longer. The live rust-analyzer suites (#1404) passed 136 of 136
+targets both ways.
