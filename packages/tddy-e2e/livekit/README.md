@@ -7,6 +7,6 @@ participant, as the web client does. It links the `tddy-e2e-coder` rig, the wire
 - `a_room()` is a room of its own on the server `LIVEKIT_TESTKIT_WS_URL` names. `.seat(identity)` is what a program needs to
   join it (`CoderLaunch::in_room`), `.join(identity)` joins it from the test.
 - `Guest::terminal_of(identity)` is the `Terminal` of the `tddy-e2e-coder` rig, over the room's data channel.
-- `chunks` is this rig's own reading of the frames a message larger than one packet travels in.
+- A message larger than one packet travels in several frames. The rig splits and joins them itself (`src/chunks.rs`).
 
 Run: `scripts/bazel-livekit.sh //packages/tddy-e2e/livekit:all`.
