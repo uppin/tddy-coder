@@ -7,12 +7,13 @@
 #   scripts/ci-status.sh 396 --failures
 #   scripts/ci-status.sh --watch         # block until the run finishes, then report
 #
-# The test counts and the failing test names come from the check runs published
-# by mikepenz/action-junit-report (see .github/workflows/ci.yml), so a red check
-# tells you *which tests* failed without downloading or parsing any artifact.
-# The Bazel shards publish no check run (GitHub would file it under another
-# workflow): theirs come from the report each shard left as an artifact of the
-# newest Bazel run on the head.
+# The test counts and the failing test names of CI's and Web's checks come from
+# the check runs published by mikepenz/action-junit-report (see
+# .github/workflows/ci.yml and .github/workflows/web.yml), so a red check tells
+# you *which tests* failed without downloading or parsing any artifact. The
+# Bazel shards publish no check run of their own: theirs come from the report
+# each shard left as an artifact of the pull_request run of bazel.yml on the
+# head — the run whose checks the pull request lists.
 #
 # A draft PR is not built (see docs/dev/guides/ci.md § Draft PRs): its checks
 # report *skipped*, which is not green. The script says so up front. To build a
@@ -96,7 +97,10 @@ gh api "repos/$REPO/commits/$SHA/check-runs" --paginate \
 
 REPORTS="$(mktemp -d)"
 trap 'rm -rf "$REPORTS"' EXIT
-BAZEL_RUN="$(gh api "repos/$REPO/actions/workflows/bazel.yml/runs?head_sha=$SHA&per_page=1" \
+# The shards' reports belong to the run whose checks the PR lists: a pull_request
+# run of bazel.yml, not a dispatched one (#forcebuild) whose checks the PR does not
+# show. A head can carry several runs; the newest of the pull_request ones is its own.
+BAZEL_RUN="$(gh api "repos/$REPO/actions/workflows/bazel.yml/runs?event=pull_request&head_sha=$SHA&per_page=1" \
   --jq '.workflow_runs[0].id // empty' || true)"
 if [[ -n "$BAZEL_RUN" ]]; then
   # No artifact yet is an error to gh, and only means no shard has finished.
@@ -105,7 +109,7 @@ fi
 SHARD_REPORTS="$(find "$REPORTS" -name 'shard-*.txt' | sort)"
 for report in $SHARD_REPORTS; do
   shard="$(basename "$report" .txt)"
-  echo "Bazel tests ${shard/-/ }: $(head -n 1 "$report")"
+  echo "Rust tests ${shard/-/ }: $(head -n 1 "$report")"
 done
 if [[ -n "$BAZEL_RUN" && -z "$SHARD_REPORTS" ]]; then
   echo "(Bazel run $BAZEL_RUN: no shard report)"
