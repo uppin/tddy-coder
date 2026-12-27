@@ -8,7 +8,7 @@
 //! `tddy-sandbox-app` CLI, and the `tddy-coder` workflow backend — see the crate doc comment on
 //! `agent_def.rs`.
 
-use tddy_discovery::agent_def::{load_agent_defs, SpecializedAgentDef};
+use tddy_discovery::agent_def::{load_agent_defs_on, SpecializedAgentDef};
 
 fn write_yaml(dir: &std::path::Path, filename: &str, contents: &str) {
     std::fs::write(dir.join(filename), contents).expect("write fixture YAML file");
@@ -32,7 +32,7 @@ fn load_agent_defs_parses_every_yaml_file_in_the_directory() {
     );
 
     // When
-    let mut defs = load_agent_defs(dir.path());
+    let mut defs = load_agent_defs_on(&tddy_fs_testing::DiskFs, dir.path());
     defs.sort_by(|a, b| a.name.cmp(&b.name));
 
     // Then
@@ -65,7 +65,7 @@ fn load_agent_defs_skips_a_malformed_file_and_still_loads_the_rest() {
     );
 
     // When
-    let defs = load_agent_defs(dir.path());
+    let defs = load_agent_defs_on(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then — only the well-formed def survives; loading did not panic and did not return empty
     assert_eq!(
@@ -88,7 +88,7 @@ fn agent_def_replaces_field_defaults_to_empty_when_absent() {
     );
 
     // When
-    let defs = load_agent_defs(dir.path());
+    let defs = load_agent_defs_on(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then
     assert_eq!(defs.len(), 1, "expected exactly one loaded def: {defs:?}");
@@ -134,7 +134,7 @@ fn load_agent_defs_drops_a_def_that_names_no_endpoint() {
     );
 
     // When
-    let defs = load_agent_defs(dir.path());
+    let defs = load_agent_defs_on(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then
     assert_eq!(
@@ -158,7 +158,7 @@ fn load_agent_defs_returns_empty_for_a_directory_that_does_not_exist() {
     );
 
     // When
-    let defs = load_agent_defs(&missing_dir);
+    let defs = load_agent_defs_on(&tddy_fs_testing::DiskFs, &missing_dir);
 
     // Then
     assert_eq!(

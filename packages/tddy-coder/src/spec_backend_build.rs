@@ -150,7 +150,10 @@ pub fn create_workflow_backend(
             def.model,
             def.max_turns
         );
-        let backend = tddy_discovery::backend::SpecializedAgentBackend::from_def(def);
+        let backend = tddy_discovery::backend::SpecializedAgentBackend::from_def(
+            def,
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
         return Ok(SharedBackend::from_arc(Arc::new(backend)));
     }
     use crate::acp_from_spec::{CODEX_ACP_BINARY_ENV, OPENCODE_BINARY_ENV};

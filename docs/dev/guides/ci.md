@@ -387,6 +387,13 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
   otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
   fails the run, which names it: the runner reads the targets' logs.
+- **Coverage capture**: the shard whose share builds `tddy-tools` then runs `scripts/bazel-coverage-check.ts`: a
+  real `tddy-tools analyze coverage` and `report` of `packages/tddy-code-analysis` through Bazel, which checks that
+  both kinds of harness ran and passed, that sources are named by their repository paths and that the report joins
+  them. Nothing else runs a real capture. It builds the crate and its dependencies a second time, instrumented:
+  about 60 MB of outputs, 84 s cold and 17 s of tests on a developer host with 8 jobs; a runner's time is not
+  measured. The step has a time limit of its own. Pinned by `scripts/bazel-coverage-check.test.ts`, in
+  *CI script tests*.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests,
   from the `bazel-report-i` artifacts of the newest Bazel run on the head.

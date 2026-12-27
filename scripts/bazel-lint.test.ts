@@ -366,16 +366,10 @@ function uncoveredFiles(): string[] {
  * `#bazel-only-rust` drop-cargo needs none left.
  */
 const MAY_STAY_UNCOVERED: Record<string, number> = {
-  "tddy-code-restructuring": 58,
   "tddy-daemon": 7,
-  "tddy-integration-tests": 3,
   "tddy-livekit-compat-tests": 25,
   "tddy-livekit-testkit": 1,
-  "tddy-sandbox-testkit": 1,
   "tddy-session-lifecycle": 2,
-  "tddy-session-worktree": 1,
-  "tddy-subagent-worktree": 1,
-  "tddy-tool-engine": 3,
   "tddy-vm-testkit": 1,
   "tddy-worktree-service": 2,
 };

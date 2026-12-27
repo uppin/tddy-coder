@@ -3,8 +3,8 @@
 //! Split from [`crate::operations`] and [`crate::queries`] because the shape of the work is
 //! different, not because the file was long. Analysis touches no language server at all —
 //! `tddy_code_analysis` is synchronous, LSP-free and takes explicit paths — so nothing here warms a
-//! root or waits for an index. What it does instead is shell out to cargo and llvm-cov for tens of
-//! minutes, which is why two of the four stream.
+//! root or waits for an index. What it does instead is shell out to cargo or Bazel, and to llvm-cov,
+//! for tens of minutes, which is why two of the four stream.
 //!
 //! Three run under this root's queue: a capture builds into the tree and writes its artefacts
 //! there, and a report writes its HTML beside them, so two of them at once on one root would fight
@@ -26,8 +26,8 @@ use crate::activity::Activity;
 use crate::index::WorkspaceIndex;
 use crate::operations::{event_stream, joined, EventSender};
 use crate::proto::code_index::{
-    analyze_event, AnalyzeEvent, BuildFinished, BuildStarted, CaptureFinished, ComplexityRequest,
-    ComplexityResponse, CoverageRequest, DuplicateGroup, DuplicateTestsFound,
+    analyze_event, AnalyzeEvent, BuildFinished, BuildStarted, CaptureFinished, CaptureNotice,
+    ComplexityRequest, ComplexityResponse, CoverageRequest, DuplicateGroup, DuplicateTestsFound,
     DuplicateTestsRequest, FunctionComplexity, HarnessStarted, ReportRequest, ReportResponse,
     SubsetRelation, TestCaptured,
 };
@@ -300,6 +300,9 @@ async fn reported<T>(
 fn captured_event(progress: &CaptureProgress<'_>) -> AnalyzeEvent {
     let event = match progress {
         CaptureProgress::BuildStarted => analyze_event::Event::BuildStarted(BuildStarted {}),
+        CaptureProgress::Notice { message } => analyze_event::Event::CaptureNotice(CaptureNotice {
+            message: (*message).to_string(),
+        }),
         CaptureProgress::BuildFinished { harnesses } => {
             analyze_event::Event::BuildFinished(BuildFinished {
                 harnesses: *harnesses as u32,
@@ -379,6 +382,25 @@ mod tests {
             captured_event(&progress),
             AnalyzeEvent {
                 event: Some(analyze_event::Event::BuildStarted(BuildStarted {})),
+            }
+        );
+    }
+
+    #[test]
+    fn carries_what_a_capture_has_to_say_about_the_tests_it_does_not_run() {
+        // Given
+        let progress = CaptureProgress::Notice {
+            message: "not run: tests/slow.rs, which no rust_test target builds",
+        };
+
+        // When it is put on the stream
+        // Then a client of the daemon hears it as the command line does
+        assert_eq!(
+            captured_event(&progress),
+            AnalyzeEvent {
+                event: Some(analyze_event::Event::CaptureNotice(CaptureNotice {
+                    message: "not run: tests/slow.rs, which no rust_test target builds".to_string(),
+                })),
             }
         );
     }

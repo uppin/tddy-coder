@@ -318,6 +318,10 @@ from other deep modules' production edges went 49 → 48.
 edges went 42 → 31. `tddy-index-daemon` keeps `P477`: its own binary builds the filesystem, so its row is cut by the
 node that moves program binaries into wiring parts.
 
+`#flat-deps 11/15` (`#1381`) deleted 3 rows (`P448`, `P469`, `P573`): 511 → 508 `P` rows; the `T` rows stay at 53.
+`tddy-fs`'s fan-in from other deep modules' production edges went 31 → 28. `tddy-workflow-recipes`, `tddy-discovery`
+and `tddy-coding-subagent` now depend on `tddy-fs-contract` alone and take the `Fs` from their caller.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
@@ -465,8 +469,8 @@ packages of the root `BUILD.bazel`, so the test needs no shell), the classes fro
 is not on the allowlist, on a row whose edge is gone, on a row that is not in `MAY_STAY` or a `MAY_STAY` line with no row,
 and on an interface crate without a deep module. An `alias` is a target like any other, so it hides nothing. A target
 outside `packages/` is refused below a wiring node, because the guard does not see through it — except the files of the
-root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the build tool
-`//bazel:protoc`.
+root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the build tools
+`//bazel:protoc` and `//bazel:rust-analyzer`, pinned downloads that hold no code of this repository.
 
 It cannot see behaviour in an interface or in a wiring node; reviewers do. Size is not its business either: it is
 [rule 10](#planning-rules).

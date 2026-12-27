@@ -23,7 +23,10 @@ fn spawn_stub_presenter(
 ) {
     spawn_stub_presenter_with_recipe(
         initial_prompt,
-        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+        Arc::new(TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        )),
     )
 }
 
@@ -341,6 +344,7 @@ async fn bugfix_demo_asks_two_questions_after_first_prompt() {
         None,
         Arc::new(BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
         )),
     );
     let session =

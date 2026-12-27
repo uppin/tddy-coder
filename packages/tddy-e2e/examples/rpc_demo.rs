@@ -74,6 +74,7 @@ fn start_backend(
         "opus",
         Arc::new(TddRecipe::new(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
+            tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),

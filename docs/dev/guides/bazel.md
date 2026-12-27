@@ -325,6 +325,11 @@ the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been
 5. `scripts/bazel-release-check.sh` builds the list's `build` lines with `-c opt`, the configuration master ships,
    after proving on `//tools/release-canary` that code which only breaks there fails.
 
+The shard whose share builds `tddy-tools` also runs `scripts/bazel-coverage-check.ts`, a real coverage capture
+through Bazel ([rust-code-analysis.md](../../ft/coder/rust-code-analysis.md#coverage-capture)). It is what keeps the
+`coverage-harness` config in `.bazelrc` working: the config instruments the test targets of the package a capture
+names, into an output tree of its own.
+
 The scripts that run Bazel themselves do so through `scripts/bazel-run.sh`: the committed version, an empty
 environment, no nix directory on `PATH`, no `~/.bazelrc`.
 
@@ -687,10 +692,31 @@ workspace, or reads sibling crates, takes their cargo files as `test_data` (next
 
 A test whose code runs `cargo` or `rustfmt` **by name** (the restructure engine's compile gate and tidy —
 `tddy-code-restructuring`'s unit and integration suites and `tddy-index-daemon`'s plan-apply tests) sets
-`test_toolchain = True`: the toolchain's `cargo`, `rustc`, std and `rustfmt` join the test data, and the test calls
+`test_toolchain = True`: the toolchain's `cargo`, `cargo clippy`, `rustc`, `rustdoc`, std and `rustfmt` join the test data, and the test calls
 `tddy_workspace_bins::toolchain::toolchain_on_path()` once before it starts the code, which makes their directories
 absolute, puts them first on `PATH` and gives cargo a `CARGO_HOME` under `TEST_TMPDIR`. Never the host's cargo.
 Lesson 57 and Lesson 60.
+
+A test that drives a **live rust-analyzer** (the restructure engine's acceptance suites) also sets
+`test_rust_analyzer = True`. `bazel/rust_analyzer.bzl` pins three things by SHA-256, all of the Rust release
+`MODULE.bazel` names (`scripts/rust-analyzer-pin.test.ts` fails when the two versions drift): the `rust-analyzer`
+component for the four host platforms, `rust-src`, and the crates the standard library depends on. None of the three
+comes from the host, and no test needs the network:
+
+- **rust-analyzer** is staged beside the libraries of the toolchain's rustc (`//bazel:rust-analyzer`): the component is
+  built to be installed into that sysroot and loads `librustc_driver` through `$ORIGIN/../lib`. The proc-macro server is
+  the sysroot's own `libexec/rust-analyzer-proc-macro-srv`, so it cannot differ from rustc.
+- **rust-src** is not in the toolchain's sysroot; `toolchain_on_path()` sets `RUST_SRC_PATH`.
+- **std's dependencies**: rust-analyzer runs `cargo metadata` over the standard library's workspace, which makes cargo
+  download them from crates.io. The repository rule fetches them instead, by the checksums of the library's own
+  `Cargo.lock`, and the test's cargo home replaces crates.io with that directory and sets `net.offline`.
+
+Raising the toolchain version means raising `RUST_ANALYZER_VERSION` and recomputing the five checksums in that file.
+
+**What a live suite reserves.** A rust-analyzer suite runs one test at a time and is tagged `cpu:2` and
+`resources:memory:3000` (`per_test_attrs` in the crate's `BUILD.bazel`), so a machine of four CPUs runs two at a time.
+The list there records the longest each suite was seen to take on four CPUs, and a suite's timeout is at least four times
+that (`moderate`, else `long`). A new live suite joins the list with its own measurement.
 
 **Cargo files of sibling crates.** `tddy_rust_crate` declares `<name>-cargo-files` for every crate (its `Cargo.toml`,
 `build.rs` and the `src`, `tests`, `benches` and `examples` trees). The root `BUILD.bazel` lists the workspace members twice:

@@ -49,6 +49,7 @@ pub fn spawn_presenter_with_grpc(
         "opus",
         Arc::new(TddRecipe::new(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
+            tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
@@ -167,6 +168,7 @@ pub fn spawn_presenter_with_grpc_and_tui(
         "opus",
         Arc::new(TddRecipe::new(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
+            tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
@@ -304,6 +306,7 @@ pub fn spawn_presenter_with_view_connection_factory(
         "opus",
         Arc::new(TddRecipe::new(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
+            tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
@@ -394,6 +397,7 @@ fn spawn_presenter_stub_workflow(
         "opus",
         Arc::new(TddRecipe::new(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
+            tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
@@ -402,7 +406,7 @@ fn spawn_presenter_stub_workflow(
     .with_intent_sender(intent_tx)
     .with_recipe_resolver(Arc::new(|name: &str| {
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
-        resolve_workflow_recipe_from_cli_name(&git, name.trim())
+        resolve_workflow_recipe_from_cli_name(&git, name.trim(), tddy_fs_testing::disk_fs())
     }));
     let output_dir = std::env::temp_dir().join(format!("tddy-e2e-vt-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&output_dir).unwrap();

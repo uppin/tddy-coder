@@ -9,7 +9,7 @@
 //! - `DemoMode` decided from app shape (plan step contract)
 
 use tddy_workflow_recipes::parser::{parse_demo_response, DemoMode, DemoPlan, DemoStep, PortMap};
-use tddy_workflow_recipes::writer::{read_demo_plan_file, write_demo_plan_file};
+use tddy_workflow_recipes::writer::{read_demo_plan_file_on, write_demo_plan_file_on};
 
 fn minimal_demo_plan() -> DemoPlan {
     DemoPlan {
@@ -131,8 +131,10 @@ fn demo_plan_recipe_roundtrips_through_demo_plan_md() {
     let dir = temp_session_dir("roundtrip");
     let original = minimal_demo_plan();
 
-    write_demo_plan_file(dir.path(), &original).expect("write demo-plan.md");
-    let restored = read_demo_plan_file(dir.path()).expect("read demo-plan.md");
+    write_demo_plan_file_on(&tddy_fs_testing::DiskFs, dir.path(), &original)
+        .expect("write demo-plan.md");
+    let restored =
+        read_demo_plan_file_on(&tddy_fs_testing::DiskFs, dir.path()).expect("read demo-plan.md");
 
     assert_eq!(
         restored.demo_type, original.demo_type,
@@ -186,7 +188,8 @@ fn read_demo_plan_file_on_legacy_file_returns_plan_without_mode() {
     std::fs::write(dir.path().join("demo-plan.md"), legacy_content)
         .expect("write legacy demo-plan.md");
 
-    let plan = read_demo_plan_file(dir.path()).expect("read legacy demo-plan.md");
+    let plan = read_demo_plan_file_on(&tddy_fs_testing::DiskFs, dir.path())
+        .expect("read legacy demo-plan.md");
     assert!(plan.mode.is_none(), "legacy file must produce mode=None");
     assert!(
         plan.hostfwd.is_empty(),
