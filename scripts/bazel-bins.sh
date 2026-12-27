@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Build binaries of this repository with Bazel and stage them under their Cargo names.
 #
-#   scripts/bazel-bins.sh --profile debug|release (--set <set> | --bin <name>)... --out <dir>
+#   scripts/bazel-bins.sh --profile debug|release (--set <set> | --bin <name> | --label <name>=<label>)... --out <dir>
 #
 #   scripts/bazel-bins.sh --profile release --set release --out target/release
 #   scripts/bazel-bins.sh --profile debug --bin tddy-coder --bin examples/echo_server --out target/debug
+#   scripts/bazel-bins.sh --profile debug --set dev --label tddy-desktop=//packages/tddy-desktop/src-tauri:bin-tddy-desktop --out target/debug
 #
-# Names, labels and sets come from bazel/binaries.tsv. One Bazel invocation builds everything asked
+# Names, labels and sets come from bazel/binaries.tsv; --label builds a target the table does not
+# list and stages it under the name before the `=` (a launcher that stages one binary of its own
+# next to the set it builds, naming the label it starts). One Bazel invocation builds everything
+# asked
 # for (`-c opt` for release). `bazel cquery --output=starlark` then prints `<label><TAB><path>` for each
 # target, the path relative to `bazel info execution_root`, and every file is COPIED to <dir>/<name>,
 # writable and executable: the daemon finds its siblings beside its own executable, and on Linux
@@ -31,12 +35,17 @@ profile=""
 out=""
 wanted_sets=()
 wanted_bins=()
+wanted_labels=()
 while [[ $# -gt 0 ]]; do
   [[ $# -ge 2 ]] || refuse "$1 needs a value"
   case "$1" in
     --profile) profile="$2" ;;
     --set) wanted_sets+=("$2") ;;
     --bin) wanted_bins+=("$2") ;;
+    --label)
+      [[ "$2" == *=* ]] || refuse "--label takes <staged-name>=<label>, not '$2'"
+      wanted_labels+=("$2")
+      ;;
     --out) out="$2" ;;
     *) refuse "unknown argument: $1" ;;
   esac
@@ -50,7 +59,8 @@ case "$profile" in
   *) refuse "--profile must be debug or release, not '$profile'" ;;
 esac
 [[ -n "$out" ]] || refuse "--out is required"
-[[ ${#wanted_sets[@]} -gt 0 || ${#wanted_bins[@]} -gt 0 ]] || refuse "name at least one --set or --bin"
+[[ ${#wanted_sets[@]} -gt 0 || ${#wanted_bins[@]} -gt 0 || ${#wanted_labels[@]} -gt 0 ]] ||
+  refuse "name at least one --set, --bin or --label"
 
 # The table, row by row.
 names=()
@@ -91,6 +101,13 @@ for bin_name in ${wanted_bins[@]+"${wanted_bins[@]}"}; do
     fi
   done
   [[ "$found" == true ]] || refuse "no binary '$bin_name' in bazel/binaries.tsv"
+done
+for label_spec in ${wanted_labels[@]+"${wanted_labels[@]}"}; do
+  # The label is not in the table: it joins the rows as its own, staged under the name before `=`.
+  names+=("${label_spec%%=*}")
+  labels+=("${label_spec#*=}")
+  member_of+=(",")
+  choose "$(( ${#names[@]} - 1 ))"
 done
 
 targets=()

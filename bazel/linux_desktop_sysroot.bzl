@@ -42,14 +42,17 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files(["pkg-config"])
 
+# Only amd64 has a `lib64`: it holds the x86-64 program loader. arm64's loader is in `lib`.
+_SYSROOT = glob(["lib/**", "usr/**"]) + glob(["lib64/**"], allow_empty = True)
+
 directory(
     name = "root",
-    srcs = glob(["lib/**", "lib64/**", "usr/**"]),
+    srcs = _SYSROOT,
 )
 
 filegroup(
     name = "all_files",
-    srcs = glob(["lib/**", "lib64/**", "usr/**"]),
+    srcs = _SYSROOT,
 )
 
 filegroup(

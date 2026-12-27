@@ -208,12 +208,19 @@ describe("a web package's file that a Rust test reads", () => {
     expect(exportedToRustTests.filter((file) => !RUST_TEST_INPUTS.includes(file))).toEqual([]);
   });
 
-  test("a web package's BUILD.bazel hands files over by exports_files alone, which the check above reads", () => {
+  test("a web package's BUILD.bazel hands test-read files over by exports_files alone, which the check above reads", () => {
     // When
     const rules = webPackageBuildFiles.flatMap(({ text }) => [...text.matchAll(/^(\w+)\(/gm)].map(([, rule]) => rule));
 
-    // Then
-    expect([...new Set(rules)]).toEqual(["exports_files"]);
+    // Then: exports_files — the enumeration the two tests above check — and the one filegroup that
+    // hands the built dashboard (`dist/`, a gitignored build output, nothing a Rust test reads from
+    // the checkout) to the production desktop binary. Any other rule kind could hide a file the
+    // enumeration misses.
+    expect([...new Set(rules)]).toEqual(["exports_files", "filegroup"]);
+    const filegroupSrcs = webPackageBuildFiles.flatMap(({ text }) =>
+      [...text.matchAll(/^filegroup\(\n([\s\S]*?)^\)/gm)].map(([, body]) => body.match(/^ *srcs = (.*),$/m)?.[1]),
+    );
+    expect(filegroupSrcs).toEqual(['glob(["dist/**"], allow_empty = True)']);
   });
 
   test("every listed Rust input exists, so a renamed one cannot leave the list behind", () => {

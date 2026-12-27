@@ -27,11 +27,12 @@ const REPO_ROOT = join(import.meta.dirname, "..", "..");
  */
 const E2E_DAEMON_CONFIG = join(import.meta.dirname, "e2e", "fixtures", "e2e.daemon.yaml");
 
-/** The `--features wdio` debug binary that `e2e:build` produces — or the directory CI staged the
- * workspace binaries into, named by `TDDY_WORKSPACE_BIN_DIR`. */
+/** The `--features wdio` debug binary that `e2e:build` stages (`bazel/binaries.tsv`, set
+ * `desktop-e2e`) — or the directory CI staged the workspace binaries into, named by
+ * `TDDY_WORKSPACE_BIN_DIR`. */
 const APP_BINARY = join(
   process.env.TDDY_WORKSPACE_BIN_DIR ?? `${REPO_ROOT}/target/debug`,
-  "tddy-desktop",
+  "tddy-desktop-e2e",
 );
 
 /**

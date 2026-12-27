@@ -846,9 +846,10 @@ gh workflow run web.yml --ref <branch> -f profile=release
 gh workflow run ci.yml  --ref <branch> -f profile=release
 ```
 
-**Web first.** The desktop jobs embed the web bundle of the latest `Web` run of
-the same commit, and only a release run of `Web` uploads one. Marking a draft
-ready starts a `Web` run of its own, so do that before these two, not after.
+**Web first.** The desktop jobs embed the web bundle of the latest manual `Web`
+run of the same commit, and only a release run of `Web` uploads one. The pull
+request's own `Web` run is not looked at, so the PR may be marked ready before or
+after.
 
 The run publishes nothing: `snapshot.yml` publishes pushes to `master` only. The
 cache feeds run too, and save nothing off `master`. A `ci.yml` run that asks for
@@ -916,8 +917,8 @@ host's WebKitGTK to match nix's ABI). The glibc floor of the desktop assets is
 from the same Actions cache the other jobs use, and the embedded dashboard is
 the Web workflow's `tddy-web-dist` artifact for the same commit — the job waits
 for that run and downloads it, so the app carries the bundle the publisher
-ships rather than a rebuild. `tauri build --bundles deb,appimage` is the same
-call `./release --desktop --installers` makes; the bundles are renamed to the
+ships rather than a rebuild. `./release --desktop --installers` makes the
+bundling call `tauri build --bundles deb,appimage` used to; the bundles are renamed to the
 stable names and uploaded as one 1-day artifact per platform.
 
 The publisher runs once CI *or* Web completes on master (runs are serialised;

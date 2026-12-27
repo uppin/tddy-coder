@@ -477,4 +477,237 @@ filegroup(
 exports_files(["include/cxx.h"])
 """,
 )
+# The production Tddy Desktop binary is the same crate compiled against a Tauri with the
+# `custom-protocol` feature on: the feature is what makes `generate_context!` embed
+# `packages/tddy-web/dist` (tauri-macros decides dev or production from the feature) and what makes
+# `tauri::is_dev()` false. crate_universe resolves features across the whole workspace, so an
+# annotation on the feature itself would flip every consumer of `tauri` — the development targets
+# would embed the web bundle too, and every `cargo build --workspace` would need
+# `packages/tddy-web/dist` to exist. Instead each of the four crates the production binary reaches
+# through Tauri gets a second target in its own generated repository, defined by this annotation,
+# carrying the feature (or, for the plugins, depending on the production `tauri`): the development
+# targets keep the generated targets, and the production library in
+# `packages/tddy-desktop/src-tauri/BUILD.bazel` swaps to these.
+#
+# The variant is MADE from the generated rule where that is possible, never copied: the annotations
+# for `tauri-macros` and `tauri` add only a load of `tauri_production_variant`
+# (bazel/tauri_production.bzl), which reads the rule crate_universe just defined with
+# `native.existing_rule` and declares the variant with the same attributes, the added feature, the
+# swapped dependency and the crate name. A Tauri version bump or a feature turned on in Cargo.toml
+# is picked up by the variant the same way it is by the development rule, and a rule that moves
+# breaks the build loudly, never silently.
+#
+# The two plugins stay copies. Their `deps` is a `select()` composite — a plain dependency list
+# plus the platform select — and `native.existing_rule` returns such a value opaque: no Starlark
+# field, no indexing, nothing a macro can rewrite one label inside. Their variant carries no added
+# feature (the plugins must not see `custom-protocol`), so the only drift a copy can hide is a
+# dependency list that moves under a same-version crate; `scripts/tauri-production-copies.test.ts`
+# pins both copies against the versions `Cargo.lock` resolves, and `swap_to_production_tauri`
+# fails the build when the production library's dependency lists no longer name them.
+[
+    crate.annotation(
+        crate = crate_name,
+        additive_build_file_content = content,
+    )
+    for crate_name, content in {
+        "tauri-macros": """
+load("@@//bazel:tauri_production.bzl", "tauri_production_variant")
+
+# tauri-macros with `custom-protocol` on: the `generate_context!` expansion this binary performs
+# embeds the web bundle instead of standing in for it with the dev URL. The generated
+# `tauri_macros` rule with the feature added (bazel/tauri_production.bzl reads it here).
+tauri_production_variant(
+    name = "tauri_macros_production",
+    kind = "proc_macro",
+    feature = "custom-protocol",
+)
+""",
+        "tauri": """
+load("@@//bazel:tauri_production.bzl", "tauri_production_variant")
+
+# tauri with `custom-protocol` on: `tauri::is_dev()` is false, and the proc macro above embeds the
+# bundle. The generated `tauri` rule with the feature added and the proc macro swapped to the
+# variant the tauri-macros repository declares (bazel/tauri_production.bzl reads the rule here).
+tauri_production_variant(
+    name = "tauri_production",
+    kind = "library",
+    feature = "custom-protocol",
+    dep_map = {"@@rules_rust++crate+crates__tauri-macros-2.7.4//:tauri_macros": "@@rules_rust++crate+crates__tauri-macros-2.7.4//:tauri_macros_production"},
+    swapped_attrs = ["proc_macro_deps"],
+)
+""",
+        "tauri-plugin-notification": """
+load("@rules_rust//cargo:defs.bzl", "cargo_toml_env_vars")
+load("@rules_rust//rust:defs.bzl", "rust_library")
+
+# buildifier: disable=bzl-visibility
+load("@rules_rust//crate_universe/private:selects.bzl", "selects")
+
+# The notification plugin against the production `tauri`: a plugin compiled against the development
+# `tauri` would put a second `tauri` crate in the production binary and its types would not match
+# the builder's. A copy of the generated rule with the dependency swapped — a copy because the
+# plugin's `deps` is a `select()` composite, which `native.existing_rule` returns opaque, so a
+# macro cannot rewrite one label inside it (see the annotation comment in MODULE.bazel). A test
+# pins this copy against the generated rule (scripts/tauri-production-copies.test.ts).
+rust_library(
+    name = "tauri_plugin_notification_production",
+    # The crate name the application names (`tauri_plugin_notification::init()`).
+    crate_name = "tauri_plugin_notification",
+    deps = [
+        ":build_script_build",
+        "@crates__log-0.4.32//:log",
+        "@crates__rand-0.10.1//:rand",
+        "@crates__serde-1.0.228//:serde",
+        "@crates__serde_json-1.0.150//:serde_json",
+        "@crates__tauri-2.12.5//:tauri_production",
+        "@crates__thiserror-2.0.18//:thiserror",
+        "@crates__time-0.3.49//:time",
+        "@crates__url-2.5.8//:url",
+    ] + select({
+        "@rules_rust//rust/platform:aarch64-apple-darwin": [
+            "@crates__notify-rust-4.18.2//:notify_rust",  # cfg(any(target_os = "macos", windows, target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))
+        ],
+        "@rules_rust//rust/platform:aarch64-unknown-linux-gnu": [
+            "@crates__notify-rust-4.18.2//:notify_rust",  # cfg(any(target_os = "macos", windows, target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))
+            "@crates__zbus-5.16.0//:zbus",  # cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))
+        ],
+        "@rules_rust//rust/platform:x86_64-apple-darwin": [
+            "@crates__notify-rust-4.18.2//:notify_rust",  # cfg(any(target_os = "macos", windows, target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))
+        ],
+        "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [
+            "@crates__notify-rust-4.18.2//:notify_rust",  # cfg(any(target_os = "macos", windows, target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))
+            "@crates__zbus-5.16.0//:zbus",  # cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))
+        ],
+        "//conditions:default": [],
+    }),
+    proc_macro_deps = [
+        "@crates__serde_repr-0.1.20//:serde_repr",
+    ],
+    compile_data = glob(
+        allow_empty = True,
+        include = ["**"],
+        exclude = [
+            "**/* *",
+            ".tmp_git_root/**/*",
+            "BUILD",
+            "BUILD.bazel",
+            "WORKSPACE",
+            "WORKSPACE.bazel",
+        ],
+    ),
+    crate_root = "src/lib.rs",
+    edition = "2024",
+    rustc_env_files = [
+        ":cargo_toml_env_vars",
+    ],
+    rustc_flags = [
+        "--cap-lints=allow",
+    ],
+    srcs = glob(
+        allow_empty = True,
+        include = ["**/*.rs"],
+    ),
+    tags = [
+        "cargo-bazel",
+        "crate-name=tauri-plugin-notification",
+        "manual",
+        "noclippy",
+        "norustfmt",
+    ],
+    target_compatible_with = select({
+        "@rules_rust//rust/platform:aarch64-apple-darwin": [],
+        "@rules_rust//rust/platform:aarch64-unknown-linux-gnu": [],
+        "@rules_rust//rust/platform:x86_64-apple-darwin": [],
+        "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    version = "2.8.0",
+)
+""",
+        "tauri-plugin-opener": """
+load("@rules_rust//cargo:defs.bzl", "cargo_toml_env_vars")
+load("@rules_rust//rust:defs.bzl", "rust_library")
+
+# buildifier: disable=bzl-visibility
+load("@rules_rust//crate_universe/private:selects.bzl", "selects")
+
+# The opener plugin against the production `tauri`, for the same reason as the notification plugin
+# and as a copy for the same reason — its `deps` is a `select()` composite too (see that
+# annotation's comment and the test that pins it, scripts/tauri-production-copies.test.ts).
+rust_library(
+    name = "tauri_plugin_opener_production",
+    # The crate name the application names (`tauri_plugin_opener::init()`).
+    crate_name = "tauri_plugin_opener",
+    deps = [
+        ":build_script_build",
+        "@crates__dunce-1.0.5//:dunce",
+        "@crates__glob-0.3.3//:glob",
+        "@crates__open-5.4.3//:open",
+        "@crates__serde-1.0.228//:serde",
+        "@crates__serde_json-1.0.150//:serde_json",
+        "@crates__tauri-2.12.5//:tauri_production",
+        "@crates__thiserror-2.0.18//:thiserror",
+    ] + select({
+        "@rules_rust//rust/platform:aarch64-apple-darwin": [
+            "@crates__objc2-app-kit-0.3.2//:objc2_app_kit",  # cfg(target_os = "macos")
+            "@crates__objc2-foundation-0.3.2//:objc2_foundation",  # cfg(target_os = "macos")
+        ],
+        "@rules_rust//rust/platform:aarch64-unknown-linux-gnu": [
+            "@crates__url-2.5.8//:url",  # cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))
+            "@crates__zbus-5.16.0//:zbus",  # cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))
+        ],
+        "@rules_rust//rust/platform:x86_64-apple-darwin": [
+            "@crates__objc2-app-kit-0.3.2//:objc2_app_kit",  # cfg(target_os = "macos")
+            "@crates__objc2-foundation-0.3.2//:objc2_foundation",  # cfg(target_os = "macos")
+        ],
+        "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [
+            "@crates__url-2.5.8//:url",  # cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))
+            "@crates__zbus-5.16.0//:zbus",  # cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))
+        ],
+        "//conditions:default": [],
+    }),
+    compile_data = glob(
+        allow_empty = True,
+        include = ["**"],
+        exclude = [
+            "**/* *",
+            ".tmp_git_root/**/*",
+            "BUILD",
+            "BUILD.bazel",
+            "WORKSPACE",
+            "WORKSPACE.bazel",
+        ],
+    ),
+    crate_root = "src/lib.rs",
+    edition = "2021",
+    rustc_env_files = [
+        ":cargo_toml_env_vars",
+    ],
+    rustc_flags = [
+        "--cap-lints=allow",
+    ],
+    srcs = glob(
+        allow_empty = True,
+        include = ["**/*.rs"],
+    ),
+    tags = [
+        "cargo-bazel",
+        "crate-name=tauri-plugin-opener",
+        "manual",
+        "noclippy",
+        "norustfmt",
+    ],
+    target_compatible_with = select({
+        "@rules_rust//rust/platform:aarch64-apple-darwin": [],
+        "@rules_rust//rust/platform:aarch64-unknown-linux-gnu": [],
+        "@rules_rust//rust/platform:x86_64-apple-darwin": [],
+        "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    version = "2.5.5",
+)
+""",
+    }.items()
+]
+
 use_repo(crate, "crates")

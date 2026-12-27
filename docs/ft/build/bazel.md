@@ -95,14 +95,14 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 - `tddy-desktop` (Tauri Desktop, `packages/tddy-desktop/src-tauri`) builds and tests on Bazel on macOS and Linux, in dev
   mode: its library, binary, unit target and four integration suites. It is the last workspace crate to get a
   `BUILD.bazel`, so every Rust crate is on Bazel. On Linux it builds against a sysroot of its own, pinned Ubuntu 22.04
-  packages with WebKitGTK 4.1, so building and testing it need no GTK or WebKit package on the host. `tauri build`
-  packaging stays on cargo everywhere.
+  packages with WebKitGTK 4.1, so building and testing it need no GTK or WebKit package on the host. The production
+  binary and `scripts/bundle-desktop.sh`'s wrapping of it are on Bazel and bun too.
 - No `bazel-*` symlinks appear in the checkout.
 
 ## What stays out
 
-Tauri packaging (`tauri build`), and tests needing external binaries, containers — a LiveKit server excepted:
-the 37 suites that join one are `livekit` targets (`#bazel-only-rust` 13/16) —, Linux-sandbox-incompatible
+Tests needing external binaries, containers — a LiveKit server excepted: the 37 suites that join one are
+`livekit` targets (`#bazel-only-rust` 13/16) —, Linux-sandbox-incompatible
 facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
 

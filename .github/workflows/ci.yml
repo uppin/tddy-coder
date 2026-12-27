@@ -1218,9 +1218,9 @@ jobs:
   # nix's WebKitGTK would make the .deb depend on the host's libwebkit2gtk-4.1-0 matching nix's ABI
   # and have the AppImage bundle nix-store libraries beside the host glibc. With apt's
   # libwebkit2gtk-4.1-dev the .deb depends on the distro's own 4.1 package, the AppImage bundles a
-  # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. rustup's stable is the dev
-  # shell's toolchain (flake.nix pins rust-bin.stable.latest). `tauri build --bundles
-  # deb,appimage` is the same call `./release --desktop --installers` makes; the publisher
+  # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. The Rust toolchain is Bazel's
+  # (MODULE.bazel). `./release --desktop --installers`
+  # makes the bundling call `tauri build --bundles deb,appimage` used to; the publisher
   # (scripts/snapshot-release.ts's DESKTOP_CHECKS) requires these checks beside the packaging ones.
   snapshot-desktop-x86_64:
     name: Snapshot desktop (x86_64-unknown-linux-gnu)
@@ -1243,37 +1243,22 @@ jobs:
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
           df -h /
 
-      # Tauri's documented Linux build prerequisites: the WebKitGTK 4.1 API the app links and the
-      # GTK stack it draws with. apt's packages, not nix's — option A, see the job comment above.
-      - name: Install the WebKitGTK build stack
+      # Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
+      # development libraries and pkg-config for the build itself. The AppImage is the one artifact
+      # whose tooling is not hermetic: linuxdeploy walks the binary's shared libraries on this host
+      # and its GTK plugin reads the GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack
+      # is installed — no Rust toolchain, and none of the compile-time tools the old cargo build
+      # probed the host for (clang, cmake, protoc, the -dev packages of the app's own dependencies).
+      - name: Install the WebKitGTK stack the AppImage bundles
         run: |
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
-          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-21 \
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
             libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
-            build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
-            librsvg2-dev libdbus-1-dev pkg-config cmake patchelf libfuse2 xdg-utils
+            pkg-config file xdg-utils
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      # Ubuntu 22.04's protobuf-compiler is protoc 3.12, which rejects proto3
-      # optional fields; prost-build needs >= 3.15. Install a current release.
-      - name: Install a current protoc
-        run: |
-          set -euo pipefail
-          case "${{ env.TRIPLE }}" in
-            x86_64-*) protoc_zip="protoc-29.3-linux-x86_64.zip" ;;
-            aarch64-*) protoc_zip="protoc-29.3-linux-aarch_64.zip" ;;
-          esac
-          curl -sSfL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v29.3/$protoc_zip"
-          sudo unzip -o /tmp/protoc.zip -d /usr/local
-          protoc --version
-
-      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
-      - uses: ./.github/actions/webrtc-prebuilt
-
-      - uses: oven-sh/setup-bun@v2
+      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
+      # production target, and scripts/bundle-desktop.sh wraps it, compiling nothing.
+      - uses: ./.github/actions/bazel-setup
 
       # The app embeds the web bundle at build time — tauri.conf.json's frontendDist reads
       # packages/tddy-web/dist — and one coherent commit per snapshot is the contract: the
@@ -1283,6 +1268,8 @@ jobs:
       # copy). CI and Web start together on a master push, so the run is awaited — the artifact
       # only exists once that run has uploaded it, and a red Web run fails here instead of
       # publishing a desktop app whose embedded dashboard was never green.
+      # Only a run of this run's own event counts: on a branch the pull request has a Web run of the
+      # same commit too, and that one uploads no bundle.
       - name: Wait for the Web run and download its bundle
         id: web-dist
         env:
@@ -1290,7 +1277,7 @@ jobs:
         run: |
           set -euo pipefail
           for _ in $(seq 1 60); do
-            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --limit 1 \
+            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME" --limit 1 \
                         --json databaseId --jq '.[0].databaseId // empty')"
             [ -n "$run_id" ] && break
             sleep 30
@@ -1310,28 +1297,20 @@ jobs:
           github-token: ${{ github.token }}
           path: packages/tddy-web/dist
 
-      - name: bun install
-        env:
-          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
-        run: bun install --frozen-lockfile
-
-      # AppImage's tooling cannot mount a FUSE loopback on a runner, so it extracts and runs
-      # instead. The bundles land under target/release/bundle and are renamed to the snapshot's
-      # stable names — asset names never contain the commit.
-      - name: tauri build (deb + AppImage)
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-          PROTOC: /usr/local/bin/protoc
-          CC: clang-21
-          CXX: clang++-21
+      # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
+      # names — asset names never contain the commit.
+      - name: Build the production binary and bundle it
         run: |
           set -euo pipefail
-          if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
-            echo "::error::tauri build failed: $(tail -15 /tmp/tauri-build.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
-            tail -50 /tmp/tauri-build.log
+          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
+                 --bundles deb,appimage --out target/release/bundle \
+              > /tmp/bundle-desktop.log 2>&1; then
+            echo "::error::bundle-desktop failed: $(tail -15 /tmp/bundle-desktop.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/bundle-desktop.log
             exit 1
           fi
-          cat /tmp/tauri-build.log
+          cat /tmp/bundle-desktop.log
           deb="$(ls target/release/bundle/deb/*.deb)"
           appimage="$(ls target/release/bundle/appimage/*.AppImage)"
           appimage_arch="${TRIPLE%%-*}"
@@ -1370,34 +1349,22 @@ jobs:
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
           df -h /
 
-      - name: Install the WebKitGTK build stack
+      # Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
+      # development libraries and pkg-config for the build itself. The AppImage is the one artifact
+      # whose tooling is not hermetic: linuxdeploy walks the binary's shared libraries on this host
+      # and its GTK plugin reads the GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack
+      # is installed — no Rust toolchain, and none of the compile-time tools the old cargo build
+      # probed the host for (clang, cmake, protoc, the -dev packages of the app's own dependencies).
+      - name: Install the WebKitGTK stack the AppImage bundles
         run: |
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
-          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-21 \
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
             libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
-            build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
-            librsvg2-dev libdbus-1-dev pkg-config cmake patchelf libfuse2 xdg-utils
+            pkg-config file xdg-utils
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      # Ubuntu 22.04's protobuf-compiler is protoc 3.12, which rejects proto3
-      # optional fields; prost-build needs >= 3.15. Install a current release.
-      - name: Install a current protoc
-        run: |
-          set -euo pipefail
-          case "${{ env.TRIPLE }}" in
-            x86_64-*) protoc_zip="protoc-29.3-linux-x86_64.zip" ;;
-            aarch64-*) protoc_zip="protoc-29.3-linux-aarch_64.zip" ;;
-          esac
-          curl -sSfL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v29.3/$protoc_zip"
-          sudo unzip -o /tmp/protoc.zip -d /usr/local
-          protoc --version
-
-      - uses: ./.github/actions/webrtc-prebuilt
-
-      - uses: oven-sh/setup-bun@v2
+      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
+      # production target, and scripts/bundle-desktop.sh wraps it, compiling nothing.
+      - uses: ./.github/actions/bazel-setup
 
       - name: Wait for the Web run and download its bundle
         id: web-dist
@@ -1406,7 +1373,7 @@ jobs:
         run: |
           set -euo pipefail
           for _ in $(seq 1 60); do
-            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --limit 1 \
+            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME" --limit 1 \
                         --json databaseId --jq '.[0].databaseId // empty')"
             [ -n "$run_id" ] && break
             sleep 30
@@ -1426,25 +1393,20 @@ jobs:
           github-token: ${{ github.token }}
           path: packages/tddy-web/dist
 
-      - name: bun install
-        env:
-          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
-        run: bun install --frozen-lockfile
-
-      - name: tauri build (deb + AppImage)
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-          PROTOC: /usr/local/bin/protoc
-          CC: clang-21
-          CXX: clang++-21
+      # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
+      # names — asset names never contain the commit.
+      - name: Build the production binary and bundle it
         run: |
           set -euo pipefail
-          if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
-            echo "::error::tauri build failed: $(tail -15 /tmp/tauri-build.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
-            tail -50 /tmp/tauri-build.log
+          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
+                 --bundles deb,appimage --out target/release/bundle \
+              > /tmp/bundle-desktop.log 2>&1; then
+            echo "::error::bundle-desktop failed: $(tail -15 /tmp/bundle-desktop.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/bundle-desktop.log
             exit 1
           fi
-          cat /tmp/tauri-build.log
+          cat /tmp/bundle-desktop.log
           deb="$(ls target/release/bundle/deb/*.deb)"
           appimage="$(ls target/release/bundle/appimage/*.AppImage)"
           appimage_arch="${TRIPLE%%-*}"
@@ -1602,6 +1564,9 @@ jobs:
           ./scripts/bazel-process-per-test.test.ts
           ./scripts/dev-scripts-bazel.test.ts
           ./scripts/release-build-ci.test.ts
+          ./scripts/bundle-desktop.test.ts
+          ./scripts/desktop-bazel.test.ts
+          ./scripts/tauri-production-copies.test.ts
           ./scripts/master-jobs-on-a-branch.test.ts
           ./scripts/snapshot-mode.test.ts
           ./scripts/snapshot-mode.e2e.test.ts
