@@ -19,7 +19,7 @@ use std::path::Path;
 /// Best-effort removal of partial attachment files after a failed materialization, through the
 /// filesystem port.
 pub fn cleanup_materialized_attachments_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     written: &[SessionAttachment],
 ) {
@@ -29,7 +29,7 @@ pub fn cleanup_materialized_attachments_on(
         // `metadata_follow`, as before: `is_file` follows a link.
         if !matches!(
             fs.metadata_follow(&path),
-            Ok(m) if m.kind == tddy_fs::FsKind::File
+            Ok(m) if m.kind == tddy_fs_contract::FsKind::File
         ) {
             continue;
         }
@@ -42,7 +42,11 @@ pub fn cleanup_materialized_attachments_on(
 /// On-disk size of a just-materialized attachment, through the filesystem port. An unreadable
 /// entry reports 0 rather than failing the start — the bytes are already written, and this value
 /// only feeds a progress event.
-pub fn attachment_size_bytes_on(fs: &dyn tddy_fs::Fs, session_dir: &Path, basename: &str) -> u64 {
+pub fn attachment_size_bytes_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    basename: &str,
+) -> u64 {
     fs.metadata_follow(&tddy_workflow::session_attachments_root(session_dir).join(basename))
         .map(|m| m.len)
         .unwrap_or(0)

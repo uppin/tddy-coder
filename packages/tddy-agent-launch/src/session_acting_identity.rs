@@ -207,7 +207,7 @@ impl SessionAccountAccess {
             session_token: session_token.to_string(),
             vault_key: session_token.to_string(),
             vault_settle: None,
-            github_cli: GithubCli::on_spawn_child_path(),
+            github_cli: GithubCli::on_spawn_child_path(std::sync::Arc::new(tddy_fs::DiskFs)),
             user_probe: Arc::new(default_account_identity_probe),
         }
     }

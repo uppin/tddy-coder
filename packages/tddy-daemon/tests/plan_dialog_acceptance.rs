@@ -79,6 +79,7 @@ fn a_project_with_a_plan_in_its_worktree() -> AProjectWithAPlan {
         tddy_workspace_bins::git_stub::git_program(),
         data_dir.path().to_path_buf(),
         &os_user,
+        tddy_fs_testing::disk_fs(),
     );
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("a projects directory");

@@ -108,8 +108,11 @@ fn skip_of_records(session_dir: &Path) -> Option<ReattachSkip> {
     ) {
         return Some(ReattachSkip::AgentEnded);
     }
-    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(session_dir)
-        .then_some(ReattachSkip::Closed)
+    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
+        &tddy_fs::DiskFs,
+        session_dir,
+    )
+    .then_some(ReattachSkip::Closed)
 }
 
 /// [`session_ids_under`] through the filesystem port.

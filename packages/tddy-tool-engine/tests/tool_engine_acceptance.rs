@@ -18,6 +18,7 @@ async fn read_file_in_registry(
     let dir = tempdir().unwrap();
     std::fs::write(dir.path().join(filename), content).unwrap();
     execute_tool(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "Read",
         &serde_json::json!({ "path": filename }).to_string(),
@@ -74,6 +75,7 @@ async fn failed_sync_tool_registers_a_failed_task() {
 
     // When — Read on a nonexistent file
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "Read",
         &serde_json::json!({ "path": "missing.txt" }).to_string(),
@@ -110,6 +112,7 @@ async fn shell_background_job_registers_a_task_with_output_channel() {
 
     // When — Shell with block_until_ms=0 (background detach)
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "Shell",
         &serde_json::json!({ "command": "echo hello", "block_until_ms": 0 }).to_string(),
@@ -151,6 +154,7 @@ async fn await_tool_returns_when_background_shell_completes() {
     let dir = tempdir().unwrap();
     let registry = TaskRegistry::new();
     let spawn = execute_tool(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "Shell",
         &serde_json::json!({ "command": "echo done", "block_until_ms": 0 }).to_string(),
@@ -162,6 +166,7 @@ async fn await_tool_returns_when_background_shell_completes() {
 
     // When — Await is called with the job_id and a generous timeout
     let result = execute_tool(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "Await",
         &serde_json::json!({ "job_id": &job_id, "timeout_ms": 5000 }).to_string(),
@@ -208,6 +213,7 @@ async fn many_sync_invocations_keep_registry_at_or_below_cap() {
 async fn invoke_read_n_times(dir: &std::path::Path, registry: &TaskRegistry, n: usize) {
     for _ in 0..n {
         let outcome = execute_tool(
+            &tddy_fs_testing::DiskFs,
             dir,
             "Read",
             &serde_json::json!({ "path": "f.txt" }).to_string(),

@@ -131,6 +131,9 @@ def tddy_rust_crate(
     the package path relative to it, so `env!("CARGO_MANIFEST_DIR")` names a directory that exists
     when the test runs. Runfiles are symlinks: a walk must follow a symlinked file to see it.
 
+    Every test is marked `TDDY_PROCESS_PER_TEST=1`: `//bazel/test_runner` gives each a process of its
+    own, so `#[serial]` orders nothing (`docs/dev/guides/bazel.md`, One process per test).
+
     Args:
         name: the Cargo package name.
         deps: workspace crates the package depends on (labels).
@@ -291,6 +294,9 @@ def tddy_rust_crate(
     test_env = dict(rustc_env)
     test_env["CARGO_MANIFEST_DIR"] = native.package_name()
     run_env = dict(test_run_env)
+    # Every test the macro declares runs through //bazel/test_runner, which gives each test a
+    # process of its own, as cargo nextest does (bazel/test_runner/src/main.rs).
+    run_env["TDDY_PROCESS_PER_TEST"] = "1"
     bin_data = []
     bin_dirs = {}
     for bin_name, bin_label in test_bins.items():

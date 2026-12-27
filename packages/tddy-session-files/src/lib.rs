@@ -70,9 +70,9 @@ pub use service::{SessionFilesPorts, SessionFilesServiceImpl};
 /// `SESSION_WORKTREE`'s git listing nor the basename rule the served path applies, so a caller
 /// reaching for the crate's advertised gate got the weaker check. Two spellings of "is this inside
 /// the root" is how one of them ends up being the lenient one — so there is one spelling, it lives
-/// beside the resolver that runs it, and [`host_documents::resolve_host_document`] calls both of
+/// beside the resolver that runs it, and [`host_documents::resolve_host_document_on`] calls both of
 /// these and nothing else.
-pub use host_documents::{contained_in_scope_root, validate_relative_path};
+pub use host_documents::{contained_in_scope_root_on, validate_relative_path};
 
 #[cfg(all(test, unix))]
 mod service_tests;

@@ -42,7 +42,15 @@ impl AConversation<'_> {
             &conversation(self.id),
             tool,
             |root: PathBuf| async move {
-                execute_tool(&root, tool, &args, &self.registry, support::SESSION_ID).await
+                execute_tool(
+                    &tddy_fs_testing::DiskFs,
+                    &root,
+                    tool,
+                    &args,
+                    &self.registry,
+                    support::SESSION_ID,
+                )
+                .await
             },
         )
         .await
@@ -322,7 +330,15 @@ async fn a_commit_that_fails_after_the_tool_ran_still_returns_the_tools_output()
         "Write",
         |root: PathBuf| async move {
             let args = json!({ "path": "new.rs", "contents": "pub fn new() {}\n" }).to_string();
-            let outcome = execute_tool(&root, "Write", &args, registry, support::SESSION_ID).await;
+            let outcome = execute_tool(
+                &tddy_fs_testing::DiskFs,
+                &root,
+                "Write",
+                &args,
+                registry,
+                support::SESSION_ID,
+            )
+            .await;
             support::sever_git_link(&root);
             outcome
         },

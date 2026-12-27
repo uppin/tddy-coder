@@ -84,8 +84,10 @@ impl DaemonSessionHost {
             // (`with_agent_tool_sockets`).
             agent_tool_sockets: default_agent_tool_sockets(),
             worktree_size_calculator,
-            github_cli: tddy_host_service::GithubCli::on_spawn_child_path()
-                .with_user_runner(user_runner),
+            github_cli: tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))
+            .with_user_runner(user_runner),
             staging_base_dir: crate::session_attachment_staging::default_staging_base_dir(),
             session_agent_rosters: default_session_agent_rosters(&session_agent_clones),
             session_agent_clones,

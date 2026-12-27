@@ -10,8 +10,9 @@ long-running background jobs (e.g. `Shell` with `block_until_ms = 0`).
 
 ## Public API
 
-- `execute_tool(worktree_root, tool_name, args_json, registry, session_id) -> ToolOutcome`
-  — dispatch one tool call. `registry: &TaskRegistry` holds background jobs spawned by
+- `execute_tool(fs, worktree_root, tool_name, args_json, registry, session_id) -> ToolOutcome`
+  — dispatch one tool call; `Read`, `Write`, `StrReplace` and `Delete` go through the caller's
+  `fs: &dyn Fs` port (the engine builds no filesystem of its own). `registry: &TaskRegistry` holds background jobs spawned by
   `Shell`/`Await`; `session_id` tags jobs.
 - `execute_tool_with_env(...)` — variant that forwards an environment map to spawned shells.
   A spawned command inherits neither a credential nor a session: the host's GitHub token variables

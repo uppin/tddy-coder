@@ -848,7 +848,8 @@ async fn daemon_start_does_not_probe_a_closed_target_session() {
         .expect("a tmux start on a target succeeds");
     daemon.the_agent_on_the_target(&session_id).await;
     daemon.the_main_client_drops(&session_id).await;
-    tddy_worktree_service::worktree_removed_marker::record_worktree_removed(
+    tddy_worktree_service::worktree_removed_marker::record_worktree_removed_on(
+        &tddy_fs::DiskFs,
         &daemon.session_dir(&session_id),
     )
     .unwrap();

@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 /// Filename within the session directory.
 pub const TOOL_CALLS_FILENAME: &str = "tool-calls.jsonl";
 
-/// Maximum number of records returned by [`read_tool_calls`]. Newest entries
+/// Maximum number of records returned by [`read_tool_calls_on`]. Newest entries
 /// are kept when the file exceeds this cap.
 pub const TOOL_CALLS_READ_CAP: usize = 500;
 
@@ -65,13 +65,8 @@ pub struct ToolCallRecord {
 /// (POSIX write of ≤ PIPE_BUF bytes is atomic).
 ///
 /// Callers **must not** treat a failure here as fatal — log it and continue.
-pub fn append_tool_call(session_dir: &Path, record: &ToolCallRecord) -> anyhow::Result<()> {
-    append_tool_call_on(&tddy_fs::DiskFs, session_dir, record)
-}
-
-/// [`append_tool_call`] through the filesystem port.
 pub fn append_tool_call_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     record: &ToolCallRecord,
 ) -> anyhow::Result<()> {
@@ -90,13 +85,8 @@ pub fn append_tool_call_on(
 /// Malformed lines are skipped with a warning; valid lines after them are
 /// still returned. When the file exceeds [`TOOL_CALLS_READ_CAP`] records, only
 /// the newest ones are returned.
-pub fn read_tool_calls(session_dir: &Path) -> anyhow::Result<Vec<ToolCallRecord>> {
-    read_tool_calls_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_tool_calls`] through the filesystem port.
 pub fn read_tool_calls_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> anyhow::Result<Vec<ToolCallRecord>> {
     let path = session_dir.join(TOOL_CALLS_FILENAME);
@@ -172,8 +162,8 @@ mod tool_call_log_unit_tests {
         };
 
         // When
-        append_tool_call(&session_dir, &record).unwrap();
-        let records = read_tool_calls(&session_dir).unwrap();
+        append_tool_call_on(&tddy_fs_testing::DiskFs, &session_dir, &record).unwrap();
+        let records = read_tool_calls_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(records.len(), 1, "must return exactly one record");
@@ -197,7 +187,7 @@ mod tool_call_log_unit_tests {
         std::fs::create_dir_all(&session_dir).unwrap();
 
         // When
-        let records = read_tool_calls(&session_dir).unwrap();
+        let records = read_tool_calls_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert!(
@@ -226,7 +216,7 @@ mod tool_call_log_unit_tests {
         }
 
         // When
-        let records = read_tool_calls(&session_dir).unwrap();
+        let records = read_tool_calls_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(
@@ -257,11 +247,11 @@ mod tool_call_log_unit_tests {
                 job_running: false,
                 created_unix_ms: 1_700_000_000_000 + i as u64,
             };
-            append_tool_call(&session_dir, &record).unwrap();
+            append_tool_call_on(&tddy_fs_testing::DiskFs, &session_dir, &record).unwrap();
         }
 
         // When
-        let records = read_tool_calls(&session_dir).unwrap();
+        let records = read_tool_calls_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(
@@ -298,9 +288,9 @@ mod tool_call_log_unit_tests {
 
         // When
         for r in &records_in {
-            append_tool_call(&session_dir, r).unwrap();
+            append_tool_call_on(&tddy_fs_testing::DiskFs, &session_dir, r).unwrap();
         }
-        let records_out = read_tool_calls(&session_dir).unwrap();
+        let records_out = read_tool_calls_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(records_out.len(), 3);

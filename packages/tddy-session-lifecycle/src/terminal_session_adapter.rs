@@ -197,8 +197,10 @@ impl tddy_daemon_kernel::live_sessions::HeldSessions for DaemonTerminalSessionSt
     }
 
     async fn stop_session(&self, session_id: &str) {
-        self.manager.stop_session(session_id).await;
-        if let Some(sandbox) = self.sandboxes.get(session_id).await {
+        self.manager.stop_session_for_delete(session_id).await;
+        // Removed, not only stopped: a jail still registered is recorded on, into the directory the
+        // caller deletes.
+        if let Some(sandbox) = self.sandboxes.remove(session_id).await {
             sandbox.stop();
         }
         self.tab_jails.stop_session(session_id).await;

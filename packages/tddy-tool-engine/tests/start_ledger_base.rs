@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 async fn a_started_session_records_the_base_commit_it_was_cut_from() {
     // Given a start that cut its worktree from a base two commits behind its remote tip
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
     let (tx, rx) = mpsc::unbounded_channel::<Result<StartSessionEvent, Status>>();
     let events = Box::pin(stream::unfold(rx, |mut rx| async move {
         rx.recv().await.map(|event| (event, rx))

@@ -21,6 +21,7 @@
 | 2026-12-26 | 634 → 648 | **worse** by 14: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 651 | **worse** by 3 (648 → 651): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 634 | **better** by 17 (651 → 634): `#flat-deps` 10/15 (#1380) moves the two registry ref lookups to `project_refs.rs`, where they pass the `Fs` port |
+| 2026-12-26 | 635 | **worse** by 1 (634 → 635): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

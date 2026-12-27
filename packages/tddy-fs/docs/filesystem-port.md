@@ -119,6 +119,17 @@ port it reads `demo-plan.md` through from its host (`DemoVmState::fs`).
 entry points (`run_sandbox_runner`, `run_exec_plan`, `run_workspace_tool_runner`,
 `connect_sandbox_client`); its own binary builds `DiskFs`.
 
+`tddy-worktree-service`, `tddy-host-service`, `tddy-tool-engine` and `tddy-session-files` depend on
+the contract only as well, their tests on `tddy-fs-testing`, and have no `DiskFs` convenience form
+or `Default` that builds one. Long-lived values take `Arc<dyn Fs>` in their constructor
+(`WorktreeServiceImpl`, `RemoteGitServiceImpl`, `HostServiceImpl`, `FileHostRegistry`,
+`FileHostKeypair`, `FileHostDesktopTargetStore`, `HostKeyPins`, `SubprocessHostToolingProbe`,
+`SpawnedHostUserFiles`, `WellKnownAgentSockets`, `GithubCli::on_spawn_child_path`,
+`LocalShell::with_fs`, `StartLedger`, `ContextSyncer`), and `execute_tool` takes the port as its
+first argument. The first two also use `tddy-fs-mem`, for the `test_util` modules they compile into
+their libraries. Their callers pass the port: `tddy-model-registry` hands its store's to the tool
+engine, and the crates that still depend on `tddy-fs` pass `DiskFs`.
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and

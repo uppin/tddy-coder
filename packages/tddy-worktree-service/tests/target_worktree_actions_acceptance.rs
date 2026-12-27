@@ -37,7 +37,7 @@ impl ADaemon {
 
     /// The worktree the session records.
     fn recorded_worktree(&self) -> Option<String> {
-        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &self.session_dir)
+        tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &self.session_dir)
             .expect("the changeset reads")
             .repo_path
     }

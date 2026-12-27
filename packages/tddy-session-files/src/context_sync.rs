@@ -71,11 +71,19 @@ pub struct ContextSyncer {
     context_dir: PathBuf,
     globs: Vec<String>,
     guidance_files: Vec<PathBuf>,
+    /// The filesystem port the context directory is read and written through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl ContextSyncer {
-    pub fn new(context_dir: PathBuf, globs: Vec<String>, guidance_files: Vec<PathBuf>) -> Self {
+    pub fn new(
+        context_dir: PathBuf,
+        globs: Vec<String>,
+        guidance_files: Vec<PathBuf>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
+            fs,
             context_dir,
             globs,
             guidance_files,
@@ -94,7 +102,7 @@ impl ContextSyncer {
         match self.synchronize(source) {
             Ok(()) => {
                 if let Err(e) = clear_context_stale_on(
-                    &tddy_fs::DiskFs,
+                    self.fs.as_ref(),
                     &self.context_dir,
                     &self.guidance_files,
                 ) {
@@ -113,7 +121,7 @@ impl ContextSyncer {
                 // written is reported through `failure` rather than replaced by a second error
                 // about the warning nobody could write.
                 if let Err(e) =
-                    mark_context_stale_on(&tddy_fs::DiskFs, &self.context_dir, &self.guidance_files)
+                    mark_context_stale_on(self.fs.as_ref(), &self.context_dir, &self.guidance_files)
                 {
                     log::error!(
                         "context_sync: marking {:?} stale after {failure} failed too: {e}",
@@ -127,7 +135,7 @@ impl ContextSyncer {
 
     fn synchronize(&self, source: &dyn ContextSource) -> Result<(), Status> {
         synchronize_directory(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.context_dir,
             &self.globs,
             &self.guidance_files,
@@ -147,6 +155,7 @@ impl ContextSyncer {
     /// from — which is the whole reason a resume re-fetches at all — so it goes through the same
     /// [`synchronize_directory`] a tick does, delete pass included.
     pub fn populate(
+        fs: &dyn tddy_fs_contract::Fs,
         context_dir: &Path,
         preamble: &str,
         globs: &[String],
@@ -154,7 +163,7 @@ impl ContextSyncer {
         source: &dyn ContextSource,
     ) -> Result<(), Status> {
         synchronize_directory(
-            &tddy_fs::DiskFs,
+            fs,
             context_dir,
             globs,
             guidance_files,
@@ -181,7 +190,7 @@ impl ContextSyncer {
 /// syncer only ever knows the one the last write recorded. `None` means "keep using the recorded
 /// one", which is a tick.
 fn synchronize_directory(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     globs: &[String],
     guidance_files: &[PathBuf],
@@ -312,7 +321,7 @@ struct SyncStateEntry {
 }
 
 impl SyncState {
-    fn read(fs: &dyn tddy_fs::Fs, context_dir: &Path) -> Result<Self, Status> {
+    fn read(fs: &dyn tddy_fs_contract::Fs, context_dir: &Path) -> Result<Self, Status> {
         let path = context_dir.join(SYNC_STATE_BASENAME);
         let raw = match fs.read_to_string(&path) {
             Ok(raw) => raw,
@@ -347,7 +356,7 @@ impl SyncState {
         }
     }
 
-    fn write(&self, fs: &dyn tddy_fs::Fs, context_dir: &Path) -> Result<(), Status> {
+    fn write(&self, fs: &dyn tddy_fs_contract::Fs, context_dir: &Path) -> Result<(), Status> {
         let raw = serde_json::to_string_pretty(self).map_err(|e| {
             Status::internal(format!("failed to render the context sync record: {e}"))
         })?;
@@ -380,7 +389,7 @@ impl SyncState {
     /// `links`, the recorded links that pulled it in ([`Self::links`]).
     fn held_manifest(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         context_dir: &Path,
         globs: &[&str],
         guidance_files: &[PathBuf],
@@ -399,7 +408,7 @@ impl SyncState {
                             // target not yet written absent.
                             && matches!(
                                 fs.metadata(&context_dir.join(&entry.rel_path)),
-                                Ok(m) if m.kind == tddy_fs::FsKind::Symlink
+                                Ok(m) if m.kind == tddy_fs_contract::FsKind::Symlink
                             )
                     }
                     None => {

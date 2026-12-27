@@ -102,6 +102,7 @@ fn a_host_service(
         config,
         tddy_data_dir,
         Arc::new(move |token| (token == VALID_TOKEN).then(|| resolved_user.clone())),
+        tddy_fs_testing::disk_fs(),
     )
     .with_host_user_files(Arc::new(AnOperatorHome {
         home: operator_home.to_path_buf(),

@@ -11,7 +11,7 @@ use tddy_worktree_service::worktree_loss::{
     read_local_worktree_loss, read_target_worktree_loss, WorktreeLoss,
 };
 use tddy_worktree_service::worktree_sync::DirtyChange;
-use tddy_worktree_service::worktrees::path_is_present;
+use tddy_worktree_service::worktrees::path_is_present_on;
 
 use super::close_task;
 
@@ -82,7 +82,7 @@ pub(super) async fn read_host_worktree_for_user(
     }
     // Only "no such file" is gone: a worktree that cannot be looked at is never read as one
     // that holds nothing.
-    match path_is_present(path) {
+    match path_is_present_on(&tddy_fs::DiskFs, path) {
         Ok(true) => (read_local_worktree(path, base).await, true),
         Ok(false) => (
             CloseSessionWorktree {
@@ -151,7 +151,12 @@ pub(super) async fn remove_conversation_worktree_without_base_for_user(
         let (repo, root) = (session_worktree.to_path_buf(), root.to_path_buf());
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(&git, &repo, &root)
+            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(
+                &git,
+                &tddy_fs::DiskFs,
+                &repo,
+                &root,
+            )
         })
         .await
         .map_err(|e| format!("the removal did not finish: {e}"))?

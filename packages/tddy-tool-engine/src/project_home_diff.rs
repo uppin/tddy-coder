@@ -15,6 +15,7 @@ use tddy_git_exec_contract::GitProgram;
 /// (a leading `-`) is refused rather than passed on.
 pub(crate) async fn worktree_diff(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree: &Path,
     base_ref: &str,
 ) -> Result<String, String> {
@@ -23,7 +24,7 @@ pub(crate) async fn worktree_diff(
     }
     let index = temp_index_path();
     let diff = diff_over_index(git, worktree, base_ref, &index).await;
-    let _ = tddy_fs::Fs::remove_file(&tddy_fs::DiskFs, &index);
+    let _ = fs.remove_file(&index);
     diff
 }
 
@@ -89,6 +90,7 @@ mod tests {
         // Given a base ref a target session's record could carry
         let refused = worktree_diff(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
             Path::new("."),
             "--output=/tmp/x",
         )

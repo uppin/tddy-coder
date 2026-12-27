@@ -87,7 +87,7 @@ fn a_config_mapping_ada() -> tddy_daemon_kernel::config::DaemonConfig {
         format!("- github_user: \"{GITHUB_USER}\"\n  os_user: \"{OS_USER}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// A service whose tooling probe reports `tooling`, plus the probe itself, so a test can ask
@@ -100,8 +100,13 @@ fn service_probing(tooling: HostTooling) -> (HostServiceImpl, Arc<FakeToolingPro
         tooling,
         asked_about: Mutex::new(Vec::new()),
     });
-    let service = HostServiceImpl::new(a_config_mapping_ada(), temp.path(), user_resolver)
-        .with_host_tooling(Arc::clone(&probe) as Arc<dyn HostToolingProbe>);
+    let service = HostServiceImpl::new(
+        a_config_mapping_ada(),
+        temp.path(),
+        user_resolver,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_host_tooling(Arc::clone(&probe) as Arc<dyn HostToolingProbe>);
     (service, probe)
 }
 

@@ -232,7 +232,7 @@ impl VaultBackedHost {
             project_id: A_PROJECT.to_string(),
             os_user: "somebody".to_string(),
             identity: self.access.clone(),
-            github_cli: GithubCli::on_spawn_child_path(),
+            github_cli: GithubCli::on_spawn_child_path(std::sync::Arc::new(tddy_fs::DiskFs)),
             clients: Arc::new(APrSeven),
         }
     }

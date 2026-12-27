@@ -514,6 +514,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         user_resolver.clone(),
         remote_git_resolver,
         Arc::new(config_a.clone()),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let admission_server = SessionAdmissionServiceServer::new(
         tddy_daemon_livekit::session_admission_service::SessionAdmissionServiceImpl::new(
@@ -604,6 +605,7 @@ impl Fleet {
             config,
             std::path::Path::new("/nonexistent-list-eligible-daemons-reads-no-files"),
             user_resolver,
+            tddy_fs_testing::disk_fs(),
         )
         .with_eligible_daemon_source(eligible);
         tokio::time::timeout(Duration::from_secs(45), async {

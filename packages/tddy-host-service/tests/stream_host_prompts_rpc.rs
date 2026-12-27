@@ -33,7 +33,7 @@ fn a_request(token: &str) -> Request<StreamHostPromptsRequest> {
 #[tokio::test]
 async fn stream_host_prompts_rejects_an_invalid_token() {
     let dir = TempDir::new().unwrap();
-    let service = test_service(dir.path());
+    let service = test_service(dir.path(), tddy_fs_testing::disk_fs());
 
     let result = service.stream_host_prompts(a_request("not-a-token")).await;
 
@@ -51,7 +51,7 @@ async fn stream_host_prompts_rejects_an_invalid_token() {
 async fn stops_the_prompt_pump_once_the_subscriber_is_gone() {
     // Given a subscriber being served by a live prompt pump
     let dir = TempDir::new().unwrap();
-    let service = test_service(dir.path());
+    let service = test_service(dir.path(), tddy_fs_testing::disk_fs());
     let stream = service
         .stream_host_prompts(a_request(TEST_TOKEN))
         .await
@@ -87,7 +87,7 @@ async fn stops_the_prompt_pump_once_the_subscriber_is_gone() {
 #[tokio::test]
 async fn keeps_an_idle_subscription_open_rather_than_completing_it() {
     let dir = TempDir::new().unwrap();
-    let service = test_service(dir.path());
+    let service = test_service(dir.path(), tddy_fs_testing::disk_fs());
     let mut stream = service
         .stream_host_prompts(a_request(TEST_TOKEN))
         .await
@@ -117,7 +117,8 @@ async fn a_prompt_issued_for_a_session_carries_its_session_and_operation() {
 
     let dir = TempDir::new().unwrap();
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
-    let service = test_service(dir.path()).with_host_prompts(prompts.clone());
+    let service =
+        test_service(dir.path(), tddy_fs_testing::disk_fs()).with_host_prompts(prompts.clone());
     let mut feed = service
         .stream_host_prompts(a_request(TEST_TOKEN))
         .await

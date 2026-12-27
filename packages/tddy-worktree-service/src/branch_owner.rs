@@ -59,6 +59,7 @@ pub trait SessionListing: Send + Sync {
 /// `branch` is matched verbatim — callers trim it. Reads changesets from disk, so async callers
 /// wrap it in `spawn_blocking_with_timeout`.
 pub fn find_session_owning_branch(
+    fs: &dyn tddy_fs_contract::Fs,
     listing: &dyn SessionListing,
     sessions_base: &Path,
     branch: &str,
@@ -69,7 +70,7 @@ pub fn find_session_owning_branch(
         let session_dir = sessions_base
             .join(SESSIONS_SUBDIR)
             .join(&session.session_id);
-        let Ok(changeset) = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir) else {
+        let Ok(changeset) = tddy_core::read_changeset_on(fs, &session_dir) else {
             continue;
         };
         if changeset.branch.as_deref() != Some(branch) {

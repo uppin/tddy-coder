@@ -30,7 +30,7 @@ use tddy_worktree_service::worktree_files::validate_rel_path_shape;
 /// a real directory ([`prepare_context_write`]); a symlinked one is `PERMISSION_DENIED`, so a
 /// recreated link cannot carry a write outside the context dir.
 pub(super) fn write_context_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     rel_path: &str,
     bytes: &[u8],
@@ -46,8 +46,7 @@ pub(super) fn write_context_file(
         )));
     };
     let rel_path = rel_path.as_str();
-    let target =
-        prepare_context_write_on(&tddy_fs::DiskFs, context_dir, rel_path).map_err(write_refusal)?;
+    let target = prepare_context_write_on(fs, context_dir, rel_path).map_err(write_refusal)?;
     // A path that held a link and now holds a file: the write must replace the link, not land in
     // whatever it pointed at — for a preamble file that would be another guidance file overwritten.
     unlink_if_symlink_on(fs, &target)?;
@@ -94,7 +93,7 @@ pub(super) fn write_context_file(
 /// steps are counted from the parent it is named under, so that parent must be the directory it
 /// physically lands in.
 pub(super) fn write_context_link(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     rel_path: &str,
     target: &str,
@@ -108,11 +107,10 @@ pub(super) fn write_context_link(
             "cannot write the link {rel_path:?} into the context dir: it names no relative path"
         )));
     };
-    let link = prepare_context_write_on(&tddy_fs::DiskFs, context_dir, &rel_path)
-        .map_err(write_refusal)?;
+    let link = prepare_context_write_on(fs, context_dir, &rel_path).map_err(write_refusal)?;
     // `metadata`, as before: the walk does not follow a link, and a link is what lands here.
     match fs.metadata(&link) {
-        Ok(m) if m.kind == tddy_fs::FsKind::Dir => {
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir => {
             return Err(Status::internal(format!(
                 "cannot recreate the link {rel_path:?}: a directory is in its way"
             )))
@@ -129,7 +127,7 @@ pub(super) fn write_context_link(
             )))
         }
     }
-    tddy_sandbox::create_context_link_on(&tddy_fs::DiskFs, &link, &rel_path, target).map_err(|e| {
+    tddy_sandbox::create_context_link_on(fs, &link, &rel_path, target).map_err(|e| {
         log::error!("context_sync: linking {rel_path} -> {target} failed: {e}");
         Status::internal(format!("failed to create the link {link:?}: {e}"))
     })
@@ -147,11 +145,11 @@ fn write_refusal(e: std::io::Error) -> Status {
 
 /// Removes `path` when it is a symlink, so the write that follows replaces the link instead of
 /// going through it.
-fn unlink_if_symlink_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), Status> {
+fn unlink_if_symlink_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<(), Status> {
     // `metadata`, as before: the question stays about the name itself, so a dangling link is
     // still a link and still goes.
     match fs.metadata(path) {
-        Ok(m) if m.kind == tddy_fs::FsKind::Symlink => fs
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::Symlink => fs
             .remove_file(path)
             .map_err(|e| Status::internal(format!("failed to replace the link {path:?}: {e}"))),
         _ => Ok(()),
@@ -183,7 +181,7 @@ fn unlink_if_symlink_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), Status>
 /// tree the repository still ships. The containment assertion canonicalizes the link's *parent*,
 /// not the link, so a link whose target is already gone is still removable.
 pub(super) fn remove_context_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     rel_path: &str,
     globs: &[&str],
@@ -257,7 +255,7 @@ pub(super) fn remove_context_file(
 /// one is the common case — so it is its *parent* that is canonicalized, which is the directory the
 /// unlink actually happens in.
 fn assert_within_context_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     path: &Path,
 ) -> Result<(), Status> {
