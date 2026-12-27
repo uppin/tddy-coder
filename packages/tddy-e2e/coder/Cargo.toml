@@ -6,7 +6,9 @@ publish = false
 description = "E2E rig of tddy-coder: starts the program and drives it over gRPC and stdio"
 
 [dependencies]
+tddy-e2e-screen = { path = "../screen" }
 tddy-e2e-wire = { path = "../wire" }
+portable-pty = "0.9"
 prost = "0.13"
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }

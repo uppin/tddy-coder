@@ -5,9 +5,9 @@ edition = "2021"
 description = "VT100-backed Playwright-style harness for in-process VirtualTui testing"
 
 [dependencies]
+tddy-e2e-screen = { path = "../tddy-e2e/screen" }
 tddy-service = { path = "../tddy-service" }
 crossterm = "0.29"
-vt100 = "0.15"
 tokio = { version = "1", features = ["sync", "time", "macros", "rt", "rt-multi-thread"] }
 anyhow = "1"
 log = "0.4"

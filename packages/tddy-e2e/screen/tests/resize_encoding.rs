@@ -1,11 +1,11 @@
-//! Reproduces bug: RPC frontend (rpc_demo, web terminal) does not send resize to VirtualTui.
+//! A client that resizes its terminal must tell the program: it sends the resize sequence \x1b]resize;cols;rows\x07.
 //!
 //! When the terminal is resized over RPC, the client must send the resize sequence
 //! \x1b]resize;cols;rows\x07 so the VirtualTui can resize and redraw correctly.
 //! Without this, the display shows artifacts and wrong dimensions.
 
 use crossterm::event::Event;
-use tddy_e2e::rpc_frontend::{encode_resize, event_to_bytes};
+use tddy_e2e_screen::{encode_resize, event_to_bytes};
 
 #[test]
 fn encode_resize_produces_correct_osc_sequence() {

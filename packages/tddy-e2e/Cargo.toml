@@ -2,7 +2,7 @@
 name = "tddy-e2e"
 version = "0.1.0"
 edition = "2021"
-description = "E2E tests for tddy-coder TUI using gRPC and PTY"
+description = "In-process helpers of the LiveKit terminal suites"
 
 [features]
 default = []
@@ -26,9 +26,6 @@ env_logger = "0.11"
 log = "0.4"
 livekit = { version = "0.12", optional = true }
 prost = "0.13"
-ratatui = "0.30"
-termwright = "0.2"
-strip-ansi-escapes = "0.2"
 clap = { version = "4", features = ["derive"] }
 crossterm = "0.29"
 tokio = { version = "1", features = ["full"] }
@@ -36,6 +33,3 @@ tokio-stream = "0.1"
 tonic = "0.12"
 uuid = { version = "1", features = ["v4"] }
 tddy-git-exec = { path = "../tddy-git-exec" }
-
-[dev-dependencies]
-tddy-workspace-bins = { path = "../tddy-workspace-bins" }

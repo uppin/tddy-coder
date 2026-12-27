@@ -1,0 +1,11 @@
+[package]
+name = "tddy-e2e-screen"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "What a terminal client shows and types: a VT100 screen model and the encoding of keys, mouse and resizes"
+
+[dependencies]
+crossterm = "0.29"
+tokio = { version = "1", features = ["time"] }
+vt100 = "0.15"

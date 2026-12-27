@@ -2,10 +2,17 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/livekit-e2e-compat.txt
 build //packages/tddy-e2e:tddy-e2e
 build //packages/tddy-e2e/wire:tddy-e2e-wire
+build //packages/tddy-e2e/screen:tddy-e2e-screen
+test  //packages/tddy-e2e/screen:tddy-e2e-screen-unit
+test  //packages/tddy-e2e/screen:test-resize_encoding
 build //packages/tddy-e2e/coder:tddy-e2e-coder
 test  //packages/tddy-e2e/coder:tddy-e2e-coder-unit
 test  //packages/tddy-e2e/coder:test-grpc_clarification
 test  //packages/tddy-e2e/coder:test-grpc_full_workflow
+test  //packages/tddy-e2e/coder:test-grpc_terminal_clients
+test  //packages/tddy-e2e/coder:test-grpc_terminal_rpc
+test  //packages/tddy-e2e/coder:test-grpc_terminal_snapshot
+test  //packages/tddy-e2e/coder:test-own_terminal
 test  //packages/tddy-e2e/coder:test-stdio_remote_control_acceptance
 test  //packages/tddy-e2e:tddy-e2e-unit
 build //packages/tddy-e2e/scripts:tddy-e2e-scripts
@@ -16,17 +23,9 @@ test  //packages/tddy-e2e/scripts:test-desktop_dev_script
 test  //packages/tddy-e2e/scripts:test-dev_livekit_script
 test  //packages/tddy-e2e/scripts:test-dev_process_script
 test  //packages/tddy-e2e/scripts:test-dev_runtime_binaries
-test  //packages/tddy-e2e:test-grpc_concurrent_resize
-test  //packages/tddy-e2e:test-grpc_reconnect_acceptance
-test  //packages/tddy-e2e:test-grpc_terminal_rpc
 test  //packages/tddy-e2e/scripts:test-install_script
 test  //packages/tddy-e2e/install-config:test-install_supervisor
-test  //packages/tddy-e2e:test-pty_clarification
-test  //packages/tddy-e2e:test-pty_full_workflow
-test  //packages/tddy-e2e:test-rpc_frontend_resize
 test  //packages/tddy-e2e/scripts:test-sandbox_runner_shipping_acceptance
-test  //packages/tddy-e2e:test-virtual_tui_sessions
-test  //packages/tddy-e2e:test-virtual_tui_snapshot
 test  //packages/tddy-e2e/scripts:test-web_dev_script
 qemu-test //packages/tddy-e2e/vm:nonhermetic-test-tddy_image_chain_acceptance
 qemu-test //packages/tddy-e2e/vm:nonhermetic-test-vm_cgroups_acceptance

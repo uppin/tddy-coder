@@ -7,6 +7,11 @@ pub mod remote {
     tonic::include_proto!("tddy.v1");
 }
 
+/// `terminal.TerminalService`: the terminal of `tddy-coder`, as bytes in both directions.
+pub mod terminal {
+    tonic::include_proto!("terminal");
+}
+
 /// The envelope a call travels in over a byte stream (`tddy-coder --stdio`).
 pub mod envelope {
     tonic::include_proto!("rpc");
