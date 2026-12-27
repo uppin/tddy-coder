@@ -854,6 +854,7 @@ jobs:
           ./scripts/web-affected.test.ts
           ./scripts/web-workflows.test.ts
           ./scripts/linux-desktop-sysroot.test.ts
+          ./scripts/libwebrtc-pin.test.ts
           ./scripts/linux-desktop-packages.test.ts
           ./scripts/web-ci.test.ts
           ./scripts/cargo-free.test.ts

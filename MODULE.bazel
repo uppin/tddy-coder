@@ -24,7 +24,7 @@ bazel_dep(name = "rules_qemu", version = "0.4.0")
 
 # `webrtc-sys` (LiveKit's WebRTC FFI, through `tddy-livekit`) links a prebuilt libwebrtc that its build script downloads from
 # GitHub unless `LK_CUSTOM_WEBRTC` names one. `bazel/libwebrtc.bzl` pins the four host archives by SHA-256 (the tag is the one
-# cargo's `webrtc-sys-build` hard-codes, guarded by `scripts/webrtc-prebuilt.test.ts`); the annotation below hands one to the
+# `webrtc-sys-build` hard-codes, guarded by `scripts/libwebrtc-pin.test.ts`); the annotation below hands one to the
 # build script. `platforms` selects the archive per host, `rules_cc` supplies the `cc_library` rule the `cxx` override below loads.
 bazel_dep(name = "platforms", version = "1.1.0")
 # The `directory` rule the desktop sysroot's repository declares its root with (the version the graph already

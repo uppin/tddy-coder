@@ -5,12 +5,13 @@ name a directory, and a Bazel action has no network. So the four host archives a
 by the module extension below, and `//bazel:libwebrtc` hands the one for the execution platform to the build script as
 `WEBRTC_DIR` (see `MODULE.bazel`, the `webrtc-sys` annotation).
 
-`WEBRTC_TAG` is the tag `webrtc-sys-build` hard-codes for the locked `webrtc-sys-build 0.3.21`, and the one
-`.github/actions/webrtc-prebuilt` pins: `scripts/webrtc-prebuilt.test.ts` fails when any of the three drifts.
+`WEBRTC_TAG` is the tag `webrtc-sys-build` hard-codes (its `WEBRTC_TAG`) in the version `WEBRTC_SYS_BUILD_VERSION`
+names. `scripts/libwebrtc-pin.test.ts` fails when `Cargo.lock` locks another version: read the tag again, then change both.
 """
 
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
+WEBRTC_SYS_BUILD_VERSION = "0.3.21"
 WEBRTC_TAG = "webrtc-a545de4"
 
 _RELEASE = "https://github.com/livekit/rust-sdks/releases/download/%s/%s"
