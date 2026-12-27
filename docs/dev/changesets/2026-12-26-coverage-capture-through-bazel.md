@@ -16,6 +16,6 @@ never falls back to cargo.
 **Why the harness binaries and not `bazel coverage`.** The report needs coverage per test, and `bazel coverage`
 merges a target's tests into one lcov file.
 
-**Left for later:** [removing the cargo variant](../todo/2026-12-26-drop-cargo-takes-over-the-coverage-harness.md).
+**Left for later:** removing the cargo variant (`docs/dev/todo/2026-12-26-drop-cargo-takes-over-the-coverage-harness.md`).
 
 Docs: [rust-code-analysis.md](../../ft/coder/rust-code-analysis.md), [ci.md § Bazel check](../guides/ci.md#bazel-check).

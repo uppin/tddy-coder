@@ -15,10 +15,10 @@ See [`./2026-12-22-bazel-rust-2-git-stub-remotes-initial-discovery.md`](./2026-1
 
 Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 
-- [`2026-12-22-bazel-tests-tddy-git.md`](../todo/2026-12-22-bazel-tests-tddy-git.md) — ✅ RESOLVED HERE (this node closes it; `/wrap-context-docs` deletes it)
+- `2026-12-22-bazel-tests-tddy-git.md` — ✅ RESOLVED HERE (this node closes it; `/wrap-context-docs` deletes it)
 - [`2026-12-22-bazel-tests-tddy-session-worktree.md`](../todo/2026-12-22-bazel-tests-tddy-session-worktree.md) — 🔶 partly: this node closes (7 rows); the record stays for the rest
 - [`2026-12-22-bazel-tests-tddy-subagent-worktree.md`](../todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md) — 🔶 partly: this node closes (1 row); the record stays for the rest
-- [`2026-11-28-bazel9-feasibility.md`](../todo/2026-11-28-bazel9-feasibility.md) — informs, not resolved; nobody deletes it
+- `2026-11-28-bazel9-feasibility.md` — informs, not resolved; nobody deletes it
 - Code issues in this node's crates — **unrelated**: code-shape findings; this node adds Bazel files and changes Rust only where Bazel needs it. None is claimed by an open PR.
 
 ## Affected packages

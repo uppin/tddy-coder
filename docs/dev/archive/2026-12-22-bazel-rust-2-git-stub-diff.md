@@ -18,7 +18,7 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-tests-tddy-session-worktree.md`](../todo/2026-12-22-bazel-tests-tddy-session-worktree.md) — ✅ RESOLVED HERE (this node closes it; `/wrap-context-docs` deletes it)
 - [`2026-12-22-bazel-tests-tddy-subagent-worktree.md`](../todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md) — ✅ RESOLVED HERE (this node closes it; `/wrap-context-docs` deletes it)
 - [`2026-12-22-bazel-tests-tddy-sandbox.md`](../todo/2026-12-22-bazel-tests-tddy-sandbox.md) — 🔶 partly: this node closes (1 row); the record stays for the rest
-- [`2026-11-28-bazel9-feasibility.md`](../todo/2026-11-28-bazel9-feasibility.md) — informs, not resolved; nobody deletes it
+- `2026-11-28-bazel9-feasibility.md` — informs, not resolved; nobody deletes it
 - Code issues in this node's crates — **unrelated**: code-shape findings; this node adds Bazel files and changes Rust only where Bazel needs it. None is claimed by an open PR.
 
 ## Affected packages

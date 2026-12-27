@@ -62,9 +62,9 @@ The three test files below, red, with this changeset.
 
 - ✅ RESOLVED HERE — [drop cargo after every build is on Bazel](../todo/2026-12-26-drop-cargo-after-every-build-is-on-bazel.md): the 15/16 half; the 16/16 half stays until that PR lands
 - ✅ RESOLVED HERE — [the Rust lint](../todo/2026-12-26-drop-cargo-takes-over-the-rust-lint.md)
-- ✅ RESOLVED HERE, by a decision — [the coverage harness](../todo/2026-12-26-drop-cargo-takes-over-the-coverage-harness.md): the cargo capture stays, because it serves users' projects
-- ✅ RESOLVED HERE — [the compile timings summary](../todo/2026-10-04-confirm-compile-timings-summary-on-ci.md) and [the e2e leg's compile](../todo/2026-10-04-split-e2e-leg-compile-by-test-target.md): the jobs are gone
-- ✅ RESOLVED HERE — [Bazel 9 feasibility](../todo/2026-11-28-bazel9-feasibility.md): answered by the operator's decision
+- ✅ RESOLVED HERE, by a decision — the coverage harness, `docs/dev/todo/2026-12-26-drop-cargo-takes-over-the-coverage-harness.md`: the cargo capture stays, because it serves users' projects
+- ✅ RESOLVED HERE — the compile timings summary, `docs/dev/todo/2026-10-04-confirm-compile-timings-summary-on-ci.md`, and the e2e leg's compile, `docs/dev/todo/2026-10-04-split-e2e-leg-compile-by-test-target.md`: the jobs are gone
+- ✅ RESOLVED HERE — Bazel 9 feasibility, `docs/dev/todo/2026-11-28-bazel9-feasibility.md`: answered by the operator's decision
 
 ## Acceptance tests
 

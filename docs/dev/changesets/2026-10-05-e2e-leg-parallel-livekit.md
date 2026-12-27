@@ -59,7 +59,7 @@ Consumes node 1's unique rooms (#578) and node 4's shared, pinned LiveKit server
 - **The job did not get shorter.** It took 26m49s–28m28s, against 25m13s for the baseline, because
   the compile part of the `cargo nextest` step took ~1,090 s against ~780 s. The compile is variable
   between runs, and this change touches no dependency. The compile split
-  ([todo](../todo/2026-10-04-split-e2e-leg-compile-by-test-target.md)) is what attacks it.
+  (`docs/dev/todo/2026-10-04-split-e2e-leg-compile-by-test-target.md`) is what attacks it.
 - The two flaky runs show why measuring mattered. Every retry of the fixed-session-id test waited out
   90 s, so a run with retries can be as slow as the serial baseline.
 
