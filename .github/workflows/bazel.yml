@@ -369,9 +369,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - *reclaim-disk
       - *setup-bun
-      - *host-packages
       - *bazelisk
       - *cache-key
       - *cache-restore
@@ -397,26 +395,32 @@ jobs:
             range=(--master origin/master --head "$HEAD")
           fi
           bun scripts/bazel-affected.ts "${range[@]}" --query "$RUNNER_TEMP/bazel-query.jsonl" \
-            --out "$RUNNER_TEMP/bazel-affected.txt" --lint-out "$RUNNER_TEMP/lint-targets.txt" >> "$GITHUB_OUTPUT"
+            --lint-out "$RUNNER_TEMP/lint-targets.txt" >> "$GITHUB_OUTPUT"
+
+      # Only what a build script probes the host for; the shards' other packages are for tests. Nothing is deleted
+      # from the image to make room: a lint of everything writes about 16 GB (2026-12-27).
+      - name: Install pkg-config
+        if: steps.scope.outputs.lint != 'none'
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends pkg-config
 
       - name: Lint every Rust target
         if: steps.scope.outputs.lint == 'everything'
-        run: |
-          df -h /
-          scripts/bazel-lint.sh
+        run: scripts/bazel-lint.sh
 
       - name: Lint the changed Rust targets
         if: steps.scope.outputs.lint == 'changed'
-        run: |
-          df -h /
-          scripts/bazel-lint.sh --targets-from "$RUNNER_TEMP/lint-targets.txt"
+        run: scripts/bazel-lint.sh --targets-from "$RUNNER_TEMP/lint-targets.txt"
 
       - name: No Rust target changed
         if: steps.scope.outputs.lint == 'none'
         run: echo "::notice::no Rust target changed, so nothing was linted"
 
       - name: Disk after the lint
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.lint != 'none' }}
         run: df -h /
 
   # The one job that saves the Bazel cache. It builds nothing: `--nobuild` loads and analyses every

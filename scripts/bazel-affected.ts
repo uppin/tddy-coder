@@ -19,9 +19,9 @@
  * writes the selection as a scripts/bazel-acceptance.sh list to <list> and prints `mode=<value>` and
  * `targets=<count>`, the lines the workflow appends to $GITHUB_OUTPUT.
  *
- * With `--lint-out <labels>` it also writes the Rust targets of the selection for scripts/bazel-lint.sh, one
- * label a line, and prints `lint=<everything|changed|none>`. Those include the `manual` ones, which the list
- * leaves out: a build script's binary is one.
+ * With `--lint-out <labels>` instead of `--out` it selects for the lint: it writes the Rust targets the change is
+ * in for scripts/bazel-lint.sh, one label a line, and prints `lint=<everything|changed|none>`. Those include the
+ * `manual` ones, which the list leaves out: a build script's binary is one.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -242,7 +242,7 @@ export function selectTargets(changes: Change[], graph: Graph, options: { all?: 
 const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_library)$/;
 
 /** What the lint covers: everything, the Rust targets the change is in, or nothing. */
-export type LintScope = { lint: "everything" | "changed" | "none"; targets: string[] };
+export type LintScope = { lint: "everything" | "changed" | "none"; reason: string; targets: string[] };
 
 /** The root files that decide how every target is built and linted. */
 const LINT_EVERYTHING_FILES: ReadonlySet<string> = new Set([
@@ -277,7 +277,8 @@ const lintsEverything = (path: string) =>
  * decide: every target of a package holds all the package's files as data.
  */
 export function lintScope(changes: Change[], graph: Graph, options: { all?: boolean } = {}): LintScope {
-  if (options.all || changes.some((change) => lintsEverything(change.path))) return { lint: "everything", targets: [] };
+  const trigger = options.all ? "every target was asked for (--all)" : changes.find(({ path }) => lintsEverything(path))?.path;
+  if (trigger) return { lint: "everything", reason: trigger, targets: [] };
 
   const files = new Set<string>();
   const wholePackages = new Set<string>();
@@ -291,7 +292,7 @@ export function lintScope(changes: Change[], graph: Graph, options: { all?: bool
     rust.filter((r) => wholePackages.has(packageOfLabel(r.label)) || r.sources?.some((source) => files.has(source))).map((r) => r.label),
   );
   const targets = sorted(rust.filter((r) => changed.has(r.label) || (r.crate !== undefined && changed.has(r.crate))).map((r) => r.label));
-  return { lint: targets.length > 0 ? "changed" : "none", targets };
+  return { lint: targets.length > 0 ? "changed" : "none", reason: `the change is in ${targets.length} Rust target(s)`, targets };
 }
 
 /** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual` out. */
@@ -322,11 +323,11 @@ export function toAcceptanceList(selection: Selection): string {
 }
 
 /** What the CLI was asked for. */
-export type CliArgs = { query: string; out: string; lintOut?: string } & ({ all: true } | { all: false; master: string; head: string });
+export type CliArgs = { query: string } & ({ out: string } | { lintOut: string }) & ({ all: true } | { all: false; master: string; head: string });
 
 const USAGE = `usage:
-  bun scripts/bazel-affected.ts --master <ref> --head <sha> --query <jsonl> --out <list> [--lint-out <labels>]
-  bun scripts/bazel-affected.ts --all --query <jsonl> --out <list> [--lint-out <labels>]`;
+  bun scripts/bazel-affected.ts --master <ref> --head <sha> --query <jsonl> (--out <list> | --lint-out <labels>)
+  bun scripts/bazel-affected.ts --all --query <jsonl> (--out <list> | --lint-out <labels>)`;
 
 /** Parse the CLI arguments; throws with the usage text on an unknown, missing or repeated one. */
 export function parseCliArgs(argv: readonly string[]): CliArgs {
@@ -342,10 +343,9 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
       throw new Error(`bazel-affected: unexpected argument '${flag}'\n${USAGE}`);
     }
   }
-  const [master, head, query, out] = ["--master", "--head", "--query", "--out"].map((f) => values.get(f));
-  if (!query || !out || (all ? master || head : !master || !head)) throw new Error(`bazel-affected: wrong arguments\n${USAGE}`);
-  const lintOut = values.get("--lint-out");
-  const files = lintOut === undefined ? { query, out } : { query, out, lintOut };
+  const [master, head, query, out, lintOut] = ["--master", "--head", "--query", "--out", "--lint-out"].map((f) => values.get(f));
+  if (!query || !out === !lintOut || (all ? master || head : !master || !head)) throw new Error(`bazel-affected: wrong arguments\n${USAGE}`);
+  const files = lintOut ? { query, lintOut } : { query, out: out as string };
   return all ? { all, ...files } : { all, master: master as string, head: head as string, ...files };
 }
 
@@ -376,16 +376,18 @@ if (import.meta.main) {
     changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", mergeBase, args.head], root));
   }
   const graph = parseQueryJsonl(readFileSync(args.query, "utf8"));
-  const selection = selectTargets(changes, graph, { all: args.all });
-  const list = toAcceptanceList(selection);
-  writeFileSync(args.out, list);
-  process.stderr.write(`bazel-affected: ${selection.mode} — ${selection.reason}\n${list}`);
-  const count = selection.build.length + selection.test.length + selection.nonhermetic.length;
-  process.stdout.write(`mode=${selection.mode}\ntargets=${count}\n`);
-  if (args.lintOut !== undefined) {
-    const { lint, targets } = lintScope(changes, graph, { all: args.all });
-    writeFileSync(args.lintOut, targets.map((label) => `${label}\n`).join(""));
-    process.stderr.write(`bazel-affected: lint ${lint}${lint === "changed" ? `, ${targets.length} Rust target(s)` : ""}\n`);
+  if ("lintOut" in args) {
+    const { lint, reason, targets } = lintScope(changes, graph, { all: args.all });
+    const labels = targets.map((label) => `${label}\n`).join("");
+    writeFileSync(args.lintOut, labels);
+    process.stderr.write(`bazel-affected: lint ${lint} — ${reason}\n${labels}`);
     process.stdout.write(`lint=${lint}\n`);
+  } else {
+    const selection = selectTargets(changes, graph, { all: args.all });
+    const list = toAcceptanceList(selection);
+    writeFileSync(args.out, list);
+    process.stderr.write(`bazel-affected: ${selection.mode} — ${selection.reason}\n${list}`);
+    const count = selection.build.length + selection.test.length + selection.nonhermetic.length;
+    process.stdout.write(`mode=${selection.mode}\ntargets=${count}\n`);
   }
 }

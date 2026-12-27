@@ -91,7 +91,7 @@ describe("what the lint covers", () => {
     ],
   };
   const lintOf = (...changes: Change[]) => lintScope(changes, LINTED);
-  const targets = (...names: string[]) => ({ lint: "changed" as const, targets: names.map((name) => `//packages/core:${name}`) });
+  const targets = (...names: string[]) => ({ lint: "changed" as const, reason: `the change is in ${names.length} Rust target(s)`, targets: names.map((name) => `//packages/core:${name}`) });
   const ALL_OF_CORE = targets("build-script_", "core", "core-unit", "test-shape", "test-size");
 
   test("a changed library is linted with its own unit tests, and nothing that depends on it", () => {
@@ -115,18 +115,18 @@ describe("what the lint covers", () => {
   );
 
   test("a change that is no Rust source lints nothing", () => {
-    expect(lintOf(modified("docs/dev/guides/ci.md"), modified("packages/core/docs/core.md"), deleted("docs/old.md"))).toEqual({ lint: "none", targets: [] });
+    expect(lintOf(modified("docs/dev/guides/ci.md"), modified("packages/core/docs/core.md"), deleted("docs/old.md"))).toEqual({ lint: "none", reason: "the change is in 0 Rust target(s)", targets: [] });
   });
 
   test.each(["MODULE.bazel", ".bazelrc", "bazel/rust.bzl", "Cargo.lock", "Cargo.toml", "scripts/bazel-lint.sh", "tools/lint-canary/canaries.txt"])(
-    "a change to %s, which can change how everything is linted, lints everything",
+    "a change to %s, which can change how everything is linted, lints everything and is named as the reason",
     (path) => {
-      expect(lintOf(modified("packages/core/src/lib.rs"), modified(path))).toEqual({ lint: "everything", targets: [] });
+      expect(lintOf(modified("packages/core/src/lib.rs"), modified(path))).toEqual({ lint: "everything", reason: path, targets: [] });
     },
   );
 
   test("everything is linted when everything is asked for", () => {
-    expect(lintScope([], LINTED, { all: true })).toEqual({ lint: "everything", targets: [] });
+    expect(lintScope([], LINTED, { all: true })).toMatchObject({ lint: "everything", targets: [] });
   });
 
   test("the sources and the crate of a target come from Bazel's own answer", () => {
@@ -550,8 +550,13 @@ describe("command line", () => {
     expect(args).toEqual({ all: true, query: "q.jsonl", out: "list.txt" });
   });
 
+  test("a selection for the lint names its labels file instead of the list", () => {
+    expect(parseCliArgs(["--all", "--query", "q.jsonl", "--lint-out", "l.txt"])).toEqual({ all: true, query: "q.jsonl", lintOut: "l.txt" });
+  });
+
   test.each([
     [["--bogus"]],
+    [["--all", "--query", "q", "--out", "o", "--lint-out", "l"]],
     [["--all", "--master", "origin/master", "--query", "q", "--out", "o"]],
     [["--master", "origin/master", "--query", "q", "--out", "o"]],
     [["--all", "--query", "q"]],
