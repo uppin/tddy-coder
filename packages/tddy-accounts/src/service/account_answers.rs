@@ -1,4 +1,3 @@
-#![allow(unexpected_cfgs)]
 
 use crate::linking::META_SUBJECT;
 use crate::provider_account::{
