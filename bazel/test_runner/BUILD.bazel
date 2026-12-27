@@ -4,7 +4,14 @@ load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
 # `cargo nextest` gives it. Only Bazel runs it, so it is no member of cargo's workspace.
 rust_binary(
     name = "test_runner",
-    srcs = ["src/main.rs"],
+    srcs = [
+        "src/execute.rs",
+        "src/listing.rs",
+        "src/main.rs",
+        "src/options.rs",
+        "src/report.rs",
+        "src/strip.rs",
+    ],
     edition = "2021",
     visibility = ["//visibility:public"],
 )

@@ -76,11 +76,12 @@ impl Run {
 
 fn an_empty_directory() -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let directory = PathBuf::from(std::env::var_os("TEST_TMPDIR").expect("TEST_TMPDIR")).join(format!(
-        "sample-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
+    let directory =
+        PathBuf::from(std::env::var_os("TEST_TMPDIR").expect("TEST_TMPDIR")).join(format!(
+            "sample-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
     std::fs::create_dir(&directory).expect("a directory for the sample");
     directory
 }
@@ -118,7 +119,13 @@ fn run(command: &mut Command) -> Run {
 fn a_program_nobody_marked_runs_as_it_is() {
     let mut command = Command::new(runfile("TEST_RUNNER"));
     command
-        .args(["/bin/sh", "-c", "echo \"got $1\"; exit 7", "sh", "--nocapture"])
+        .args([
+            "/bin/sh",
+            "-c",
+            "echo \"got $1\"; exit 7",
+            "sh",
+            "--nocapture",
+        ])
         .env_remove(MARKER.0);
 
     let run = run(&mut command);
@@ -161,7 +168,12 @@ fn a_failure_is_reported_as_libtest_reports_it() {
 
 #[test]
 fn what_each_process_says_about_itself_is_not_repeated() {
-    let run = run(&mut the_sample(&["--exact", "passes", "fails", "--nocapture"]));
+    let run = run(&mut the_sample(&[
+        "--exact",
+        "passes",
+        "fails",
+        "--nocapture",
+    ]));
 
     assert_eq!(run.starting_with("running "), ["running 2 tests"]);
     assert_eq!(run.starting_with("test passes"), ["test passes ... ok"]);
@@ -204,11 +216,15 @@ fn show_output_names_the_test_that_printed() {
 
 #[test]
 fn nocapture_prints_what_a_test_says_on_lines_of_its_own() {
-    run(&mut the_sample(&["--nocapture", "--exact", "prints_and_passes"]))
-        .passed()
-        .says("a line on stdout")
-        .says("a line on stderr")
-        .says("test prints_and_passes ... ok");
+    run(&mut the_sample(&[
+        "--nocapture",
+        "--exact",
+        "prints_and_passes",
+    ]))
+    .passed()
+    .says("a line on stdout")
+    .says("a line on stderr")
+    .says("test prints_and_passes ... ok");
 }
 
 /// A VM suite runs for an hour: its log has to move meanwhile.
@@ -225,7 +241,11 @@ fn nocapture_prints_while_the_test_runs() {
     let mut line = String::new();
     while line.trim_end() != "read me while I run" {
         line.clear();
-        assert_ne!(stdout.read_line(&mut line).expect("output"), 0, "it never said so");
+        assert_ne!(
+            stdout.read_line(&mut line).expect("output"),
+            0,
+            "it never said so"
+        );
     }
     std::fs::write(directory.join("read"), "").expect("the mark");
 
@@ -253,11 +273,16 @@ fn ignored_runs_only_the_ignored_tests() {
 
 #[test]
 fn include_ignored_runs_both() {
-    run(&mut the_sample(&["--include-ignored", "--exact", "passes", "is_ignored"]))
-        .passed()
-        .says("test passes ... ok")
-        .says("test is_ignored ... ok")
-        .sums_up("ok. 2 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out");
+    run(&mut the_sample(&[
+        "--include-ignored",
+        "--exact",
+        "passes",
+        "is_ignored",
+    ]))
+    .passed()
+    .says("test passes ... ok")
+    .says("test is_ignored ... ok")
+    .sums_up("ok. 2 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out");
 }
 
 #[test]
@@ -302,7 +327,11 @@ fn a_test_that_exits_before_it_has_a_result_fails() {
 fn a_child_a_test_leaves_behind_does_not_hold_the_run() {
     let started = Instant::now();
     run(&mut the_sample(&["--exact", "leaves_a_child_running"])).passed();
-    assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
 }
 
 #[test]
