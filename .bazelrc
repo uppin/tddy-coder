@@ -50,10 +50,11 @@ build:lint --@rules_rust//rust/settings:clippy_flags=-Dwarnings
 build:format --aspects=@rules_rust//rust:defs.bzl%rustfmt_aspect
 build:format --output_groups=rustfmt_checks
 
-# Non-hermetic qemu tests (`nonhermetic-test-*`, tagged external/no-sandbox/qemu): they spawn the
-# qemu of the nix dev shell (flake.nix ships pkgs.qemu), which Bazel must never fetch. Run them
-# from the dev shell so its PATH is the one forwarded: `./dev bazel test --config=qemu
-# //packages/tddy-vm:nonhermetic-test-library_unit …`. Without qemu on that PATH they fail loudly.
+# Non-hermetic qemu tests (`nonhermetic-test-*`, tagged external/no-sandbox/qemu): they start the
+# qemu binaries they find on the PATH this config forwards. `scripts/bazel-vm-tests.sh` puts the
+# QEMU of //bazel:qemu first on that PATH on Linux and is the documented way to run them; a hand-run
+# `./dev bazel test --config=qemu <label>` still uses the dev shell's qemu (flake.nix ships
+# pkgs.qemu, which macOS keeps). Without any qemu on the PATH they fail loudly.
 test:qemu --test_env=PATH
 test:qemu --test_tag_filters=qemu
 

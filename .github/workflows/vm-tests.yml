@@ -9,13 +9,14 @@ name: VM tests
 # Three legs boot guests, all reachable from a bare cloud image: the boot-control
 # suite, a cloud-init bake booted as a VM, and the chain that installs tddy and
 # asserts the daemon serves. A fourth boots none: the tests that drive `qemu-img`,
-# which the Bazel check builds and does not run. See docs/dev/guides/ci.md.
+# which the Bazel check runs too, with the QEMU of //bazel:qemu. See
+# docs/dev/guides/ci.md.
 #
-# Every leg runs scripts/bazel-vm-tests.sh, which builds with Bazel and fails a run
-# that did not pass the number of tests the leg expects. Bazel takes qemu, xorriso
-# and ssh from the nix dev shell the script runs in. The legs are one job with a few
-# values changed, so they share the KVM udev fix and the fail-fast virtualisation
-# check rather than keeping four copies that drift.
+# Every leg runs scripts/bazel-vm-tests.sh, which builds with Bazel. On Linux the
+# tests start Bazel's own QEMU (//bazel:qemu, which scripts/bazel-qemu.sh builds);
+# xorriso and ssh come from the nix dev shell the script runs in. The legs are one
+# job with a few values changed, so they share the KVM udev fix and the fail-fast
+# virtualisation check rather than keeping four copies that drift.
 
 # Draft PRs skip it like ci.yml does — see build-gate.yml.
 
@@ -164,9 +165,10 @@ jobs:
       # saved) and the `ci` Bazel config. Bazel itself is the runner image's bazelisk.
       - uses: ./.github/actions/bazel-setup
 
-      # Fail in seconds if the dev shell lacks a tool the tests start, not after the build.
+      # Fail in seconds if the dev shell lacks a tool the tests start, not after the build. The QEMU
+      # itself is not asked for: on Linux the tests start the one of //bazel:qemu, which Bazel builds.
       - name: Require the VM tools
-        run: ./dev bash -c 'type qemu-img qemu-system-x86_64 xorriso ssh ssh-keygen scp'
+        run: ./dev bash -c 'type xorriso ssh ssh-keygen scp'
 
       # The testkit never downloads anything by design, so CI supplies the image
       # itself. Cached because it is 331 MB and Debian's mirrors are a courtesy.

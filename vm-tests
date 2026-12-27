@@ -12,7 +12,7 @@
 #   ./vm-tests <substring>         # only tests whose name contains <substring>
 #   ./vm-tests --list              # show the suites this would run
 #
-# scripts/bazel-vm-tests.sh runs them with Bazel, inside the nix dev shell for its qemu; it
+# scripts/bazel-vm-tests.sh runs them with Bazel, on Linux with the QEMU of //bazel:qemu; it
 # also runs one suite by name (`./dev scripts/bazel-vm-tests.sh vm_boot_control_acceptance`).
 #
 # Requires TDDY_CLOUDINIT_BASE_IMAGE pointing at a cloud image already on disk — exported,

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { excludedUnder } from "./fixtures/acceptance-lists";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
 
@@ -20,16 +20,43 @@ function aBaseImage(): string {
   return image;
 }
 
-const aBazelWhoseSuitePasses = (passed: number) =>
-  aFakeBazel({ prints: { test: `test result: ok. ${passed} passed; 0 failed; 0 ignored\n` } });
+/** The QEMU answers every Bazel that gets as far as a test call has made. */
+const withQemu = (answers: import("./fixtures/fake-bazel").Answers) => ({
+  ...answers,
+  prints: { cquery: `${BUILT_QEMU}\n`, ...answers.prints },
+  built: { [`${BUILT_QEMU}/bin/qemu-img`]: "", ...answers.built },
+});
 
-function runSuite(bazel: FakeBazel, args: string[], image: string | undefined = aBaseImage()) {
+const aBazelWhoseSuitePasses = (passed: number) =>
+  aFakeBazel(withQemu({ prints: { test: `test result: ok. ${passed} passed; 0 failed; 0 ignored\n` } }));
+
+function runSuite(bazel: FakeBazel, args: string[], image: string | undefined = aBaseImage(), platform?: "Linux" | "Darwin") {
+  const shimDir = platform ? aPlatform(platform) : undefined;
+  const path = shimDir ? `${shimDir}:${process.env.PATH}` : (process.env.PATH as string);
   const run = spawnSync("bash", [SCRIPT, ...args], {
     cwd: ROOT,
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, TDDY_CLOUDINIT_BASE_IMAGE: image, ...bazel.env },
+    env: { PATH: path, HOME: process.env.HOME, TDDY_CLOUDINIT_BASE_IMAGE: image, ...bazel.env },
     encoding: "utf8",
   });
-  return { status: run.status, output: `${run.stdout}${run.stderr}` };
+  return { status: run.status, output: `${run.stdout}${run.stderr}`, path };
+}
+
+/** A directory whose `uname` answers `$os`, put first on PATH, so the script sees that platform. */
+function aPlatform(os: "Linux" | "Darwin"): string {
+  const dir = mkdtempSync(join(tmpdir(), `uname-${os.toLowerCase()}-`));
+  writeFileSync(join(dir, "uname"), `#!/bin/sh\necho ${os}\n`);
+  chmodSync(join(dir, "uname"), 0o755);
+  return dir;
+}
+
+/** Where //bazel:qemu's built installation sits, relative to Bazel's execution root. */
+const BUILT_QEMU = "bazel-out/k8-fastbuild/bin/bazel/qemu";
+
+/** A fake Bazel that has built //bazel:qemu into its execution root and answers the cquery. */
+function aBazelWithQemu(): { bazel: FakeBazel; qemuBinDir: string } {
+  const bazel = aFakeBazel(withQemu({}));
+  const execroot = readFileSync(`${dirname(bazel.env.TDDY_BAZEL)}/info.out`, "utf8").trim();
+  return { bazel, qemuBinDir: join(execroot, BUILT_QEMU, "bin") };
 }
 
 const passes = (passed: number) => `test result: ok. ${passed} passed; 0 failed; 0 ignored\n`;
@@ -145,7 +172,7 @@ describe("bazel-vm-tests.sh, a run that proved nothing", () => {
     ["reports no result at all", "PASSED\n", "no test passed"],
   ])("fails when Bazel %s", (_, printed, complaint) => {
     // Given
-    const bazel = aFakeBazel({ prints: { test: printed } });
+    const bazel = aFakeBazel(withQemu({ prints: { test: printed } }));
 
     // When
     const result = runSuite(bazel, [SUITE]);
@@ -197,7 +224,7 @@ describe("bazel-vm-tests.sh, a run that proved nothing", () => {
 
   test("fails when Bazel fails, whatever was printed", () => {
     // Given
-    const bazel = aFakeBazel({ prints: { test: passes(6) }, exits: { test: 3 } });
+    const bazel = aFakeBazel(withQemu({ prints: { test: passes(6) }, exits: { test: 3 } }));
 
     // When
     const result = runSuite(bazel, [SUITE, "--expect", "6"]);
@@ -248,17 +275,70 @@ describe("bazel-vm-tests.sh, which targets it runs", () => {
     expect(bazel.callsOf("test").flat()).not.toContain("--test_arg=--ignored");
   });
 
-  test("gives the tests this shell's PATH and the image as an absolute path", () => {
+  test("gives the tests Bazel's QEMU first on the caller's PATH, and the image as an absolute path", () => {
     // Given
-    const bazel = aBazelWhoseSuitePasses(6);
+    const { bazel, qemuBinDir } = aBazelWithQemu();
     const image = aBaseImage();
 
     // When
-    runSuite(bazel, [SUITE], image);
+    const result = runSuite(bazel, [SUITE], image, "Linux");
 
     // Then
-    expect(bazel.callsOf("test").flat()).toContain(`--test_env=PATH=${process.env.PATH}`);
+    expect(bazel.callsOf("test").flat()).toContain(`--test_env=PATH=${qemuBinDir}:${result.path}`);
     expect(bazel.callsOf("test").flat()).toContain(`--test_env=TDDY_CLOUDINIT_BASE_IMAGE=${image}`);
+  });
+});
+
+describe("bazel-vm-tests.sh, the QEMU it gives the tests", () => {
+  test("on macOS none is built and the caller's PATH is kept", () => {
+    // Given //bazel:qemu has no macOS binaries
+    const bazel = aBazelWhoseSuitePasses(6);
+
+    // When
+    const result = runSuite(bazel, [SUITE], aBaseImage(), "Darwin");
+
+    // Then
+    expect(result.status).toBe(0);
+    expect(bazel.callsOf("build")).toEqual([]);
+    expect(bazel.callsOf("cquery")).toEqual([]);
+    expect(bazel.callsOf("test").flat()).toContain(`--test_env=PATH=${result.path}`);
+  });
+
+  test("a QEMU Bazel built without a qemu-img in its bin is an error, not another QEMU", () => {
+    // Given a bin directory with something else in it
+    const bazel = aFakeBazel({ prints: { cquery: `${BUILT_QEMU}\n` }, built: { [`${BUILT_QEMU}/bin/NOTES`]: "" } });
+
+    // When
+    const result = runSuite(bazel, [SUITE], aBaseImage(), "Linux");
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("qemu-img");
+  });
+
+  test("a QEMU build with no answer has no silent fallback", () => {
+    // Given
+    const bazel = aFakeBazel();
+
+    // When
+    const result = runSuite(bazel, [SUITE], aBaseImage(), "Linux");
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("//bazel:qemu");
+  });
+
+  test("a failing QEMU build fails before any test runs", () => {
+    // Given
+    const bazel = aFakeBazel({ exits: { build: 1 } });
+
+    // When
+    const result = runSuite(bazel, [SUITE], aBaseImage(), "Linux");
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("//bazel:qemu");
+    expect(bazel.callsOf("test")).toEqual([]);
   });
 });
 

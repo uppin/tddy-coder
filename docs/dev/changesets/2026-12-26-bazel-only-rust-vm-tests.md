@@ -33,7 +33,7 @@ image). Each timeout in the workflow states what it covers.
 
 Bazel runs the `qemu` targets in `vm-tests.yml` alone, which is not a required check. The 81 `qemu-img` tests
 also run in `Rust tests`, under cargo; dropping cargo takes them out of the required checks. See
-[the TODO](../todo/2026-12-26-drop-cargo-must-keep-the-qemu-img-tests-required.md).
+[the TODO](../todo/2026-12-26-bazel-shards-have-no-count-of-the-qemu-img-tests.md).
 
 ## Lint
 

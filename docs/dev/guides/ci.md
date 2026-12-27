@@ -428,8 +428,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 - **Lint**: `Rust lint` in `ci.yml` is still cargo's and still the required check; `Bazel lint` runs beside it, so
   one head shows both. It takes rustc, clippy and rustfmt from Bazel's toolchains, and `-Dwarnings` with clippy's
   defaults, as cargo's does. It does not wait for the selection, so it also runs when the selection is `none`.
-- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
-  `seatbelt` tests are built, never run here.
+- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. The named capabilities'
+  tests run after the hermetic ones — `qemu`'s with the QEMU of `//bazel:qemu`, which Bazel builds — and
+  `seatbelt` is built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
   downloads); only `Bazel cache`, on a `master` push, saves one, and `Bazel cache retention` then deletes the older
   ones — see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not
@@ -585,8 +586,9 @@ They run on pull requests **and on pushes to `master`**.
 Every leg runs `scripts/bazel-vm-tests.sh` (below), so Bazel builds what it tests:
 the job sets up Bazel with `.github/actions/bazel-setup` (the repository cache
 `bazel.yml` saves on master is restored, never saved; there are no build outputs to
-restore, so each leg compiles its test targets), and takes qemu, `xorriso` and ssh
-from the nix dev shell the script runs in.
+restore, so each leg compiles its test targets). On Linux the tests start the QEMU
+of `//bazel:qemu`, which the script builds; `xorriso` and ssh come from the nix dev
+shell the script runs in.
 
 Three legs boot guests, out of the ten suites in `./vm-tests`: two that a bare
 cloud image can reach, and one that bakes the full chain. A fourth boots none. All
@@ -598,7 +600,7 @@ four are legs of one matrix job, so they share the KVM handling:
 | `Cloudinit VM boot` | one test of `cloud_init_acceptance`, `a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh` | That a bake produces a *usable* layer: cloud-init bakes a prepared base, a VM is created from it, boots, and answers `id -un` over SSH as the account the bake provisioned |
 | `Cloudinit + nix + tddy` | all of `tddy_image_chain_acceptance` (1 test) | Cloud-init layers all the way to a serving daemon: bake `tddy-nix-base`, bake the test host on it, install the binaries with the real `./install --systemd --headless`, then assert the supervisor is `active` as `root`, the daemon dropped to `tddy`, and the daemon **answers HTTP on its own web port** — a process in the table proves it started, only a response proves it serves |
 
-| `VM images (qemu-img)` | every qemu target's tests that are not `#[ignore]`d (81), then `vm_library_acceptance`'s one ignored test | Overlays, the image library, manifests, seed ISOs: what drives `qemu-img` and boots nothing. The Bazel check builds these targets and does not run them |
+| `VM images (qemu-img)` | every qemu target's tests that are not `#[ignore]`d (81), then `vm_library_acceptance`'s one ignored test | Overlays, the image library, manifests, seed ISOs: what drives `qemu-img` and boots nothing. The Bazel check runs these too, with the QEMU of `//bazel:qemu` |
 
 None of the three guest legs bakes an image chain by hand, and none needs a pre-baked one.
 

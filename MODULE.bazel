@@ -18,6 +18,10 @@ bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
 tools = use_extension("@rules_foreign_cc//foreign_cc:extensions.bzl", "tools")
 tools.cmake(mode = "binary", version = "3.31.12")
 
+# The QEMU the VM tests start on a Linux host, not nix's: static prebuilts of QEMU 11.0.0, each pinned by SHA-256 in
+# the module (`bazel/qemu.bzl` lays them out as one installation). A Linux host downloads only what it uses.
+bazel_dep(name = "rules_qemu", version = "0.4.0")
+
 # `webrtc-sys` (LiveKit's WebRTC FFI, through `tddy-livekit`) links a prebuilt libwebrtc that its build script downloads from
 # GitHub unless `LK_CUSTOM_WEBRTC` names one. `bazel/libwebrtc.bzl` pins the four host archives by SHA-256 (the tag is the one
 # cargo's `webrtc-sys-build` hard-codes, guarded by `scripts/webrtc-prebuilt.test.ts`); the annotation below hands one to the

@@ -5,6 +5,7 @@ load(":libwebrtc.bzl", "libwebrtc_dir")
 load(":linux_sysroot.bzl", "linux_sysroot")
 load(":pkg_config.bzl", "pkg_config")
 load(":protoc.bzl", "protoc")
+load(":qemu.bzl", "qemu_installation")
 load(":rust_analyzer.bzl", "rust_analyzer_sysroot")
 
 exports_files([
@@ -25,6 +26,20 @@ exports_files([
 cmake(
     name = "cmake",
     visibility = ["//visibility:public"],
+)
+
+# The QEMU the VM tests start on Linux; its `bin` goes first on their PATH (scripts/bazel-vm-tests.sh). On macOS the
+# module has none and they start the nix dev shell's.
+qemu_installation(
+    name = "qemu",
+    binaries = [
+        "@rules_qemu//qemu:qemu-img",
+        "@rules_qemu//qemu:qemu-system-aarch64",
+        "@rules_qemu//qemu:qemu-system-x86_64",
+    ],
+    data = "@rules_qemu//qemu:qemu-system-data",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
 )
 
 # The prebuilt protoc of the execution platform, for build scripts that compile .proto files.

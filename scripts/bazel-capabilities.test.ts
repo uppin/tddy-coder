@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { excludedUnder } from "./fixtures/acceptance-lists";
+import { dirname, join } from "node:path";import { excludedUnder } from "./fixtures/acceptance-lists";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
 
 /**
@@ -58,13 +57,14 @@ const SKIPPED = "SKIP: host forbids unprivileged user namespaces (cannot create 
 
 /**
  * A Bazel that, like Bazel, leaves a log for each target it tests under a `--config=`: `logs` says what a
- * target's holds, any other's is a passing test's, and a target in `unrun` gets none.
+ * target's holds, any other's is a passing test's, and a target in `unrun` gets none. `labels` names the
+ * targets it writes logs for (the jail ones by default); `answers` go to the fake Bazel underneath.
  */
-function aLoggingBazel({ logs = {}, unrun = [], failing = [] }: { logs?: Record<string, string>; unrun?: string[]; failing?: string[] } = {}): FakeBazel {
+function aLoggingBazel({ logs = {}, unrun = [], failing = [], labels = [NEEDS_ROOT, NEEDS_CGROUPS], answers = {} }: { logs?: Record<string, string>; unrun?: string[]; failing?: string[]; labels?: string[]; answers?: import("./fixtures/fake-bazel").Answers } = {}): FakeBazel & { testlogs: string } {
   const testlogs = mkdtempSync(join(tmpdir(), "testlogs-"));
-  const bazel = aFakeBazel({ failing, prints: { info: `${testlogs}\n` } });
+  const bazel = aFakeBazel({ failing, prints: { info: `${testlogs}\n`, ...answers.prints }, built: answers.built });
   const dir = mkdtempSync(join(tmpdir(), "logging-bazel-"));
-  const writes = [NEEDS_ROOT, NEEDS_CGROUPS]
+  const writes = labels
     .filter((label) => !unrun.includes(label))
     .map((label, i) => {
       const log = join(dir, `log-${i}`);
@@ -75,8 +75,23 @@ function aLoggingBazel({ logs = {}, unrun = [], failing = [] }: { logs?: Record<
   const launcher = join(dir, "bazel");
   writeFileSync(launcher, ["#!/bin/bash", ...writes, `exec '${bazel.env.TDDY_BAZEL}' "$@"`, ""].join("\n"));
   chmodSync(launcher, 0o755);
-  return { ...bazel, env: { TDDY_BAZEL: launcher } };
+  return { ...bazel, env: { TDDY_BAZEL: launcher }, testlogs };
 }
+
+/** The QEMU installation the fake Bazel "built", laid out where its `info` answer points. */
+function layOutQemu(testlogs: string): string {
+  const bin = join(testlogs, BUILT_QEMU, "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "qemu-img"), "");
+  chmodSync(join(bin, "qemu-img"), 0o755);
+  return bin;
+}
+
+/** Where //bazel:qemu's built installation sits, relative to Bazel's execution root. */
+const BUILT_QEMU = "bazel-out/k8-fastbuild/bin/bazel/qemu";
+const NEEDS_QEMU = "//packages/tddy-vm:nonhermetic-test-library_unit";
+/** The PATH `scripts/bazel-run.sh` gives Bazel, which the qemu tests get with Bazel's QEMU in front. */
+const CLEAN_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
 function run(script: string, args: string[], env: Record<string, string | undefined>) {
   const result = spawnSync("/bin/bash", [script, ...args], { cwd: ROOT, env, encoding: "utf8" });
@@ -85,6 +100,90 @@ function run(script: string, args: string[], env: Record<string, string | undefi
 
 const accept = (bazel: FakeBazel, args: string[]) =>
   run(RUNNER, args, { PATH: process.env.PATH, HOME: process.env.HOME, ...bazel.env });
+
+/**
+ * A copy of the acceptance runner in a repository whose capability check passes on any host: the real
+ * one demands the qemu capability's host tools of the fixed CLEAN_PATH, which not every host has.
+ */
+function aRunnerWhoseCapabilitiesPass(): string {
+  const root = mkdtempSync(join(tmpdir(), "acceptance-repo-"));
+  mkdirSync(join(root, "scripts"), { recursive: true });
+  copyFileSync(RUNNER, join(root, "scripts/bazel-acceptance.sh"));
+  copyFileSync(join(ROOT, "snapshot-mode"), join(root, "snapshot-mode"));
+  copyFileSync(join(ROOT, "scripts/bazel-run.sh"), join(root, "scripts/bazel-run.sh"));
+  copyFileSync(join(ROOT, "scripts/bazel-qemu.sh"), join(root, "scripts/bazel-qemu.sh"));
+  writeFileSync(join(root, "scripts/bazel-capabilities.sh"), "#!/usr/bin/env bash\nexit 0\n");
+  chmodSync(join(root, "scripts/bazel-capabilities.sh"), 0o755);
+  return root;
+}
+
+const acceptInRepo = (root: string, bazel: FakeBazel, args: string[]) => {
+  const result = spawnSync("/bin/bash", [join(root, "scripts/bazel-acceptance.sh"), ...args], {
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, ...bazel.env },
+    encoding: "utf8",
+  });
+  return { status: result.status, stderr: result.stderr };
+};
+
+describe("bazel-acceptance.sh, the qemu capability", () => {
+  test("runs the qemu-test targets after the hermetic ones, with Bazel's QEMU first on the tests' PATH", () => {
+    // Given
+    const root = aRunnerWhoseCapabilitiesPass();
+    const bazel = aLoggingBazel({
+      labels: [NEEDS_QEMU],
+      answers: { prints: { cquery: `${BUILT_QEMU}\n` } },
+    });
+    const qemuBinDir = layOutQemu(bazel.testlogs);
+
+    // When
+    const result = acceptInRepo(root, bazel, [
+      "--capabilities",
+      "qemu",
+      anAcceptanceList(`test ${HERMETIC}`, `qemu-test ${NEEDS_QEMU}`),
+    ]);
+
+    // Then
+    expect(result.status).toBe(0);
+    const configs = bazel.callsOf("test").map((call) => call.filter((arg) => arg.startsWith("--config=")));
+    expect(configs).toEqual([[], ["--config=qemu"]]);
+    expect(bazel.callsOf("test").flat()).toContain(`--test_env=PATH=${qemuBinDir}:${CLEAN_PATH}`);
+  });
+
+  test("a qemu test that skips itself fails the run", () => {
+    // Given
+    const root = aRunnerWhoseCapabilitiesPass();
+    const bazel = aLoggingBazel({
+      labels: [NEEDS_QEMU],
+      logs: { [NEEDS_QEMU]: aLogOfAPassingTest("boots", SKIPPED) },
+      answers: { prints: { cquery: `${BUILT_QEMU}\n` } },
+    });
+    layOutQemu(bazel.testlogs);
+
+    // When
+    const result = acceptInRepo(root, bazel, ["--capabilities", "qemu", anAcceptanceList(`qemu-test ${NEEDS_QEMU}`)]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${NEEDS_QEMU}: boots: ${SKIPPED}`);
+  });
+
+  test("without the capability a qemu-test line is built and not run", () => {
+    // Given
+    const bazel = aLoggingBazel();
+
+    // When
+    const result = accept(bazel, [
+      "--capabilities",
+      "host-root",
+      anAcceptanceList(`test ${HERMETIC}`, `nonhermetic-test host-root ${NEEDS_ROOT}`, `qemu-test ${NEEDS_QEMU}`),
+    ]);
+
+    // Then
+    expect(result.status).toBe(0);
+    expect(bazel.callsOf("build").flat()).toContain(NEEDS_QEMU);
+    expect(bazel.callsOf("test").flat()).not.toContain(NEEDS_QEMU);
+  });
+});
 
 describe("bazel-acceptance.sh --capabilities", () => {
   test("a named capability's tests run with that capability's Bazel config", () => {
@@ -260,13 +359,69 @@ describe("bazel-capabilities.sh", () => {
     // Then
     expect(result.status).toBe(0);
   });
+
+  describe("qemu", () => {
+    /** A PATH with the seed-ISO and SSH tools, and nothing else. */
+    const aPathWithTheHostTools = () => {
+      const dir = mkdtempSync(join(tmpdir(), "qemu-tools-"));
+      for (const tool of ["xorriso", "ssh-keygen", "ssh"]) {
+        writeFileSync(join(dir, tool), "#!/bin/sh\n");
+        chmodSync(join(dir, tool), 0o755);
+      }
+      return dir;
+    };
+
+    test("on Linux it needs the seed-ISO and SSH tools, and no qemu-img: Bazel builds the QEMU", () => {
+      // Given
+      const path = aPathWithTheHostTools();
+
+      // When
+      const result = run(CAPABILITIES, ["require", "qemu"], { PATH: path });
+
+      // Then
+      expect(result.status).toBe(0);
+    });
+
+    test("on macOS it also needs the host's qemu-img, which Bazel cannot build there", () => {
+      // Given
+      const path = aPathWithTheHostTools();
+      const uname = join(mkdtempSync(join(tmpdir(), "uname-darwin-")), "uname");
+      writeFileSync(uname, "#!/bin/sh\necho Darwin\n");
+      chmodSync(uname, 0o755);
+
+      // When
+      const result = run(CAPABILITIES, ["require", "qemu"], { PATH: `${dirname(uname)}:${path}` });
+
+      // Then
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("qemu-img");
+    });
+
+    test("a missing seed-ISO tool is named", () => {
+      // Given
+      const path = mkdtempSync(join(tmpdir(), "no-xorriso-"));
+      writeFileSync(join(path, "ssh"), "#!/bin/sh\n");
+      chmodSync(join(path, "ssh"), 0o755);
+
+      // When
+      const result = run(CAPABILITIES, ["require", "qemu"], { PATH: path });
+
+      // Then
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("xorriso");
+    });
+  });
 });
 
 describe("the Bazel check", () => {
   const workflow = readFileSync(join(ROOT, ".github", "workflows", "bazel.yml"), "utf8");
 
-  test("offers host-tools, host-root and cgroups", () => {
-    expect(workflow).toMatch(/bazel-acceptance\.sh[^\n]*--capabilities host-tools,host-root,cgroups/);
+  test("offers host-tools, host-root, cgroups and qemu", () => {
+    expect(workflow).toMatch(/bazel-acceptance\.sh[^\n]*--capabilities host-tools,host-root,cgroups,qemu/);
+  });
+
+  test("installs xorriso, which the qemu tests start to make the seed ISOs", () => {
+    expect(workflow).toMatch(/apt-get install[^]*xorriso/);
   });
 
   test("lifts the user-namespace restriction that made the jail suites skip themselves", () => {

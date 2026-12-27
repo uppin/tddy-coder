@@ -13,9 +13,11 @@
 #               image. `<suite>` runs one, `--all` every one, each with `--ignored`.
 #   --qemu-img  files with tests that are not ignored: they boot no guest.
 #
-# One target at a time and one test at a time (guests bind fixed host ports), output streamed. The
-# tests get this shell's PATH, so qemu is the one of the shell the script is run from: run it as
-# `./dev scripts/bazel-vm-tests.sh …` for the nix dev shell's qemu.
+# One target at a time and one test at a time (guests bind fixed host ports), output streamed. On
+# Linux the tests start the QEMU Bazel provides (//bazel:qemu): scripts/bazel-qemu.sh builds it and
+# its bin directory goes first on the PATH they get, with the caller's PATH behind it, because
+# xorriso and ssh still come from the shell the script is run from. On macOS the module has no QEMU
+# and the dev shell's stays: run the script through ./dev for it.
 #
 # For a suite, TDDY_CLOUDINIT_BASE_IMAGE must name a cloud image on disk. TDDY_PREBUILT_DIST_DIR,
 # TDDY_VM_CONSOLE_LOG_DIR and the other variables below are passed on to the tests, and
@@ -147,7 +149,7 @@ case "$set_name" in
 esac
 [[ -z "$filter" ]] || harness+=("$filter")
 
-environment=("PATH=$PATH" "HOME=$HOME" "TDDY_VM_REPO_ROOT=$ROOT")
+environment=("HOME=$HOME" "TDDY_VM_REPO_ROOT=$ROOT")
 if [[ "$set_name" != --qemu-img ]]; then
   image="${TDDY_CLOUDINIT_BASE_IMAGE:-}"
   [[ -n "$image" ]] || fail "TDDY_CLOUDINIT_BASE_IMAGE is not set. Point it at a cloud image already on disk; nothing is downloaded."
@@ -160,6 +162,15 @@ done
 for name in "${PASSED_ON_AS_PATHS[@]}"; do
   [[ -z "${!name:-}" ]] || environment+=("$name=$(absolute "${!name}")")
 done
+
+# On Linux the tests start the QEMU of //bazel:qemu, first on the PATH they get; the caller's PATH
+# follows, because xorriso, ssh and ssh-keygen still come from the shell the script runs from. On
+# macOS scripts/bazel-qemu.sh prints nothing and the dev shell's QEMU stays first. After every
+# argument check, so a refused run builds no QEMU.
+qemu_bin_dir="$("$ROOT/scripts/bazel-qemu.sh")" || fail "finding Bazel's QEMU failed; see the output above"
+test_path="$PATH"
+[[ -z "$qemu_bin_dir" ]] || test_path="$qemu_bin_dir:$PATH"
+environment=("PATH=$test_path" "${environment[@]}")
 
 timeout="$TIMEOUT_SECONDS"
 for label in "${labels[@]}"; do

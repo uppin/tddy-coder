@@ -27,6 +27,7 @@ type Answers = {
   /** Files Bazel "built", by their path under its execution root. */
   built?: Record<string, string>;
 };
+export type { Answers };
 
 export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, built = {} }: Answers = {}): FakeBazel {
   const dir = mkdtempSync(join(tmpdir(), "fake-bazel-"));
