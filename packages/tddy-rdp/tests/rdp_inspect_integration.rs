@@ -17,9 +17,6 @@ use ironrdp_server::{DesktopSize, RdpServer, RdpServerDisplay, RdpServerDisplayU
 use pretty_assertions::assert_eq;
 
 use tddy_rdp::rdp_client::RdpClient;
-#[cfg(not(tddy_bazel_api))]
-use tddy_screenshare::api as screenshare_api;
-#[cfg(tddy_bazel_api)]
 use tddy_screenshare_api::api as screenshare_api;
 
 use screenshare_api::{AdvertisedMethod, ConnectTarget, ScreenSharingClient};
