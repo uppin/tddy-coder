@@ -6,11 +6,6 @@
 //! deletes day files older than the retention (7 days by default). The 2026-12-04 Desktop memory
 //! incident left only logs: this is the history that was missing.
 
-#![allow(unexpected_cfgs)]
-
-#[cfg(not(tddy_bazel_api))]
-pub(crate) use tddy_metrics::api as metrics_api;
-#[cfg(tddy_bazel_api)]
 pub(crate) use tddy_metrics_api::api as metrics_api;
 mod query;
 mod sampler;

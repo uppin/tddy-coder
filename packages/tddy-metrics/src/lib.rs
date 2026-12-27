@@ -4,19 +4,12 @@
 //! daemons in a test never share counters). [`MetricsServer`] serves it as `GET /metrics` on a
 //! listener of its own — `metrics.listen` in `daemon.yaml` — never on the public web port.
 
-#![allow(unexpected_cfgs)]
-
-#[cfg(not(tddy_bazel_api))]
-#[path = "../api/mod.rs"]
-pub mod api;
-
+pub use tddy_metrics_api::api;
 pub use api::{
     JoinResult, LiveKitRoomKind, MetricSample, MetricsRecorder, ProcessReader, ReconnectPhase,
     StartResult,
 };
 pub use os_processes::OsProcesses;
-#[cfg(tddy_bazel_api)]
-pub use tddy_metrics_api::api;
 
 mod labels;
 mod limits;
