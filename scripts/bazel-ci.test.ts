@@ -219,19 +219,33 @@ describe("the Bazel workflow", () => {
     return { stdout, output: existsSync(join(dir, "output")) ? readFileSync(join(dir, "output"), "utf8") : "" };
   };
 
-  test("the compile job starts from the newest entry of master, and on a branch from that of its own run before too", () => {
+  test("the compile job starts from the newest entry of master, and on a branch from that of its own runs too", () => {
     // Given
     const changed = job("bazel-changed");
     const restores = steps(changed).filter((step) => step.uses?.startsWith("actions/cache/restore@") && step.with?.path === CACHE);
-    const names = (onMaster: string) => ranBy(/id=/, { ON_MASTER: onMaster }).output;
+    const [master, own] = restores.map((step) => steps(changed).indexOf(step));
+    const aside = indexRunning(changed, /mv ~\/\.cache\/bazel-changed ~\/\.cache\/bazel-changed-of-master/);
+    const serve = indexRunning(changed, /bazel-results-cache\.ts/);
 
-    // Then: GitHub gives a pull request the entries of master and its own, so the second is never another one's
-    expect(restores.map((step) => step.with?.["restore-keys"])).toEqual(["${{ steps.compiled.outputs.master }}", "${{ steps.compiled.outputs.branch }}"]);
+    // Then
+    expect(restores.map((step) => step.with?.["restore-keys"])).toEqual(["${{ steps.compiled.outputs.master }}", "${{ steps.compiled.outputs.own }}"]);
     expect(restores[1].if).toBe("steps.scope.outputs.scope != 'none' && env.ON_MASTER != 'true'");
-    expect(steps(changed).indexOf(restores[1])).toBeLessThan(indexRunning(changed, /bazel-results-cache\.ts/));
-    const prefixes = "master=bazel-changed-v2-Linux-X64-u24-master-\nbranch=bazel-changed-v2-Linux-X64-u24-branch-\n";
-    expect(names("true")).toBe(`${prefixes}key=bazel-changed-v2-Linux-X64-u24-master-7-1\n`);
-    expect(names("false")).toBe(`${prefixes}key=bazel-changed-v2-Linux-X64-u24-branch-7-1\n`);
+    expect([master, aside, own, serve]).toEqual([master, aside, own, serve].toSorted((a, b) => a - b));
+    expect(steps(changed)[serve].run).toContain("--dir ~/.cache/bazel-changed --port 8917");
+    expect(steps(changed)[serve].run).toContain("--from ~/.cache/bazel-changed-of-master");
+  });
+
+  test.each([
+    ["a push to master", { ON_MASTER: "true", PULL_REQUEST: "", GITHUB_REF_NAME: "master" }, "master-"],
+    ["a pull request", { ON_MASTER: "false", PULL_REQUEST: "144", GITHUB_REF_NAME: "144/merge" }, "pr-144-"],
+    ["a dispatch on a branch", { ON_MASTER: "false", PULL_REQUEST: "", GITHUB_REF_NAME: "ci/a,b" }, "branch-ci-a-b-"],
+  ])("%s has entries of its own, one per run", (_, env, of) => {
+    // When
+    const { output } = ranBy(/id=/, env);
+
+    // Then
+    const id = "bazel-changed-v2-Linux-X64-u24-";
+    expect(output).toBe(`master=${id}master-\nown=${id}${of}\nkey=${id}${of}7-1\n`);
   });
 
   test.each([
@@ -241,19 +255,45 @@ describe("the Bazel workflow", () => {
     expect(ranBy(/bazel-changed\.ts build/, { ON_MASTER: onMaster }).stdout.trim().split("\n")).toEqual(commands);
   });
 
-  test("the entry holds what this run used and the selection, under a key of its own run", () => {
+  test("a run that fails or is cancelled while it compiles saves too, except on master", () => {
     // Given
     const changed = job("bazel-changed");
-    const tidy = indexRunning(changed, /-X DELETE http:\/\/127\.0\.0\.1:8917\/unused/);
+    const tidy = indexRunning(changed, /-X DELETE 'http:\/\/127\.0\.0\.1:8917\/oldest\?above=8000000000'/);
     const saved = cacheStep(changed, "save");
 
-    // Then: Bazel fetches every result it finds, so the ones it did not fetch are the ones it did not use
+    // Then: a run cancelled before it compiles saves nothing, or an empty entry would become the newest
+    expect(steps(changed).find((step) => step.id === "compile")?.run).toContain("bazel-changed.ts build");
+    for (const step of [tidy, saved]) {
+      expect(steps(changed)[step].if).toBe(
+        "${{ always() && steps.compile.outcome != 'skipped' && (env.ON_MASTER != 'true' || steps.compile.outcome == 'success') }}",
+      );
+    }
+  });
+
+  test("the entry holds all that this run used, and the selection", () => {
+    // Given
+    const changed = job("bazel-changed");
+    const tidy = indexRunning(changed, /\/oldest/);
+    const saved = cacheStep(changed, "save");
+
+    // Then: Bazel fetches every result it finds, or the entry would lack the ones that only master's holds
     expect(stepRunning(changed, /remote_cache/)?.run).toContain("common --remote_download_outputs=all");
     expect(tidy).toBeGreaterThan(indexRunning(changed, /bazel-changed\.ts build/));
     expect(steps(changed)[tidy].run).toContain('cp -r "$RUNNER_TEMP/changed" ~/.cache/bazel-changed/selection');
     expect(saved).toBeGreaterThan(tidy);
     expect(steps(changed)[saved].with?.key).toBe("${{ steps.compiled.outputs.key }}");
     expect(changed.outputs?.compiled).toBe("${{ steps.compiled.outputs.key }}");
+  });
+
+  test("every run drops the entries that its own supersedes, unless it is a fork's, which may not", () => {
+    // When
+    const retention = job("bazel-changed-retention");
+
+    // Then
+    expect(retention.needs).toBe("bazel-changed");
+    expect(retention.if).toContain("!cancelled()");
+    expect(retention.if).toContain("github.event.pull_request.head.repo.full_name == github.repository");
+    expect(indexRunning(retention, /^bun scripts\/bazel-cache\.ts results-retention$/)).toBeGreaterThan(-1);
   });
 
   test.each([
@@ -350,7 +390,7 @@ describe("the Bazel workflow", () => {
     expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
   });
 
-  test("asks for no more than read access, plus the retention job's actions write", () => {
+  test("asks for no more than read access, plus the retention jobs' actions write", () => {
     // When
     const { permissions, jobs } = bazel();
     const widened = Object.entries(jobs).flatMap(([key, of]) => (of.permissions ? [[key, of.permissions]] : []));
@@ -359,6 +399,7 @@ describe("the Bazel workflow", () => {
     expect(permissions).toEqual({ contents: "read", "pull-requests": "read" });
     expect(Object.fromEntries(widened)).toEqual({
       "bazel-cache-retention": { actions: "write", contents: "read" },
+      "bazel-changed-retention": { actions: "write", contents: "read", "pull-requests": "read" },
     });
   });
 

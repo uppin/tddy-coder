@@ -159,7 +159,7 @@ describe("the Bazel cache", () => {
     for (const key of BAZEL_JOBS) expect(job(key).permissions?.actions).toBeUndefined();
   });
 
-  test("a separate retention job alone holds actions: write, after a master save, and keeps one entry", () => {
+  test("a separate retention job holds actions: write, after a master save, and keeps one entry", () => {
     // Given
     const [cacheId] = jobNamed("Bazel cache");
 

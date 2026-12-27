@@ -53,7 +53,7 @@ describe("the checks that are switched off", () => {
     );
 
     // Then
-    expect(left.sort()).toEqual(["bazel-changed", "bazel-changed-lint", "bazel-changed-tests", "gate", "rust-build", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`));
+    expect(left.sort()).toEqual(["bazel-changed", "bazel-changed-lint", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`));
   });
 
   test("a push to master publishes no snapshot", () => {

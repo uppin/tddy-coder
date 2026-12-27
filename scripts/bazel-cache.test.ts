@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CacheEntry, type CacheFile, cachesToDelete, entriesToPrune, parseCliArgs, pruneCache, sizeVerdict } from "./bazel-cache";
+import { type CacheEntry, type CacheFile, cachesToDelete, entriesToPrune, parseCliArgs, pruneCache, resultsToDelete, sizeVerdict } from "./bazel-cache";
 
 /**
  * The Bazel CI cache (Bazel's repository cache: downloads) is written by `master` only, trimmed to the
@@ -18,6 +18,47 @@ const MASTER = "refs/heads/master";
 const PREFIX = "bazel-v1-Linux-X64-ubuntu24-";
 
 const entry = (id: number, key: string, ref: string, createdAt: string): CacheEntry => ({ id, key, ref, createdAt, sizeInBytes: 3 * GIB });
+
+describe("the retention of compiled results", () => {
+  const RESULTS = "bazel-changed-v2-Linux-X64-ubuntu24-";
+  const pull = (number: number) => `refs/pull/${number}/merge`;
+
+  test("keeps the newest entry of master and of each open pull request", () => {
+    // Given
+    const caches = [
+      entry(1, `${RESULTS}master-10-1`, MASTER, "2026-12-27T10:00:00Z"),
+      entry(2, `${RESULTS}master-20-1`, MASTER, "2026-12-27T12:00:00Z"),
+      entry(3, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-27T10:00:00Z"),
+      entry(4, `${RESULTS}pr-7-30-2`, pull(7), "2026-12-27T11:00:00Z"),
+      entry(5, `${RESULTS}pr-70-40-1`, pull(70), "2026-12-27T09:00:00Z"),
+    ];
+
+    // Then
+    expect(resultsToDelete(caches, [7, 70]).map((c) => c.id).sort()).toEqual([1, 3]);
+  });
+
+  test("keeps none of a pull request that is closed, and touches no other cache", () => {
+    // Given
+    const caches = [
+      entry(1, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-27T10:00:00Z"),
+      entry(2, `${PREFIX}a-1`, MASTER, "2026-12-20T10:00:00Z"),
+      entry(3, `${PREFIX}a-2`, MASTER, "2026-12-21T10:00:00Z"),
+      entry(4, "nix-Linux-abc", pull(7), "2026-12-01T10:00:00Z"),
+    ];
+
+    // Then
+    expect(resultsToDelete(caches, [8]).map((c) => c.id)).toEqual([1]);
+  });
+
+  test("the retention of the downloads leaves them alone", () => {
+    expect(cachesToDelete([entry(1, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-27T10:00:00Z")], { prefix: PREFIX })).toEqual([]);
+  });
+
+  test("takes no argument", () => {
+    expect(parseCliArgs(["results-retention"])).toEqual({ command: "results-retention" });
+    expect(() => parseCliArgs(["results-retention", "--prefix", PREFIX])).toThrow("unexpected argument");
+  });
+});
 
 describe("retention", () => {
   test("keeps the newest master entry of the prefix and deletes the older ones", () => {

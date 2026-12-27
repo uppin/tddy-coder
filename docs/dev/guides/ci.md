@@ -27,14 +27,25 @@ longer compiles, and a link error in a program no test starts. **Linted but neit
 (tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of the host (tag `external`).
 
 **The cache entries** (`bazel-changed-v2-…`) are one per run: the key ends in the run's id. The compile job starts from
-the newest one a push to `master` left, and in a pull request also from that of its own run before, so it compiles
-only what neither holds. Bazel looks a result up by
-everything it is made from, so an older entry misses what changed and is never wrong. A push to `master` compiles
-everything, most of it from the entry before, so that its entry is whole. A pull request's entry holds only what its
-run used, and GitHub shows it to no other pull request.
+two of them, and compiles only what neither holds:
 
-The jobs reach the entry through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). The compile job
-drops from it what it did not use, so entries do not grow. The other two only read it. A `--disk_cache` would keep a
+| Entry | Holds | Who reads it |
+|---|---|---|
+| the newest one of `master` | what the whole workspace needs | every run |
+| the newest one of this pull request | everything its runs compiled, and what they used of `master`'s | its own runs only: GitHub shows it to no other |
+
+- **A pull request's newest entry is the sum of its runs.** Each run saves what it started from together with what it
+  compiled, also when the compilation fails or a push cancels it. A run cancelled before it compiles saves nothing.
+- **A push to `master` compiles everything**, most of it from the entry before, so that its entry is whole. It saves
+  only when that succeeds.
+- **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
+  missing.
+- **Size.** The whole workspace is 6.3 GB, 1.6 GB in the Actions cache. Above 8 GB a pull request's entry drops what was
+  used longest ago. `Drop superseded compiled results` keeps one entry of `master` and one per open pull request. If
+  the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
+
+The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s is
+only read: what the run uses of it is added to its own. The lint and the tests only read. A `--disk_cache` would keep a
 second copy of every test program.
 
 Every other check on this page is switched off, and comes back one PR at a time
@@ -850,7 +861,7 @@ build outputs:
 | Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a shard reads only its own share. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
 | Trim | a marker is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the fetch neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost. A failed fetch saves nothing and the previous entry stays |
 | Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed repository cache; above it the save is skipped with a warning naming the size |
-| Retention | after a save, the `Bazel cache retention` job — the only job with `actions: write` — runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-` entry on another ref. Nothing outside `bazel-` is touched |
+| Retention | after a save, the `Bazel cache retention` job runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-v1-` entry on another ref. Nothing outside `bazel-v1-` is touched |
 | GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |
 
 Steady state is one entry per os/arch of at most 4 GB. The operator chose
