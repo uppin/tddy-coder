@@ -1589,6 +1589,7 @@ jobs:
           ./scripts/bazel-bins.test.ts
           ./scripts/bazel-excluded-tests.test.ts
           ./scripts/bazel-test-script.test.ts
+          ./scripts/bazel-process-per-test.test.ts
           ./scripts/dev-scripts-bazel.test.ts
           ./scripts/release-build-ci.test.ts
           ./scripts/bundle-desktop.test.ts
