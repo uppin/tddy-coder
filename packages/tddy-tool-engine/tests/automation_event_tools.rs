@@ -2,8 +2,6 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-event-triggers.md
 
-#![allow(unexpected_cfgs)]
-
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
 use tddy_automations_api::api::limits;

@@ -6,8 +6,6 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-engine-schedules.md
 
-#![allow(unexpected_cfgs)]
-
 use std::sync::Mutex;
 
 use async_trait::async_trait;
