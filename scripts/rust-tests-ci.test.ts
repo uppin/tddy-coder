@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 /**
  * Bazel is what the required Rust checks run. The `master` ruleset requires `Rust tests`, `Rust lint`
- * and `Rust build` by name, whichever workflow they come from: `Rust tests` is the sum of the Bazel
- * shards and `Rust lint` is the Bazel lint, both in bazel.yml, and no workflow runs cargo.
+ * and `Rust build` by name, whichever workflow they come from: they are the results of the job that builds,
+ * tests and lints the changed Rust code, in bazel.yml, and no workflow runs cargo.
  */
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
-type Job = { name?: string; if?: string; needs?: string | string[]; steps?: Step[] };
+type Job = { name?: string; if?: string; needs?: string | string[]; env?: Record<string, string>; outputs?: Record<string, string>; steps?: Step[] };
 type Workflow = { on: Record<string, unknown>; permissions?: Record<string, string>; jobs: Record<string, Job> };
 
 const ROOT = join(import.meta.dir, "..");
@@ -25,7 +26,7 @@ const needsOf = (job: Job) => [job.needs ?? []].flat();
 const jobsNamed = (name: string): [string, Job][] =>
   files().flatMap((file) =>
     Object.entries(workflow(file).jobs)
-      .filter(([key, job]) => job.name === name && !key.endsWith("-placeholder"))
+      .filter(([, job]) => job.name === name)
       .map(([key, job]): [string, Job] => [`${file}:${key}`, job]),
   );
 const theOnlyJobNamed = (name: string): [string, Job] => {
@@ -35,24 +36,44 @@ const theOnlyJobNamed = (name: string): [string, Job] => {
 };
 
 describe("the required Rust checks run on Bazel", () => {
-  test("Rust tests is the sum of the Bazel selection, its shards and the release build", () => {
-    // When
-    const [id, sum] = theOnlyJobNamed("Rust tests");
+  test.each([
+    ["Rust build", "build"],
+    ["Rust tests", "tests"],
+    ["Rust lint", "lint"],
+  ])("%s is one job, which takes its result from the changed Rust code's `%s`", (name, output) => {
+    // When: a second job of the name, even one that is off, would pass for the check while the real one still runs
+    const [id, check] = theOnlyJobNamed(name);
 
     // Then
     expect(id).toStartWith("bazel.yml:");
-    expect(needsOf(sum).sort()).toEqual(["bazel-release-check", "bazel-select", "bazel-shard", "gate"]);
-    expect(sum.if).toContain("always()");
+    expect(needsOf(check)).toEqual(["gate", "bazel-changed"]);
+    expect(check.if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(check.env).toEqual({ OUTCOME: `\${{ needs.bazel-changed.outputs.${output} }}` });
+    expect(workflow("bazel.yml").jobs["bazel-changed"].outputs).toHaveProperty(output);
   });
 
-  test("Rust lint runs the Bazel lint and nothing else checks the style", () => {
-    // When
-    const [id, lint] = theOnlyJobNamed("Rust lint");
+  /** What the step of a required check does with what the other jobs reported. */
+  const checkWith = (env: { MODE: string; JOB: string; SCOPE: string; OUTCOME: string }) => {
+    const [step] = stepsOf(theOnlyJobNamed("Rust tests")[1]);
+    return spawnSync("bash", ["-e", "-c", step.run ?? ""], { env: { PATH: process.env.PATH, ...env } }).status;
+  };
 
-    // Then
-    expect(id).toStartWith("bazel.yml:");
-    expect(commandsOf(lint)).toContain("scripts/bazel-lint.sh");
-    expect(jobsNamed("Bazel lint")).toEqual([]);
+  test.each([
+    ["the part succeeded", { MODE: "full", JOB: "success", SCOPE: "changed", OUTCOME: "success" }],
+    ["the part succeeded and another failed", { MODE: "full", JOB: "failure", SCOPE: "changed", OUTCOME: "success" }],
+    ["no Rust code changed", { MODE: "full", JOB: "success", SCOPE: "none", OUTCOME: "" }],
+    ["the change is documentation only", { MODE: "docs-only", JOB: "skipped", SCOPE: "", OUTCOME: "" }],
+  ])("a required check passes when %s", (_, env) => {
+    expect(checkWith(env)).toBe(0);
+  });
+
+  test.each([
+    ["the part failed", { MODE: "full", JOB: "failure", SCOPE: "changed", OUTCOME: "failure" }],
+    ["the build failed, so the part never ran", { MODE: "full", JOB: "failure", SCOPE: "changed", OUTCOME: "" }],
+    ["the job was cancelled", { MODE: "full", JOB: "cancelled", SCOPE: "none", OUTCOME: "" }],
+    ["the gate failed", { MODE: "", JOB: "skipped", SCOPE: "", OUTCOME: "" }],
+  ])("a required check fails when %s", (_, env) => {
+    expect(checkWith(env)).toBe(1);
   });
 
   test("they run on every pull request event the other required checks run on", () => {

@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type Change,
+  changedScope,
   fullRebuildReason,
   type Graph,
-  lintScope,
   parseCliArgs,
   parseNameStatus,
   parseQueryJsonl,
@@ -72,81 +72,84 @@ const directives = (list: string) =>
     .map((line) => line.replace(/#.*/, "").trim())
     .filter((line) => line.length > 0);
 
-describe("what the lint covers", () => {
-  const rust = (label: string, kind: string, sources: string[], more: Partial<Rule> = {}): Rule => ({ ...rule(label, kind, sources), sources, ...more });
+describe("the changed Rust code", () => {
   /** Every target of a package holds all its files as data, as the `tddy_rust_crate` macro gives them. */
   const CORE_FILES = ["Cargo.toml", "build.rs", "src/lib.rs", "tests/shape.rs", "tests/size.rs", "tests/support/mod.rs", "docs/core.md"].map((file) => `//packages/core:${file}`);
-  const core = (name: string, kind: string, sources: string[], more: Partial<Rule> = {}) =>
-    rust(`//packages/core:${name}`, kind, sources.map((file) => `//packages/core:${file}`), { inputs: CORE_FILES, ...more });
-  const LINTED: Graph = {
-    packages: ["", "packages/core", "packages/app"],
+  const core = (name: string, kind: string, sources: string[], tags: string[] = []): Rule => ({
+    ...rule(`//packages/core:${name}`, kind, CORE_FILES, tags),
+    sources: sources.map((file) => `//packages/core:${file}`),
+  });
+  const CHANGED: Graph = {
+    packages: ["", "packages/core", "packages/app", "tools/lint-canary"],
     rules: [
       core("core", "rust_library", ["src/lib.rs"]),
-      core("core-unit", "rust_test", [], { crate: "//packages/core:core" }),
+      core("core-unit", "rust_test", []),
       core("test-shape", "rust_test", ["tests/shape.rs", "tests/support/mod.rs"]),
-      core("test-size", "rust_test", ["tests/size.rs", "tests/support/mod.rs"]),
-      core("build-script_", "rust_binary", ["build.rs"], { tags: ["manual"] }),
+      core("test-flow_e2e", "rust_test", ["tests/flow_e2e.rs"], ["e2e"]),
+      core("nonhermetic-test-size", "rust_test", ["tests/size.rs", "tests/support/mod.rs"], [...NONHERMETIC, "host-root"]),
+      core("build-script_", "rust_binary", ["build.rs"], ["manual"]),
       rule("//packages/core:core-cargo-files", "filegroup", CORE_FILES),
-      rust("//packages/app:app", "rust_library", ["//packages/app:src/lib.rs"], { inputs: ["//packages/app:src/lib.rs", "//packages/core:core"] }),
+      { ...rule("//packages/app:app", "rust_library", ["//packages/app:src/lib.rs", "//packages/core:core"]), sources: ["//packages/app:src/lib.rs"] },
+      { ...rule("//tools/lint-canary:library", "rust_library", [], ["manual"]), sources: ["//tools/lint-canary:library.rs"] },
     ],
   };
-  const lintOf = (...changes: Change[]) => lintScope(changes, LINTED);
-  const targets = (...names: string[]) => ({ lint: "changed" as const, reason: `the change is in ${names.length} Rust target(s)`, targets: names.map((name) => `//packages/core:${name}`) });
-  const ALL_OF_CORE = targets("build-script_", "core", "core-unit", "test-shape", "test-size");
+  const scopeOf = (...changes: Change[]) => changedScope(changes, CHANGED);
+  const inCore = (...names: string[]) => names.map((name) => `//packages/core:${name}`);
+  const ALL_OF_CORE = {
+    scope: "changed" as const,
+    reason: "the change is in 1 package(s)",
+    build: inCore("core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"),
+    check: inCore("build-script_", "core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"),
+    tests: inCore("core-unit", "test-shape"),
+  };
 
-  test("a changed library is linted with its own unit tests, and nothing that depends on it", () => {
-    expect(lintOf(modified("packages/core/src/lib.rs"))).toEqual(targets("core", "core-unit"));
+  test.each([
+    modified("packages/core/src/lib.rs"),
+    modified("packages/core/build.rs"),
+    modified("packages/core/BUILD.bazel"),
+    modified("packages/core/Cargo.toml"),
+    deleted("packages/core/src/old.rs"),
+  ])("%o selects its whole package, tests included, and nothing that depends on it", (change) => {
+    expect(scopeOf(change)).toEqual(ALL_OF_CORE);
   });
 
-  test("a changed test is linted alone, and a file tests share with each test that compiles it", () => {
-    expect(lintOf(modified("packages/core/tests/shape.rs"))).toEqual(targets("test-shape"));
-    expect(lintOf(modified("packages/core/tests/support/mod.rs"))).toEqual(targets("test-shape", "test-size"));
+  test("tests that are end-to-end or need the host are built and linted, not run", () => {
+    // When
+    const { build, check, tests } = scopeOf(modified("packages/core/src/lib.rs"));
+
+    // Then
+    for (const label of inCore("test-flow_e2e", "nonhermetic-test-size")) {
+      expect(build).toContain(label);
+      expect(check).toContain(label);
+      expect(tests).not.toContain(label);
+    }
   });
 
-  test("a changed build script is linted, though its target is manual", () => {
-    expect(lintOf(modified("packages/core/build.rs"))).toEqual(targets("build-script_"));
+  test("a changed test is selected alone, and a file tests share with each test that compiles it", () => {
+    expect(scopeOf(modified("packages/core/tests/shape.rs")).check).toEqual(inCore("test-shape"));
+    expect(scopeOf(modified("packages/core/tests/support/mod.rs")).check).toEqual(inCore("nonhermetic-test-size", "test-shape"));
   });
 
-  test.each([modified("packages/core/BUILD.bazel"), modified("packages/core/Cargo.toml"), deleted("packages/core/src/old.rs")])(
-    "%o lints its whole package and no other",
-    (change) => {
-      expect(lintOf(change)).toEqual(ALL_OF_CORE);
-    },
-  );
-
-  test("a change that is no Rust source lints nothing", () => {
-    expect(lintOf(modified("docs/dev/guides/ci.md"), modified("packages/core/docs/core.md"), deleted("docs/old.md"))).toEqual({ lint: "none", reason: "the change is in 0 Rust target(s)", targets: [] });
+  test("a change that is no Rust source selects nothing", () => {
+    expect(scopeOf(modified("docs/dev/guides/ci.md"), modified("packages/core/docs/core.md"), deleted("docs/old.md"))).toMatchObject({ scope: "none", build: [], check: [], tests: [] });
   });
 
   test.each(["MODULE.bazel", ".bazelrc", "bazel/rust.bzl", "Cargo.lock", "Cargo.toml", "scripts/bazel-lint.sh", "tools/lint-canary/canaries.txt"])(
-    "a change to %s, which can change how everything is linted, lints everything and is named as the reason",
+    "a change to %s, which can change every target, selects everything but the canaries and names itself as the reason",
     (path) => {
-      expect(lintOf(modified("packages/core/src/lib.rs"), modified(path))).toEqual({ lint: "everything", reason: path, targets: [] });
+      // When
+      const { scope, reason, check, build } = scopeOf(modified(path));
+
+      // Then
+      expect({ scope, reason }).toEqual({ scope: "everything", reason: path });
+      expect(check).toEqual(expect.arrayContaining(["//packages/app:app", ...ALL_OF_CORE.check]));
+      expect(check).not.toContain("//tools/lint-canary:library");
+      expect(build).not.toContain("//packages/core:build-script_");
     },
   );
 
-  test("everything is linted when everything is asked for", () => {
-    expect(lintScope([], LINTED, { all: true })).toMatchObject({ lint: "everything", targets: [] });
-  });
-
-  test("the sources and the crate of a target come from Bazel's own answer", () => {
-    // Given
-    const attribute = (name: string, value: object) => ({ name, ...value });
-    const line = (name: string, ...attributes: object[]) => JSON.stringify({ type: "RULE", rule: { name, ruleClass: "rust_test", attribute: attributes, ruleInput: [] } });
-
-    // When
-    const { rules } = parseQueryJsonl(
-      [
-        line("//a:test-x", attribute("srcs", { stringListValue: ["//a:tests/x.rs"] })),
-        line("//a:a-unit", attribute("crate", { stringValue: "//a:a" })),
-      ].join("\n"),
-    );
-
-    // Then
-    expect(rules.map(({ sources, crate }) => ({ sources, crate }))).toEqual([
-      { sources: ["//a:tests/x.rs"], crate: undefined },
-      { sources: [], crate: "//a:a" },
-    ]);
+  test("everything is selected when everything is asked for", () => {
+    expect(changedScope([], CHANGED, { all: true }).scope).toBe("everything");
   });
 });
 
@@ -550,13 +553,13 @@ describe("command line", () => {
     expect(args).toEqual({ all: true, query: "q.jsonl", out: "list.txt" });
   });
 
-  test("a selection for the lint names its labels file instead of the list", () => {
-    expect(parseCliArgs(["--all", "--query", "q.jsonl", "--lint-out", "l.txt"])).toEqual({ all: true, query: "q.jsonl", lintOut: "l.txt" });
+  test("a selection of the changed code names its directory instead of the list", () => {
+    expect(parseCliArgs(["--all", "--query", "q.jsonl", "--changed-out", "dir"])).toEqual({ all: true, query: "q.jsonl", changedOut: "dir" });
   });
 
   test.each([
     [["--bogus"]],
-    [["--all", "--query", "q", "--out", "o", "--lint-out", "l"]],
+    [["--all", "--query", "q", "--out", "o", "--changed-out", "d"]],
     [["--all", "--master", "origin/master", "--query", "q", "--out", "o"]],
     [["--master", "origin/master", "--query", "q", "--out", "o"]],
     [["--all", "--query", "q"]],
