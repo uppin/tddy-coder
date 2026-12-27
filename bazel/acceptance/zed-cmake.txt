@@ -32,7 +32,7 @@ test  //packages/tddy-index-daemon:test-warm_index_production
 build //packages/tddy-lsp-executor:tddy-lsp-executor
 build //packages/tddy-lsp-executor:bin-fake_lsp
 test  //packages/tddy-lsp-executor:tddy-lsp-executor-unit
-test  //packages/tddy-lsp-executor:test-e2e_test
+test  //packages/tddy-lsp-executor:test-shared_server_acceptance
 test  //packages/tddy-lsp-executor:test-fs_port
 test  //packages/tddy-lsp-executor:test-lsp_tools_via_index
 test  //packages/tddy-lsp-executor:test-restructure_tools_via_index

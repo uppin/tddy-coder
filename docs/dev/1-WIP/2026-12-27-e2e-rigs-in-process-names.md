@@ -5,6 +5,7 @@
 **Type**: Refactor
 **Complexity**: 1 — two test files renamed, no code change
 **Snapshot mode:** full
+**PR**: [#1451](https://github.com/uppin/tddy-coder/pull/1451)
 **PR title**: `test(daemon,lsp-executor): name two in-process suites for what they are, so CI runs them (#e2e-rigs 3/6)`
 
 ## Initial Discovery
@@ -75,8 +76,8 @@ They carry no `e2e` tag and run with the tests of their crates.
 
 ## Scope
 
-- [ ] **Implementation**: the responsibilities above
-- [ ] **Testing**: every suite named above passes
+- [x] **Implementation**: the responsibilities above
+- [x] **Testing**: every suite named above passes
 - [x] **Measured**: nothing to measure, both suites keep their dependencies
 - [x] **Package Documentation**: none names the two files
 
@@ -90,12 +91,12 @@ _Recorded in the PR under `## Decisions`._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] PRD: none — test and build structure only, no product requirement changes
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] Failing acceptance tests: none, a rename has no red phase; the renamed suites pass before and after
+- [x] Run the renamed suites (3 targets pass)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — not applicable
+- [x] TDD Green — the renames
+- [x] Run the touched suites — 3 of 3 targets pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
