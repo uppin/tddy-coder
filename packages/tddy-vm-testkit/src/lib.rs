@@ -17,8 +17,8 @@
 //!
 //! This testkit closes that by putting the real thing in a guest:
 //!
-//! - [`builder_vm`] bakes a guest carrying Nix and the Rust/Bun toolchain, mounts the
-//!   working copy read-only over 9p, runs `./release`, and writes the resulting
+//! - [`builder_vm`] bakes a guest carrying what `./release` needs, mounts the
+//!   working copy read-only over 9p, runs `./release` (Bazel), and writes the resulting
 //!   Linux/aarch64 binaries back to the host over a **writable** 9p share. This is not an
 //!   optimisation — a macOS host cannot produce those binaries at all.
 //! - [`test_host_vm`] boots a lean guest off the *same* base image, `scp`s those binaries

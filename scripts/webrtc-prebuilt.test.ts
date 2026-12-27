@@ -59,14 +59,12 @@ describe("prebuilt libwebrtc action", () => {
     if (tag !== null) expect(pinned("WEBRTC_TAG")).toBe(tag);
   });
 
-  test("every workflow job that compiles the workspace uses the action", () => {
+  test("every workflow job that compiles the workspace with cargo uses the action", () => {
     // Given
     const ci = readFileSync(join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
-    const vm = readFileSync(join(REPO_ROOT, ".github", "workflows", "vm-tests.yml"), "utf8");
 
     // Then
     expect(ci.split("uses: ./.github/actions/webrtc-prebuilt").length - 1).toBeGreaterThanOrEqual(6);
-    expect(vm).toContain("uses: ./.github/actions/webrtc-prebuilt");
   });
 
   test("Bazel pins the same prebuilt libwebrtc tag as the prebuilt action", () => {

@@ -351,46 +351,47 @@ describe("bazel-lint.sh", () => {
   });
 });
 
-/** The Rust files no Bazel target declares, as the script derives them from the BUILD.bazel files. */
-function uncoveredFiles(): string[] {
-  const bazel = aFakeBazel();
-  const listed = lint(bazel, "--list-uncovered");
+/** The Rust files no Bazel target declares, as the `script` of a workspace derives them from its BUILD.bazel files. */
+function uncoveredFiles(script = SCRIPT): string[] {
+  const listed = runLint(script, aFakeBazel(), ["--list-uncovered"]);
   expect(listed.status).toBe(0);
   return listed.stdout.split("\n").filter((line) => line !== "");
 }
 
-/**
- * How many files of each package the lint may still not see: each is an `excluded_tests` entry of its
- * BUILD.bazel. A number only falls: a change that gives a file a target lowers it here. A lower real
- * count passes, so that such a change is not red before the number follows, and is printed.
- * `#bazel-only-rust` drop-cargo needs none left.
- */
-const MAY_STAY_UNCOVERED: Record<string, number> = {
-  "tddy-vm-testkit": 1,
-};
+/** The lint script of a workspace with one member, `packages/a`, that holds `files`. */
+function theLintOfAMemberWith(files: Record<string, string>): string {
+  const tree = mkdtempSync(join(tmpdir(), "bazel-lint-"));
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(tree, path)), { recursive: true });
+    writeFileSync(join(tree, path), text);
+  };
+  write("Cargo.toml", 'members = [\n    "packages/a",\n]\n');
+  write("scripts/bazel-lint.sh", readFileSync(SCRIPT, "utf8"));
+  for (const [path, text] of Object.entries(files)) write(`packages/a/${path}`, text);
+  return join(tree, "scripts/bazel-lint.sh");
+}
 
 describe("the files clippy cannot see", () => {
-  test("never grow in number, in any package", () => {
-    // Given
-    const counts: Record<string, number> = {};
-    for (const file of uncoveredFiles()) {
-      const pkg = file.split("/")[1];
-      counts[pkg] = (counts[pkg] ?? 0) + 1;
-    }
-
-    // When
-    const grown = Object.entries(counts).filter(([pkg, count]) => count > (MAY_STAY_UNCOVERED[pkg] ?? 0));
-    for (const [pkg, ceiling] of Object.entries(MAY_STAY_UNCOVERED)) {
-      const count = counts[pkg] ?? 0;
-      if (count < ceiling) console.log(`MAY_STAY_UNCOVERED["${pkg}"] can fall from ${ceiling} to ${count}`);
-    }
-
-    // Then
-    expect(grown).toEqual([]);
+  test("are none", () => {
+    expect(uncoveredFiles()).toEqual([]);
   });
 
-  test("are found in a BUILD.bazel's excluded tests", () => {
-    expect(uncoveredFiles()).toContain("packages/tddy-vm-testkit/tests/vm_library_acceptance.rs");
+  test("are a member's excluded tests, and an example or build script its BUILD.bazel does not name", () => {
+    // Given
+    const script = theLintOfAMemberWith({
+      "BUILD.bazel": 'tddy_rust_crate(\n    name = "a",\n    excluded_tests = [\n        "tests/left_out.rs",\n    ],\n)\n',
+      "tests/left_out.rs": "",
+      "tests/on_bazel.rs": "",
+      "examples/unnamed.rs": "",
+      "build.rs": "",
+    });
+
+    // Then
+    expect(uncoveredFiles(script).sort()).toEqual([
+      "packages/a/build.rs",
+      "packages/a/examples/unnamed.rs",
+      "packages/a/tests/left_out.rs",
+    ]);
   });
 });
 

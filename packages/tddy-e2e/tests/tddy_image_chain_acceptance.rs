@@ -33,7 +33,7 @@
 //!
 //! ```sh
 //! TDDY_PREBUILT_DIST_DIR=/path/to/dist \
-//!   ./dev cargo test -p tddy-e2e --test tddy_image_chain_acceptance -- --ignored --nocapture
+//!   ./dev scripts/bazel-vm-tests.sh tddy_image_chain_acceptance
 //! ```
 
 use std::time::Duration;

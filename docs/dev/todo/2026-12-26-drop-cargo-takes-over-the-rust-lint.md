@@ -18,8 +18,6 @@ drop-cargo asserts, with tests:
 
 - The job named `Rust lint` in `ci.yml` runs `scripts/bazel-lint.sh` and no cargo. The ruleset requires that name.
 - `Bazel lint` leaves `bazel.yml` and the `Bazel` check's `needs`, so one head is linted once.
-- `scripts/bazel-lint.sh --list-uncovered` prints nothing, and `MAY_STAY_UNCOVERED` in `scripts/bazel-lint.test.ts`
-  is empty.
 - The lint runner names no target it cannot build.
 - Both lints have been green on one head.
 

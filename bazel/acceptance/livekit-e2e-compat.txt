@@ -23,9 +23,9 @@ test  //packages/tddy-e2e:test-stdio_remote_control_acceptance
 test  //packages/tddy-e2e:test-virtual_tui_sessions
 test  //packages/tddy-e2e:test-virtual_tui_snapshot
 test  //packages/tddy-e2e:test-web_dev_script
-test  //packages/tddy-e2e:test-tddy_image_chain_acceptance
-test  //packages/tddy-e2e:test-vm_cgroups_acceptance
-test  //packages/tddy-e2e:test-vm_workspace_tool_sandbox_acceptance
+qemu-test //packages/tddy-e2e:nonhermetic-test-tddy_image_chain_acceptance
+qemu-test //packages/tddy-e2e:nonhermetic-test-vm_cgroups_acceptance
+qemu-test //packages/tddy-e2e:nonhermetic-test-vm_workspace_tool_sandbox_acceptance
 build //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests
 test  //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests-unit
 test  //packages/tddy-livekit-compat-tests:test-livekit_test_placement

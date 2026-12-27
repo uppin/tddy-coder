@@ -1645,6 +1645,7 @@ jobs:
           ./scripts/ci-web-only-stacked.test.ts
           ./scripts/bazel-affected.test.ts
           ./scripts/bazel-capabilities.test.ts
+          ./scripts/bazel-vm-tests.test.ts
           ./scripts/bazel-livekit.test.ts
           ./scripts/bazel-ci.test.ts
           ./scripts/forcebazel.test.ts

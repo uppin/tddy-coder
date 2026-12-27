@@ -18,7 +18,7 @@
 //! Run explicitly with:
 //! ```text
 //! TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-//!   cargo test -p tddy-vm --test tddy_host_vm_acceptance -- --ignored --nocapture
+//!   ./dev scripts/bazel-vm-tests.sh tddy_host_vm_acceptance
 //! ```
 
 mod common;
@@ -86,11 +86,7 @@ async fn bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd() 
     let library = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
     library.init().expect("library must initialise");
 
-    let source_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("repo root must resolve from CARGO_MANIFEST_DIR")
-        .to_path_buf();
+    let source_dir = tddy_vm_testkit::layout::repo_root().to_path_buf();
 
     let progress_lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = Arc::clone(&progress_lines);
@@ -109,7 +105,9 @@ async fn bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd() 
                 livekit: Some(a_livekit_common_room()),
             },
             disk_size: "40G".to_string(),
-            memory: "4096M".to_string(),
+            // `./release` builds with Bazel in the guest: its server and the largest compile
+            // need more than 4 GB together.
+            memory: "8192M".to_string(),
             cpus: 2,
             ssh_host_port: 2241,
             timeout: BAKE_TIMEOUT,

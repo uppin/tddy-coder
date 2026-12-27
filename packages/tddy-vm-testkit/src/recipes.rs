@@ -3,7 +3,7 @@
 //! ```text
 //! images/01-base/<debian cloud image>       supplied on disk, never downloaded
 //!   └── tddy-nix-base    Nix + flakes, the tddy and alice accounts, stock -cloud kernel
-//!         ├── tddy-builder     + 9p-capable kernel, + warmed workspace dev shell
+//!         ├── tddy-builder     + 9p-capable kernel, + pkg-config and the pinned bazelisk
 //!         └── tddy-test-host   + tddy-clients group, + staging dir
 //! ```
 //!
@@ -15,7 +15,7 @@
 //!
 //! The split between the two children is the point. `tddy_host::build_tddy_host_image`
 //! conflates building with installing — it runs `./release` *and* `./install --systemd`
-//! in one guest — so the artefact under test carries a warmed compiler toolchain it would
+//! in one guest — so the artefact under test carries a compiler's build outputs it would
 //! never have in production, and every code change costs a re-bake measured in hours.
 //!
 //! Here the **builder** is a compiler on wheels that is never asserted against, and the
@@ -62,7 +62,7 @@ pub const GUEST_DIST_MOUNT: &str = "/mnt/tddy-dist";
 /// The writable checkout the builder guest actually builds in.
 ///
 /// Lives in the guest's own overlay rather than on the share, because a build writes
-/// `target/`, `node_modules/` and `.nix-profile`. The overlay also keeps Bazel's output base
+/// `target/`. The overlay also keeps Bazel's output base
 /// for this path (under the building account's `~/.cache`), which is what makes the *next*
 /// `./release` incremental instead of a cold rebuild.
 pub const GUEST_CHECKOUT_DIR: &str = "/opt/tddy";
@@ -72,10 +72,6 @@ pub const GUEST_STAGE_DIR: &str = "/opt/tddy-stage";
 
 const NIX_INSTALLER_URL: &str = "https://nixos.org/nix/install";
 const GUEST_NIX_EXTRA_CONF_PATH: &str = "/etc/tddy-nix-extra.conf";
-
-/// Sources the Nix profile. cloud-init's `runcmd` shell is not a login shell, so nothing
-/// the installer put in `/etc/profile.d` is on `PATH` without this.
-pub const SOURCE_NIX_PROFILE: &str = ". /etc/profile.d/nix.sh";
 
 /// The repo-relative paths `./install --systemd --headless` reads out of a checkout.
 ///
@@ -215,9 +211,8 @@ pub fn nix_base_user_data() -> CloudInitUserData {
 
 /// The builder guest, baked off [`nix_base_user_data`]'s output.
 ///
-/// Adds the things only a builder needs: a kernel that can mount 9p, what `./release` needs
-/// (`pkg-config` and the pinned bazelisk), and a warmed workspace dev shell for the cargo
-/// build of `tddy-sandbox-runner` that follows it.
+/// Adds the things only a builder needs: a kernel that can mount 9p, and what `./release` needs
+/// (`pkg-config` and the pinned bazelisk). It realises no dev shell: `./release` runs outside it.
 ///
 /// The bake stops short of `./release` itself. Building at bake time would freeze the
 /// binaries at whatever the working copy said that day, and the whole reason this guest is
@@ -242,11 +237,8 @@ pub fn builder_user_data() -> CloudInitUserData {
             // large and hold another platform's binaries.
             // `.git` is excluded, not just for size. In a git **worktree** it is a pointer
             // *file* reading `gitdir: <host path>/.git/worktrees/<name>`, which does not
-            // exist in the guest — so `nix develop` resolves the flake as
-            // `git+file:///opt/tddy`, chases that path, and dies with
-            // `failed to resolve path`. Without `.git` the flake is a plain path and nix
-            // copies the directory as-is, which is what a bake wants anyway: the guest
-            // builds the tree it was given, not a revision it could check out.
+            // exist in the guest. The guest builds the tree it was given, not a revision it
+            // could check out.
             format!(
                 "mkdir -p {GUEST_CHECKOUT_DIR} && rsync -a --exclude=/.git \
                  --exclude=/.nix-profile --exclude=/target --exclude=/node_modules \
@@ -254,19 +246,6 @@ pub fn builder_user_data() -> CloudInitUserData {
                  {GUEST_CHECKOUT_DIR}/"
             ),
             release_prerequisites_command(),
-            // `HOME` for the same reason the parent's Nix install needs it: cloud-init's
-            // `runcmd` environment has none, and `nix develop` writes a profile and a
-            // store-path GC root under it.
-            // Retried, because realising this closure is a multi-gigabyte transfer over
-            // slirp and a single dropped connection fails the whole bake after ~45
-            // minutes. This is a retry, not a fallback: nix resumes from the store paths
-            // it already has, each attempt makes progress, and the third failure still
-            // fails the bake rather than proceeding with an incomplete shell.
-            format!(
-                "export HOME=/root && cd {GUEST_CHECKOUT_DIR} && for attempt in 1 2 3; do \
-                 {SOURCE_NIX_PROFILE} && ./dev true && break; \
-                 [ \"$attempt\" = 3 ] && exit 1; sleep 15; done"
-            ),
             format!("chown -R {TDDY_SERVICE_USERNAME}: {GUEST_CHECKOUT_DIR}"),
         ],
         bootcmd: vec![],

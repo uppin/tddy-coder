@@ -13,7 +13,8 @@
 //!
 //! Run explicitly with:
 //! ```text
-//! cargo test -p tddy-vm-build --test build_image_cli_acceptance -- --ignored --nocapture
+//! TDDY_CLOUDINIT_BASE_IMAGE=/path/to/base.qcow2 \
+//!   ./dev scripts/bazel-vm-tests.sh build_image_cli_acceptance
 //! ```
 //! Requires `BUILDROOT_DIR` set (provided by the nix dev shell) and, on macOS, Docker
 //! installed and running.
