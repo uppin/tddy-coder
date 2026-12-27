@@ -383,21 +383,34 @@ jobs:
       - *ci-config
       - *query
 
+      # The compiled third-party crates, kept on GitHub for later runs: one entry per state of what they are built from.
+      # Only a push to master saves one, since a run reads the entries of its own branch and of master alone.
+      - name: Look for the compiled third-party crates
+        id: crates
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-crate-cache
+          key: bazel-crates-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock', 'bazel/**') }}
+          lookup-only: true
+
       # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A push to
-      # master: from the commit it was at before. A dispatch on master: everything.
+      # master: from the commit it was at before. A dispatch on master, and a push that has to fill the crate cache:
+      # everything.
       - name: Select the changed Rust code
         id: scope
         env:
+          CRATES_WANTED: ${{ steps.crates.outputs.cache-hit != 'true' }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           BEFORE: ${{ github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = push ]; then
-            range=(--master "$BEFORE" --head "$HEAD")
-          elif [ "$REF" = refs/heads/master ]; then
+          if [ "$REF" = refs/heads/master ] && { [ "$EVENT" != push ] || [ "$CRATES_WANTED" = true ]; }; then
             range=(--all)
+          elif [ "$EVENT" = push ]; then
+            range=(--master "$BEFORE" --head "$HEAD")
           else
             range=(--master origin/master --head "$HEAD")
           fi
@@ -425,6 +438,15 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           df -h /
 
+      # Our own targets are tagged to stay out of it (bazel/rust.bzl).
+      - name: Collect the compiled third-party crates
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.crates.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          nohup bun scripts/bazel-crate-cache.ts --dir ~/.cache/bazel-crate-cache --port 8917 > "$RUNNER_TEMP/crate-cache.log" 2>&1 &
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
+          echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
+
       - name: Build the production code and the tests
         id: build
         if: steps.scope.outputs.scope != 'none'
@@ -434,6 +456,14 @@ jobs:
         id: check
         if: steps.scope.outputs.scope != 'none'
         run: bun scripts/bazel-changed.ts check --selection "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
+
+      # After the lint, which compiles a few more crates, and whatever it and the tests found.
+      - name: Save the compiled third-party crates
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.crates.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/bazel-crate-cache
+          key: ${{ steps.crates.outputs.cache-primary-key }}
 
       # The three steps below run after a red test run too, but only when one took place.
       - name: Convert the test logs to JUnit

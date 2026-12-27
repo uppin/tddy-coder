@@ -10,4 +10,7 @@
 - End-to-end tests, now tagged `e2e`, and tests that need something of the host are built and linted, not run.
 - The job deletes tools from the runner image only when everything is selected, and installs only `pkg-config` and
   `zsh`.
+- A push to `master` keeps the compiled third-party crates on GitHub, one entry per state of the dependencies and the
+  Bazel setup. Our own targets are tagged `no-remote-cache-upload`, so none of their results are in it. No run reads
+  it yet.
 - `scripts/bazel-lint.sh` has `--canaries` instead of `--targets-from`.

@@ -21,6 +21,12 @@ they pass, and the job says so. **Not seen:** a crate that depends on a changed 
 linted but not run:** end-to-end tests (tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of
 the host (tag `external`).
 
+**Compiled third-party crates are kept on GitHub** (`bazel-crates-v1-…` in the Actions cache), one entry per state of
+`MODULE.bazel`, `.bazelversion`, `.bazelrc`, `Cargo.lock` and `bazel/`. A push to `master` that finds no entry for its
+state builds everything and saves one; other runs save none. The job collects them through a small HTTP cache on the
+runner (`scripts/bazel-crate-cache.ts`), because a `--disk_cache` stores every output. Our own targets stay out of it by
+the tag `no-remote-cache-upload`, which `bazel/rust.bzl` puts on each. **No run reads the entry yet.**
+
 Every other check on this page is switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
 they are when switched on. To run them on a branch, start the workflow by hand:
