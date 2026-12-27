@@ -1462,7 +1462,9 @@ mod withdrawal_contract_tests {
 #[cfg(test)]
 mod roster_seed_tests {
     use super::agent_argv::roster_seed_env_pairs;
-    use tddy_service_interface::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
+    use tddy_service_interface::proto::session_agents_svc::{
+        SessionAgentEntry, SessionAgentRoster,
+    };
 
     fn a_roster_attaching(agent_ids: &[&str]) -> SessionAgentRoster {
         SessionAgentRoster {

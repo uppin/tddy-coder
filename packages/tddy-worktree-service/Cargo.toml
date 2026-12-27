@@ -34,7 +34,7 @@ tddy-fs-mem = { path = "../tddy-fs/mem" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-task-idle = { path = "../tddy-task/idle" }
 tokio-stream = "0.1"
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-projects = { path = "../tddy-projects" }
 # The port a pack verb on a remote checkout is streamed through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }

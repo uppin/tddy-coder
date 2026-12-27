@@ -5,7 +5,9 @@
 //! all, and nudges the owner's list feed so every open list drops it.
 
 use tddy_rpc::{Request, Response, Status};
-use tddy_service_interface::proto::session::{DismissSessionStartRequest, DismissSessionStartResponse};
+use tddy_service_interface::proto::session::{
+    DismissSessionStartRequest, DismissSessionStartResponse,
+};
 
 use crate::launch_ports::LaunchSessions;
 use crate::session_list_starts::START_TASK_KIND;

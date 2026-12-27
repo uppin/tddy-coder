@@ -96,5 +96,8 @@ pub trait ProjectHandler: Send + Sync {
     async fn list_project_automations(
         &self,
         request: Request<tddy_service_interface::proto::project::ListProjectAutomationsRequest>,
-    ) -> Result<Response<tddy_service_interface::proto::project::ListProjectAutomationsResponse>, Status>;
+    ) -> Result<
+        Response<tddy_service_interface::proto::project::ListProjectAutomationsResponse>,
+        Status,
+    >;
 }

@@ -27,7 +27,7 @@ tddy-agent-backend = { path = "../tddy-agent-backend" }
 # roster: `connection.SessionAgentService`'s messages — the roster frames this crate follows and
 # the conversation RPCs it opens. `#unbundle` node 5 moved the roster here because it is a
 # stateful layer over this crate's own subagent traits; the protos it speaks are tddy-service's.
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # roster: how a jail reaches its facilitating daemon at all — the transport `session_agents` was
 # already detecting when it lived in `tddy-tools`.
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }

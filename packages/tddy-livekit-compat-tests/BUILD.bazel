@@ -59,5 +59,11 @@ tddy_rust_crate(
         "tests/token_service_livekit.rs": "livekit",
         "tests/webrtc_runtime_bounded.rs": "livekit",
     },
-    examples = {"rpc_demo": "examples/rpc_demo.rs"},
+    # `echo_server` ships in the snapshot tarball and is a web fixture (bazel/binaries.tsv): it connects to a LiveKit
+    # room and serves `EchoServiceImpl` over the data channel for the Cypress specs. It moved here from tddy-livekit —
+    # the implementation it serves keeps its dependency on `tddy-service`, and this wiring node may depend on one.
+    examples = {
+        "echo_server": "examples/echo_server.rs",
+        "rpc_demo": "examples/rpc_demo.rs",
+    },
 )

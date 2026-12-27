@@ -45,7 +45,7 @@ schemars = "1"
 tokio = { version = "1", features = ["full"] }
 bytes = "1"
 # daemon-rpc: Connect-protocol RPC client used by session-hook (default-on).
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # Reaching this session's daemon: transport detection and tool dispatch over the sandbox socket,
 # daemon HTTP or the installed room transport.
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }

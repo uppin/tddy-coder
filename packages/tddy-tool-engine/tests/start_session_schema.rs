@@ -308,8 +308,9 @@ fn a_host_document_attachment_reaches_the_request_as_one() {
     assert_eq!(request.attachments.len(), 1);
     let attachment = &request.attachments[0];
     assert_eq!(attachment.basename, "brief.md");
-    let Some(tddy_service_interface::proto::session::session_attachment::Source::HostDocument(document)) =
-        &attachment.source
+    let Some(tddy_service_interface::proto::session::session_attachment::Source::HostDocument(
+        document,
+    )) = &attachment.source
     else {
         panic!("the attachment is a host document: {attachment:?}");
     };

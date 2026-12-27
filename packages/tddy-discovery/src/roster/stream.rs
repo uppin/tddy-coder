@@ -15,7 +15,9 @@
 use std::time::{Duration, Instant};
 
 use prost::Message;
-use tddy_service_interface::proto::session_agents_svc::{SessionAgentRoster, StreamSessionAgentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
+    SessionAgentRoster, StreamSessionAgentsRequest,
+};
 
 use tddy_session_tool_client::{
     detect_session_tool_transport, SessionToolEnvelope, SessionToolTransport,

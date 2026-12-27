@@ -25,7 +25,9 @@ use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, StartSessionRequest, StartSessionResponse,
 };
 use tddy_service_interface::proto::session_agents_svc::SessionAgentService;
-use tddy_service_interface::proto::session_agents_svc::{AgentConversationChunk, SessionAgentRoster};
+use tddy_service_interface::proto::session_agents_svc::{
+    AgentConversationChunk, SessionAgentRoster,
+};
 use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, HostDocumentChunk,
     SessionFilesService,

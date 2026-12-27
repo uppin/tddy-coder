@@ -115,9 +115,13 @@ impl DerivedHostSource for SshConfigDerivedHosts {
                 kind: DerivedHostKind::Ssh as i32,
                 parent_instance_id: self.parent_instance_id.clone(),
                 target: Some(tddy_service_interface::proto::session::SessionTarget {
-                    kind: Some(tddy_service_interface::proto::session::session_target::Kind::Ssh(
-                        tddy_service_interface::proto::session::SshTarget { config_host: alias },
-                    )),
+                    kind: Some(
+                        tddy_service_interface::proto::session::session_target::Kind::Ssh(
+                            tddy_service_interface::proto::session::SshTarget {
+                                config_host: alias,
+                            },
+                        ),
+                    ),
                 }),
                 usable: true,
                 unusable_reason: String::new(),

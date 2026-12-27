@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use tddy_service_interface::proto::session::start_phase::{
     Boundary as StartPhaseBoundary, Step as StartStep,
 };
-use tddy_service_interface::proto::session::{AttachmentMaterializationProgress, StartKeepAlive, StartPhase};
+use tddy_service_interface::proto::session::{
+    AttachmentMaterializationProgress, StartKeepAlive, StartPhase,
+};
 
 use tddy_rpc::Status;
 

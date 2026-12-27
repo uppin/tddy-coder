@@ -11,7 +11,9 @@ use tddy_service_interface::proto::actions::{
     ActionServiceServer, GetActionRequest, GetActionResponse, ListActionKindsRequest,
     ListActionKindsResponse, StartActionRequest, StartActionResponse,
 };
-use tddy_service_interface::proto::tasks::{ListTasksRequest, ListTasksResponse, TaskServiceServer};
+use tddy_service_interface::proto::tasks::{
+    ListTasksRequest, ListTasksResponse, TaskServiceServer,
+};
 use tddy_task::TaskRegistry;
 
 use tddy_daemon_kernel::SessionUserResolver;

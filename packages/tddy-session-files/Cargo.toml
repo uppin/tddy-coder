@@ -19,7 +19,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 # `ContextManifest`, the shape both context-sync halves diff.
 tddy-sandbox = { path = "../tddy-sandbox" }
 # `proto::types::HostDocumentScope`, re-exported rather than mirrored in Rust.
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `worktree_files::{validate_rel_path_shape, canonicalize_root, git_listed_files}` — the
 # filesystem-independent relative-path guard and the worktree readers' gates, reused rather than
 # restated; `project_storage::find_project` for the PROJECT_REPO scope; and

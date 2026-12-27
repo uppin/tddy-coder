@@ -95,8 +95,9 @@ pub fn build_demo_vm_entry() -> tddy_rpc::ServiceEntry {
 
     tddy_rpc::ServiceEntry {
         name: "demo_vm.DemoVmService",
-        service: Arc::new(tddy_service_interface::DemoVmServiceServer::new(DemoVmServiceStub))
-            as Arc<dyn tddy_rpc::RpcService>,
+        service: Arc::new(tddy_service_interface::DemoVmServiceServer::new(
+            DemoVmServiceStub,
+        )) as Arc<dyn tddy_rpc::RpcService>,
     }
 }
 

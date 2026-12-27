@@ -116,7 +116,9 @@ pub async fn open_session_room_over_http(
     session_id: &str,
 ) -> Result<tddy_service_interface::proto::session_room::OpenSessionRoomResponse> {
     use prost::Message as _;
-    use tddy_service_interface::proto::session_room::{OpenSessionRoomRequest, OpenSessionRoomResponse};
+    use tddy_service_interface::proto::session_room::{
+        OpenSessionRoomRequest, OpenSessionRoomResponse,
+    };
 
     let reply = connectrpc_post(
         &reqwest::Client::new(),

@@ -967,9 +967,11 @@ mod remote_cut_tests {
         // Then the start reported its worktree ready with the base it was cut from
         let mut ready = None;
         while let Ok(event) = rx.try_recv() {
-            if let Some(tddy_service_interface::proto::session::start_session_event::Event::WorktreeReady(
-                worktree_ready,
-            )) = event.expect("no failure").event
+            if let Some(
+                tddy_service_interface::proto::session::start_session_event::Event::WorktreeReady(
+                    worktree_ready,
+                ),
+            ) = event.expect("no failure").event
             {
                 ready = Some((worktree_ready.base_commit, worktree_ready.base_behind));
             }

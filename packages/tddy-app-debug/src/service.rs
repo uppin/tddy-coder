@@ -373,18 +373,20 @@ impl AppDebugService for AppDebugServiceImpl {
             .latest(limit)
             .map_err(|e| Status::unavailable(format!("the audit trail could not be read: {e}")))?
             .into_iter()
-            .map(|record| tddy_service_interface::proto::app_debug::AuditEntry {
-                audit_id: record.audit_id,
-                at_unix_ms: record.at_unix_ms,
-                phase: record.phase.as_str().to_string(),
-                session_id: record.session_id,
-                project_id: record.project_id,
-                principal: record.principal,
-                login: record.login,
-                tool: record.tool,
-                window_id: record.window_id,
-                reason: record.reason,
-            })
+            .map(
+                |record| tddy_service_interface::proto::app_debug::AuditEntry {
+                    audit_id: record.audit_id,
+                    at_unix_ms: record.at_unix_ms,
+                    phase: record.phase.as_str().to_string(),
+                    session_id: record.session_id,
+                    project_id: record.project_id,
+                    principal: record.principal,
+                    login: record.login,
+                    tool: record.tool,
+                    window_id: record.window_id,
+                    reason: record.reason,
+                },
+            )
             .collect();
         Ok(Response::new(ListAuditEntriesResponse { entries }))
     }

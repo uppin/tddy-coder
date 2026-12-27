@@ -2,7 +2,9 @@
 //! decision an `AskUserQuestion`'s answers become (`#home-inbox` 6/8, 8/9).
 
 use prost::Message as _;
-use tddy_service_interface::proto::activity::{AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse};
+use tddy_service_interface::proto::activity::{
+    AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
+};
 use tddy_session_activity::hook_decision::question_decision_json_for;
 
 use super::{exchange, SessionHookArgs};

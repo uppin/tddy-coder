@@ -395,7 +395,8 @@ mod tests {
         let payload = {
             use prost::Message as _;
             tddy_service_interface::proto::worktree_activity::WorktreeActivityEvent {
-                kind: tddy_service_interface::proto::worktree_activity::WorktreeActivityKind::Commit as i32,
+                kind: tddy_service_interface::proto::worktree_activity::WorktreeActivityKind::Commit
+                    as i32,
                 seq: 4,
                 at_unix_ms: 1_760_000_000_000,
                 head_commit: "abcdef1234567890abcdef1234567890abcdef12".to_string(),

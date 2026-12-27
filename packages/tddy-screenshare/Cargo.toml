@@ -22,7 +22,7 @@ livekit = "0.12"
 livekit-api = "0.5"
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `bridge_readiness`: the start report `run_bridge` writes to stdout, re-exported at the crate root.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 

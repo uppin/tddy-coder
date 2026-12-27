@@ -8,7 +8,9 @@
 //! entry per member and reason.
 
 use tddy_core::changeset::{WorkItem, WorkQueue};
-use tddy_service_interface::proto::work_queue::{GroupAttentionView, GroupRollupView, WorkItemStatus};
+use tddy_service_interface::proto::work_queue::{
+    GroupAttentionView, GroupRollupView, WorkItemStatus,
+};
 
 /// Where one member's PR stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

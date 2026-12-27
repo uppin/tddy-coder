@@ -134,20 +134,24 @@ impl Harness {
             },
             AcpClientMessage {
                 id: 3,
-                msg: Some(tddy_service_interface::proto::acp::acp_client_message::Msg::Prompt(
-                    PromptRequest {
-                        session_id: Some(SessionId {
-                            value: String::new(),
-                        }),
-                        prompt: vec![ContentBlock {
-                            block: Some(tddy_service_interface::proto::acp::content_block::Block::Text(
-                                TextContent {
-                                    text: prompt.to_string(),
-                                },
-                            )),
-                        }],
-                    },
-                )),
+                msg: Some(
+                    tddy_service_interface::proto::acp::acp_client_message::Msg::Prompt(
+                        PromptRequest {
+                            session_id: Some(SessionId {
+                                value: String::new(),
+                            }),
+                            prompt: vec![ContentBlock {
+                                block: Some(
+                                    tddy_service_interface::proto::acp::content_block::Block::Text(
+                                        TextContent {
+                                            text: prompt.to_string(),
+                                        },
+                                    ),
+                                ),
+                            }],
+                        },
+                    ),
+                ),
             },
         ];
         let inbound = Streaming::new(tokio_stream::iter(frames.into_iter().map(Ok)));

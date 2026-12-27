@@ -26,7 +26,9 @@ use tddy_host_service::test_util::{
 use tddy_host_service::{DerivedHostResolutionError, HostServiceImpl, ResolvedDerivedHost};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::host::{HostService, ListDerivedHostsRequest};
-use tddy_service_interface::proto::session::{session_target, CoderTarget, SessionTarget, SshTarget};
+use tddy_service_interface::proto::session::{
+    session_target, CoderTarget, SessionTarget, SshTarget,
+};
 
 /// The signed-in person's account on their employer's deployment.
 const WORK: &str = "coder-3f1c9a52@coder.example.com";

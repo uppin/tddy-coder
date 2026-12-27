@@ -113,22 +113,25 @@ pub async fn request_ssh_key_over_the_daemon(
             ));
         }
     };
-    let answer =
-        match tddy_service_interface::proto::activity::SettleOwnSshKeyResponse::decode(encoded.as_slice()) {
-            Ok(answer) => answer,
-            Err(error) => {
-                return refused(format!(
-                    "could not ask the session's daemon to unlock the SSH key: {error}"
-                ));
-            }
-        };
+    let answer = match tddy_service_interface::proto::activity::SettleOwnSshKeyResponse::decode(
+        encoded.as_slice(),
+    ) {
+        Ok(answer) => answer,
+        Err(error) => {
+            return refused(format!(
+                "could not ask the session's daemon to unlock the SSH key: {error}"
+            ));
+        }
+    };
     match tddy_service_interface::proto::activity::OwnSshKeyOutcome::try_from(answer.outcome) {
         Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Ready) => {
             tddy_core::toolcall::SshKeyResponse::Ready {
                 agent_socket: Some(answer.agent_socket).filter(|socket| !socket.is_empty()),
             }
         }
-        Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Refused) => refused(answer.reason),
+        Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Refused) => {
+            refused(answer.reason)
+        }
         Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Expired) => {
             tddy_core::toolcall::SshKeyResponse::Expired
         }

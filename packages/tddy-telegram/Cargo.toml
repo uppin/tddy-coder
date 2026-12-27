@@ -30,7 +30,7 @@ teloxide = { version = "0.17.0", features = ["macros", "rustls"], default-featur
 tddy-rpc = { path = "../tddy-rpc" }
 # `elicitation` classifies presenter `ModeChanged` / `AppModeProto` events, both of which are
 # `tddy-service`'s generated types.
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `telegram_github_link` exchanges an OAuth code through `GitHubOAuthProvider`.
 tddy-github = { path = "../tddy-github" }
 # `config::DaemonConfig` — the `telegram:` block that says whether to send and to which chats.

@@ -61,7 +61,7 @@ tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-recipes = { path = "../tddy-sandbox-recipes" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-session-agents = { path = "../tddy-session-agents" }
 tddy-session-files = { path = "../tddy-session-files" }

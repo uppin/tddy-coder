@@ -1,7 +1,11 @@
 use std::time::Duration;
 use tddy_service_interface::proto::auth::{RefreshSessionRequest, RefreshSessionResponse};
-use tddy_service_interface::proto::session::{ListSessionsRequest, ListSessionsResponse, SessionEntry};
-use tddy_service_interface::proto::session_room::{OpenSessionRoomRequest, OpenSessionRoomResponse};
+use tddy_service_interface::proto::session::{
+    ListSessionsRequest, ListSessionsResponse, SessionEntry,
+};
+use tddy_service_interface::proto::session_room::{
+    OpenSessionRoomRequest, OpenSessionRoomResponse,
+};
 
 /// Why a call to the daemon's Connect-HTTP surface did not produce an answer.
 #[derive(Debug, Clone, PartialEq, Eq)]

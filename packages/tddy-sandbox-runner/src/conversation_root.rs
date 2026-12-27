@@ -47,7 +47,9 @@ pub(crate) fn bind_to_this_session(
     session_id: &str,
 ) -> Result<Vec<u8>, tddy_rpc::Status> {
     use prost::Message;
-    use tddy_service_interface::proto::exec_tools::{ConversationWorktreeRequest, ListExecToolsRequest};
+    use tddy_service_interface::proto::exec_tools::{
+        ConversationWorktreeRequest, ListExecToolsRequest,
+    };
 
     if !tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS.contains(&(service, method)) {
         return Ok(payload.to_vec());

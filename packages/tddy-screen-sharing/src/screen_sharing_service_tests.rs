@@ -316,7 +316,8 @@ fn encrypted_under(keypair: &FileHostKeypair, password: &str) -> Vec<u8> {
     use rsa::pkcs8::DecodePublicKey;
 
     let answer = tddy_service_interface::proto::screen_sharing::DesktopCredentialAnswer {
-        method: tddy_service_interface::proto::screen_sharing::DesktopAuthMethod::VncPassword as i32,
+        method: tddy_service_interface::proto::screen_sharing::DesktopAuthMethod::VncPassword
+            as i32,
         password: password.to_string(),
         ..Default::default()
     };

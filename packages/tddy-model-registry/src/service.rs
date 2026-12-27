@@ -285,7 +285,8 @@ impl ModelRegistryService for ModelRegistryServiceImpl {
     async fn update_assistant(
         &self,
         request: Request<tddy_service_interface::proto::models::UpdateAssistantRequest>,
-    ) -> Result<Response<tddy_service_interface::proto::models::UpdateAssistantResponse>, Status> {
+    ) -> Result<Response<tddy_service_interface::proto::models::UpdateAssistantResponse>, Status>
+    {
         let req = request.into_inner();
         let caller = self.authenticate(&req.session_token)?;
         let assistant = self

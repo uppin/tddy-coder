@@ -11,11 +11,13 @@ tddy_rust_crate(
         "//packages/tddy-limits",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
-        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
     ],
-    # `echo_server` ships in the snapshot tarball and is a web fixture (bazel/binaries.tsv).
+    # `echo_terminal` runs a terminal session over LiveKit for manual smoke tests.
+    # (`echo_server`, the web-test echo fixture, moved to tddy-livekit-compat-tests: it serves
+    # `EchoServiceImpl`, an implementation, so the crate may not carry it once its protocol
+    # dependency is tddy-service-interface.)
     examples = {
-        "echo_server": "examples/echo_server.rs",
         "echo_terminal": "examples/echo_terminal.rs",
     },
     # `tddy-rpc` and `tddy-service` are dependencies too; the dev-dependency entries only add features cargo has

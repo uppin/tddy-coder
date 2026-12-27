@@ -4,7 +4,9 @@ use crate::sync::MIRROR_DELTA_SCOPE;
 use tddy_service_interface::proto::activity::{
     AgentActivityDeltaChunk, AgentActivityDeltaRequest, AgentActivityRecord,
 };
-use tddy_service_interface::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
+use tddy_service_interface::proto::worktree_activity::{
+    WorktreeActivityEvent, WorktreeActivityKind,
+};
 
 /// What the syncer does about one activity record.
 #[derive(Debug, Clone, PartialEq, Eq)]

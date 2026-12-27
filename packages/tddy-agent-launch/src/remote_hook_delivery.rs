@@ -85,14 +85,20 @@ pub trait HookReportDelivery: Send + Sync {
     async fn report_session_status(
         &self,
         request: tddy_service_interface::proto::activity::ReportSessionStatusRequest,
-    ) -> Result<tddy_service_interface::proto::activity::ReportSessionStatusResponse, HookDeliveryError>;
+    ) -> Result<
+        tddy_service_interface::proto::activity::ReportSessionStatusResponse,
+        HookDeliveryError,
+    >;
     /// Hold for the orchestrator's answer to a recorded request, as the activity service's
     /// `AwaitQuestionAnswer` does for a local hook: the same presence check, the same recorded
     /// wait, the same outcomes.
     async fn await_question_answer(
         &self,
         request: tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest,
-    ) -> Result<tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse, HookDeliveryError>;
+    ) -> Result<
+        tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse,
+        HookDeliveryError,
+    >;
     /// Serve one `ReportAgentActivity` request, as the activity service's RPC does.
     async fn report_agent_activity(
         &self,
@@ -284,7 +290,10 @@ impl ActivityHookSink {
         &self,
         event: &str,
         request: tddy_service_interface::proto::activity::ReportSessionStatusRequest,
-    ) -> Result<tddy_service_interface::proto::activity::ReportSessionStatusResponse, HookDeliveryError> {
+    ) -> Result<
+        tddy_service_interface::proto::activity::ReportSessionStatusResponse,
+        HookDeliveryError,
+    > {
         let mut wait = REGISTRATION_RETRY;
         let mut held = false;
         loop {

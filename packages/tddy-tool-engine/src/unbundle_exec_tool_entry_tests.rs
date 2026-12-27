@@ -8,7 +8,9 @@ fn names_the_service_family_l_moves_to() {
         >;
         async fn execute_tool(
             &self,
-            _request: tddy_rpc::Request<tddy_service_interface::proto::exec_tools::ExecuteToolRequest>,
+            _request: tddy_rpc::Request<
+                tddy_service_interface::proto::exec_tools::ExecuteToolRequest,
+            >,
         ) -> Result<
             tddy_rpc::Response<tddy_service_interface::proto::exec_tools::ExecuteToolResponse>,
             tddy_rpc::Status,
@@ -17,13 +19,17 @@ fn names_the_service_family_l_moves_to() {
         }
         async fn stream_execute_tool(
             &self,
-            _request: tddy_rpc::Request<tddy_service_interface::proto::exec_tools::ExecuteToolRequest>,
+            _request: tddy_rpc::Request<
+                tddy_service_interface::proto::exec_tools::ExecuteToolRequest,
+            >,
         ) -> Result<tddy_rpc::Response<Self::StreamExecuteToolStream>, tddy_rpc::Status> {
             Err(tddy_rpc::Status::unimplemented("stub"))
         }
         async fn list_exec_tools(
             &self,
-            _request: tddy_rpc::Request<tddy_service_interface::proto::exec_tools::ListExecToolsRequest>,
+            _request: tddy_rpc::Request<
+                tddy_service_interface::proto::exec_tools::ListExecToolsRequest,
+            >,
         ) -> Result<
             tddy_rpc::Response<tddy_service_interface::proto::exec_tools::ListExecToolsResponse>,
             tddy_rpc::Status,
@@ -38,7 +44,9 @@ fn names_the_service_family_l_moves_to() {
                 tddy_service_interface::proto::exec_tools::ListSessionToolCallsRequest,
             >,
         ) -> Result<
-            tddy_rpc::Response<tddy_service_interface::proto::exec_tools::ListSessionToolCallsResponse>,
+            tddy_rpc::Response<
+                tddy_service_interface::proto::exec_tools::ListSessionToolCallsResponse,
+            >,
             tddy_rpc::Status,
         > {
             Ok(tddy_rpc::Response::new(
@@ -53,7 +61,9 @@ fn names_the_service_family_l_moves_to() {
                 tddy_service_interface::proto::exec_tools::ConversationWorktreeRequest,
             >,
         ) -> Result<
-            tddy_rpc::Response<tddy_service_interface::proto::exec_tools::ConversationWorktreeResponse>,
+            tddy_rpc::Response<
+                tddy_service_interface::proto::exec_tools::ConversationWorktreeResponse,
+            >,
             tddy_rpc::Status,
         > {
             Err(tddy_rpc::Status::unimplemented("stub"))

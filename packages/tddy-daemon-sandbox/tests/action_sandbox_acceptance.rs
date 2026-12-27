@@ -16,7 +16,9 @@ use prost::Message;
 use tddy_actions::build_action_fields_to_spec;
 use tddy_actions::{ActionCatalog, BuildActionFields};
 use tddy_rpc::{RequestMetadata, ResponseBody, RpcBridge, RpcMessage};
-use tddy_service_interface::proto::actions::{ActionServiceServer, StartActionRequest, StartActionResponse};
+use tddy_service_interface::proto::actions::{
+    ActionServiceServer, StartActionRequest, StartActionResponse,
+};
 use tddy_service_interface::proto::tasks::{
     GetTaskRequest, GetTaskResponse, ListTasksRequest, ListTasksResponse, TaskOutputEvent,
     TaskServiceServer, TaskStatusProto, WatchTaskRequest,

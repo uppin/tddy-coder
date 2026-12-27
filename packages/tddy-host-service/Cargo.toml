@@ -34,7 +34,7 @@ tddy-task = { path = "../tddy-task" }
 # The Coder lifecycle REST client (`coder_rest`); approved by the operator 2026-12-04 (#host-roster).
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 tokio-stream = "0.1"
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `filesystem_space`: this daemon's own free disk for `GetHostDisk`, measured the same way the
 # roster measures every other host's.
 tddy-worktree-service = { path = "../tddy-worktree-service" }

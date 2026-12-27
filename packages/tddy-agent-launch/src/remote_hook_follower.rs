@@ -666,8 +666,10 @@ mod tests {
         async fn report_session_status(
             &self,
             request: tddy_service_interface::proto::activity::ReportSessionStatusRequest,
-        ) -> Result<tddy_service_interface::proto::activity::ReportSessionStatusResponse, HookDeliveryError>
-        {
+        ) -> Result<
+            tddy_service_interface::proto::activity::ReportSessionStatusResponse,
+            HookDeliveryError,
+        > {
             self.statuses
                 .lock()
                 .unwrap()
@@ -689,8 +691,10 @@ mod tests {
         async fn await_question_answer(
             &self,
             _request: tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest,
-        ) -> Result<tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse, HookDeliveryError>
-        {
+        ) -> Result<
+            tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse,
+            HookDeliveryError,
+        > {
             Ok(Default::default())
         }
     }

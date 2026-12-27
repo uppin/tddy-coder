@@ -30,7 +30,9 @@ mod unbundle_catalog_entry_tests {
         impl tddy_service_interface::proto::catalog::CatalogService for EmptyCatalog {
             async fn list_tools(
                 &self,
-                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListToolsRequest>,
+                _request: tddy_rpc::Request<
+                    tddy_service_interface::proto::catalog::ListToolsRequest,
+                >,
             ) -> Result<
                 tddy_rpc::Response<tddy_service_interface::proto::catalog::ListToolsResponse>,
                 tddy_rpc::Status,
@@ -41,7 +43,9 @@ mod unbundle_catalog_entry_tests {
             }
             async fn list_agents(
                 &self,
-                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListAgentsRequest>,
+                _request: tddy_rpc::Request<
+                    tddy_service_interface::proto::catalog::ListAgentsRequest,
+                >,
             ) -> Result<
                 tddy_rpc::Response<tddy_service_interface::proto::catalog::ListAgentsResponse>,
                 tddy_rpc::Status,
@@ -55,7 +59,9 @@ mod unbundle_catalog_entry_tests {
             }
             async fn list_agent_models(
                 &self,
-                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListAgentModelsRequest>,
+                _request: tddy_rpc::Request<
+                    tddy_service_interface::proto::catalog::ListAgentModelsRequest,
+                >,
             ) -> Result<
                 tddy_rpc::Response<tddy_service_interface::proto::catalog::ListAgentModelsResponse>,
                 tddy_rpc::Status,
@@ -69,13 +75,17 @@ mod unbundle_catalog_entry_tests {
             }
             async fn list_subagents(
                 &self,
-                _request: tddy_rpc::Request<tddy_service_interface::proto::catalog::ListSubagentsRequest>,
+                _request: tddy_rpc::Request<
+                    tddy_service_interface::proto::catalog::ListSubagentsRequest,
+                >,
             ) -> Result<
                 tddy_rpc::Response<tddy_service_interface::proto::catalog::ListSubagentsResponse>,
                 tddy_rpc::Status,
             > {
                 Ok(tddy_rpc::Response::new(
-                    tddy_service_interface::proto::catalog::ListSubagentsResponse { subagents: vec![] },
+                    tddy_service_interface::proto::catalog::ListSubagentsResponse {
+                        subagents: vec![],
+                    },
                 ))
             }
         }

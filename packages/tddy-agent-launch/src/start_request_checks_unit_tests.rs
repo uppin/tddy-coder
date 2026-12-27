@@ -273,11 +273,13 @@ fn a_target_claude_start(run_in_tmux: Option<bool>) -> StartSessionRequest {
         session_type: "claude-cli".to_string(),
         run_in_tmux,
         target: Some(tddy_service_interface::proto::session::SessionTarget {
-            kind: Some(tddy_service_interface::proto::session::session_target::Kind::Ssh(
-                tddy_service_interface::proto::session::SshTarget {
-                    config_host: "builder".to_string(),
-                },
-            )),
+            kind: Some(
+                tddy_service_interface::proto::session::session_target::Kind::Ssh(
+                    tddy_service_interface::proto::session::SshTarget {
+                        config_host: "builder".to_string(),
+                    },
+                ),
+            ),
         }),
         ..Default::default()
     }

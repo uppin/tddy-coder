@@ -20,7 +20,9 @@ use std::time::Duration;
 
 use clap::{Args, ValueEnum};
 use prost::Message as _;
-use tddy_service_interface::proto::activity::{NotificationLevel, ReportOperatorNotificationRequest};
+use tddy_service_interface::proto::activity::{
+    NotificationLevel, ReportOperatorNotificationRequest,
+};
 use tddy_service_interface::session_activity::{notify_env, ACTIVITY_SERVICE};
 
 /// How long the daemon may take to answer. Longer than a hook's budget, since nothing here blocks

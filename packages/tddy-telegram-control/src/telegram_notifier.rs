@@ -1074,7 +1074,9 @@ fn document_body_for_mode_changed(mc: &tddy_service_interface::gen::ModeChanged)
 }
 
 /// Full text for the post-selection Telegram confirmation (label; description on the next line if present).
-fn question_option_full_confirmation_text(opt: &tddy_service_interface::gen::QuestionOptionProto) -> String {
+fn question_option_full_confirmation_text(
+    opt: &tddy_service_interface::gen::QuestionOptionProto,
+) -> String {
     let label = opt.label.trim();
     let desc = opt.description.trim();
     if desc.is_empty() {
@@ -1085,7 +1087,9 @@ fn question_option_full_confirmation_text(opt: &tddy_service_interface::gen::Que
 }
 
 /// One line per option in the clarification message body (extended listing; buttons stay compact).
-fn select_options_extended_listing(q: &tddy_service_interface::gen::ClarificationQuestionProto) -> String {
+fn select_options_extended_listing(
+    q: &tddy_service_interface::gen::ClarificationQuestionProto,
+) -> String {
     let mut out = String::from("\n\nOptions (tap a button below):\n");
     for (i, opt) in q.options.iter().enumerate() {
         out.push_str(&format!("{}. {}", i + 1, opt.label.trim()));
@@ -1337,10 +1341,12 @@ mod acceptance_unit_tests {
         let mem = InMemoryTelegramSender::new();
         let sid = "018f1234-5678-7abc-8def-123456789abc";
         let m1 = ServerMessage {
-            event: Some(Event::StateChanged(tddy_service_interface::gen::StateChanged {
-                from: "a".into(),
-                to: "b".into(),
-            })),
+            event: Some(Event::StateChanged(
+                tddy_service_interface::gen::StateChanged {
+                    from: "a".into(),
+                    to: "b".into(),
+                },
+            )),
         };
         watcher
             .on_server_message(&cfg, &mem, sid, &m1)
@@ -1663,8 +1669,9 @@ mod acceptance_unit_tests {
         let mem = InMemoryTelegramSender::new();
         let sid = "018fbbbb-2222-7abc-8def-123456789abc";
         let body = "PRD_SECTION_A\nPRD_SECTION_B\nPRD_SECTION_C";
-        let msg =
-            tddy_service_interface::convert::session_document_approval_to_server_message(body.to_string());
+        let msg = tddy_service_interface::convert::session_document_approval_to_server_message(
+            body.to_string(),
+        );
         watcher
             .on_server_message(&cfg, &mem, sid, &msg)
             .await
@@ -1685,7 +1692,9 @@ mod acceptance_unit_tests {
     async fn markdown_viewer_telegram_includes_full_presenter_body() {
         use tddy_service_interface::gen::app_mode_proto;
         use tddy_service_interface::gen::server_message::Event;
-        use tddy_service_interface::gen::{AppModeMarkdownViewer, AppModeProto, ModeChanged, ServerMessage};
+        use tddy_service_interface::gen::{
+            AppModeMarkdownViewer, AppModeProto, ModeChanged, ServerMessage,
+        };
 
         let mut watcher = TelegramSessionWatcher::new();
         let cfg = daemon_cfg_with_test_telegram();
@@ -1730,7 +1739,9 @@ mod acceptance_unit_tests {
         let mem = InMemoryTelegramSender::new();
         let sid = "018fdddd-4444-7abc-8def-123456789abc";
         let body = "Z".repeat(5000);
-        let msg = tddy_service_interface::convert::session_document_approval_to_server_message(body.clone());
+        let msg = tddy_service_interface::convert::session_document_approval_to_server_message(
+            body.clone(),
+        );
         watcher
             .on_server_message(&cfg, &mem, sid, &msg)
             .await

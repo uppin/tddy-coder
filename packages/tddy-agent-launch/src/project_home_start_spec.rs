@@ -146,7 +146,9 @@ pub(crate) fn on_home_worktree(
 mod tests {
     use pretty_assertions::assert_eq;
     use tddy_rpc::Code;
-    use tddy_service_interface::proto::session::{session_target, CoderTarget, SessionTarget, SshTarget};
+    use tddy_service_interface::proto::session::{
+        session_target, CoderTarget, SessionTarget, SshTarget,
+    };
 
     use super::*;
 

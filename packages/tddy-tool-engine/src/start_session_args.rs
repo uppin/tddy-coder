@@ -15,7 +15,9 @@ mod schema;
 
 use serde::{Deserialize, Serialize};
 use tddy_service_interface::proto::session::session_attachment::Source;
-use tddy_service_interface::proto::session::{HostDocumentRef, SessionAttachment, StartSessionRequest};
+use tddy_service_interface::proto::session::{
+    HostDocumentRef, SessionAttachment, StartSessionRequest,
+};
 use tddy_service_interface::proto::types::HostDocumentScope;
 
 /// The exec tool's name.

@@ -202,7 +202,10 @@ pub struct AgentActivityHub {
     /// Per-session live broadcast of ACP transcript frames that are not tool calls — what a
     /// hook-driven agent said — created lazily on first subscribe like [`Self::senders`].
     frame_senders: StdMutex<
-        HashMap<String, tokio::sync::broadcast::Sender<tddy_service_interface::proto::acp::AcpAgentMessage>>,
+        HashMap<
+            String,
+            tokio::sync::broadcast::Sender<tddy_service_interface::proto::acp::AcpAgentMessage>,
+        >,
     >,
     /// Per-session stack of in-flight `call_id`s awaiting their terminal row.
     pending: StdMutex<HashMap<String, Vec<String>>>,

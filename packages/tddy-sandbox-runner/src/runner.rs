@@ -615,7 +615,10 @@ impl SandboxSessionRelay {
     /// `request_id`. A frame with `end_of_stream` or a non-empty `error` is terminal: the entry
     /// is removed after the delivery, so a later frame for the same id (a duplicate the host
     /// cannot produce, but a reconnecting stream might) finds no sender and is dropped.
-    fn deliver_rpc_stream_frame(&self, frame: tddy_service_interface::proto::sandbox::RpcStreamFrame) {
+    fn deliver_rpc_stream_frame(
+        &self,
+        frame: tddy_service_interface::proto::sandbox::RpcStreamFrame,
+    ) {
         let terminal = frame.end_of_stream || !frame.error.is_empty();
         let entry = if terminal {
             self.rpc_streams.lock().unwrap().remove(&frame.request_id)
@@ -2223,9 +2226,10 @@ async fn serve_over_loopback_grpc(
 }
 
 /// gRPC client for the in-jail `SandboxService`, over either a TCP or an AF_UNIX `Channel`.
-pub type SandboxClient = tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
-    tonic::transport::Channel,
->;
+pub type SandboxClient =
+    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
+        tonic::transport::Channel,
+    >;
 
 /// Build a tonic [`Channel`](tonic::transport::Channel) connected over an AF_UNIX socket (Linux;
 /// survives a jail/daemon network namespace). The HTTP authority is a required-but-ignored
@@ -2252,7 +2256,11 @@ pub async fn connect_uds_channel(uds_path: &Path) -> Result<tonic::transport::Ch
 /// jail's network namespace).
 pub async fn connect_sandbox_client_uds(uds_path: &Path) -> Result<SandboxClient> {
     let channel = connect_uds_channel(uds_path).await?;
-    Ok(tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient::new(channel))
+    Ok(
+        tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient::new(
+            channel,
+        ),
+    )
 }
 
 /// Connect a tonic client to the sandbox gRPC endpoint (port read from ready marker).
@@ -2270,9 +2278,11 @@ pub async fn connect_sandbox_client(
     let port: u16 = port_str.trim().parse().context("parse grpc port")?;
     let endpoint = format!("http://127.0.0.1:{port}");
     // Prefer 127.0.0.1 for host-side dial; server may bind localhost (same loopback on macOS).
-    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient::connect(endpoint)
-        .await
-        .context("connect sandbox grpc")
+    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient::connect(
+        endpoint,
+    )
+    .await
+    .context("connect sandbox grpc")
 }
 
 #[cfg(test)]
@@ -3159,7 +3169,8 @@ mod tests {
         let service = ToolExecService {
             relay: Arc::clone(&relay),
         };
-        let (allowed_service, allowed_method) = tddy_service_interface::session_agents::IN_JAIL_RELAYABLE[0];
+        let (allowed_service, allowed_method) =
+            tddy_service_interface::session_agents::IN_JAIL_RELAYABLE[0];
 
         // When
         let _stream = service

@@ -26,7 +26,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message as _;
-use tddy_service_interface::proto::activity::{AgentActivityDeltaChunk, AgentActivityRecord, DeltaScope};
+use tddy_service_interface::proto::activity::{
+    AgentActivityDeltaChunk, AgentActivityRecord, DeltaScope,
+};
 use tddy_service_interface::proto::worktree_activity::WorktreeActivityEvent;
 
 use crate::apply::{ApplyOutcome, Delta};

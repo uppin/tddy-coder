@@ -21,7 +21,9 @@ use tddy_session_files::context_files::{
 // Fixtures
 // ---------------------------------------------------------------------------
 
-fn reassembled(frames: &[tddy_service_interface::proto::session_files::ContextFileChunk]) -> Vec<u8> {
+fn reassembled(
+    frames: &[tddy_service_interface::proto::session_files::ContextFileChunk],
+) -> Vec<u8> {
     frames.iter().flat_map(|f| f.data.clone()).collect()
 }
 

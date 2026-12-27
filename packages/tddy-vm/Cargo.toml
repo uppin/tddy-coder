@@ -21,7 +21,7 @@ tokio-stream = "0.1"
 tempfile = "3"
 tddy-build = { path = "../tddy-build" }
 tddy-build-qemu = { path = "../tddy-build-qemu" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-task = { path = "../tddy-task" }
 # The host lifecycle port and derived-host source a VM host implements (#host-roster 6/10).

@@ -122,8 +122,10 @@ impl<H: ProjectHandler + 'static> ProjectService for ProjectServiceImpl<H> {
     async fn list_project_automations(
         &self,
         request: Request<tddy_service_interface::proto::project::ListProjectAutomationsRequest>,
-    ) -> Result<Response<tddy_service_interface::proto::project::ListProjectAutomationsResponse>, Status>
-    {
+    ) -> Result<
+        Response<tddy_service_interface::proto::project::ListProjectAutomationsResponse>,
+        Status,
+    > {
         self.host.list_project_automations(request).await
     }
 }

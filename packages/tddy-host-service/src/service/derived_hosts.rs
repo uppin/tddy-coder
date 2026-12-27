@@ -4,7 +4,9 @@ use super::HostServiceImpl;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service_interface::proto::host::{ListDerivedHostsRequest, ListDerivedHostsResponse, ProbeOutcome};
+use tddy_service_interface::proto::host::{
+    ListDerivedHostsRequest, ListDerivedHostsResponse, ProbeOutcome,
+};
 
 use crate::derived_hosts::{DerivedHostSource, SshConfigDerivedHosts};
 

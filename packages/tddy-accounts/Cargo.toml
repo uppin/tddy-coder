@@ -12,7 +12,7 @@ path = "src/lib.rs"
 tddy-credential-sync = { path = "../tddy-credential-sync" }
 tddy-credentials = { path = "../tddy-credentials" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # The prompt vocabulary the vault gate shares with the key gate: `PromptWait`, `AskpassOutcome`
 # (#vault-prompt 3/5).
 tddy-ssh-key = { path = "../tddy-ssh-key" }

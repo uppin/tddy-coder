@@ -49,7 +49,9 @@ use tddy_core::SessionMetadata;
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
-use tddy_service_interface::proto::session::{ResumeMode, ResumeSessionRequest, ResumeSessionResponse};
+use tddy_service_interface::proto::session::{
+    ResumeMode, ResumeSessionRequest, ResumeSessionResponse,
+};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 impl crate::launch_ports::LaunchSessions {

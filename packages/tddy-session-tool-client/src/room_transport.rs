@@ -208,7 +208,8 @@ async fn connect_room_session(
 /// whether the agent's picture of the worktree was current, and the first consumer that needs more
 /// than that will have this stream to read.
 fn spawn_worktree_activity_log(room: &Arc<dyn RoomSession>) {
-    let mut activity = room.subscribe(tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC);
+    let mut activity =
+        room.subscribe(tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC);
     tokio::spawn(async move {
         while let Some(payload) = activity.recv().await {
             match worktree_activity_line(&payload) {

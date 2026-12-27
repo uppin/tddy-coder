@@ -373,7 +373,9 @@ impl SubprocessHostToolingProbe {
     }
 
     /// The booted simulators' channels, when this probe lists them.
-    fn ios_simulator_channels(&self) -> Vec<tddy_service_interface::proto::host::HostRemoteDesktop> {
+    fn ios_simulator_channels(
+        &self,
+    ) -> Vec<tddy_service_interface::proto::host::HostRemoteDesktop> {
         match &self.ios_simulators {
             None => Vec::new(),
             Some(listing) => crate::ios_simulators::ios_simulator_channels(

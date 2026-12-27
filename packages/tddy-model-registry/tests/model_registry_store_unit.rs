@@ -14,7 +14,9 @@ use tddy_model_registry::{
     ModelRegistryStore, NewAssistant, NewProvider, MAX_PROVIDER_DETAIL_BYTES,
     MAX_SYSTEM_PROMPT_BYTES,
 };
-use tddy_service_interface::proto::models::{ModelEntry, ModelLoadState, ProviderEntry, ProviderKind};
+use tddy_service_interface::proto::models::{
+    ModelEntry, ModelLoadState, ProviderEntry, ProviderKind,
+};
 
 // ---------------------------------------------------------------------------
 // Fixtures

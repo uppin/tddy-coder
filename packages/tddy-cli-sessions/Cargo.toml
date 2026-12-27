@@ -31,7 +31,7 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-pty = { path = "../tddy-pty" }
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-task = { path = "../tddy-task" }

@@ -12,7 +12,7 @@ path = "src/lib.rs"
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-core = { path = "../tddy-core" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 async-trait = "0.1"
 anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

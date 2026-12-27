@@ -426,7 +426,9 @@ async fn a_reopened_watch_snapshots_the_hosts_current_answer_not_the_last_listin
 // ── starts (`#start-tab` 3/8) ────────────────────────────────────────────────────────────────
 
 use tddy_agent_launch::session_list_starts::StartLister;
-use tddy_service_interface::proto::session::{SessionStartEntry, SessionStartRemoved, SessionStartState};
+use tddy_service_interface::proto::session::{
+    SessionStartEntry, SessionStartRemoved, SessionStartState,
+};
 
 fn a_start(task_id: &str, state: SessionStartState, latest_line: &str) -> SessionStartEntry {
     SessionStartEntry {
