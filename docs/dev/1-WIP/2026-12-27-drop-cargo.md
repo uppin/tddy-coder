@@ -92,3 +92,6 @@ The three test files below, red, with this changeset.
 - **The cargo capture of `tddy-tools analyze coverage` stays.** It serves users' cargo projects, as the restructure engine does.
 - **macOS is unproven.** The Bazel build of `tddy-desktop` on macOS has not been run; the operator deferred that check
   on 2026-12-27, and it does not hold this change.
+- **The musl build of `tddy-sandbox-runner` is deleted** (`packages/tddy-sandbox-runner/docker/musl-cross`, a script and
+  its Dockerfile). It built only with cargo, nothing calls it, and it has been broken since #250: it takes `packages/`
+  for the repository root. Porting it to Bazel was the alternative, for a binary nothing uses. The orchestrator approved it.
