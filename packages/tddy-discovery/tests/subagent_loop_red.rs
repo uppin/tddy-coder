@@ -103,7 +103,7 @@ fn a_def(base_url: &str, max_turns: u32) -> SpecializedAgentDef {
 }
 
 fn a_local_config() -> SubagentConfig {
-    SubagentConfig::new(CodebaseAccess::local())
+    SubagentConfig::new(CodebaseAccess::local(tddy_fs_testing::disk_fs()))
 }
 
 /// The chat messages of the request that carried `prompt`, found by the prompt text rather than by

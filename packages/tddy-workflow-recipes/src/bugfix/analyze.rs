@@ -50,7 +50,7 @@ This step does not require `tddy-tools submit` unless the workflow configuration
 
 /// Apply a completed `analyze` task result to `changeset.yaml` under `session_dir`.
 pub fn apply_analyze_submit_to_changeset(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     task_result: &TaskResult,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -115,7 +115,7 @@ pub fn apply_analyze_submit_to_changeset(
 /// Seed `changeset.yaml` when missing so the analyze step can read/write `changeset.yaml`
 /// (same lifecycle idea as TDD [`crate::tdd::hooks::before_plan`]).
 pub(crate) fn seed_bugfix_changeset_if_missing(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     feature_input: String,
     repo_path: Option<String>,
@@ -158,8 +158,12 @@ mod tests {
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("mkdir");
-        tddy_core::changeset::write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default())
-            .expect("seed");
+        tddy_core::changeset::write_changeset_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &Changeset::default(),
+        )
+        .expect("seed");
         dir
     }
 
@@ -175,7 +179,8 @@ mod tests {
         };
 
         // When
-        let err = apply_analyze_submit_to_changeset(&tddy_fs::DiskFs, &dir, &tr).unwrap_err();
+        let err =
+            apply_analyze_submit_to_changeset(&tddy_fs_testing::DiskFs, &dir, &tr).unwrap_err();
 
         // Then
         assert!(
@@ -197,7 +202,7 @@ mod tests {
         };
 
         // When / Then
-        assert!(apply_analyze_submit_to_changeset(&tddy_fs::DiskFs, &dir, &tr).is_err());
+        assert!(apply_analyze_submit_to_changeset(&tddy_fs_testing::DiskFs, &dir, &tr).is_err());
     }
 
     #[test]
@@ -213,8 +218,9 @@ mod tests {
         };
 
         // When
-        apply_analyze_submit_to_changeset(&tddy_fs::DiskFs, &dir, &tr).expect("apply");
-        let cs = tddy_core::changeset::read_changeset_on(&tddy_fs::DiskFs, &dir).expect("read");
+        apply_analyze_submit_to_changeset(&tddy_fs_testing::DiskFs, &dir, &tr).expect("apply");
+        let cs =
+            tddy_core::changeset::read_changeset_on(&tddy_fs_testing::DiskFs, &dir).expect("read");
 
         // Then
         assert_eq!(

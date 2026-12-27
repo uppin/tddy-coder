@@ -318,6 +318,10 @@ from other deep modules' production edges went 49 → 48.
 edges went 42 → 31. `tddy-index-daemon` keeps `P477`: its own binary builds the filesystem, so its row is cut by the
 node that moves program binaries into wiring parts.
 
+`#flat-deps 11/15` (`#1381`) deleted 3 rows (`P448`, `P469`, `P573`): 511 → 508 `P` rows; the `T` rows stay at 53.
+`tddy-fs`'s fan-in from other deep modules' production edges went 31 → 28. `tddy-workflow-recipes`, `tddy-discovery`
+and `tddy-coding-subagent` now depend on `tddy-fs-contract` alone and take the `Fs` from their caller.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

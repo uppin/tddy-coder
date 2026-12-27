@@ -345,6 +345,7 @@ async fn before_demo_hook_sets_system_prompt_with_submit_contract() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());

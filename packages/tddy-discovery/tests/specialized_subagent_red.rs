@@ -68,7 +68,7 @@ fn a_def(name: &str, base_url: &str) -> SpecializedAgentDef {
 }
 
 fn empty_access_config() -> SubagentConfig {
-    SubagentConfig::new(CodebaseAccess::local())
+    SubagentConfig::new(CodebaseAccess::local(tddy_fs_testing::disk_fs()))
 }
 
 /// `SubagentRegistry::from_defs` resolves a session for each registered def by name, sending

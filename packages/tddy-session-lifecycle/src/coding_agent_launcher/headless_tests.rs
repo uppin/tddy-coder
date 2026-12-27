@@ -582,7 +582,8 @@ async fn the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_
         .headless_command_for(&a_headless_launch("claude", worktree.path()))
         .await
         .expect("the claude CLI is settled");
-    tddy_coding_subagent::launcher::claim_headless_conversation_dir(
+    tddy_coding_subagent::launcher::claim_headless_conversation_dir_on(
+        &tddy_fs::DiskFs,
         &headless.join("conv-of-another-daemon"),
         "another-daemon",
     )

@@ -108,7 +108,7 @@ fn order_of(dir: &Path, node_id: &str) -> Option<u32> {
 fn an_added_planned_pr_lands_at_the_bottom_of_the_order() {
     // Given — a two-row stack, numbered 0 and 1
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -131,7 +131,7 @@ fn an_added_planned_pr_lands_at_the_bottom_of_the_order() {
 fn adding_a_planned_pr_never_renumbers_the_rows_above_it() {
     // Given — a stack whose numbering already has a gap in it, left by an earlier delete
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -158,7 +158,7 @@ fn adding_a_planned_pr_never_renumbers_the_rows_above_it() {
 fn an_adopted_pr_lands_at_the_bottom_of_the_order() {
     // Given — a two-row stack, and a pull request the stack does not yet track
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -190,7 +190,7 @@ fn a_legacy_stack_is_numbered_on_the_next_write_in_topological_order() {
     // array in reverse: the array has never been ordered by anything, so it must not be the source
     // the numbering is taken from.
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -231,7 +231,7 @@ fn a_legacy_stack_of_independent_rows_is_numbered_in_the_order_they_were_declare
     // is the list the operator has been looking at all along. Sorted by node id it reads `n1, n10,
     // n2`, which is what a lexicographic tie-break would freeze into the numbers.
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -268,7 +268,7 @@ fn a_legacy_stack_of_independent_rows_is_numbered_in_the_order_they_were_declare
 fn deleting_a_row_leaves_the_orders_of_the_survivors_alone() {
     // Given — three numbered rows
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -293,7 +293,7 @@ fn deleting_a_row_leaves_the_orders_of_the_survivors_alone() {
 fn moving_a_row_up_swaps_it_with_the_row_above_it() {
     // Given
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -319,7 +319,7 @@ fn moving_a_row_up_swaps_it_with_the_row_above_it() {
 fn moving_a_row_down_swaps_it_with_the_row_below_it() {
     // Given
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -345,7 +345,7 @@ fn moving_a_row_down_swaps_it_with_the_row_below_it() {
 fn moving_the_first_row_up_changes_nothing() {
     // Given
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -367,7 +367,7 @@ fn moving_the_first_row_up_changes_nothing() {
 fn moving_the_last_row_down_changes_nothing() {
     // Given
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -389,7 +389,7 @@ fn moving_the_last_row_down_changes_nothing() {
 fn moving_a_row_leaves_the_dependency_graph_untouched() {
     // Given — a chain, so a reordering that touched `parents` would be visible
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -419,7 +419,7 @@ fn moving_a_row_leaves_the_dependency_graph_untouched() {
 fn moving_a_row_in_a_direction_that_is_neither_up_nor_down_is_refused_without_writing() {
     // Given — a stack whose order a bad direction must not disturb
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -444,7 +444,7 @@ fn moving_a_row_in_a_direction_that_is_neither_up_nor_down_is_refused_without_wr
 fn moving_an_unknown_node_is_refused_without_writing() {
     // Given — a stack with no node called n9
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(

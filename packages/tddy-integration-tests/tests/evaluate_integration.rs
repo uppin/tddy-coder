@@ -582,6 +582,7 @@ async fn entering_evaluate_persists_evaluating_in_changeset_for_resume() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());

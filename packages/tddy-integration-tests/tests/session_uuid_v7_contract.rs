@@ -192,6 +192,7 @@ async fn before_acceptance_tests_hook_sets_uuid_v7_session_id_in_context() {
         tddy_workspace_bins::git_stub::git_program(),
         tdd_recipe(),
         tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
@@ -226,6 +227,7 @@ async fn before_red_hook_sets_uuid_v7_session_id_in_context() {
         tddy_workspace_bins::git_stub::git_program(),
         tdd_recipe(),
         tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
@@ -250,8 +252,8 @@ fn recipes_create_session_dir_in_uses_uuid_v7_dirname() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let session_dir =
-        tddy_workflow_recipes::create_session_dir_in(&base).expect("create_session_dir_in");
+    let session_dir = tddy_workflow_recipes::create_session_dir_in_on(&tddy_fs::DiskFs, &base)
+        .expect("create_session_dir_in");
     let name = session_dir
         .file_name()
         .and_then(|n| n.to_str())

@@ -59,9 +59,15 @@ async fn a_session_started_with(
         cwd: dir.path().to_path_buf(),
         ..OpenSession::default()
     };
-    CodingAgentSession::start(command, open, "stub-model".to_string(), hooks)
-        .await
-        .expect("the coding agent starts")
+    CodingAgentSession::start(
+        tddy_fs_testing::disk_fs(),
+        command,
+        open,
+        "stub-model".to_string(),
+        hooks,
+    )
+    .await
+    .expect("the coding agent starts")
 }
 
 /// Wait until nothing holds the hooks `watch` watches, failing past [`RELEASE_DEADLINE`].

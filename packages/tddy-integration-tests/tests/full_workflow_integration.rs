@@ -675,6 +675,7 @@ async fn tdd_hooks_elicitation_returns_plan_approval_when_prd_exists() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = tddy_core::workflow::context::Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
@@ -724,6 +725,7 @@ async fn tdd_hooks_elicitation_returns_none_for_non_plan_tasks() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = tddy_core::workflow::context::Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
@@ -763,6 +765,7 @@ async fn tdd_hooks_elicitation_returns_none_when_no_prd() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let ctx = tddy_core::workflow::context::Context::new();
     ctx.set_sync("session_dir", session_dir.clone());

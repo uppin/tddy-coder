@@ -13,7 +13,7 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 #[test]
 fn a_recipe_session_id_round_trips_through_the_port() {
     use tddy_workflow_recipes::writer::{read_session_file_on, write_session_file_on};
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let dir = std::path::Path::new("/plans/feature");
 
     write_session_file_on(&fs, dir, "019a-recipe").unwrap();
