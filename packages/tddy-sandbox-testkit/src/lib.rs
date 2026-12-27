@@ -42,9 +42,10 @@ pub struct SandboxSessionChannelHost {
 impl SandboxSessionChannelHost {
     /// Dial the in-jail sandbox gRPC server and drive the host side via the shared relay.
     pub async fn connect(ready_marker: &Path, session_id: &str) -> Self {
-        let client = tddy_sandbox_darwin::connect_sandbox_client(ready_marker)
-            .await
-            .expect("connect sandbox grpc");
+        let client =
+            tddy_sandbox_darwin::connect_sandbox_client(&tddy_fs_testing::DiskFs, ready_marker)
+                .await
+                .expect("connect sandbox grpc");
 
         let (terminal_tx, mut terminal_rx) = mpsc::unbounded_channel::<Bytes>();
         let terminal = Arc::new(Mutex::new(String::new()));

@@ -297,7 +297,7 @@ async fn read_generated_public_key(
         .login
         .ssh_public_key
         .ok_or_else(|| format!("VM '{name}' was created without recording a public key path"))?;
-    tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs))
+    tddy_fs_contract::AsyncFs::new(library.fs_handle())
         .read_to_string(&path)
         .await
         .map(|key| key.trim().to_string())
@@ -396,7 +396,10 @@ impl VmService for VmServiceImpl {
     ) -> Result<Response<ListVmImagesResponse>, Status> {
         let req = request.into_inner();
         self.authenticate(&req.session_token)?;
-        let records = crate::build::list_built_images().await;
+        let records = crate::build::list_built_images(&tddy_fs_contract::AsyncFs::new(
+            std::sync::Arc::clone(&self.manager.fs),
+        ))
+        .await;
         let images = records
             .into_iter()
             .map(|r| VmImageInfo {
@@ -503,6 +506,7 @@ impl VmService for VmServiceImpl {
         let body = VmBuildTaskBody {
             buildroot_spec: spec,
             progress_tx,
+            fs: tddy_fs_contract::AsyncFs::new(std::sync::Arc::clone(&self.manager.fs)),
         };
         self.task_registry
             .spawn(body, "vm_build", "", vec![log_ch])

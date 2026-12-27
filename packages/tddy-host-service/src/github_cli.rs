@@ -221,7 +221,10 @@ impl GithubCli {
     fn run(&self, os_user: &str, args: &[&str]) -> Result<ProbeOutput, GithubCliRefusal> {
         let program = match &self.program {
             GhProgram::OnSpawnChildPath => {
-                tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("gh")
+                tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+                    &tddy_fs::DiskFs,
+                    "gh",
+                )
             }
             GhProgram::At(path) => Path::new(path).is_file().then(|| path.clone()),
         }

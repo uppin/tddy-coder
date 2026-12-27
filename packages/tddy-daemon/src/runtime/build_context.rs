@@ -395,6 +395,7 @@ fn agent_tool_sockets_for_host(
                 }
             },
             tddy_stdio::framing(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
         ),
     )
 }

@@ -111,6 +111,7 @@ pub fn run() -> anyhow::Result<()> {
     let spawn_client = tddy_spawn::supervisor_client::spawn_worker_for(
         tddy_git_exec::resolved_git_program()?,
         &spawn_backend,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )?;
     #[cfg(unix)]
     if let Some((_, worker_pid)) = spawn_client.as_ref() {

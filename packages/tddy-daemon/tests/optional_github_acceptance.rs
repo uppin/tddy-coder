@@ -369,7 +369,7 @@ impl ABuiltDaemon {
 
     /// An access token for `login`, signed by the key this daemon keeps in its data directory.
     fn a_token_of_its_own_for(&self, login: &str) -> String {
-        load_signing_key(&self.config)
+        load_signing_key(&self.config, &tddy_fs::DiskFs)
             .expect("the daemon's signing key is loadable")
             .signer()
             .mint_access(&a_github_user(login))
@@ -455,8 +455,11 @@ impl AnInMemoryCommonRoom {
 
     fn a_peer_daemon(&self) -> APeerDaemon {
         let dir = tempfile::tempdir().expect("a temporary directory");
-        let key = DaemonSigningKey::load_or_generate(&dir.path().join("signing_key.pem"))
-            .expect("the peer generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &dir.path().join("signing_key.pem"),
+        )
+        .expect("the peer generates its keypair");
         let config: Arc<DaemonConfig> = Arc::new(
             serde_yaml::from_str(&format!(
                 "daemon_instance_id: {THE_PEER}\nlisten:\n  web_port: 1\n"

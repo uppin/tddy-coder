@@ -50,6 +50,7 @@ impl CatalogRpcHandler {
             rpc_activity: host.rpc_activity(),
             user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 host.spawn_backend(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ),
         }
     }

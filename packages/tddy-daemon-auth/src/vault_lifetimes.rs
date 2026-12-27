@@ -91,7 +91,11 @@ fn resolved(
 /// The vaults over `dir`, holding a pending sign-in's token and an unused open vault for
 /// `lifetimes` — and said so, once, at startup: an `info` naming each lifetime, and a `warn` for
 /// each that is never.
-pub fn credential_vaults_in(dir: &Path, lifetimes: &VaultLifetimes) -> SessionVaults {
+pub fn credential_vaults_in(
+    dir: &Path,
+    lifetimes: &VaultLifetimes,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> SessionVaults {
     match lifetimes.pending {
         Some(pending) => log::info!(
             target: AUTH_LOG_TARGET,
@@ -120,7 +124,7 @@ pub fn credential_vaults_in(dir: &Path, lifetimes: &VaultLifetimes) -> SessionVa
              nobody signed in"
         ),
     }
-    SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), dir)
+    SessionVaults::new(fs, dir)
         .with_pending_lifetime(lifetimes.pending)
         .with_idle_lifetime(lifetimes.idle)
 }

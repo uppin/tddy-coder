@@ -140,6 +140,7 @@ fn of_status(status: &std::process::ExitStatus) -> ChildExit {
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)] // Mirrors `spawner::spawn_as_user`, which it wraps.
 pub fn spawn_tool_as_user(
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     tool_path: &str,
     tddy_data_dir: &Path,
@@ -154,6 +155,7 @@ pub fn spawn_tool_as_user(
     let (holder, exit) = exit_channel();
     let gate = ReapGate::new();
     let result = spawner::spawn_as_user_reporting(
+        fs,
         os_user,
         tool_path,
         tddy_data_dir,
@@ -210,10 +212,12 @@ impl SpawnClient {
 /// supervisor holds watched by [`watch_supervised_exit`].
 #[cfg(unix)]
 pub async fn spawn_tool_via_supervisor(
+    fs: &dyn tddy_fs_contract::Fs,
     socket_path: &Path,
     req: &SpawnRequest,
 ) -> anyhow::Result<SpawnedTool> {
-    let result = crate::supervisor_spawn::spawn_session_via_supervisor(socket_path, req).await?;
+    let result =
+        crate::supervisor_spawn::spawn_session_via_supervisor(fs, socket_path, req).await?;
     let exit = watch_supervised_exit(socket_path.to_path_buf(), result.pid, SUPERVISOR_EXIT_POLL);
     Ok(SpawnedTool {
         result,

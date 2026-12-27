@@ -10,7 +10,7 @@ talks to it through `SpawnClient` over two close-on-exec pipes.
 `tddy-supervisor` started the process with `TDDY_SUPERVISOR_SOCKET`, `ForkedWorker` otherwise. There is
 no config switch. `tddy-daemon` `main` and `tddy-desktop` `run` then call
 `consume_from_process_environment()`, which removes the variable from the process environment while
-that is still sound, so no child the daemon spawns itself inherits it. `spawn_worker_for` forks the
+that is still sound, so no child the daemon spawns itself inherits it. `spawn_worker_for(&choice, fs)` forks the
 worker only for `ForkedWorker`; the choice is carried in `RuntimeOptions` and injected into every
 spawn and clone site, and an unreachable supervisor fails the operation (`connect_supervisor`) with no
 fallback to a worker.

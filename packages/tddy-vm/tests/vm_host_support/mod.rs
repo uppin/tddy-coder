@@ -92,7 +92,7 @@ pub fn a_vm_manifest(name: &str) -> VmManifest {
 
 /// A library at `dir` holding [`VM`].
 pub fn a_library_in(dir: &TempDir) -> VmLibrary {
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), tddy_fs_testing::disk_fs());
     library.init().unwrap();
     library.write_manifest(&a_vm_manifest(VM)).unwrap();
     library

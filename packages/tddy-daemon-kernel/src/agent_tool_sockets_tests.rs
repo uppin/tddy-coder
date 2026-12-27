@@ -76,6 +76,7 @@ fn sockets_serving_a_roster() -> AgentToolSockets {
     let sockets = AgentToolSockets::new(
         AgentToolSocketPlacement::PerOsUser,
         tddy_stdio_testing::framing(),
+        tddy_fs_testing::disk_fs(),
     );
     sockets.install_roster(vec![ServiceEntry {
         name: A_ROSTER_SERVICE,
@@ -344,6 +345,7 @@ fn an_embedded_host_serving_a_roster() -> AgentToolSockets {
     let sockets = AgentToolSockets::new(
         AgentToolSocketPlacement::Embedded,
         tddy_stdio_testing::framing(),
+        tddy_fs_testing::disk_fs(),
     );
     sockets.install_roster(vec![ServiceEntry {
         name: A_ROSTER_SERVICE,
@@ -557,6 +559,7 @@ async fn a_supervised_daemon_derives_no_socket_path_of_its_own() {
     let sockets = AgentToolSockets::new(
         AgentToolSocketPlacement::Supervised,
         tddy_stdio_testing::framing(),
+        tddy_fs_testing::disk_fs(),
     );
     sockets.install_roster(Vec::new());
 
@@ -596,70 +599,70 @@ impl UnstattableUnder {
     }
 }
 
-impl tddy_fs::Fs for UnstattableUnder {
+impl tddy_fs_contract::Fs for UnstattableUnder {
     fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
-        tddy_fs::DiskFs.read(path)
+        tddy_fs_testing::DiskFs.read(path)
     }
     fn read_to_string(&self, path: &Path) -> std::io::Result<String> {
-        tddy_fs::DiskFs.read_to_string(path)
+        tddy_fs_testing::DiskFs.read_to_string(path)
     }
     fn write(&self, path: &Path, contents: &[u8]) -> std::io::Result<()> {
-        tddy_fs::DiskFs.write(path, contents)
+        tddy_fs_testing::DiskFs.write(path, contents)
     }
     fn create_new(&self, path: &Path, contents: &[u8]) -> std::io::Result<()> {
-        tddy_fs::DiskFs.create_new(path, contents)
+        tddy_fs_testing::DiskFs.create_new(path, contents)
     }
     fn create_new_with_mode(&self, path: &Path, contents: &[u8], mode: u32) -> std::io::Result<()> {
-        tddy_fs::DiskFs.create_new_with_mode(path, contents, mode)
+        tddy_fs_testing::DiskFs.create_new_with_mode(path, contents, mode)
     }
     fn append(&self, path: &Path, contents: &[u8]) -> std::io::Result<()> {
-        tddy_fs::DiskFs.append(path, contents)
+        tddy_fs_testing::DiskFs.append(path, contents)
     }
     fn write_atomic(&self, path: &Path, contents: &[u8], mode: Option<u32>) -> std::io::Result<()> {
-        tddy_fs::DiskFs.write_atomic(path, contents, mode)
+        tddy_fs_testing::DiskFs.write_atomic(path, contents, mode)
     }
     fn create_dir_all_with_mode(&self, path: &Path, mode: u32) -> std::io::Result<()> {
-        tddy_fs::DiskFs.create_dir_all_with_mode(path, mode)
+        tddy_fs_testing::DiskFs.create_dir_all_with_mode(path, mode)
     }
     fn create_dir_all(&self, path: &Path) -> std::io::Result<()> {
-        tddy_fs::DiskFs.create_dir_all(path)
+        tddy_fs_testing::DiskFs.create_dir_all(path)
     }
     fn hard_link(&self, original: &Path, link: &Path) -> std::io::Result<()> {
-        tddy_fs::DiskFs.hard_link(original, link)
+        tddy_fs_testing::DiskFs.hard_link(original, link)
     }
     fn copy(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        tddy_fs::DiskFs.copy(from, to)
+        tddy_fs_testing::DiskFs.copy(from, to)
     }
     fn remove_file(&self, path: &Path) -> std::io::Result<()> {
-        tddy_fs::DiskFs.remove_file(path)
+        tddy_fs_testing::DiskFs.remove_file(path)
     }
     fn remove_dir(&self, path: &Path) -> std::io::Result<()> {
-        tddy_fs::DiskFs.remove_dir(path)
+        tddy_fs_testing::DiskFs.remove_dir(path)
     }
     fn remove_dir_all(&self, path: &Path) -> std::io::Result<()> {
-        tddy_fs::DiskFs.remove_dir_all(path)
+        tddy_fs_testing::DiskFs.remove_dir_all(path)
     }
     fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        tddy_fs::DiskFs.rename(from, to)
+        tddy_fs_testing::DiskFs.rename(from, to)
     }
-    fn metadata_follow(&self, path: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+    fn metadata_follow(&self, path: &Path) -> std::io::Result<tddy_fs_contract::FsMetadata> {
         self.refuses(path)?;
-        tddy_fs::DiskFs.metadata_follow(path)
+        tddy_fs_testing::DiskFs.metadata_follow(path)
     }
-    fn metadata(&self, path: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+    fn metadata(&self, path: &Path) -> std::io::Result<tddy_fs_contract::FsMetadata> {
         self.refuses(path)?;
-        tddy_fs::DiskFs.metadata(path)
+        tddy_fs_testing::DiskFs.metadata(path)
     }
     fn read_dir(&self, path: &Path) -> std::io::Result<Vec<PathBuf>> {
         self.refuses(path)?;
-        tddy_fs::DiskFs.read_dir(path)
+        tddy_fs_testing::DiskFs.read_dir(path)
     }
     fn set_mode(&self, path: &Path, mode: u32) -> std::io::Result<()> {
-        tddy_fs::DiskFs.set_mode(path, mode)
+        tddy_fs_testing::DiskFs.set_mode(path, mode)
     }
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
         self.refuses(path)?;
-        tddy_fs::DiskFs.canonicalize(path)
+        tddy_fs_testing::DiskFs.canonicalize(path)
     }
 }
 
@@ -671,6 +674,7 @@ fn a_supervised_daemon_blind_to_its_handed_socket(
     let sockets = AgentToolSockets::new(
         AgentToolSocketPlacement::Supervised,
         tddy_stdio_testing::framing(),
+        tddy_fs_testing::disk_fs(),
     );
     sockets.install_roster(vec![ServiceEntry {
         name: A_ROSTER_SERVICE,
@@ -830,6 +834,7 @@ mod a_daemon_that_cannot_search_the_users_directory {
         let sockets = AgentToolSockets::new(
             AgentToolSocketPlacement::Supervised,
             tddy_stdio_testing::framing(),
+            tddy_fs_testing::disk_fs(),
         );
         sockets.install_roster(vec![ServiceEntry {
             name: A_ROSTER_SERVICE,

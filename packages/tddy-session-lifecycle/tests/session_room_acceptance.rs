@@ -445,7 +445,8 @@ impl FacilitatingDaemon {
             format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
         )
         .unwrap();
-        let config = DaemonConfig::load(&config_path).expect("daemon.yaml must load");
+        let config =
+            DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("daemon.yaml must load");
 
         let sessions = tempfile::tempdir().unwrap();
         register_project(&sessions.path().join("projects"), repo_dir.path());
@@ -459,8 +460,11 @@ impl FacilitatingDaemon {
         // "this session has no terminal to bridge" is a fact only it can be asked for.
         let agents = Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new());
         let identity = tempfile::tempdir().unwrap();
-        let key = DaemonSigningKey::load_or_generate(&identity.path().join(SIGNING_KEY_FILE))
-            .expect("the daemon generates its keypair");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &identity.path().join(SIGNING_KEY_FILE),
+        )
+        .expect("the daemon generates its keypair");
         let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
 
         // Wired as the daemon wires it: one room registry shared by the host and the plugin, the
