@@ -65,9 +65,15 @@ Feature docs: [build/bazel.md](../../ft/build/bazel.md).
   backend reads a clock now, and the test moves it by hand instead of waiting.
 - **macOS is unproven.** The Bazel build of `tddy-desktop` on macOS has not been run; the operator
   deferred that check on 2026-12-27, and it does not hold this change.
-- **Every nextest binary has a Bazel target.** The names of the tests are compared as well, on this
-  change's own CI run: the shards' JUnit reports against the 17,218 names nextest and the LiveKit leg
-  ran on `aad646362`.
+- **Every test cargo ran runs on Bazel.** The names were compared on an early run of this branch's own
+  workflows (52127028330 and 52127032067), against the 17,218 names nextest and the LiveKit leg ran on
+  `aad646362`. Four were only renamed or replaced since. One had been lost: a `tddy-supervisor` relay
+  test was skipped on every host for a reason that is macOS's alone. It runs on Linux again.
+- **The test report reads every configuration's logs.** The 105 `tddy-desktop` tests are built for a
+  platform of their own, so Bazel kept their logs apart and the report did not name them.
+- **The two web-bundle targets are `manual`.** They cannot be built before the dashboard is, and the
+  check fails on a named target it cannot build. They came with #1411, and `master`'s Bazel run is red
+  for them until this lands.
 - **Run hints that need a test environment variable name the Bazel label.** `./test` forwards only `RUST_LOG` and `RUST_BACKTRACE`, so a hint like the iOS
   simulator tests' or the codex login e2e's says
   `scripts/bazel-run.sh test <target> --test_env=<NAME>=<value> --test_arg=--ignored`; plain
@@ -101,6 +107,8 @@ Feature docs: [build/bazel.md](../../ft/build/bazel.md).
   all of them passed in the same run.
 - *Tests of `tddy-build-qemu` left out of Bazel* (`2026-12-22-bazel-tests-tddy-build-qemu.md`): none is
   left out; the QEMU tests are `qemu` targets and Bazel brings their QEMU (#1441).
+- *One skipped `tddy-supervisor` relay test* (`2026-12-22-bazel-tests-tddy-supervisor.md`): the
+  half-close test runs on Linux with Bazel; what is left is macOS's and has its own entry, below.
 
 ## Backlog entries narrowed
 
@@ -110,8 +118,10 @@ Feature docs: [build/bazel.md](../../ft/build/bazel.md).
 - *Drop cargo takes over the Rust lint*
   ([`2026-12-26-drop-cargo-takes-over-the-rust-lint.md`](../todo/2026-12-26-drop-cargo-takes-over-the-rust-lint.md)):
   the required name is Bazel's; the lint-coverage guard's module walk stays open.
+- *A half-closed caller socket reads as gone on macOS*
+  ([`2026-12-24-supervisor-relay-half-close-reports-gone-on-macos.md`](../todo/2026-12-24-supervisor-relay-half-close-reports-gone-on-macos.md)):
+  only macOS skips the test now.
 
 ## Not proven when this was written
 
-The `tddy-desktop` Bazel build on macOS (deferred by the operator, 2026-12-27),
-and the rewritten workflows on a runner.
+The `tddy-desktop` Bazel build on macOS (deferred by the operator, 2026-12-27).
