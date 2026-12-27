@@ -16,7 +16,7 @@ import { join } from "node:path";
  * Plan: docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-pr-checks.md (#bazel-rust-3 11/12)
  */
 
-type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
+type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
 type Job = {
   name?: string;
   uses?: string;
@@ -57,13 +57,15 @@ const job = (key: string): Job => {
 const selectJob = () => job("bazel-select");
 const shardJob = () => job("bazel-shard");
 /** The jobs that run Bazel on the tree, by key. */
-const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-lint", "bazel-cache"];
+const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-changed", "bazel-changed-tests", "bazel-changed-lint", "bazel-cache"];
 /** Of those, the ones that build, with the step that does. */
 const BUILDS: [string, RegExp][] = [
   ["bazel-shard", /scripts\/bazel-acceptance\.sh/],
   ["bazel-release-check", /scripts\/bazel-release-check\.sh/],
-  ["bazel-lint", /scripts\/bazel-lint\.sh/],
+  ["bazel-changed-tests", /scripts\/bazel-changed\.ts test/],
 ];
+/** Where the compile job leaves what it compiled for the lint and the tests of its own run. */
+const CACHE = "~/.cache/bazel-changed";
 const steps = (of: Job) => of.steps ?? [];
 const allSteps = () => Object.values(bazel().jobs).flatMap(steps);
 const indexRunning = (of: Job, pattern: RegExp) => steps(of).findIndex((step) => pattern.test(step.run ?? ""));
@@ -103,13 +105,13 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("lints whenever the gate builds and the change can reach Rust, whatever is switched off", () => {
+  test("works on the changed Rust code whenever the gate builds and the change can reach Rust", () => {
     // When
-    const lint = job("bazel-lint");
+    const changed = job("bazel-changed");
 
     // Then
-    expect(lint.needs).toBe("gate");
-    expect(lint.if).toBe("needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'");
+    expect(changed.needs).toBe("gate");
+    expect(changed.if).toBe("needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'");
   });
 
   test("a run the gate does not build leaves the check skipped, not green", () => {
@@ -178,7 +180,7 @@ describe("the Bazel workflow", () => {
     expect(run.split(/\s+/)).toContain("zsh");
   });
 
-  test.each(BUILDS)("%s reclaims runner disk before the build, as the cargo jobs do", (key, build) => {
+  test.each(BUILDS)("%s reclaims runner disk before the build", (key, build) => {
     // Given
     const of = job(key);
 
@@ -188,6 +190,74 @@ describe("the Bazel workflow", () => {
     // Then
     expect(reclaim).toBeGreaterThanOrEqual(0);
     expect(reclaim).toBeLessThan(indexRunning(of, build));
+  });
+
+  test("the changed code is selected, then compiled", () => {
+    // Given
+    const changed = job("bazel-changed");
+
+    // When
+    const [select, install, build] = [/bazel-affected\.ts/, /apt-get install/, /bazel-changed\.ts build/].map((step) => indexRunning(changed, step));
+
+    // Then
+    expect(select).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThan(select);
+    expect(build).toBeGreaterThan(install);
+    for (const step of [install, build]) expect(steps(changed)[step].if).toBe("steps.scope.outputs.scope != 'none'");
+  });
+
+  const cacheStep = (of: Job, action: string) => steps(of).findIndex((step) => step.uses?.startsWith(`actions/cache/${action}@`) && step.with?.path === CACHE);
+
+  test("everything the compile job compiled is saved, with the selection, under a key of its own run", () => {
+    // Given
+    const changed = job("bazel-changed");
+    const serve = indexRunning(changed, /bazel-results-cache\.ts/);
+    const saved = cacheStep(changed, "save");
+
+    // Then
+    expect(serve).toBeGreaterThan(indexRunning(changed, /bazel-affected\.ts/));
+    expect(serve).toBeLessThan(indexRunning(changed, /bazel-changed\.ts build/));
+    expect(saved).toBeGreaterThan(indexRunning(changed, /bazel-changed\.ts build/));
+    expect(stepRunning(changed, /bazel-affected\.ts/)?.run).toContain("--changed-out ~/.cache/bazel-changed/selection");
+    expect(steps(changed)[saved].with?.key).toBe("${{ steps.compiled.outputs.key }}");
+    expect(steps(changed).find((step) => step.id === "compiled")?.run).toContain("${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}");
+    expect(changed.outputs?.compiled).toBe("${{ steps.compiled.outputs.key }}");
+  });
+
+  test.each([
+    ["bazel-changed-tests", /bazel-changed\.ts test .*--discard-tested/],
+    ["bazel-changed-lint", /bazel-changed\.ts lint/],
+  ])("%s waits for the compile job alone, and starts from exactly what that compiled", (key, work) => {
+    // Given
+    const follower = job(key);
+    const restored = cacheStep(follower, "restore");
+    const serve = steps(follower).find((step) => /bazel-results-cache\.ts/.test(step.run ?? ""));
+
+    // Then
+    expect(follower.needs).toBe("bazel-changed");
+    expect(follower.if).toBe("needs.bazel-changed.outputs.scope != 'none'");
+    expect(steps(follower)[restored].with).toMatchObject({ key: "${{ needs.bazel-changed.outputs.compiled }}", "fail-on-cache-miss": true });
+    expect(steps(follower)[restored].with).not.toHaveProperty("restore-keys");
+    expect(serve?.run).toContain("common --noremote_upload_local_results");
+    expect(restored).toBeLessThan(indexRunning(follower, work));
+    expect(cacheStep(follower, "save")).toBe(-1);
+  });
+
+  /** The range the selection step picks, with the scripts it runs replaced by a print of their arguments. */
+  const rangeFor = (env: { EVENT: string; REF: string }) => {
+    const select = stepRunning(job("bazel-changed"), /bazel-affected\.ts/)?.run ?? "";
+    const out = join(mkdtempSync(join(tmpdir(), "select-")), "output");
+    const script = `bun() { echo "$@"; }\n${select}`;
+    spawnSync("bash", ["-c", script], { env: { PATH: process.env.PATH, RUNNER_TEMP: "/t", GITHUB_OUTPUT: out, BEFORE: "before", HEAD: "head", ...env } });
+    return /bazel-affected\.ts (.*) --query/.exec(readFileSync(out, "utf8"))?.[1];
+  };
+
+  test.each([
+    ["a pull request is compared with master", { EVENT: "pull_request", REF: "refs/pull/1/merge" }, "--master origin/master --head head"],
+    ["a push to master is compared with the commit before it", { EVENT: "push", REF: "refs/heads/master" }, "--master before --head head"],
+    ["a manual run on master takes everything", { EVENT: "workflow_dispatch", REF: "refs/heads/master" }, "--all"],
+  ])("%s", (_, env, range) => {
+    expect(rangeFor(env)).toBe(range);
   });
 
   test("checks out the full history, which the cumulative diff from origin/master needs", () => {
@@ -274,9 +344,9 @@ describe("the Bazel workflow", () => {
     expect(retried).toEqual([]);
   });
 
-  test("a dispatch only restores; nothing but a master push saves", () => {
+  test("a dispatch only restores the downloads; nothing but a master push saves them", () => {
     // When
-    const saves = allSteps().filter((step) => (step.uses ?? "").startsWith("actions/cache/save"));
+    const saves = allSteps().filter((step) => (step.uses ?? "").startsWith("actions/cache/save") && step.with?.path !== CACHE);
 
     // Then
     expect(saves.length).toBeGreaterThan(0);

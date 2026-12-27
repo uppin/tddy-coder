@@ -12,9 +12,9 @@ name: CI
 # marked ready for review, or until someone comments `#forcebuild` on it
 # (build-gate.yml, forcebuild.yml). See docs/dev/guides/ci.md § Draft PRs.
 
-# Most of this workflow is switched off (operator, 2026-12-27): CI runs only `Rust lint`. A job whose
+# This workflow is switched off (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
 # condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
-# on, delete that prefix from its `if` and from the `gate`'s where it has one. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-rust-lint.md
+# on, delete that prefix from its `if` and from the `gate`'s. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md
 
 on:
   pull_request:
@@ -143,19 +143,9 @@ jobs:
         if: ${{ steps.livekit.outcome == 'failure' }}
         run: exit 1
 
-  # A placeholder: the ruleset requires a check of this name, and the operator switched the real one below off
-  # on 2026-12-27. It proves nothing. TODO(re-enable): delete it when `rust-build` runs again.
-  rust-build-placeholder:
-    name: Rust build
-    if: ${{ !inputs.disabled_checks }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Say that nothing was built
-        run: echo "::warning title=Rust build is switched off::Nothing was built. The operator disabled this check on 2026-12-27; it passes only because the ruleset requires its name."
-
+  # Was the check `Rust build`; renamed while it is off, so that its skipped run does not pass for that check.
   rust-build:
-    name: Rust build
+    name: Rust build (shipped)
     needs: gate
     if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full' # TODO(re-enable)
     runs-on: ubuntu-latest
@@ -917,6 +907,8 @@ jobs:
           ./scripts/bazel-policy-docs.test.ts
           ./scripts/switched-off-checks.test.ts
           ./scripts/single-api-build.test.ts
+          ./scripts/bazel-changed.test.ts
+          ./scripts/bazel-results-cache.test.ts
           ./scripts/rust-tests-ci.test.ts
           ./scripts/bazel-ci.test.ts
           ./scripts/rust-analyzer-pin.test.ts

@@ -43,7 +43,7 @@ case "$1 $2" in
   "run view")
     answer "$at"' .["'"$3"'"] | at | {status: .run, conclusion: (.conclusion // ""),
       jobs: [{name: "Rust lint", status: "queued", conclusion: ""},
-             (.build // empty | {name: "Rust build", status, conclusion: (.conclusion // "")})]}' "$jq_option" ;;
+             (.build // empty | {name: "Rust build (shipped)", status, conclusion: (.conclusion // "")})]}' "$jq_option" ;;
   "run download")
     [ "$(name=--name option "$@")" = tddy-dist ] || exit 3
     dir=$(name=--dir option "$@"); mkdir -p "$dir"; printf 'built by run %s' "$3" > "$dir/tddy-daemon" ;;
