@@ -90,7 +90,7 @@ beside the rendered config when there is none, which enrolment fills; `desktop.y
 comments. `listen.web_port` is still required by
 `runtime::build`; the device flow never returns through its `/auth/callback` listener.
 
-Coverage: `tddy-e2e` `install_script` pins the template's shape (no `web_bundle_path`, a `web_port`,
+Coverage: `tddy-e2e-scripts` `install_script` pins the template's shape (no `web_bundle_path`, a `web_port`,
 no unsubstituted placeholder). A fresh install signing in end to end is not automated; it is the
 developer's check, tracked in `docs/dev/todo/2026-09-18-desktop-install-configures-no-identity.md`.
 
@@ -167,6 +167,6 @@ second place to look. Path overrides: `INSTALL_TDDY_HOME`, `INSTALL_BIN_DIR`,
 `packages/tddy-e2e` owns the script's contract: the flag's presence and its mutual exclusion with
 `--systemd`, the binary set (which must exclude `tddy-daemon` and `tddy-supervisor`), the template's
 absent and required keys, and that every `__NAME__` placeholder in the template is one `install`
-substitutes. `tests/install_script.rs` runs the installer end to end into a redirected `HOME` on both
+substitutes. `packages/tddy-e2e/scripts/tests/install_script.rs` runs the installer end to end into a redirected `HOME` on both
 platforms. `config_source.rs`'s own tests pin the release profile against a fake home, including that
 it never reads the development configuration.
