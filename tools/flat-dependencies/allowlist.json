@@ -288,11 +288,6 @@
       "to": "tddy-daemon-sandbox"
     },
     {
-      "row": "P62",
-      "from": "tddy-cli-sessions",
-      "to": "tddy-remote-shell"
-    },
-    {
       "row": "P64",
       "from": "tddy-cli-sessions",
       "to": "tddy-session-activity"
@@ -783,11 +778,6 @@
       "to": "tddy-subagent-worktree"
     },
     {
-      "row": "P176",
-      "from": "tddy-git",
-      "to": "tddy-remote-shell"
-    },
-    {
       "row": "P177",
       "from": "tddy-github",
       "to": "tddy-core"
@@ -818,11 +808,6 @@
       "to": "tddy-host-service"
     },
     {
-      "row": "P184",
-      "from": "tddy-host-roster",
-      "to": "tddy-remote-shell"
-    },
-    {
       "row": "P186",
       "from": "tddy-host-roster",
       "to": "tddy-session-activity"
@@ -846,11 +831,6 @@
       "row": "P190",
       "from": "tddy-host-service",
       "to": "tddy-daemon-kernel"
-    },
-    {
-      "row": "P191",
-      "from": "tddy-host-service",
-      "to": "tddy-remote-shell"
     },
     {
       "row": "P193",
@@ -1443,11 +1423,6 @@
       "to": "tddy-projects"
     },
     {
-      "row": "P328",
-      "from": "tddy-session-split",
-      "to": "tddy-remote-shell"
-    },
-    {
       "row": "P329",
       "from": "tddy-session-split",
       "to": "tddy-semantic-index"
@@ -1521,11 +1496,6 @@
       "row": "P346",
       "from": "tddy-ssh-key",
       "to": "tddy-core"
-    },
-    {
-      "row": "P347",
-      "from": "tddy-ssh-key",
-      "to": "tddy-remote-shell"
     },
     {
       "row": "P349",
@@ -2226,11 +2196,6 @@
       "row": "T11",
       "from": "tddy-daemon-rpc",
       "to": "tddy-lsp"
-    },
-    {
-      "row": "T12",
-      "from": "tddy-daemon-rpc",
-      "to": "tddy-remote-shell"
     },
     {
       "row": "T13",

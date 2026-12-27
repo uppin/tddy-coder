@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — a new `:api`, a redaction library, a library for tests with `InMemoryShell` (about 40 test users), 7 callers
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-api/remote-shell-api` · **Title**: `refactor(remote-shell): give tddy-remote-shell an api, a redaction library and its in-memory shell for tests (#flat-api 6/9)`
+**PR**: `#1461` · **Branch**: `feature/flat-api/remote-shell-api` · **Title**: `refactor(remote-shell): give tddy-remote-shell an api, a redaction library and its in-memory shell for tests (#flat-api 6/9)`
 
 ## Initial Discovery
 
@@ -152,8 +152,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
