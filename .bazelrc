@@ -24,6 +24,11 @@ common --experimental_disk_cache_gc_max_age=2d
 # downloaded once per host, checksum-verified, so a new worktree's first fetch is local.
 common --repository_cache=~/.cache/bazel-repository-cache
 
+# crate_universe's splice runs `cargo fetch` in an empty CARGO_HOME of its own, so every resolution
+# (a checkout's first build, a changed manifest) downloads every crate in Cargo.lock before anything compiles. rules_rust stops it after 600 s, reported only
+# as "failed with exit code 256"; at 100 KB/s it takes about 45 minutes. Four hours, on every host.
+common --repo_env=CARGO_BAZEL_TIMEOUT=14400
+
 # No bazel-* symlinks in the tree: repository-walking tests and tools would descend into them.
 common --experimental_convenience_symlinks=ignore
 
@@ -75,8 +80,8 @@ test:host-tools --test_env=PATH
 test:host-tools --test_tag_filters=host-tools
 
 # CI only: the Bazel workflow (.github/workflows/bazel.yml) turns this on through user.bazelrc.
-# Retry flaky downloads, plain log output, and a longer crate_universe splice timeout — the splice
-# reads the crates.io index, and rules_rust's default of 600 s is too short on a cold runner.
+# Retry flaky downloads, plain log output, and a shorter crate_universe splice timeout than the default
+# above: a runner's link is fast, so a splice still running after 30 minutes is stuck.
 common:ci --experimental_repository_downloader_retries=5
 common:ci --curses=no
 common:ci --color=yes

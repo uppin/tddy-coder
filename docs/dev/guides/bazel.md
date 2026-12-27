@@ -238,10 +238,15 @@ repository's `.bazelrc` alone. Run by hand, use `bazel --nohome_rc …` for the 
 `~/.cargo/config.toml` on this host replaces crates.io with the local caching proxy on
 `127.0.0.1:3080`. Bazel does not see that file:
 
-- **Resolution** — crate_universe runs cargo with an isolated `CARGO_HOME`, so the splicing
-  `cargo metadata` reads the crates.io index directly. Turning the isolation off
+- **Resolution** — crate_universe runs cargo with an isolated, empty `CARGO_HOME`, so its splice
+  (`cargo fetch`) reads the crates.io index and downloads **every crate in `Cargo.lock`** (about 1,400)
+  directly from crates.io, not through the proxy. Turning the isolation off
   (`--repo_env=CARGO_BAZEL_ISOLATED=false`) does not help: cargo-bazel then fails with "Failed to get
-  crate index config" on the replaced source. It is one index read per resolution.
+  crate index config" on the replaced source. Every resolution pays for it — a checkout's first
+  build, and one after a manifest or `Cargo.lock` change, because that `CARGO_HOME` is deleted afterwards — and
+  Bazel prints next to nothing meanwhile: about 45 minutes at 100 KB/s. `.bazelrc` therefore sets `CARGO_BAZEL_TIMEOUT` to four
+  hours for every host. rules_rust's own 600 s ends it with `cargo-bazel … splice … failed with exit code 256`,
+  which is how Bazel reports a timeout.
 - **Downloads** — each crate is an `http_archive` with a `https://static.crates.io/crates/<name>/<version>/download`
   URL, fetched by Bazel itself. A host with the proxy routes them through it with a downloader
   rewrite in the uncommitted `user.bazelrc`:
@@ -261,7 +266,8 @@ repository's `.bazelrc` alone. Run by hand, use `bazel --nohome_rc …` for the 
   proxy. The checksums come from `Cargo.lock`, so a proxied archive is verified like a direct one.
   With the shared repository cache, each archive is downloaded once per host either way.
 
-Nothing machine-specific is committed: a host without the proxy builds straight from crates.io.
+Nothing machine-specific is committed: a host without the proxy builds straight from crates.io, and needs no
+`user.bazelrc`.
 
 ## Bazel's lockfile is not committed
 
@@ -307,8 +313,8 @@ The scripts that run Bazel themselves do so through `scripts/bazel-run.sh`: the 
 environment, no nix directory on `PATH`, no `~/.bazelrc`.
 
 Each job that runs Bazel writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
-plain progress output and a longer crate_universe splice timeout (`CARGO_BAZEL_TIMEOUT`: the splice reads the
-crates.io index and rules_rust's default of 600 s is too short on a slow link — this host's first query hit it).
+plain progress output and a crate_universe splice timeout of 30 minutes (`CARGO_BAZEL_TIMEOUT`), shorter than the
+four hours every other host gets (see [The crates proxy](#the-crates-proxy)), because a runner's link is fast.
 It does not retry tests: a test that fails once fails the check.
 
 **The cache**: on a `master` push one job fetches what every target needs (`build --nobuild //...`) and saves one
