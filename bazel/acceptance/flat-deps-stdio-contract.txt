@@ -3,7 +3,7 @@
 # build <label> must build; test <label> must build and pass.
 build //packages/tddy-index-daemon:bin-tddy-index-daemon
 build //packages/tddy-index-daemon:tddy-index-daemon-build-script_
-build //packages/tddy-sandbox-runner:bin-tddy-sandbox-runner
+build //packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole
 build //packages/tddy-stdio:bin-stdio-echo-fixture
 build //packages/tddy-supervisor:bin-tddy-supervisor
 build //packages/tddy-supervisor:tddy-supervisor-build-script_
