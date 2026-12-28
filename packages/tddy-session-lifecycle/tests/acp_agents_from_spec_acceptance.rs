@@ -43,12 +43,16 @@ const STUB_MODEL: &str = "stub-model";
 const TDDY_TOOLS_PATH: &str = "/opt/tddy/bin/tddy-tools";
 const MINTED_TOKEN: &str = "minted-agent-token";
 
-/// `tddy-acp-stub` in the target directory cargo builds into for this test's profile.
+/// `tddy-acp-stub`: the binary Bazel names in `CARGO_BIN_EXE_tddy-acp-stub`, else the one in the
+/// target directory cargo builds into for this test's profile. Under Bazel that names the binary
+/// itself, a declared input of the test, not the link to it in the staged directory, which CI
+/// (outputs downloaded only as needed) has been seen to leave with nothing behind it.
 fn the_acp_stub() -> PathBuf {
-    let stub = tddy_workspace_bins::workspace_bin("tddy-acp-stub");
+    let stub = tddy_workspace_bins::bin_exe("tddy-acp-stub");
     assert!(
         stub.exists(),
-        "tddy-acp-stub not built. Run the test with ./test, which builds it"
+        "tddy-acp-stub not built at {}. Run the test with ./test, which builds it",
+        stub.display()
     );
     stub
 }
