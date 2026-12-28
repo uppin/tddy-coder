@@ -251,8 +251,10 @@ fn synchronize_directory(
             tree,
             context_dir,
             rel_path,
-            globs,
-            guidance_files,
+            tddy_sandbox_api::api::ContextAllowList {
+                globs,
+                guidance_files,
+            },
             &deletable_links,
             &preamble,
         )?;

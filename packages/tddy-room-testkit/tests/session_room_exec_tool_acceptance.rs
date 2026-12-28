@@ -256,6 +256,7 @@ impl FacilitatingDaemon {
                 )),
                 &[("claude", &claude_stub)],
             ),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_staging_base_dir(staging.path().to_path_buf())
         .with_session_rooms(rooms)

@@ -190,11 +190,14 @@ pub(super) fn remove_context_file(
     tree: &dyn ContextTree,
     context_dir: &Path,
     rel_path: &str,
-    globs: &[&str],
-    guidance_files: &[std::path::PathBuf],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
     links: &[ContextLink],
     preamble: &str,
 ) -> Result<(), Status> {
+    let tddy_sandbox_api::api::ContextAllowList {
+        globs,
+        guidance_files,
+    } = allowed;
     let rel_slashed = validate_rel_path_shape(rel_path)?;
     if !matches_context_globs(&rel_slashed, globs) && !is_reached_through_link(&rel_slashed, links)
     {

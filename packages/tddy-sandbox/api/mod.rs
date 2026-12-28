@@ -24,7 +24,7 @@ pub use crate::api::error::SandboxError;
 pub use crate::api::network::{EgressPolicy, EgressPolicyArgError, HostPattern};
 pub use tddy_sandbox_contract::ports;
 pub use tddy_sandbox_contract::ports::{
-    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
+    ContextAllowList, ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
 };
 pub use tddy_sandbox_contract::{CopySpec, SecretSource, SecretSpec, SymlinkSpec};
 

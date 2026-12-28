@@ -23,8 +23,6 @@ use tokio::process::{Child, ChildStdin, ChildStdout};
 
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Spawn the real `tddy-tools --mcp` binary with the given extra env vars.
-
 /// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
 /// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
 fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
@@ -34,6 +32,7 @@ fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::pa
     tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
 }
 
+/// Spawn the real `tddy-tools --mcp` binary with the given extra env vars.
 fn spawn_mcp_server(env: &[(&str, &str)]) -> Child {
     let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_tddy-tools"

@@ -54,7 +54,7 @@ pub use api::{
     SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG, SANDBOX_SPAWN_MANIFEST,
 };
 pub use tddy_sandbox_contract::ports::{
-    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
+    ContextAllowList, ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
 };
 
 /// Exec tool names served by the daemon `ExecuteTool` RPC for workspace/sandbox sessions.

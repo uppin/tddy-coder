@@ -400,20 +400,11 @@ pub fn prepare_context_dir_with_subagent(
     dest: &Path,
     worktree_path: &Path,
     replacements: &[tddy_sandbox_api::api::SubagentReplacement<'_>],
-    globs: &[&str],
-    guidance_files: &[std::path::PathBuf],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
     context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
 ) -> Result<(), String> {
     context_dirs
-        .create_context_dir_with_subagent(
-            git,
-            fs,
-            dest,
-            worktree_path,
-            replacements,
-            globs,
-            guidance_files,
-        )
+        .create_context_dir_with_subagent(git, fs, dest, worktree_path, replacements, allowed)
         .map_err(|e| e.to_string())
 }
 

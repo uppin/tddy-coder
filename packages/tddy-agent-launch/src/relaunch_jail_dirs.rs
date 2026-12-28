@@ -73,8 +73,10 @@ pub(super) fn refresh_relaunch_context_dir(
         staging.path(),
         worktree_path,
         &replacements,
-        &glob_refs,
-        guidance_files,
+        tddy_sandbox_api::api::ContextAllowList {
+            globs: &glob_refs,
+            guidance_files,
+        },
         context_dirs,
     )
     .map_err(|e| Status::internal(format!("prepare context dir: {e}")))?;

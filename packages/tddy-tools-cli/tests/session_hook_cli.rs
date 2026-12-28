@@ -5,9 +5,6 @@
 
 use assert_cmd::Command;
 
-/// Build a `tddy-tools` command with TDDY_SOCKET cleared so it never
-/// accidentally hits a live session relay in the test environment.
-
 /// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
 /// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
 fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
@@ -17,6 +14,8 @@ fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::pa
     tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
 }
 
+/// Build a `tddy-tools` command with TDDY_SOCKET cleared so it never
+/// accidentally hits a live session relay in the test environment.
 fn tddy_tools_bin() -> Command {
     let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_tddy-tools"

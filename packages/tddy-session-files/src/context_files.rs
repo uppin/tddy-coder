@@ -211,10 +211,13 @@ pub fn read_context_file_bytes_on(
     tree: &dyn tddy_sandbox_api::api::ContextTree,
     worktree_root: &Path,
     rel_path: &str,
-    globs: &[&str],
-    guidance_files: &[PathBuf],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
     max_bytes: u64,
 ) -> Result<Vec<u8>, Status> {
+    let tddy_sandbox_api::api::ContextAllowList {
+        globs,
+        guidance_files,
+    } = allowed;
     log::debug!(
         "read_context_file_bytes: worktree_root={worktree_root:?} rel_path={rel_path:?} \
          max_bytes={max_bytes}"
@@ -315,10 +318,13 @@ pub fn read_context_files_bytes_on(
     tree: &dyn tddy_sandbox_api::api::ContextTree,
     worktree_root: &Path,
     rel_paths: &[String],
-    globs: &[&str],
-    guidance_files: &[PathBuf],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
     max_bytes: u64,
 ) -> Result<Vec<(String, Vec<u8>)>, Status> {
+    let tddy_sandbox_api::api::ContextAllowList {
+        globs,
+        guidance_files,
+    } = allowed;
     log::debug!(
         "read_context_files_bytes: worktree_root={worktree_root:?} paths={} max_bytes={max_bytes}",
         rel_paths.len()

@@ -101,9 +101,6 @@ impl Drop for AnAgentToolSocket {
     }
 }
 
-/// A `PATH` whose `ssh` writes its arguments to `<dir>/ssh-args` and its `SSH_AUTH_SOCK` to
-/// `<dir>/ssh-auth-sock`.
-
 /// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
 /// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
 fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
@@ -113,6 +110,8 @@ fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::pa
     tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
 }
 
+/// A `PATH` whose `ssh` writes its arguments to `<dir>/ssh-args` and its `SSH_AUTH_SOCK` to
+/// `<dir>/ssh-auth-sock`.
 fn a_stand_in_ssh() -> tempfile::TempDir {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().unwrap();

@@ -363,8 +363,10 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
                     context_tree.as_ref(),
                     &scope.worktree_root,
                     &rel_path,
-                    &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
-                    &scope.guidance_files,
+                    tddy_sandbox_api::api::ContextAllowList {
+                        globs: &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
+                        guidance_files: &scope.guidance_files,
+                    },
                     max_bytes,
                 )
             },
@@ -404,8 +406,10 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
                     context_tree.as_ref(),
                     &scope.worktree_root,
                     &rel_paths,
-                    &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
-                    &scope.guidance_files,
+                    tddy_sandbox_api::api::ContextAllowList {
+                        globs: &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
+                        guidance_files: &scope.guidance_files,
+                    },
                     max_bytes,
                 )
             },

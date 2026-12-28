@@ -104,9 +104,12 @@ impl ContextDirBuilder for SandboxEffects {
         dest: &Path,
         source_dir: &Path,
         replacements: &[crate::SubagentReplacement<'_>],
-        globs: &[&str],
-        guidance_files: &[PathBuf],
+        allowed: crate::ContextAllowList<'_>,
     ) -> anyhow::Result<()> {
+        let crate::ContextAllowList {
+            globs,
+            guidance_files,
+        } = allowed;
         fill_context_dir_on(
             git,
             fs,

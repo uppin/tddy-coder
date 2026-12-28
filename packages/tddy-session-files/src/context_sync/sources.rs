@@ -123,8 +123,10 @@ impl ContextSource for LocalWorktreeSource {
                 self.tree.as_ref(),
                 &self.worktree_root,
                 rel_path,
-                &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
-                &self.guidance_files,
+                tddy_sandbox_api::api::ContextAllowList {
+                    globs: &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
+                    guidance_files: &self.guidance_files,
+                },
                 self.max_bytes,
             ),
         }

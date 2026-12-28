@@ -163,9 +163,12 @@ impl ContextDirBuilder for Fixture {
         dest: &Path,
         source_dir: &Path,
         replacements: &[SubagentReplacement<'_>],
-        globs: &[&str],
-        guidance_files: &[PathBuf],
+        allowed: tddy_sandbox_contract::ports::ContextAllowList<'_>,
     ) -> anyhow::Result<()> {
+        let tddy_sandbox_contract::ports::ContextAllowList {
+            globs,
+            guidance_files,
+        } = allowed;
         fill(fs, dest, source_dir, replacements, globs, guidance_files)
     }
 }

@@ -40,6 +40,13 @@ pub trait ExecReadProbe: Send + Sync {
     fn binary_exec_reads(&self, binary: &Path) -> Vec<ReadSpec>;
 }
 
+/// What a context directory may hold: the glob allow-list and the guidance files beside it.
+#[derive(Debug, Clone, Copy)]
+pub struct ContextAllowList<'a> {
+    pub globs: &'a [&'a str],
+    pub guidance_files: &'a [PathBuf],
+}
+
 /// Builds a managed-codebase context directory and copies trees through the filesystem port. What
 /// a jail's context directory is filled from, and how a directory tree is copied with its links
 /// kept whole.
@@ -68,8 +75,7 @@ pub trait ContextDirBuilder: Send + Sync {
         dest: &Path,
         source_dir: &Path,
         replacements: &[SubagentReplacement<'_>],
-        globs: &[&str],
-        guidance_files: &[PathBuf],
+        allowed: ContextAllowList<'_>,
     ) -> anyhow::Result<()>;
 }
 
