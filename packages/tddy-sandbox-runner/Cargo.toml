@@ -18,6 +18,8 @@ tddy-fs = { path = "../tddy-fs" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-core = { path = "../tddy-core" }
 tddy-rpc = { path = "../tddy-rpc" }
+# The sandbox `:api` (plan, builder, policy, error, handle) — `//packages/tddy-sandbox/api` in
+# BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-stdio = { path = "../tddy-stdio" }

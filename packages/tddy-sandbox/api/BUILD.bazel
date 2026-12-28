@@ -1,8 +1,14 @@
 load("//bazel:rust.bzl", "tddy_rust_api")
 
 # The interface of `tddy-sandbox`: the plan and spec values a caller assembles a jail from, the
-# egress policy, the error, the log names — and the pure rules of `tddy-sandbox-rules`, re-exported.
+# egress policy, the error, the log names — the host-effect ports a wiring crate injects the
+# implementation of — and the pure rules of `tddy-sandbox-rules`, re-exported.
 tddy_rust_api(
     crate_name = "tddy_sandbox",
-    deps = ["//packages/tddy-sandbox/rules:tddy-sandbox-rules"],
+    crates = ["anyhow"],
+    deps = [
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
+    ],
 )

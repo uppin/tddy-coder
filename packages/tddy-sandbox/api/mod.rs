@@ -11,6 +11,7 @@
 pub mod builder;
 pub mod error;
 pub mod network;
+pub mod ports;
 
 pub use crate::api::builder::{
     CgroupConfig, CopySpec, EnvSpec, MachPolicy, MountSpec, NetworkSpec, PolicySpec,
@@ -19,6 +20,9 @@ pub use crate::api::builder::{
 };
 pub use crate::api::error::SandboxError;
 pub use crate::api::network::{EgressPolicy, EgressPolicyArgError, HostPattern};
+pub use crate::api::ports::{
+    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
+};
 
 // The pure rules and the child-process handle: the library below this interface.
 pub use tddy_sandbox_rules::*;

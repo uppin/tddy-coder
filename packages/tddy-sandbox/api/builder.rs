@@ -557,8 +557,7 @@ impl SandboxSpec {
     /// the `temp_dir_lookup` answers with, under a short session-derived name.
     ///
     /// Pure: the lookup — not this function — resolves the directory, canonicalizing the process's
-    /// temp through the filesystem port it holds. The implementation's `short_ipc_socket_path_on`
-    /// is that lookup for a caller with a port.
+    /// temp through the filesystem port it holds. A caller with a port is that lookup.
     pub fn short_ipc_socket_path(
         temp_dir_lookup: impl FnOnce() -> PathBuf,
         session_id: &str,

@@ -10,7 +10,7 @@
 
 use std::fmt;
 
-use tddy_sandbox::EgressPolicy;
+use tddy_sandbox_api::api::EgressPolicy;
 
 /// One jail's egress policy, with what a refusal must name.
 #[derive(Debug, Clone, PartialEq, Eq)]

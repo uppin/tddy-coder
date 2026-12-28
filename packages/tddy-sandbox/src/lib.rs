@@ -3,10 +3,12 @@
 //! Platform-specific spawn is provided by `tddy-sandbox-darwin` on macOS.
 //! Product-specific read/copy/policy recipes live in `tddy-sandbox-recipes`.
 //!
-//! The plan and spec values, the egress policy, the error and the log names are the interface
-//! (`tddy-sandbox/api`, the `tddy_sandbox_api` crate beside this file); the pure rules and the
-//! child-process handle are the library `tddy-sandbox-rules`. Both are re-exported here, so every
-//! `tddy_sandbox::…` path a caller had keeps working.
+//! The plan and spec values, the egress policy, the error, the log names and the host-effect
+//! ports are the interface (`tddy-sandbox/api`, the `tddy_sandbox_api` crate beside this file);
+//! the pure rules and the child-process handle are the library `tddy-sandbox-rules`. Both are
+//! re-exported here, so every `tddy_sandbox::…` path a caller had keeps working. The host
+//! effects themselves — materialising, exec-read probing, the context tree and dir — are
+//! [`SandboxEffects`], the one implementation of the ports, injected by a wiring crate.
 
 // The interface: the `tddy_sandbox_api` crate, built from the `api/` directory beside this
 // file; the implementation depends on it and re-exports it.
@@ -14,12 +16,10 @@ pub use tddy_sandbox_api::api;
 
 mod context_dir;
 mod context_manifest;
-pub mod exec_reads;
-mod log;
-pub mod materialize;
-pub mod runner_env;
+mod exec_reads;
+mod materialize;
+pub mod ports_impl;
 mod spec;
-mod tool_ipc;
 
 // The interface's values and pure rules, at the crate root where callers always found them.
 pub use crate::context_dir::{
@@ -32,13 +32,12 @@ pub use crate::context_manifest::walk::{context_reach_on, root_relative};
 pub use crate::exec_reads::{
     binary_exec_reads, detect_toolchain_reads, path_traversal_reads_on, process_exec_reads,
 };
-pub use crate::log::{append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on};
-pub use crate::materialize::{
-    materialize_copies_on, materialize_secrets_on, materialize_symlinks_on,
+pub use crate::ports_impl::SandboxEffects;
+
+// The `:api`'s host-effect ports, at the root where this crate's own code and tests name them.
+pub use api::ports::{
+    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
 };
-pub use crate::runner_env::{process_jail_env, scratch_runner_env};
-pub use crate::spec::short_ipc_socket_path_on;
-pub use crate::tool_ipc::session_id_from_env;
 pub use api::{
     allow_listed_link, builder, could_contain_matches, diff_manifests, egress_log_path,
     followed_preamble_target, is_excluded, is_preamble_path, is_reached_through_link,
