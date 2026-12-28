@@ -733,15 +733,17 @@ only its final binaries leave the jobs:
 
 - The check `Release build` runs
   `scripts/bazel-bins.sh --profile release` (`bazel build -c opt`) over the
-  `release` and `dist` sets and `echo_server`, on `ubuntu-24.04` and
+  `release` and `dist` sets, the desktop app on a release run, and
+  `echo_server`, on `ubuntu-24.04` and
   `ubuntu-24.04-arm`, and stages the release set from `target/release`: exactly
   what `./install` ships plus `tddy-supervisor`, read from install's
   `INSTALLED_BINARIES` by `scripts/stage-release-set.sh` (its own tests,
   `scripts/stage-release-set.test.ts`) — the list is never restated in a
   workflow — and uploads it as `tddy-release-<triple>` (1-day artifacts) for the
-  snapshot's packaging jobs. On `master` every commit is built. The packaging and
-  desktop jobs run only in a manual release run, until the snapshot is published
-  from here again.
+  snapshot's packaging jobs. On `master` every commit is built, and a push builds
+  everything the snapshot holds: the packaging and desktop jobs run on every
+  release run. The desktop app is built by the build job beside the release
+  binaries — the same command and cache — and the desktop jobs only wrap it.
 - `Rust build (shipped)` (`ci.yml`) builds only the `dist` set in the gate's
   profile, for the VM tests to install.
 - The web shards build their `tddy-coder` / `echo_server` fixtures with
@@ -757,7 +759,7 @@ the workflow-structure properties above are pinned by
 
 Some code runs only with the release profile: the
 release build of arm64, which only `master` gets, and the web bundle and the snapshot package and
-snapshot desktop jobs, which for now run by hand only. A pull
+snapshot desktop jobs, which a pull request skips. A pull
 request cannot see that it broke one. A manual run of `release-e2e.yml` takes a
 `profile` input (`scripts/ci-profile.sh` reads it, on a dispatch only;
 anything but `debug` or `release` fails the gate):
@@ -776,10 +778,6 @@ A dispatch builds the branch head, not the merge with `master`: whatever the
 release build needs from `master` has to be in the branch.
 
 ## Snapshot release
-
-> **Paused since 2026-12-27.** A push to `master` publishes nothing, and the snapshot stays at the commit it has.
-> The publisher and the jobs that pack for it run by hand only, until
-> [row 9](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md) switches them on. What follows describes them.
 
 After every push to `master` whose CI, Bazel and Release build runs have all
 finished green, GitHub
@@ -829,17 +827,17 @@ runner image.
 The release run's `Web bundle for the snapshot` job hands its bundle on as `tddy-web-dist`, release runs only.
 
 The release run's `Snapshot desktop (<triple>)` jobs run on release runs too, one per
-platform on `ubuntu-22.04` / `ubuntu-22.04-arm`: the desktop app links
-WebKitGTK/GTK, so it builds **outside the nix shell** with apt's
-`libwebkit2gtk-4.1-dev` — the `.deb` then depends on the distro's own
-`libwebkit2gtk-4.1-0` and the AppImage bundles a coherent Ubuntu 22.04 stack,
-which a nix-linked build could not guarantee (a nix-linked app would need the
-host's WebKitGTK to match nix's ABI). The glibc floor of the desktop assets is
-22.04's 2.35. The Rust toolchain and LiveKit's prebuilt libwebrtc are Bazel's
-own pins, and the embedded dashboard is
+platform on `ubuntu-22.04` / `ubuntu-22.04-arm`. They only wrap the app: the build
+job compiled it beside the release binaries, against Bazel's own sysroot of pinned
+Ubuntu 22.04 packages with WebKitGTK 4.1, and uploaded it, and the desktop job
+downloads it. The desktop job installs apt's `libwebkit2gtk-4.1-dev` because the
+AppImage's `linuxdeploy` walks the binary's shared libraries on this host — the
+`.deb` then depends on the distro's own `libwebkit2gtk-4.1-0` and the AppImage
+bundles a coherent Ubuntu 22.04 stack. The glibc floor of the desktop assets is
+22.04's 2.35, and the embedded dashboard is
 the web bundle of the same run (`tddy-web-dist`, built by its `Web bundle for
-the snapshot` job), so the app carries the bundle the publisher
-ships rather than a rebuild. `./release --desktop --installers` makes the
+the snapshot` job, which the build job embedded at compile time), so the app
+carries the bundle the publisher ships rather than a rebuild. `./release --desktop --installers` makes the
 bundling call `tauri build --bundles deb,appimage` used to; the bundles are renamed to the
 stable names and uploaded as one 1-day artifact per platform.
 

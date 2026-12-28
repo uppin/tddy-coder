@@ -19,8 +19,7 @@ test on the host or a web test shows, reaches `master` unseen.
 | 6 | `Web build`, `Web lint`, `Web tests` | `web.yml` | delete the prefix from every job; its web bundle upload is gone — the snapshot takes the bundle from the check `Release build` |
 | 7 | `Storybook build` | `storybook.yml` | the same |
 | 8 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
-| 9 | The snapshot after a push to `master`: its web bundle, packages and desktop bundles, and the publishing | `release-e2e.yml`, `snapshot.yml` | delete `&& github.event_name == 'workflow_dispatch'` from those jobs and the `false` in the condition of `publish`, once a desktop build no longer costs two runners an hour each |
-| 10 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
+| 9 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
 
 The prefix is `inputs.disabled_checks && ` in a job's `if`. Each PR also takes its jobs out of `SWITCHED_OFF` in
 `scripts/switched-off-checks.test.ts`, and the last one deletes that file, the input and this entry.
