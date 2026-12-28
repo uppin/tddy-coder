@@ -390,14 +390,9 @@ An interface split changes the numbers so: the edge between the modules goes, th
 interface, the number of packages does not grow (an `:api` is a target, not a package), and the number of hops stays or
 grows by one. A direct way to list a crate's direct in-repo dependencies, as a query and not a build:
 
-
 ```sh
 bazel query 'filter("^//packages/", kind("rust_library", deps(//packages/tddy-daemon-rpc:tddy-daemon-rpc, 1)))'
 ```
-
-2026-12-27, `#flat-api` 1/9 (`tddy-service-interface`): allowlist 544 rows (491 `P`, 53 `T`) → **511 rows (458 `P`,
-53 `T`)** — 33 `P` rows cut (`tddy-<caller>` → `tddy-service`, the caller now on the new interface crate
-`packages/tddy-service-interface`); no row added. `tddy-service`'s deep fan-in goes to its interface.
 
 ## Planning rules
 

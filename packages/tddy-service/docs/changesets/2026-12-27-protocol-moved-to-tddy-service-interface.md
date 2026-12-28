@@ -12,5 +12,5 @@ redacted `Debug` impls and the pure frame builders — is now
 
 What stayed here: the service implementations (`EchoServiceImpl`, the terminal / observer /
 presenter-intent services, `TokenServiceImpl`), the transcript file I/O, and every conversion that
-reaches `tddy-core` types. The 33 callers that needed only the protocol now depend on the
+reaches `tddy-core` types. The callers that needed only the protocol now depend on the
 interface crate directly.
