@@ -101,10 +101,10 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
-- [ ] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
+- [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -138,6 +138,9 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Policy** (operator, via the orchestrator, 2026-12-27): a shared library is the `library` / `contract` class only; every other target is reached through an `:api` or interface.
 - **`ToolRegistry` stays in the implementation** this time; its in-memory half moves when the loader port exists.
+- **`ToolHost` went to a new contract part, `packages/tddy-actions/contract` (`tddy-actions-contract`), not into the `:api`.** The test host builder is a library for tests, and a library for tests may not depend on an `:api` (the guard's rule) — but it implements `ToolHost`. A contract part (the `tddy-fs-contract` pattern) lets `tddy-actions-testing` implement the port while the `:api` re-exports it, so `tddy_actions::tool::ToolHost` keeps resolving for the callers that stay. Alternatives: keeping the builder in each caller's own tests (duplicating it into `tddy-daemon-rpc` and `tddy-session-lifecycle`, the two biggest suites), or leaving the builder behind the `testing` feature in the implementation (every caller that only needed the vocabulary would keep the implementation edge — exactly the rows this node cuts). `TargetBinary` went with the trait: it is the value `ToolHost::target_output` names.
+- **The `:api` carries a hand-declared `api-unit` `rust_test`.** `tddy_rust_api` declares no unit target for an `:api`, and the moved `render_argv` and `network:` tests must keep running; the target mirrors what `tddy_rust_crate` builds for one, and both new parts' unit targets joined the acceptance list.
+- **Kept callers' tests switched to `tddy-actions-testing`**: `tddy-agent-launch`, `tddy-daemon` and `tddy-room-testkit` used the builder through the `testing` feature, which is gone with the module; their imports are `tddy_actions_testing::…` now and their rows stay.
 - **Kept**: P446 (loader port, built-in YAML), P426 / P441 / P417 (an injected `ToolHost`), P428 / P464 / P537 (an `ActionRunner` port that needs `tddy-task` values and a registry port) — tranche 3.
 
 ## TODO
@@ -147,6 +150,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
