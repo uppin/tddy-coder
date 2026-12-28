@@ -72,7 +72,7 @@ test //packages/tddy-daemon-rpc:nonhermetic-test-async_start_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-in_jail_conversation_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-orchestrator_reach_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-sandboxed_codebase_seatbelt_acceptance
-test //packages/tddy-daemon-rpc:nonhermetic-test-settling_git_key_gate_acceptance
+test //packages/tddy-daemon:nonhermetic-test-settling_git_key_gate_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-workspace_tool_sandbox_seatbelt_acceptance
 test //packages/tddy-daemon-rpc:tddy-daemon-rpc-unit
 test //packages/tddy-daemon-rpc:test-activity_watch_acceptance

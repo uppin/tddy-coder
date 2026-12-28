@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_daemon_rpc::git_key_gate::SettlingGitKeyGate;
+use tddy_daemon::{AgentSocketFor, SettlingGitKeyGate};
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{
     AskpassOutcome, KeyLifetime, KeyLoading, KeyOperation, KeySite, OperatorPassphrase, Passphrase,

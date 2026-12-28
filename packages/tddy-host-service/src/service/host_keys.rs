@@ -135,7 +135,7 @@ impl HostServiceImpl {
         &self,
         req: &AddHostKeyRequest,
         os_user: String,
-        passphrase: tddy_ssh_key::Passphrase,
+        passphrase: tddy_ssh_key_api::api::Passphrase,
     ) -> Result<AddHostKeyResponse, Status> {
         let adder = Arc::clone(&self.ssh_agent_key_adder);
         let files = Arc::clone(&self.host_user_files);

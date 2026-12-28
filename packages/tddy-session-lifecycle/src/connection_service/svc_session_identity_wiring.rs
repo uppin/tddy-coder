@@ -154,14 +154,14 @@ impl super::DaemonSessionHost {
                 backend: self.spawn_backend(),
                 agent_socket,
                 asker,
-                loading: tddy_ssh_key::KeyLoading {
-                    lifetime: tddy_ssh_key::KeyLifetime::from_config_seconds(
+                loading: tddy_ssh_key_api::api::KeyLoading {
+                    lifetime: tddy_ssh_key_api::api::KeyLifetime::from_config_seconds(
                         self.config()
                             .ssh_keys
                             .as_ref()
                             .and_then(|keys| keys.agent_lifetime_seconds),
                     ),
-                    site: tddy_ssh_key::KeySite::DaemonHost {
+                    site: tddy_ssh_key_api::api::KeySite::DaemonHost {
                         askpass: tddy_agent_launch::clone_ssh_env::resolve_askpass_path(),
                     },
                 },

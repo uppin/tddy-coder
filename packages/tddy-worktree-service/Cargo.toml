@@ -9,8 +9,9 @@ name = "tddy_worktree_service"
 path = "src/lib.rs"
 
 [dependencies]
-# `KeyOperation`, `PromptWait`, `SshDestination`: what `GitKeyGate` is asked (`#key-unlock` 5/7).
-tddy-ssh-key = { path = "../tddy-ssh-key" }
+# `KeyOperation`, `PromptWait`, `SshDestination`: what `GitKeyGate` is asked (`#key-unlock` 5/7)
+# — now the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a
+# Cargo manifest names no interface, so none is listed here.
 # `test_util` is ungated, as `tddy-daemon`'s is, so the integration suites can reach it.
 tempfile = "3"
 anyhow = "1"

@@ -46,6 +46,7 @@ filegroup(
         ".config/livekit-server.image",
         # The suites that spawn `tddy-askpass` declare it there (`askpass_helper_shipping`).
         "//packages/tddy-agent-launch:BUILD.bazel",
+        "//packages/tddy-daemon:BUILD.bazel",
         "//packages/tddy-daemon-rpc:BUILD.bazel",
     ],
     visibility = ["//visibility:public"],

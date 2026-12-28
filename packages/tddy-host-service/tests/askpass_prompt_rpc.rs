@@ -169,18 +169,18 @@ async fn the_decrypted_answer_appears_in_no_log_line_or_error() {
 
 /// The milliseconds the prompt `host` raises for a request waiting `wait` lives, as issued: its
 /// expiry, less the moment the request was made (within the time the issue itself took).
-async fn the_lifetime_of_a_prompt_waiting(wait: tddy_ssh_key::PromptWait) -> (i64, i64) {
+async fn the_lifetime_of_a_prompt_waiting(wait: tddy_ssh_key_api::api::PromptWait) -> (i64, i64) {
     let host = a_host().await;
     let endpoint = Arc::clone(&host.endpoint);
     let before = now_unix_ms();
     let asking = tokio::spawn(async move {
-        let context = tddy_ssh_key::PromptContext {
+        let context = tddy_ssh_key_api::api::PromptContext {
             session_id: Some("s-1".to_string()),
-            operation: tddy_ssh_key::KeyOperation::AgentGit,
+            operation: tddy_ssh_key_api::api::KeyOperation::AgentGit,
         };
-        tddy_ssh_key::OperatorPassphrase::ask(
+        tddy_ssh_key_api::api::OperatorPassphrase::ask(
             endpoint.as_ref(),
-            tddy_ssh_key::PassphraseRequest {
+            tddy_ssh_key_api::api::PassphraseRequest {
                 operator: OPERATOR,
                 subject: KEY_SUBJECT,
                 wait,
@@ -204,8 +204,10 @@ async fn the_lifetime_of_a_prompt_waiting(wait: tddy_ssh_key::PromptWait) -> (i6
 async fn a_mid_session_prompt_expires_after_ten_minutes_and_a_start_prompt_after_two() {
     // Given the loader asking ada once mid-session and once at a start
     // When each prompt is shown to her
-    let mid_session = the_lifetime_of_a_prompt_waiting(tddy_ssh_key::PromptWait::MidSession).await;
-    let at_start = the_lifetime_of_a_prompt_waiting(tddy_ssh_key::PromptWait::AtStart).await;
+    let mid_session =
+        the_lifetime_of_a_prompt_waiting(tddy_ssh_key_api::api::PromptWait::MidSession).await;
+    let at_start =
+        the_lifetime_of_a_prompt_waiting(tddy_ssh_key_api::api::PromptWait::AtStart).await;
 
     // Then the mid-session one lives ten minutes and the start one two, from when it was asked
     let lives = |(least, most): (i64, i64), millis: i64| least <= millis && millis <= most;
@@ -222,16 +224,16 @@ async fn a_loader_ask_nobody_waits_on_any_more_withdraws_its_prompt() {
     let host = a_host().await;
     let endpoint = Arc::clone(&host.endpoint);
     let asking = tokio::spawn(async move {
-        let context = tddy_ssh_key::PromptContext {
+        let context = tddy_ssh_key_api::api::PromptContext {
             session_id: Some("s-1".to_string()),
-            operation: tddy_ssh_key::KeyOperation::Clone,
+            operation: tddy_ssh_key_api::api::KeyOperation::Clone,
         };
-        tddy_ssh_key::OperatorPassphrase::ask(
+        tddy_ssh_key_api::api::OperatorPassphrase::ask(
             endpoint.as_ref(),
-            tddy_ssh_key::PassphraseRequest {
+            tddy_ssh_key_api::api::PassphraseRequest {
                 operator: OPERATOR,
                 subject: KEY_SUBJECT,
-                wait: tddy_ssh_key::PromptWait::MidSession,
+                wait: tddy_ssh_key_api::api::PromptWait::MidSession,
                 context: &context,
             },
         )
@@ -334,7 +336,7 @@ async fn a_plaintext_answer_needs_no_decryption_and_a_declined_prompt_refuses() 
         .answer_plaintext(
             &first.prompt_id,
             OPERATOR,
-            tddy_ssh_key::Passphrase::from_plaintext(SECRET.as_bytes().to_vec()),
+            tddy_ssh_key_api::api::Passphrase::from_plaintext(SECRET.as_bytes().to_vec()),
             now_unix_ms(),
         )
         .expect("her own prompt takes her answer");

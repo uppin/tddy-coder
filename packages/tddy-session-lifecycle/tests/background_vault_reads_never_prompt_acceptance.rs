@@ -27,7 +27,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_lifecycle::connection_service::{DaemonSessionHost, HostLiveness};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_ssh_key::{AskpassOutcome, Passphrase};
+use tddy_ssh_key_api::api::{AskpassOutcome, Passphrase};
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
 
 const PROJECT: &str = "11111111-2222-4333-8444-555555555555";

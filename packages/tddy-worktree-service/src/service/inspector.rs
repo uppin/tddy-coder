@@ -68,7 +68,7 @@ impl WorktreeServiceImpl {
                         operator: github_user,
                         session_id: Some(req.session_id.trim().to_string()),
                         operation: sync_operation_of(op_label),
-                        wait: tddy_ssh_key::PromptWait::MidSession,
+                        wait: tddy_ssh_key_api::api::PromptWait::MidSession,
                     },
                 )
                 .await
@@ -144,10 +144,10 @@ impl WorktreeServiceImpl {
 
 /// The key operation a sync op's caller is asked about: the push for `PushWorktree`, a fetch for
 /// the pull and the sync-state read — every one of them fetches first (`#key-unlock` 5/7).
-fn sync_operation_of(op_label: &str) -> tddy_ssh_key::KeyOperation {
+fn sync_operation_of(op_label: &str) -> tddy_ssh_key_api::api::KeyOperation {
     if op_label == "PushWorktree" {
-        tddy_ssh_key::KeyOperation::Push
+        tddy_ssh_key_api::api::KeyOperation::Push
     } else {
-        tddy_ssh_key::KeyOperation::Fetch
+        tddy_ssh_key_api::api::KeyOperation::Fetch
     }
 }

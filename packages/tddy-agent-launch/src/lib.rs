@@ -170,5 +170,4 @@ mod tool_session_route_tests;
 #[cfg(test)]
 mod codebase_connection_guidance_tests;
 use tddy_ssh_key::login_run;
-pub use tddy_ssh_key::{key_settle, target_git_key};
 mod session_list_feed_task;
