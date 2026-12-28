@@ -41,7 +41,7 @@ impl SplitSessions {
 /// above this crate (`tddy-daemon-rpc`'s catalogue, probing an agent's models) resolves the binary
 /// exactly the way session start does, without holding the host.
 pub fn resolve_tddy_tools_path(config: &DaemonConfig) -> Result<PathBuf, Status> {
-    tddy_daemon_kernel::config::toolchain(&config)
+    tddy_daemon_kernel::config::toolchain(config)
         .binary("tddy-tools")
         .map_err(|e| {
             log::error!("resolve_tddy_tools_path: {e}");

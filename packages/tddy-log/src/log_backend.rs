@@ -6,7 +6,6 @@
 //! map to level filters and output destinations (stderr, stdout, file, buffer, mute).
 
 use log::{Level, Log, Metadata, Record};
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

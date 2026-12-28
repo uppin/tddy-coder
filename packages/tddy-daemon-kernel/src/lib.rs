@@ -41,8 +41,7 @@
 //!   Every subsystem that carries handlers out would otherwise copy it again, once per crate.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex as StdMutex};
+use std::sync::Mutex as StdMutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub(crate) use tddy_metrics_api::api as metrics_api;
 
