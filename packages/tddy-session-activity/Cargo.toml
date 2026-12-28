@@ -89,7 +89,7 @@ rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tddy-workflow = { path = "../tddy-workflow" }
 # `stack_plan_json_from_store` seeds a session's work queue through the changeset fixtures.
-tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
+tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 # The session-metadata builder for `session_reader`'s liveness tests. Depends on nothing that
 # depends on this crate.
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.

@@ -823,11 +823,6 @@
       "to": "tddy-zed-extensions"
     },
     {
-      "row": "P203",
-      "from": "tddy-livekit",
-      "to": "tddy-changeset"
-    },
-    {
       "row": "P205",
       "from": "tddy-lsp-executor",
       "to": "tddy-build"
@@ -965,11 +960,6 @@
     {
       "row": "P244",
       "from": "tddy-session-actions",
-      "to": "tddy-changeset"
-    },
-    {
-      "row": "P245",
-      "from": "tddy-session-activity",
       "to": "tddy-changeset"
     },
     {
@@ -2013,11 +2003,6 @@
       "to": "tddy-graph"
     },
     {
-      "row": "T1",
-      "from": "tddy-agent-launch",
-      "to": "tddy-changeset"
-    },
-    {
       "row": "T4",
       "from": "tddy-daemon-auth",
       "to": "tddy-accounts"
@@ -2031,11 +2016,6 @@
       "row": "T6",
       "from": "tddy-daemon-auth",
       "to": "tddy-ssh-key"
-    },
-    {
-      "row": "T8",
-      "from": "tddy-daemon-rpc",
-      "to": "tddy-changeset"
     },
     {
       "row": "T9",
@@ -2103,11 +2083,6 @@
       "to": "tddy-livekit"
     },
     {
-      "row": "T30",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-changeset"
-    },
-    {
       "row": "T31",
       "from": "tddy-session-lifecycle",
       "to": "tddy-daemon-livekit"
@@ -2158,11 +2133,6 @@
       "to": "tddy-projects"
     },
     {
-      "row": "T43",
-      "from": "tddy-tool-engine",
-      "to": "tddy-changeset"
-    },
-    {
       "row": "T44",
       "from": "tddy-tool-engine",
       "to": "tddy-session-lifecycle"
@@ -2176,16 +2146,6 @@
       "row": "T48",
       "from": "tddy-tools",
       "to": "tddy-github"
-    },
-    {
-      "row": "T49",
-      "from": "tddy-work-queue",
-      "to": "tddy-changeset"
-    },
-    {
-      "row": "T50",
-      "from": "tddy-workflow-recipes",
-      "to": "tddy-changeset"
     },
     {
       "row": "T51",

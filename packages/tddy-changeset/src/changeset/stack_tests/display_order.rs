@@ -1,3 +1,4 @@
+use crate::changeset::WorkQueueGraph;
 use crate::{WorkItem, WorkQueue};
 
 /// A node with the stated id, parents and recorded position, and nothing else set.

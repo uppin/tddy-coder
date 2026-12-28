@@ -379,7 +379,7 @@ pub fn notification_for_agent_tool_call(
     os_user: &str,
     label: &str,
     tool_name: &str,
-    activity: Option<tddy_changeset::agent_activity::ActivityItemNotice>,
+    activity: Option<tddy_changeset_format::agent_activity::ActivityItemNotice>,
     at_unix_ms: u64,
 ) -> SessionNotification {
     SessionNotification {

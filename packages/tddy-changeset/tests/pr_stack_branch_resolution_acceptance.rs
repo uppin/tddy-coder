@@ -19,6 +19,7 @@ use tddy_changeset::session_lifecycle::unified_session_dir_path;
 use tddy_changeset::session_metadata::{
     write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
+use tddy_changeset::WorkQueueGraph;
 
 // --- builders ---------------------------------------------------------------
 

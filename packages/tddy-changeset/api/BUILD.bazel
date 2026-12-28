@@ -1,0 +1,17 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_changeset",
+    crates = [
+        "chrono",
+        "log",
+        "serde",
+        "serde_json",
+        "serde_yaml",
+    ],
+    deps = [
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-session-store/api:api",
+    ],
+)

@@ -3,7 +3,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-session-activity",
     deps = [
-        "//packages/tddy-changeset",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-core",
         "//packages/tddy-daemon-extensions",
@@ -22,6 +22,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-fs-testing",
         "//packages/tddy-workflow",

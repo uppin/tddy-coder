@@ -176,7 +176,7 @@ impl Orchestrator {
     fn record_the_plan(&self, repo_path: Option<PathBuf>) -> &Self {
         let dir = self.session_dir(ORCHESTRATOR);
         fs::create_dir_all(&dir).unwrap();
-        tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
             std::sync::Arc::new(tddy_fs::DiskFs),
             &dir,
             Changeset {

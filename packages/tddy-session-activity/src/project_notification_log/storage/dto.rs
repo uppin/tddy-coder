@@ -69,7 +69,7 @@ struct MessageDto {
 }
 
 /// A tool call that ended, as a record carries it — the field-for-field JSON mirror of
-/// `tddy_changeset::agent_activity::ActivityItemNotice` the log keeps, so a record survives
+/// `tddy_changeset_format::agent_activity::ActivityItemNotice` the log keeps, so a record survives
 /// replay and a relay unchanged.
 #[derive(Serialize, Deserialize)]
 struct ActivityNoticeDto {

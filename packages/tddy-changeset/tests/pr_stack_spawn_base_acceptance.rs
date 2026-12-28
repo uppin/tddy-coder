@@ -14,6 +14,7 @@
 //! PRD: docs/ft/coder/pr-stack-live-status.md § capability 5.
 
 use tddy_changeset::changeset::{GithubPrStatus, WorkItem, WorkQueue};
+use tddy_changeset::WorkQueueGraph;
 use tddy_session_store_api::api::error::WorkflowError;
 
 // --- builders ---------------------------------------------------------------

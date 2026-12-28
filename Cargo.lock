@@ -12249,7 +12249,7 @@ dependencies = [
  "tddy-accounts",
  "tddy-actions",
  "tddy-actions-testing",
- "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-cli-sessions",
  "tddy-coding-agent-specs",
  "tddy-core",
@@ -12499,6 +12499,8 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tddy-changeset",
+ "tddy-changeset-fixtures",
+ "tddy-changeset-format",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-graph",
@@ -12507,6 +12509,34 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
+]
+
+[[package]]
+name = "tddy-changeset-fixtures"
+version = "0.1.0"
+dependencies = [
+ "serde_yaml",
+ "tddy-changeset-format",
+ "tddy-fs-contract",
+ "tempfile",
+]
+
+[[package]]
+name = "tddy-changeset-format"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "log",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-workflow",
+ "tempfile",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -13089,7 +13119,7 @@ dependencies = [
  "tddy-agent-launch",
  "tddy-app-debug",
  "tddy-automations",
- "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-code-restructuring",
  "tddy-coding-agent-specs",
  "tddy-coding-subagent",
@@ -13704,7 +13734,7 @@ dependencies = [
  "serial_test",
  "tddy-actions",
  "tddy-agent-backend",
- "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-coder",
  "tddy-coding-agent-specs",
  "tddy-core",
@@ -14672,6 +14702,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-daemon-extensions",
@@ -14845,7 +14876,7 @@ dependencies = [
  "tddy-actions-testing",
  "tddy-agent-launch",
  "tddy-automations",
- "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-cli-sessions",
  "tddy-coding-agent-specs",
  "tddy-coding-subagent",
@@ -15101,6 +15132,7 @@ version = "0.1.0"
 dependencies = [
  "log",
  "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git",
@@ -15445,7 +15477,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-automations",
- "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-discovery",
@@ -15775,7 +15807,7 @@ dependencies = [
  "rstest 0.24.0",
  "serde",
  "serde_json",
- "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -15816,6 +15848,7 @@ dependencies = [
  "serde_yaml",
  "tddy-agent-backend",
  "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-graph",
@@ -15842,7 +15875,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-changeset",
+ "tddy-changeset-fixtures",
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",

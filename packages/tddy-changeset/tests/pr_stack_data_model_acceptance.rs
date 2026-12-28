@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use tddy_changeset::changeset::{
     read_changeset_on, GithubPrStatus, PrInternalStatus, WorkItem, WorkQueue,
 };
+use tddy_changeset::WorkQueueGraph;
 
 fn scratch(label: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!(

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use tddy_changeset::tab_roster::{
+use tddy_changeset_format::tab_roster::{
     write_tab_roster_on, LaunchNode, TabEntry, TabRoster, START_PROPERTY,
 };
 use tddy_cli_sessions::process_start::process_start;

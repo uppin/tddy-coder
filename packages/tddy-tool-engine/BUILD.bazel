@@ -19,7 +19,8 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-workspace-bins",
-        "//packages/tddy-changeset",
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-fs-testing",
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-session-lifecycle",

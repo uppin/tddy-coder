@@ -283,7 +283,8 @@ fn topo_order_cycle_returns_error() {
 
 mod display_order;
 
-use crate::work_queue_fixtures::{a_stack_host, queue_id_of, stack_on_disk};
+use super::WorkQueueGraph;
+use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, queue_id_of, stack_on_disk};
 
 fn a_plain_node(node_id: &str) -> WorkItem {
     WorkItem {
@@ -352,7 +353,10 @@ fn a_session_that_owns_a_queue_reads_it_from_its_own_directory() {
     // When
     let record = host
         .store()
-        .read(crate::work_queue_fixtures::A_PROJECT, "orch")
+        .read(
+            tddy_changeset_fixtures::work_queue_fixtures::A_PROJECT,
+            "orch",
+        )
         .unwrap();
 
     // Then

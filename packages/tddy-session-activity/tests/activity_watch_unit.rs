@@ -6,7 +6,7 @@
 
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use tddy_changeset::agent_activity::AgentActivityRecord;
+use tddy_changeset_format::agent_activity::AgentActivityRecord;
 use tddy_session_activity::session_watches::activity::{
     ActivityFilter, ActivityFilterRefusal, ActivityItemNotice, ActivityStatus,
     ACTIVITY_TEXT_MAX_BYTES,

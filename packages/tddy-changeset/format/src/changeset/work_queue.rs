@@ -4,7 +4,6 @@
 //! alongside it — which is why it was the first seam the 964-line file offered.
 
 use super::model::{GithubPrStatus, PrInternalStatus};
-use crate::error::WorkflowError;
 use std::collections::BTreeMap;
 use tddy_workflow::ids::WorkflowState;
 
@@ -219,60 +218,6 @@ impl WorkQueue {
         let group_id = self.node(item_id)?.member_of.as_deref()?;
         self.node(group_id).filter(|group| group.is_group())
     }
-
-    /// Kahn topological sort over node_id/parents relationships.
-    /// Returns ordered list of node_ids (leaves last). Cycle → WorkflowError::ChangesetInvalid.
-    pub fn topo_order(&self) -> Result<Vec<String>, WorkflowError> {
-        use std::collections::VecDeque;
-
-        // In-degree = number of parents that exist as nodes in this stack.
-        let known: std::collections::HashSet<&str> =
-            self.nodes.iter().map(|n| n.node_id.as_str()).collect();
-        let mut in_degree: BTreeMap<&str, usize> = BTreeMap::new();
-        // children[parent] = nodes that depend on `parent`.
-        let mut children: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-        for node in &self.nodes {
-            in_degree.entry(node.node_id.as_str()).or_insert(0);
-            for parent in &node.parents {
-                if known.contains(parent.as_str()) {
-                    *in_degree.entry(node.node_id.as_str()).or_insert(0) += 1;
-                    children
-                        .entry(parent.as_str())
-                        .or_default()
-                        .push(node.node_id.as_str());
-                }
-            }
-        }
-
-        let mut queue: VecDeque<&str> = in_degree
-            .iter()
-            .filter(|(_, &d)| d == 0)
-            .map(|(&id, _)| id)
-            .collect();
-        let mut order: Vec<String> = Vec::with_capacity(self.nodes.len());
-        while let Some(id) = queue.pop_front() {
-            order.push(id.to_string());
-            if let Some(deps) = children.get(id) {
-                for &child in deps {
-                    let d = in_degree.get_mut(child).expect("child has in-degree entry");
-                    *d -= 1;
-                    if *d == 0 {
-                        queue.push_back(child);
-                    }
-                }
-            }
-        }
-
-        if order.len() != self.nodes.len() {
-            return Err(WorkflowError::ChangesetInvalid(format!(
-                "cycle detected in PR-stack DAG: only {} of {} nodes orderable",
-                order.len(),
-                self.nodes.len()
-            )));
-        }
-        Ok(order)
-    }
-
     /// The order the stack's rows are *read* in: node ids sorted by their persisted
     /// [`WorkItem::display_order`], falling back to [`WorkQueue::topo_order`] for the nodes that carry
     /// none.
@@ -295,10 +240,12 @@ impl WorkQueue {
     /// ones can render a child above its parent. Aligning the two would be a decision, not a tidy-up.
     #[must_use]
     pub fn display_order(&self) -> Vec<String> {
-        let topo_index: BTreeMap<String, usize> = self
-            .topo_order()
-            .map(|order| order.into_iter().zip(0..).collect())
-            .unwrap_or_default();
+        let (topo, complete) = self.topo_order_partial();
+        let topo_index: BTreeMap<String, usize> = if complete {
+            topo.into_iter().zip(0..).collect()
+        } else {
+            BTreeMap::new()
+        };
 
         let mut ordered: Vec<&WorkItem> = self.nodes.iter().collect();
         ordered.sort_by_key(|node| {
@@ -351,49 +298,56 @@ impl WorkQueue {
             refs
         }
     }
+}
 
-    /// Resolve the base ref a child worktree for `node_id` must branch off.
-    ///
-    /// Enforces bottom-up ordering first: if any non-merged parent owns no `branch`, spawning is
-    /// refused with a `ChangesetInvalid` error naming that parent, because there is no ref to base
-    /// onto. Merged parents are skipped, not required. A parent's child *session* plays no part in
-    /// this decision — a branch can be built on whether or not a session is still attached to it
-    /// (see [`resolve_stack_node_branch`], which hydrates a node's branch from its child session
-    /// when the node itself never recorded one).
-    ///
-    /// Otherwise returns the nearest non-merged ancestor's `origin/<branch>` (the first
-    /// `effective_base_refs` entry), or `stack_bottom_base` for a root node or a node whose
-    /// parents are all merged.
-    pub fn base_ref_for_spawn(
-        &self,
-        node_id: &str,
-        stack_bottom_base: &str,
-    ) -> Result<String, WorkflowError> {
-        if let Some(node) = self.node(node_id) {
-            for parent_id in &node.parents {
-                if let Some(parent) = self.node(parent_id) {
-                    if !parent.is_skipped() && parent.branch.is_none() {
-                        return Err(WorkflowError::ChangesetInvalid(format!(
-                            "cannot spawn node '{node_id}': non-merged parent '{parent_id}' has no branch to base onto yet"
-                        )));
+impl WorkQueue {
+    /// The Kahn sort [`WorkQueue::display_order`] sorts by, without the error type: the ordered
+    /// node ids so far, and whether every node was orderable (a cycle stops the sort early).
+    /// The `topo_order` and `base_ref_for_spawn` the callers see are the implementation's
+    /// `WorkQueueGraph` trait, which turns the incomplete sort into the workflow error — this
+    /// is the one they share, public so the trait implementation can reach it.
+    pub fn topo_order_partial(&self) -> (Vec<String>, bool) {
+        use std::collections::VecDeque;
+
+        // In-degree = number of parents that exist as nodes in this stack.
+        let known: std::collections::HashSet<&str> =
+            self.nodes.iter().map(|n| n.node_id.as_str()).collect();
+        let mut in_degree: BTreeMap<&str, usize> = BTreeMap::new();
+        // children[parent] = nodes that depend on `parent`.
+        let mut children: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for node in &self.nodes {
+            in_degree.entry(node.node_id.as_str()).or_insert(0);
+            for parent in &node.parents {
+                if known.contains(parent.as_str()) {
+                    *in_degree.entry(node.node_id.as_str()).or_insert(0) += 1;
+                    children
+                        .entry(parent.as_str())
+                        .or_default()
+                        .push(node.node_id.as_str());
+                }
+            }
+        }
+
+        let mut queue: VecDeque<&str> = in_degree
+            .iter()
+            .filter(|(_, &d)| d == 0)
+            .map(|(&id, _)| id)
+            .collect();
+        let mut order: Vec<String> = Vec::with_capacity(self.nodes.len());
+        while let Some(id) = queue.pop_front() {
+            order.push(id.to_string());
+            if let Some(deps) = children.get(id) {
+                for &child in deps {
+                    let d = in_degree.get_mut(child).expect("child has in-degree entry");
+                    *d -= 1;
+                    if *d == 0 {
+                        queue.push_back(child);
                     }
                 }
             }
         }
 
-        let refs = self.effective_base_refs(node_id, stack_bottom_base);
-        Ok(refs
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| stack_bottom_base.to_string()))
+        let complete = order.len() == self.nodes.len();
+        (order, complete)
     }
 }
-
-mod session_stack;
-pub use session_stack::{
-    link_work_item_to_session, read_session_stack, read_stack_with_resolved_branches,
-    resolve_stack_node_branch, sync_stack_node_from_child, update_stack_atomic,
-};
-
-#[cfg(test)]
-mod stack_tests;

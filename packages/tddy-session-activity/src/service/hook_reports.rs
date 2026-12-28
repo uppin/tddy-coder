@@ -441,7 +441,8 @@ impl ActivityServiceImpl {
         // log record the call, so an unwatched session's calls evict nothing from any window.
         // One event per call: the `PreToolUse` notification above raises none.
         let activity = if req.event == "PostToolUse" {
-            let notice = tddy_changeset::agent_activity::ActivityItemNotice::of_record(&record);
+            let notice =
+                tddy_changeset_format::agent_activity::ActivityItemNotice::of_record(&record);
             match notice {
                 Some(notice)
                     if self

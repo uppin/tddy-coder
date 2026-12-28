@@ -2,22 +2,18 @@
 //!
 //! A work queue lives in its owning session's directory, so a test needs the layout the daemon lays
 //! out — a session directory at `<base>/sessions/<id>` with a `.session.yaml` naming its project —
-//! not a bare temp directory. Compiled only for this crate's own tests and for
-//! crates that ask for the `test-support` feature in their `[dev-dependencies]`.
+//! not a bare temp directory. The layout is written through the filesystem port the test names,
+//! over the record values of `tddy-changeset-format`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_changeset_format::session_metadata::{
+    InitialToolSessionMetadataOpts, SessionMetadata, SESSION_METADATA_FILENAME,
+};
+use tddy_changeset_format::session_work_queue::SessionWorkQueues;
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::{changeset, session_lifecycle};
 use tddy_fs_contract::Fs;
-
-use crate::changeset::{
-    read_session_stack, update_stack_atomic, write_changeset_on, Changeset, WorkQueue,
-};
-use crate::session_lifecycle::unified_session_dir_path;
-use crate::session_metadata::{
-    write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
-};
-use crate::session_work_queue::SessionWorkQueues;
-use crate::work_queue_store::WorkQueueStore;
 
 /// The project every fixture session belongs to.
 pub const A_PROJECT: &str = "proj-test";
@@ -27,7 +23,6 @@ pub struct AStackHost {
     root: tempfile::TempDir,
     fs: Arc<dyn Fs>,
 }
-
 /// An empty host, its records written through `fs` (the disk, for every reader of them).
 pub fn a_stack_host(fs: Arc<dyn Fs>) -> AStackHost {
     AStackHost {
@@ -55,7 +50,7 @@ impl AStackHost {
     /// The directory of session `session_id`, with `.session.yaml` naming [`A_PROJECT`] and
     /// `changeset` as its manifest. The session owns no queue; use [`Self::orchestrator`] for one
     /// that does.
-    pub fn session(&self, session_id: &str, changeset: Changeset) -> PathBuf {
+    pub fn session(&self, session_id: &str, changeset: changeset::model::Changeset) -> PathBuf {
         self.session_of_project(session_id, A_PROJECT, changeset)
     }
 
@@ -64,30 +59,26 @@ impl AStackHost {
         &self,
         session_id: &str,
         project_id: &str,
-        changeset: Changeset,
+        changeset: changeset::model::Changeset,
     ) -> PathBuf {
-        let dir = unified_session_dir_path(self.base(), session_id);
+        let dir = session_lifecycle::unified_session_dir_path(self.base(), session_id);
         self.fs.create_dir_all(&dir).expect("session dir");
-        write_initial_tool_session_metadata_on(
-            &*self.fs,
-            &dir,
-            InitialToolSessionMetadataOpts {
-                project_id: project_id.to_string(),
-                ..InitialToolSessionMetadataOpts::default()
-            },
-        )
-        .expect("write .session.yaml");
-        write_changeset_on(&*self.fs, &dir, &changeset).expect("write changeset.yaml");
+        write_initial_session_metadata(&*self.fs, &dir, project_id);
+        write_changeset_yaml(&*self.fs, &dir, &changeset);
         dir
     }
 
     /// A session that owns `stack` as its work queue.
-    pub fn orchestrator(&self, session_id: &str, stack: WorkQueue) -> PathBuf {
+    pub fn orchestrator(
+        &self,
+        session_id: &str,
+        stack: changeset::work_queue::WorkQueue,
+    ) -> PathBuf {
         let dir = self.session(
             session_id,
-            Changeset {
+            changeset::model::Changeset {
                 recipe: Some("pr-stack".to_string()),
-                ..Changeset::default()
+                ..changeset::model::Changeset::default()
             },
         );
         seed_session_stack(Arc::clone(&self.fs), &dir, stack);
@@ -95,9 +86,46 @@ impl AStackHost {
     }
 }
 
+/// Write `.session.yaml` naming `project_id` for the fresh session directory at `dir` — the
+/// record a session start writes, through the port's atomic write.
+fn write_initial_session_metadata(fs: &dyn Fs, dir: &Path, project_id: &str) {
+    let session_id = dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.is_empty())
+        .expect("session dir has a basename")
+        .to_string();
+    let metadata = SessionMetadata::initial_tool(
+        session_id,
+        InitialToolSessionMetadataOpts {
+            project_id: project_id.to_string(),
+            ..InitialToolSessionMetadataOpts::default()
+        },
+    );
+    let contents = serde_yaml::to_string(&metadata).expect("serialize .session.yaml");
+    fs.write_atomic(
+        &dir.join(SESSION_METADATA_FILENAME),
+        contents.as_bytes(),
+        None,
+    )
+    .expect("write .session.yaml");
+}
+
+/// Write `changeset` as the `changeset.yaml` of the session directory at `dir`, through the
+/// port's atomic write — the same serialization and the same write the store's own writer does.
+fn write_changeset_yaml(fs: &dyn Fs, dir: &Path, cs: &changeset::model::Changeset) {
+    let contents = serde_yaml::to_string(cs).expect("serialize changeset.yaml");
+    fs.write_atomic(&dir.join("changeset.yaml"), contents.as_bytes(), None)
+        .expect("write changeset.yaml");
+}
+
 /// Make `stack` the work queue of the session at `session_dir`, giving the session a queue first
 /// when it owns none (as its start would have).
-pub fn seed_session_stack(fs: Arc<dyn Fs>, session_dir: &Path, stack: WorkQueue) {
+pub fn seed_session_stack(
+    fs: Arc<dyn Fs>,
+    session_dir: &Path,
+    stack: changeset::work_queue::WorkQueue,
+) {
     let sessions_dir = session_dir.parent().expect("a session directory");
     let session_id = session_dir
         .file_name()
@@ -110,20 +138,39 @@ pub fn seed_session_stack(fs: Arc<dyn Fs>, session_dir: &Path, stack: WorkQueue)
             .create_for_session(&session_id, A_PROJECT, 0)
             .expect("create the session's queue");
     }
-    update_stack_atomic(fs, session_dir, |s| *s = stack).expect("seed the session's stack");
+    queues
+        .update(&session_id, |s| *s = stack)
+        .expect("seed the session's stack");
 }
 
 /// The work queue of the session at `session_dir`.
-pub fn stack_on_disk(fs: Arc<dyn Fs>, session_dir: &Path) -> WorkQueue {
-    read_session_stack(fs, session_dir)
+pub fn stack_on_disk(fs: Arc<dyn Fs>, session_dir: &Path) -> changeset::work_queue::WorkQueue {
+    let queues = SessionWorkQueues::with_fs(session_dir.parent().expect("a session directory"), fs);
+    queues
+        .read(
+            session_dir
+                .file_name()
+                .expect("a session directory")
+                .to_string_lossy()
+                .as_ref(),
+        )
         .expect("read the session's stack")
         .expect("the session names a stack")
+        .queue
 }
 
 /// The id of the queue the session at `session_dir` owns — its own session id — or `None` when it
 /// owns none.
 pub fn queue_id_of(fs: Arc<dyn Fs>, session_dir: &Path) -> Option<String> {
-    read_session_stack(fs, session_dir)
+    let queues = SessionWorkQueues::with_fs(session_dir.parent().expect("a session directory"), fs);
+    queues
+        .read(
+            session_dir
+                .file_name()
+                .expect("a session directory")
+                .to_string_lossy()
+                .as_ref(),
+        )
         .expect("read the session's queue")
         .map(|_| {
             session_dir
@@ -145,17 +192,9 @@ pub struct ASessionDir {
 /// A host holding one empty session directory.
 pub fn a_stack_session_dir(fs: Arc<dyn Fs>) -> ASessionDir {
     let host = a_stack_host(Arc::clone(&fs));
-    let dir = unified_session_dir_path(host.base(), "orch");
+    let dir = session_lifecycle::unified_session_dir_path(host.base(), "orch");
     fs.create_dir_all(&dir).expect("session dir");
-    write_initial_tool_session_metadata_on(
-        &*fs,
-        &dir,
-        InitialToolSessionMetadataOpts {
-            project_id: A_PROJECT.to_string(),
-            ..InitialToolSessionMetadataOpts::default()
-        },
-    )
-    .expect("write .session.yaml");
+    write_initial_session_metadata(&*fs, &dir, A_PROJECT);
     ASessionDir { host, dir }
 }
 
@@ -177,25 +216,14 @@ impl ASessionDir {
 pub fn write_changeset_with_stack(
     fs: Arc<dyn Fs>,
     session_dir: &Path,
-    changeset: Changeset,
-    stack: Option<WorkQueue>,
+    changeset: changeset::model::Changeset,
+    stack: Option<changeset::work_queue::WorkQueue>,
 ) {
     fs.create_dir_all(session_dir).expect("session dir");
-    if !session_dir
-        .join(crate::session_metadata::SESSION_METADATA_FILENAME)
-        .exists()
-    {
-        write_initial_tool_session_metadata_on(
-            &*fs,
-            session_dir,
-            InitialToolSessionMetadataOpts {
-                project_id: A_PROJECT.to_string(),
-                ..InitialToolSessionMetadataOpts::default()
-            },
-        )
-        .expect("write .session.yaml");
+    if !session_dir.join(SESSION_METADATA_FILENAME).exists() {
+        write_initial_session_metadata(&*fs, session_dir, A_PROJECT);
     }
-    write_changeset_on(&*fs, session_dir, &changeset).expect("write changeset.yaml");
+    write_changeset_yaml(&*fs, session_dir, &changeset);
     if let Some(stack) = stack {
         seed_session_stack(fs, session_dir, stack);
     }
