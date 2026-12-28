@@ -18,6 +18,7 @@
 | 2026-12-25 | 684 | **worse** by 2 (682 → 684): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 | 2026-12-26 | 690 | **worse** by 6 (684 → 690): `#flat-deps` 1/15 (#1371) passes the filesystem port at its sandbox calls. Split deferred, see the PR |
 | 2026-12-26 | 693 | **worse** by 3 (690 → 693): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-28 | 693 | **unchanged** (693 → 693) in #1473 (`#flat-ports` 3/16): only the sandbox socket-path call's name changed (`short_ipc_socket_path_on`). Not split: this PR did not grow it |
 
 ## What the tool found
 

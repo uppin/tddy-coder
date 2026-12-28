@@ -4,9 +4,15 @@ Platform-agnostic sandbox abstraction for confined agent sessions.
 
 ## Crates
 
-| Crate | Role |
-|-------|------|
-| `tddy-sandbox` | `SandboxSpec`, `SandboxHandle`, `SandboxError`, `SandboxContextDir`, spawn facade |
+The crate is three parts. The deep module `tddy-sandbox` decides what a jail may reach and launches
+the platform runner; its values and its pure rules are the parts beside it, both re-exported at the
+crate root (and through the interface), so every `tddy_sandbox::…` path a caller had keeps working.
+
+| Crate | Class | Role |
+|-------|------|------|
+| `tddy-sandbox/api` (`tddy_sandbox_api`) | `:api` | The interface: the plan and spec values a caller assembles a jail from (`SandboxBuilder`, `SandboxPlan`, `SandboxSpec`, the mount/read/copy/symlink/secret/policy/network/limits sub-specs), the egress policy (`network.rs`), `SandboxError`, the log-name constants — and `tddy-sandbox-rules` re-exported, so a caller that may not depend on the implementation reaches everything from one crate. Values and pure rules only: no I/O, no spawn, no deep-module edge. |
+| `tddy-sandbox-rules` | `library` | The pure rules: the context glob and path matching, the context manifest and its diff, the link rules, the managed-codebase preamble, the read baseline (`system_baseline_reads`, `ReadSpec`), `sha256_hex`, `egress_log_path`, `session_id_from(lookup)`, and `SandboxHandle` (it owns the `std::process::Child`; the deep module's spawn code wraps and drives it). No I/O of its own and no jail decision. |
+| `tddy-sandbox` | `deep_module` | `SandboxContextDir`, the context-dir I/O, the log reading and appending, the spec validation and the socket-path lookup (`short_ipc_socket_path_on`), the spawn facade |
 | `tddy-sandbox-runner` | Platform-agnostic in-jail runner (gRPC `SessionChannel` server + `claude` PTY + `HTTPS_PROXY` CONNECT egress shim) **and** the host-side relay (`run_host_relay`, `run_host_relay_with_in_jail_tools`). Ships the `tddy-sandbox-runner` binary, which serves either an agent or — under `--workspace-tools` — a checkout with no agent in the jail at all. |
 | `tddy-sandbox-darwin` | macOS Seatbelt: SBPL template render + `sandbox-exec` spawn (re-exports the runner) |
 | `tddy-sandbox-cgroups` | Linux rootless jail: unprivileged user namespace + network namespace (loopback-only) + private mount namespace + cgroup v2 limits |
@@ -96,9 +102,11 @@ this call site were deleted outright (no dual-path fallback, per this repo's con
 jail. Its fake agent is a script that ignores its argv and runs `exec /bin/sleep 600`. Plain
 `/bin/sleep` handed claude's argv rejected it and exited at once, and the host stops collecting frames
 after `SessionEnded`, so the tool call the test makes never came back. The jail's process group is
-terminated when the test ends, on a failure as much as on a pass, so no runner outlives it. `tddy-daemon-rpc`'s
-`in_jail_conversation_acceptance` uses the same script, through an exec plan, and arms the same guard
-right after the spawn.
+terminated when the test ends, on a failure as much as on a pass, so no runner outlives it.
+`tddy-daemon-rpc/whole/wiring-tests`'s `in_jail_conversation_acceptance` uses the same script,
+through an exec plan, and arms the same guard right after the spawn (the suite lives in the wiring
+tests because it needs the sandbox implementation, which `tddy-daemon-rpc` itself may not depend
+on).
 
 The sandbox-runner's own tonic gRPC server is retained as an independent transport (unaffected by
 the above) for `tddy-sandbox-app`'s standalone demo path and `sandbox_action.rs`'s separate
@@ -223,7 +231,7 @@ Product behaviour is [sandboxed-codebase-mode.md](../../../docs/ft/coder/sandbox
 | `env` | Clean environment (`HOME`/`TMPDIR` redirected into scratch) |
 | `profile_path` | Rendered SBPL file path |
 | `loopback_allow_ports` | Loopback TCP ports allowed in SBPL (gRPC + egress shim) |
-| `ipc_socket` | Short out-of-tree AF_UNIX path for tool IPC: `SandboxSpec::short_ipc_socket_path(session_id)` is `<canonical temp dir>/tddy-<FNV-1a 64 of the whole session id, 16 hex digits>-<daemon pid>.sock` — the whole id, since a UUIDv7's leading characters are its millisecond timestamp and two sessions started together share them; fixed-length, so any session id stays under macOS's 104-byte `sun_path` |
+| `ipc_socket` | Short out-of-tree AF_UNIX path for tool IPC: the `:api`'s pure `SandboxSpec::short_ipc_socket_path(temp_dir_lookup, session_id)` is `<canonical temp dir>/tddy-<FNV-1a 64 of the whole session id, 16 hex digits>-<daemon pid>.sock` — the whole id, since a UUIDv7's leading characters are its millisecond timestamp and two sessions started together share them; fixed-length, so any session id stays under macOS's 104-byte `sun_path`. The deep module's `short_ipc_socket_path_on(fs, session_id)` is the lookup resolved through the filesystem port (canonicalize, falling back to the raw temp dir as before). |
 
 ## Sandbox builder (explicit plan)
 
@@ -248,13 +256,13 @@ allow-lists:
 
 **Strict reads (macOS):** `render_plan(fs, &SandboxPlan)` emits an explicit read allow-list (always
 including the `(literal "/")` dyld-cache root) and **no blanket `(allow file-read*)`**. The audited
-read set lives in one place — `claude_spawn::system_baseline_reads` / `claude_required_reads` (which
-also folds in toolchain dirs and the `claude` binary's `otool -L` deps). Materialization of copies,
-symlinks, and secrets is shared (`materialize.rs`). Backends consume the plan via
-`tddy_sandbox_darwin::{render_plan, spawn_plan}` and `tddy_sandbox_cgroups::{plan_to_bind_mounts,
-spawn_plan}`; the daemon's `build_sandbox_plan` builds it from a generic recipe, the tool definition's
-jail grants and the per-spawn `mounts`. The macOS `render_plan` and `spawn_plan` take the filesystem
-port (`tddy_fs_contract::Fs`) from their caller.
+read set lives in one place — `tddy-sandbox-rules`'s `system_baseline_reads` plus
+`tddy-sandbox`'s `exec_reads` (which folds in toolchain dirs and the binary's `otool -L` deps).
+Materialization of copies, symlinks, and secrets is shared (`materialize.rs`). Backends consume the
+plan via `tddy_sandbox_darwin::{render_plan, spawn_plan}` and
+`tddy_sandbox_cgroups::{plan_to_bind_mounts, spawn_plan}`; the daemon's `build_sandbox_plan` builds
+it from a generic recipe, the tool definition's jail grants and the per-spawn `mounts`. The macOS
+`render_plan` and `spawn_plan` take the filesystem port (`tddy_fs_contract::Fs`) from their caller.
 
 **Env:** `default_runner_env` (shared) produces the clean runner env (`HOME`/`TMPDIR`/`PATH`/… plus
 `CLAUDE_CODE_TMPDIR` so Claude's `/tmp/claude-$UID` runtime dir lands in writable scratch).
@@ -270,7 +278,7 @@ port (`tddy_fs_contract::Fs`) from their caller.
 
 `managed_codebase_preamble(replacements)` renders each agent's tool replacements into the preamble: replaced tools get a per-agent delegation clause (`subagent_new_session`/`subagent_prompt`, plus a note that a prompt still running after its grace period answers `{responseId, pending: true}` and is collected with `subagent_await`), except a replaced **`Shell`**, which gets its own paragraph describing the session-action surface (`request_action` authored by the replacing agent, `list_actions`, `invoke_action`) — see [no-bash-mode.md](../../../docs/ft/coder/no-bash-mode.md).
 
-**Manifest and diff** (`context_manifest`): `ContextManifest::of_worktree(git, root, globs, guidance_files, max_bytes)` lists every allow-listed path with a streamed `sha256` and its size (a link: its target, size 0, the hash of the target's spelling); `diff_manifests(held, served)` decides what a re-sync fetches and deletes, keyed on the hash alone so an unchanged tick transfers nothing. `mark_context_stale`/`clear_context_stale` write and clear a staleness line inside the preamble, so an agent whose sync is failing is told rather than trusting guidance that may have drifted.
+**Manifest and diff** (`context_manifest`): `context_manifest_of_worktree_on(git, fs, root, globs, guidance_files, max_bytes)` lists every allow-listed path with a streamed `sha256` and its size (a link: its target, size 0, the hash of the target's spelling); `diff_manifests(held, served)` decides what a re-sync fetches and deletes, keyed on the hash alone so an unchanged tick transfers nothing. `mark_context_stale`/`clear_context_stale` write and clear a staleness line inside the preamble, so an agent whose sync is failing is told rather than trusting guidance that may have drifted. The manifest and diff values and the diff itself are the rules library's, re-exported.
 
 ## Unsupported platforms
 
@@ -283,6 +291,11 @@ subtree) — `spawn` returns `SandboxError::Unsupported`. Callers map this to gR
 
 - **`tddy-daemon`**: `start_sandboxed_cli_harness_session` (`tddy-agent-launch`), `sandbox_session.rs`
 - **`tddy-tools`**: `sandbox-runner` subcommand (in-jail entrypoint)
+
+The callers that need only the values and pure rules — `tddy-daemon-kernel`, `tddy-sandbox-qemu`,
+`tddy-session-split`, `tddy-session-tool-client`, `tddy-session-lifecycle` — depend on the `:api`
+(`//packages/tddy-sandbox/api`) alone; the wiring crates and the suites that drive a real jail keep
+the implementation.
 
 ## See also
 

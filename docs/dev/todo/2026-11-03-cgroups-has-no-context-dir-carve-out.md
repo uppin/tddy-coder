@@ -2,7 +2,7 @@
 
 **Category:** Gap (new capability, deliberately not added)
 **Source:** `#agent-tools` 10/12 (#799), `TODO(jail-agnostic)` at `packages/tddy-sandbox-cgroups/src/lib.rs`
-(`spawn_plan`) and on `SandboxPlan::context_dir` in `packages/tddy-sandbox/src/builder.rs`
+(`spawn_plan`) and on `SandboxPlan::context_dir` in `packages/tddy-sandbox/api/builder.rs`
 
 ## What is there
 
