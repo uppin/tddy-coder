@@ -185,6 +185,26 @@ impl ABazelHost {
         self.an_old_file(&format!(".cache/bazel-disk-cache/{path}"), unused_for)
     }
 
+    /// A disk-cache entry that takes `megabytes` on disk, last used `unused_for` ago.
+    pub fn a_disk_cache_entry_of(
+        &self,
+        path: &str,
+        megabytes: usize,
+        unused_for: Duration,
+    ) -> PathBuf {
+        let entry = self.a_disk_cache_entry(path, unused_for);
+        let last_used = std::fs::metadata(&entry)
+            .and_then(|metadata| metadata.modified())
+            .expect("the entry's last use");
+        std::fs::write(&entry, vec![1; megabytes * 1024 * 1024]).expect("the entry's content");
+        std::fs::File::options()
+            .write(true)
+            .open(&entry)
+            .and_then(|file| file.set_modified(last_used))
+            .expect("the entry's last use, kept");
+        entry
+    }
+
     pub fn bazel_calls(&self) -> Vec<String> {
         std::fs::read_to_string(self.root().join("bazel-calls"))
             .unwrap_or_default()
