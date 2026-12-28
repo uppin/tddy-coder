@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspError, LspKey, LspRegistry};
-use tddy_task::{TaskId, TaskRegistry};
+use tddy_task_api::api::{TaskId, Tasks};
+use tddy_task_contract::MemTasks;
 
 fn fake_allow_list() -> LspAllowList {
     let mut allow = LspAllowList::new();
@@ -28,7 +29,7 @@ fn key(root: &str) -> LspKey {
     }
 }
 
-async fn wait_for_terminal(tasks: &TaskRegistry, id: &TaskId) {
+async fn wait_for_terminal(tasks: &Arc<dyn Tasks>, id: &TaskId) {
     tokio::time::timeout(Duration::from_secs(2), async {
         loop {
             match tasks.get(id).await {
@@ -45,7 +46,7 @@ async fn wait_for_terminal(tasks: &TaskRegistry, id: &TaskId) {
 #[tokio::test]
 async fn two_targets_in_one_workspace_reuse_a_single_language_server() {
     // Given a registry over a fake language server and one workspace
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_secs(60));
     let workspace = key("/workspace");
 
@@ -67,7 +68,7 @@ async fn two_targets_in_one_workspace_reuse_a_single_language_server() {
 #[tokio::test]
 async fn different_workspace_roots_get_separate_language_servers() {
     // Given a registry over a fake language server
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_secs(60));
 
     // When targets in two different workspaces each request a server
@@ -88,7 +89,7 @@ async fn different_workspace_roots_get_separate_language_servers() {
 #[tokio::test]
 async fn requesting_a_disallowed_language_returns_an_error_and_spawns_no_server() {
     // Given a registry whose allow-list permits no languages
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(LspAllowList::new(), tasks.clone(), Duration::from_secs(60));
 
     // When a Rust server is requested
@@ -102,7 +103,7 @@ async fn requesting_a_disallowed_language_returns_an_error_and_spawns_no_server(
 #[tokio::test]
 async fn an_idle_language_server_is_torn_down_after_the_timeout() {
     // Given a running server with a short idle timeout
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_millis(50));
     let workspace = key("/workspace");
     registry
@@ -122,7 +123,7 @@ async fn an_idle_language_server_is_torn_down_after_the_timeout() {
 #[tokio::test]
 async fn activity_keeps_a_language_server_alive_past_the_idle_timeout() {
     // Given a running server with a short idle timeout
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_millis(50));
     let workspace = key("/workspace");
     registry
@@ -147,7 +148,7 @@ async fn activity_keeps_a_language_server_alive_past_the_idle_timeout() {
 #[tokio::test]
 async fn a_crashed_language_server_is_respawned_on_the_next_request() {
     // Given a running server whose task then dies (reaches a terminal state)
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_secs(60));
     let workspace = key("/workspace");
     let first = registry
@@ -179,7 +180,7 @@ fn a_position_in_the_file() -> tddy_lsp::Position {
 #[tokio::test]
 async fn using_a_borrowed_client_keeps_its_language_server_alive_past_the_idle_timeout() {
     // Given a running server with a short idle timeout, and a client borrowed from it
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_millis(80));
     let workspace = key("/workspace");
     let service = registry
@@ -209,7 +210,7 @@ async fn using_a_borrowed_client_keeps_its_language_server_alive_past_the_idle_t
 #[tokio::test]
 async fn concurrent_requests_for_one_cold_workspace_spawn_exactly_one_language_server() {
     // Given a registry with no server yet for a workspace
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_secs(60));
     let workspace = key("/workspace");
 
@@ -237,7 +238,7 @@ async fn concurrent_requests_for_one_cold_workspace_spawn_exactly_one_language_s
 #[tokio::test]
 async fn a_language_server_that_floods_stderr_keeps_answering_requests() {
     // Given a running server and a client that will not wait long for an answer
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let registry = LspRegistry::new(fake_allow_list(), tasks.clone(), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(key("/workspace"))

@@ -17,7 +17,7 @@ use tddy_code_restructuring::{
 };
 use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// How long a survey that has nothing left to wait for may take.
 const AN_ANSWER: Duration = Duration::from_secs(10);
@@ -110,7 +110,7 @@ async fn a_server(root: &Path, args: &[&str]) -> AFakeServer {
     spec.args.push("--answers-in-its-workspace".to_string());
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),

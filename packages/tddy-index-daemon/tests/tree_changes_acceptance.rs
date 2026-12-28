@@ -29,7 +29,11 @@ fn an_index_over_fake_language_servers() -> WorkspaceIndex {
         ))),
     );
     WorkspaceIndex::new(
-        LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        ),
         tddy_fs_testing::disk_fs(),
     )
 }

@@ -18,7 +18,7 @@ use tddy_code_restructuring::{
     RestructureError,
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;
 
 /// More cold hovers than any test consumes, so the index never finishes on its own and the only
@@ -47,7 +47,7 @@ async fn a_backend_over_a_server_that_never_finishes_indexing(
     ];
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),
@@ -217,7 +217,7 @@ async fn a_server_that_will_not_settle_is_refused_as_unsettled_not_as_a_malforme
         .with_capabilities(client_capabilities())
         .with_initialization_options(server_settings()),
     );
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: workspace.path().to_path_buf(),

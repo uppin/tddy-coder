@@ -3,8 +3,13 @@
 
 use std::time::Duration;
 
+use std::sync::Arc;
 use tddy_lsp::{LaunchSpec, LspServerBody};
-use tddy_task::{ChannelKind, TaskChannel, TaskId, TaskRegistry, TaskStatus};
+
+use tddy_task_api::api::{
+    ChannelKind, Retention, TaskChannel, TaskId, TaskLabels, TaskSpec, TaskStatus, Tasks,
+};
+use tddy_task_contract::MemTasks;
 use tokio::sync::oneshot;
 
 fn fake_spec(args: &[&str]) -> LaunchSpec {
@@ -16,7 +21,7 @@ fn fake_spec(args: &[&str]) -> LaunchSpec {
 }
 
 async fn wait_for_status(
-    tasks: &TaskRegistry,
+    tasks: &Arc<dyn Tasks>,
     id: &TaskId,
     expected: TaskStatus,
     timeout: Duration,
@@ -38,7 +43,7 @@ async fn wait_for_status(
 #[tokio::test]
 async fn a_language_server_task_stays_running_until_it_is_cancelled() {
     // Given a language-server task hosting the fake server
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let (client_tx, _client_rx) = oneshot::channel();
     let (channel, _stdin_rx) = TaskChannel::new("0", "lsp", ChannelKind::Combined);
     let body = LspServerBody {
@@ -46,7 +51,19 @@ async fn a_language_server_task_stays_running_until_it_is_cancelled() {
         root_dir: std::env::temp_dir(),
         client_tx,
     };
-    let handle = tasks.spawn(body, "lsp:rust", "", vec![channel]).await;
+    let handle = tasks
+        .spawn_with(
+            Box::new(body),
+            TaskSpec {
+                kind: "lsp:rust".to_string(),
+                session_id: String::new(),
+                labels: TaskLabels::default(),
+                retention: Retention::Default,
+                channels: vec![channel],
+                with_log: false,
+            },
+        )
+        .await;
 
     // When it has had a moment to start
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -68,7 +85,7 @@ async fn a_language_server_task_stays_running_until_it_is_cancelled() {
 #[tokio::test]
 async fn an_unresponsive_language_server_is_killed_after_the_grace_period() {
     // Given a language-server task whose server ignores shutdown/exit
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let (client_tx, _client_rx) = oneshot::channel();
     let (channel, _stdin_rx) = TaskChannel::new("0", "lsp", ChannelKind::Combined);
     let body = LspServerBody {
@@ -76,7 +93,19 @@ async fn an_unresponsive_language_server_is_killed_after_the_grace_period() {
         root_dir: std::env::temp_dir(),
         client_tx,
     };
-    let handle = tasks.spawn(body, "lsp:rust", "", vec![channel]).await;
+    let handle = tasks
+        .spawn_with(
+            Box::new(body),
+            TaskSpec {
+                kind: "lsp:rust".to_string(),
+                session_id: String::new(),
+                labels: TaskLabels::default(),
+                retention: Retention::Default,
+                channels: vec![channel],
+                with_log: false,
+            },
+        )
+        .await;
     tokio::time::sleep(Duration::from_millis(50)).await;
 
     // When it is cancelled and does not shut down gracefully

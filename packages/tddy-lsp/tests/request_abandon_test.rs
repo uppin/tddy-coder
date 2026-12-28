@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use tddy_lsp::{
     LanguageId, LaunchSpec, LspAllowList, LspClient, LspError, LspKey, LspRegistry, Position,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio::sync::oneshot;
 
 const A_SOURCE_FILE: &str = "file:///workspace/src/lib.rs";
@@ -36,7 +36,7 @@ async fn a_warm_client() -> Arc<LspClient> {
         LanguageId::RUST,
         LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")),
     );
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: PathBuf::from("/workspace"),

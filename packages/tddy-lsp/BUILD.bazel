@@ -4,10 +4,12 @@ tddy_rust_crate(
     name = "tddy-lsp",
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
+        "//packages/tddy-task/idle:tddy-task-idle",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
+        "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-workspace-bins",
     ],
     bins = {"fake_lsp": "tests/bin/fake_lsp.rs"},

@@ -17,6 +17,7 @@
 //! enforce with a mutex.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use prost::Message;
@@ -55,7 +56,11 @@ fn a_host_over_real_rust_analyzers() -> tddy_rpc::ServiceEntry {
     );
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(900)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(900),
+        ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }

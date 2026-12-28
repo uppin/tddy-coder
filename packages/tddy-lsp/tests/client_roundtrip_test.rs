@@ -10,7 +10,7 @@ use tddy_lsp::{
     Diagnostic, DocumentSource, LanguageId, LaunchSpec, Location, LspAllowList, LspError, LspKey,
     LspRegistry, LspService, Position, Range, SymbolInfo,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 // Values fixed by the fake server (`tests/bin/fake_lsp.rs`).
 const LIB_URI: &str = "file:///workspace/src/lib.rs";
@@ -22,7 +22,7 @@ fn registry() -> LspRegistry {
         LanguageId::RUST,
         LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")),
     );
-    LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
 }
 
 fn workspace_key() -> LspKey {
@@ -305,7 +305,7 @@ async fn advertises_the_capabilities_the_launch_spec_carries() {
         LanguageId::RUST,
         LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")).with_capabilities(capabilities.clone()),
     );
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
 
     // When a server is spawned and asked what it was initialized with
     let service = registry

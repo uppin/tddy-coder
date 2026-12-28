@@ -28,6 +28,12 @@ pub struct MemTasks {
     events: Arc<broadcast::Sender<TaskRegistryEvent>>,
 }
 
+impl Default for MemTasks {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl MemTasks {
     /// An empty fake.
     pub fn new() -> Self {

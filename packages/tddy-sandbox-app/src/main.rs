@@ -625,7 +625,7 @@ async fn run_macos(args: Args, cfg: config::SandboxAppConfig) -> Result<()> {
     {
         let lsp_registry = tddy_lsp_executor::register(
             std::sync::Arc::new(tddy_fs::DiskFs),
-            TaskRegistry::new(),
+            std::sync::Arc::new(TaskRegistry::new()) as std::sync::Arc<dyn tddy_task::Tasks>,
             tddy_lsp::LspAllowList::rust_only(),
             std::time::Duration::from_secs(300),
         );

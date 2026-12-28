@@ -10,20 +10,23 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::json;
+use std::sync::Arc;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspError, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 
 /// How long a test waits for a server it stopped to be gone.
 const LONG_ENOUGH_FOR_AN_EXIT: Duration = Duration::from_secs(5);
 
 /// A registry whose only Rust server is `program` launched with `args`, and the task registry it
 /// runs servers on — kept so a test can see when a server's task has ended.
-fn a_registry_launching(program: &str, args: &[&str]) -> (LspRegistry, TaskRegistry) {
+fn a_registry_launching(program: &str, args: &[&str]) -> (LspRegistry, Arc<dyn Tasks>) {
     let mut spec = LaunchSpec::new(program);
     spec.args = args.iter().map(|arg| arg.to_string()).collect();
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     (
         LspRegistry::new(allow, tasks.clone(), Duration::from_secs(60)),
         tasks,
@@ -54,7 +57,7 @@ async fn a_server_requested_from(registry: &LspRegistry) -> Result<(), LspError>
 }
 
 /// Wait until every task the registry started has ended.
-async fn once_every_server_has_ended(tasks: &TaskRegistry) {
+async fn once_every_server_has_ended(tasks: &Arc<dyn Tasks>) {
     tokio::time::timeout(LONG_ENOUGH_FOR_AN_EXIT, async {
         while !tasks
             .list()

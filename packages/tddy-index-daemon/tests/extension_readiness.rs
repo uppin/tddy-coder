@@ -32,7 +32,11 @@ fn a_launch_without_server_status() -> LaunchSpec {
 async fn an_initialized_server(spec: LaunchSpec) -> Arc<LspService> {
     let mut allow = LspAllowList::new();
     allow.allow(an_extension_language(), spec);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(
+        allow,
+        Arc::new(TaskRegistry::new()),
+        Duration::from_secs(60),
+    );
     registry
         .get_or_spawn(LspKey {
             root: PathBuf::from("/workspace"),

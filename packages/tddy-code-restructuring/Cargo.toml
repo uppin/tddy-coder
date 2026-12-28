@@ -34,7 +34,9 @@ tddy-lsp = { path = "../tddy-lsp" }
 # `signal` is what lets the CLI cancel its own run on `^C`: with no budget to expire, the
 # operator interrupting the command is how a one-shot caller says it has stopped waiting.
 tokio = { version = "1", features = ["rt", "sync", "time", "macros", "signal"] }
-tddy-task = { path = "../tddy-task" }
+# The `TasksFactory` port a run starts its language servers behind: the wiring crates pass the
+# factory, and this crate never names the registry that implements the port.
+tddy-task-contract = { path = "../tddy-task/contract" }
 # `CancellationToken` — how a wait learns its caller is gone, now that no budget bounds it. Declared
 # here rather than inherited: `tokio-util` is a per-crate dependency in this workspace, at 0.7 in
 # every crate that has it.

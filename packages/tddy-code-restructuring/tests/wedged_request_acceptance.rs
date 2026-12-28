@@ -18,7 +18,7 @@ use serde_json::json;
 use tddy_code_restructuring::backends::LspClientBridge;
 use tddy_code_restructuring::{client_capabilities, server_settings, RestructureError};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;
 
 /// The per-request bound a run installs on the shared client, near enough to production's ten
@@ -42,7 +42,7 @@ async fn a_bridge_onto_a_server_that_never_answers(
             .with_capabilities(client_capabilities())
             .with_initialization_options(server_settings()),
     );
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),
