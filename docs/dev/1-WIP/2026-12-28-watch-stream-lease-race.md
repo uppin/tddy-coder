@@ -57,7 +57,7 @@ The sibling suite `project_home_watch_wait_windows_acceptance.rs` was checked fo
 
 `a_wake_that_fires_once_the_lease_has_lapsed_takes_the_unacknowledged_prompt_and_the_answer_carries_nothing` forces the interleaving deterministically, without load: the stream acknowledges `req-1` and stops, `req-2` is published, the lease is waited out, and a cue (the orchestrator reporting again) reaches the waker only once the lease has lapsed — the wake pastes `req-2` and the answer carries nothing, every time.
 
-It **passes on master**, and that is the point: the interleaving it pins is current, intended behaviour — a lapsed stream's unacknowledged prompt returns to *both* channels, and whichever acts first takes it. The race lived in the flaky test's assumption that the answer acts first, so no red-on-master test exists without changing intended production behaviour. The red evidence for the fix is the orchestrator's pre-fix `--runs_per_test=30 --nocache_test_results` measurement of the original test, which failed under host load with the answer carrying `[]` (recorded in the brief), against the 30/30 runs below. Decided by the agent (no operator approval gates); also recorded in the PR's `## Decisions`.
+It **passes on master**, and that is the point: the interleaving it pins is current, intended behaviour — a lapsed stream's unacknowledged prompt returns to *both* channels, and whichever acts first takes it. The race lived in the flaky test's assumption that the answer acts first, so no red-on-master test exists without changing intended production behaviour. The red evidence for the fix is the single observed failure of the original test (the answer carrying `[]` at line 481, with the host loaded by three Bazel builds, on code that had passed an hour earlier); the pre-fix `--runs_per_test=30` measurement at a load average of 29 to 46 passed 30/30 — the race needs heavier load to show. Decided by the agent (no operator approval gates); also recorded in the PR's `## Decisions`.
 
 ## Fix (step 3)
 
@@ -66,7 +66,7 @@ Test-only, in the layer the race lives in. The flaky test no longer depends on t
 ## Implementation Milestones
 
 - [x] Diagnosis written down (above)
-- [x] Forcing test committed first ([3d8b50301])
+- [x] Forcing test committed first ([3d8b50301]; its commit message names the pre-fix 30-run measurement the red evidence — wrong, it passed 30/30; the single observed failure is the red evidence, corrected here and in the PR body — the commit is never amended)
 - [x] Race fixed in the test
 - [x] 30x proof on the original target and the sibling target
 
@@ -86,7 +86,7 @@ Test-only, in the layer the race lives in. The flaky test no longer depends on t
 
 ### 30x before/after (step 4)
 
-- **Before the fix**: the orchestrator measured the original target with `scripts/bazel-run.sh test --disk_cache= --runs_per_test=30 --nocache_test_results //packages/tddy-daemon-rpc:test-project_home_watch_stream_acceptance` while the host was loaded by three Bazel builds; the run failed with the answer carrying `[]` at line 481. The same code had passed an hour earlier.
+- **Before the fix**: the one observed failure — the answer carrying `[]` at line 481, with the host loaded by three Bazel builds, on code that had passed an hour earlier. The pre-fix `scripts/bazel-run.sh test --disk_cache= --runs_per_test=30 --nocache_test_results //packages/tddy-daemon-rpc:test-project_home_watch_stream_acceptance` at a load average of 29 to 46 passed **30/30** — the race needs heavier load to show, which is why the single failure is the red evidence, not that measurement.
 - **After the fix**, same command, same target (now carrying the restructured test and the forcing test): `PASSED` — `Stats over 30 runs: max = 2.8s, min = 1.6s, avg = 2.3s` — **30/30 passed**.
 - **Sibling suite**, same command on `//packages/tddy-daemon-rpc:test-project_home_watch_wait_windows_acceptance`: `PASSED` — `Stats over 30 runs: max = 3.6s, min = 1.8s, avg = 2.9s` — **30/30 passed**.
 
