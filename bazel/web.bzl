@@ -1,6 +1,6 @@
 """The web packages under Bazel.
 
-`tddy_web_package` declares the three targets of one JavaScript package:
+`tddy_web_package` declares the targets of one JavaScript package:
 
 - `:types` type-checks the production sources into `.d.ts` and nothing else: a type error fails the
   build, and the declarations are what a package that imports this one compiles against.
@@ -13,6 +13,8 @@ Every target carries the tag `web`, which the Rust checks leave out and the `Web
 """
 
 load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@aspect_rules_js//js:libs.bzl", "js_lib_helpers")
+load("@aspect_rules_js//js:providers.bzl", "JsInfo")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 
@@ -101,7 +103,16 @@ def _unit_impl(ctx):
         },
         template = ctx.file._runner,
     )
-    runfiles = ctx.runfiles(files = [ctx.executable.bun, ctx.file.bunfig, ctx.file.test_each] + ctx.files.tests)
+    # The code of the packages, without the declarations: a test runs, and does not compile.
+    code = js_lib_helpers.gather_files_from_js_infos(
+        targets = ctx.attr.data,
+        include_sources = True,
+        include_transitive_sources = True,
+        include_types = False,
+        include_transitive_types = False,
+        include_npm_sources = True,
+    )
+    runfiles = ctx.runfiles(files = [ctx.executable.bun, ctx.file.test_each], transitive_files = code)
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
     return [DefaultInfo(executable = runner, runfiles = runfiles)]
@@ -110,8 +121,7 @@ _bun_test = rule(
     implementation = _unit_impl,
     test = True,
     attrs = {
-        "bunfig": attr.label(allow_single_file = True, mandatory = True),
-        "data": attr.label_list(),
+        "data": attr.label_list(providers = [JsInfo]),
         "test_each": attr.label(default = "//:scripts/test-each.ts", allow_single_file = True),
         "tests": attr.label_list(allow_files = True),
         "bun": attr.label(cfg = "exec", executable = True, allow_single_file = True),
@@ -160,9 +170,14 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
         deps = [dep + ":code" for dep in deps] + npm,
     )
 
-    # What only the tests need, so that `:code` does not hand it to the packages that use this one.
+    # The tests, and what only they need, so that `:code` does not hand it to the packages that use this
+    # one. A `js_library` copies its files next to the package's node_modules. bun looks for a package
+    # there, and not beside the file in the checkout, where only `bun install` puts one.
+    tests = native.glob(only_tests + ["test-utils/**"], allow_empty = True)
     js_library(
-        name = "unit_deps",
+        name = "unit_code",
+        testonly = True,
+        srcs = tests + ["bunfig.toml"],
         data = test_data,
         tags = ["web"],
         deps = [dep + ":code" for dep in test_deps] + [":node_modules/" + dep for dep in npm_test_deps],
@@ -171,8 +186,7 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
     _bun_test(
         name = "unit",
         bun = _BUN,
-        bunfig = "bunfig.toml",
-        data = [":code", ":unit_deps"],
+        data = [":code", ":unit_code"],
         tags = ["web"],
-        tests = native.glob(only_tests + ["test-utils/**"], allow_empty = True),
+        tests = tests,
     )
