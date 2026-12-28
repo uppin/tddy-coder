@@ -18,7 +18,7 @@ use tddy_rpc::Request;
 use tddy_service_interface::proto::worktree::{SessionWorktreeRequest, WorktreeService};
 use tddy_ssh_key_api::api::{KeyOperation, PromptWait, SshDestination};
 use tddy_worktree_service::git_key_gate::{GitKeyGate, KeyAsking};
-use tddy_worktree_service::test_util::TEST_TOKEN;
+use tddy_worktree_service::test_util::{TestDataDir, TEST_TOKEN};
 use tddy_worktree_service::WorktreeServiceImpl;
 
 const SESSION: &str = "01900000-0000-7000-8000-AABB00000601";
