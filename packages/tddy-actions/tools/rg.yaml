@@ -3,7 +3,8 @@
 # A workspace jail's PATH holds only the system directories, and Homebrew installs `rg` under
 # `/opt/homebrew/bin` or `/usr/local/bin`. Declaring it here is what makes it reachable inside the
 # jail — as this one binary, not its whole directory. Override with `<tddyhome>/tools/rg.yaml`, or
-# point `TDDY_RG_BINARY` at an absolute path.
+# point `TDDY_RG_BINARY` at an absolute path. Grep outside a jail follows `TDDY_RG_BINARY` too, so
+# one setting names one ripgrep in both places.
 schema_version: 1
 id: rg
 summary: ripgrep — content search behind the Grep exec tool

@@ -461,10 +461,13 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   Screen a crate for them with `grep -ln 'sandbox-exec\|sandbox_apply\|seatbelt' packages/<crate>/tests`, then
   let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
   case and stays `excluded` with its real cause in the TODO.
-- **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`,
-  `ssh-agent` or `rg` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
+- **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`
+  or `ssh-agent` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
+  The ripgrep behind `Grep` comes from Bazel (`//bazel:ripgrep`, through `TDDY_RG_BINARY`), not the host —
+  except for the macOS half of `tddy-daemon-sandbox`'s `declared_tools_workspace_jail_acceptance`, which still
+  runs the host's.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
   the whole list, not by grepping: a grep names files that never reach the tool and misses ones that do (lesson 74). The copy must
   keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`

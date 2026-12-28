@@ -697,3 +697,46 @@ rust_library(
 ]
 
 use_repo(crate, "crates")
+
+# A pinned ripgrep 16.0.0 for tests only (the product runs the host's `rg`): `Grep` accepts
+# `TDDY_RG_BINARY`, and the Bazel tests of `tddy-tool-engine` and `tddy-daemon-rpc` name `//bazel:ripgrep`
+# through it. The rule in each archive carries `testonly` itself — an alias's own is ignored by Bazel —
+# so no production target can depend on the binary.
+ripgrep = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+rg_build_file_content = """
+package(default_visibility = [])
+
+# The pinned binary, for tests only (the product runs the host's `rg`): only //bazel of the main
+# repository may name it. The rule is not named `rg` itself, which would shadow the file.
+filegroup(
+    name = "binary",
+    srcs = ["rg"],
+    testonly = True,
+    visibility = ["@@//bazel:__pkg__"],
+)
+"""
+
+ripgrep(
+    name = "ripgrep_x86_64-unknown-linux-musl",
+    build_file_content = rg_build_file_content,
+    sha256 = "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+    strip_prefix = "ripgrep-16.0.0-x86_64-unknown-linux-musl",
+    urls = ["https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz"],
+)
+
+ripgrep(
+    name = "ripgrep_aarch64-unknown-linux-musl",
+    build_file_content = rg_build_file_content,
+    sha256 = "374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110",
+    strip_prefix = "ripgrep-16.0.0-aarch64-unknown-linux-musl",
+    urls = ["https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz"],
+)
+
+ripgrep(
+    name = "ripgrep_aarch64-apple-darwin",
+    build_file_content = rg_build_file_content,
+    sha256 = "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+    strip_prefix = "ripgrep-16.0.0-aarch64-apple-darwin",
+    urls = ["https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz"],
+)

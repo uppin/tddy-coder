@@ -9,6 +9,9 @@ use std::time::Duration;
 /// the same order of work and `Grep` has no argument to override it with.
 const GREP_BUDGET: Duration = Duration::from_secs(30);
 
+/// The environment variable that names the ripgrep binary, as `TDDY_TMUX_BINARY` names tmux's.
+pub(crate) const RG_BINARY_ENV: &str = "TDDY_RG_BINARY";
+
 /// The greatest number of context lines one side of a `Grep` may ask for. Mirrored by
 /// `tddy_discovery::subagent::GREP_CONTEXT_LINE_CEILING` (the crates cannot import each other),
 /// which rejects a count past it before the codebase is asked; no compile-time assert ties the
@@ -18,6 +21,23 @@ const GREP_CONTEXT_LINE_CEILING: u64 = 50;
 
 pub(crate) async fn tool_grep(root: &Path, args: &serde_json::Value) -> ToolOutcome {
     grep_target(root, ".", args).await
+}
+
+/// The ripgrep binary `Grep` runs: `TDDY_RG_BINARY` when set and non-empty, else `rg` on this
+/// process's `PATH`. A value with a path separator names a binary relative to *this* process's
+/// directory — the child's working directory is the searched worktree, not ours — so it is made
+/// absolute first; a bare name is left for `PATH` to resolve.
+fn grep_binary() -> std::io::Result<String> {
+    match std::env::var(RG_BINARY_ENV) {
+        Ok(binary) if !binary.is_empty() => {
+            if binary.contains(std::path::MAIN_SEPARATOR) {
+                std::path::absolute(&binary).map(|p| p.to_string_lossy().into_owned())
+            } else {
+                Ok(binary)
+            }
+        }
+        _ => Ok("rg".to_string()),
+    }
 }
 
 /// `Grep` of `target` (a path `rg` is handed as given) with `root` as the process's cwd.
@@ -54,8 +74,13 @@ pub(crate) async fn grep_target(
     }
     argv.extend(["-e", pattern, target]);
 
+    let binary = match grep_binary() {
+        Ok(binary) => binary,
+        Err(e) => return ToolOutcome::err(format!("Grep: {e}")),
+    };
+
     let output =
-        contained_shell::run_contained_argv("rg", &argv, root, &[], Some(GREP_BUDGET)).await;
+        contained_shell::run_contained_argv(&binary, &argv, root, &[], Some(GREP_BUDGET)).await;
 
     match output {
         Ok(out) => {

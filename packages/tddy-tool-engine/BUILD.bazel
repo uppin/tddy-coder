@@ -25,14 +25,15 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-work-queue",
     ],
-    # These run host tools Bazel does not deliver, ripgrep (`rg`) and OpenSSH's `ssh`:
+    # Runs OpenSSH's `ssh` from the host, which Bazel does not deliver:
     # `bazel test --config=host-tools`, which forwards the host's `PATH`.
     nonhermetic_tag = "host-tools",
     nonhermetic_tests = [
-        "tests/grep_context_acceptance.rs",
         "tests/remote_shell_exec_acceptance.rs",
-        "tests/search_window_engine.rs",
     ],
+    # The ripgrep `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
+    test_data = ["//bazel:ripgrep"],
+    test_run_env = {"TDDY_RG_BINARY": "$(rootpath //bazel:ripgrep)"},
     # Files of the web packages, each given to the one test that reads it.
     per_test_data = {
         "tests/start_session_args_parity.rs": [

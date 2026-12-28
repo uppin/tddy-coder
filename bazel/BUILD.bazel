@@ -96,6 +96,19 @@ rust_analyzer_sysroot(
     visibility = ["//visibility:public"],
 )
 
+# The pinned ripgrep the tests bring their own (`TDDY_RG_BINARY`), for tests only — the product runs
+# the host's `rg`. The archive rules carry `testonly` (MODULE.bazel), so no production target links it;
+# there is no mac_x64 archive, and a host of that platform fails the select loudly.
+alias(
+    name = "ripgrep",
+    actual = select({
+        ":linux_arm64": "@ripgrep_aarch64-unknown-linux-musl//:binary",
+        ":linux_x64": "@ripgrep_x86_64-unknown-linux-musl//:binary",
+        ":mac_arm64": "@ripgrep_aarch64-apple-darwin//:binary",
+    }),
+    visibility = ["//visibility:public"],
+)
+
 # Pinned Linux sysroot (from `bazel_cc_hermetic`) supplying `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`,
 # `libX11`, and `libglib-2.0` headers/libraries without host `pkg-config`. Empty on macOS.
 linux_sysroot(
