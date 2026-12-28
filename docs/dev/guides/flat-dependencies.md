@@ -412,9 +412,10 @@ only.
   - `tddy-process-capture`: spawns external diagnostic commands, walks `ProcessTree` via `tddy-metrics`, and writes
     `summary.json` to disk.
 - **`tddy-tui-testkit`: library for tests → wiring node (tests only)** (operator decision, 2026-12-25). It wraps a real
-  `tddy_service::VirtualTuiSession`, and its only users are `tddy-e2e` and `tddy-livekit-compat-tests`, both tests-only
-  wiring nodes — the class's own definition ("the `testonly` library that several such test programs share"). This clears
-  3 of the original 11 edges no row may hold (`tddy-tui-testkit` → `tddy-service`, `tddy-core`, `tddy-workflow-recipes`).
+  `tddy_service::VirtualTuiSession`, and its only users were `tddy-e2e` and `tddy-livekit-compat-tests`, both tests-only
+  wiring nodes (`tddy-e2e` is gone since `#e2e-rigs`: its suites are e2e rigs) — the class's own definition ("the
+  `testonly` library that several such test programs share"). This clears 3 of the original 11 edges no row may hold
+  (`tddy-tui-testkit` → `tddy-service`, `tddy-core`, `tddy-workflow-recipes`).
 - **The class `testonly` is split in two**, as the source has it. `tddy-acp-stub`, `tddy-demo-tui`, `tddy-git-stub`,
   `tddy-livekit-testkit`, `tddy-sandbox-fixtures`, `tddy-test-hosts`, `tddy-testing-commons` and `tddy-workspace-bins`
   stand in for a module in the tests of others: **libraries for tests**. `tddy-e2e`, `tddy-integration-tests` and

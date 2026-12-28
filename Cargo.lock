@@ -13348,7 +13348,6 @@ name = "tddy-e2e-screen"
 version = "0.1.0"
 dependencies = [
  "crossterm",
- "tokio",
  "vt100",
 ]
 
