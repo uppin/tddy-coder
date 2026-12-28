@@ -180,67 +180,50 @@ list_ci_script_tests() {
   ' "$ROOT/.github/workflows/ci.yml"
 }
 
+# One script test, in a process of the pool below. Its result is a file, so a process that dies has none.
 run_one() {
   file="$1"
-  n="$2"
-  if [ "${file##*/}" = "vite-prebundle.test.ts" ] && [ ! -d "$ROOT/node_modules" ]; then
+  name="${file##*/}"
+  if [ "$name" = vite-prebundle.test.ts ] && [ ! -d node_modules ]; then
     echo "NOT RUN $file: needs the packages of a full bun install; there is no node_modules in the repository root"
-    echo notrun >"$SCRATCH/result.$n"
+    echo notrun >"$SCRATCH/$name.result"
     return 0
   fi
-  out="$SCRATCH/out.$n"
+  out="$SCRATCH/$name.out"
   if bun test --timeout 30000 "$file" >"$out" 2>&1; then
-    echo pass >"$SCRATCH/result.$n"
-  else
-    echo fail >"$SCRATCH/result.$n"
-    echo "FAILED $file"
-    if grep -q "(fail)" "$out"; then
-      grep "(fail)" "$out"
-    else
-      tail -n 20 "$out"
-    fi
+    echo pass >"$SCRATCH/$name.result"
+    return 0
   fi
-  return 0
+  report="FAILED $file
+$(grep "^(fail)" "$out" || tail -n 20 "$out")"
+  printf '%s\n' "$report"
+  echo fail >"$SCRATCH/$name.result"
 }
 
 run_script_tests() {
   files="$(list_ci_script_tests)"
   if [ -z "$files" ]; then
-    # Asked for that half alone, a step that names no test is the wrong request;
-    # with both halves, the empty half is vacuous and the other half still decides.
-    if [ "$1" = script-tests ]; then
-      die "the step 'CI script tests' of .github/workflows/ci.yml names no script test"
-    fi
-    echo "script tests: 0 passed, 0 failed, 0 not run"
-    return 0
+    die "the step 'CI script tests' of .github/workflows/ci.yml names no script test"
   fi
   SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/ci-script-checks.XXXXXX")"
+  export SCRATCH
+  export -f run_one
+  # Six at a time. Each in a subshell: xargs stops at once, without waiting for the others, when a process
+  # it started is killed.
+  printf '%s\n' "$files" | xargs -P 6 -n 1 bash -c '(run_one "$1") || :' _
   passed=0
   failed=0
   notrun=0
-  total=0
-  batch=""
-  queued=0
   for file in $files; do
-    total=$((total + 1))
-    run_one "$file" "$total" &
-    batch="$batch $!"
-    queued=$((queued + 1))
-    if [ "$queued" -eq 6 ]; then
-      for pid in $batch; do wait "$pid" || :; done
-      batch=""
-      queued=0
-    fi
-  done
-  for pid in $batch; do wait "$pid" || :; done
-  i=1
-  while [ "$i" -le "$total" ]; do
-    case "$(cat "$SCRATCH/result.$i")" in
+    case "$(cat "$SCRATCH/${file##*/}.result" 2>/dev/null)" in
       pass) passed=$((passed + 1)) ;;
+      notrun) notrun=$((notrun + 1)) ;;
       fail) failed=$((failed + 1)) ;;
-      *) notrun=$((notrun + 1)) ;;
+      *)
+        echo "FAILED $file: it ended without a result"
+        failed=$((failed + 1))
+        ;;
     esac
-    i=$((i + 1))
   done
   echo "script tests: $passed passed, $failed failed, $notrun not run"
   [ "$failed" -eq 0 ]
@@ -260,7 +243,7 @@ run_generated_code() {
 
 status=0
 case "$HALF" in
-  script-tests | all) run_script_tests "$HALF" || status=1 ;;
+  script-tests | all) run_script_tests || status=1 ;;
 esac
 case "$HALF" in
   generated-code | all) run_generated_code || status=1 ;;

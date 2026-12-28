@@ -78,7 +78,7 @@ class ACheckout {
     );
     this.file("scripts/generated-code.sh", 'echo "generated-code.sh $*"; exit "${DRIFT:-0}"\n');
     copyFileSync(SCRIPT, join(this.root, "scripts/run-ci-script-checks.sh"));
-    this.withScriptTest("generated-code", { listed: false });
+    this.withScriptTest("generated-code", { listed: false }).withScriptTest("always-listed");
   }
 
   with(name: string, value: string): this {
@@ -95,6 +95,18 @@ import { writeFileSync } from "node:fs";
 test("${name} holds", () => { writeFileSync(${JSON.stringify(ran)}, ""); expect(${passes}).toBe(true); });\n`,
     );
     if (listed) this.listed.push(name);
+    return this;
+  }
+
+  withNoScriptTest(): this {
+    this.listed.length = 0;
+    return this;
+  }
+
+  /** A script test whose bun is killed before it can report anything. */
+  withScriptTestThatKillsItsRunner(name: string): this {
+    this.withScriptTest(name);
+    this.file(`scripts/${name}.test.ts`, "process.kill(process.ppid, 'SIGKILL'); process.kill(process.pid, 'SIGKILL');\n");
     return this;
   }
 
@@ -230,8 +242,17 @@ describe("the checks", () => {
     expect(aCheckout().with("DRIFT", "1").check().status).toBe(1);
   });
 
-  test("a CI step without a single script test is an error, not a pass", () => {
-    const { status, output } = aCheckout().check("script-tests");
+  test("a script test that ends without a result fails the run", () => {
+    const checkout = aCheckout().withScriptTestThatKillsItsRunner("killer");
+
+    const { status, output } = checkout.check();
+
+    expect(status).toBe(1);
+    expect(output).toContain("1 failed");
+  });
+
+  test.each([[[]], [["script-tests"]]])("a CI step without a single script test is an error, not a pass (arguments: %j)", (args) => {
+    const { status, output } = aCheckout().withNoScriptTest().check(...args);
 
     expect(status).toBe(2);
     expect(output).toContain("CI script tests");
