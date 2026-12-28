@@ -1,14 +1,14 @@
 //! The `bsp.BspService` RPC implementation.
 //!
 //! Read methods project the per-session catalog's `build_targets` table (see
-//! [`tddy_session_catalog`]); build ops delegate to [`tddy_build::service::build_json`] and are
+//! [`tddy_session_catalog`]); build ops run through the injected build engine and are
 //! capability-gated. Served over the workspace's protobuf/Connect + LiveKit transports.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_build::capabilities::BuildMode;
+use tddy_build_api::api::{BuildEngine, BuildMode, BuildRequest, BuildTargetLister as _};
 use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::bsp::{
@@ -55,11 +55,13 @@ pub struct BspServiceImpl {
     pub repo_root: PathBuf,
     /// The tddy data dir (action-manifest store root) the populate scan reads.
     pub tddy_data_dir: PathBuf,
-    /// The filesystem port the builds go through.
+    /// The filesystem port the catalog reads go through.
     fs: Arc<dyn Fs>,
     /// The source of the task registry each catalog populate scan runs on: a fresh one per
     /// opened session, as the wiring hands it in.
     tasks: Arc<dyn TasksFactory>,
+    /// The build engine the wiring runs; every compile/test/run executes through it.
+    engine: Arc<dyn BuildEngine>,
     /// The opened session catalog, populated lazily on first read and replaced on reload.
     catalog: Mutex<Option<Arc<SessionCatalog>>>,
 }
@@ -67,6 +69,7 @@ pub struct BspServiceImpl {
 impl BspServiceImpl {
     pub fn new(
         fs: Arc<dyn Fs>,
+        engine: Arc<dyn BuildEngine>,
         session_dir: PathBuf,
         repo_root: PathBuf,
         tddy_data_dir: PathBuf,
@@ -78,6 +81,7 @@ impl BspServiceImpl {
             tddy_data_dir,
             fs,
             tasks,
+            engine,
             catalog: Mutex::new(None),
         }
     }
@@ -137,7 +141,7 @@ impl BspServiceImpl {
         mode: BuildMode,
     ) -> Result<Response<BuildTargetActionResponse>, Status> {
         let summaries = self.summaries().await?;
-        let registry = plugin_registry();
+        let registry = Arc::new(plugin_registry());
         let mut results = Vec::new();
         for target in &request.targets {
             results.push(
@@ -151,7 +155,7 @@ impl BspServiceImpl {
     async fn execute_one(
         &self,
         summaries: &[BuildTargetSummary],
-        registry: &tddy_build::PluginRegistry,
+        registry: &Arc<tddy_build_api::api::PluginRegistry>,
         target_id: &str,
         mode: BuildMode,
         request: &BuildTargetActionRequest,
@@ -185,17 +189,20 @@ impl BspServiceImpl {
         // would return a stale "success" for unchanged sources, silently skipping the run. Only
         // Compile (a pure artifact producer) is safely cacheable.
         let no_cache = request.no_cache || mode != BuildMode::Compile;
-        match tddy_build::service::build_json(
-            Arc::clone(&self.fs),
-            &self.repo_root,
-            target_id,
-            no_cache,
-            request.dry_run,
-            mode,
-            registry,
-            Arc::clone(&self.tasks),
-        )
-        .await
+        match self
+            .engine
+            .build(BuildRequest {
+                repo_root: self.repo_root.clone(),
+                target: target_id.to_string(),
+                no_cache,
+                dry_run: request.dry_run,
+                // The build service never runs hermetically: a session-driven compile is the
+                // unconfined default, as `build_json` served it.
+                hermetic: false,
+                mode,
+                registry: Arc::clone(registry),
+            })
+            .await
         {
             Ok(value) => BuildTargetResult {
                 target: Some(identifier),

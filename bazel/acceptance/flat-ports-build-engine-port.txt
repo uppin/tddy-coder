@@ -4,8 +4,11 @@
 test //tools/flat-dependencies:guard_test
 test //tools/flat-dependencies:lines_test
 test //packages/tddy-bsp:tddy-bsp-unit
-test //packages/tddy-bsp:test-bsp_service_acceptance
 test //packages/tddy-bsp:test-fs_port
+test //packages/tddy-bsp/whole:test-bsp_service_acceptance
+test //packages/tddy-bsp/whole:test-build_catalog_provider_acceptance
+test //packages/tddy-bsp/whole:test-daemon_bsp_service_acceptance
+test //packages/tddy-bsp/whole:test-session_catalog_populate
 test //packages/tddy-build:tddy-build-unit
 test //packages/tddy-build:test-build_acceptance
 test //packages/tddy-build:test-build_tools_acceptance
@@ -32,7 +35,6 @@ test //packages/tddy-coder:test-prompt_slash_skills_acceptance
 test //packages/tddy-coder:test-prompt_slash_skills_lower
 test //packages/tddy-coder:test-remote_bootstrap_acceptance
 test //packages/tddy-coder:test-remote_run_acceptance
-test //packages/tddy-coder:test-session_catalog_populate
 test //packages/tddy-coder:test-session_tool_path_recording
 test //packages/tddy-coder:test-spec_backend_build
 test //packages/tddy-coder:test-spec_headless_backend

@@ -5,8 +5,12 @@ tddy_rust_crate(
     lib = False,
     bins = {"tddy-tools": "src/main.rs"},
     deps = [
+        "//packages/tddy-actions",
         "//packages/tddy-bsp",
+        # The `build`/`build-list` subcommands run the build engine this wiring resolves.
+        "//packages/tddy-build",
         "//packages/tddy-core",
+        "//packages/tddy-daemon-sandbox",
         "//packages/tddy-stdio",
         "//packages/tddy-code-analysis",
         "//packages/tddy-code-restructuring",

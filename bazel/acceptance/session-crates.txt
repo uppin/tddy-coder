@@ -14,8 +14,8 @@ test  //packages/tddy-daemon-sandbox:test-task_service_peer_cancel
 test  //packages/tddy-daemon-sandbox:test-tool_catalog_sync
 test  //packages/tddy-daemon-sandbox:test-tool_egress_allowlist_acceptance
 test  //packages/tddy-daemon-sandbox:test-workspace_tool_sandbox_plan_unit
-nonhermetic-test cgroups //packages/tddy-daemon-sandbox:nonhermetic-test-hermetic_build_action_acceptance
-nonhermetic-test seatbelt //packages/tddy-daemon-sandbox:nonhermetic-test-hermetic_build_action_acceptance
+nonhermetic-test cgroups //packages/tddy-build/whole:nonhermetic-test-hermetic_build_action_acceptance
+nonhermetic-test seatbelt //packages/tddy-build/whole:nonhermetic-test-hermetic_build_action_acceptance
 nonhermetic-test cgroups //packages/tddy-daemon-sandbox:nonhermetic-test-action_sandbox_acceptance
 nonhermetic-test seatbelt //packages/tddy-daemon-sandbox:nonhermetic-test-action_sandbox_acceptance
 nonhermetic-test host-tools //packages/tddy-daemon-sandbox:nonhermetic-test-declared_tools_workspace_jail_acceptance
@@ -34,7 +34,7 @@ test  //packages/tddy-session-files:test-staged_attachment_path_validation
 test  //packages/tddy-session-files:test-work_queue_file_scope_validation
 build //packages/tddy-bsp:tddy-bsp
 test  //packages/tddy-bsp:tddy-bsp-unit
-test  //packages/tddy-bsp:test-bsp_service_acceptance
+test  //packages/tddy-bsp/whole:test-bsp_service_acceptance
 test  //packages/tddy-bsp:test-fs_port
 build //packages/tddy-demo-runner:tddy-demo-runner
 test  //packages/tddy-demo-runner:tddy-demo-runner-unit

@@ -1,0 +1,23 @@
+[package]
+name = "tddy-bsp-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring-level acceptance tests of the BSP build server: the real build engine behind the catalog provider, the BSP service and the session-catalog populate; no product code"
+
+[dependencies]
+
+[dev-dependencies]
+prost = "0.13"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time"] }
+tddy-bsp = { path = ".." }
+tddy-build = { path = "../../tddy-build" }
+tddy-core = { path = "../../tddy-core" }
+# `#fs-port`: the disk adapter the tests hand to the engine and the catalog.
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tddy-rpc = { path = "../../tddy-rpc" }
+tddy-service-interface = { path = "../../tddy-service-interface" }
+tddy-session-catalog = { path = "../../tddy-session-catalog" }
+tddy-task = { path = "../../tddy-task" }

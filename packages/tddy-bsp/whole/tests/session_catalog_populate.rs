@@ -19,7 +19,10 @@ use tokio::time::timeout;
 #[tokio::test]
 async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yaml_targets() {
     // Given — the real provider registered, a repo with a BUILD.yaml, and a session-overlay manifest.
-    tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs_testing::DiskFs));
+    let build_engine: std::sync::Arc<dyn tddy_build::BuildEngine> = std::sync::Arc::new(
+        tddy_build::TddyBuildEngine::plain(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+    );
+    tddy_bsp::register_catalog_provider(build_engine);
 
     let base = tempfile::tempdir().expect("tempdir");
     let session_dir = base.path().join("session");

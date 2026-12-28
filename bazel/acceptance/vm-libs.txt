@@ -19,7 +19,7 @@ test  //packages/tddy-sandbox-qemu:test-fs_port
 test  //packages/tddy-sandbox-qemu:test-sandbox_qemu_cli_acceptance
 build //packages/tddy-vm:tddy-vm
 test  //packages/tddy-vm:tddy-vm-unit
-qemu-test //packages/tddy-vm:nonhermetic-test-build_image_acceptance
+qemu-test //packages/tddy-vm-build:nonhermetic-test-build_image_acceptance
 test  //packages/tddy-vm:test-cloud_init_library_paths_unit
 test  //packages/tddy-vm:test-cloud_init_unit
 test  //packages/tddy-vm:test-fs_port

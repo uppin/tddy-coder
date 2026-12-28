@@ -78,6 +78,11 @@
       "class": "deep_module",
       "note": "BSP-shaped build server: the bsp.BspService RPC impl + the enriched BUILD.yaml catalog provider + plugin registry. Registered/exposed by tddy-coder and the daemon."
     },
+    "tddy-bsp/whole": {
+      "path": "packages/tddy-bsp/whole",
+      "class": "wiring_tests_only",
+      "note": "Wiring-level acceptance tests of the BSP build server: the real build engine behind the catalog provider, the BSP service and the session-catalog populate."
+    },
     "tddy-build": {
       "path": "packages/tddy-build",
       "class": "deep_module",

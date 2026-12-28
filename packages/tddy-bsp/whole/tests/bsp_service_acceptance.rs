@@ -2,10 +2,13 @@
 //! over a `tddy-rpc` bridge against a temp-repo `BUILD.yaml` — the same shape as
 //! `tddy-service`'s `token_service_acceptance`.
 
+use std::sync::Arc;
+
 use prost::Message;
 use tempfile::TempDir;
 
 use tddy_bsp::BspServiceImpl;
+use tddy_build::TddyBuildEngine;
 use tddy_rpc::{RequestMetadata, ResponseBody, RpcBridge, RpcMessage};
 use tddy_service_interface::proto::bsp::{
     BuildTarget, BuildTargetActionRequest, BuildTargetActionResponse, BuildTargetIdentifier,
@@ -55,7 +58,9 @@ struct BspHarness {
 }
 
 fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
-    tddy_bsp::register_catalog_provider(tddy_fs_testing::disk_fs());
+    let build_engine: std::sync::Arc<dyn tddy_build::BuildEngine> =
+        Arc::new(TddyBuildEngine::plain(tddy_fs_testing::disk_fs()));
+    tddy_bsp::register_catalog_provider(Arc::clone(&build_engine));
 
     let repo = tempfile::tempdir().expect("repo tempdir");
     std::fs::create_dir_all(repo.path().join("packages/foo/src")).expect("mkdir packages/foo/src");
@@ -67,6 +72,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
 
     let server = BspServiceServer::new(BspServiceImpl::new(
         tddy_fs_testing::disk_fs(),
+        build_engine,
         session.path().to_path_buf(),
         repo.path().to_path_buf(),
         data.path().to_path_buf(),

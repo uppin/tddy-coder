@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use tddy_build::plugin::PluginRegistry;
+use tddy_build_api::api::plugin::PluginRegistry;
 
 /// Assemble the build-plugin registry from the recipe crates.
 pub fn plugin_registry() -> PluginRegistry {

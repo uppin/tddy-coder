@@ -331,6 +331,7 @@ pub fn run_main(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     mut args: Args,
     host: ParticipantHost,
+    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
 ) {
     assign_default_session_id(&mut args);
 
@@ -467,7 +468,7 @@ pub fn run_main(
     })
     .expect("failed to set Ctrl+C handler");
 
-    let result = run_with_args(&git, fs, &args, shutdown, host);
+    let result = run_with_args(&git, fs, &args, shutdown, host, build_engine);
 
     match result {
         Err(e) => {
@@ -1186,6 +1187,7 @@ pub fn run_with_args(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
+    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
 ) -> anyhow::Result<()> {
     let ports = RunPorts { git, fs };
     validate_web_args(args)?;
@@ -1198,7 +1200,7 @@ pub fn run_with_args(
         verify_tddy_tools_available(a)?;
     }
     if args.daemon {
-        return run_daemon(git, fs, args, shutdown, host);
+        return run_daemon(git, fs, args, shutdown, host, build_engine);
     }
     if args.acp {
         return run_acp_agent(git, fs, args, shutdown);
@@ -1210,7 +1212,7 @@ pub fn run_with_args(
         let use_tui =
             args.stdio || should_run_tui(io::stdin().is_terminal(), io::stderr().is_terminal());
         if use_tui {
-            return run_full_workflow_tui(git, fs, args, shutdown, host);
+            return run_full_workflow_tui(git, fs, args, shutdown, host, build_engine);
         }
         return run_full_workflow_plain(git, fs, args, shutdown);
     }
@@ -1568,6 +1570,7 @@ fn run_daemon(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
+    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
 ) -> anyhow::Result<()> {
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
@@ -1644,12 +1647,7 @@ fn run_daemon(
         let logs = session_artifact_dir.join("logs");
         let _ = tddy_fs_contract::Fs::create_dir_all(&**fs, &logs);
         tddy_core::toolcall::set_toolcall_log_dir(fs.clone(), &logs);
-        crate::build_executor::register(
-            fs,
-            std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-                as std::sync::Arc<dyn tddy_task::TasksFactory>,
-        );
-        tddy_bsp::register_catalog_provider(fs.clone());
+        tddy_bsp::register_catalog_provider(build_engine.clone());
         // Populate `<session_dir>/catalog.db` in the background (written for later reads).
         spawn_session_catalog_populate(
             fs,
@@ -2047,6 +2045,7 @@ fn run_daemon(
                 service: std::sync::Arc::new(tddy_service::BspServiceServer::new(
                     tddy_bsp::BspServiceImpl::new(
                         fs.clone(),
+                        build_engine.clone(),
                         session_artifact_dir.clone(),
                         std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
                         tddy_data_dir.clone(),
@@ -3058,6 +3057,7 @@ fn run_full_workflow_tui(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
+    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
 ) -> anyhow::Result<()> {
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
@@ -3069,12 +3069,7 @@ fn run_full_workflow_tui(
         tddy_core::toolcall::set_toolcall_log_dir(fs.clone(), &logs);
     }
 
-    crate::build_executor::register(
-        fs,
-        std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-            as std::sync::Arc<dyn tddy_task::TasksFactory>,
-    );
-    tddy_bsp::register_catalog_provider(fs.clone());
+    tddy_bsp::register_catalog_provider(build_engine.clone());
     // Populate `<session_dir>/catalog.db` in the background (written for later reads).
     if let Some(catalog_session_dir) = args.session_dir.clone() {
         spawn_session_catalog_populate(

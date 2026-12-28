@@ -346,16 +346,10 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::ListActions(s)) => cli::run_list_actions(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::BuildList(s)) => {
-            tddy_bsp::build_cli::run_build_list(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+            tddy_bsp::build_cli::run_build_list(local_build_engine()?, s).await?
         }
         Some(Subcommand::Build(s)) => {
-            tddy_bsp::build_cli::run_build(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-                    as std::sync::Arc<dyn tddy_task::TasksFactory>,
-                s,
-            )
-            .await?
+            tddy_bsp::build_cli::run_build(local_build_engine()?, s).await?
         }
         Some(Subcommand::PtyRelay(s)) => pty_relay::run_pty_relay(*s, connector).await?,
         Some(Subcommand::Remote(s)) => remote_cli::run_remote(&tddy_fs::DiskFs, s).await?,
@@ -493,4 +487,59 @@ fn agent_models_catalog(
             AgentModels { names, source }
         })
         .collect())
+}
+
+/// The engine the `build` / `build-list` subcommands run on: the built-ins with
+/// `<tddyhome>/tools` overrides, read against this process, resolving against the host's
+/// `ProcessToolHost`. A `sandbox: true` action, or every action of a `--hermetic` run, is
+/// jailed under `<tddyhome>/build-jails` by the daemon sandbox's `DaemonActionSandbox`.
+fn local_build_engine() -> Result<std::sync::Arc<dyn tddy_build::BuildEngine>> {
+    use tddy_build::{BuildEngine as _, TddyBuildEngine};
+
+    let fs = std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>;
+    let tools = local_build_tools(Arc::clone(&fs))?;
+    Ok(std::sync::Arc::new(TddyBuildEngine::with_tools(fs, tools)))
+}
+
+/// The tools a local build resolves against: the built-ins with `<tddyhome>/tools` overrides,
+/// read against this process. A `sandbox: true` action, or every action of a `--hermetic` run,
+/// is jailed under `<tddyhome>/build-jails`.
+fn local_build_tools(
+    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+) -> Result<tddy_build::executor::BuildTools> {
+    let home = tddy_home()?;
+    let tools = tddy_build::executor::BuildTools::load(
+        fs.as_ref(),
+        &home.join("tools"),
+        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(Arc::clone(&fs))),
+    )
+    .map_err(|e: tddy_build::BuildError| anyhow::anyhow!(e.to_string()))?;
+    Ok(tools.with_sandbox(std::sync::Arc::new(
+        tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            home.join("build-jails"),
+        ),
+    )))
+}
+
+/// The tddy home a local build reads from: `TDDY_DATA_DIR` when it is set, else the profile default,
+/// else `$HOME/.tddy` — the rule the daemon resolves its data directory by. Absolute, because a
+/// jail's directories must be.
+fn tddy_home() -> Result<std::path::PathBuf> {
+    let home = match std::env::var_os("TDDY_DATA_DIR").filter(|dir| !dir.is_empty()) {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => match tddy_core::output::default_tddy_data_dir() {
+            Some(dir) => dir,
+            None => std::path::PathBuf::from(
+                std::env::var_os("HOME")
+                    .ok_or_else(|| anyhow::anyhow!("neither TDDY_DATA_DIR nor HOME is set"))?,
+            )
+            .join(".tddy"),
+        },
+    };
+    if home.is_absolute() {
+        Ok(home)
+    } else {
+        Ok(std::env::current_dir()?.join(home))
+    }
 }
