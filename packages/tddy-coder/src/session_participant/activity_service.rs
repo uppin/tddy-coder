@@ -421,7 +421,6 @@ impl RpcService for CoderActivityRpc {
 mod tests {
     use super::*;
     use std::time::Duration;
-    use tddy_task_contract::MemTasks;
 
     use tokio::sync::broadcast;
 

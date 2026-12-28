@@ -11,7 +11,6 @@ use tddy_coder::participant_host::{
 use tddy_coder::session_participant::{
     spawn_session_participant_with, SessionParticipantOptions, ToolDef, ToolExecutor, ToolOutcome,
 };
-use tddy_task_contract::MemTasks;
 
 struct EchoExecutor;
 

@@ -232,7 +232,6 @@ impl BuildContext {
     }
 
     pub(super) fn manage_index_daemon(&mut self, config_arc: &Arc<DaemonConfig>) {
-        let shared_cli_manager = &self.registries.shared_cli_manager;
         // The warm code-intelligence index, when this daemon was configured to manage one. Its
         // lifecycle is owned here and its *index* is owned by the process itself — the two are
         // split because rust-analyzer's handshake is fixed at spawn and this daemon's registry

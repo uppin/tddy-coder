@@ -24,7 +24,6 @@ use tddy_coder_cli::livekit_participant_host::LiveKitParticipantHost;
 use tddy_livekit::RpcClient;
 use tddy_livekit_testkit::LiveKitTestkit;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ListExecToolsRequest};
-use tddy_task_contract::MemTasks;
 
 const EXEC_TOOL_SERVICE: &str = tddy_tool_engine::EXEC_TOOL_SERVICE;
 use tddy_terminal_rpc::proto::terminal_session::{
@@ -246,7 +245,7 @@ async fn coder_session_participant_executes_a_real_read_against_its_worktree() -
         executor: Arc::new(CoderSessionToolExecutor {
             fs: tddy_fs_testing::disk_fs(),
             worktree_root: worktree_root.clone(),
-            task_registry: tddy_task::TaskRegistry::new(),
+            tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
             session_id: SESSION_ID.to_string(),
             toolcall_socket_path: None,
             session_dir: worktree_root.clone(),

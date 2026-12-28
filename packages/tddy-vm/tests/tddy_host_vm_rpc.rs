@@ -15,7 +15,6 @@ use tddy_service_interface::proto::vm::{
     CreateVmFromPreparedBaseRequest, CreateVmFromPreparedBaseResponse, TddyHostLiveKit,
     VmRunPolicyProto, VmServiceServer,
 };
-use tddy_task_api::api::Tasks;
 use tddy_task_contract::MemTasks;
 use tddy_vm::library::VmLibrary;
 use tddy_vm::service::{SessionUserResolver, VmServiceImpl};

@@ -9,8 +9,6 @@
 use super::{SessionConnectionService, ToolDef, ToolExecutor, ToolOutcome};
 use std::sync::Arc;
 
-use tddy_task_contract::MemTasks;
-
 /// Fake executor returning a canned success result.
 struct FakeExecutor;
 #[async_trait::async_trait]

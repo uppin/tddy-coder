@@ -219,7 +219,7 @@ impl HostLifecycle for TheDevbox {
         labels.0.insert(LABEL_HOST.to_string(), DEVBOX.to_string());
         let task = tasks
             .spawn_with(
-                PrintsRunning,
+                Box::new(PrintsRunning),
                 TaskSpec {
                     kind: HOST_START_TASK_KIND.to_string(),
                     session_id: requested_by.to_string(),

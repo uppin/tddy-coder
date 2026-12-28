@@ -26,7 +26,6 @@ use tddy_coder::session_participant::{
 };
 use tddy_coder_cli::livekit_participant_host::LiveKitParticipantHost;
 use tddy_livekit_testkit::LiveKitTestkit;
-use tddy_task_contract::MemTasks;
 
 const SESSION_IDENTITY: &str = "daemon-local-coder-meta-aaaaaaaa-0000-4000-8000-000000000002";
 const CLIENT_IDENTITY: &str = "meta-client";
