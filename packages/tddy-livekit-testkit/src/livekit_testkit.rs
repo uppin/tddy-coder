@@ -10,6 +10,8 @@ use livekit_api::services::room::RoomClient;
 use livekit_api::services::{ServiceError, TwirpError, TwirpErrorCode};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use testcontainers::bollard::errors::Error as DockerError;
+use testcontainers::bollard::query_parameters::RemoveContainerOptionsBuilder;
 use testcontainers::core::client::docker_client_instance;
 use testcontainers::core::wait::{HttpWaitStrategy, WaitFor};
 use testcontainers::core::IntoContainerPort;
@@ -165,35 +167,22 @@ fn parse_ws_url(ws_url: &str) -> Result<(String, u16)> {
     Ok((host.to_string(), port))
 }
 
-/// The outcome of a removal by name that did not simply succeed.
-enum RemovalFailed {
-    /// Docker knows no container by that name: there was nothing to remove.
-    NeverExisted,
-    /// The removal itself failed, for a reason worth reporting.
-    Other(anyhow::Error),
-}
-
-/// Removes the Docker container `name`, with force and its volumes.
-async fn remove_docker_container(name: &str) -> Result<(), RemovalFailed> {
-    use testcontainers::bollard::errors::Error as BollardError;
-    use testcontainers::bollard::query_parameters::RemoveContainerOptionsBuilder;
-
+/// Removes the Docker container `name` and its volumes. One that does not exist is removed already.
+async fn remove_container(name: &str) -> Result<()> {
     let options = RemoveContainerOptionsBuilder::new()
         .force(true)
         .v(true)
         .build();
-    let docker = docker_client_instance()
-        .await
-        .map_err(|e| RemovalFailed::Other(anyhow::Error::from(e)))?;
-    docker
+    let removal = docker_client_instance()
+        .await?
         .remove_container(name, Some(options))
-        .await
-        .map_err(|error| match &error {
-            BollardError::DockerResponseServerError {
-                status_code: 404, ..
-            } => RemovalFailed::NeverExisted,
-            _ => RemovalFailed::Other(anyhow::Error::from(error)),
-        })
+        .await;
+    match removal {
+        Err(DockerError::DockerResponseServerError {
+            status_code: 404, ..
+        }) => Ok(()),
+        removal => Ok(removal?),
+    }
 }
 
 /// The host ports a LiveKit container is published on.
@@ -295,11 +284,8 @@ impl LiveKitTestkit {
             .with_port(port_ws.tcp())
             .with_expected_status_code(200u16);
 
-        // testcontainers creates the container before it starts it and only builds the
-        // value whose Drop would remove it once the start succeeds, so a start that fails
-        // (e.g. on a taken host port) would leave the container behind in the "created"
-        // state. The name is fixed up front so the failure path below can remove exactly
-        // what was created.
+        // testcontainers removes a container only once it has started it. One that it created and
+        // could not start, because a host port was taken, is ours to remove, by this name.
         let container_name = Self::unique_room(&ports.container_name_stem());
         let image = GenericImage::new(image_name, image_tag)
             .with_wait_for(WaitFor::from(http_wait))
@@ -320,18 +306,14 @@ impl LiveKitTestkit {
 
         let container: testcontainers::ContainerAsync<GenericImage> = match image.start().await {
             Ok(container) => container,
-            Err(error) => {
-                let error = anyhow::Error::from(error);
-                match remove_docker_container(&container_name).await {
-                    // A container Docker never knew is nothing to remove.
-                    Ok(()) | Err(RemovalFailed::NeverExisted) => return Err(error),
-                    Err(RemovalFailed::Other(removal_error)) => {
-                        return Err(error.context(format!(
-                            "the failed start left container {container_name} behind, and \
-                             removing it failed: {removal_error:#}"
-                        )));
-                    }
-                }
+            Err(start_error) => {
+                let start_error = anyhow::Error::from(start_error);
+                return Err(match remove_container(&container_name).await {
+                    Ok(()) => start_error,
+                    Err(removal_error) => start_error.context(format!(
+                        "container {container_name} did not start and could not be removed: {removal_error:#}"
+                    )),
+                });
             }
         };
         let host_port = container.get_host_port_ipv4(port_ws.tcp()).await?;
