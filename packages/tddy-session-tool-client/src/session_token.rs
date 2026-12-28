@@ -1,7 +1,7 @@
 //! Keeping a session agent's own token alive for as long as its `tddy-tools --mcp` runs.
 //!
 //! The daemon hands the agent a token in `TDDY_REMOTE_SESSION_TOKEN` that lives
-//! `tddy_github::AGENT_TOKEN_TTL` (24 h). Nothing used to replace it, so an agent that outlived it
+//! `tddy_github_session_token::AGENT_TOKEN_TTL` (24 h). Nothing used to replace it, so an agent that outlived it
 //! lost every tool at once. An orchestrator has no shell, so that was a dead end (session
 //! `01a20f10`, 2026-11-27). This module renews the token over the daemon route while it is still
 //! valid, and every later call carries the renewed one ([`current_session_token`]).
@@ -50,7 +50,8 @@ pub fn resolve_current_session_token(
         .map(str::trim)
         .filter(|t| !t.is_empty())
         .map(str::to_string);
-    let expiry = |token: &str| tddy_github::SessionTokenVerifier::unverified_expiry(token);
+    let expiry =
+        |token: &str| tddy_github_session_token::SessionTokenVerifier::unverified_expiry(token);
     match (from_file, in_memory) {
         (Some(file), Some(memory)) => {
             if expiry(&memory) > expiry(&file) {

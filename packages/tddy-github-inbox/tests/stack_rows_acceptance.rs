@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
+use tddy_github_api::api::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
 use tddy_github_inbox::{
     paths, EventKind, GithubInbox, InboxError, InboxEvent, InboxSubscription, RepoReaders,
     RepoSlug, RowKey, STACK_POLL_INTERVAL_MS,

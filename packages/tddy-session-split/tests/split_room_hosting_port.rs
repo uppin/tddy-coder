@@ -24,7 +24,7 @@ use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     JailedWorkspaceSandboxProvisioner, WorkspaceSandboxRegistry,
 };
-use tddy_github::{GitHubUser, SessionTokenVerifier, SESSION_TOKEN_TTL};
+use tddy_github_session_token::{GitHubUser, SessionTokenVerifier, SESSION_TOKEN_TTL};
 use tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};

@@ -47,7 +47,7 @@ pub fn repoint_work_item(
     node_id: &str,
     default_branch: &str,
     target_base_branch: Option<&str>,
-    gh: &dyn tddy_github::pr_api::GithubPrApi,
+    gh: &dyn tddy_github_api::api::pr_api::GithubPrApi,
 ) -> Result<WorkItem, String> {
     let session_dir = session.session_dir;
     use tddy_core::changeset::{read_session_stack, update_stack_atomic};
@@ -158,7 +158,7 @@ pub(super) fn realign_node_to_effective_base(
     session: &SessionWorkQueue<'_>,
     repo_root: &Path,
     node: NodeBranch<'_>,
-    gh: &dyn tddy_github::pr_api::GithubPrApi,
+    gh: &dyn tddy_github_api::api::pr_api::GithubPrApi,
 ) -> Result<(), String> {
     let NodeBranch {
         node_id,

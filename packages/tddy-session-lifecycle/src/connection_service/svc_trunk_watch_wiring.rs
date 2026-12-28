@@ -20,12 +20,10 @@ use tddy_github::conditional::{
     ConditionalRead, GhCliConditionalRead, RestConditionalRead, GITHUB_API_BASE,
 };
 use tddy_github::pr_api::owner_repo_from_remote_url;
-use tddy_github::trunk_feed::{
-    GhApi, GhApiOutput, RepoSlug, TrunkFeed, TrunkPoller, TrunkReadError,
-};
+use tddy_github::trunk_feed::{GhApi, GhApiOutput, RepoSlug, TrunkFeed, TrunkReadError};
 use tddy_github_inbox::{GithubInbox, InboxError, InboxTrunkFeed, RepoReaders};
 use tddy_session_activity::trunk_watch::{
-    SubscriberLiveness, TrunkSource, TrunkSubscription, TrunkWatcher,
+    SubscriberLiveness, TrunkPoller, TrunkSource, TrunkSubscription, TrunkWatcher,
 };
 
 use tddy_rpc::Status;

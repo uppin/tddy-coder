@@ -112,23 +112,23 @@ struct AlwaysOpenMockGh {
     pr_number: u64,
     base: String,
 }
-impl tddy_github::pr_api::GithubPrApi for AlwaysOpenMockGh {
+impl tddy_github_api::api::pr_api::GithubPrApi for AlwaysOpenMockGh {
     fn get_open_pr(
         &self,
         _head: &str,
-    ) -> Result<Option<tddy_github::pr_api::PrRef>, tddy_core::WorkflowError> {
-        Ok(Some(tddy_github::pr_api::PrRef {
+    ) -> Result<Option<tddy_github_api::api::pr_api::PrRef>, tddy_core::WorkflowError> {
+        Ok(Some(tddy_github_api::api::pr_api::PrRef {
             number: self.pr_number,
             head_sha: "sha".into(),
             base_branch: self.base.clone(),
             url: "https://github.com/o/r/pull/1".into(),
         }))
     }
-    fn get_pr_by_head(&self, _head: &str) -> tddy_github::pr_api::PrLookupOutcome {
-        tddy_github::pr_api::PrLookupOutcome::Found(tddy_github::pr_api::PrView {
+    fn get_pr_by_head(&self, _head: &str) -> tddy_github_api::api::pr_api::PrLookupOutcome {
+        tddy_github_api::api::pr_api::PrLookupOutcome::Found(tddy_github_api::api::pr_api::PrView {
             number: self.pr_number,
             url: "https://github.com/o/r/pull/1".into(),
-            state: tddy_github::pr_api::PrState::Open,
+            state: tddy_github_api::api::pr_api::PrState::Open,
         })
     }
     fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
@@ -155,15 +155,15 @@ impl tddy_github::pr_api::GithubPrApi for AlwaysOpenMockGh {
 }
 
 struct NoneOpenMockGh;
-impl tddy_github::pr_api::GithubPrApi for NoneOpenMockGh {
+impl tddy_github_api::api::pr_api::GithubPrApi for NoneOpenMockGh {
     fn get_open_pr(
         &self,
         _head: &str,
-    ) -> Result<Option<tddy_github::pr_api::PrRef>, tddy_core::WorkflowError> {
+    ) -> Result<Option<tddy_github_api::api::pr_api::PrRef>, tddy_core::WorkflowError> {
         Ok(None)
     }
-    fn get_pr_by_head(&self, _head: &str) -> tddy_github::pr_api::PrLookupOutcome {
-        tddy_github::pr_api::PrLookupOutcome::NotFound
+    fn get_pr_by_head(&self, _head: &str) -> tddy_github_api::api::pr_api::PrLookupOutcome {
+        tddy_github_api::api::pr_api::PrLookupOutcome::NotFound
     }
     fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
         Ok("sha".into())

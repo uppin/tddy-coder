@@ -76,18 +76,18 @@ impl CallerResolver for TokenCallerResolver {
             }
         };
         // A refresh token mints access tokens; it never authenticates an RPC.
-        if claims.kind != tddy_github::TokenKind::Access {
+        if claims.kind != tddy_github_session_token::TokenKind::Access {
             log::debug!("app debug tools: a refresh token is not an RPC credential");
             return None;
         }
         let principal = match claims.principal {
             None => Principal::User,
-            Some(tddy_github::TokenPrincipal::Agent) => {
+            Some(tddy_github_session_token::TokenPrincipal::Agent) => {
                 let session_id = claims.session_id.clone()?;
                 Principal::Agent { session_id }
             }
             // A relay token is a daemon's, never a person's and never an agent's.
-            Some(tddy_github::TokenPrincipal::Relay) => {
+            Some(tddy_github_session_token::TokenPrincipal::Relay) => {
                 log::debug!("app debug tools: a relay token is not a caller");
                 return None;
             }

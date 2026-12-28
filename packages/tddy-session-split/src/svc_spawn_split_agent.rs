@@ -456,7 +456,7 @@ impl SplitSessions {
     }
 
     /// Who bears `token`: a session's agent when it verifies under this daemon's keys and was
-    /// minted for one ([`tddy_github::TokenPrincipal::Agent`]), with the session it names; a
+    /// minted for one ([`tddy_github_session_token::TokenPrincipal::Agent`]), with the session it names; a
     /// person otherwise. A token these keys cannot verify, and every token on a host that signs
     /// none, is not an agent's.
     pub fn bearer_of(&self, token: &str) -> crate::split_ports::TokenBearer {
@@ -465,7 +465,9 @@ impl SplitSessions {
             .as_ref()
             .and_then(|tokens| tokens.verifier().verify_now(token).ok());
         match claims {
-            Some(claims) if claims.principal == Some(tddy_github::TokenPrincipal::Agent) => {
+            Some(claims)
+                if claims.principal == Some(tddy_github_session_token::TokenPrincipal::Agent) =>
+            {
                 crate::split_ports::TokenBearer::Agent {
                     session_id: claims.session_id,
                 }

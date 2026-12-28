@@ -27,9 +27,9 @@ use std::sync::Arc;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use tddy_github::conditional::{ConditionalRead, RateLimit};
-use tddy_github::pr_api::{CheckRun, PrDetail, PrIssueComment, PrReview, PrReviewComment};
-pub use tddy_github::trunk_feed::{RepoSlug, TrunkCommit};
+use tddy_github_api::api::conditional::{ConditionalRead, RateLimit};
+use tddy_github_api::api::pr_api::{CheckRun, PrDetail, PrIssueComment, PrReview, PrReviewComment};
+pub use tddy_github_api::api::trunk_feed::{RepoSlug, TrunkCommit};
 use tokio::sync::mpsc;
 
 use repo::RepoInbox;
@@ -356,7 +356,7 @@ impl GithubInbox {
         &self,
         repo: &RepoSlug,
         number: u64,
-    ) -> Result<Cached<tddy_github::stacks::GithubStack>, InboxError> {
+    ) -> Result<Cached<tddy_github_api::api::stacks::GithubStack>, InboxError> {
         let key = RowKey::Stack { number };
         typed(self.repo(repo).read(&key).await?, |value| match value {
             RowValue::Stack(stack) => Some(stack),

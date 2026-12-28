@@ -7,7 +7,7 @@ use tddy_core::changeset::WorkQueue;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_fs_contract::Fs;
 
-use tddy_github::pr_api::GithubPrApi;
+use tddy_github_api::api::pr_api::GithubPrApi;
 
 /// Coarse phase of a single child PR node as seen by the orchestrator.
 #[derive(Debug, Clone, PartialEq)]

@@ -322,7 +322,7 @@ pub fn set_work_item_parents(
     node_id: &str,
     parents: &[String],
     default_branch: &str,
-    gh: &dyn tddy_github::pr_api::GithubPrApi,
+    gh: &dyn tddy_github_api::api::pr_api::GithubPrApi,
 ) -> Result<WorkItem, String> {
     let session_dir = session.session_dir;
     use tddy_core::changeset::update_stack_atomic;

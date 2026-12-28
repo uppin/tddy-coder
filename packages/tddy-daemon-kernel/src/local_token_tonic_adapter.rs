@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use tddy_github::{GitHubUser, SessionTokenSigner};
+use tddy_github_session_token::{GitHubUser, SessionTokenSigner};
 use tonic::transport::server::UdsConnectInfo;
 
 use crate::config::DaemonConfig;
