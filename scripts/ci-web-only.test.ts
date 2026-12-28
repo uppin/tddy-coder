@@ -247,7 +247,7 @@ describe("a path inside a Cargo workspace member", () => {
     expect(mode).toBe("full");
   });
 
-  test("stays docs when it is markdown", () => {
+  test("forces full when it is markdown too: a crate can compile it in", () => {
     // Given
     const workspace = aRepoWithADesktopCrate().workspace();
 
@@ -255,7 +255,7 @@ describe("a path inside a Cargo workspace member", () => {
     const mode = classifyChangedFiles(["packages/tddy-desktop/src-tauri/README.md"], workspace);
 
     // Then
-    expect(mode).toBe("docs-only");
+    expect(mode).toBe("full");
   });
 
   test("does not take the JS package around it along: its package.json alone is web-only", () => {

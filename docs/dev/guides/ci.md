@@ -16,8 +16,11 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
    start. A test's program is deleted as soon as the test is done: together they take about 73 GB.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
-and a test alone when only it changed. Everything is selected when the module, the flags, `bazel/`, the root manifests
-or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
+and a test alone when only it changed. A file that Rust targets read without compiling it as a source counts for each
+of them, whatever it is called: a prompt compiled in with `include_str!`, a `.proto`, a fixture, the `install` script.
+Bazel's own list of inputs decides that, so a pull request is "documentation only" for these checks when no Rust target
+reads what it changed. Everything is selected when the module, the flags, `bazel/`, the root manifests or the lint
+changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
 the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
 
 **An [e2e rig](./flat-dependencies.md#the-classes) also runs when a program it starts changed.** Its tests, the ones
@@ -218,8 +221,8 @@ classifier is consulted only for PRs.
 | Mode | When | What runs |
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
-| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs skipped and the web shards staging their Rust binaries from the `snapshot` release |
-| `docs-only` | every changed path is `docs/**` or a `*.md` file | `Generated code` and `Web lint` only — the Rust jobs, `Web build`, the `Web tests` shards and `Storybook build` all skip |
+| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped and the web shards staging their Rust binaries from the `snapshot` release |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards and `Storybook build` all skip |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
 CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
@@ -237,7 +240,7 @@ mode always re-runs the whole gate it gates. The classification is pinned per tr
 Some paths inside a web package belong to Rust, so a change to one (edit, deletion or rename) is `full`:
 
 - everything inside a Cargo workspace member (the root `Cargo.toml` `members`), such as
-  `packages/tddy-desktop/src-tauri`. A `.md` file there is still documentation;
+  `packages/tddy-desktop/src-tauri`, its `.md` files included, because a crate can compile one in;
 - the fixtures and manifests that Rust tests read, listed in `RUST_TEST_INPUTS` (`scripts/ci-web-only.ts`);
 - any `BUILD.bazel`.
 
@@ -263,13 +266,10 @@ web PR cannot change a proto, a Rust RPC or the generated contract a binary serv
 master itself tests after merge. The rolling release is deliberate; no base-pinned snapshot is
 fetched.
 
-**Reading a web-only PR's checks.** The skipped Rust checks (`Rust tests`, `Rust lint`, `Rust
-build`, the LiveKit leg, the arm64 build, the Bazel shards, the VM suites) report as **skipped**,
-and GitHub counts a skipped
-check as satisfied — that is the accepted trade, not an accident. Green on a web-only PR means:
-`Generated code` and the web checks passed, and the Rust jobs did not run because the diff could
-not have changed a Rust outcome. A change that later touches a Rust path flips the mode back to
-`full` and everything runs again.
+**Reading a web-only PR's checks.** `Rust tests`, `Rust lint` and `Rust build` do not follow the mode. Their compile
+job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The jobs that do
+follow the mode (the LiveKit leg, the arm64 build, the Bazel shards, the VM suites) report as **skipped**, and GitHub
+counts a skipped check as satisfied.
 
 ## Bazel check
 

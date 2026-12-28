@@ -367,10 +367,11 @@ jobs:
   # What changed is a crate whose production code changed, with its tests, or a changed test alone; a change that
   # can alter every target selects everything (`changedScope` in scripts/bazel-affected.ts). The three checks the
   # ruleset requires read the results of these jobs.
+  # The gate's `mode` does not decide here: it goes by file names, and only Bazel knows what a Rust target reads.
   bazel-changed:
     name: Compile changed Rust code
     needs: gate
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
+    if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -763,12 +764,10 @@ jobs:
       - &required-check
         name: Take the result of the job
         env:
-          MODE: ${{ needs.gate.outputs.mode }}
           BUILD: ${{ needs.bazel-changed.result }}
           SCOPE: ${{ needs.bazel-changed.outputs.scope }}
         run: |
-          echo "mode=$MODE build=$BUILD scope=$SCOPE outcome=$OUTCOME"
-          if [ "$MODE" = web-only ] || [ "$MODE" = docs-only ]; then exit 0; fi
+          echo "build=$BUILD scope=$SCOPE outcome=$OUTCOME"
           if [ "$SCOPE" = none ] && [ "$BUILD" = success ]; then exit 0; fi
           if [ "$OUTCOME" = success ]; then exit 0; fi
           echo "::error::compiling the changed Rust code ended '$BUILD', and the job of this check '${OUTCOME:-without a result}'"

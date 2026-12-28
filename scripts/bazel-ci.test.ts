@@ -106,13 +106,13 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("works on the changed Rust code whenever the gate builds and the change can reach Rust", () => {
+  test("asks Bazel what changed whenever the gate builds, whatever the changed files are called", () => {
     // When
     const changed = job("bazel-changed");
 
     // Then
     expect(changed.needs).toBe("gate");
-    expect(changed.if).toBe("needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'");
+    expect(changed.if).toBe("needs.gate.outputs.build == 'true'");
   });
 
   test("a run the gate does not build leaves the check skipped, not green", () => {
