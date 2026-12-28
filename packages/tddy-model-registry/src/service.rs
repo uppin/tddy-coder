@@ -22,7 +22,7 @@ use crate::error::ModelRegistryError;
 use crate::labels::UNDETERMINABLE_LABEL;
 use crate::provider_client::{ProviderClient, ProviderClientFactory};
 use crate::store::{ModelRegistryStore, NewAssistant, NewProvider};
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 
 pub struct ModelRegistryServiceImpl {
     store: Arc<ModelRegistryStore>,

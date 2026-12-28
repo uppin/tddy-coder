@@ -43,7 +43,7 @@ use crate::provider_http::ProviderHttp;
 use crate::store::ModelRegistryStore;
 use crate::tool_dispatcher::EngineToolDispatcher;
 use crate::workspace::{resolve_chat_workspace, ChatWorkspaceRoots};
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 
 /// Outbound frames for one stream. Unbounded because the agent's update sink is a plain `Fn` with
 /// nowhere to await back-pressure, and dropping an update would silently truncate the transcript.
