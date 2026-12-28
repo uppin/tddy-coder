@@ -5,8 +5,8 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 
 ## What runs today
 
-**Since 2026-12-27 CI checks the changed Rust code and what depends on it** (operator decision), in three steps of
-`bazel.yml`:
+**CI lints the changed Rust code, and builds and tests it and what depends on it** (operator decisions of 2026-12-27
+and 2026-12-28), in three steps of `bazel.yml`:
 
 1. **`Compile changed Rust code`** selects the changed crates (`scripts/bazel-affected.ts --changed-out`) and compiles
    everything their lint and tests need: their libraries, and every dependency, third-party crates and macros included
@@ -21,21 +21,23 @@ A crate is selected whole when its production code, its `BUILD.bazel` or its `Ca
 and a test alone when only it changed. A file that Rust targets read without compiling it as a source counts for each
 of them, whatever it is called: a prompt compiled in with `include_str!`, a `.proto`, a fixture, the `install` script.
 Bazel's own list of inputs decides that, so a pull request is "documentation only" for these checks when no Rust target
-reads what it changed. **A target that depends on a changed one, however indirectly, is selected too: built, linted
-and, when it is a test, run.** The dependents follow from the changed targets, not from the changed files, so a test
+reads what it changed. **A target that depends on a changed one, however indirectly, is built and, when it is
+a test, run. It is not linted.** The dependents follow from the changed targets, not from the changed files, so a test
 that only reads a crate's files is not one of them. A crate's tests, its documentation and its Markdown outside `src/`
 have no dependents. Everything is selected when the module, the flags, `bazel/`, the root manifests
 or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
 the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
 
-**An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built,
-linted and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it. The libraries of the program are compiled once, in the first step.
+**An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built
+and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it.
+The libraries of the program are compiled once, in the first step.
 
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
-compile job fails, the other jobs never start and all three checks are red. A test that does not compile turns
-`Rust tests` and `Rust lint` red. **Not seen:** a link error in a program no test starts. **Linted but neither linked
-nor run:** tests that need something of the host (tag `external`), the LiveKit suite of the e2e rigs among them.
+compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
+`Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Never run:** tests that need
+something of the host (tag `external`), the LiveKit suite of the e2e rigs among them. Changed ones are linted. Those that
+depend on a change are linked in the test jobs, and so are programs, because nothing else shows that they still compile.
 
 **A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
 commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
@@ -49,9 +51,9 @@ checks list has `contains(needs.*.result, 'cancelled') && …` in their place. S
 ### The shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
-`changed-targets.txt` has the changed targets and what depends on them, `changed-tests.txt` the tests among them that
-run. It then deals the first list to six shards of the lint and the second to six
-shards of the tests (`scripts/bazel-changed-shards.ts`), and starts a job for each shard that got a target.
+`changed-targets.txt` has the changed targets, `changed-tests.txt` the tests that run, and `linked-dependents.txt` the
+programs and host tests that are only linked. It then deals the first list to six shards of the lint and the other two
+to six shards of the tests (`scripts/bazel-changed-shards.ts`), and starts a job for each shard that got a target.
 
 - **The shard of a target follows from its label alone** (its SHA-256 modulo 6). So it stays in its shard in every run,
   whatever else changed, and the shard finds its result in the entry it saved before.

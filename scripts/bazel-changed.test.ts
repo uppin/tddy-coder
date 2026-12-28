@@ -123,9 +123,9 @@ describe("discarding the programs of finished tests", () => {
 });
 
 describe("bazel-changed.ts", () => {
-  const aSelection = (lists: { build: string[]; check: string[]; tests: string[] }) => {
+  const aSelection = (lists: { build: string[]; check: string[]; tests: string[]; link?: string[] }) => {
     const dir = mkdtempSync(join(tmpdir(), "changed-"));
-    for (const [name, labels] of Object.entries(lists)) writeFileSync(join(dir, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
+    for (const [name, labels] of Object.entries({ link: [], ...lists })) writeFileSync(join(dir, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
     return dir;
   };
   const run = (command: string, selection: string, env: Record<string, string>, ...more: string[]) => {
@@ -177,6 +177,24 @@ describe("bazel-changed.ts", () => {
     expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external"]));
     expect(targetsOf(call)).toEqual([TEST]);
     expect(call).not.toContain("--config=lint");
+  });
+
+  test("a program and a host test that depend on the change are linked in their shard with the tests, and not missed among the results", () => {
+    // Given
+    const [program, hostTest] = ["//packages/cli:bin-cli", "//packages/cli:nonhermetic-test-room"];
+    const linked = aSelection({ build: [], check: [], tests: [TEST], link: [program, hostTest] });
+    const bazel = aFakeBazel();
+
+    // When
+    const all = run("test", linked, bazel.env);
+    for (const shard of ["1of2", "2of2"]) run("test", linked, bazel.env, "--shard", shard);
+
+    // Then
+    const [whole, ...shards] = bazel.callsOf("test").map(targetsOf);
+    expect(whole).toEqual([TEST, program, hostTest]);
+    expect(shards.flat().sort()).toEqual([TEST, program, hostTest].sort());
+    expect(all.stderr).toContain(`tests without a result:\n  ${TEST}\n`);
+    expect(all.stderr).not.toContain(program);
   });
 
   test("runs only the tests of its shard", () => {

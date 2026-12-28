@@ -361,7 +361,7 @@ describe("the Bazel workflow", () => {
     expect(saved.with?.key).toEndWith("-${{ github.run_id }}-${{ github.run_attempt }}");
   });
 
-  test("the changed targets are listed in a file of the run and dealt to shards, and so are the tests among them", () => {
+  test("the changed targets are listed in a file of the run and dealt to shards, and so is what the test jobs build", () => {
     // Given
     const compiles = job("bazel-changed");
     const deal = stepRunning(compiles, /bazel-changed-shards\.ts/)?.run ?? "";
@@ -370,6 +370,7 @@ describe("the Bazel workflow", () => {
     mkdirSync(join(temp, "changed"));
     writeFileSync(join(temp, "changed", "check.txt"), "//p:lib\n//p:a\n//p:b\n//p:c\n");
     writeFileSync(join(temp, "changed", "tests.txt"), tests.map((label) => `${label}\n`).join(""));
+    writeFileSync(join(temp, "changed", "link.txt"), "//q:program\n");
 
     // When
     const { status } = spawnSync("bash", ["-c", deal], {
@@ -380,12 +381,13 @@ describe("the Bazel workflow", () => {
     // Then
     expect(status).toBe(0);
     expect(readFileSync(join(temp, "output"), "utf8")).toBe(
-      `test-shards=${JSON.stringify(shardsFor(tests, 6))}\nlint-shards=${JSON.stringify(shardsFor(["//p:lib", ...tests], 6))}\n`,
+      `test-shards=${JSON.stringify(shardsFor([...tests, "//q:program"], 6))}\nlint-shards=${JSON.stringify(shardsFor(["//p:lib", ...tests], 6))}\n`,
     );
     const upload = steps(compiles).find((step) => step.with?.name === "changed-targets");
     expect(upload?.uses).toStartWith("actions/upload-artifact@");
     expect(readFileSync(join(temp, "changed-targets", "changed-targets.txt"), "utf8")).toBe("//p:lib\n//p:a\n//p:b\n//p:c\n");
     expect(readFileSync(join(temp, "changed-targets", "changed-tests.txt"), "utf8")).toBe("//p:a\n//p:b\n//p:c\n");
+    expect(readFileSync(join(temp, "changed-targets", "linked-dependents.txt"), "utf8")).toBe("//q:program\n");
   });
 
   test.each([

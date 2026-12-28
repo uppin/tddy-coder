@@ -107,14 +107,16 @@ describe("the changed Rust code", () => {
     build: [...inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"],
     check: inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-shape"),
     tests: inCore("core-unit", "test-shape"),
+    link: [],
   };
   /** What a change to the production code of `core` selects: the package, and what uses it. */
   const CORE_AND_DEPENDENTS = {
     scope: "changed" as const,
     reason: "the change is in 1 package(s), and 2 target(s) elsewhere depend on it",
     build: ["//packages/app:app", "//packages/app:test-installer", ...ALL_OF_CORE.build],
-    check: ["//packages/app:app", "//packages/app:test-installer", ...ALL_OF_CORE.check],
+    check: ALL_OF_CORE.check,
     tests: ["//packages/app:test-installer", ...ALL_OF_CORE.tests],
+    link: [],
   };
 
   test.each([
@@ -124,16 +126,18 @@ describe("the changed Rust code", () => {
     modified("packages/core/BUILD.bazel"),
     modified("packages/core/Cargo.toml"),
     deleted("packages/core/src/old.rs"),
-  ])("%o selects its whole package, tests included, and everything that depends on it", (change) => {
+  ])("%o selects its whole package, tests included, and builds and tests what depends on it, without linting that", (change) => {
     expect(scopeOf(change)).toEqual(CORE_AND_DEPENDENTS);
   });
 
   test("a dependent of a dependent is selected too, and of its package nothing else", () => {
     // Given `wire`, which the testkit uses, which one test of `core` uses
-    const { check } = scopeOf(modified("packages/wire/BUILD.bazel"));
+    const { build, check, tests } = scopeOf(modified("packages/wire/BUILD.bazel"));
 
     // Then
-    expect(check).toEqual([...inCore("test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"]);
+    expect(tests).toEqual(inCore("test-shape"));
+    expect(build).toEqual([...inCore("core", "test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"]);
+    expect(check).toEqual(["//packages/wire:wire"]);
   });
 
   test("a library that compiles in a file from outside its package has dependents too when that file changed", () => {
@@ -141,14 +145,14 @@ describe("the changed Rust code", () => {
     const compilesIn = CHANGED.rules.map((r) => (r.label === "//packages/testkit:testkit" ? { ...r, inputs: [...r.inputs, "//:install"] } : r));
 
     // When
-    const { check } = changedScope([modified("install")], { ...CHANGED, rules: compilesIn });
+    const { tests } = changedScope([modified("install")], { ...CHANGED, rules: compilesIn });
 
     // Then
-    expect(check).toEqual(["//packages/app:test-installer", ...inCore("test-shape"), "//packages/testkit:testkit"]);
+    expect(tests).toEqual(["//packages/app:test-installer", ...inCore("test-shape")]);
   });
 
   test("a test that only reads the files of a changed crate does not depend on it", () => {
-    expect(scopeOf(modified("packages/core/src/lib.rs")).check).not.toContain("//packages/guard:test-guard");
+    expect(scopeOf(modified("packages/core/src/lib.rs")).tests).not.toContain("//packages/guard:test-guard");
   });
 
   test.each(["packages/core/docs/core.md", "packages/core/README.md", "packages/core/tests/fixture.json"])("%s is in no library, so nothing outside its package is selected", (path) => {
@@ -204,13 +208,14 @@ describe("the changed Rust code", () => {
 
     test("a rig depends on the code of its program: it runs when that changed, with every library of the program prepared first", () => {
       // When
-      const { scope, build, check, tests } = scopeOf(modified("packages/core/src/lib.rs"));
+      const { scope, build, check, tests, link } = scopeOf(modified("packages/core/src/lib.rs"));
 
       // Then
       expect(scope).toBe("changed");
       expect(tests).toEqual([...CORE_AND_DEPENDENTS.tests, RIG]);
       expect(build).toContain("//packages/app:app");
-      expect(check).toEqual([...CORE_AND_DEPENDENTS.check, "//packages/cli:bin-cli", "//packages/e2e/flow:nonhermetic-test-room", RIG].sort());
+      expect(check).toEqual(ALL_OF_CORE.check);
+      expect(link).toEqual(["//packages/cli:bin-cli", "//packages/e2e/flow:nonhermetic-test-room"]);
     });
 
     test("a rig whose program has nothing of the change does not run", () => {
@@ -220,8 +225,9 @@ describe("the changed Rust code", () => {
     test("a change of the wire protocol selects what is generated from it and what uses that, although it is no Rust code", () => {
       expect(scopeOf(modified("packages/core/proto/wire.proto"))).toMatchObject({
         scope: "changed",
-        check: ["//packages/app:api", "//packages/cli:bin-wire", "//packages/e2e/flow:test-wire"],
+        check: [],
         tests: ["//packages/e2e/flow:test-wire"],
+        link: ["//packages/cli:bin-wire"],
       });
     });
 
@@ -230,7 +236,7 @@ describe("the changed Rust code", () => {
     });
 
     test("a text compiled into a program is part of it, although it is Markdown: its crate and the rig run", () => {
-      expect(scopeOf(modified("packages/core/src/prompt.md"))).toMatchObject({ scope: "changed", tests: [...CORE_AND_DEPENDENTS.tests, RIG] });
+      expect(scopeOf(modified("packages/core/src/prompt.md"))).toMatchObject({ scope: "changed", check: ALL_OF_CORE.check, tests: [...CORE_AND_DEPENDENTS.tests, RIG] });
     });
 
     test.each([deleted("packages/core/src/gone.rs"), modified("packages/core/BUILD.bazel"), modified("packages/core/Cargo.toml")])("$status $path runs the rig of the program that holds the crate", (change) => {
@@ -243,10 +249,11 @@ describe("the changed Rust code", () => {
 
     test("a change to everything runs and lints the rigs too", () => {
       // When
-      const { scope, check, tests } = scopeOf(modified("MODULE.bazel"));
+      const { scope, check, tests, link } = scopeOf(modified("MODULE.bazel"));
 
       // Then
       expect(scope).toBe("everything");
+      expect(link).toEqual([]); // the lint compiles it all
       expect(tests).toContain(RIG);
       expect(check).toContain(RIG);
     });
