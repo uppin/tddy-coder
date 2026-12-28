@@ -264,9 +264,8 @@ jobs:
           retention-days: 1
 
   # The e2e rigs, built beside the release binaries and never waiting for them: they start the
-  # shipped program from outside and link none of its code, so nothing of `build` is theirs to
-  # share but the cache. One platform — the one the e2e suites run on; no upload: a later run
-  # builds them again against the binaries it tests.
+  # shipped program from outside and link none of its code. One platform, the one the e2e tests
+  # run on. No upload: what runs the rigs takes them from the cache entry this job saves.
   rigs:
     name: Build the e2e rigs
     needs: [gate, select]

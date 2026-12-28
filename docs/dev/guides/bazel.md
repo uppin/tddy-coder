@@ -762,10 +762,6 @@ names the staged test-bin directory in `TDDY_TOOLCHAIN_DIR` (`test_run_env`). Le
 
 A test that starts a workspace binary names it in `test_bins = {"<bin>": "<label>"}`: the label joins the tests' `data` and
 `CARGO_BIN_EXE_<bin>` is set at compile time to its path relative to the runfiles root, where the tests run (`$(rootpath)`).
-**The e2e rigs** (packages/tddy-e2e/{coder,livekit,screen}) are test programs of this kind, and their tests carry the tag
-`e2e`: each starts the shipped `tddy-coder` from outside, so it is built apart from the program — `scripts/bazel-e2e.sh build`
-makes them with `-c opt` (the check `E2E rig build`), withholding the hidden top-level output group that holds a named
-target's runfiles, among them the program, which `Release build` builds.
 That path breaks the moment a test hands the child another working directory, so such a test wraps it in
 `tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_<bin>"))`, which leaves cargo's absolute path alone. A label named
 like its binary (a bin-only package, `//packages/tddy-acp-stub`) also sets `TDDY_WORKSPACE_BIN_DIR` to its package, which is
@@ -778,6 +774,11 @@ directory) takes `tddy_workspace_bins::bin_exe("<bin>")`, which makes it absolut
 runfiles-relative value dangles. Production code that finds its toolchain beside its own executable (the daemon's
 `TddyToolchain`, cargo's `target/debug`) is pointed at the staged directory with
 `test_run_env = {"TDDY_TOOLCHAIN_DIR": "<package>/<crate>-test-bin-dir"}` (`tddy-session-lifecycle`, lesson 74).
+
+**The e2e rigs** (packages/tddy-e2e/{coder,livekit,screen}) are test programs of this kind, and their tests carry the tag
+`e2e`: each starts the shipped `tddy-coder` from outside, so it is built apart from the program — `scripts/bazel-e2e.sh build`
+makes them with `-c opt` (the check `E2E rig build`), withholding the hidden top-level output group that holds a named
+target's runfiles, among them the program, which `Release build` builds.
 
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`
