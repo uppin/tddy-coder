@@ -682,7 +682,7 @@ and cached under the output directory.
 ## The desktop sysroot
 
 The Debian Bullseye sysroot every Linux target builds against has no WebKitGTK 4.1 and cannot: Debian ships it from
-bookworm, against a newer glibc and GLib. `tddy-desktop` alone builds against a second sysroot, assembled from pinned
+bookworm, against a newer glibc and GLib. `tddy-desktop` alone is linked against a second sysroot, assembled from pinned
 Ubuntu 22.04 packages. Its glibc is 2.35, the floor the desktop bundles have already, because CI builds them on
 ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
 
@@ -698,25 +698,22 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
 - **Assembly**: `bazel/linux_desktop_sysroot.bzl` downloads and unpacks them into
   `linux_desktop_sysroot_{amd64,arm64}` (~425 MB, fetched only for the architecture being built; host `python3` runs
   `bazel/linux_desktop_sysroot_prune.py`, which keeps the headers and libraries and makes every symlink relative).
-- **Reaching it**: `MODULE.bazel` registers a second `cc.target` per architecture whose sysroot is that repository
-  (`override_repo` puts it in place of an archive that is never fetched). Those toolchains are compatible only with a
-  platform that names `//bazel:ubuntu_desktop_sysroot`: `//bazel:desktop_x86_64` and `:desktop_aarch64`.
-  `tddy_rust_crate(platform = …)` transitions `tddy-desktop`'s binary and tests to one, dependencies included, so the
-  whole program is compiled and linked against one glibc. The library takes no transition: compiling it links nothing.
+- **Reaching it**: only the link of `tddy-desktop`'s binaries and tests takes it. `bazel/linux_desktop_link.bzl` adds a
+  second `--sysroot` after the toolchain's own (clang takes the last one) and puts the files into the sandbox;
+  `tddy_rust_crate(link_flags = …, link_files = …)` passes both on. Every crate is compiled as for any other program, so
+  the app shares the compiled crates of the daemon it embeds. Code compiled against the older glibc links and runs with
+  the newer one.
 - **`pkg-config`**: the GTK and WebKit `-sys` build scripts run the sysroot's own `pkgconf`, over the sysroot's `.pc`
   files (`//bazel:desktop_pkg_config`, `PKG_CONFIG` in `MODULE.bazel`). The host's `pkg-config` and `.pc` files are
   never read, whether or not the host has GTK development packages. `x11-dl` gets no `pkg-config` at all: it `dlopen`s, and would compile the
   sandbox's `libdir` into the binary.
-- **Tests** run on the host: a toolchain of `default_test_toolchain_type` (`bazel/BUILD.bazel`) lets Bazel run what
-  was built for a desktop platform, which no execution platform matches constraint for constraint. None of the desktop
-  tests loads a GTK or WebKit library (the linker drops what a test binary does not reference), so they run on a host
-  with no such package. A test that opened a window would need WebKitGTK and a display on the host.
+- **Tests** run on the host. None of the desktop tests loads a GTK or WebKit library (the linker drops what a test
+  binary does not reference), so they run on a host with no such package. A test that opened a window would need
+  WebKitGTK and a display on the host.
 - **Running the built binary** takes the host's own WebKitGTK, as any local build does.
-- **Cost**: the transition compiles `tddy-desktop`'s dependency closure a second time, apart from the default one, in
-  the shard that holds the package and, with `-c opt`, in the release build. On 4 CPUs and 16 GB (a CI runner's size),
-  `--jobs=4`, no disk cache: `//packages/tddy-daemon:bin-tddy-daemon`, the default sysroot's closure, takes 15.4 min
-  from empty caches and leaves 3.8 GB of output; `//packages/tddy-desktop/src-tauri:all` with its tests then adds
-  13.1 min and 3.9 GB.
+- **Cost**: with the release binaries built, 1,220 of the 1,526 compile steps of the production app are done
+  (2026-12-28, x86_64). Left are the Tauri and GTK crates, the app and its link. As a target of a platform of its own,
+  as it was before, it shared none.
 - **Limit**: the `pkg-config` wrapper runs the sysroot's own `pkgconf`, a binary of the target architecture, so the
   desktop builds on a Linux host of that architecture and does not cross-compile.
 

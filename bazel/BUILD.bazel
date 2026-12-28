@@ -157,63 +157,6 @@ libclang_dir(
     visibility = ["//visibility:public"],
 )
 
-# `tddy-desktop`'s own Linux sysroot (`linux_desktop_sysroot.bzl`): the platforms that name its constraint are the
-# only ones its C/C++ toolchain is compatible with. Each also names the `cc.target`'s own constraint value, so the
-# Bullseye toolchain, which any platform of that os and cpu matches, is not a candidate on it.
-constraint_setting(name = "sysroot")
-
-constraint_value(
-    name = "ubuntu_desktop_sysroot",
-    constraint_setting = ":sysroot",
-    # The desktop toolchains, in `@cc_toolchains`, name it.
-    visibility = ["//visibility:public"],
-)
-
-platform(
-    name = "desktop_x86_64",
-    constraint_values = [
-        "@platforms//os:linux",
-        "@platforms//cpu:x86_64",
-        ":ubuntu_desktop_sysroot",
-        "@cc_toolchains//:target_linux_x86_64_desktop",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-platform(
-    name = "desktop_aarch64",
-    constraint_values = [
-        "@platforms//os:linux",
-        "@platforms//cpu:aarch64",
-        ":ubuntu_desktop_sysroot",
-        "@cc_toolchains//:target_linux_aarch64_desktop",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-# Bazel runs a test on an execution platform that has every constraint of the platform it was built for, unless a
-# toolchain of this type says otherwise. No execution platform has the desktop constraints: the tests run on the host,
-# of the same cpu. Registered in MODULE.bazel.
-[
-    toolchain(
-        name = "desktop_test_toolchain_" + cpu,
-        exec_compatible_with = [
-            "@platforms//os:linux",
-            "@platforms//cpu:" + cpu,
-        ],
-        target_compatible_with = [
-            "@platforms//cpu:" + cpu,
-            ":ubuntu_desktop_sysroot",
-        ],
-        toolchain = "@bazel_tools//tools/test:empty_toolchain",
-        toolchain_type = "@bazel_tools//tools/test:default_test_toolchain_type",
-    )
-    for cpu in [
-        "x86_64",
-        "aarch64",
-    ]
-]
-
 # The desktop sysroot's `pkg-config`, for the GTK and WebKit `-sys` build scripts. Empty on macOS.
 pkg_config(
     name = "desktop_pkg_config",
