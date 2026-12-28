@@ -243,31 +243,6 @@
       "to": "tddy-session-catalog"
     },
     {
-      "row": "P54",
-      "from": "tddy-build-buildroot",
-      "to": "tddy-build"
-    },
-    {
-      "row": "P55",
-      "from": "tddy-build-docker",
-      "to": "tddy-build"
-    },
-    {
-      "row": "P56",
-      "from": "tddy-build-qemu",
-      "to": "tddy-build"
-    },
-    {
-      "row": "P57",
-      "from": "tddy-build-rust",
-      "to": "tddy-build"
-    },
-    {
-      "row": "P58",
-      "from": "tddy-build-typescript",
-      "to": "tddy-build"
-    },
-    {
       "row": "P59",
       "from": "tddy-cli-sessions",
       "to": "tddy-core"

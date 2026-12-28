@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 3
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-ports/build-contract` · **Title**: `refactor(build): give the build plugins a contract and an api (#flat-ports 4/16)`
+**PR**: `#1474` · **Branch**: `feature/flat-ports/build-contract` · **Title**: `refactor(build): give the build plugins a contract and an api (#flat-ports 4/16)`
 
 ## Initial Discovery
 
@@ -155,8 +155,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
