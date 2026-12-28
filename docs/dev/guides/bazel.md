@@ -775,10 +775,11 @@ runfiles-relative value dangles. Production code that finds its toolchain beside
 `TddyToolchain`, cargo's `target/debug`) is pointed at the staged directory with
 `test_run_env = {"TDDY_TOOLCHAIN_DIR": "<package>/<crate>-test-bin-dir"}` (`tddy-session-lifecycle`, lesson 74).
 
-**The e2e rigs** (packages/tddy-e2e/{coder,livekit,screen}) are test programs of this kind, and their tests carry the tag
-`e2e`: each starts the shipped `tddy-coder` from outside, so it is built apart from the program — `scripts/bazel-e2e.sh build`
-makes them with `-c opt` (the check `E2E rig build`), withholding the hidden top-level output group that holds a named
-target's runfiles, among them the program, which `Release build` builds.
+**The e2e rigs** (packages/tddy-e2e/{coder,livekit,screen}) are the test programs with the tag `e2e`. Most start the shipped
+`tddy-coder` from outside and link none of its code, so `scripts/bazel-e2e.sh build` builds them apart from it, with `-c opt`
+(the check `E2E rig build`). A rig that starts the program is built without its runfiles, because they hold the program, which
+`Release build` builds. The other rigs are built whole. Their runfiles also bring what Bazel runs every test with, such as
+`//bazel/test_runner`, so running the rigs later compiles nothing.
 
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`
