@@ -113,6 +113,7 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 - [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
 - [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [x] Guide § Metrics / § Allowlist — not updated: row counts live in `tools/flat-dependencies/allowlist.json`, not in docs (orchestrator decision, 2026-12-28; recorded in the PR's `## Decisions`)
+- [x] The kept-row callers whose suites stood on the removed `test-support` feature move their tests onto the testing part (`tddy-remote-shell-testing`): `tddy-agent-launch`, `tddy-spawn`, `tddy-tool-engine`, `tddy-worktree-service` (tests only; their rows P21, P344, P368, P407 stay for tranche 3), with their touched targets added to this node's acceptance list
 
 ## Technical Changes
 
@@ -130,6 +131,28 @@ None of those edges exist in the Bazel graph; `guard_test` passes with the rows 
 - `redact` library part.
 - `testing` part for `InMemoryShell`.
 - The seven callers switch deps and paths.
+- The kept-row callers whose suites stood on the removed `test-support` feature switch their tests to `tddy-remote-shell-testing` (production code and `use` paths of the port unchanged): `tddy-agent-launch` (P21), `tddy-spawn` (P344), `tddy-tool-engine` (P368), `tddy-worktree-service` (P407). Their `Cargo.toml` drops the `test-support` dependency, their BUILD `dev_deps` gain the testing part, and every changed file is a test module or a test suite.
+
+## Validation Results
+
+### Change Validation (@validate-changes)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Passed (with recorded host gaps)
+
+**Summary**:
+- Files changed: 134 (+ the four kept-row callers' tests, 91 `.rs` files in all)
+- Test impact: the acceptance list's 224 test targets plus the 22 kept-row targets this node touched; the guard is the acceptance test and is green
+- Risk assessment: Low — every production change is a `use`-path rewrite or a dependency-list edit; no behaviour change
+
+**Findings (fixed in this stage)**:
+- The four kept-row callers were missing from this changeset's Delta, Scope and the acceptance list, although this PR moved their tests onto the testing part — recorded under Scope and Delta, and their touched targets added to `bazel/acceptance/flat-api-remote-shell-api.txt` (validation finding, fixed)
+- File-length gate (step 3.5): no file this PR touched crossed the 500-production-line budget; seven were already at or over it and were not grown — recorded in the `packages/*/docs/code-issues/` `oversized-file-*` records (three new, four re-measured)
+
+**Known red / host gaps (not this PR's code)**:
+- `//packages/tddy-daemon-rpc:nonhermetic-test-orchestrator_reach_acceptance` — fails on this host only because `rg` (ripgrep) is not installed (`Grep: spawn failed`); compiled, not run; CI is the authority (orchestrator, 2026-12-28)
+- The three seatbelt suites (`in_jail_conversation`, `sandboxed_codebase_seatbelt`, `workspace_tool_sandbox_seatbelt`) are macOS-only: compiled on Linux, not run
+- `//packages/tddy-coding-subagent:test-permission_frames_acceptance` (a known master race, another session is fixing it) is not on this node's acceptance list; nothing here runs it
 
 ## Acceptance Tests
 
@@ -158,5 +181,5 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [x] TDD Green — cut every edge
-- [ ] Validate changes
-- [ ] Wrap docs
+- [x] Validate changes
+- [x] Wrap docs
