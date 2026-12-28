@@ -1,0 +1,5 @@
+{
+  "row": "P306",
+  "from": "tddy-session-lifecycle",
+  "to": "tddy-session-split"
+}
