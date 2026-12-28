@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_rpc::{MultiRpcService, ServiceEntry};
-use tddy_service_interface::{reflection_entry_from, EchoServiceImpl, EchoServiceServer};
+use tddy_service::{reflection_entry_from, EchoServiceImpl, EchoServiceServer};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
