@@ -31,26 +31,23 @@ describe("the production binary", () => {
     expect(build).toContain("custom-protocol");
   });
 
-  test("a build of the whole workspace passes over it, since only a desktop build has a web bundle", () => {
+  test("a build of the whole workspace passes over it: `manual`, and out of the Rust checks with the bundle", () => {
     // Given
-    const rules = read("packages/tddy-desktop/src-tauri/BUILD.bazel").match(/^rust_\w+\(\n[\s\S]*?^\)/gm) ?? [];
+    const build = read("packages/tddy-desktop/src-tauri/BUILD.bazel");
+    const rules = build.match(/^rust_\w+\(\n[\s\S]*?^\)/gm) ?? [];
 
     // When
     const production = rules.filter((rule) => /name = "tddy-desktop-production/.test(rule));
 
-    // Then: `manual` keeps it out of the Bazel check's selection, the incompatible bundle out of the lint's.
+    // Then: the two production targets stay `manual`, so neither the Bazel check's selection nor the
+    // lint names them. The bundle target they embed is a web target instead of an incompatible
+    // filegroup, so it builds on every checkout, and no Rust check builds it (scripts/bazel-affected.ts).
     expect(production).toHaveLength(2);
     expect(production.filter((rule) => !rule.includes('tags = ["manual"]'))).toEqual([]);
-    // The bundle's own two targets are `manual` too: the check names what it selects, and a named target
-    // that cannot be built fails it.
-    const bundle = [
-      read("BUILD.bazel").match(/^alias\(\n    name = "tddy-web-dist",[\s\S]*?^\)/m)?.[0] ?? "",
-      read("packages/tddy-web/BUILD.bazel").match(/^filegroup\(\n    name = "dist",[\s\S]*?^\)/m)?.[0] ?? "",
-    ];
-    expect(bundle.map((target) => target.includes('tags = ["manual"]'))).toEqual([true, true]);
-    expect(read("packages/tddy-web/BUILD.bazel")).toContain(
-      'target_compatible_with = [] if glob(["dist/index.html"], allow_empty = True) else ["@platforms//:incompatible"]',
-    );
+    expect(build).toContain('compile_data = _LIB_COMPILE_DATA + ["//packages/tddy-web:dist"]');
+    const dist = read("packages/tddy-web/BUILD.bazel").match(/^tddy_web_bundle\(\n[\s\S]*?^\)/m)?.[0] ?? "";
+    expect(dist).not.toContain("manual");
+    expect(dist).toContain('tags = ["web"]');
   });
 });
 

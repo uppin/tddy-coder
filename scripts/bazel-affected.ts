@@ -233,12 +233,12 @@ export function selectTargets(changes: Change[], graph: Graph, options: { all?: 
   const trigger = options.all
     ? "every target was asked for (--all)"
     : changes.map((c) => fullRebuildReason(c.path)).find((reason) => reason !== null);
-  if (trigger) return split("full", trigger, [], graph.rules);
+  if (trigger) return split("full", trigger, [], graph.rules, graph);
 
   const seeds = seedsOf(changes, graph);
-  if (seeds.size === 0) return split("none", "no changed path is an input of a Bazel target", [], []);
+  if (seeds.size === 0) return split("none", "no changed path is an input of a Bazel target", [], [], graph);
   const affected = reverseClosure(seeds, graph);
-  return split("affected", `${seeds.size} seed(s) reach ${affected.length} target(s)`, sorted(seeds), affected);
+  return split("affected", `${seeds.size} seed(s) reach ${affected.length} target(s)`, sorted(seeds), affected, graph);
 }
 
 /** The rules that hold Rust code, which are the ones the lint reads. */
@@ -250,6 +250,18 @@ const NPM_LINK = /:(\.aspect_rules_js\/)?node_modules(\/|$)/;
 
 /** A target of a web package (bazel/web.bzl), which the Rust checks leave out; `Web tests` selects it. */
 const isWeb = (rule: Rule) => rule.tags.includes("web") || NPM_LINK.test(rule.label);
+
+/**
+ * The rules whose inputs reach a target tagged `web`, transitively. The Rust checks leave these out
+ * as well: a target that needs the web bundle cannot be built by a check that builds no bundle and
+ * downloads no npm packages, and the bundle's inputs would pull the whole npm graph into their
+ * cache. Today that is the production desktop app, which embeds //packages/tddy-web:dist; the
+ * development targets of the same crate need no bundle and stay selected.
+ */
+function webDependents(graph: Graph): ReadonlySet<string> {
+  const seeds = new Set(graph.rules.filter((r) => r.tags.includes("web")).map((r) => r.label));
+  return new Set(reverseClosure(seeds, graph).map((r) => r.label));
+}
 
 /** The changed Rust code and what depends on it: what to build, lint, run and link. */
 export type ChangedScope = {
@@ -363,11 +375,12 @@ function readFilesOf(files: ReadonlySet<string>, rust: Rule[], graph: Graph): Se
 
 /** The scope of the changed `rules` and of the `dependents` they have elsewhere. */
 function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph, dependents: Rule[] = []): ChangedScope {
-  const real = rules.filter((r) => !isCanary(r) && !isWeb(r));
+  const needsBundle = webDependents(graph);
+  const real = rules.filter((r) => !isCanary(r) && !isWeb(r) && !needsBundle.has(r.label));
   const built = real.filter((r) => !isManual(r));
   const linted = real.filter((r) => isManual(r) && !isTest(r) && isRust(r));
   const checked = [...built, ...linted];
-  const using = dependents.filter((r) => !isCanary(r) && !isManual(r));
+  const using = dependents.filter((r) => !isCanary(r) && !isManual(r) && !needsBundle.has(r.label));
   const runs = (r: Rule) => isTest(r) && !r.tags.includes("external");
   const run = [...built, ...using].filter(runs);
   const link = using.filter((r) => !runs(r) && !RUST_LIBRARY.test(r.kind));
@@ -399,9 +412,10 @@ function librariesOf(rules: Rule[], graph: Graph): Rule[] {
   return [...used].filter((r) => RUST_LIBRARY.test(r.kind));
 }
 
-/** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual` and the web packages' targets out. */
-function split(mode: Selection["mode"], reason: string, seeds: string[], rules: Rule[]): Selection {
-  const kept = rules.filter((r) => !isManual(r) && !isWeb(r));
+/** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual`, the web packages' targets and the targets that need the web bundle out. */
+function split(mode: Selection["mode"], reason: string, seeds: string[], rules: Rule[], graph: Graph): Selection {
+  const needsBundle = webDependents(graph);
+  const kept = rules.filter((r) => !isManual(r) && !isWeb(r) && !needsBundle.has(r.label));
   return {
     mode,
     reason,

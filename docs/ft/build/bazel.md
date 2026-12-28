@@ -121,7 +121,7 @@ own, so two runs of one test can be alive at once.
 ## The web packages
 
 All 18 web packages are on Bazel, with Aspect Build's JavaScript and TypeScript rules
-([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The bundles and the Cypress specs
+([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The Storybook bundle and the Cypress specs
 are not yet, nor is `tddy-rust-typescript-tests`, whose tests start Rust programs. `bun install` stays what
 developers and the Vite dev servers run.
 
@@ -142,6 +142,12 @@ The targets of a web package:
 - `:unit` runs the package's tests with a bun that `MODULE.bazel` pins by checksum, and fails when one
   of the package's test files did not run.
 
+**The dashboard bundle is one target, `//packages/tddy-web:dist`.** The desktop app embeds it and the releases
+ship it, from the same build as the Rust binaries: `./release --desktop`, `publish.sh --build` and the release
+run take it from Bazel and need no bun. The same sources give the same files on every platform, and a missing
+package fails the build
+([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)).
+
 The npm packages are downloaded from the public registry, every archive held to the checksum the lock
 names. Bazel runs no npm package's install script, and the lock cannot be derived while an npm package
 with an unlisted one exists
@@ -152,7 +158,7 @@ registry then answers every npm download, and when it does not answer, the downl
 falls back to the public registry
 ([guide § The npm registry of a host](../../dev/guides/bazel.md#the-npm-registry-of-a-host)).
 
-CI runs the same targets in the checks **`Web lint`** (the type checks and the guard) and **`Web tests`**, on the same GitHub-hosted runners as every
+CI runs the same targets in the checks **`Web lint`** (the type checks and the guard), **`Web build`** (the dashboard bundle) and **`Web tests`**, on the same GitHub-hosted runners as every
 other check, in a workflow of its own
 ([ci.md § Web tests](../../dev/guides/ci.md#web-tests)). They are not required checks, and they
 share no job, cache entry or queue with the Rust checks.

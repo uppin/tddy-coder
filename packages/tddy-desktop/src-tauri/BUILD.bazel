@@ -67,13 +67,15 @@ tddy_rust_crate(
 
 # The production binary (`//packages/tddy-desktop/src-tauri:tddy-desktop-production`): the same
 # sources compiled against the `custom-protocol` Tauri, which is what makes `generate_context!`
-# embed the web bundle (`//:tddy-web-dist`, an input of the library compile at the path
-# tauri.conf.json's `frontendDist` resolves to) and `tauri::is_dev()` false. The compile-time
-# `TDDY_DESKTOP_MODE` is the marker `scripts/bundle-desktop.sh` reads with `strings` to refuse
-# bundling a development binary, whose window would be blank: it looks for a Vite server. Built by
-# `./release --desktop` and the Snapshot desktop jobs (`bazel/binaries.tsv`, set `desktop`); the
-# development targets above keep the dev-mode Tauri and need no web bundle. `manual`, because the Bazel
-# check builds what it selects by name and has no web bundle to embed.
+# embed the web bundle (`//packages/tddy-web:dist`, an input of the library compile at the path
+# tauri.conf.json's `frontendDist` resolves to — the bundle is a generated directory, so rules_rust
+# stages the compile next to it under bazel-out and `CARGO_MANIFEST_DIR` names that directory) and
+# `tauri::is_dev()` false. The compile-time `TDDY_DESKTOP_MODE` is the marker `scripts/bundle-desktop.sh`
+# reads with `strings` to refuse bundling a development binary, whose window would be blank: it looks
+# for a Vite server. Built by `./release --desktop` and the Snapshot desktop jobs (`bazel/binaries.tsv`,
+# set `desktop`); the development targets above keep the dev-mode Tauri and need no web bundle.
+# `manual`, and out of the Rust checks with it: it depends on the web bundle, and no Rust check
+# builds the bundle (scripts/bazel-affected.ts).
 _PRODUCTION_DEPS = swap_to_production_tauri(all_crate_deps(normal = True)) + [
     "//packages/tddy-app-debug",
     "//packages/tddy-core",
@@ -97,7 +99,7 @@ rust_library(
     crate_root = "src/lib.rs",
     deps = _PRODUCTION_DEPS,
     proc_macro_deps = all_crate_deps(proc_macro = True),
-    compile_data = _LIB_COMPILE_DATA + ["//:tddy-web-dist"],
+    compile_data = _LIB_COMPILE_DATA + ["//packages/tddy-web:dist"],
     rustc_env = {"TDDY_DESKTOP_MODE_MARKER": "tddy-desktop-mode=production"},
     edition = "2021",
     tags = ["manual"],

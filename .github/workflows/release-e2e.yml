@@ -27,7 +27,7 @@ name: Release and e2e
 #   release-build  the result the check `Release build` reports
 #   e2e-rig-build  the result the check `E2E rig build` reports
 #   e2e-tests      the result the check `E2E tests` reports
-#   web-bundle, Snapshot package, Snapshot desktop   the rest of what the `snapshot` pre-release holds
+#   Snapshot package, Snapshot desktop   the rest of what the `snapshot` pre-release holds
 #
 # See docs/dev/guides/ci.md.
 
@@ -110,15 +110,14 @@ jobs:
             --query "$RUNNER_TEMP/bazel-query.jsonl" >> "$GITHUB_OUTPUT"
 
   # The shipped binaries, with `-c opt` whatever the gate's profile decided: on a pull request
-  # whose change reaches them, debug is not what ships. On a release run the desktop app joins
-  # them — one command, so it shares their compiled crates and their cache. Both platforms on
-  # master; on a pull request only x86_64, the platform the suites and the packaging start from.
+  # whose change reaches them, debug is not what ships. On a release run the desktop app and the
+  # dashboard bundle join them — one command, so it shares their compiled crates and their cache.
+  # Both platforms on master; on a pull request only x86_64, the platform the suites and the
+  # packaging start from.
   build:
     name: Build the release binaries (${{ matrix.platform.triple }})
-    needs: [gate, select, web-bundle]
-    # A skipped web bundle (a pull request's, or a debug-profile run's) must not skip this job;
-    # a failed one would leave the desktop app without the bundle it embeds.
-    if: ${{ !cancelled() && needs.select.outputs.release == 'true' && needs.web-bundle.result != 'failure' }}
+    needs: [gate, select]
+    if: needs.select.outputs.release == 'true'
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 150
     strategy:
@@ -209,26 +208,21 @@ jobs:
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
           echo 'common --remote_download_outputs=all' >> user.bazelrc # or the staging below finds nothing to copy
 
-      # The desktop app embeds the web bundle at build time (tauri.conf.json's frontendDist reads
-      # packages/tddy-web/dist), so a release run takes the one `web-bundle` built of this commit
-      # before building.
-      - name: Download the web bundle
-        if: needs.gate.outputs.profile == 'release'
-        uses: actions/download-artifact@v7
-        with:
-          name: tddy-web-dist
-          path: packages/tddy-web/dist
-
-      # One command builds everything that ships: on a release run the desktop app is built beside
-      # the `release` and `dist` sets, so it shares their compiled crates and their cache.
+      # One command builds everything that ships: on a release run the desktop app and the dashboard
+      # bundle are built beside the `release` and `dist` sets, so they share the compiled crates and
+      # the cache. On a pull request no bundle is built: the desktop app is not built either.
       - name: Build the binaries
         id: build
         env:
           DESKTOP: ${{ needs.gate.outputs.profile == 'release' && '--set desktop' || '' }}
-        run: >-
-          scripts/bazel-bins.sh --profile release
-          --set release --set dist ${DESKTOP} --bin examples/echo_server
-          --out target/release
+          BUNDLE: ${{ needs.gate.outputs.profile == 'release' }}
+        run: |
+          scripts/bazel-bins.sh --profile release \
+            --set release --set dist ${DESKTOP} --bin examples/echo_server \
+            --out target/release
+          if [ "$BUNDLE" = true ]; then
+            scripts/bazel-run.sh build -c opt //packages/tddy-web:dist
+          fi
 
       # From here on also after a failed or a cancelled build: the next run of the branch starts from
       # what this one got done. Not on master, where an entry that is not whole would replace one that is.
@@ -285,6 +279,22 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # The dashboard bundle the snapshot packs beside the binaries: one per commit, staged with
+      # scripts/bazel-web-dist.sh so the artifact holds the files at the top, as the packaging jobs
+      # and the publisher read them. One platform uploads it; the bundle is the same on both.
+      - name: Stage the web bundle
+        if: needs.gate.outputs.profile == 'release' && matrix.platform.triple == 'x86_64-unknown-linux-gnu'
+        run: scripts/bazel-web-dist.sh --out web-dist
+
+      - name: Upload the web bundle
+        if: needs.gate.outputs.profile == 'release' && matrix.platform.triple == 'x86_64-unknown-linux-gnu'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-web-dist
+          path: web-dist
+          if-no-files-found: error
+          retention-days: 1
+
   # The e2e rigs, built beside the release binaries and never waiting for them: they start the
   # shipped program from outside and link none of its code. One platform, the one the e2e tests
   # run on. No upload: what runs the rigs takes them from the cache entry this job saves, through
@@ -329,8 +339,8 @@ jobs:
     name: Run the e2e tests
     needs: [select, build, rigs]
     # !cancelled() and the two results spelled out: a bare if gets an implicit success(), which a
-    # skipped web bundle further up would make false, and a failed build must skip the tests, not
-    # run them red.
+    # skipped build further up would make false, and a failed build must skip the tests, not run
+    # them red.
     if: >-
       ${{
         !cancelled() &&
@@ -526,43 +536,14 @@ jobs:
           echo "::error::the selection gave no answer whether the change reaches a shipped binary"
           exit 1
 
-  # The dashboard bundle the snapshot packs beside the binaries: one per commit, on release runs —
-  # the build job embeds it in the desktop app, the packaging jobs of this run download it, and
-  # the publisher ships it as tddy-web-snapshot.tar.gz.
-  web-bundle:
-    name: Web bundle for the snapshot
-    needs: gate
-    if: needs.gate.outputs.profile == 'release'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: oven-sh/setup-bun@v2
-
-      - name: bun install
-        env:
-          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
-        run: bun install --frozen-lockfile
-
-      - name: Build the bundle
-        run: bun run build
-
-      - name: Upload the web bundle
-        uses: actions/upload-artifact@v7
-        with:
-          name: tddy-web-dist
-          path: packages/tddy-web/dist
-          if-no-files-found: error
-          retention-days: 1
-
   # Packaging the release set into the snapshot's per-platform assets. The set
   # it packages is this run's own release build. Each job downloads its platform's
   # `tddy-release-<triple>`, checks that the binaries are portable (they need no nix and no
   # rewriting), builds the tarball, smoke-runs every binary out of it on stock Ubuntu 22.04 and
   # 24.04 — the glibc floor the release notes state is measured here, not promised — and builds
   # the .deb with scripts/package-deb.sh, the same script publish.sh calls. One artifact per
-  # platform; the publisher (.github/workflows/snapshot.yml) collects both plus the web bundle.
+  # platform; the publisher (.github/workflows/snapshot.yml) collects both plus the web bundle
+  # the build job uploaded.
   #
   # These jobs are part of the gate a snapshot needs: their check names are the SNAPSHOT_CHECKS
   # the publisher requires beside the ruleset's required set (scripts/snapshot-release.ts). A
@@ -571,7 +552,7 @@ jobs:
   # job alone.
   snapshot-package-x86_64:
     name: Snapshot package (x86_64-unknown-linux-gnu)
-    needs: [gate, build, web-bundle]
+    needs: [gate, build]
     if: needs.gate.outputs.profile == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -723,7 +704,7 @@ jobs:
 
   snapshot-package-aarch64:
     name: Snapshot package (aarch64-unknown-linux-gnu)
-    needs: [gate, build, web-bundle]
+    needs: [gate, build]
     if: needs.gate.outputs.profile == 'release'
     # The arm64 packaging is native, like the arm64 release build: the smoke images are the arm64
     # ports of the same Ubuntu releases, and package-deb.sh builds the arm64 .deb.

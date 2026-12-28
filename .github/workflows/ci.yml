@@ -286,6 +286,7 @@ jobs:
           ./scripts/automerge.test.ts
           ./scripts/web-affected.test.ts
           ./scripts/web-workflows.test.ts
+          ./scripts/web-bundle.test.ts
           ./scripts/bazel-web-packages.test.ts
           ./scripts/story-placement.test.ts
           ./scripts/web-package-boundary.test.ts
@@ -308,6 +309,7 @@ jobs:
           ./scripts/stage-release-set.test.ts
           ./scripts/master-release-ci.test.ts
           ./scripts/bazel-bins.test.ts
+          ./scripts/bazel-web-dist.test.ts
           ./scripts/bazel-excluded-tests.test.ts
           ./scripts/bazel-test-script.test.ts
           ./scripts/bazel-process-per-test.test.ts

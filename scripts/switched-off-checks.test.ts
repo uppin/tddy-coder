@@ -21,7 +21,7 @@ const SWITCHED_OFF: Record<string, string[]> = {
   "bazel.yml": ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache", "bazel", "bazel-cache-retention"],
   "ci.yml": Object.keys(workflow("ci.yml").jobs).filter((key) => !["gate", "generated-code", "generated-code-check"].includes(key)),
   "storybook.yml": ["gate", "build"],
-  "web.yml": ["gate", "build", "tests"],
+  "web.yml": ["gate", "tests"],
 };
 
 /** Whether a job is off in an ordinary run: by its own condition, or because a job it needs is. */

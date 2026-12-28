@@ -212,16 +212,12 @@ describe("a web package's file that a Rust test reads", () => {
     // When
     const rules = webPackageBuildFiles.flatMap(({ text }) => [...text.matchAll(/^(\w+)\(/gm)].map(([, rule]) => rule));
 
-    // Then: exports_files — the enumeration the two tests above check — and the one filegroup that
-    // hands the built dashboard (`dist/`, a gitignored build output, nothing a Rust test reads from
-    // the checkout) to the production desktop binary. `tddy_web_package` declares the package's own
-    // targets, tagged `web`, which the Rust checks leave out. Any other rule kind could hide a file
-    // the enumeration misses.
-    expect([...new Set(rules)].sort()).toEqual(["exports_files", "filegroup", "load", "tddy_web_package"]);
-    const filegroupSrcs = webPackageBuildFiles.flatMap(({ text }) =>
-      [...text.matchAll(/^filegroup\(\n([\s\S]*?)^\)/gm)].map(([, body]) => body.match(/^ *srcs = (.*),$/m)?.[1]),
-    );
-    expect(filegroupSrcs).toEqual(['glob(["dist/**"], allow_empty = True)']);
+    // Then: exports_files — the enumeration the two tests above check — and the bundle target of
+    // tddy-web, whose inputs are tagged `web` and which the Rust checks leave out
+    // (scripts/bazel-affected.ts). `tddy_web_package` declares the package's own targets, tagged
+    // `web`, which the Rust checks leave out. Any other rule kind could hide a file the
+    // enumeration misses.
+    expect([...new Set(rules)].sort()).toEqual(["exports_files", "load", "tddy_web_bundle", "tddy_web_package"]);
   });
 
   test("every listed Rust input exists, so a renamed one cannot leave the list behind", () => {

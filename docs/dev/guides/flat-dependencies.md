@@ -455,6 +455,10 @@ root package (`//:workspace-cargo-files`, the YAML configurations) and of `//doc
 `//bazel:protoc`, `//bazel:ripgrep`, `//bazel:rust-analyzer` and `//bazel:zsh`, pinned downloads that hold no code
 of this repository.
 
+The dashboard bundle `//packages/tddy-web:dist` is files, not a crate. Only a wiring node may embed or serve it, as the
+production desktop application does. What the bundle is made from is the business of
+[the web packages' guard](bazel.md#the-web-packages).
+
 It cannot see behaviour in an interface or in a wiring node; reviewers do. Size is not its business either: it is
 [rule 10](#planning-rules).
 

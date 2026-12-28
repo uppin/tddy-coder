@@ -158,7 +158,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: snapshot
 
-      # The web bundle of the same release run (`Web bundle for the snapshot` job) — the bundle the
+      # The web bundle of the same release run (its build job uploads it) — the bundle the
       # publisher ships as tddy-web-snapshot.tar.gz.
       - name: Download the web bundle
         if: steps.decide.outputs.publish == 'true'

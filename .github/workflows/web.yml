@@ -5,16 +5,15 @@ name: Web
 # docs/dev/guides/ci.md § Web checks.
 #
 #   gate                 → build-gate.yml: a draft skips the work, as every other check does
-#   Web build            → every package's `build:ci`
 #   Web tests shard i/3  → the affected packages (scripts/web-affected.ts; all of them on push and
 #                          dispatch): unit suites dealt whole by package, Cypress component specs dealt
 #                          one by one. A shard with nothing to run passes without running anything.
 #
 # Two CI modes skip work here (docs/dev/guides/ci.md § Web-only and docs-only PRs): on a
 # `web-only` PR the shards stage their Rust binaries from the rolling `snapshot` release instead
-# of building them, and on a `docs-only` PR `Web build` and the shards are skipped. The type
-# checks and the web rule tests run in the Bazel check `Web lint` (.github/workflows/bazel-web.yml),
-# not here.
+# of building them, and on a `docs-only` PR the shards are skipped. The type checks, the web rule
+# test and the dashboard bundle run in the Bazel checks `Web lint` and `Web build`
+# (.github/workflows/bazel-web.yml), not here.
 #
 # A package declares what its tests need in its package.json `tddyCi.needs`; a shard prepares only
 # what its own share needs.
@@ -58,34 +57,6 @@ jobs:
   gate:
     if: inputs.disabled_checks # TODO(re-enable)
     uses: ./.github/workflows/build-gate.yml
-
-  build:
-    name: Web build
-    needs: gate
-    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only' # TODO(re-enable)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: false # ci.yml's rust-build is the sole writer
-
-      - name: bun install
-        env:
-          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
-        run: ./dev bun install --frozen-lockfile
-
-      - name: Build every package
-        run: ./dev bun scripts/web-ci.ts build
 
   tests:
     name: Web tests shard ${{ matrix.shard }}/3

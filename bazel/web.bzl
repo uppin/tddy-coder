@@ -18,11 +18,18 @@
 - `:unit` runs the package's tests with the pinned bun and without Node. It writes JUnit XML to
   `XML_OUTPUT_FILE`, and fails when one of the package's test files did not run.
 
+`tddy_web_bundle` declares the bundle of one package that bundles the others (today only the
+tddy-web dashboard). It runs Vite once, as one action with declared inputs, and gives one output
+directory named after the target: `//packages/tddy-web:dist` is the dashboard the production desktop
+app embeds and the releases ship. The build id is served by the driver (bazel/web-bundle-driver.mjs)
+from a hash over the declared sources, so the same sources give the same bundle and two builds share
+their results.
+
 Every target carries the tag `web`, which the Rust checks leave out and the `Web tests` check selects.
 """
 
 load("@aspect_rules_js//js:defs.bzl", "js_library")
-load("@aspect_rules_js//js:libs.bzl", "js_lib_helpers")
+load("@aspect_rules_js//js:libs.bzl", "js_binary_lib", "js_lib_helpers")
 load("@aspect_rules_js//js:providers.bzl", "JsInfo")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
@@ -229,10 +236,13 @@ def tddy_web_package(
     )
 
     # The code, and what only the tests of the packages that use this one may reach: `:code` of the
-    # packages in `deps` is for the bundlers alone, `:code_for_tests` is for tests.
+    # packages in `deps` is for the bundlers alone, `:code_for_tests` is for tests. The tsconfig goes
+    # with it: Vite reads the nearest tsconfig.json from every source file it compiles, and its
+    # compiler options (the field semantics among them) change the output. Without it here, a bundle
+    # built from the build tree compiles the sources differently than the checkout does.
     js_library(
         name = "code",
-        srcs = sources + native.glob(["src/**/*.css"], allow_empty = True) + [":package_json"],
+        srcs = sources + native.glob(["src/**/*.css", "tsconfig.json"], allow_empty = True) + [":package_json"],
         tags = ["web"],
         visibility = _WIRING,
         deps = _without_duplicates(links + npm_links(npm_deps)),
@@ -307,6 +317,99 @@ def tddy_web_package(
         reads = test_data,
         tags = ["web"],
         tests = tests,
+    )
+
+def _web_bundle_impl(ctx):
+    dist = ctx.actions.declare_directory(ctx.label.name)
+    manifest = ctx.actions.declare_file(ctx.label.name + "-inputs.txt")
+
+    # Everything the `:code` targets make and carry: the sources and declarations Vite reads, and
+    # the node_modules they put next to them. A file under a node_modules directory is an npm or a
+    # linked workspace package, not a source: it is an input of the action, and the build id does
+    # not hash it — the lock pins its content, and a lock change is a change of the build, not of
+    # the sources.
+    everything = depset(ctx.files.srcs + list(ctx.files.code), transitive = [
+        js_lib_helpers.gather_files_from_js_infos(
+            targets = ctx.attr.code,
+            include_sources = True,
+            include_transitive_sources = True,
+            include_types = False,
+            include_transitive_types = False,
+            include_npm_sources = True,
+        ),
+        depset(ctx.files.npm),
+    ]).to_list()
+    hashed = sorted([file for file in everything if "node_modules" not in file.path.split("/")], key = lambda file: (file.short_path, file.path))
+    ctx.actions.write(manifest, "".join(["%s\t%s\n" % (file.short_path, file.path) for file in hashed]))
+
+    # The tree Vite works in is the packages' build directory under the output tree, where the
+    # copies of the sources and the node_modules links are. The entry document and the config are
+    # source files, so copies of them are staged beside those; the config's own imports resolve from
+    # there, the way they do in the checkout.
+    staged = []
+    for file in ctx.files.srcs:
+        name = file.short_path.removeprefix(ctx.label.package + "/")
+        if file.is_source and name in ["index.html", "vite.config.ts"]:
+            copy = ctx.actions.declare_file(name)
+            ctx.actions.run_shell(
+                command = "cp \"$1\" \"$2\"",
+                inputs = [file],
+                outputs = [copy],
+                arguments = [file.path, copy.path],
+                mnemonic = "StageBundleFile",
+            )
+            staged.append(copy)
+
+    args = ctx.actions.args()
+    args.add("--manifest", manifest.path)
+    js_binary_lib.run_binary_action(
+        ctx,
+        arguments = [args],
+        env = {"NODE_ENV": "production"},
+        executable = ctx.attr.driver[DefaultInfo].files_to_run,
+        inputs = depset([manifest] + staged, transitive = [depset(everything)]),
+        mnemonic = "ViteBundle",
+        outputs = [dist],
+        progress_message = "Bundling %s" % ctx.label,
+        tools = [ctx.attr.driver[DefaultInfo].files_to_run],
+    )
+    return [DefaultInfo(files = depset([dist]))]
+
+_web_bundle = rule(
+    implementation = _web_bundle_impl,
+    attrs = {
+        "code": attr.label_list(providers = [JsInfo], mandatory = True),
+        "driver": attr.label(
+            cfg = "exec",
+            default = "//bazel:web-bundle-driver",
+            executable = True,
+        ),
+        "npm": attr.label_list(allow_files = True),
+        "srcs": attr.label_list(allow_files = True),
+    },
+)
+
+def tddy_web_bundle(name, code, srcs = [], npm = [], tags = ["web"], visibility = ["//visibility:public"]):
+    """Declares the Vite bundle of a package that bundles the others, as one output directory.
+
+    Args:
+      name: the target name; the output directory is named after it.
+      code: the `:code` of the package and of every web package its sources reach, directly or not.
+        `:code` does not hand on the `:code` of others, so every one is named; a missing one fails
+        the build rather than shrink the bundle.
+      srcs: the files beside the sources that the build reads: the entry document, the Vite config
+        and everything it imports from outside the packages.
+      npm: the node_modules links the build tools need that the packages' `:code` does not carry.
+      tags: the tags of the target; `web` always, so the Rust checks leave it out.
+      visibility: who may name the target.
+    """
+    _web_bundle(
+        name = name,
+        code = code,
+        npm = npm,
+        srcs = srcs,
+        tags = tags,
+        visibility = visibility,
     )
 
 def npm_links(names):
