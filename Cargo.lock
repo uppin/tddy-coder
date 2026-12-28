@@ -15795,6 +15795,7 @@ dependencies = [
  "rstest 0.24.0",
  "serde_yml",
  "serial_test",
+ "tddy-build",
  "tddy-core",
  "tddy-fs",
  "tddy-fs-testing",

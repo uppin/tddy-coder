@@ -3,10 +3,7 @@ use bytes::Bytes;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
-use tddy_build::discovery::discover_build_manifests_on;
-use tddy_build::executor::{execute_target, ExecuteOptions};
-use tddy_build::graph::BuildGraph;
-use tddy_build::plugin::PluginRegistry;
+use tddy_build_api::api::{BuildEngine, BuildMode, BuildRequest, BuildTarget};
 use tddy_build_qemu::QemuPlugin;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::vm::BuildVmImageProgress;
@@ -1251,15 +1248,16 @@ pub async fn build_vm_image_from_spec(
     true
 }
 
-/// Build a VM image from the given build target using the tddy-build system.
+/// Build a VM image from the given build target using the build engine the wiring runs.
 /// Returns the path to the produced qcow2 image.
 pub async fn build_vm_image(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    engine: std::sync::Arc<dyn BuildEngine>,
     repo_root: &Path,
     build_target: &str,
 ) -> Result<PathBuf, VmError> {
     // Discover BUILD.yaml manifests from repo_root
-    let discovered = discover_build_manifests_on(&*fs, repo_root)
+    let discovered = engine
+        .discover(repo_root)
         .map_err(|e| VmError::BuildFailed(e.to_string()))?;
     if discovered.is_empty() {
         return Err(VmError::BuildFailed(format!(
@@ -1268,17 +1266,18 @@ pub async fn build_vm_image(
         )));
     }
 
-    let manifests = discovered.into_iter().map(|(_, m)| m).collect();
-    let graph =
-        BuildGraph::from_manifests(manifests).map_err(|e| VmError::BuildFailed(e.to_string()))?;
-
     // Set up plugin registry with QemuPlugin
-    let mut registry = PluginRegistry::new();
+    let mut registry = tddy_build_api::api::PluginRegistry::new();
     registry.register(Arc::new(QemuPlugin));
 
     // Get output path before executing (from the action plan)
-    let actions = graph
-        .actions_for(build_target, &registry)
+    let target: &BuildTarget = discovered
+        .iter()
+        .flat_map(|(_, manifest)| manifest.targets.iter())
+        .find(|target| target.id == build_target)
+        .ok_or_else(|| VmError::BuildFailed(format!("unknown target: {build_target}")))?;
+    let actions = engine
+        .lower(target, tddy_build_api::api::BuildMode::Compile, &registry)
         .map_err(|e| VmError::BuildFailed(e.to_string()))?;
     let output_path = actions
         .first()
@@ -1289,16 +1288,18 @@ pub async fn build_vm_image(
         })?;
 
     // Execute the target
-    execute_target(
-        repo_root,
-        &graph,
-        build_target,
-        &ExecuteOptions::on(fs, std::sync::Arc::new(tddy_task::TaskRegistryFactory)),
-        tddy_build::BuildMode::Compile,
-        &registry,
-    )
-    .await
-    .map_err(|e| VmError::BuildFailed(e.to_string()))?;
+    engine
+        .build(BuildRequest {
+            repo_root: repo_root.to_path_buf(),
+            target: build_target.to_string(),
+            no_cache: false,
+            dry_run: false,
+            hermetic: false,
+            mode: tddy_build_api::api::BuildMode::Compile,
+            registry: Arc::new(registry),
+        })
+        .await
+        .map_err(|e| VmError::BuildFailed(e.to_string()))?;
 
     Ok(output_path)
 }

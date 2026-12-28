@@ -62,7 +62,7 @@ test //packages/tddy-lsp-executor:test-fs_port
 test //packages/tddy-lsp-executor:test-lsp_tools_via_index
 test //packages/tddy-lsp-executor:test-restructure_tools_via_index
 test //packages/tddy-lsp-executor:test-shared_server_acceptance
-test //packages/tddy-vm:nonhermetic-test-build_image_acceptance
+test //packages/tddy-vm-build:nonhermetic-test-build_image_acceptance
 test //packages/tddy-vm:nonhermetic-test-chained_overlay_unit
 test //packages/tddy-vm:nonhermetic-test-image_chain_acceptance
 test //packages/tddy-vm:nonhermetic-test-image_import_unit
