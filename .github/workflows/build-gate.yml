@@ -29,6 +29,9 @@ on:
       mode:
         description: "the CI mode a pull_request's cumulative diff (from the merge-base with master to the PR head, `scripts/ci-web-only.ts`) classifies into: 'web-only', 'docs-only' or 'full'; pushes and dispatches always report 'full'"
         value: ${{ jobs.decide.outputs.mode }}
+      scripts:
+        description: "'true' when a pull_request's cumulative diff touches scripts/ or .github/, so the tests of the CI scripts have to run; pushes and dispatches always report 'true'"
+        value: ${{ jobs.decide.outputs.scripts }}
 
 jobs:
   decide:
@@ -39,6 +42,7 @@ jobs:
       build: ${{ steps.decide.outputs.build }}
       profile: ${{ steps.decide.outputs.profile }}
       mode: ${{ steps.decide.outputs.mode }}
+      scripts: ${{ steps.scripts.outputs.scripts }}
     steps:
       # The checkout is only here for scripts/ci-profile.sh — the gate itself reads nothing else
       # from the tree. A pull_request run fetches the full history because the mode classifier
@@ -54,6 +58,21 @@ jobs:
       # nix shell — this is the same direct-bun install the desktop packaging jobs use.
       - uses: oven-sh/setup-bun@v2
         if: github.event_name == 'pull_request'
+
+      # The same range as the mode below: from the merge-base with master to the head of the pull request.
+      - name: Did a CI script or a workflow change
+        id: scripts
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          scripts=true
+          if [ "$EVENT" = pull_request ]; then
+            changed="$(git diff --name-only "$(git merge-base origin/master "$HEAD")" "$HEAD" -- scripts .github)"
+            if [ -z "$changed" ]; then scripts=false; fi
+          fi
+          echo "scripts=$scripts" >> "$GITHUB_OUTPUT"
 
       - name: Decide
         id: decide
