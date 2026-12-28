@@ -257,16 +257,20 @@ Today (production edges, on 2026-12-25):
 
 ## Allowlist of today's violations
 
-[`tools/flat-dependencies/allowlist.json`](../../../tools/flat-dependencies/allowlist.json) holds the only edges that
-break the rule. **The list may only shrink. A new row is forbidden.**
+The directory [`tools/flat-dependencies/allowlist/`](../../../tools/flat-dependencies/allowlist/) holds the only edges
+that break the rule, **one file per row**: `P440.json` is the row `P440`, and what a row is — `P` against `T`,
+`waits_for`, the never-reused number — is in its [README](../../../tools/flat-dependencies/allowlist/README.md).
+**The list may only shrink. A new row is forbidden.**
 
 - Each row is a deep module → deep module edge between packages: `P<n>` for an edge of a program or library, `T<n>` for
   one that only tests have (`rust_test` targets and `testonly` targets).
-- **The change that cuts an edge deletes its row in the same commit**, there and in `MAY_STAY` of
-  [`tools/flat-dependencies/guard_test.py`](../../../tools/flat-dependencies/guard_test.py), the lock that makes a new
-  row fail. A row whose edge is gone, or no longer breaks the rule, fails the guard until it is deleted.
-- **The number of a deleted row is never used again.** `MAY_STAY` holds the row number with its edge, so a number given to
-  another edge fails too.
+- **The change that cuts an edge deletes the row's file, `tools/flat-dependencies/allowlist/<row>.json`, in the same
+  commit** — the one file, and nothing else. [`LOCKED_ROWS` of
+  `tools/flat-dependencies/guard_test.py`](../../../tools/flat-dependencies/guard_test.py), the frozen lock that makes
+  a new row fail, is never edited. A row whose edge is gone, or no longer breaks the rule, fails the guard until its
+  file is deleted.
+- **The number of a deleted row is never used again.** `LOCKED_ROWS` holds the row number with its edge, so a number
+  given to another edge fails too.
 - `waits_for` names the pull request that brings a crate of the row onto Bazel. Until both crates are in the query, the
   guard cannot see the edge, and the row stands. When the crate arrives, the row is checked like any other. The rows of
   the crates still off Bazel wait for `#1340`–`#1348`.
@@ -274,14 +278,16 @@ break the rule. **The list may only shrink. A new row is forbidden.**
   edge from a deep module to a wiring node, or an edge of a program or library to a library for tests. Those are cut
   before the guard can pass.
 
-**The rows themselves are the record.** `allowlist.json` and `MAY_STAY` are the only place the current rows, and so their
-number, are kept; neither this guide nor a PR body copies counts (operator rule, 2026-12-28: a change names the rows it
-cut by id, never a row total, a before/after count or a fan-in number). Which rows a change deleted is in its PR and its
-changeset entry under [`docs/dev/changesets/`](../changesets/). To count them now:
+**The row files themselves are the record.** `tools/flat-dependencies/allowlist/` is the only place the current rows,
+and so their number, are kept (`LOCKED_ROWS` is frozen, so it keeps the rows as they stood, not as they stand); neither
+this guide nor a PR body copies counts (operator rule, 2026-12-28: a change names the rows it cut by id, never a row
+total, a before/after count or a fan-in number). Which rows a change deleted is in its PR and its changeset entry under
+[`docs/dev/changesets/`](../changesets/). To count them now:
 
 ```sh
-python3 -c "import json; r = json.load(open('tools/flat-dependencies/allowlist.json'))['rows']; \
-  print(len(r), 'rows:', sum(x['row'][0] == 'P' for x in r), 'P,', sum(x['row'][0] == 'T' for x in r), 'T')"
+python3 -c "import json, pathlib; rows = [json.loads(p.read_text()) for p in \
+  pathlib.Path('tools/flat-dependencies/allowlist').glob('*.json')]; \
+  print(len(rows), 'rows:', sum(x['row'][0] == 'P' for x in rows), 'P,', sum(x['row'][0] == 'T' for x in rows), 'T')"
 ```
 
 `#flat-ports 3/16` (`#1473`) deleted the rows `T62`, `P455`, `P501`, `P535`, `P530`, `P542` — every edge into
@@ -377,7 +383,7 @@ only.
 
 ## Metrics
 
-The graph's numbers are measured, not stored: `allowlist.json` and `MAY_STAY` are the only record of the rows
+The graph's numbers are measured, not stored: the row files of `tools/flat-dependencies/allowlist/` are the only record of the rows
 (§ Allowlist), and the queries in this section count the rest on demand. A PR that changes the graph names the rows it
 cut by id — never a row total, a before/after count or a fan-in number (operator rule, 2026-12-28).
 
@@ -420,7 +426,8 @@ bazel query 'filter("^//packages/", kind("rust_library", deps(//packages/tddy-da
    to a wiring node, or that makes a deep module build, choose or name another module, is changed before it is approved.
 6. **New packages and parts are declared with their class**: in the changeset, in the `README.md` first paragraph, and as
    a row in `crates.json`, in the same PR.
-7. **The allowlist only shrinks.** A PR that removes an edge deletes its row and its `MAY_STAY` line. A PR that would add
+7. **The allowlist only shrinks.** A PR that removes an edge deletes the row's file,
+   `tools/flat-dependencies/allowlist/<row>.json`. A PR that would add
    a row is rejected.
 8. **Plan reviewers reject violations.** A plan or changeset that lacks the class statement, adds an edge to an
    implementation, adds an allowlist row, changes a class without a reason, or puts behaviour into an interface is sent
@@ -436,10 +443,10 @@ bazel query 'filter("^//packages/", kind("rust_library", deps(//packages/tddy-da
 ## The guard
 
 `//tools/flat-dependencies:guard_test` takes every edge between targets of `packages/` from Bazel (a `genquery` over the
-packages of the root `BUILD.bazel`, so the test needs no shell), the classes from `crates.json` and the rows from
-`allowlist.json`. It fails on a package without a class, a class row without a package, on an edge the rule forbids that
-is not on the allowlist, on a row whose edge is gone, on a row that is not in `MAY_STAY` or a `MAY_STAY` line with no row,
-and on an interface crate without a deep module. An `alias` is a target like any other, so it hides nothing. A target
+packages of the root `BUILD.bazel`, so the test needs no shell), the classes from `crates.json` and the rows from the
+row files of `allowlist/`. It fails on a package without a class, a class row without a package, on an edge the rule
+forbids that is not on the allowlist, on a row whose edge is gone, on a row that the frozen lock `LOCKED_ROWS` does not
+hold, and on an interface crate without a deep module. An `alias` is a target like any other, so it hides nothing. A target
 outside `packages/` is refused below a wiring node, because the guard does not see through it — except the files of the
 root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the tools
 `//bazel:protoc`, `//bazel:ripgrep`, `//bazel:rust-analyzer` and `//bazel:zsh`, pinned downloads that hold no code

@@ -1,20 +1,22 @@
 """Compares the dependencies between the targets of packages/ with docs/dev/guides/flat-dependencies.md.
 
-`edges` (graph.py) reads what Bazel says (the `genquery` //:flat_dependency_rules), `classes` and
-`allowlist` read crates.json and allowlist.json, and `problems` says in plain words what breaks the rule
-and what to do about it. Ported from tinker-studio `tools/flat-dependencies/guard.py`. Python 3.9+ standard library only.
+`edges` (graph.py) reads what Bazel says (the `genquery` //:flat_dependency_rules), `classes` and `allowlist` read
+crates.json and the row files of allowlist/, and `problems` says in plain words what breaks the rule and what to do
+about it. Ported from tinker-studio `tools/flat-dependencies/guard.py`. Python 3.9+ standard library only.
 """
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import NamedTuple, Optional, Tuple
 
 from graph import API, PRODUCTION, TEST_ONLY, by_crate, crate_of, edges, members, node_of, reached_from
 
 POLICY = "docs/dev/guides/flat-dependencies.md"
 CLASSES_FILE = "tools/flat-dependencies/crates.json"
-ALLOWLIST_FILE = "tools/flat-dependencies/allowlist.json"
-LOCK = "MAY_STAY in tools/flat-dependencies/guard_test.py"
+ALLOWLIST_DIRECTORY = "tools/flat-dependencies/allowlist"
+LOCK = "LOCKED_ROWS in tools/flat-dependencies/guard_test.py"
 
 LEAF, INTERFACE, DEEP, WIRING = "library or contract", "interface", "deep module", "wiring node"
 FOR_TESTS = "library for tests"
@@ -59,8 +61,22 @@ def classes(config):
     return rows
 
 
+def row_files(directory):
+    """The rows of the allowlist directory, one file per row: every *.json in it, sorted by its row, the README
+    ignored. A file whose name is not its row's is an error."""
+    rows = []
+    for path in sorted(Path(directory).glob("*.json")):
+        row = json.loads(path.read_text(encoding="utf-8"))
+        if path.name != row["row"] + ".json":
+            raise ValueError(
+                "%s holds the row %s: a row file is named after its row, %s.json" % (path, row["row"], row["row"])
+            )
+        rows.append(row)
+    return {"rows": rows}
+
+
 def allowlist(config):
-    """The rows of allowlist.json as `Allowed`, the kind by the letter of the row."""
+    """The rows that `row_files` read as `Allowed`, the kind by the letter of the row."""
     rows = []
     for row in config["rows"]:
         rows.append(
@@ -107,7 +123,7 @@ def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=fr
     """What breaks the policy, one text each. Empty when all is well.
 
     `crates` are the packages Bazel has, `cargo_members` those of the Cargo workspace (a crate not on Bazel yet
-    has a row too), and `may_stay` the lock: {(row, from, to)}.
+    has a row too), and `may_stay` the frozen lock LOCKED_ROWS of guard_test.py: {(row, from, to)}.
     """
     out = []
 
@@ -354,26 +370,15 @@ def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=fr
         if row.waits_for and (row.edge[0] not in crates or row.edge[1] not in crates):
             continue
         out.append(
-            "%s of the allowlist permits no edge. Delete the row%s."
-            % (
-                row.row,
-                " and its MAY_STAY line in %s" % LOCK,
-            )
+            "%s of the allowlist permits no edge. Delete the row file %s/%s.json."
+            % (row.row, ALLOWLIST_DIRECTORY, row.row)
         )
 
     for row in allowed_rows:
         if (row.row, row.edge[0], row.edge[1]) not in may_stay:
             out.append(
-                "The list may only shrink: %s (%s -> %s) is on the allowlist but no longer in %s. A new "
+                "The list may only shrink: %s (%s -> %s) is on the allowlist but not in %s. A new "
                 "row is forbidden; cut the edge instead." % (row.row, row.edge[0], row.edge[1], LOCK)
-            )
-    for row, from_crate, to_crate in sorted(may_stay):
-        if not any(
-            allowed.row == row and allowed.edge == (from_crate, to_crate) for allowed in allowed_rows
-        ):
-            out.append(
-                "(%s, %s, %s) is no longer on the allowlist. Delete the MAY_STAY line in %s."
-                % (row, from_crate, to_crate, LOCK)
             )
     return out
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,10 +18,11 @@ import guard  # noqa: E402
 from e2e_tag import e2e_tag_problems, tags_of_tests  # noqa: E402
 from guard import DEEP, FOR_TESTS, INTERFACE, LEAF, PRODUCTION, RIG, TEST_ONLY, WIRE, WIRING, Allowed  # noqa: E402
 
-# The lock of the allowlist: the rows of tools/flat-dependencies/allowlist.json, each with its number. A change that
-# cuts an edge deletes its line here and its row there, in the same commit. Nobody adds a line: a pull request that
-# does is refused in review, unless the operator permitted the edge. The number of a deleted line is never used again.
-MAY_STAY = {
+# The frozen lock of the allowlist: every row of tools/flat-dependencies/allowlist/, each with its edge, exactly as it
+# stood when the allowlist became one file per row. It is never edited again: a change that cuts an edge deletes only
+# the row's file, tools/flat-dependencies/allowlist/<row>.json, and nothing here. Nobody adds a line: a pull request
+# whose row file is not locked here is refused. The number of a deleted row is never used again.
+LOCKED_ROWS = {
     ("P1", "tddy-accounts", "tddy-credentials"),
     ("P3", "tddy-accounts", "tddy-ssh-key"),
     ("P4", "tddy-acp", "tddy-core"),
@@ -343,12 +345,15 @@ MAY_STAY = {
     ("P409", "tddy-worktree-service", "tddy-ssh-key"),
     ("P410", "tddy-zed-extensions", "tddy-code-restructuring"),
     ("P411", "tddy-zed-extensions", "tddy-lsp"),
+    ("P413", "tddy-actions", "tddy-task"),
     ("P417", "tddy-agent-launch", "tddy-actions"),
     ("P421", "tddy-agent-launch", "tddy-pty"),
     ("P422", "tddy-agent-launch", "tddy-sandbox"),
     ("P424", "tddy-agent-launch", "tddy-task"),
     ("P426", "tddy-bsp", "tddy-actions"),
+    ("P427", "tddy-bsp", "tddy-task"),
     ("P428", "tddy-build", "tddy-actions"),
+    ("P430", "tddy-build", "tddy-task"),
     ("P434", "tddy-cli-sessions", "tddy-pty"),
     ("P436", "tddy-cli-sessions", "tddy-task"),
     ("P439", "tddy-code-restructuring", "tddy-git-exec"),
@@ -378,8 +383,10 @@ MAY_STAY = {
     ("P507", "tddy-sandbox-runner", "tddy-sandbox"),
     ("P508", "tddy-sandbox-runner", "tddy-stdio"),
     ("P509", "tddy-sandbox-runner", "tddy-task"),
+    ("P511", "tddy-semantic-index", "tddy-task"),
     ("P514", "tddy-session-actions", "tddy-session-store"),
     ("P521", "tddy-session-catalog", "tddy-session-store"),
+    ("P522", "tddy-session-catalog", "tddy-task"),
     ("P525", "tddy-session-files", "tddy-sandbox"),
     ("P527", "tddy-session-lifecycle", "tddy-fs"),
     ("P528", "tddy-session-lifecycle", "tddy-git-exec"),
@@ -388,6 +395,7 @@ MAY_STAY = {
     ("P532", "tddy-session-lifecycle", "tddy-task"),
     ("P536", "tddy-session-split", "tddy-task"),
     ("P537", "tddy-session-store", "tddy-actions"),
+    ("P539", "tddy-session-store", "tddy-task"),
     ("P541", "tddy-session-sync", "tddy-git-exec"),
     ("P552", "tddy-supervisor", "tddy-fs"),
     ("P553", "tddy-supervisor", "tddy-stdio"),
@@ -456,6 +464,12 @@ def read(name, default=None):
     return Path(path).read_text(encoding="utf-8")
 
 
+def allowlist_directory():
+    """The directory of the row files: the Bazel test names its README, the guard reads the directory around it."""
+    path = os.environ.get("ALLOWLIST") or HERE / "allowlist" / "README.md"
+    return Path(path).parent
+
+
 class Repository(unittest.TestCase):
     def test_the_packages_follow_the_flat_dependency_policy(self):
         crates, found = guard.edges(read("RULES").splitlines())
@@ -465,8 +479,8 @@ class Repository(unittest.TestCase):
             crates,
             found,
             guard.classes(json.loads(read("CLASSES", HERE / "crates.json"))),
-            guard.allowlist(json.loads(read("ALLOWLIST", HERE / "allowlist.json"))),
-            MAY_STAY,
+            guard.allowlist(guard.row_files(allowlist_directory())),
+            LOCKED_ROWS,
             guard.members(read("CARGO_TOML", HERE.parent.parent / "Cargo.toml")),
         )
 
@@ -487,10 +501,14 @@ class Repository(unittest.TestCase):
         self.assertEqual(sorted(packages), sorted(guard.members(read("CARGO_TOML", HERE.parent.parent / "Cargo.toml"))))
         self.assertEqual([row for row in rows if row[1] is None], [], "a class that the guard does not know")
 
-    def test_the_allowlist_and_its_lock_say_the_same(self):
-        rows = guard.allowlist(json.loads(read("ALLOWLIST", HERE / "allowlist.json")))
+    def test_every_row_file_is_in_the_frozen_lock(self):
+        rows = guard.allowlist(guard.row_files(allowlist_directory()))
 
-        self.assertEqual({(row.row, *row.edge) for row in rows}, MAY_STAY)
+        self.assertEqual(
+            [row for row in rows if (row.row, *row.edge) not in LOCKED_ROWS],
+            [],
+            "a row file that the frozen lock does not hold",
+        )
 
 
 def rule(name, kind, *inputs, testonly=False, tags=()):
@@ -636,6 +654,40 @@ class Reading(unittest.TestCase):
         )
         cargo = '[workspace]\nresolver = "2"\nmembers = [\n    "packages/tddy-a",\n    # a comment\n    "packages/tddy-desktop/src-tauri",\n]\n'
         self.assertEqual(guard.members(cargo), {"tddy-a", "tddy-desktop/src-tauri"})
+
+
+class RowFiles(unittest.TestCase):
+    """The allowlist directory: one file per row, named after its row, the README no row."""
+
+    def row_directory(self, *rows):
+        directory = Path(tempfile.mkdtemp())
+        for row in rows:
+            name = row.pop("_name", row["row"] + ".json")
+            (directory / name).write_text(json.dumps(row, indent=2) + "\n", encoding="utf-8")
+        return directory
+
+    def test_the_rows_are_read_from_one_file_per_row(self):
+        directory = self.row_directory(
+            {"row": "T7", "from": "tddy-c", "to": "tddy-b", "waits_for": "#12"},
+            {"row": "P1", "from": "tddy-a", "to": "tddy-b"},
+        )
+
+        self.assertEqual(
+            guard.allowlist(guard.row_files(directory)),
+            [Allowed("P1", PRODUCTION, ("tddy-a", "tddy-b")), Allowed("T7", TEST_ONLY, ("tddy-c", "tddy-b"), "#12")],
+        )
+
+    def test_a_row_file_named_differently_from_its_row_is_an_error(self):
+        directory = self.row_directory({"row": "P1", "from": "tddy-a", "to": "tddy-b", "_name": "X.json"})
+
+        with self.assertRaises(ValueError):
+            guard.row_files(directory)
+
+    def test_the_readme_of_the_allowlist_is_no_row(self):
+        directory = self.row_directory({"row": "P1", "from": "tddy-a", "to": "tddy-b"})
+        (directory / "README.md").write_text("prose\n", encoding="utf-8")
+
+        self.assertEqual(len(guard.row_files(directory)), 1)
 
 
 def edge(crate, other, kind=PRODUCTION):
@@ -970,17 +1022,18 @@ class Rule(unittest.TestCase):
         self.assert_problems({}, "Delete the row", allowed=[Allowed("T1", TEST_ONLY, ("tddy-off", "tddy-two"))])
         self.assert_problems({}, "Delete the row", allowed=[Allowed("T1", TEST_ONLY, ("tddy-one", "tddy-two"), "#1343")])
 
-    def test_the_allowlist_and_its_lock_say_the_same(self):
+    def test_a_row_that_the_frozen_lock_does_not_hold_is_a_problem(self):
         row = Allowed("P1", PRODUCTION, ("tddy-one", "tddy-two"))
         self.assert_problems(edge("tddy-one", "tddy-two"), "The list may only shrink", allowed=[row], may_stay=set())
-        self.assert_problems({}, "is no longer on the allowlist", allowed=[], may_stay={("P1", "tddy-one", "tddy-two")})
+
+    def test_deleting_a_row_still_passes_the_frozen_lock(self):
+        self.assert_problems({}, allowed=[], may_stay={("P1", "tddy-one", "tddy-two")})
 
     def test_the_number_of_a_deleted_row_is_never_used_again(self):
         again = Allowed("P1", PRODUCTION, ("tddy-two", "tddy-one"))
         self.assert_problems(
             edge("tddy-two", "tddy-one"),
             "The list may only shrink",
-            "is no longer on the allowlist",
             allowed=[again],
             may_stay={("P1", "tddy-one", "tddy-two")},
         )

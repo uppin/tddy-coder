@@ -1,0 +1,5 @@
+{
+  "row": "P64",
+  "from": "tddy-cli-sessions",
+  "to": "tddy-session-activity"
+}
