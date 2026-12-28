@@ -48,10 +48,7 @@ pub trait RemoteShell: Send + Sync {
     /// (a recording shell, or a shell wrapping one): told as started now, and settled by the
     /// caller with how the command started (`#start-tab` 2/8). A shell that records nothing hands
     /// back no call.
-    fn interactive_call(
-        &self,
-        command: &str,
-    ) -> (InteractiveCommand, Option<InteractiveCall>) {
+    fn interactive_call(&self, command: &str) -> (InteractiveCommand, Option<InteractiveCall>) {
         (self.interactive(command), None)
     }
 

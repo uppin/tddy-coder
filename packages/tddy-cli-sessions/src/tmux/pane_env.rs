@@ -155,7 +155,9 @@ pub async fn write_pane_env_file_via_shell(
          cat > \"$f\"; printf '%s\\n' \"$f\""
     );
     let output = shell
-        .exec(tddy_remote_shell_api::api::ExecRequest::new(command).with_stdin(contents.into_bytes()))
+        .exec(
+            tddy_remote_shell_api::api::ExecRequest::new(command).with_stdin(contents.into_bytes()),
+        )
         .await
         .map_err(|error| {
             TmuxError::new(format!(

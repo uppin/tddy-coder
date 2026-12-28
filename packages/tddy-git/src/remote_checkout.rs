@@ -276,7 +276,9 @@ pub async fn setup_remote_worktree(
             shell_single_quote(name),
         ),
     };
-    let added = shell.exec(tddy_remote_shell_api::api::ExecRequest::new(add)).await?;
+    let added = shell
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(add))
+        .await?;
     if added.status != 0 {
         return Err(RemoteCheckoutError::Worktree(target_words(&added)));
     }

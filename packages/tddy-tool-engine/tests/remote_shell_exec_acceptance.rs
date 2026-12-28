@@ -9,7 +9,6 @@
 use std::sync::Arc;
 
 use tddy_remote_shell::SshShell;
-use tddy_remote_shell_testing::InMemoryShell;
 use tddy_task::TaskRegistry;
 use tddy_testing_commons::remote_target::write_executable;
 use tddy_tool_engine::{

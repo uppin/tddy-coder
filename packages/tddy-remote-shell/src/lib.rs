@@ -30,14 +30,14 @@ pub use tddy_remote_shell_api::api::{
     AgentForwarding, ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCall,
     InteractiveCommand, InteractiveExit, RemoteCallId, RemoteCallOutcome, RemoteCallReport,
     RemoteCallSink, RemoteCallStart, RemoteShell, RemoteShellError, ShellAddress, ShellOutput,
-    ShellStdin, StreamedExec, StreamedExit, TDDY_AGENT_LINK, UnreachableKind,
-    DEFAULT_EXEC_DEADLINE,
+    ShellStdin, StreamedExec, StreamedExit, UnreachableKind, DEFAULT_EXEC_DEADLINE,
+    TDDY_AGENT_LINK,
 };
 
 // The redaction helpers are their own library (`tddy-remote-shell-redact`); the crate keeps the
 // `redact::` path and the root names its callers use.
-use tddy_remote_shell_redact as redact;
 pub use redact::{command_head, scrub_credentials, tail, STDERR_TAIL_CHARS};
+use tddy_remote_shell_redact as redact;
 
 // The trait's file-reading and file-writing default bodies quote paths for the target's shell.
 use tddy_remote_shell_contract::shell_single_quote;

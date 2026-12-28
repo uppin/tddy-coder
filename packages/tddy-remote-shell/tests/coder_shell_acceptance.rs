@@ -15,11 +15,11 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell_testing::contract::assert_behaves_like_a_remote_shell;
 use tddy_remote_shell::{
     AgentForwarding, CoderShell, CoderWorkspaceRef, ExecOutput, ExecRequest, FileMode,
     InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError, ShellAddress,
 };
+use tddy_remote_shell_testing::contract::assert_behaves_like_a_remote_shell;
 
 use ssh_support::an_ssh_that_connects_through_its_proxy_and_runs_commands_here;
 
