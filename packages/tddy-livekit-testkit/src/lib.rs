@@ -4,4 +4,4 @@
 
 mod livekit_testkit;
 
-pub use livekit_testkit::LiveKitTestkit;
+pub use livekit_testkit::{HostPorts, LiveKitTestkit};
