@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { componentTestGroups } from "./web-component-groups";
+import { COMPONENT_SHARDS, componentTestGroups, dealToShards, shardsToRun } from "./web-component-groups";
 
 /**
  * The Cypress component tests as Bazel tests: which group runs which spec, and the shards of
@@ -10,7 +10,7 @@ import { componentTestGroups } from "./web-component-groups";
  */
 
 type Step = { uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
-type Job = { name?: string; strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown[]> }; steps?: Step[] };
+type Job = { name?: string; if?: string; strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown[]> }; steps?: Step[] };
 
 const ROOT = join(import.meta.dir, "..");
 const text = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -59,9 +59,31 @@ describe("the groups of component specs", () => {
 });
 
 describe("the shards of Web tests", () => {
+  const plain = () => componentTestGroups(specs().filter((spec) => !NEEDS_RUST.includes(packageOf(spec))));
+
   test("run side by side, and a red one does not hide the others", () => {
-    expect(Object.values(shards()?.strategy?.matrix ?? {}).flat().length).toBeGreaterThan(1);
+    expect(COMPONENT_SHARDS).toBeGreaterThan(1);
+    expect(String(shards()?.strategy?.matrix?.shard)).toContain("fromJSON(needs.");
     expect(shards()?.strategy?.["fail-fast"]).toBe(false);
+  });
+
+  test("hold every group once, and none much more than its share of the specs", () => {
+    const dealt = dealToShards(plain());
+    const sizes = dealt.map((groups) => groups.flatMap((group) => group.specs).length);
+
+    expect(dealt.length).toBe(COMPONENT_SHARDS);
+    expect(dealt.flat().map((group) => `${group.package} ${group.index}`).sort()).toEqual(plain().map((group) => `${group.package} ${group.index}`).sort());
+    expect(Math.max(...sizes)).toBeLessThan((1.2 * sizes.reduce((sum, size) => sum + size, 0)) / COMPONENT_SHARDS);
+  });
+
+  test("start only where a group of an affected package is", () => {
+    const groups = plain();
+    const all = Array.from({ length: COMPONENT_SHARDS }, (_, index) => index + 1);
+    const holdingUi = all.filter((shard) => dealToShards(groups)[shard - 1].some((group) => group.package === "tddy-ui-web"));
+
+    expect(shardsToRun(groups, new Set())).toEqual([]);
+    expect(shardsToRun(groups, new Set(["tddy-ui-web"]))).toEqual(holdingUi);
+    expect(shardsToRun(groups, new Set(groups.map((group) => group.package)))).toEqual(all);
   });
 
   test("start from master's results and from their own earlier ones, and keep what a red run has", () => {
