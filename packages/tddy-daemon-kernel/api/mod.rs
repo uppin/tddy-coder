@@ -11,12 +11,14 @@ mod agent_tool_sockets;
 pub mod live_sessions;
 pub mod notification_markdown;
 mod rpc_activity;
+pub mod user_dirs;
 
 pub use agent_notification_limits::{validate_agent_notification, MAX_BODY_CHARS, MAX_TITLE_CHARS};
 pub use agent_tool_sockets::UserScopedService;
 pub use live_sessions::{HeldSessions, LiveSessions};
 pub use notification_markdown::{escape_html, to_plain_text, to_telegram_html};
 pub use rpc_activity::RpcActivity;
+pub use user_dirs::UserDirs;
 
 use std::path::PathBuf;
 use std::sync::Arc;

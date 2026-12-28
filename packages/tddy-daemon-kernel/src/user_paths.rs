@@ -21,6 +21,24 @@ pub use tddy_daemon_kernel_privilege::{
     load_tddy_user_config_on, spawn_path_extra_for_home, TddyUserHomeConfig,
 };
 
+/// The real [`UserDirs`]: the path layout above, as the daemon that owns its configuration
+/// resolves it. The wiring crate builds one and hands it to every surface that holds the port.
+pub struct OsUserDirs;
+
+impl crate::api::UserDirs for OsUserDirs {
+    fn sessions_base_for_user(&self, os_user: &str, config_dir: Option<&Path>) -> Option<PathBuf> {
+        sessions_base_for_user(os_user, config_dir)
+    }
+
+    fn projects_path_for_user(&self, os_user: &str, config_dir: Option<&Path>) -> Option<PathBuf> {
+        projects_path_for_user(os_user, config_dir)
+    }
+
+    fn repos_base_for_user(&self, os_user: &str, repos_base_path: &str) -> Option<PathBuf> {
+        repos_base_for_user(os_user, repos_base_path)
+    }
+}
+
 /// Resolve the sessions base path for an OS user.
 ///
 /// If `config_dir` is `Some`, it is used directly (config is the single source of truth).

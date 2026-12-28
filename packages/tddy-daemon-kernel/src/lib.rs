@@ -113,7 +113,8 @@ pub use api::{agent_notification_limits, notification_markdown};
 pub use api::{
     escape_html, to_plain_text, to_telegram_html, trim_to_option, validate_agent_notification,
     CallerPrincipal, HeldSessions, LiveSessions, RpcActivity, SessionCaller, SessionCallerResolver,
-    SessionUserResolver, SessionsBaseResolver, UserScopedService, HOST_DOCUMENT_FRAME_BYTES,
+    SessionUserResolver, SessionsBaseResolver, UserDirs, UserScopedService,
+    HOST_DOCUMENT_FRAME_BYTES,
 };
 pub use tddy_daemon_kernel_api::api;
 
