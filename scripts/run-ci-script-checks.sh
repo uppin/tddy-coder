@@ -14,10 +14,6 @@
 set -eu
 
 BUN_VERSION=1.3.11
-# The bun package and its pinned hash per platform (the lockfile check holds it against bun).
-# bun-linux-x64-baseline sha512-KZlf1jKtf4jai8xiQv/0XRjxVVhHnw/HtUKtLdOeQpTOQ1fQFhLoz2FGGtVRd0LVa/yiRbSz9HlWIzWlmJClng==
-# bun-linux-aarch64 sha512-8XMLyRNxHF4jfLajkWt+F8UDxsWbzysyxQVMZKUXwoeGvaxB0rVd07r3YbgDtG8U6khhRFM3oaGp+CQ0whwmdA==
-# bun-darwin-aarch64 sha512-/8IzqSu4/OWGRs7Fs2ROzGVwJMFTBQkgAp6sAthkBYoN7OiM4rY/CpPVs2X9w9N1W61CHSkEdNKi8HrLZKfK3g==
 
 TMP_INSTALL=""
 SCRATCH=""
@@ -47,8 +43,15 @@ esac
 
 REGISTRY="${LOCAL_REGISTRY_URL:-https://npm.dev.wixpress.com}"
 while [ "$REGISTRY" != "${REGISTRY%/}" ]; do REGISTRY="${REGISTRY%/}"; done
+# The public registries are refused however they are written: any scheme, port or path.
+REGISTRY_HOST="${REGISTRY#*://}"
+REGISTRY_HOST="${REGISTRY_HOST%%/*}"
+REGISTRY_HOST="${REGISTRY_HOST%%:*}"
 case "$REGISTRY" in
-  https://registry.npmjs.org | https://registry.yarnpkg.com | "")
+  "") echo "LOCAL_REGISTRY_URL must be the private registry, not ''" >&2; exit 2 ;;
+esac
+case "$REGISTRY_HOST" in
+  registry.npmjs.org | registry.yarnpkg.com)
     echo "LOCAL_REGISTRY_URL must be the private registry, not '$REGISTRY'" >&2
     exit 2
     ;;
@@ -57,15 +60,11 @@ esac
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 case "$(uname -s)/$(uname -m)" in
-  Linux/x86_64) BUN_PKG=bun-linux-x64-baseline ;;
-  Linux/aarch64) BUN_PKG=bun-linux-aarch64 ;;
-  Darwin/arm64) BUN_PKG=bun-darwin-aarch64 ;;
+  Linux/x86_64) BUN_PKG=bun-linux-x64-baseline BUN_HASH=sha512-KZlf1jKtf4jai8xiQv/0XRjxVVhHnw/HtUKtLdOeQpTOQ1fQFhLoz2FGGtVRd0LVa/yiRbSz9HlWIzWlmJClng== ;;
+  Linux/aarch64) BUN_PKG=bun-linux-aarch64 BUN_HASH=sha512-8XMLyRNxHF4jfLajkWt+F8UDxsWbzysyxQVMZKUXwoeGvaxB0rVd07r3YbgDtG8U6khhRFM3oaGp+CQ0whwmdA== ;;
+  Darwin/arm64) BUN_PKG=bun-darwin-aarch64 BUN_HASH=sha512-/8IzqSu4/OWGRs7Fs2ROzGVwJMFTBQkgAp6sAthkBYoN7OiM4rY/CpPVs2X9w9N1W61CHSkEdNKi8HrLZKfK3g== ;;
   *) die "no pinned bun for $(uname -s) $(uname -m)" ;;
 esac
-BUN_HASH="$(grep "# $BUN_PKG sha512-" "$0" | head -n 1 | sed 's/.*\(sha512-[A-Za-z0-9+/=]*\).*/\1/')"
-if [ -z "$BUN_HASH" ]; then
-  die "no pinned hash for $BUN_PKG"
-fi
 
 # --- the tools, at the versions bun.lock names ---
 
@@ -115,11 +114,21 @@ if [ ! -d "$TOOLS_DIR" ]; then
       }
       allowed[pinned] = 1
       bad = 0
+      npkg = 0
+    }
+    function missing() {
+      print "refused: " pkg " has no " (saw_resolved == 1 ? "integrity" : "resolved")
+      bad = 1
     }
     match($0, /"node_modules\/[^"]+": \{/) {
+      if (npkg > 0 && (saw_resolved != 1 || saw_integrity != 1)) missing()
       pkg = substr($0, RSTART + 14, RLENGTH - 18)
+      saw_resolved = 0
+      saw_integrity = 0
+      npkg++
     }
     /"resolved":/ {
+      saw_resolved = 1
       v = $0
       sub(/.*"resolved": "/, "", v)
       sub(/".*/, "", v)
@@ -129,6 +138,7 @@ if [ ! -d "$TOOLS_DIR" ]; then
       }
     }
     /"integrity":/ {
+      saw_integrity = 1
       v = $0
       sub(/.*"integrity": "/, "", v)
       sub(/".*/, "", v)
@@ -137,7 +147,15 @@ if [ ! -d "$TOOLS_DIR" ]; then
         bad = 1
       }
     }
-    END { exit bad }
+    END {
+      if (npkg == 0) {
+        print "refused: the lock names no packages"
+        bad = 1
+      } else if (saw_resolved != 1 || saw_integrity != 1) {
+        missing()
+      }
+      exit bad
+    }
   ' "$TMP_INSTALL/package-lock.json" || die "the tools did not come from $REGISTRY alone with the locked integrity"
 
   mkdir -p "$TMP_INSTALL/node_modules/.bin"
@@ -229,10 +247,15 @@ run_script_tests() {
 }
 
 run_generated_code() {
+  # Both run even when the first fails; the half fails if either does.
+  ran=0
   if ! bun test ./scripts/generated-code.test.ts; then
-    return 1
+    ran=1
   fi
-  bash "$ROOT/scripts/generated-code.sh" check
+  if ! bash "$ROOT/scripts/generated-code.sh" check; then
+    ran=1
+  fi
+  return $ran
 }
 
 status=0
