@@ -16,6 +16,7 @@ pub mod daemon_identity;
 pub mod live_sessions;
 pub mod notification_markdown;
 pub mod peer_calls;
+mod peer_calls_port;
 pub mod peer_forwarding;
 mod rpc_activity;
 pub mod stream_relay;

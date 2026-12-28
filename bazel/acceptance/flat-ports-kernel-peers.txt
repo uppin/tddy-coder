@@ -17,12 +17,12 @@ test //packages/tddy-daemon-kernel:test-metrics_store_config_unit
 test //packages/tddy-daemon-kernel:test-notification_markdown_unit
 test //packages/tddy-daemon-kernel:test-operator_channel_acceptance
 test //packages/tddy-daemon-kernel:test-peer_calls
-test //packages/tddy-daemon-kernel:test-pre_exec_stages_acceptance
-test //packages/tddy-daemon-kernel:test-privilege_change_acceptance
+test //packages/tddy-spawn:test-pre_exec_stages_acceptance
+test //packages/tddy-daemon-kernel/privilege:test-privilege_change_acceptance
 test //packages/tddy-daemon-kernel:test-relay_mode_acceptance
 test //packages/tddy-daemon-kernel:test-removed_agent_keys_unit
 test //packages/tddy-daemon-kernel:test-retired_project_home_key
-test //packages/tddy-daemon-kernel:test-spawn_as_user_github_tokens
+test //packages/tddy-spawn:test-spawn_as_user_github_tokens
 test //packages/tddy-daemon-kernel:test-telegram_extraction_shape
 test //packages/tddy-daemon-kernel:test-x11vnc_binary_resolution
 test //packages/tddy-daemon-livekit:tddy-daemon-livekit-unit
