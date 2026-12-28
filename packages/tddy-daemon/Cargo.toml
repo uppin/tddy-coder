@@ -55,6 +55,7 @@ tddy-core = { path = "../tddy-core" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The moved model registry: `runtime.rs` opens the store and registers both of its services, and
 # `connection_service` resolves registry assistants as `--agent` targets. `sqlx`,
 # `agent-client-protocol` and `tddy-acp` left with it.

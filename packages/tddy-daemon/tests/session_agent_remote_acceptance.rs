@@ -329,6 +329,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         let base = sessions.path().to_path_buf();
         let resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
         let service = DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             resolver,
             sessions.path().to_path_buf(),
@@ -464,6 +465,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         ),
     );
     let service_a = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config_a.clone(),
         resolver_a,
         sessions_a.path().to_path_buf(),
@@ -488,7 +490,8 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         // A's co-located cursor-cli start launches from the `cursor` tool definition, so A has its
         // coding agents, with the stub `cursor-agent` bound to the `cursor` tool's binary variable.
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("cursor", &cursor_binary_a)],
         ),
     );

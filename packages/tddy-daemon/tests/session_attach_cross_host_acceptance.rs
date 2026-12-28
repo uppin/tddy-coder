@@ -181,6 +181,7 @@ async fn a_daemon(
         HubEligibleDaemonSource::new(Arc::new(config.clone()), registry, common_room.clone());
 
     let service = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         resolver,
         sessions.path().to_path_buf(),

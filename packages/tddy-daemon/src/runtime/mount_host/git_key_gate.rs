@@ -30,6 +30,7 @@ impl BuildContext {
             host_service.host_keypair(),
         ));
         let gate = Arc::new(tddy_daemon_rpc::git_key_gate::SettlingGitKeyGate {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
             backend: self.options.spawn_backend.clone(),
             agent_socket_for: Arc::new(|os_user| {
                 tddy_host_service::ssh_agent::WellKnownAgentSockets::new(std::sync::Arc::new(
