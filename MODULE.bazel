@@ -365,24 +365,6 @@ crate.annotation(
     ],
 )
 
-# `freetype-sys` probes host `pkg-config` for `freetype2 >= 24.3.18` and falls back to compiling its
-# bundled `freetype2/src/*.c` with `cc`. Setting `PKG_CONFIG=/nonexistent` forces the bundled build
-# under Bazel's hermetic C/C++ toolchain so host `-L /usr/lib/<triplet>` never leaks into links.
-crate.annotation(
-    crate = "freetype-sys",
-    build_script_env = {"PKG_CONFIG": "/nonexistent"},
-)
-
-# `yeslogic-fontconfig-sys` probes host `pkg-config` for `fontconfig`, emitting `-L /usr/lib/<triplet>`
-# that mixes host glibc with the Bullseye sysroot. On Linux, link by bare name so `--sysroot` resolves
-# `libfontconfig.so` (and its transitive `libexpat.so.1`) hermetically.
-crate.annotation(
-    crate = "yeslogic-fontconfig-sys",
-    patch_args = ["-p1"],
-    patches = ["@@//bazel:yeslogic-fontconfig-sys-no-pkg-config.patch"],
-    build_script_env = {"PKG_CONFIG": "/nonexistent"},
-)
-
 # `libz-sys` probes host `pkg-config` for `zlib` (which can emit host `cargo:include=/usr/include`)
 # unless `LIBZ_SYS_STATIC=1` selects its bundled `src/zlib/*.c` build.
 crate.annotation(

@@ -24,7 +24,7 @@ The required checks `Rust build`, `Rust lint` and `Rust tests` are the results o
 `Rust tests` is green only when every shard is. With no Rust change they pass. When the compile job fails, the other
 jobs never start and all three checks are red. A test that does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no
 longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests
-(tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of the host (tag `external`).
+(tag `e2e`: the suites of the e2e rigs, and test files named so) and tests that need something of the host (tag `external`).
 
 ### The test shards
 

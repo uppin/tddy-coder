@@ -243,6 +243,11 @@
       "class": "e2e_rig",
       "note": "Starts the tddy-coder program and drives it over gRPC and stdio"
     },
+    "tddy-e2e-screen": {
+      "path": "packages/tddy-e2e/screen",
+      "class": "e2e_rig",
+      "note": "The client half of a terminal: screen model and input encoding; depends on no crate of this repository"
+    },
     "tddy-e2e-wire": {
       "path": "packages/tddy-e2e/wire",
       "class": "wire_protocol",

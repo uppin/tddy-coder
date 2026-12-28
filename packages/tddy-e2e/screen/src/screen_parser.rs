@@ -1,5 +1,5 @@
 //! Standalone VT100 screen parsing and echo assertion helpers for tests (gRPC/LiveKit streams,
-//! raw ANSI buffers). Wraps [`vt100::Parser`] without requiring [`crate::TuiTestkit`].
+//! raw ANSI buffers). Wraps [`vt100::Parser`].
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,6 +17,11 @@ impl ScreenParser {
         Self {
             parser: Parser::new(rows, cols, 0),
         }
+    }
+
+    /// Resizes the screen, as a terminal does: what is on it stays until the program draws over it.
+    pub fn resize(&mut self, rows: u16, cols: u16) {
+        self.parser.set_size(rows, cols);
     }
 
     /// Feed raw ANSI bytes into the parser state machine.

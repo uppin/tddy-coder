@@ -971,6 +971,22 @@ class Rule(unittest.TestCase):
                     classes=self.WITH_RIG,
                 )
 
+    def test_the_tests_of_a_wiring_node_may_use_a_rig_but_not_its_wire_protocol(self):
+        top = "//packages/tddy-top:test-a"
+        self.assert_problems(to(top, self.A_RIG, TEST_ONLY), classes=self.WITH_RIG)
+        self.assert_problems(
+            to(top, self.THE_WIRE, TEST_ONLY),
+            "Only an e2e rig may depend on an e2e rig or its wire protocol",
+            classes=self.WITH_RIG,
+        )
+
+    def test_a_wiring_node_that_ships_may_not_use_a_rig(self):
+        self.assert_problems(
+            to("//packages/tddy-top:tddy-top", self.A_RIG),
+            "Only an e2e rig may depend on an e2e rig or its wire protocol",
+            classes=self.WITH_RIG,
+        )
+
     def test_only_a_rig_may_use_a_rig_or_its_wire_protocol(self):
         for other in (self.A_RIG, self.THE_WIRE):
             with self.subTest(other):

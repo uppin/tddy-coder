@@ -19,14 +19,5 @@ tddy_rust_crate(
         "//packages/tddy-tui-testkit",
         "//packages/tddy-workflow-recipes",
     ],
-    dev_deps = [
-        "//packages/tddy-workspace-bins",
-    ],
     examples = {"rpc_demo": "examples/rpc_demo.rs"},
-    # The PTY tests start `tddy-demo`, the stdio one `tddy-coder` (`CARGO_BIN_EXE_tddy-coder`; another package's binary).
-    test_bins = {
-        "tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder",
-        "tddy-demo": "//packages/tddy-demo",
-    },
-    stage_test_bins = True,
 )

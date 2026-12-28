@@ -76,12 +76,20 @@ def _is_text_or_tool(label):
     )
 
 
+def _keeps_out_of_a_rig(from_class, to_class, kind):
+    """Whether the edge leads to a rig or its wire protocol and may not: only a rig may depend on them, and the
+    tests of a wiring node on a rig."""
+    if to_class not in (WIRE, RIG) or from_class == RIG:
+        return False
+    return not (to_class == RIG and from_class == WIRING and kind == TEST_ONLY)
+
+
 def _holds(from_class, to_class, kind):
     """Whether a row may hold the edge: no row may hold an edge from a library, a contract, a library
     for tests or an interface to an implementation, an edge from a deep module to a wiring node, an
     edge of a program or library to a library for tests, any edge of a wire-protocol target, an edge of
     an e2e rig that is not testonly or leads to anything but a wire-protocol target or a rig, or an edge
-    to either from a crate that is no rig."""
+    to either that `_keeps_out_of_a_rig`."""
     if from_class in (LEAF, INTERFACE) and to_class in (DEEP, WIRING, FOR_TESTS):
         return False
     if from_class == DEEP and to_class == WIRING:
@@ -92,9 +100,7 @@ def _holds(from_class, to_class, kind):
         return False
     if from_class == RIG:
         return to_class in (WIRE, RIG) and kind != PRODUCTION
-    if to_class in (WIRE, RIG):
-        return False
-    return True
+    return not _keeps_out_of_a_rig(from_class, to_class, kind)
 
 
 def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=frozenset()):
@@ -225,9 +231,10 @@ def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=fr
                 "%s (%s) depends on %s (%s)%s A wire-protocol target depends on no crate of this repository."
                 % (from_node, from_name, to_node, to_name, ending)
             )
-        elif to_class in (WIRE, RIG):
+        elif _keeps_out_of_a_rig(from_class, to_class, kind):
             forbidden = (
-                "%s (%s) depends on %s (%s)%s Only an e2e rig may depend on an e2e rig or its wire protocol."
+                "%s (%s) depends on %s (%s)%s Only an e2e rig may depend on an e2e rig or its wire protocol. The tests "
+                "of a wiring node may use a rig."
                 % (from_node, from_name, to_node, to_name, ending)
             )
         elif to_class == FOR_TESTS:
@@ -315,7 +322,7 @@ def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=fr
             reasons.append("from an e2e rig to a crate that is no wire-protocol target or rig")
         if from_class == RIG and to_class in (WIRE, RIG) and row.kind == PRODUCTION:
             reasons.append("of an e2e rig that is not testonly")
-        if to_class in (WIRE, RIG) and from_class != RIG:
+        if _keeps_out_of_a_rig(from_class, to_class, row.kind):
             reasons.append("to a wire-protocol target or an e2e rig from a crate that is no rig")
         reason = "; ".join(reasons) or "that breaks no rule it may hold"
         out.append(
@@ -378,7 +385,7 @@ def _edge_forbidden(from_class, to_class, kind):
     if from_class == RIG:
         return to_class not in (WIRE, RIG) or kind == PRODUCTION
     if to_class in (WIRE, RIG):
-        return True
+        return _keeps_out_of_a_rig(from_class, to_class, kind)
     if to_class == WIRING:
         return from_class != WIRING
     if from_class == WIRING:

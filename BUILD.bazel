@@ -237,6 +237,7 @@ filegroup(
         # Nested below `packages/tddy-desktop` and named unlike its path, so not one of `_ON_BAZEL`'s.
         "//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files",
         "//packages/tddy-e2e/coder:tddy-e2e-coder-cargo-files",
+        "//packages/tddy-e2e/screen:tddy-e2e-screen-cargo-files",
         "//packages/tddy-e2e/wire:tddy-e2e-wire-cargo-files",
         "//packages/tddy-e2e/install-config:tddy-e2e-install-config-cargo-files",
         "//packages/tddy-e2e/scripts:tddy-e2e-scripts-cargo-files",
@@ -270,6 +271,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-daemon-rpc/whole/wiring-tests",
     "tddy-desktop/src-tauri",
     "tddy-e2e/coder",
+    "tddy-e2e/screen",
     "tddy-e2e/wire",
     "tddy-e2e/install-config",
     "tddy-e2e/scripts",

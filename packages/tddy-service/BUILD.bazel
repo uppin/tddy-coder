@@ -3,7 +3,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 # `tddy-session-worktree`'s `branch_worktree_intent_acceptance` compiles this contract in; `tddy-e2e-wire` generates the
 # client of the e2e rigs from it.
 exports_files(
-    ["proto/tddy/v1/remote.proto"],
+    ["proto/tddy/v1/remote.proto", "proto/terminal.proto"],
     visibility = [
         "//packages/tddy-e2e/wire:__pkg__",
         "//packages/tddy-session-worktree:__pkg__",

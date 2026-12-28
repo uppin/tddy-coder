@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-tui-testkit",
     testonly = True,
     deps = [
+        "//packages/tddy-e2e/screen:tddy-e2e-screen",
         "//packages/tddy-service",
     ],
     dev_deps = [

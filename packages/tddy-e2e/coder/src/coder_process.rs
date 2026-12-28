@@ -6,15 +6,20 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use portable_pty::CommandBuilder;
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
+use tonic::transport::{Channel, Endpoint};
 use tonic::Request;
 
 use tddy_e2e_wire::remote::tddy_remote_client::TddyRemoteClient;
+use tddy_e2e_wire::terminal::terminal_service_client::TerminalServiceClient;
 
+use crate::own_terminal::{self, ChildInATerminal};
 use crate::remote_stream::{RemoteStream, CHANNEL_CAPACITY};
 use crate::stdio;
+use crate::terminal::Terminal;
 
 /// How long a start or a connect may take before it fails.
 const WAIT: Duration = Duration::from_secs(10);
@@ -23,6 +28,8 @@ const ANNOUNCEMENT: &str = "gRPC server listening on ";
 const PROGRAM_ENV: &str = "CARGO_BIN_EXE_tddy-coder";
 /// The git program the workflow runs: a stub, never the host's git.
 const GIT_ENV: &str = "TDDY_GIT_BIN";
+/// Keeps the program from drawing its Enter and Stop buttons over the prompt.
+const PLAIN_PROMPT_ENV: &str = "TDDY_E2E_NO_ENTER_AFFORDANCE";
 
 /// A `tddy-coder` that runs the stub agent, serves stdio and gRPC, and waits for its feature input.
 pub fn a_coder() -> CoderLaunch {
@@ -35,6 +42,8 @@ pub struct CoderLaunch {
     recipe: Option<String>,
     prompt: Option<String>,
     stdio_only: bool,
+    mouse: bool,
+    plain_prompt: bool,
 }
 
 impl CoderLaunch {
@@ -56,65 +65,103 @@ impl CoderLaunch {
         self
     }
 
+    /// The terminal reports mouse events to the program.
+    pub fn mouse(mut self) -> Self {
+        self.mouse = true;
+        self
+    }
+
+    /// The terminal draws no button over the text of the prompt, so a long text reads without gaps.
+    pub fn plain_prompt(mut self) -> Self {
+        self.plain_prompt = true;
+        self
+    }
+
     /// Starts the program and returns once every transport asked for is ready.
     ///
     /// The kernel picks the gRPC port (`--grpc 0`) and the program announces it in its log, so nothing is probed and no
     /// other process can take it.
     pub async fn start(self) -> CoderProcess {
-        let program = absolute_from_env(PROGRAM_ENV);
-        let git = absolute_from_env(GIT_ENV);
-        let dir = tempfile::Builder::new()
-            .prefix("tddy-e2e-coder-")
-            .tempdir()
-            .expect("a temporary directory");
-        let repo = dir.path().join("repo");
-        let data = dir.path().join("data");
-        let session = dir.path().join("session");
-        let stderr_path = dir.path().join("stderr.log");
-        create_repository(&git, &repo);
-        std::fs::create_dir_all(&data).expect("create the data directory");
-        let stderr = File::create(&stderr_path).expect("create the stderr file");
-
-        let mut child = Command::new(&program)
-            .current_dir(&repo)
+        let place = Workplace::new();
+        let stderr = File::create(&place.stderr).expect("create the stderr file");
+        let mut child = Command::new(&place.program)
+            .current_dir(&place.repo)
             .env_clear()
-            .env("HOME", dir.path())
-            .env(GIT_ENV, &git)
-            .args(self.arguments(&data, &session))
+            .envs(self.environment(&place))
+            .args(self.arguments(&place, true))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::from(stderr))
             .kill_on_drop(true)
             .spawn()
-            .unwrap_or_else(|error| panic!("start {}: {error}", program.display()));
+            .unwrap_or_else(|error| panic!("start {}: {error}", place.program.display()));
         let stdin = child.stdin.take();
         let stdout = child.stdout.take();
+        let mut program = Program::Piped(child);
         let grpc_port = if self.stdio_only {
             None
         } else {
-            let log = session.join("logs").join("debug.log");
-            Some(announced_grpc_port(&mut child, &log, &stderr_path).await)
+            Some(announced_grpc_port(&mut program, &place).await)
         };
 
         CoderProcess {
-            _child: child,
+            _program: program,
             stdin,
             stdout,
             grpc_port,
-            _dir: dir,
+            _dir: place.dir,
         }
     }
 
-    fn arguments(&self, data: &Path, session: &Path) -> Vec<String> {
-        let mut args = vec!["--agent", "stub", "--stdio"]
-            .into_iter()
-            .map(String::from)
-            .collect::<Vec<_>>();
+    /// Starts the program in a terminal of its own, as a person does, and returns that terminal. Clients reach it over
+    /// gRPC; it serves no stdio, as the terminal takes its place.
+    pub async fn start_in_a_terminal(self) -> (CoderProcess, Terminal) {
+        let place = Workplace::new();
+        let mut command = CommandBuilder::new(&place.program);
+        command.cwd(&place.repo);
+        command.env_clear();
+        for (name, value) in self.environment(&place) {
+            command.env(name, value);
+        }
+        command.env("TERM", "xterm-256color");
+        command.args(self.arguments(&place, false));
+        let (child, terminal) = own_terminal::start(command);
+        let mut program = Program::InATerminal(child);
+        let grpc_port = announced_grpc_port(&mut program, &place).await;
+        let coder = CoderProcess {
+            _program: program,
+            stdin: None,
+            stdout: None,
+            grpc_port: Some(grpc_port),
+            _dir: place.dir,
+        };
+        (coder, terminal)
+    }
+
+    fn environment(&self, place: &Workplace) -> Vec<(&'static str, PathBuf)> {
+        let mut environment = vec![
+            ("HOME", place.dir.path().to_path_buf()),
+            (GIT_ENV, place.git.clone()),
+        ];
+        if self.plain_prompt {
+            environment.push((PLAIN_PROMPT_ENV, PathBuf::from("1")));
+        }
+        environment
+    }
+
+    fn arguments(&self, place: &Workplace, stdio: bool) -> Vec<String> {
+        let mut args = vec!["--agent".to_string(), "stub".to_string()];
+        if stdio {
+            args.push("--stdio".to_string());
+        }
         if !self.stdio_only {
             args.extend(["--grpc", "0"].map(String::from));
         }
-        args.extend(["--tddy-data-dir".to_string(), path_text(data)]);
-        args.extend(["--session-dir".to_string(), path_text(session)]);
+        args.extend(["--tddy-data-dir".to_string(), path_text(&place.data)]);
+        args.extend(["--session-dir".to_string(), path_text(&place.session)]);
+        if self.mouse {
+            args.push("--mouse".to_string());
+        }
         if let Some(recipe) = &self.recipe {
             args.extend(["--recipe".to_string(), recipe.clone()]);
         }
@@ -125,13 +172,67 @@ impl CoderLaunch {
     }
 }
 
+/// The programs and directories of one start.
+struct Workplace {
+    program: PathBuf,
+    git: PathBuf,
+    repo: PathBuf,
+    data: PathBuf,
+    session: PathBuf,
+    stderr: PathBuf,
+    dir: tempfile::TempDir,
+}
+
+impl Workplace {
+    fn new() -> Self {
+        let git = absolute_from_env(GIT_ENV);
+        let dir = tempfile::Builder::new()
+            .prefix("tddy-e2e-coder-")
+            .tempdir()
+            .expect("a temporary directory");
+        let repo = dir.path().join("repo");
+        let data = dir.path().join("data");
+        create_repository(&git, &repo);
+        std::fs::create_dir_all(&data).expect("create the data directory");
+        Self {
+            program: absolute_from_env(PROGRAM_ENV),
+            git,
+            repo,
+            data,
+            session: dir.path().join("session"),
+            stderr: dir.path().join("stderr.log"),
+            dir,
+        }
+    }
+}
+
+/// The started program. Dropping it stops it.
+#[derive(Debug)]
+enum Program {
+    Piped(Child),
+    InATerminal(ChildInATerminal),
+}
+
+impl Program {
+    /// How it ended, when it has.
+    fn ended(&mut self) -> Option<String> {
+        match self {
+            Program::Piped(child) => child
+                .try_wait()
+                .expect("poll the program")
+                .map(|status| status.to_string()),
+            Program::InATerminal(child) => child.ended(),
+        }
+    }
+}
+
 /// A running `tddy-coder`. Dropping it stops the program and deletes its repository, data and session.
 ///
-/// The fields `_child` and `_dir` are held for their drop: the child is killed (`kill_on_drop`) before the directory it
-/// writes to is deleted, because the fields drop in declaration order.
+/// The fields `_program` and `_dir` are held for their drop: the program is killed before the directory it writes to is
+/// deleted, because the fields drop in declaration order.
 #[derive(Debug)]
 pub struct CoderProcess {
-    _child: Child,
+    _program: Program,
     stdin: Option<ChildStdin>,
     stdout: Option<ChildStdout>,
     grpc_port: Option<u16>,
@@ -141,14 +242,7 @@ pub struct CoderProcess {
 impl CoderProcess {
     /// A `TddyRemote/Stream` call over gRPC. The program has subscribed it to its events when this returns.
     pub async fn remote_over_grpc(&self) -> RemoteStream {
-        let port = self
-            .grpc_port
-            .expect("a coder started with stdio_only has no gRPC listener");
-        let address = format!("http://127.0.0.1:{port}");
-        let mut client = tokio::time::timeout(WAIT, TddyRemoteClient::connect(address.clone()))
-            .await
-            .unwrap_or_else(|_| panic!("connect to {address} timed out"))
-            .unwrap_or_else(|error| panic!("connect to {address}: {error}"));
+        let mut client = TddyRemoteClient::new(self.connect().await);
         let (intents, outgoing) = mpsc::channel(CHANNEL_CAPACITY);
         let stream = client
             .stream(Request::new(ReceiverStream::new(outgoing)))
@@ -156,6 +250,31 @@ impl CoderProcess {
             .expect("start TddyRemote/Stream over gRPC")
             .into_inner();
         RemoteStream::over_grpc(intents, stream)
+    }
+
+    /// A terminal of its own, as each client gets, attached over gRPC. It has 24 rows of 80 columns until it is resized.
+    pub async fn terminal(&self) -> Terminal {
+        let mut client = TerminalServiceClient::new(self.connect().await);
+        let (input, outgoing) = mpsc::channel(CHANNEL_CAPACITY);
+        let output = client
+            .stream_terminal_io(Request::new(ReceiverStream::new(outgoing)))
+            .await
+            .expect("start TerminalService/StreamTerminalIO over gRPC")
+            .into_inner();
+        Terminal::over_grpc(input, output)
+    }
+
+    async fn connect(&self) -> Channel {
+        let port = self
+            .grpc_port
+            .expect("a coder started with stdio_only has no gRPC listener");
+        let endpoint = Endpoint::from_shared(format!("http://127.0.0.1:{port}"))
+            .expect("a loopback address is a URI")
+            .connect_timeout(WAIT);
+        endpoint
+            .connect()
+            .await
+            .unwrap_or_else(|error| panic!("connect to {}: {error}", endpoint.uri()))
     }
 
     /// The `TddyRemote/Stream` call over the program's stdin and stdout. The program sees it with the first intent sent.
@@ -225,10 +344,12 @@ fn create_repository(git: &Path, repo: &Path) {
 
 /// The port the program announces once its gRPC listener is bound: a readiness signal, so the connect that follows needs
 /// no retry. Fails at once, with the program's stderr, when the program exits first.
-async fn announced_grpc_port(child: &mut Child, log: &Path, stderr: &Path) -> u16 {
+async fn announced_grpc_port(program: &mut Program, place: &Workplace) -> u16 {
+    let log = &place.session.join("logs").join("debug.log");
+    let stderr = &place.stderr;
     let found = tokio::time::timeout(WAIT, async {
         loop {
-            if let Some(status) = child.try_wait().expect("poll the program") {
+            if let Some(status) = program.ended() {
                 panic!(
                     "tddy-coder exited with {status} before it announced its gRPC port:\n{}",
                     read_text(stderr)
