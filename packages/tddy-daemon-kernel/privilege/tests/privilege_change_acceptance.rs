@@ -7,7 +7,7 @@
 //! Feature docs: docs/ft/daemon/project-concept.md (Cloning at session start)
 #![cfg(unix)]
 
-use tddy_daemon_kernel::privilege_drop::{
+use tddy_daemon_kernel_privilege::{
     plan_privilege_change_from, resolve_target_account, EffectiveIdentity, PrivilegeChange,
     TargetAccount,
 };

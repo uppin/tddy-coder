@@ -80,7 +80,7 @@ pub mod peer_calls;
 pub mod peer_forwarding;
 pub mod pending_login_ttl;
 pub mod pre_exec_stages;
-pub mod privilege_drop;
+pub use tddy_daemon_kernel_privilege as privilege_drop;
 pub mod session_notification;
 pub mod spawn_as_user;
 mod stream_relay;

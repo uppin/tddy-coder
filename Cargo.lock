@@ -13022,6 +13022,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel-config",
+ "tddy-daemon-kernel-privilege",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -13054,6 +13055,19 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-log-config",
  "tddy-users-file",
+ "tempfile",
+]
+
+[[package]]
+name = "tddy-daemon-kernel-privilege"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "log",
+ "serde",
+ "serde_yaml",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
  "tempfile",
 ]
 
