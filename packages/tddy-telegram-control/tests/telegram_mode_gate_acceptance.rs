@@ -7,8 +7,8 @@
 
 use rstest::rstest;
 use tddy_daemon_kernel::operator_channel::awaits_operator;
-use tddy_service::gen::app_mode_proto::Variant;
-use tddy_service::gen::{
+use tddy_service_interface::gen::app_mode_proto::Variant;
+use tddy_service_interface::gen::{
     AppModeDocumentReview, AppModeDone, AppModeFeatureInput, AppModeMarkdownViewer,
     AppModeMultiSelect, AppModeProto, AppModeRunning, AppModeSelect, AppModeTextInput, ModeChanged,
 };

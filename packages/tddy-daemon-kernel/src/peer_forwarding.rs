@@ -385,9 +385,9 @@ mod daemon_rpc_identity_tests {
         // Then they are the same convention — if this drifts, the mint starts refusing the wrong
         // names and admitting the right ones
         assert!(
-            identity.starts_with(tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX),
+            identity.starts_with(tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX),
             "expected {identity} to carry {}",
-            tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX
+            tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX
         );
     }
 }

@@ -1,7 +1,7 @@
 //! What every RPC handler bumps so a relay daemon does not shut itself down mid-session.
 //!
 //! The api holds the bump, not the clock: the idle clock the bump lands on is the relay's
-//! [`tddy_task::IdleTimeoutTracker`], which the kernel owns (it is re-exported beside the
+//! [`tddy_task_idle::IdleTimeoutTracker`], which the kernel owns (it is re-exported beside the
 //! constructor that builds an activity over one), so this value can sit in the interface.
 
 use std::sync::Arc;

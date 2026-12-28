@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 pub use tddy_daemon_kernel_api::api::RpcActivity;
-pub use tddy_task::IdleTimeoutTracker;
+pub use tddy_task_idle::IdleTimeoutTracker;
 
 /// Activity recorded onto `tracker`: the [`RpcActivity`] every RPC handler bumps so a relay
 /// daemon does not shut itself down mid-session. The bump and the clock are separate values —
