@@ -2,7 +2,6 @@
 //! subagents built on it, and the session-scoped runtime that keeps track of both.
 
 pub mod agent_def;
-pub mod agent_list_mapping;
 pub mod backend;
 pub mod catalog_entry;
 pub mod catalog_service;
