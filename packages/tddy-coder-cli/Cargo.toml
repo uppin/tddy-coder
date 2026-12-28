@@ -16,6 +16,7 @@ name = "tddy-coder"
 path = "src/main.rs"
 
 [dependencies]
+tddy-task = { path = "../tddy-task" }
 tddy-core = { path = "../tddy-core" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-git-exec = { path = "../tddy-git-exec" }
@@ -49,7 +50,6 @@ serial_test = "3"
 tempfile = "3"
 pretty_assertions = { workspace = true }
 tddy-core = { path = "../tddy-core" }
-tddy-task = { path = "../tddy-task" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
