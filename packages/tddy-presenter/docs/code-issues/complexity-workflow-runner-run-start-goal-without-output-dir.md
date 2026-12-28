@@ -1,6 +1,6 @@
 # complexity: run_start_goal_without_output_dir
 
-**Location:** `packages/tddy-presenter/src/presenter/workflow_runner.rs:356` — `run_start_goal_without_output_dir`
+**Location:** `packages/tddy-presenter/src/presenter/workflow_runner.rs:289` — `run_start_goal_without_output_dir`
 **Moved:** 2026-09-23 — from `packages/tddy-core/src/presenter/workflow_runner.rs:356` by `#carve` 12/12 (PR #522), which carved `tddy-core` into a wiring point; the body moved unchanged, so the metrics below still hold
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
@@ -16,6 +16,7 @@
 |---|---|---|---|---|---|
 | 2026-09-18 | 275 | 6 | 30 | 8 | first detection |
 | 2026-09-23 | 275 | 6 | 30 | 8 | **unchanged** — measured in the new home at wrap: the body is line-for-line identical to its `tddy-core` origin on `master` (`#carve` 12/14, #522 moved it with `git mv`) |
+| 2026-12-28 | 288 | 6 | 31 | 8 | **unchanged vs this PR's merge base `a335d0af`** (288/6/31/8 there and at `HEAD`): `#flat-api` 4/9 (#1459) renamed three `create_session_dir_*` call sites inside the function to `tddy-changeset`'s creators — no structural change. The 275/30 above is the 2026-09-23 scan; the function has since absorbed the `Fs`-port edits of #1379/#1380, and this row re-derives the current numbers the same way (strings and comments stripped) |
 
 ## What the tool found
 

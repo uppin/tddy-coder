@@ -287,6 +287,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-rdp/whole",
     "tddy-screenshare/api",
     "tddy-session-lifecycle/whole/tools-cli-tests",
+    "tddy-session-store/api",
     "tddy-session-tool-client/api",
     "tddy-stdio/contract",
     "tddy-subagent-worktree/whole/wiring-tests",

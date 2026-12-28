@@ -28,7 +28,7 @@ use tddy_agent_backend::{
     HeadlessDriver, InvokeRequest, NoHooks, SpecHeadlessBackend,
 };
 use tddy_sandbox_fixtures::executable_script::write_executable_script;
-use tddy_session_store::error::BackendError;
+use tddy_session_store_api::api::error::BackendError;
 
 /// How long a spawned agent has to write its environment file.
 const ENV_FILE_DEADLINE: Duration = Duration::from_secs(10);

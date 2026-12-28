@@ -5,7 +5,7 @@
 //! produces a valid value. Tests override only the fields relevant to the scenario.
 
 use crate::backend::{InvokeRequest, InvokeResponse};
-use tddy_session_store::error::BackendError;
+use tddy_session_store_api::api::error::BackendError;
 
 pub use crate::backend::MockBackend;
 

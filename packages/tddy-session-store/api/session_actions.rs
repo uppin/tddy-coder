@@ -1,0 +1,152 @@
+//! The value types of declarative **session actions**: the parsed manifest, the discovery query
+//! and its paginated result, the summary of a run's test output, and the errors manifest
+//! parsing and invocation helpers report.
+//!
+//! The engine over them — parsing from disk, discovery walks, invocation — stays in the
+//! implementation ([`tddy_session_store::session_actions`]).
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use thiserror::Error;
+
+/// Parsed action manifest (`actions/<name>.yaml`).
+///
+/// Unknown top-level YAML keys are rejected per PRD schema-evolution rules (`deny_unknown_fields`).
+/// `summary` and `architecture` default to empty when absent: discovery must still list a manifest
+/// that names only its `id`, `version` and `command`.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ActionManifest {
+    pub version: u32,
+    pub id: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub architecture: String,
+    pub command: Vec<String>,
+    #[serde(default)]
+    pub input_schema: Option<Value>,
+    #[serde(default)]
+    pub output_schema: Option<Value>,
+    #[serde(default)]
+    pub result_kind: Option<String>,
+    #[serde(default)]
+    pub output_path_arg: Option<String>,
+}
+
+/// Flat filter and pagination parameters for action discovery.
+#[derive(Debug, Clone, Default)]
+pub struct DiscoveryQuery {
+    /// Only return actions whose relative path starts with this prefix
+    /// (e.g. `"packages/foo"` to scope to one package).
+    pub path_prefix: Option<String>,
+    /// Case-insensitive substring filter applied to the action `id` or `summary`.
+    pub query: Option<String>,
+    /// Maximum number of actions to return (pagination window). `None` returns all matches.
+    pub limit: Option<usize>,
+    /// Zero-based offset into the sorted, filtered result set.
+    pub offset: usize,
+}
+
+/// Paginated result of an action discovery call.
+#[derive(Debug, Clone)]
+pub struct ActionListResult {
+    /// Actions in the current page (sorted ascending by `path`).
+    pub actions: Vec<ActionSummary>,
+    /// Total number of matching actions before pagination.
+    pub total: usize,
+}
+
+/// Summary of one discovered action manifest.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ActionSummary {
+    /// Manifest-declared identifier (display / legacy invocation).
+    pub id: String,
+    /// One-line human description from the manifest `summary` field.
+    pub summary: String,
+    pub has_input_schema: bool,
+    pub has_output_schema: bool,
+    /// Relative path under the discovery root, without extension.
+    /// Use this as `--action <path>` for invocation.
+    /// Example: `packages/foo/build` (store root) or `run-tests` (session overlay).
+    pub path: String,
+}
+
+/// Parsed quantitative test summary aligned with cargo's "test result: …" line.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TestSummary {
+    pub passed: u64,
+    pub failed: u64,
+    pub skipped: u64,
+}
+
+/// Errors for session action manifests and invocation helpers.
+#[derive(Debug, Error)]
+pub enum SessionActionsError {
+    #[error("session actions: I/O ({0})")]
+    Io(#[from] std::io::Error),
+
+    #[error("session actions: invalid manifest YAML ({0})")]
+    ManifestYaml(#[from] serde_yaml::Error),
+
+    #[error("session actions: missing actions directory under {0}")]
+    MissingActionsDir(PathBuf),
+
+    #[error("session actions: {0}")]
+    ArgumentsViolateSchema(String),
+
+    #[error("session actions: invalid manifest input_schema shape ({0})")]
+    InvalidSchemaShape(String),
+
+    #[error(
+        "session actions: invalid path binding ({purpose}): `{}` is outside session tree or declared repo",
+        path
+    )]
+    PathOutsideAllowlist { path: String, purpose: &'static str },
+
+    #[error("session actions: invalid path ({purpose}): {reason}")]
+    PathTraversalAttempt {
+        purpose: &'static str,
+        reason: String,
+    },
+
+    #[error("session actions: host architecture `{requested}` does not match this host ({host})")]
+    ArchitectureMismatch { requested: String, host: String },
+
+    #[error(
+        "session actions: manifest `command` must name a non-empty program as the first element"
+    )]
+    EmptyCommand,
+
+    #[error("session actions: could not parse cargo-style test totals from command output")]
+    TestSummaryParseFailed,
+
+    #[error("session actions: unknown action id `{0}`")]
+    UnknownActionId(String),
+
+    #[error("session actions: invalid `--data` JSON ({0})")]
+    InvalidInvokeJson(String),
+
+    #[error("session actions: changeset read failed ({0})")]
+    ChangesetRead(String),
+
+    #[error("session actions: manifest program `{program}` ({detail})")]
+    CommandSpawn { program: String, detail: String },
+}
+
+/// Map a `SessionActionsError` to the appropriate CLI exit code.
+///
+/// Exit code 3 signals a caller error (bad arguments / schema / path) rather than a runtime
+/// fault, matching the contract documented in the `invoke-action` PRD.
+pub fn classify_session_actions_exit_code(e: &SessionActionsError) -> i32 {
+    match e {
+        SessionActionsError::ArgumentsViolateSchema(_)
+        | SessionActionsError::InvalidSchemaShape(_)
+        | SessionActionsError::PathOutsideAllowlist { .. }
+        | SessionActionsError::PathTraversalAttempt { .. }
+        | SessionActionsError::InvalidInvokeJson(_) => 3,
+        _ => 1,
+    }
+}

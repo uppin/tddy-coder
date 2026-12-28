@@ -1,4 +1,5 @@
-//! Optional structured summaries (for example cargo-style test totals).
+//! Optional structured summaries (for example cargo-style test totals). The summary type is the
+//! store's interface ([`tddy_session_store_api::api::session_actions::TestSummary`]).
 
 use std::sync::OnceLock;
 
@@ -7,14 +8,7 @@ use regex::Regex;
 use serde_json::Value;
 
 use super::error::SessionActionsError;
-
-/// Parsed quantitative test summary aligned with cargo’s “test result: …” line.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct TestSummary {
-    pub passed: u64,
-    pub failed: u64,
-    pub skipped: u64,
-}
+pub use crate::api::session_actions::TestSummary;
 
 fn cargo_test_totals_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();

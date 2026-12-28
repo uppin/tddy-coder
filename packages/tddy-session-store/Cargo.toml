@@ -11,6 +11,8 @@ path = "src/lib.rs"
 [dependencies]
 # The filesystem port every disk read and write goes through (#fs-port).
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The interface's `slugify_directory_name` stamps today's date; Bazel reads it from here for the
+# `api/` target too (`tddy_rust_api` names it).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dashmap = "6"
 jsonschema = { version = "0.44", default-features = false }
@@ -21,7 +23,6 @@ serde_json = "1"
 serde_yaml = "0.9"
 thiserror = "2"
 tokio = { version = "1", features = ["rt", "rt-multi-thread"] }
-uuid = { version = "1", features = ["v7"] }
 # `ClarificationQuestion`, for `WorkflowError`'s one clarification variant, and the session
 # artifact layout `output` writes into.
 tddy-workflow = { path = "../tddy-workflow" }

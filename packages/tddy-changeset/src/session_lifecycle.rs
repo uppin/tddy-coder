@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::WorkflowError;
-use crate::output::{create_session_dir_with_id_on, SESSIONS_SUBDIR};
+use crate::session_dir::{create_session_dir_with_id_on, SESSIONS_SUBDIR};
 
 /// Create or ensure the unified session directory: `{session_base}/sessions/{session_id}/`.
 pub fn materialize_unified_session_directory(
@@ -128,7 +128,7 @@ impl SessionLifecycleBootstrap for UnifiedSessionTreeBootstrap {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::output::create_session_dir_with_id_on;
+    use crate::session_dir::create_session_dir_with_id_on;
     use std::fs;
 
     const PROC_ID: &str = "019d357e-48ee-7c11-bd44-a967873f58b2";

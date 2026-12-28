@@ -11,7 +11,7 @@ and labels.
 | Crate | Why |
 |---|---|
 | `tddy-workflow` | the shared vocabulary (`GoalId`, `WorkflowState`, `ClarificationQuestion`) |
-| `tddy-session-store` | `atomic_file`, `error` and `output` — named at their old `crate::` paths by private imports in `lib.rs` |
+| `tddy-session-store` | its interface's `error` — the workflow error types the creators and `session_lifecycle` report through. Bazel wires the interface itself (`api:api`), which is no Cargo package of its own; the Cargo path stays named |
 | `tddy-graph` | the graph `Context` a stored workflow merges into |
 
 It does **not** depend on the workflow engine or the backends. The one changeset function that
@@ -33,6 +33,7 @@ budget.
 | `work_queue_fixtures` (`cfg(test)` or feature `test-support`) | the sessions layout a stack needs in tests — `a_stack_host`, `a_stack_session_dir`, `write_changeset_with_stack`, `stack_on_disk` — for this crate and other crates' `[dev-dependencies]` |
 | `branch_worktree_intent` | `BranchWorktreeIntent`: whether a session works on a new branch cut from a base or on a selected existing one |
 | `session_lifecycle` | the unified session directory and its id rules |
+| `session_dir` | creating a session directory in the unified layout `{base}/sessions/{id}/`, through the port: `create_session_dir_with_id_on`, `…_in_on` (fresh UUIDv7) and `…_under_on` (alias kept for call sites that once treated `base` as the sessions folder). Moved here from `tddy-session-store` by `#flat-api` 4/9 (#1459) so the crates that need only a directory take it without the storage crate; `tddy-core::output` re-exports them at their old path |
 | `session_github_source` | the session's recorded GitHub source: `SessionGithubSource { Vault, LocalGh }`, `write_session_github_source_on`, `read_session_github_source_on` (`Ok(None)` when none was recorded) |
 | `session_provider_account` | the provider account a session runs on: `SessionProviderAccount { account_id, model }`, `write_session_provider_account_on`, `read_session_provider_account_on` (`Ok(None)` when the session runs on its vendor) |
 | `tab_roster` | a session's **tab roster**: `TabRoster`, `TabEntry` (`terminal_id`, `launch`), `LaunchNode` (`kind`, string `properties`) with the kind and property-key constants (`AGENT_KIND`, `SHELL_KIND`, `TMUX_KIND`, `TMUX_ATTACH_KIND`, `HARNESS_PROPERTY`, `CONVERSATION_ID_PROPERTY`, `SESSION_PROPERTY`, `OS_USER_PROPERTY`), `read_tab_roster_on` (an absent file reads as an empty roster) and `write_tab_roster_on` (atomic) for `<session dir>/tabs.yaml`. A node kind, property key, entry key or top-level key it does not know is read and written back verbatim. A file of its own because `.session.yaml` is `deny_unknown_fields` and is rewritten by unlocked read-modify-writes; its one writer is `tddy-cli-sessions`'s `TabRosterStore` |
