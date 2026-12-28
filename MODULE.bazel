@@ -186,7 +186,8 @@ crate.annotation(
 # `cxx-build` also leaves two symlinks in OUT_DIR that point outside it (`cxxbridge/crate/webrtc-sys` into the manifest directory
 # rules_rust empties afterwards, `cxxbridge/include/rust/cxx.h` into a scratch directory of another action), and Bazel rejects an
 # output tree with a dangling link: `bazel/webrtc-sys-out-dir.patch` keeps cxx-build's target dir inside OUT_DIR (so linux-sandbox's
-# read-only scratch input never fails with os error 30) and deletes the symlinks and target dir at the end of the script. rules_rust
+# read-only scratch input never fails with os error 30) and deletes the symlinks and target dir at the end of the script. It also keeps
+# the sandbox's path, another one in every run, out of the names of the objects `cc` makes from the generated C++. rules_rust
 # 0.75 has no per-crate way to keep the manifest directory (its retain list is a global build setting), so the patch is the narrowest answer.
 # On Linux the script also compiles a second copy of `cxx`'s runtime (`src/cxx.cc`) against libwebrtc's hermetic libc++, and finds
 # it through `DEP_CXXBRIDGE1_HEADER` (`<cxx root>/include/cxx.h`), which cargo sets from `cxx`'s `links = "cxxbridge1"` build script.
