@@ -122,7 +122,9 @@ two of them, and compiles only what neither holds:
 - **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
   missing.
 - **Size.** What the whole workspace needs is 4.4 GB, 1.1 GB in the Actions cache. A pull request's entry holds only
-  what its change made Bazel compile. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
+  what its change made Bazel compile: 93 MB and, after its next commit, 213 MB for one that selected every Rust target
+  (#1481, 2026-12-28). Such a run spends five to six minutes in Bazel with these entries, over one of them on the analysis,
+  and most of the rest in the longest chain of crates that depend on each other. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
   to 8.5 GB in all ([below](#superseded-entries)).
 
 **The lint and the tests keep their results too** (one entry for each shard, such as
