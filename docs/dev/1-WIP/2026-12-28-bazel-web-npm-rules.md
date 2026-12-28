@@ -31,8 +31,8 @@
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] Implement production code making tests pass
-- [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
+- [x] Implement production code making tests pass
+- [x] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
 - [ ] Wrap documentation
 
@@ -98,17 +98,17 @@ The streak's dependency edges (all behaviour needs):
 
 ## Scope
 
-- [ ] Generate the lock and prove it names bun's versions; `check` runs in `Generated code`
-- [ ] Make the registry a per-host override: rewrite plus `block registry.npmjs.org`, so an unreachable private registry fails and never falls back
-- [ ] Refuse to write an override when `~/.npmrc` names no registry or the public one; keep other downloader lines the host has
-- [ ] Generate Bazel's copy of `package.json` with a `types` entry per export
-- [ ] Run bun tests with the package's own `bunfig.toml`, plus `scripts/test-each.ts`
-- [ ] Keep web targets off the Rust shards, and Rust targets off the web job
-- [ ] List every npm package with an install script (discovery, Exploration 4); `check` fails for one that is not listed
-- [ ] Give the web job a fixed number of runners, so it cannot crowd out the Rust shards under the account's limit of 20 jobs
+- [x] Generate the lock and prove it names bun's versions; `check` runs in `Generated code`
+- [x] Make the registry a per-host override: rewrite plus `block registry.npmjs.org`, so an unreachable private registry fails and never falls back
+- [x] Refuse to write an override when `~/.npmrc` names no registry or the public one; keep other downloader lines the host has
+- [x] Generate Bazel's copy of `package.json` with a `types` entry per export
+- [x] Run bun tests with the package's own `bunfig.toml`, plus `scripts/test-each.ts`
+- [x] Keep web targets off the Rust shards, and Rust targets off the web job
+- [x] List every npm package with an install script (discovery, Exploration 4); `write` refuses one that is not listed, and nothing enters the lock without it
+- [x] Give the web job a fixed number of runners, so it cannot crowd out the Rust shards under the account's limit of 20 jobs
 - [ ] Measure: job time cold and warm, cache size with and without the unpacked npm packages
-- [ ] Every acceptance test passes
-- [ ] Guides and feature docs describe the new state
+- [x] Every acceptance test passes
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -132,7 +132,7 @@ See *Responsibility*.
 4. [ ] Generate Bazel's copy of `package.json` with a `types` entry per export
 5. [ ] Run bun tests with the package's own `bunfig.toml`, plus `scripts/test-each.ts`
 6. [ ] Keep web targets off the Rust shards, and Rust targets off the web job
-7. [ ] List every npm package with an install script (discovery, Exploration 4); `check` fails for one that is not listed
+7. [ ] List every npm package with an install script (discovery, Exploration 4); `write` refuses one that is not listed, and nothing enters the lock without it
 8. [ ] Give the web job a fixed number of runners, so it cannot crowd out the Rust shards under the account's limit of 20 jobs
 9. [ ] Measure: job time cold and warm, cache size with and without the unpacked npm packages
 
@@ -185,4 +185,4 @@ See *Responsibility*.
 - **Vendor reporting is off** in the repository, not left to each host.
 - **bun test stays the test runner.** Aspect's own runner is Node's; the suites use `bun:test`.
 - **Install scripts:** cypress is a Bazel download with a checksum; esbuild and buf run without theirs; tesseract.js only prints a message; msw has nothing to copy; geckodriver and edgedriver belong to the desktop WebdriverIO suite, which stays on `bun install`.
-- **A web cluster of its own from the first PR.** GitHub gives every job a fresh machine, so web jobs never take over a Rust shard's. All jobs of the account still share one limit of 20 at a time; GitHub offers no reserved pool on this account. The web workflow therefore has a fixed job cap.
+- **Web tests are a workflow of their own, on the same GitHub-hosted runners (operator, 2026-12-28).** There is no dedicated runner pool. The workflow shares no job, cache key or queue with the Rust checks, and it holds at most 6 of the account's 20 concurrent jobs; a test checks that cap. The alternative was a pool of runners only for web, which was declined.

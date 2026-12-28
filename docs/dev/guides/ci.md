@@ -53,10 +53,9 @@ request it runs when the rig build does: when the change reaches a rig or the pr
 change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
 required checks.
 
-**The check `Web tests`** (`.github/workflows/bazel-web.yml`) runs beside them on every ready pull request and
-every push to `master`: the web packages' Bazel targets, built and tested the way the Rust ones are
-([Web tests](#web-tests)). It is a cluster of its own, it builds no Rust, and a docs-only change passes without
-running tests.
+**The check `Web tests`** (`.github/workflows/bazel-web.yml`) builds, type-checks and tests the web packages with Bazel,
+on every ready pull request that changes more than documents and on every push to `master`
+([Web tests](#web-tests)). It is not one of the ruleset's required checks.
 
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
@@ -418,19 +417,16 @@ The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `
 
 ## Web tests
 
-`Web tests` (`.github/workflows/bazel-web.yml`) builds and tests the web packages' Bazel targets —
-`bazel test --keep_going --test_tag_filters=web --build_tests_only //...`: the type-checked
-declarations and the bun unit tests of `bazel/web.bzl` (docs/dev/guides/bazel.md). It runs on every
-ready pull request and every push to `master`, after the build gate; a docs-only change reaches no
-web target and the check passes without running tests.
+`Web tests` (`.github/workflows/bazel-web.yml`) runs the targets tagged `web` of the packages that call
+`tddy_web_package` ([bazel.md](bazel.md#the-web-packages)). It compiles no Rust and loads no Rust package.
 
-It is a cluster of its own: it shares no job, cache key or concurrency group with the Rust checks,
-and it builds no Rust — the tag filter keeps every Rust target out, and the Rust checks leave `web`
-out of theirs (`scripts/bazel-changed.ts`, `scripts/bazel-test.sh`). The cache holds Bazel's disk
-cache and repository cache (the results and the downloads), never `node_modules`: Bazel unpacks the
-npm packages itself. Every run saves an entry of its own, after a failed test too; the restore keys
-take master's newest entry first, then this pull request's, and the superseded entries are dropped by
-`scripts/bazel-cache.ts results-retention`, the same script the changed-code results use.
+It has a workflow of its own, on the same GitHub-hosted runners as every other check. It shares no job, cache entry or
+queue with the Rust checks, and may hold six of the account's twenty concurrent jobs at most
+(`scripts/bazel-web.test.ts`).
+
+A run starts from the newest cache entry of `master` and the newest one of its own branch. It saves both and its own
+results as the next entry, also when a test failed. `scripts/bazel-cache.ts results-retention` deletes the entries that
+a newer one replaces.
 
 ## Generated code
 

@@ -46,23 +46,23 @@ Nothing web is known to Bazel. `web.yml` is switched off, so no check runs a web
 
 ## Acceptance Criteria
 
-- [ ] the pnpm lock names the versions bun.lock names
-- [ ] a changed bun.lock makes the check fail and says how to write the lock
-- [ ] the lock holds no registry address
-- [ ] the registry in ~/.npmrc becomes the host's override
-- [ ] running it twice changes nothing
-- [ ] every worktree of the host has it, in a plain bazel and in the repository's scripts
-- [ ] an override also blocks the public registry, so nothing falls back to it
-- [ ] a host without a private registry is told so and nothing is written
-- [ ] the crates redirect a host already has is kept
-- [ ] Bazel never reports usage to the vendor of the rules
-- [ ] no npm package may run a script when it is installed
-- [ ] a package that gains an install script fails the check until it is listed
-- [ ] web tests run in a workflow of their own and use no Rust job, cache key or concurrency group
-- [ ] a Rust job runs no web target
-- [ ] the web job restores master's results and saves its own, also when it fails
-- [ ] `:types` holds declarations and no code
-- [ ] `:unit` runs all 29 test files
+- [x] the pnpm lock names the versions bun.lock names
+- [x] a changed bun.lock makes the check fail and says how to write the lock
+- [x] the lock holds no registry address
+- [x] the registry in ~/.npmrc becomes the host's override
+- [x] running it twice changes nothing
+- [x] every worktree of the host has it, in a plain bazel and in the repository's scripts
+- [x] an override also blocks the public registry, so nothing falls back to it
+- [x] a host without a private registry is told so and nothing is written
+- [x] the crates redirect a host already has is kept
+- [x] Bazel never reports usage to the vendor of the rules
+- [x] no npm package may run a script when it is installed
+- [x] a package that gains an install script cannot enter the lock until it is listed
+- [x] web tests run in a workflow of their own and use no Rust job, cache key or concurrency group
+- [x] a Rust job runs no web target
+- [x] the web job restores master's results and saves its own, also when it fails
+- [x] `:types` holds declarations and no code
+- [x] `:unit` runs all 29 test files
 
 ## Success
 

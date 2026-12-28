@@ -292,36 +292,26 @@ repository's `.bazelrc` alone. Run by hand, use `bazel --nohome_rc …` for the 
 
 ## The web packages
 
-The JavaScript packages are on Bazel beside the Rust crates, through `bazel/web.bzl`:
-`tddy_web_package` declares the three targets of one package.
+`tddy_web_package` (`bazel/web.bzl`) declares the targets of one web package. Each has the tag `web`, which the
+Rust checks leave out and the check [`Web tests`](ci.md#web-tests) selects.
 
-- **`:types`** type-checks the production sources into `.d.ts` and nothing else, with the options of
-  the package's `tsconfig.json` (bazel/web.bzl holds them, without the test runner's ambient types).
-  A type error fails the build. The declarations are what a package that imports this one compiles
-  against: a `deps` entry names a web package, and `:types` uses its `:types`, never its `:code`.
-- **`:code`** holds the sources, the styles and Bazel's copy of `package.json`, whose exports carry a
-  `types` entry per TypeScript file, the way a consumer of the compiled package sees it.
-- **`:unit`** runs the package's tests with a **bun pinned by checksum** (`MODULE.bazel`, one archive
-  per platform): no Node, no network, JUnit XML to `XML_OUTPUT_FILE`, and a run that misses one of
-  the package's test files fails. The tests run with the package's own `bunfig.toml`, with the root
-  bunfig's preload of `scripts/test-each.ts` added.
+- **`:types`** type-checks the sources and holds only `.d.ts` files. A type error fails the build. A package compiles
+  against the `:types` of the packages in its `deps`, never against their code.
+- **`:code`** holds the sources, the styles and a `package.json` that names the `.d.ts` of each export.
+- **`:unit`** runs the tests with the bun that `MODULE.bazel` pins, and fails when a test file did not run. What only
+  the tests need goes into `test_deps`, `npm_test_deps` and `test_data`, so that `:code` does not hand it on.
 
-The npm packages come from **`pnpm-lock.yaml`** (`npm_translate_lock`), which is derived from
-`bun.lock` — the lock `bun install` writes and the Vite dev servers read — and checked against it:
+The npm packages come from `pnpm-lock.yaml`. It is derived from `bun.lock`, which decides the versions because
+`bun install` is what developers run. After a change of `bun.lock`:
 
 ```bash
-bun scripts/web-lockfile.ts write   # derive pnpm-lock.yaml from bun.lock
-bun scripts/web-lockfile.ts check   # what the Generated code job runs
+bun scripts/web-lockfile.ts write
 ```
 
-`write` refuses to write a lock when an installed npm package has a preinstall, install or postinstall
-script and is not listed in `scripts/web-install-scripts.json` with how it is covered: a package
-cannot enter the lock without `write`, so a new install script is caught there. No package runs a
-script under Bazel (`pnpm-workspace.yaml`'s `onlyBuiltDependencies` is empty).
+The check `Generated code` fails when the two differ. No npm package runs an install script under Bazel. `write`
+refuses one that has such a script until `scripts/web-install-scripts.json` says how it is covered.
 
-Every target carries the tag `web`. The Rust checks leave it out (`scripts/bazel-changed.ts`,
-`bazel-test.sh`), and the `Web tests` check selects it (docs/dev/guides/ci.md). `node_modules` is in
-`.bazelignore`: Bazel does not walk what `bun install` made.
+`.bazelignore` lists the `node_modules` directories that `bun install` makes. A new web package adds its own.
 
 ## The crates proxy
 
@@ -361,26 +351,22 @@ Nothing machine-specific is committed: a host without the proxy builds straight 
 
 ## The npm registry of a host
 
-A host that cannot reach the public npm registry runs one line, next to the crates proxy's
-`user.bazelrc` lines above:
+The repository names the public npm registry, and CI uses it. A host that cannot reach it uses the private registry
+of its `~/.npmrc` instead, after this one line:
 
 ```bash
 scripts/bazel-host-registry.sh
 ```
 
-It reads the last `registry=` line of `~/.npmrc` (never a token), writes
-`~/.config/bazel/downloads.cfg` with that registry in the public one's place and the public one
-blocked, and `~/.config/bazel/tddy.bazelrc`, which names that file as Bazel's `--downloader_config`.
-`~/.bazelrc` gets one `try-import` line, so a plain `bazel` reads the settings too. The repository's
-scripts pass `--nohome_rc`, so they cannot see `~/.bazelrc`; they name the file themselves —
-`scripts/bazel-run.sh` passes `--bazelrc=…` when it exists, and so does `tddy-code-restructuring`.
-Running it again changes nothing. A host that names no registry, or the public one, is told so and
-nothing is written: there is no fallback to `registry.npmjs.org`.
+It writes `~/.config/bazel/downloads.cfg`, which sends the public registry's addresses to the private one and blocks
+the public one. When the private registry does not answer, the download fails; nothing falls back. It never copies a
+token. Running it again changes nothing.
 
-Bazel obeys one downloader file only, the last one named. The rewrite and block lines of every file
-the host already names — in `~/.bazelrc`, in an earlier `~/.config/bazel/downloads.cfg` and in the
-worktree's `user.bazelrc` (a crates redirect among them) — move into the one file, with its npm lines
-replaced, never doubled.
+Every Bazel run on the host reads it. A plain `bazel` does so through a line in `~/.bazelrc`. The repository's scripts
+skip that file, so `scripts/bazel-run.sh` and `tddy-code-restructuring` name `~/.config/bazel/tddy.bazelrc` themselves.
+
+Bazel obeys one downloader file, the last one named. The script therefore takes over the lines of the files the host
+already uses, such as the crates proxy's above. Run it again after changing one of those.
 
 ## Bazel's lockfile is not committed
 
