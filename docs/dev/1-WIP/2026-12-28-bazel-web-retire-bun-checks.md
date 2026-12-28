@@ -100,8 +100,8 @@ The streak's dependency edges (all behaviour needs):
 ## Scope
 
 - [ ] Prove each deleted check has a successor that ran green on master
-- [ ] Find users of the deleted scripts outside CI
-- [ ] Take `bun install` out of every job that no longer needs it
+- [x] Find users of the deleted scripts outside CI
+- [x] Take `bun install` out of every job that no longer needs it
 - [ ] Every acceptance test passes
 - [ ] Guides and feature docs describe the new state
 
@@ -122,8 +122,8 @@ See *Responsibility*.
 ## Implementation Milestones
 
 1. [ ] Prove each deleted check has a successor that ran green on master
-2. [ ] Find users of the deleted scripts outside CI
-3. [ ] Take `bun install` out of every job that no longer needs it
+2. [x] Find users of the deleted scripts outside CI
+3. [x] Take `bun install` out of every job that no longer needs it
 
 ## Testing Plan
 
