@@ -25,7 +25,7 @@ use tddy_agent_backend::{
     McpServerSpec, SessionMode, SpecHeadlessBackend,
 };
 use tddy_sandbox_fixtures::executable_script::write_executable_script;
-use tddy_session_store::error::BackendError;
+use tddy_session_store_api::api::error::BackendError;
 use tddy_workflow::{GoalHints, GoalId, PermissionHint};
 
 const TURN_DEADLINE: Duration = Duration::from_secs(10);

@@ -7,7 +7,8 @@ description = "A session's git worktree: setup and reuse, integration and chain 
 [dependencies]
 log = "0.4"
 tddy-changeset = { path = "../tddy-changeset" }
-# `WorkflowError`, which every worktree operation reports through.
+# `WorkflowError`, which every worktree operation reports through — the store's interface; Bazel
+# wires it itself (`api:api`), which is no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }
 # The `git` plumbing the worktree is built on. Depends on no workspace crate.
 tddy-git = { path = "../tddy-git" }

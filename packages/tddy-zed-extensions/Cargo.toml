@@ -18,7 +18,8 @@ path = "../tddy-lsp/tests/bin/fake_lsp.rs"
 [dependencies]
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
-# `default_tddy_data_dir`: the debug-build default the daemon resolves the tddy data dir from.
+# `default_tddy_data_dir`: the debug-build default the daemon resolves the tddy data dir from —
+# the store's interface; Bazel wires it itself (`api:api`), which is no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }
 clap = { version = "4", features = ["derive"] }
 # The registry body is a `.tar.gz`: `flate2` (already in Cargo.lock) inflates it, `tar` (consented

@@ -22,7 +22,7 @@ use tddy_agent_backend::adapters::{
 use tddy_agent_backend::provider_route::{RouteSupport, RoutedAgent};
 use tddy_agent_backend::{CodingBackend, InvokeRequest, SpecHeadlessBackend};
 use tddy_sandbox_fixtures::executable_script::write_executable_script;
-use tddy_session_store::error::BackendError;
+use tddy_session_store_api::api::error::BackendError;
 use tddy_workflow::{GoalHints, GoalId, PermissionHint};
 
 /// Long enough for any turn here that is not meant to hang; a turn that outlives it is a hang.

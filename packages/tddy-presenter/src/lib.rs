@@ -19,10 +19,14 @@ use tddy_changeset::{
     get_session_for_tag, read_changeset_on, write_changeset_atomic_on, GithubPrStatus,
 };
 use tddy_log::{redirect_debug_output, resolve_log_defaults};
-use tddy_session_store::output;
+use tddy_session_store_api::api::output;
 use tddy_session_worktree::git_head;
 use tddy_toolcall::toolcall;
 use tddy_workflow_engine::{workflow, WorkflowEngine, WorkflowRecipe};
+
+// The session-directory creators are `tddy-changeset`'s now (`tddy_core::output` re-exports them
+// from there); `crate::output::…` — the store interface's path layout — still names the constant.
+use tddy_changeset::{create_session_dir_in_on, create_session_dir_with_id_on};
 
 pub use post_workflow::{
     github_pr_operator_question, post_workflow_elicitation_step_order,
