@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLATFORMS } from "./snapshot-release";
@@ -131,17 +131,26 @@ describe("what is built, and when", () => {
   });
 
   test.each([
-    ["on master, with the web bundle built", "true", "success", true],
-    ["on a pull request, which builds no web bundle", "true", "skipped", true],
-    ["not without the web bundle the desktop app embeds", "true", "failure", false],
-    ["not when the change reaches no shipped binary", "false", "skipped", false],
-  ])("the build runs %s", (_, release, bundle, runs) => {
-    const context = { cancelled: () => false, needs: { select: { outputs: { release } }, "web-bundle": { result: bundle } } };
-    const condition = job("build").if?.replaceAll("needs.web-bundle", "needs['web-bundle']");
+    ["on master, whose runs are release runs", "true", true],
+    ["on a pull request that reaches a shipped binary", "true", true],
+    ["not when the change reaches no shipped binary", "false", false],
+  ])("the build runs %s", (_, release, runs) => {
+    const condition = job("build").if;
 
-    expect(needsOf(job("build"))).toEqual(["gate", "select", "web-bundle"]);
-    expect(evaluate(condition, context)).toBe(runs);
-    expect(evaluate(condition, { ...context, cancelled: () => true })).toBe(false);
+    expect(needsOf(job("build"))).toEqual(["gate", "select"]);
+    expect(evaluate(condition, { needs: { select: { outputs: { release } } } })).toBe(runs);
+  });
+
+  test("a release run builds the dashboard bundle beside the binaries, a pull request run none", () => {
+    // Given: the step that builds, with BUNDLE deciding the bundle
+    const step = stepsOf(job("build")).find((step) => step.id === "build");
+    const bundle = (profile: string) =>
+      evaluate(step?.env?.BUNDLE, { needs: { gate: { outputs: { profile } } } }) as string;
+
+    // Then
+    expect(step?.run).toContain("scripts/bazel-run.sh build //packages/tddy-web:dist");
+    expect(bundle("release")).toBe(true);
+    expect(bundle("debug")).toBe(false);
   });
 
   test("x86_64 on a pull request, and both platforms on master, each on its own kind of runner", () => {
@@ -160,22 +169,25 @@ describe("what is built, and when", () => {
   });
 
   test.each([
-    ["release", ["--set", "release", "--set", "dist", "--set", "desktop", "--bin", "examples/echo_server"]],
-    ["debug", ["--set", "release", "--set", "dist", "--bin", "examples/echo_server"]],
-  ])("with the %s profile everything needed is built by one command, with -c opt, so the desktop app shares the crates", (profile, programs) => {
+    ["release", ["--set", "release", "--set", "dist", "--set", "desktop", "--bin", "examples/echo_server"], true],
+    ["debug", ["--set", "release", "--set", "dist", "--bin", "examples/echo_server"], false],
+  ])("with the %s profile everything needed is built by one command, with -c opt, so the desktop app shares the crates", (profile, programs, wantsBundle) => {
     // Given
     const step = stepsOf(job("build")).find((step) => step.id === "build");
     const env = Object.fromEntries(Object.entries(step?.env ?? {}).map(([name, value]) => [name, evaluate(value, { needs: { gate: { outputs: { profile } } } }) as string]));
 
-    // When: a stand-in for the script prints what it is asked to build
+    // When: stand-ins for the two scripts write what they are asked to build
     const dir = mkdtempSync(join(tmpdir(), "release-build-"));
     try {
       mkdirSync(join(dir, "scripts"));
-      writeFileSync(join(dir, "scripts/bazel-bins.sh"), '#!/bin/bash\necho "$@"\n', { mode: 0o755 });
-      const { stdout } = spawnSync("bash", ["-e", "-c", step?.run ?? "exit 99"], { cwd: dir, env: { PATH: "/usr/bin:/bin", ...env }, encoding: "utf8" });
+      writeFileSync(join(dir, "scripts/bazel-bins.sh"), '#!/bin/bash\nprintf "%s\\n" "$@" > bazel-bins.args\n', { mode: 0o755 });
+      writeFileSync(join(dir, "scripts/bazel-run.sh"), '#!/bin/bash\nprintf "%s\\n" "$@" > bazel-run.args\n', { mode: 0o755 });
+      spawnSync("bash", ["-e", "-c", step?.run ?? "exit 99"], { cwd: dir, env: { PATH: "/usr/bin:/bin", ...env }, encoding: "utf8" });
 
-      // Then
-      expect(stdout.trim().split(/\s+/)).toEqual(["--profile", "release", ...programs, "--out", "target/release"]);
+      // Then: one invocation of each, with what the profile asks for
+      const lines = (file: string) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8").trim().split("\n") : []);
+      expect(lines("bazel-bins.args")).toEqual(["--profile", "release", ...programs, "--out", "target/release"]);
+      expect(lines("bazel-run.args")).toEqual(wantsBundle ? ["build", "//packages/tddy-web:dist"] : []);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -432,14 +444,21 @@ test("every run that saved an entry drops the ones it supersedes, unless it is a
 });
 
 describe("what master hands to the snapshot", () => {
-  test("the binaries of the check, one artifact per platform, on a release run only", () => {
+  test("the binaries, the desktop app and the web bundle of the check, on a release run only", () => {
     const uploads = usesOf(job("build"), "actions/upload-artifact");
 
     expect(uploads.map((step) => step.with)).toEqual([
       { name: "tddy-release-${{ matrix.platform.triple }}", path: "release-set", "if-no-files-found": "error", "retention-days": 1 },
       { name: "tddy-desktop-${{ matrix.platform.triple }}", path: "target/release/tddy-desktop", "if-no-files-found": "error", "retention-days": 1 },
+      { name: "tddy-web-dist", path: "web-dist", "if-no-files-found": "error", "retention-days": 1 },
     ]);
-    expect(uploads.map((step) => step.if)).toEqual(uploads.map(() => "needs.gate.outputs.profile == 'release'"));
+    expect(uploads.map((step) => step.if)).toEqual([
+      ...uploads.slice(0, 2).map(() => "needs.gate.outputs.profile == 'release'"),
+      "needs.gate.outputs.profile == 'release' && matrix.platform.triple == 'x86_64-unknown-linux-gnu'",
+    ]);
+    // The bundle artifact holds the files at the top, as the packaging jobs and the publisher read
+    // them — staged with the script the releases on a developer's machine use too.
+    expect(commandsOf(job("build"))).toContain("scripts/bazel-web-dist.sh --out web-dist");
     expect(commandsOf(job("build"))).toContain("bash scripts/stage-release-set.sh target/release release-set");
     expect(commandsOf(job("build"))).toContain("release-set/examples/echo_server");
   });
@@ -451,28 +470,25 @@ describe("what master hands to the snapshot", () => {
 
       // Then
       expect(packages).toHaveLength(1);
-      expect(needsOf(packages[0])).toEqual(["gate", "build", "web-bundle"]);
+      expect(needsOf(packages[0])).toEqual(["gate", "build"]);
       expect(usesOf(packages[0], "actions/download-artifact").map((step) => step.with?.name)).toEqual([`tddy-release-${triple}`, "tddy-web-dist"]);
       expect(commandsOf(packages[0])).not.toMatch(/bazel-bins|bun run build/);
     }
   });
 
   test("one web bundle of the commit goes into the packages, the desktop app and the release", () => {
-    // Given
+    // Given: the build job compiles the desktop app against the bundle it built, and uploads the
+    // bundle once, from the platform the packaging starts from.
     const bundle = job("web-bundle");
+    expect(bundle).toEqual({});
 
-    // Then
-    expect(needsOf(bundle)).toEqual(["gate"]);
-    expect(usesOf(bundle, "actions/upload-artifact").map((step) => step.with)).toEqual([
-      { name: "tddy-web-dist", path: "packages/tddy-web/dist", "if-no-files-found": "error", "retention-days": 1 },
-    ]);
-    // The desktop app embeds the bundle when it is compiled.
-    const [download, ...others] = usesOf(job("build"), "actions/download-artifact");
-    expect(others).toEqual([]);
-    expect(download.with).toEqual({ name: "tddy-web-dist", path: "packages/tddy-web/dist" });
-    expect(download.if).toBe("needs.gate.outputs.profile == 'release'");
+    // The bundle is built with the binaries of the same commit, and no download feeds it in.
+    expect(usesOf(job("build"), "actions/download-artifact")).toEqual([]);
+    const stage = stepsOf(job("build")).find((step) => step.name === "Stage the web bundle");
+    expect(stage?.if).toBe("needs.gate.outputs.profile == 'release' && matrix.platform.triple == 'x86_64-unknown-linux-gnu'");
+    // It is built before anything is staged or uploaded.
     const order = stepsOf(job("build"));
-    expect(order.indexOf(order.find((step) => step.uses === download.uses)!)).toBeLessThan(order.findIndex((step) => step.id === "build"));
+    expect(order.findIndex((step) => step.id === "build")).toBeLessThan(order.findIndex((step) => step.name === "Stage the web bundle"));
   });
 
   test("the desktop jobs take the app from the same run, and only wrap it", () => {
@@ -486,10 +502,10 @@ describe("what master hands to the snapshot", () => {
     }
   });
 
-  test("the bundle, the packages and the desktop app are built in every release run, so on every push to master", () => {
-    const packing = Object.values(workflow().jobs).filter((of) => /^(Web bundle|Snapshot) /.test(of.name ?? ""));
+  test("the packages and the desktop app are built in every release run, so on every push to master", () => {
+    const packing = Object.values(workflow().jobs).filter((of) => /^(Snapshot) /.test(of.name ?? ""));
 
-    expect(packing).toHaveLength(1 + 2 * PLATFORMS.length);
+    expect(packing).toHaveLength(2 * PLATFORMS.length);
     for (const { name, if: condition } of packing) {
       expect([name, condition]).toEqual([name, "needs.gate.outputs.profile == 'release'"]);
     }
