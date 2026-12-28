@@ -12,3 +12,5 @@ edge to `tddy-session-tool-client`'s implementation (`P147` cut):
   daemon's conversation RPCs through the jail's tool-IPC socket: it needs the sandbox
   implementation (`SandboxHandle`, the egress-log diagnostics) and a real Seatbelt jail, which
   `tddy-daemon-rpc` itself may not depend on (`T62` cut).
+- `roster_stream_over_daemon_http_integration.rs` follows the daemon's session-agent roster through
+  discovery's follower, with the `SessionToolFacilitatingDaemon` that `tddy-tools` installs.

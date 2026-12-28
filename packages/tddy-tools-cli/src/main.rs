@@ -311,6 +311,13 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     tddy_tools::session_tool_client::install_room_connector(Arc::clone(&connector))
         .expect("the room transport is installed once, at startup");
 
+    // Once, before anything follows the roster: how the roster and conversation RPCs reach the
+    // session's facilitating daemon.
+    tddy_discovery::roster::install_facilitating_daemon(Arc::new(
+        tddy_session_tool_client::SessionToolFacilitatingDaemon,
+    ))
+    .expect("the facilitating-daemon link is installed once, at startup");
+
     if args.mcp {
         return run_mcp_server().await;
     }

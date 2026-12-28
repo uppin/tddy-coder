@@ -21,6 +21,7 @@ tddy_rust_crate(
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-livekit",
         "//packages/tddy-room-client",
+        "//packages/tddy-session-tool-client",
         "//packages/tddy-task",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-tools",

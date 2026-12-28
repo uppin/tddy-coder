@@ -13,7 +13,7 @@
 use std::sync::OnceLock;
 
 use tddy_core::spawn_env::env_non_empty;
-use tddy_session_tool_client::{detect_session_tool_transport, SessionToolTransport};
+use tddy_session_tool_client_api::api::SessionToolTransport;
 
 use crate::agent_def::SpecializedAgentDef;
 
@@ -76,7 +76,7 @@ pub fn seed_subagents_or_report() -> Vec<SpecializedAgentDef> {
 pub fn session_agent_roster() -> &'static LiveAgentRoster {
     static ROSTER: OnceLock<LiveAgentRoster> = OnceLock::new();
     ROSTER.get_or_init(|| {
-        let transport = detect_session_tool_transport();
+        let transport = super::link::installed_facilitating_daemon().detect_transport();
         LiveAgentRoster::seeded_from(
             &seed_session_id(transport.as_ref()),
             seed_subagents_or_report(),
@@ -92,7 +92,7 @@ fn seed_session_id(transport: Option<&SessionToolTransport>) -> String {
         | Some(SessionToolTransport::LiveKit { session_id, .. }) => session_id.clone(),
         // The sandbox socket implies the session by the connection itself; the jail is still told
         // which session it is, for everything that has to name one.
-        _ => tddy_session_tool_client::session_id_from(|name| std::env::var(name).ok()),
+        _ => tddy_sandbox_api::api::session_id_from(|name| std::env::var(name).ok()),
     }
 }
 

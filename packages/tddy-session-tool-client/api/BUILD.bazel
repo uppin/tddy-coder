@@ -2,4 +2,6 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
     crate_name = "tddy_session_tool_client",
+    proc_macro_crates = ["async-trait"],
+    deps = ["//packages/tddy-rpc"],
 )
