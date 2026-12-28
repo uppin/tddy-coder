@@ -927,6 +927,7 @@ jobs:
           ./scripts/wait-for-rust-build.test.ts
           ./scripts/bazel-release-check.test.ts
           ./scripts/bazel-coverage-check.test.ts
+          ./scripts/run-ci-script-checks.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check

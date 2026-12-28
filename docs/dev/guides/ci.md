@@ -406,6 +406,18 @@ scripts/generated-code.sh write packages/tddy-web   # regenerate one package in 
 bun run --filter tddy-web generate              # the same thing, from the package
 ```
 
+On a host without nix, both halves of `Generated code` that need no build — the
+CI script tests and this check — run with the same tool versions:
+
+```bash
+scripts/run-ci-script-checks.sh            # both halves; `script-tests` or `generated-code` for one
+```
+
+The script installs `bun` and the tools `bun.lock` names from the private npm
+registry into `${XDG_CACHE_HOME:-$HOME/.cache}/tddy/ci-script-tools/<key>`, so a
+run needs no repository `node_modules` (`vite-prebundle.test.ts` is reported as
+not run without one) and a second run installs nothing.
+
 `buf` and `protoc-gen-es` come from `node_modules/.bin`, pinned by `bun.lock`.
 The nix shell also carries a `buf`, deliberately not used: a second version would
 be a second answer to what should be committed. (They currently agree — 1.67.0
