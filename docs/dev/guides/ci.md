@@ -25,7 +25,8 @@ reads what it changed. **A target that depends on a changed one, however indirec
 a test, run. It is not linted.** The dependents follow from the changed targets, not from the changed files, so a test
 that only reads a crate's files is not one of them. A crate's tests, its documentation and its Markdown outside `src/`
 have no dependents. Everything is selected when the module, the flags, `bazel/`, the root manifests
-or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
+or the lint changed. The rules of the web packages, `bazel/web.bzl` and the `bazel/web-*` programs, are the exception:
+no Rust target uses them, so a change to them selects no Rust code. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
 the last commit whose own run passed, so it also covers the commits whose runs were cancelled for a newer one.
 
 **An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built

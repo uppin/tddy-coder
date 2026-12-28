@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type Change,
@@ -293,8 +293,43 @@ describe("the changed Rust code", () => {
     },
   );
 
+  test.each(["bazel/web.bzl", "bazel/web_bundle.bzl", "bazel/web-bundle-driver.mjs"])("a change to %s, which only the web packages use, selects no Rust code", (path) => {
+    expect(scopeOf(modified(path))).toMatchObject({ scope: "none", build: [], check: [], tests: [], link: [] });
+  });
+
+  test("a change to the web rules leaves the selection of the Rust code beside it as it is", () => {
+    expect(scopeOf(modified("bazel/web.bzl"), modified("packages/core/src/lib.rs"))).toEqual(scopeOf(modified("packages/core/src/lib.rs")));
+  });
+
+  test("a change to WebRTC's files, whose names start with web too, selects everything", () => {
+    expect(scopeOf(modified("bazel/webrtc-sys-out-dir.patch")).scope).toBe("everything");
+  });
+
   test("everything is selected when everything is asked for", () => {
     expect(changedScope([], CHANGED, { all: true }).scope).toBe("everything");
+  });
+});
+
+describe("the web rules", () => {
+  const ROOT = join(import.meta.dir, "..");
+  /** The Bazel files a package or another rule file could load the web rules from. */
+  const bazelFiles = [
+    "BUILD.bazel",
+    "MODULE.bazel",
+    ...["bazel", "packages", "scripts", "tools"].flatMap((dir) =>
+      readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? [`${dir}/${entry.name}/BUILD.bazel`] : entry.name.endsWith(".bzl") ? [`${dir}/${entry.name}`] : [])),
+    ),
+  ].filter((path) => existsSync(join(ROOT, path)));
+  const loadsWebRules = (path: string) => /"(\/\/bazel)?:web([-_][^"]*)?\.bzl"/.test(readFileSync(join(ROOT, path), "utf8"));
+
+  test("are loaded by web packages, and by nothing that holds Rust code", () => {
+    // Given
+    const loading = bazelFiles.filter(loadsWebRules);
+
+    // Then — a change to them is left out of the Rust checks, so no Rust target may depend on them.
+    expect(loading.length).toBeGreaterThan(0);
+    expect(loading.filter((path) => !/^packages\/[^/]+\/BUILD\.bazel$/.test(path))).toEqual([]);
+    expect(loading.filter((path) => readFileSync(join(ROOT, path), "utf8").includes("rust.bzl"))).toEqual([]);
   });
 });
 
@@ -339,6 +374,8 @@ describe("full-rebuild triggers", () => {
     "packages/core/BUILD.bazel",
     "packages/core/api/BUILD.bazel",
     "bazel/acceptance/core.txt",
+    "bazel/web.bzl",
+    "bazel/web-bundle-driver.mjs",
     "docs/dev/guides/bazel.md",
     "packages/tddy-web/src/index.ts",
     "scripts/bazel-affected.test.ts",
