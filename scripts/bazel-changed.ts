@@ -8,7 +8,8 @@
  * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. In CI each command is a job, and the last two
  * start from what the first compiled. `test` also links the programs, which the lint needs none of.
  *
- * Not run: tests that need something of the host (tagged `external`). They are only linted.
+ * Not run: tests that need something of the host (tagged `external`). They are linted when they changed. `test` links
+ * them, and the programs, when they depend on what changed: nothing else shows that they still compile.
  *
  * `--shard 3of6` tests or lints what `scripts/bazel-changed-shards.ts` gives to the third of six shards, and no other.
  *
@@ -157,8 +158,8 @@ function patternFile(dir: string, targets: string[]): string {
   return file;
 }
 
-/** Runs `bazel test` on `tests` and gives back its events. */
-async function eventsOfTesting(tests: string[], discardsTested: boolean): Promise<BuildEvent[]> {
+/** Runs `bazel test` on `tests`, builds `linked` with them, and gives back its events. */
+async function eventsOfTesting(tests: string[], linked: string[], discardsTested: boolean): Promise<BuildEvent[]> {
   const dir = mkdtempSync(join(tmpdir(), "bazel-changed-"));
   const events = join(dir, "events.json");
   const bin = discardsTested ? spawnSync(join(root, "scripts/bazel-run.sh"), ["info", "bazel-bin"], { cwd: root, encoding: "utf8" }).stdout.trim() : "";
@@ -167,7 +168,7 @@ async function eventsOfTesting(tests: string[], discardsTested: boolean): Promis
   const timer = setInterval(discard.poll, 500);
   const bazel = spawn(
     join(root, "scripts/bazel-run.sh"),
-    ["test", ...COMMON, "--test_tag_filters=-external", `--build_event_json_file=${events}`, `--target_pattern_file=${patternFile(dir, tests)}`],
+    ["test", ...COMMON, "--test_tag_filters=-external", `--build_event_json_file=${events}`, `--target_pattern_file=${patternFile(dir, [...tests, ...linked])}`],
     { cwd: root, stdio: ["ignore", 2, 2] },
   );
   await new Promise((done) => bazel.on("close", done).on("error", done));
@@ -182,9 +183,10 @@ type TestOptions = { shard?: string; discards: boolean; failedTests?: string };
 
 async function test(selection: string, { shard, discards, failedTests }: TestOptions): Promise<boolean> {
   const { targets: tests, count } = targetsIn(join(selection, "tests.txt"), shard);
-  console.error(`bazel-changed: running the tests of ${count}`);
-  if (tests.length === 0) return true;
-  const verdict = verdictOf(await eventsOfTesting(tests, discards), tests);
+  const { targets: linked, count: linkedCount } = targetsIn(join(selection, "link.txt"), shard);
+  console.error(`bazel-changed: running the tests of ${count}, and linking ${linkedCount} that depend on the change`);
+  if (tests.length + linked.length === 0) return true;
+  const verdict = verdictOf(await eventsOfTesting(tests, linked, discards), tests);
   if (failedTests) writeFileSync(failedTests, verdict.failedTests.map((label) => `${label}\n`).join(""));
   const report = (what: string, labels: string[]) => {
     if (labels.length > 0) console.error(`bazel-changed: ${what}:\n${labels.map((label) => `  ${label}`).join("\n")}`);

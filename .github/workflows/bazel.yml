@@ -425,8 +425,9 @@ jobs:
         if: steps.scope.outputs.scope == 'none'
         run: echo "::notice::no Rust code changed, so nothing was built, tested or linted"
 
-      # Of these lists the jobs below work: all changed targets are linted, the tests among them run, and so do the
-      # e2e rigs of a changed program. Each target has a fixed shard, and only the shards that have a target are started.
+      # Of these lists the jobs below work: the changed targets are linted, their tests and those that depend on them
+      # run, and the programs and host tests that depend on them are linked in the test jobs. Each target has a fixed
+      # shard, and only the shards that have a target are started.
       - name: List the changed targets, and deal them to 6 shards
         id: shards
         if: steps.scope.outputs.scope != 'none'
@@ -435,7 +436,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/changed-targets"
           cp "$RUNNER_TEMP/changed/check.txt" "$RUNNER_TEMP/changed-targets/changed-targets.txt"
           cp "$RUNNER_TEMP/changed/tests.txt" "$RUNNER_TEMP/changed-targets/changed-tests.txt"
-          bun scripts/bazel-changed-shards.ts --targets "$RUNNER_TEMP/changed-targets/changed-tests.txt" --of 6 --output test-shards >> "$GITHUB_OUTPUT"
+          cp "$RUNNER_TEMP/changed/link.txt" "$RUNNER_TEMP/changed-targets/linked-dependents.txt"
+          cat "$RUNNER_TEMP/changed/tests.txt" "$RUNNER_TEMP/changed/link.txt" > "$RUNNER_TEMP/changed/test-jobs.txt"
+          bun scripts/bazel-changed-shards.ts --targets "$RUNNER_TEMP/changed/test-jobs.txt" --of 6 --output test-shards >> "$GITHUB_OUTPUT"
           bun scripts/bazel-changed-shards.ts --targets "$RUNNER_TEMP/changed-targets/changed-targets.txt" --of 6 --output lint-shards >> "$GITHUB_OUTPUT"
 
       - name: Keep the lists
