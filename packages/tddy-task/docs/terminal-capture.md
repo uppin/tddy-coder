@@ -1,6 +1,6 @@
 # Terminal capture (screen model and mode-aware replay ring)
 
-`tddy_task::TerminalCapture` (`handle/src/terminal_capture.rs`, in the `tddy-task-handle` library
+`tddy_task::TerminalCapture` (`terminal/src/terminal_capture.rs`, in the `tddy-task-terminal` library
 part) is the replay buffer behind every PTY-backed
 task. It is what a late subscriber — a browser opening a terminal stream, a reconnecting LiveKit
 client — is shown so the terminal is not blank until the application next repaints.
@@ -118,7 +118,7 @@ with no size or wholly off the screen is `Err` naming `<cols> columns by <rows> 
 held (at most three bytes) until the next chunk completes it, and bytes that are not UTF-8 render as
 U+FFFD, as a terminal would. `avt` parses escape sequences across chunk boundaries itself.
 
-### The dump rewrite (`handle/src/screen_dump.rs`)
+### The dump rewrite (`terminal/src/screen_dump.rs`)
 
 `portable_dump` rewrites `avt`'s dump into the dialect every client accepts:
 
@@ -178,7 +178,7 @@ against an unknown state would fight the application's own; `terminal_capture_re
 `FROM_OFFSET` attach is not told the program is on the alternate screen (backlog:
 `2026-10-24-reattach-does-not-replay-the-alternate-screen`); a snapshot is.
 
-## Recording (`src/capture_recording.rs`)
+## Recording (`terminal/src/capture_recording.rs`)
 
 `CaptureRecording { start_offset, end_offset, data }` is a capture's retained window on disk, so a
 terminal's history outlives its PTY. `CaptureRecording::of(&capture)` takes the window;

@@ -13,9 +13,13 @@ in-memory fake (`MemTasks`) live in the contract part `tddy-task/contract` (crat
 `tddy-task-contract`), which owns the trait its fake implements — the `tddy-fs-contract` pattern.
 
 The stateful types the port deals in — `TaskHandle`, `TaskContext`, `TaskChannel`, `TaskLog`,
-`TaskStatus`, the terminal capture and the child-exit channel (`ExitSender` / `ExitReceiver`) —
+`TaskStatus` and the child-exit channel (`ExitSender` / `ExitReceiver`) —
 hold mutexes and shared state, so they are a library part, `tddy-task/handle` (crate
-`tddy-task-handle`): a library may not depend on an interface.
+`tddy-task-handle`): a library may not depend on an interface. The terminal capture, its text grid
+and its recording are a second library part, `tddy-task/terminal` (crate `tddy-task-terminal`).
+
+`TaskHandle` publishes every status change with `send_replace`, so the status watch is correct even
+when no receiver exists at the moment of the change.
 
 The crate's `:api` (`api/`) re-exports both at their old paths, so a crate that only reports or
 waits on a task depends on the interface and names neither the contract nor the registry.
@@ -30,6 +34,13 @@ run, and `tddy-index-daemon` builds its `LspRegistry` over one. The LSP chain �
 `tddy-lsp-executor`, `tddy-code-restructuring`, `tddy-zed-extensions` — holds the port, never the
 registry: a restructure run takes an `Arc<dyn TasksFactory>` parameter, and every test that
 spawns language servers runs against `MemTasks`.
+
+The crates that run terminals hold the port too: `tddy-pty`, `tddy-terminal-rpc`,
+`tddy-tool-engine`, `tddy-cli-sessions`, `tddy-coder` and `tddy-vm` take `&dyn Tasks`,
+`Arc<dyn Tasks>` or an `Arc<dyn TasksFactory>` from their caller.
+
+A suite that needs the registry's own behaviour lives in a wiring-tests part, as
+`tddy-tool-engine/whole/wiring-tests` does for the retention cap and its eviction.
 
 A test may use the real registry only where the package already holds it (for example
 `tddy-index-daemon`, whose allowlist row to `tddy-task` predates the port).
