@@ -43,7 +43,7 @@ _TOOLCHAIN = [
     "@rules_rust//rust/toolchain:current_rustfmt_files",
 ]
 
-def tddy_rust_api(crate_name, crates = [], deps = [], proc_macro_crates = [], edition = "2021"):
+def tddy_rust_api(crate_name, crates = [], deps = [], proc_macro_crates = [], dev_crates = [], edition = "2021"):
     """The `:api` subpackage of a crate (docs/dev/guides/flat-dependencies.md § Interfaces).
 
     Declares `rust_library(name = "api")` with the contract root `lib.rs` (`#[path = "mod.rs"]
@@ -55,6 +55,10 @@ def tddy_rust_api(crate_name, crates = [], deps = [], proc_macro_crates = [], ed
     `proc_macro_deps`), and the workspace labels in `deps`, never on an implementation. Code in
     `api/` reaches only `crate::api::...` and those deps: reaching into the parent's `src/` fails
     the build, which is the check the separate Cargo package of the source gives.
+
+    `api-unit` runs the in-crate `#[cfg(test)]` tests, as `<name>-unit` does for a crate, with the
+    third-party crates that only they use in `dev_crates`. Every `:api` has it, also one without
+    tests: a test added later runs at once (`//tools/flat-dependencies:api_unit_tests_test`).
     """
     native.filegroup(
         name = "api-cargo-files",
@@ -72,7 +76,15 @@ def tddy_rust_api(crate_name, crates = [], deps = [], proc_macro_crates = [], ed
         version = _VERSION,
         visibility = ["//visibility:public"],
     )
-
+    rust_test(
+        name = "api-unit",
+        crate = ":api",
+        deps = ["@crates//:" + name for name in dev_crates],
+        env = {"TDDY_PROCESS_PER_TEST": "1"},
+        edition = edition,
+        version = _VERSION,
+        testonly = True,
+    )
 
 def tddy_rust_crate(
         name,
