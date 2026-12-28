@@ -2,7 +2,7 @@
  * Compiles everything the lint and the tests of the changed Rust code need, runs its tests, and lints it.
  *
  *   bun scripts/bazel-changed.ts build --selection <dir>
- *   bun scripts/bazel-changed.ts test --selection <dir> [--discard-tested] [--failed-tests <file>]
+ *   bun scripts/bazel-changed.ts test --selection <dir> [--shard 3of6] [--discard-tested] [--failed-tests <file>]
  *   bun scripts/bazel-changed.ts lint --selection <dir>
  *
  * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. In CI each command is a job, and the last two
@@ -10,6 +10,8 @@
  *
  * Not run: tests that need something of the host (tagged `external`) and end-to-end tests (tagged `e2e`). They are
  * only linted.
+ *
+ * `--shard 3of6` runs the tests `scripts/bazel-test-shards.ts` gives to the third of six shards, and no other.
  *
  * `--discard-tested` deletes each test's program as soon as the test is done, because all of them together may not
  * fit on a runner beside the rest. Bazel links them again in the next run, so this is for CI only.
@@ -22,6 +24,7 @@ import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, r
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { testsOfShard } from "./bazel-test-shards";
 
 /** The fields of one line of Bazel's `--build_event_json_file` this script reads. */
 export type BuildEvent = {
@@ -141,9 +144,11 @@ function build(selection: string): boolean {
   return run("bazel-run.sh", "build", ...COMMON, ...prerequisites, `--target_pattern_file=${targets}`) === 0;
 }
 
-/** Runs `bazel test` on `targets` and gives back its events. */
-async function eventsOfTesting(targets: string, tests: string[], discardsTested: boolean): Promise<BuildEvent[]> {
-  const events = join(mkdtempSync(join(tmpdir(), "bazel-changed-")), "events.json");
+/** Runs `bazel test` on `tests` and gives back its events. */
+async function eventsOfTesting(tests: string[], discardsTested: boolean): Promise<BuildEvent[]> {
+  const dir = mkdtempSync(join(tmpdir(), "bazel-changed-"));
+  const [events, targets] = [join(dir, "events.json"), join(dir, "tests.txt")];
+  writeFileSync(targets, tests.map((label) => `${label}\n`).join(""));
   const bin = discardsTested ? spawnSync(join(root, "scripts/bazel-run.sh"), ["info", "bazel-bin"], { cwd: root, encoding: "utf8" }).stdout.trim() : "";
   if (discardsTested && !bin) throw new Error("bazel-changed: Bazel does not say where the test programs are");
   const discard = discardTested(events, bin, discardsTested ? tests : []);
@@ -161,12 +166,14 @@ async function eventsOfTesting(targets: string, tests: string[], discardsTested:
   return lines.map((line) => JSON.parse(line) as BuildEvent);
 }
 
-async function test(selection: string, discardsTested: boolean, failedTests?: string): Promise<boolean> {
-  const targets = join(selection, "tests.txt");
-  const tests = labelsOf(targets);
-  console.error(`bazel-changed: running ${tests.length} test target(s)`);
+type TestOptions = { shard?: string; discards: boolean; failedTests?: string };
+
+async function test(selection: string, { shard, discards, failedTests }: TestOptions): Promise<boolean> {
+  const all = labelsOf(join(selection, "tests.txt"));
+  const tests = shard ? testsOfShard(all, shard) : all;
+  console.error(`bazel-changed: running ${tests.length} test target(s)${shard ? ` of ${all.length}, shard ${shard}` : ""}`);
   if (tests.length === 0) return true;
-  const verdict = verdictOf(await eventsOfTesting(targets, tests, discardsTested), tests);
+  const verdict = verdictOf(await eventsOfTesting(tests, discards), tests);
   if (failedTests) writeFileSync(failedTests, verdict.failedTests.map((label) => `${label}\n`).join(""));
   const report = (what: string, labels: string[]) => {
     if (labels.length > 0) console.error(`bazel-changed: ${what}:\n${labels.map((label) => `  ${label}`).join("\n")}`);
@@ -190,19 +197,19 @@ function lint(selection: string): boolean {
   return canaries && clean;
 }
 
-const USAGE = "usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, and for test [--discard-tested] [--failed-tests <file>]";
+const USAGE = "usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, and for test [--shard 3of6] [--discard-tested] [--failed-tests <file>]";
 
 function argumentsOf(args: string[]) {
   try {
     const { positionals, values } = parseArgs({
       args,
       allowPositionals: true,
-      options: { selection: { type: "string" }, "discard-tested": { type: "boolean" }, "failed-tests": { type: "string" } },
+      options: { selection: { type: "string" }, shard: { type: "string" }, "discard-tested": { type: "boolean" }, "failed-tests": { type: "string" } },
     });
     const [command, ...rest] = positionals;
-    const { selection, "discard-tested": discards = false, "failed-tests": failedTests } = values;
-    const known = command === "test" || (["build", "lint"].includes(command) && !discards && !failedTests);
-    if (known && selection && rest.length === 0) return { command, selection: resolve(selection), discards, failedTests };
+    const { selection, shard, "discard-tested": discards = false, "failed-tests": failedTests } = values;
+    const known = command === "test" || (["build", "lint"].includes(command) && !shard && !discards && !failedTests);
+    if (known && selection && rest.length === 0) return { command, selection: resolve(selection), shard, discards, failedTests };
   } catch {
     // an option there is none of
   }
@@ -211,7 +218,7 @@ function argumentsOf(args: string[]) {
 }
 
 if (import.meta.main) {
-  const { command, selection, discards, failedTests } = argumentsOf(process.argv.slice(2));
-  const passed = command === "build" ? build(selection) : command === "lint" ? lint(selection) : await test(selection, discards, failedTests);
+  const { command, selection, ...options } = argumentsOf(process.argv.slice(2));
+  const passed = command === "build" ? build(selection) : command === "lint" ? lint(selection) : await test(selection, options);
   process.exit(passed ? 0 : 1);
 }

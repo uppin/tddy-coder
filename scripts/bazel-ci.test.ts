@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { shardsFor } from "./bazel-test-shards";
 
 /**
  * The `Rust tests` and `Rust lint` checks: a workflow of its own that builds and tests the Bazel
@@ -180,7 +181,8 @@ describe("the Bazel workflow", () => {
     expect(run.split(/\s+/)).toContain("zsh");
   });
 
-  test.each(BUILDS)("%s reclaims runner disk before the build", (key, build) => {
+  // A shard of the changed tests links about 12 GB of programs and deletes each after its test, so it has the room.
+  test.each(BUILDS.filter(([key]) => key !== "bazel-changed-tests"))("%s reclaims runner disk before the build", (key, build) => {
     // Given
     const of = job(key);
 
@@ -317,7 +319,7 @@ describe("the Bazel workflow", () => {
   const resultsSteps = (of: Job, action: string) => steps(of).filter((step) => step.uses?.startsWith(`actions/cache/${action}@`) && step.with?.path === RESULTS);
 
   test.each([
-    ["bazel-changed-tests", "tests", " --tests --run 7-2"],
+    ["bazel-changed-tests", "tests-${{ matrix.shard }}", " --tests --run 7-2"],
     ["bazel-changed-lint", "lint", ""],
   ])("%s starts from the results of master and of the branch's own runs, and adds to those", (key, kind, flags) => {
     // Given
@@ -329,7 +331,7 @@ describe("the Bazel workflow", () => {
     // When
     spawnSync("bash", ["-c", `nohup() { echo "$@" > served.txt; }; curl() { :; }\n${serve}\nwait`], {
       cwd: dir,
-      env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind, GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2" },
+      env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind.replace("${{ matrix.shard }}", "3of6"), GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2" },
     });
 
     // Then
@@ -356,6 +358,46 @@ describe("the Bazel workflow", () => {
     expect(steps(follower).indexOf(saved)).toBeGreaterThan(finish);
     for (const step of [steps(follower)[finish], saved]) expect(step.if).toBe("${{ always() && steps.work.outcome != 'skipped' }}");
     expect(saved.with?.key).toEndWith("-${{ github.run_id }}-${{ github.run_attempt }}");
+  });
+
+  test("the changed targets are listed in a file of the run, and the tests among them dealt to shards", () => {
+    // Given
+    const compiles = job("bazel-changed");
+    const deal = stepRunning(compiles, /bazel-test-shards\.ts/)?.run ?? "";
+    const temp = mkdtempSync(join(tmpdir(), "deal-"));
+    const tests = ["//p:a", "//p:b", "//p:c"];
+    mkdirSync(join(temp, "changed"));
+    writeFileSync(join(temp, "changed", "check.txt"), "//p:lib\n//p:a\n//p:b\n//p:c\n");
+    writeFileSync(join(temp, "changed", "tests.txt"), tests.map((label) => `${label}\n`).join(""));
+
+    // When
+    const { status } = spawnSync("bash", ["-c", deal], {
+      cwd: join(import.meta.dir, ".."),
+      env: { PATH: `${dirname(process.execPath)}:${process.env.PATH}`, RUNNER_TEMP: temp, GITHUB_OUTPUT: join(temp, "output") },
+    });
+
+    // Then
+    expect(status).toBe(0);
+    expect(readFileSync(join(temp, "output"), "utf8")).toBe(`shards=${JSON.stringify(shardsFor(tests, 6))}\n`);
+    const upload = steps(compiles).find((step) => step.with?.name === "changed-targets");
+    expect(upload?.uses).toStartWith("actions/upload-artifact@");
+    expect(readFileSync(join(temp, "changed-targets", "changed-targets.txt"), "utf8")).toBe("//p:lib\n//p:a\n//p:b\n//p:c\n");
+    expect(readFileSync(join(temp, "changed-targets", "changed-tests.txt"), "utf8")).toBe("//p:a\n//p:b\n//p:c\n");
+  });
+
+  test("each shard is a job of its own, runs its own tests, and lets the others finish", () => {
+    // Given
+    const tests = job("bazel-changed-tests") as Job & { strategy?: { "fail-fast"?: boolean; matrix?: { shard?: string } } };
+    const work = steps(tests).find((step) => step.id === "work") as { run?: string; env?: Record<string, string> };
+    const report = steps(tests).find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+
+    // Then
+    expect((job("bazel-changed") as { outputs?: Record<string, string> }).outputs?.shards).toBe("${{ steps.shards.outputs.shards }}");
+    expect(tests.strategy).toEqual({ "fail-fast": false, matrix: { shard: "${{ fromJSON(needs.bazel-changed.outputs.shards) }}" } });
+    expect(work.env?.SHARD).toBe("${{ matrix.shard }}");
+    expect(work.run).toContain('--shard "$SHARD"');
+    expect(report?.with?.name).toBe("bazel-report-${{ matrix.shard }}"); // the names scripts/ci-status.sh reads
+    expect(report?.with?.path).toEndWith("/shard-${{ matrix.shard }}.txt");
   });
 
   test("a flaky test turns the check red, and its name is printed", async () => {

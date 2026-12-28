@@ -919,6 +919,7 @@ jobs:
           ./scripts/bazel-cache-ci.test.ts
           ./scripts/bazel-lint.test.ts
           ./scripts/bazel-shards.test.ts
+          ./scripts/bazel-test-shards.test.ts
           ./scripts/bazel-junit.test.ts
           ./scripts/bazel-shards-ci.test.ts
           ./scripts/ci-status.test.ts

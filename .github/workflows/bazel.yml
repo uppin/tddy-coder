@@ -17,14 +17,15 @@ name: Bazel
 #                         master ships (scripts/bazel-release-check.sh); in the sum
 #   Compile changed Rust code
 #                         compiles everything the lint and the tests of the changed crates need, and keeps all of
-#                         it in the Actions cache for the two jobs below (scripts/bazel-changed.ts)
-#   Test changed Rust code, Lint changed Rust code
+#                         it in the Actions cache for the jobs below (scripts/bazel-changed.ts); also lists
+#                         the changed targets and deals the tests to 6 shards (scripts/bazel-test-shards.ts)
+#   Test changed Rust code (kof6), Lint changed Rust code
 #                         start from that at the same time, each on a runner of its own, and keep their results,
 #                         so that a later run repeats only what failed or changed
 #   Drop superseded results
-#                         keeps the newest entry of each of the three for every open pull request and for master
+#                         keeps the newest entry of each of these jobs for every open pull request and for master
 #   Rust build, Rust tests, Rust lint
-#                         the checks the ruleset requires: the results of those three jobs
+#                         the checks the ruleset requires: the results of those jobs
 #   Rust tests (all shards)
 #                         the sum of the selection, the shards and the release build;
 #                         passes only when none of them failed or was cancelled
@@ -361,8 +362,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: df -h /
 
-  # The changed Rust code, in three jobs: this one compiles everything the lint and the tests need, and hands it to
-  # the other two, which run at the same time (scripts/bazel-changed.ts).
+  # The changed Rust code: this job compiles everything the lint and the tests need, and hands it to the jobs of those,
+  # which run at the same time (scripts/bazel-changed.ts).
   # What changed is a crate whose production code changed, with its tests, or a changed test alone; a change that
   # can alter every target selects everything (`changedScope` in scripts/bazel-affected.ts). The three checks the
   # ruleset requires read the results of these jobs.
@@ -380,6 +381,7 @@ jobs:
       compiled: ${{ steps.compiled.outputs.key }}
       entries: ${{ steps.compiled.outputs.entries }}
       of: ${{ steps.compiled.outputs.of }}
+      shards: ${{ steps.shards.outputs.shards }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     steps:
@@ -422,12 +424,34 @@ jobs:
         if: steps.scope.outputs.scope == 'none'
         run: echo "::notice::no Rust code changed, so nothing was built, tested or linted"
 
+      # Of these lists the jobs below work: all changed targets are linted, the tests among them run. Each test has a
+      # fixed shard, and only the shards that have a test are started.
+      - name: List the changed targets, and deal their tests to 6 shards
+        id: shards
+        if: steps.scope.outputs.scope != 'none'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/changed-targets"
+          cp "$RUNNER_TEMP/changed/check.txt" "$RUNNER_TEMP/changed-targets/changed-targets.txt"
+          cp "$RUNNER_TEMP/changed/tests.txt" "$RUNNER_TEMP/changed-targets/changed-tests.txt"
+          bun scripts/bazel-test-shards.ts --tests "$RUNNER_TEMP/changed-targets/changed-tests.txt" --of 6 >> "$GITHUB_OUTPUT"
+
+      - name: Keep the lists
+        if: steps.scope.outputs.scope != 'none'
+        uses: actions/upload-artifact@v7
+        with:
+          name: changed-targets
+          path: ${{ runner.temp }}/changed-targets
+          if-no-files-found: error
+          overwrite: true # a re-run of this job replaces its own lists
+          retention-days: 14
+
       # pkg-config for the build scripts that probe the host, zsh for the login shell one test starts.
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses.
-      # The same in all three jobs, so that each finds what the first one compiled.
+      # The same in all of these jobs, so that each finds what the first one compiled.
       - &prepare-host
         name: Prepare the host
-        if: steps.scope.outputs.scope != 'none' # always true in the other two, which only run for a change
+        if: steps.scope.outputs.scope != 'none' # always true in the others, which only run for a change
         run: |
           set -euo pipefail
           sudo apt-get update -q
@@ -532,7 +556,7 @@ jobs:
           key: ${{ steps.compiled.outputs.key }}
 
   # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. This keeps the newest entry
-  # of each of the three jobs above for every open pull request and for master, whose every run reads.
+  # of each of the jobs above for every open pull request and for master, whose every run reads.
   bazel-changed-retention:
     name: Drop superseded results
     needs: [bazel-changed, bazel-changed-tests, bazel-changed-lint]
@@ -554,14 +578,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bun scripts/bazel-cache.ts results-retention
 
+  # One job for each shard that has tests, all on what the first job compiled. Most of the time goes into linking the
+  # programs of the tests, so that is what the shards divide.
   bazel-changed-tests:
-    name: Test changed Rust code
+    name: Test changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false # every shard reports its failures, and keeps its results
+      matrix:
+        shard: ${{ fromJSON(needs.bazel-changed.outputs.shards) }}
     env:
-      KIND: tests # names the cache entry of its results
+      KIND: tests-${{ matrix.shard }} # names the cache entry of its results: a shard starts from its own, and master's
     steps:
       - uses: actions/checkout@v7
       - *setup-bun
@@ -569,12 +599,6 @@ jobs:
       - *cache-key
       - *cache-restore
       - *ci-config
-
-      # Only everything needs the room: its test programs alone take about 73 GB.
-      - name: Reclaim runner disk
-        if: needs.bazel-changed.outputs.scope == 'everything'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
 
       - *prepare-host
 
@@ -615,7 +639,7 @@ jobs:
         run: |
           set -euo pipefail
           serve=(--dir ~/.cache/bazel-results --from ~/.cache/bazel-results-of-master --read ~/.cache/bazel-changed)
-          if [ "$KIND" = tests ]; then serve+=(--tests --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"); fi
+          if [[ "$KIND" = tests-* ]]; then serve+=(--tests --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"); fi
           nohup bun scripts/bazel-results-cache.ts --port 8917 "${serve[@]}" > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
@@ -631,10 +655,12 @@ jobs:
             echo 'test --noremote_cache_async'
           } >> user.bazelrc
 
-      - name: Run the tests
+      - name: Run the tests of this shard
         id: work
+        env:
+          SHARD: ${{ matrix.shard }}
         run: >-
-          bun scripts/bazel-changed.ts test --selection ~/.cache/bazel-changed/selection --discard-tested
+          bun scripts/bazel-changed.ts test --selection ~/.cache/bazel-changed/selection --shard "$SHARD" --discard-tested
           --failed-tests "$RUNNER_TEMP/failed-tests.txt"
 
       # The three steps below run after a red test run too, but not when the job never got to the tests.
@@ -642,15 +668,15 @@ jobs:
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
         run: >-
           bun scripts/bazel-junit.ts --output-path "$(scripts/bazel-run.sh info output_path)" --out junit.xml
-          --summary "$RUNNER_TEMP/bazel-report/changed.txt"
+          --summary "$RUNNER_TEMP/bazel-report/shard-${{ matrix.shard }}.txt"
 
       # The counts and the failed tests, which scripts/ci-status.sh reads.
       - name: Keep the test report
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
         uses: actions/upload-artifact@v7
         with:
-          name: bazel-report-changed
-          path: ${{ runner.temp }}/bazel-report/changed.txt
+          name: bazel-report-${{ matrix.shard }}
+          path: ${{ runner.temp }}/bazel-report/shard-${{ matrix.shard }}.txt
           if-no-files-found: error
           overwrite: true # a re-run of this job replaces its own report
           retention-days: 14
