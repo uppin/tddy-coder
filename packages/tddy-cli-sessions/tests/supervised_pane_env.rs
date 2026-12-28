@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use tddy_cli_sessions::tmux::pane_env::write_pane_env_file_via_shell;
-use tddy_remote_shell::{
+use tddy_remote_shell_api::api::{
     ExecOutput, ExecRequest, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
 };
 
@@ -34,15 +34,15 @@ impl RemoteShell for RecordingShell {
         Err(RemoteShellError::Spawn("unused".to_string()))
     }
 
-    fn interactive(&self, command: &str) -> tddy_remote_shell::InteractiveCommand {
-        tddy_remote_shell::InteractiveCommand {
+    fn interactive(&self, command: &str) -> tddy_remote_shell_api::api::InteractiveCommand {
+        tddy_remote_shell_api::api::InteractiveCommand {
             argv: vec![
                 std::ffi::OsString::from("/bin/sh"),
                 std::ffi::OsString::from("-c"),
                 std::ffi::OsString::from(command),
             ],
             env: Vec::new(),
-            exit: tddy_remote_shell::InteractiveExit::ClientStatus,
+            exit: tddy_remote_shell_api::api::InteractiveExit::ClientStatus,
         }
     }
 }

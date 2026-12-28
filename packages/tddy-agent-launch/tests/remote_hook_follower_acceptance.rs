@@ -15,7 +15,7 @@ use tddy_agent_launch::remote_hook_follower::{
     follow_command, ActivityHookSink, FollowOffset, HookDeliveryError, HookLine,
     HookReportDelivery, HookSink, RemoteHookFollower,
 };
-use tddy_remote_shell::{InMemoryShell, ScriptedStream, ShellCall};
+use tddy_remote_shell_testing::{InMemoryShell, ScriptedStream, ShellCall};
 use tddy_testing_commons::wait::eventually;
 
 /// The session's hook log on the target.

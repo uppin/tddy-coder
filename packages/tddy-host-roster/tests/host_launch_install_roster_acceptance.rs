@@ -9,7 +9,7 @@ mod support;
 use pretty_assertions::assert_eq;
 use support::*;
 use tddy_host_roster::RosterHostKind;
-use tddy_remote_shell::{ExecOutput, ShellCall};
+use tddy_remote_shell_testing::{ExecOutput, ShellCall};
 
 fn a_world_with_build_box() -> ARoster {
     a_roster_world(
@@ -26,7 +26,7 @@ fn a_world_with_build_box() -> ARoster {
 fn a_shell_that_installs_and_probes(
     world: &ARoster,
     host_id: &str,
-) -> tddy_remote_shell::InMemoryShell {
+) -> tddy_remote_shell_testing::InMemoryShell {
     let shell = world.shells.shell(host_id);
     shell.answers_when(|request| {
         if request.command.contains("--probe") {

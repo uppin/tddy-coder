@@ -452,7 +452,7 @@ async fn worktree_add_command(
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use tddy_remote_shell::{ExecOutput, InMemoryShell};
+    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 
     use super::{remove_target_worktree, target_checkout_root_of};
 

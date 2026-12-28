@@ -93,9 +93,9 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
-# The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5).
-# Already in this crate's tree through `tddy-host-roster`; test-only.
-tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+# The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5):
+# the in-memory double of the port, from its testing part. Test-only.
+tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 # `#hard-stop` 2/5: the acceptance tests read the capture's summary.json.
 tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

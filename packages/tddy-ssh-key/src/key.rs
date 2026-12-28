@@ -3,7 +3,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use tddy_remote_shell::ShellAddress;
+use tddy_remote_shell_api::api::ShellAddress;
 use tddy_rpc::Status;
 
 use crate::lifetime::KeyLifetime;
@@ -76,7 +76,7 @@ impl SshDestination {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeySite {
     /// A target: the askpass helper is written to the login's `~/.ssh/tddy-askpass-stdin`, and the
-    /// agent found is pinned at `tddy_remote_shell::TDDY_AGENT_LINK` (#1104's behaviour).
+    /// agent found is pinned at `tddy_remote_shell_api::api::TDDY_AGENT_LINK` (#1104's behaviour).
     Target,
     /// The daemon host, as the session's OS user: `askpass` is the installed `tddy-askpass`
     /// (a stdin relay), and nothing is written into the user's home.

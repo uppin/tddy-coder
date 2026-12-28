@@ -79,7 +79,7 @@ pub fn shim_path_value(shim_dir: &str, base: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_remote_shell::{ExecOutput, InMemoryShell, ShellCall};
+    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, ShellCall};
 
     fn an_install() -> (InMemoryShell, String, String) {
         let shell = InMemoryShell::new("coder.remote-dev");

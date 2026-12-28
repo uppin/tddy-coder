@@ -6,8 +6,8 @@
 
 use std::process::Command;
 
-use tddy_remote_shell::contract::assert_behaves_like_a_remote_shell;
 use tddy_remote_shell::{ExecRequest, RemoteShell};
+use tddy_remote_shell_testing::contract::assert_behaves_like_a_remote_shell;
 use tddy_spawn::os_user_shell::OsUserShell;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 

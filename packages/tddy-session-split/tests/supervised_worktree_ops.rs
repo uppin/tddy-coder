@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use tddy_projects::project_storage::ProjectData;
-use tddy_remote_shell::{
+use tddy_remote_shell_api::api::{
     ExecOutput, ExecRequest, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
 };
 use tddy_session_split::service_util::{
@@ -35,15 +35,15 @@ impl RemoteShell for FixedStatusShell {
         Err(RemoteShellError::Spawn("unused".to_string()))
     }
 
-    fn interactive(&self, command: &str) -> tddy_remote_shell::InteractiveCommand {
-        tddy_remote_shell::InteractiveCommand {
+    fn interactive(&self, command: &str) -> tddy_remote_shell_api::api::InteractiveCommand {
+        tddy_remote_shell_api::api::InteractiveCommand {
             argv: vec![
                 std::ffi::OsString::from("/bin/sh"),
                 std::ffi::OsString::from("-c"),
                 std::ffi::OsString::from(command),
             ],
             env: Vec::new(),
-            exit: tddy_remote_shell::InteractiveExit::ClientStatus,
+            exit: tddy_remote_shell_api::api::InteractiveExit::ClientStatus,
         }
     }
 }

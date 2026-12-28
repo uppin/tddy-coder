@@ -1,0 +1,18 @@
+[package]
+name = "tddy-remote-shell-testing"
+version = "0.1.0"
+edition = "2021"
+description = "The remote-shell double for tests: InMemoryShell, a scriptable RemoteShell, and the contract suite every transport is held to."
+
+[dependencies]
+# The port the double implements and the suite holds transports to.
+tddy-remote-shell-contract = { path = "../contract" }
+# The command head an in-memory timeout error names.
+tddy-remote-shell-redact = { path = "../redact" }
+# The port's `exec`/`exec_streamed` are async methods on one object-safe trait.
+async-trait = "0.1"
+# The scripted stream's pipes (`duplex`), its exit (`oneshot`), and the tests' own runtime.
+tokio = { version = "1", features = ["io-util", "sync", "rt", "macros"] }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }

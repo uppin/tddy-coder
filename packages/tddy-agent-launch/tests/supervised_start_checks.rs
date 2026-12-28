@@ -13,7 +13,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{write_changeset_on, Changeset};
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_worktree_service::primary_checkout_claim::{SessionClaim, SessionListing};
 
 const USER_REPO: &str = "/nonexistent-on-host/home/alice/repos/app";

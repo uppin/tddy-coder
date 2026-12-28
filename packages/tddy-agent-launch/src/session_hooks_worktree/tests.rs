@@ -270,8 +270,8 @@ async fn antigravity_hooks_worktree_prep_excludes_tddy_agy_directory() {
 
 /// The session's user's shell on this host, recording what it is asked: on a supervised host the
 /// daemon may not touch the user's worktree or repository itself.
-fn the_users_shell() -> tddy_remote_shell::InMemoryShell {
-    let shell = tddy_remote_shell::InMemoryShell::new("os-user");
+fn the_users_shell() -> tddy_remote_shell_testing::InMemoryShell {
+    let shell = tddy_remote_shell_testing::InMemoryShell::new("os-user");
     shell.answers_when(|request| {
         request
             .command

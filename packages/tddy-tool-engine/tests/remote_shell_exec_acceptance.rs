@@ -197,7 +197,7 @@ fn session_shell_picks_remote_when_an_alias_is_set() {
 #[tokio::test]
 async fn a_shell_tool_on_an_ssh_checkout_runs_through_the_remote_shell_port() {
     // Given — an exec catalog over a remote-shell port whose target answers the command
-    let port = tddy_remote_shell::InMemoryShell::new("buildbox");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("buildbox");
     port.answers(
         "cd '/home/dev/repo/.worktrees/sess' && echo hi",
         tddy_remote_shell::ExecOutput::succeeded("hi\n"),
@@ -236,7 +236,7 @@ async fn a_shell_tool_on_an_ssh_checkout_runs_through_the_remote_shell_port() {
 #[tokio::test]
 async fn an_unreachable_checkout_fails_the_tool_with_the_ports_reason() {
     // Given — an exec catalog over a remote-shell port that cannot reach its target
-    let port = tddy_remote_shell::InMemoryShell::new("buildbox");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("buildbox");
     port.has_file(
         "/home/dev/repo/hello.txt",
         "from-the-target",
@@ -268,7 +268,7 @@ async fn an_unreachable_checkout_fails_the_tool_with_the_ports_reason() {
 #[tokio::test]
 async fn read_over_remote_shell_fails_when_cat_exits_nonzero() {
     // Given — a remote shell where cat exits non-zero with Permission denied
-    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("os-user:alice");
     port.answers(
         "cat '/home/alice/repo/secret.txt'",
         tddy_remote_shell::ExecOutput::exited(
@@ -302,7 +302,7 @@ async fn read_over_remote_shell_fails_when_cat_exits_nonzero() {
 #[tokio::test]
 async fn read_over_remote_shell_applies_offset_and_limit_line_window() {
     // Given — a 4-line file read through a remote shell
-    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("os-user:alice");
     port.answers(
         "cat '/home/alice/repo/lines.txt'",
         tddy_remote_shell::ExecOutput::succeeded("one\ntwo\nthree\nfour\n"),
@@ -341,7 +341,7 @@ async fn read_over_remote_shell_applies_offset_and_limit_line_window() {
 #[tokio::test]
 async fn write_over_remote_shell_fails_when_command_exits_nonzero() {
     // Given — a remote shell where writing exits non-zero
-    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("os-user:alice");
     port.answers_when(|_| {
         Some(tddy_remote_shell::ExecOutput::exited(
             1,
@@ -374,7 +374,7 @@ async fn write_over_remote_shell_fails_when_command_exits_nonzero() {
 #[tokio::test]
 async fn str_replace_over_remote_shell_rejects_non_unique_match() {
     // Given — a file where old_string appears twice
-    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("os-user:alice");
     port.answers(
         "cat '/home/alice/repo/dup.txt'",
         tddy_remote_shell::ExecOutput::succeeded("foo\nbar\nfoo\n"),
@@ -408,7 +408,7 @@ async fn str_replace_over_remote_shell_rejects_non_unique_match() {
 #[tokio::test]
 async fn delete_over_remote_shell_fails_when_rm_exits_nonzero() {
     // Given — a remote shell where rm fails
-    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("os-user:alice");
     port.answers_when(|_| {
         Some(tddy_remote_shell::ExecOutput::exited(
             1,
@@ -441,7 +441,7 @@ async fn delete_over_remote_shell_fails_when_rm_exits_nonzero() {
 #[tokio::test]
 async fn shell_over_remote_shell_reports_negative_exit_status_as_failure() {
     // Given — a remote shell whose command died with status -1 (e.g. killed by signal)
-    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    let port = tddy_remote_shell_testing::InMemoryShell::new("os-user:alice");
     port.answers(
         "cd '/home/alice/repo' && sleep 60",
         tddy_remote_shell::ExecOutput::exited(-1, "killed"),

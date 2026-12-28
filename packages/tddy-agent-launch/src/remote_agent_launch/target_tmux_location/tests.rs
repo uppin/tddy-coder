@@ -15,7 +15,8 @@ use tddy_cli_sessions::cli_session_manager::ReattachSkip;
 use tddy_cli_sessions::tmux_location::TmuxLocation;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_core::SessionTarget;
-use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShell};
+use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_rpc::Status;
 
 use super::super::target_tmux_tab::target_tmux_session_lives;

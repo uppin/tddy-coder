@@ -12,7 +12,7 @@ use tddy_agent_launch::slot_files_over_shell::{
     place_session_pointer_through, write_slot_files_through,
 };
 use tddy_core::session_pointer::{SessionPointer, SessionPointerOwner};
-use tddy_remote_shell::{ExecOutput, FileMode, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, FileMode, InMemoryShell};
 
 const WORKTREE: &str = "/home/dev/repo/.worktrees/sess";
 const HOOKS_FILE: &str = "/home/dev/repo/.worktrees/sess/.tddy/hooks/sess/claude-settings.json";

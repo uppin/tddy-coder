@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
-use crate::{
-    ExecOutput, ExecRequest, FileMode, InMemoryShell, RemoteShell, RemoteShellError, ShellAddress,
+use crate::in_memory::InMemoryShell;
+use tddy_remote_shell_contract::{
+    ExecOutput, ExecRequest, FileMode, RemoteShell, RemoteShellError, ShellAddress,
 };
 
 /// Prints on both streams and exits non-zero.

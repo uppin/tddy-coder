@@ -10,7 +10,7 @@ use pretty_assertions::assert_eq;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{write_changeset_on, write_session_metadata_on, Changeset, SessionMetadata};
 use tddy_projects::project_storage::{self, ProjectData};
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_session_split::as_user_session_deletion::delete_session_directory_via_shell;
 
 fn write_project_and_session(

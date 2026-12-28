@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 
 use crate::model::{AutoHost, HostDescription, HostDisk, RosterError, RosterHostKind};
 

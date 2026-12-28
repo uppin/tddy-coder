@@ -25,6 +25,7 @@ lands, because #1020 (`#target-tmux` 2/2) edits the same file — **unclaimed**
 | 2026-12-18 | 1038 → 1048 total | #1246 (`#session-isolation` 4/5): import and `recorded_owner` adjustments for the `$HOME/.tddy/sessions/<id>/` target pointer; `launch_on_target` untouched. Touched, not grown meaningfully; not split: the dependent #1247 touches this file |
 | 2026-12-21 | 697 → 719 | #1272 (`#start-tab` 2/8): re-measured to `mod tests` on the rebased tree (master had reached 697 since the last row). The settling logic lives in the new `remote_agent_launch/launch_call.rs` (36 lines); this file gains the module declaration, the `InteractiveCall` import and two `settle_launch_call` calls in `launch_on_target`. Not split, per that PR's changeset Prerequisites — the standalone node records the growth and leaves the split to its own change. Still over budget, stays open |
 | 2026-12-26 | 721 | unchanged (721 → 721): `#flat-deps` 15/15 (#1385) passes the `Fs` port through calls here and did not grow the file |
+| 2026-12-28 | 1090 → 1090 total | #1461 (`#flat-api` 6/9): the file and its child test modules (`agent_probe`, `target_tmux_location`, `target_tmux_tab`) switched their `InMemoryShell` imports to the testing part (`tddy-remote-shell-testing`); production code untouched. Touched, unchanged; stays open |
 
 ## What would close it
 

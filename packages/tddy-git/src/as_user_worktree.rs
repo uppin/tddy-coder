@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_remote_shell::{ExecOutput, ExecRequest, RemoteShell};
+use tddy_remote_shell_api::api::{ExecOutput, ExecRequest, RemoteShell};
 
 /// POSIX single-quote `value` for a `/bin/sh -c` command line.
 fn shell_quote(value: &str) -> String {

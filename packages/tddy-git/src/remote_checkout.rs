@@ -17,7 +17,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use tddy_remote_shell::{RemoteShell, RemoteShellError};
+use tddy_remote_shell_api::api::{RemoteShell, RemoteShellError};
 
 /// The directory under the target user's home that holds tddy's clones: `~/.tddy/repos`.
 pub const REMOTE_REPOS_DIR: &str = ".tddy/repos";
@@ -44,8 +44,8 @@ const NON_INTERACTIVE_GIT: &str = "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never";
 
 /// A clone or a fetch on the target: `git <args>`, run non-interactively under
 /// [`REMOTE_GIT_TRANSFER_DEADLINE`].
-fn transfer(args: String) -> tddy_remote_shell::ExecRequest {
-    tddy_remote_shell::ExecRequest::new(format!("{NON_INTERACTIVE_GIT} git {args}"))
+fn transfer(args: String) -> tddy_remote_shell_api::api::ExecRequest {
+    tddy_remote_shell_api::api::ExecRequest::new(format!("{NON_INTERACTIVE_GIT} git {args}"))
         .within(REMOTE_GIT_TRANSFER_DEADLINE)
 }
 
@@ -155,7 +155,7 @@ pub fn repository_name_of(git_url: &str) -> String {
 }
 
 /// What a failed command on the target printed, as one trimmed line of text.
-fn target_words(output: &tddy_remote_shell::ExecOutput) -> String {
+fn target_words(output: &tddy_remote_shell_api::api::ExecOutput) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let words = if stderr.trim().is_empty() {
         String::from_utf8_lossy(&output.stdout)
@@ -202,7 +202,7 @@ pub async fn remote_checkout_root(
 ) -> Result<String, RemoteCheckoutError> {
     let probe = format!("printf '%s%s%s\\n' '{HOME_BEGIN}' \"$HOME\" '{HOME_END}'");
     let output = shell
-        .exec(tddy_remote_shell::ExecRequest::new(probe))
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(probe))
         .await?;
     if output.status != 0 {
         return Err(RemoteCheckoutError::HomeUnresolved(target_words(&output)));
@@ -240,7 +240,7 @@ pub async fn setup_remote_worktree(
 
     // A worktree already cut at this path is the cut, asked for again.
     let already_cut = shell
-        .exec(tddy_remote_shell::ExecRequest::new(format!(
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(format!(
             "test -d {}",
             shell_single_quote(&worktree)
         )))
@@ -276,7 +276,9 @@ pub async fn setup_remote_worktree(
             shell_single_quote(name),
         ),
     };
-    let added = shell.exec(tddy_remote_shell::ExecRequest::new(add)).await?;
+    let added = shell
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(add))
+        .await?;
     if added.status != 0 {
         return Err(RemoteCheckoutError::Worktree(target_words(&added)));
     }
@@ -314,7 +316,7 @@ async fn base_of(
         root = shell_single_quote(root),
     );
     let output = shell
-        .exec(tddy_remote_shell::ExecRequest::new(probe))
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(probe))
         .await?;
     let text = String::from_utf8_lossy(&output.stdout);
     text.split_once(BASE_BEGIN)
@@ -337,7 +339,7 @@ async fn ensure_the_clone(
     use crate::ssh_exec::shell_single_quote;
 
     let there = shell
-        .exec(tddy_remote_shell::ExecRequest::new(format!(
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(format!(
             "test -d {}",
             shell_single_quote(&format!("{root}/.git"))
         )))
@@ -361,7 +363,7 @@ async fn ensure_the_clone(
             ),
         ] {
             let ran = shell
-                .exec(tddy_remote_shell::ExecRequest::new(command))
+                .exec(tddy_remote_shell_api::api::ExecRequest::new(command))
                 .await?;
             if ran.status != 0 {
                 return Err(RemoteCheckoutError::Clone {

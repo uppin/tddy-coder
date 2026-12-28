@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use tddy_remote_shell::{ExecRequest, RemoteShell};
+use tddy_remote_shell_api::api::{ExecRequest, RemoteShell};
 
 use crate::ssh_exec::shell_single_quote;
 use crate::validate_chain_pr_integration_base_ref;

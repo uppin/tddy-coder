@@ -98,7 +98,7 @@ async fn serve_without_ssh_config_host_still_packs_the_local_repo() {
 #[tokio::test]
 async fn serve_upload_pack_with_ssh_config_host_packs_the_remote_repo() {
     // Given — the bits live on T (reached through the RemoteShell port), not on this daemon's disk
-    let shell = tddy_remote_shell::InMemoryShell::new("buildbox");
+    let shell = tddy_remote_shell_testing::InMemoryShell::new("buildbox");
     let upload_pack = shell.streams("git upload-pack -- '/home/dev/repo/.worktrees/sess'");
     let argv = vec![
         "git".to_string(),
@@ -124,7 +124,7 @@ async fn serve_upload_pack_with_ssh_config_host_packs_the_remote_repo() {
     );
     assert_eq!(
         shell.calls(),
-        vec![tddy_remote_shell::ShellCall::ExecStreamed(
+        vec![tddy_remote_shell_testing::ShellCall::ExecStreamed(
             "git upload-pack -- '/home/dev/repo/.worktrees/sess'".to_string()
         )]
     );

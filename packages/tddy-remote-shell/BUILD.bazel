@@ -2,10 +2,15 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-remote-shell",
-    deps = ["//packages/tddy-credentials/api:api"],
-    dev_deps = ["//packages/tddy-sandbox-fixtures"],
-    # Cargo turns it on for the tests through a self dev-dependency.
-    crate_features = ["test-support"],
-    # one_ssh_spawn_site scans every crate's `src` for a place that names the ssh program.
+    deps = [
+        "//packages/tddy-credentials/api:api",
+        "//packages/tddy-remote-shell/contract:tddy-remote-shell-contract",
+        "//packages/tddy-remote-shell/redact:tddy-remote-shell-redact",
+    ],
+    dev_deps = [
+        "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
+        "//packages/tddy-sandbox-fixtures",
+    ],
+    has_api = True,
     test_data = ["//:workspace-cargo-files"],
 )

@@ -478,6 +478,21 @@
       "class": "deep_module",
       "note": "The remote-shell port: run a command on a machine the daemon does not serve \u2014 one-shot, streamed, or as an argv for a local PTY \u2014 with OpenSSH as its first transport"
     },
+    "tddy-remote-shell-contract": {
+      "path": "packages/tddy-remote-shell/contract",
+      "class": "contract",
+      "note": "The remote-shell port: the RemoteShell trait, its value types and the recorded-call values with the sink that hears of a call (part of tddy-remote-shell)"
+    },
+    "tddy-remote-shell-redact": {
+      "path": "packages/tddy-remote-shell/redact",
+      "class": "library",
+      "note": "What a remote-shell call may say about itself in an error or a log: the command, cut short, with no credential in it (part of tddy-remote-shell)"
+    },
+    "tddy-remote-shell-testing": {
+      "path": "packages/tddy-remote-shell/testing",
+      "class": "library_for_tests",
+      "note": "InMemoryShell, the scriptable double of the remote-shell port, and the contract suite every transport is held to (part of tddy-remote-shell)"
+    },
     "tddy-room-client": {
       "path": "packages/tddy-room-client",
       "class": "contract",

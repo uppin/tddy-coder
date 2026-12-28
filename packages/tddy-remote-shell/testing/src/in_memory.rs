@@ -13,10 +13,12 @@ use async_trait::async_trait;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream};
 use tokio::sync::oneshot;
 
-use crate::{
-    ExecOutput, ExecRequest, FileMode, InteractiveCommand, InteractiveExit, RemoteShell,
-    RemoteShellError, ShellAddress, StreamedExec, StreamedExit,
+use tddy_remote_shell_contract::{
+    AgentForwarding, ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCommand,
+    InteractiveExit, RemoteShell, RemoteShellError, ShellAddress, StreamedExec, StreamedExit,
+    UnreachableKind,
 };
+use tddy_remote_shell_redact::command_head;
 
 /// How much a scripted stream's pipe holds before its writer waits for the reader.
 const SCRIPTED_PIPE_BYTES: usize = 64 * 1024;
@@ -52,7 +54,7 @@ struct State {
     files: BTreeMap<String, (Vec<u8>, FileMode)>,
     streams: HashMap<String, StreamedExec>,
     calls: Vec<ShellCall>,
-    forwarding: crate::AgentForwarding,
+    forwarding: AgentForwarding,
 }
 
 /// The in-memory shell. Clones share one state, so a test keeps a handle to the shell it gave
@@ -83,7 +85,7 @@ impl InMemoryShell {
 
     /// From now on this shell reports `forwarding` as its [`RemoteShell::agent_forwarding`]: a
     /// stand-in for a transport built to forward the caller's agent, or not.
-    pub fn forwarding_agent(&self, forwarding: crate::AgentForwarding) -> &Self {
+    pub fn forwarding_agent(&self, forwarding: AgentForwarding) -> &Self {
         self.state().forwarding = forwarding;
         self
     }
@@ -207,7 +209,7 @@ impl InMemoryShell {
         state.calls.push(call);
         match state.unreachable.clone() {
             Some(detail) => Err(RemoteShellError::Unreachable {
-                kind: crate::UnreachableKind::Transport,
+                kind: UnreachableKind::Transport,
                 address: self.address.clone(),
                 detail,
             }),
@@ -222,7 +224,7 @@ impl RemoteShell for InMemoryShell {
         self.address.clone()
     }
 
-    fn agent_forwarding(&self) -> crate::AgentForwarding {
+    fn agent_forwarding(&self) -> AgentForwarding {
         self.state().forwarding
     }
 
@@ -236,7 +238,7 @@ impl RemoteShell for InMemoryShell {
                     return Err(RemoteShellError::TimedOut {
                         address: self.address.clone(),
                         after: request.deadline,
-                        command: crate::redact::command_head(&request.command),
+                        command: command_head(&request.command),
                     });
                 }
                 None => Some(state.answerers.clone()),
@@ -261,7 +263,7 @@ impl RemoteShell for InMemoryShell {
     async fn exec_observed(
         &self,
         request: ExecRequest,
-        observer: &dyn crate::ExecObserver,
+        observer: &dyn ExecObserver,
     ) -> Result<ExecOutput, RemoteShellError> {
         let complaint = match self.state().scripted.get(&request.command) {
             Some(Scripted::ComplainsThenHangs(stderr)) => Some(stderr.clone()),
@@ -494,7 +496,7 @@ mod tests {
             .has_file("/etc/motd", "hello", FileMode::TargetDefault)
             .is_unreachable("Connection refused");
         let unreachable = RemoteShellError::Unreachable {
-            kind: crate::UnreachableKind::Transport,
+            kind: UnreachableKind::Transport,
             address: ShellAddress::new("in-memory", "buildbox"),
             detail: "Connection refused".to_string(),
         };

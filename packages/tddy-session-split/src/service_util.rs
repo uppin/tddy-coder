@@ -131,7 +131,7 @@ pub fn supervised_shell_for_user(
 /// Verify a registered project's main checkout exists via `shell` (never touching `repo_root`
 /// in-process as the daemon user).
 pub async fn project_repo_root_for_user_via_shell(
-    shell: &dyn tddy_remote_shell::RemoteShell,
+    shell: &dyn tddy_remote_shell_api::api::RemoteShell,
     project: &tddy_projects::project_storage::ProjectData,
 ) -> Result<std::path::PathBuf, Status> {
     let repo_root = std::path::PathBuf::from(&project.main_repo_path);
@@ -163,7 +163,7 @@ pub async fn project_repo_root_for_user(
 /// git command through `shell` while reading/writing `changeset.yaml` in `session_dir`.
 pub async fn create_session_worktree_via_shell(
     fs: &dyn tddy_fs_contract::Fs,
-    shell: &dyn tddy_remote_shell::RemoteShell,
+    shell: &dyn tddy_remote_shell_api::api::RemoteShell,
     repo_root: &Path,
     session_dir: &Path,
     base_ref: Option<&str>,

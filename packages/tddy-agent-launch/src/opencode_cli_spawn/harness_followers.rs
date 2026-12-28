@@ -207,7 +207,7 @@ mod tests {
     use std::sync::Arc;
 
     use pretty_assertions::assert_eq;
-    use tddy_remote_shell::{ExecOutput, InMemoryShell, ShellCall};
+    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, ShellCall};
 
     use super::stopping_followers_on_exit;
     use crate::remote_hook_follower::{

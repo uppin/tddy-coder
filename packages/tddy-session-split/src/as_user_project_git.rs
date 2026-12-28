@@ -10,7 +10,7 @@ use std::time::Duration;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects::project_storage::{self, ProjectData};
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 
 use crate::service_util::{

@@ -25,8 +25,7 @@ use tddy_host_service::host_lifecycle::{
     HostLifecycleState, HostPower, LifecycleOp, NoLifecycle, StartedTask, HOST_START_TASK_KIND,
 };
 use tddy_host_service::host_roster_port::RosterCaller;
-use tddy_remote_shell::ExecOutput;
-use tddy_remote_shell::{InMemoryShell, RemoteShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, RemoteShell};
 use tddy_task::{
     LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
     LABEL_HOST,

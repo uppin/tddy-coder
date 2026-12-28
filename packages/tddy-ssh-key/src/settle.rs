@@ -1,6 +1,6 @@
 //! Check a key, ask for it when it is locked, load it, check again.
 
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 
 use crate::key::{GitKey, KeyLoading, KeyRefusal, KeySite, SshDestination};
 use crate::key_settle::{load_the_key, AskpassHelper, KeyAddFailure};

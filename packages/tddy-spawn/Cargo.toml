@@ -54,6 +54,8 @@ tddy-coder = { path = "../tddy-coder" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `OsUserShell` is held to the remote-shell contract (`#key-unlock` 1/7).
-tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+# The shell contract is held by the crates' transports through the port's in-memory double,
+# from the testing part.
+tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 tempfile = "3"
 serial_test = "3"

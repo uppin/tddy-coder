@@ -20,7 +20,7 @@ use tddy_host_service::host_lifecycle::{
     HostLifecycleState, HostPower, StartedTask,
 };
 use tddy_host_service::host_roster_port::RosterCaller;
-use tddy_remote_shell::{InMemoryShell, RemoteShell};
+use tddy_remote_shell_testing::{InMemoryShell, RemoteShell};
 use tddy_task::TaskRegistry;
 
 pub const SESSION: &str = "orchestrator-1";

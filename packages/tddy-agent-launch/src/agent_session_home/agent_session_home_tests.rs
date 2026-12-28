@@ -5,7 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_remote_shell::{ExecOutput, FileMode, InMemoryShell, RemoteShell};
+use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_testing::{ExecOutput, FileMode, InMemoryShell};
 
 use super::{agent_session_home_for, AgentSessionHome, UserSessionHome};
 

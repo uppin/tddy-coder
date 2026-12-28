@@ -9,7 +9,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-fs/mem:tddy-fs-mem",
-        "//packages/tddy-remote-shell",
+        "//packages/tddy-remote-shell/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-spawn",

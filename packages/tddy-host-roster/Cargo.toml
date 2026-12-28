@@ -18,7 +18,6 @@ tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-host-service = { path = "../tddy-host-service" }
-tddy-remote-shell = { path = "../tddy-remote-shell" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-task = { path = "../tddy-task" }
@@ -27,7 +26,8 @@ tddy-worktree-service = { path = "../tddy-worktree-service" }
 
 [dev-dependencies]
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+# The launch-install suites drive the port through its in-memory double (the testing part).
+tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 # The one writer of a script a test will exec: this process never holds a write fd to it (ETXTBSY).
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 pretty_assertions = { workspace = true }

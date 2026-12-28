@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_remote_shell::{InMemoryShell, LocalShell};
+use tddy_remote_shell::LocalShell;
+use tddy_remote_shell_testing::InMemoryShell;
 use tddy_worktree_service::worktree_loss::{
     parse_porcelain_status, read_local_worktree_loss, read_target_worktree_loss, WorktreeLoss,
     LISTED_UNPUSHED_COMMITS,

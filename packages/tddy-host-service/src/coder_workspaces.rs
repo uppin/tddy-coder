@@ -16,7 +16,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 
-pub use tddy_remote_shell::CoderCredentials;
+pub use tddy_remote_shell_api::api::CoderCredentials;
 
 /// Why an account's deployment URL and token were not read.
 #[derive(Debug, Clone, PartialEq, Eq)]

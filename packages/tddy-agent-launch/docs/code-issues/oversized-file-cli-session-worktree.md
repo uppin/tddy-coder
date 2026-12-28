@@ -24,6 +24,7 @@
 | 2026-12-26 | 690 | **worse** by 1 (689 → 690): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 691 | **worse** by 1 (690 → 691): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 637 | **better** by 54 (691 → 637): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
+| 2026-12-28 | 637 → 637 | #1461 (`#flat-api` 6/9): the test modules' `InMemoryShell` imports moved from the crate's `test-support` feature to the testing part (`tddy-remote-shell-testing`); production code untouched. Touched, unchanged; still over budget, stays open |
 
 ## What would close it — candidate seams (not proven)
 
