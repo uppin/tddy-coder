@@ -407,6 +407,7 @@ impl SplitSessions {
             .await?;
         let context_dir = crate::split_session::build_split_context_dir_on(
             &*self.fs,
+            self,
             &agent_spec,
             session_dir,
             &withdrawals,

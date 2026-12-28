@@ -28,7 +28,7 @@ pub use crate::context_dir::{
 };
 pub use crate::context_manifest::context_manifest_of_worktree_on;
 pub use crate::context_manifest::links::{create_context_link_on, prepare_context_write_on};
-pub use crate::context_manifest::walk::{context_reach_on, root_relative};
+pub use crate::context_manifest::walk::context_reach_on;
 pub use crate::exec_reads::{
     binary_exec_reads, detect_toolchain_reads, path_traversal_reads_on, process_exec_reads,
 };

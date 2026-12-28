@@ -117,6 +117,7 @@ pub fn split_context_dir(session_dir: &Path) -> PathBuf {
 /// [`build_split_context_dir`] through the filesystem port.
 pub fn build_split_context_dir_on(
     fs: &dyn tddy_fs_contract::Fs,
+    split: &crate::split_ports::SplitSessions,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     session_dir: &Path,
     withdrawals: &[(String, Vec<String>)],
@@ -135,6 +136,7 @@ pub fn build_split_context_dir_on(
     let glob_strings: Vec<String> = globs.iter().map(ToString::to_string).collect();
     tddy_session_files::context_sync::ContextSyncer::populate(
         fs,
+        split.sandbox_ports.context_tree.as_ref(),
         &context_dir,
         &preamble,
         &glob_strings,
@@ -357,6 +359,7 @@ pub struct SplitSpawnTarget<'a> {
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_split_agent_wiring(
     fs: &dyn tddy_fs_contract::Fs,
+    split: &crate::split_ports::SplitSessions,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     split_rooms: &dyn tddy_daemon_extensions::SplitRoomHosting,
     config: &tddy_daemon_kernel::config::DaemonConfig,
@@ -377,7 +380,7 @@ pub fn prepare_split_agent_wiring(
         .chain(roster_seed.iter().cloned())
         .collect();
     let context_dir =
-        build_split_context_dir_on(fs, spec, session_dir, withdrawals, globs, source)?;
+        build_split_context_dir_on(fs, split, spec, session_dir, withdrawals, globs, source)?;
     let session_pointer = Some(split_session_pointer(&remote, &context_dir, session_dir));
     Ok(SplitAgentWiring {
         context_dir,
@@ -453,6 +456,12 @@ mod ssh_client_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The context tree the fixture's source walks with: the test fixture over the sandbox's
+    /// host-effect ports, whose simple worktree walk is what these fixtures hold.
+    fn a_context_tree() -> std::sync::Arc<dyn tddy_sandbox_api::api::ContextTree> {
+        std::sync::Arc::new(tddy_sandbox_testing::a_sandbox_ports()).context_tree
+    }
 
     use std::sync::Arc;
     use std::time::SystemTime;
@@ -995,6 +1004,7 @@ mod tests {
             ],
             A_GENEROUS_CONTEXT_CAP,
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            a_context_tree(),
         );
         (repo, source)
     }

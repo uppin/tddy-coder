@@ -115,6 +115,8 @@ pub struct SessionFilesPorts {
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The git that lists the files of a session's worktree.
     pub git: GitResolver,
+    /// The context tree a context read and its manifest are walked with, injected by the wiring.
+    pub context_tree: std::sync::Arc<dyn tddy_sandbox_api::api::ContextTree>,
 }
 
 /// The `session_files.SessionFilesService` implementation.
@@ -315,6 +317,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
         let max_bytes = self.ports.max_attachment_bytes;
         let git = (self.ports.git)().map_err(|e| Status::internal(e.to_string()))?;
         let fs = Arc::clone(&self.ports.fs);
+        let context_tree = Arc::clone(&self.ports.context_tree);
         let entries = read_within_deadline(
             "StreamContextManifest",
             self.ports.context_read_deadline,
@@ -322,6 +325,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
                 crate::context_files::context_manifest(
                     &git,
                     fs.as_ref(),
+                    context_tree.as_ref(),
                     &scope.worktree_root,
                     &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
                     &scope.guidance_files,
@@ -347,6 +351,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
         let max_bytes = self.ports.max_attachment_bytes;
         let rel_path = req.rel_path;
         let fs = Arc::clone(&self.ports.fs);
+        let context_tree = Arc::clone(&self.ports.context_tree);
         let git = (self.ports.git)().map_err(|e| Status::internal(e.to_string()))?;
         let bytes = read_within_deadline(
             "StreamReadContextFile",
@@ -355,6 +360,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
                 crate::context_files::read_context_file_bytes_on(
                     &git,
                     &*fs,
+                    context_tree.as_ref(),
                     &scope.worktree_root,
                     &rel_path,
                     &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -386,6 +392,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
         let max_bytes = self.ports.max_attachment_bytes;
         let rel_paths = req.rel_paths;
         let fs = Arc::clone(&self.ports.fs);
+        let context_tree = Arc::clone(&self.ports.context_tree);
         let git = (self.ports.git)().map_err(|e| Status::internal(e.to_string()))?;
         let files = read_within_deadline(
             "StreamReadContextFileBatch",
@@ -394,6 +401,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
                 crate::context_files::read_context_files_bytes_on(
                     &git,
                     &*fs,
+                    context_tree.as_ref(),
                     &scope.worktree_root,
                     &rel_paths,
                     &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),

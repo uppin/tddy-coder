@@ -5,6 +5,8 @@ mod resolve;
 use crate::context_manifest::git_ignore::git_ignored;
 use crate::context_manifest::walk::resolve::resolve_link;
 use crate::context_manifest::walk::resolve::resolve_preamble_link;
+use tddy_sandbox_rules::root_relative;
+
 use crate::{
     could_contain_matches, is_preamble_path, is_withheld_from_links, is_withheld_through_a_link,
     matches_context_globs, names_a_link, ContextLink, ContextReach,
@@ -354,26 +356,3 @@ fn pull_in_link_target(
     Ok(())
 }
 
-/// `path`'s place under `root`, `/`-separated, or `None` when it is not under `root` at all.
-///
-/// Both must be canonical by the time this is asked — here `root` comes from
-/// [`walk_context_files`] and `path` from [`resolve_link`] — so a plain prefix strip is the whole
-/// of it.
-///
-/// Exported because the **reader** needs the identical answer. The walk asks where a link's target
-/// sits in the tree before letting it travel ([`allow_listed_link`]), and that rule is only
-/// half enforced if the reader does not ask the same: it is handed a caller-supplied name, and
-/// asking the allow-list about that name alone serves `.claude/creds -> ../.env` under a spelling
-/// every glob matches. It has to ask about the resolved target's own root-relative path too, which
-/// is this — and it has to be *this* function rather than a second prefix strip beside it, because
-/// the drift between the two halves of that rule is what made the reader serve the file the walk
-/// had already refused.
-pub fn root_relative(path: &Path, root: &Path) -> Option<String> {
-    let rel = path.strip_prefix(root).ok()?;
-    let joined = rel
-        .components()
-        .map(|component| component.as_os_str().to_string_lossy())
-        .collect::<Vec<_>>()
-        .join("/");
-    (!joined.is_empty()).then_some(joined)
-}
