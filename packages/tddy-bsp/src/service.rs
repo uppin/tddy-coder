@@ -193,6 +193,7 @@ impl BspServiceImpl {
             request.dry_run,
             mode,
             registry,
+            Arc::clone(&self.tasks),
         )
         .await
         {
