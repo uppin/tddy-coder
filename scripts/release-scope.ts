@@ -101,7 +101,7 @@ export function selection(changes: Change[], graph: Graph, programs: readonly st
     releaseReason:
       release.builds || !e2e.builds
         ? release.reason
-        : `${e2e.reason}: the rigs run against the release binaries, so they are built for them to run against`,
+        : `the e2e rigs run against the release binaries (${e2e.reason})`,
   };
 }
 

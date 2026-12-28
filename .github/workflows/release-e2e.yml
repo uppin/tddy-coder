@@ -335,8 +335,6 @@ jobs:
       - *setup-bun
       - *bazel-setup
 
-      # The arm64 job of the build matrix leaves `x64` empty, and GitHub does not let an empty
-      # value replace one that is set, so `build` publishes the x86_64 entry from it.
       - name: Take what the release build saved
         uses: actions/cache/restore@v6
         with:
@@ -369,7 +367,7 @@ jobs:
   # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. The entries
   # of the two jobs above are not small, so what this run's entries supersede goes at once.
   results-retention:
-    name: Drop superseded results
+    name: Drop superseded release and rig results
     needs: [build, rigs]
     if: >-
       ${{ !cancelled() && (needs.build.result != 'skipped' || needs.rigs.result != 'skipped')

@@ -59,7 +59,8 @@ compile job fails, the other jobs never start and all three checks are red. A ch
 `Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Never run:** tests that need
 something of the host (tag `external`), the LiveKit suite of the e2e rigs among them. Changed ones are linted. Those that
 depend on a change are linked in the test jobs, and so are programs, because nothing else shows that they still compile.
-**The e2e tests also still run here, in `Rust tests`, and the LiveKit ones in their own check, until `E2E tests` is one of the required checks.**
+The e2e tests run here as well as in `E2E tests`, until that check is a required one. The LiveKit one runs only there, because
+the check `Rust LiveKit e2e tests` is off.
 
 **A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
 commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the

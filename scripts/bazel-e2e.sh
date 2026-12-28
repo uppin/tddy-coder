@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Build the e2e rigs with Bazel, and run the e2e tests, the way the shipped binaries are built
-# (`-c opt`), and without compiling anything when what the two build checks of the run saved holds it.
+# Build the e2e rigs with Bazel, or run them, both the way the shipped binaries are built (`-c opt`).
 #
 #   scripts/bazel-e2e.sh build
 #   scripts/bazel-e2e.sh test [--prebuilt]
@@ -17,9 +16,8 @@
 #
 # `test` runs every test tagged `e2e`: the hermetic ones with one `bazel test`, the ones that need a
 # LiveKit server (their target name starts with `nonhermetic-`) through scripts/bazel-livekit.sh.
-# With `--prebuilt` it first builds all of them whole from Bazel's cache, reads the summary Bazel
-# writes of what it did, and refuses to run a test when Bazel had to do work itself — the check
-# `E2E tests` runs it this way, so it compiles nothing.
+# With `--prebuilt`, everything must come out of Bazel's cache: it first builds all of them whole,
+# and runs no test when Bazel had to do any of that work itself. The check `E2E tests` uses it.
 #
 # Runs on a host with neither nix nor bun, like scripts/bazel-bins.sh.
 #
@@ -91,26 +89,12 @@ for label in $starters $others; do
 done
 
 if [[ "$prebuilt" == true ]]; then
-  # Build everything whole first, out of the cache the two build checks of the run filled, and read
-  # the summary Bazel writes of what it did. Bazel writes it on stderr; the test stand-in prints to
-  # stdout. Anything but a cache hit means the entries should have held it.
-  stdout="$(mktemp)"
-  stderr="$(mktemp)"
+  log="$(mktemp)"
+  trap 'rm -f "$log"' EXIT
   # shellcheck disable=SC2086
-  if ! "$BAZEL" build -c opt $starters $others "$GIT_STUB" >"$stdout" 2>"$stderr"; then
-    cat "$stdout"
-    cat "$stderr" >&2
-    rm -f "$stdout" "$stderr"
-    fail "the build failed"
-  fi
-  cat "$stdout"
-  cat "$stderr" >&2
-  # The summary can hold colour codes.
-  summary="$(
-    cat "$stdout" "$stderr" | sed -e $'s/\x1b\\[[0-9;]*m//g' \
-      | grep -E '^INFO: [0-9]+ process(es)?: ' | tail -n 1 || true
-  )"
-  rm -f "$stdout" "$stderr"
+  "$BAZEL" build -c opt $starters $others "$GIT_STUB" 2>&1 | tee "$log" || fail "the build failed"
+  # Bazel's own summary, for example `INFO: 9 processes: 5 remote cache hit, 4 internal.`, in colour on CI.
+  summary="$(sed -e $'s/\x1b\\[[0-9;]*m//g' "$log" | grep -E '^INFO: [0-9]+ process(es)?: ' | tail -n 1 || true)"
   [[ -n "$summary" ]] || fail "Bazel did not say what it ran"
   items="${summary##*: }"
   items="${items%.}"
