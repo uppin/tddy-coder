@@ -10,6 +10,7 @@ use livekit_api::services::room::RoomClient;
 use livekit_api::services::{ServiceError, TwirpError, TwirpErrorCode};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use testcontainers::core::client::docker_client_instance;
 use testcontainers::core::wait::{HttpWaitStrategy, WaitFor};
 use testcontainers::core::IntoContainerPort;
 use testcontainers::runners::AsyncRunner;
@@ -164,6 +165,37 @@ fn parse_ws_url(ws_url: &str) -> Result<(String, u16)> {
     Ok((host.to_string(), port))
 }
 
+/// The outcome of a removal by name that did not simply succeed.
+enum RemovalFailed {
+    /// Docker knows no container by that name: there was nothing to remove.
+    NeverExisted,
+    /// The removal itself failed, for a reason worth reporting.
+    Other(anyhow::Error),
+}
+
+/// Removes the Docker container `name`, with force and its volumes.
+async fn remove_docker_container(name: &str) -> Result<(), RemovalFailed> {
+    use testcontainers::bollard::errors::Error as BollardError;
+    use testcontainers::bollard::query_parameters::RemoveContainerOptionsBuilder;
+
+    let options = RemoveContainerOptionsBuilder::new()
+        .force(true)
+        .v(true)
+        .build();
+    let docker = docker_client_instance()
+        .await
+        .map_err(|e| RemovalFailed::Other(anyhow::Error::from(e)))?;
+    docker
+        .remove_container(name, Some(options))
+        .await
+        .map_err(|error| match &error {
+            BollardError::DockerResponseServerError {
+                status_code: 404, ..
+            } => RemovalFailed::NeverExisted,
+            _ => RemovalFailed::Other(anyhow::Error::from(error)),
+        })
+}
+
 /// The host ports a LiveKit container is published on.
 #[derive(Clone, Copy, Debug)]
 pub struct HostPorts {
@@ -263,6 +295,12 @@ impl LiveKitTestkit {
             .with_port(port_ws.tcp())
             .with_expected_status_code(200u16);
 
+        // testcontainers creates the container before it starts it and only builds the
+        // value whose Drop would remove it once the start succeeds, so a start that fails
+        // (e.g. on a taken host port) would leave the container behind in the "created"
+        // state. The name is fixed up front so the failure path below can remove exactly
+        // what was created.
+        let container_name = Self::unique_room(&ports.container_name_stem());
         let image = GenericImage::new(image_name, image_tag)
             .with_wait_for(WaitFor::from(http_wait))
             .with_cmd([
@@ -274,13 +312,28 @@ impl LiveKitTestkit {
                 "--config-body",
                 &config_body,
             ])
-            .with_container_name(Self::unique_room(&ports.container_name_stem()))
+            .with_container_name(container_name.clone())
             .with_env_var("UDP_PORT", port_ice_udp.to_string())
             .with_mapped_port(port_ws, port_ws.tcp())
             .with_mapped_port(port_ice_tcp, port_ice_tcp.tcp())
             .with_mapped_port(port_ice_udp, port_ice_udp.udp());
 
-        let container: testcontainers::ContainerAsync<GenericImage> = image.start().await?;
+        let container: testcontainers::ContainerAsync<GenericImage> = match image.start().await {
+            Ok(container) => container,
+            Err(error) => {
+                let error = anyhow::Error::from(error);
+                match remove_docker_container(&container_name).await {
+                    // A container Docker never knew is nothing to remove.
+                    Ok(()) | Err(RemovalFailed::NeverExisted) => return Err(error),
+                    Err(RemovalFailed::Other(removal_error)) => {
+                        return Err(error.context(format!(
+                            "the failed start left container {container_name} behind, and \
+                             removing it failed: {removal_error:#}"
+                        )));
+                    }
+                }
+            }
+        };
         let host_port = container.get_host_port_ipv4(port_ws.tcp()).await?;
 
         log::debug!(
