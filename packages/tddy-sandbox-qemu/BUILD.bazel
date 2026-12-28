@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-sandbox-qemu",
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox-runner",
     ],
     test_bins = {"tddy-sandbox-qemu": "//packages/tddy-sandbox-qemu/whole:tddy-sandbox-qemu-whole"},

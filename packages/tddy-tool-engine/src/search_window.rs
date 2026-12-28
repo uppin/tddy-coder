@@ -10,7 +10,7 @@
 //! Like the line window, this is the **engine's** window and it deliberately has no default cap:
 //! a `Glob` with no `limit` returns every match, because that is what every caller has always
 //! received and narrowing it here would silently truncate for all of them. The cap that bounds a
-//! *subagent's* context lives one layer up, in `tddy_discovery::subagent`
+//! *subagent's* context lives one layer up, in `tddy_discovery_api::api::subagent`
 //! (`DEFAULT_GLOB_PATH_CAP`, `DEFAULT_GREP_MATCH_CAP`) — so the two are not the same defaults and
 //! should not be made so: this decides what a tool call returns, that decides how much of it an
 //! agent may pull into a model context.

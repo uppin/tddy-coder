@@ -9,7 +9,7 @@ use crate::rpc_trace;
 use livekit::prelude::*;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tddy_changeset::session_participant_metadata::merge_participant_metadata_json;
+use tddy_changeset_format::session_participant_metadata::merge_participant_metadata_json;
 use tddy_rpc::loop_watchdog::{log_stall, watch_loop, LoopWatchdog, SERVE_LOOP_STALL_AFTER};
 use tddy_rpc::server_engine::{ServerEngine, PEER_TEARDOWN_BOUND};
 use tokio::sync::{mpsc, Mutex};

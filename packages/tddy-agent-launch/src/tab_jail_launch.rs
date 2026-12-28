@@ -414,7 +414,7 @@ impl LaunchSessions {
             ipc_socket: Some(paths.ipc_socket.clone()),
             mounts: grants.mounts.clone(),
             host_home: None,
-            cgroup: self.config.sandbox_cgroup_config(),
+            cgroup: tddy_daemon_kernel::config::sandbox_cgroup_config(&self.config),
             // The route's env and credentials are the agent's: a shell's jail is lowered on the
             // route's egress ([`tab_route`]) and is given none of them.
             route,

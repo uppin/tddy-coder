@@ -220,7 +220,8 @@ impl ActivityServiceImpl {
             );
         }
         self.ports.activity.publish(site.session_id, record.clone());
-        if let Some(notice) = tddy_changeset::agent_activity::ActivityItemNotice::of_record(&record)
+        if let Some(notice) =
+            tddy_changeset_format::agent_activity::ActivityItemNotice::of_record(&record)
         {
             if self
                 .activity_is_watched(site.os_user, site.project_id, site.session_id)

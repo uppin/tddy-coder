@@ -28,7 +28,7 @@ const SCRIPT_JOIN_INTO_TARGET_DEBUG = /join\([^)]*["'](?:\.\.\/)*target(?:\/debu
 
 /** Files allowed to join into `target/debug`, each with the reason it is not locating a workspace binary. */
 const ALLOWED: Record<string, string> = {
-  "packages/tddy-build-rust/tests/example_workspace.rs":
+  "packages/tddy-build/whole/tests/example_workspace.rs":
     "asserts a temporary example workspace's own debug build output, not a binary of this workspace",
 };
 

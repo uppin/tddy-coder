@@ -10,7 +10,7 @@ For a standalone shell outside the dashboard, use the external Ghostty-web demo 
 
 ```bash
 ./serve_term.sh
-# or: npx @ghostty-web/demo@next
+# or: bun x @ghostty-web/demo@next
 ```
 
 Serves at http://localhost:8080 with WebSocket PTY at `/ws`. Works best on Linux and macOS.

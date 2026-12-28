@@ -1,713 +1,190 @@
-//! Stateful subagent sessions exposed over MCP by `tddy-tools` (see
-//! docs/ft/coder/managed-codebase-subagents.md). Unlike `SpecializedAgentBackend::invoke`
-//! (one-shot per `InvokeRequest`), a `SubagentSession` is a long-lived conversation: `prompt()`
-//! can be called repeatedly and each call sees the prior turns.
+//! The stateful subagent turn loops: a [`SpecializedSubagentSession`] over an OpenAI-compatible
+//! endpoint and the [`SubagentRegistry`] that builds one from an agent definition.
+//!
+//! The vocabulary these loops speak — the session traits, the turn values, the permission and
+//! yield rules — lives in the crate's interface ([`crate::api::subagent`]), re-exported here and
+//! at every old path; what runs — dispatch, the budget clamp, the transcript, the registry — is
+//! this module's.
 //!
 //! `CodebaseAccess` lets the internal READ/GLOB/GREP tool loop read either the local filesystem
 //! (`Local`) or a proxied codebase through an injected dispatch function (`Managed`) — the same
 //! function `tddy-tools` uses for its exec-tool proxying — without `tddy-discovery` depending on
 //! `tddy-tools`/`tddy-rpc`/`tddy-stdio`.
 
-use std::future::Future;
-use std::pin::Pin;
-use std::sync::Arc;
-
 use async_trait::async_trait;
 use regex::Regex;
 
+use crate::api::subagent::tool_arguments::{rejection_payload, rejection_reason};
 use crate::discovery::extract_final_answer;
-use crate::openai::{
-    discovery_tool_definitions, ChatCompletionRequest, ChatMessage, OpenAiClient, TokenUsage,
-    ToolCall,
-};
+use crate::openai::{ChatCompletionRequest, ChatMessage, OpenAiClient, TokenUsage, ToolCall};
 
 mod grep_context;
 mod local_scan;
-mod permission;
 mod repeated_calls;
-mod replacement;
-mod result_summary;
-mod tool_arguments;
 mod transcript;
-mod turn_request;
+mod turn_budget;
 mod turn_start;
 mod worktree_change;
-mod worktree_reset;
-mod worktree_sync;
-mod yield_condition;
 
 use local_scan::scan_local;
 use transcript::Transcript;
 
-pub use grep_context::{ContextLine, GrepContext, GREP_CONTEXT_LINE_CEILING};
-pub use permission::{
+pub use crate::api::subagent::permission::{
     answer_delivered_while_held, answered_output, permission_title, permission_tool_call_id,
     request_input_json, AnsweredBy, PermissionAnswer, PermissionAnswering, PermissionChoice,
     PermissionRequestView, PermissionToolCall, MAIN_AGENT_NAME,
 };
-pub use repeated_calls::{RepeatedCall, RepeatedCalls, IDENTICAL_CALL_LIMIT};
-pub use replacement::{validate_replacement, Replacement, REPLACEMENT_RESULT_LIMIT};
-pub use result_summary::{summarize, ResultSummary, SUMMARY_FIRST_LINE_CHARS};
-pub use tddy_subagent_worktree::{FileCounts, LineCounts, WorktreeChange};
-pub use tool_arguments::{validate_tool_arguments, ArgumentProblem, ArgumentViolation};
-pub use transcript::{
-    preview_of, MessageDescriptor, MessageId, MessageRole, ToolCallDescriptor,
-    MESSAGE_PREVIEW_CHARS,
+pub use crate::api::subagent::replacement::{Replacement, REPLACEMENT_RESULT_LIMIT};
+pub use crate::api::subagent::result_summary::{
+    summarize, ResultSummary, SUMMARY_FIRST_LINE_CHARS,
 };
-pub use turn_request::{TurnRequest, SUBAGENT_MAX_TURNS_CEILING, SUBAGENT_MIN_TURNS};
-pub use worktree_reset::{ResetTarget, WorktreeReset, WorktreeResetPort};
-pub use worktree_sync::{
-    sync_notice, sync_refusal, RewindApplied, SyncAnswer, WorktreeSync, WorktreeSyncPort,
-    SYNC_NOTICE_PATHS,
+pub use crate::api::subagent::transcript::{
+    preview_of, MessageDescriptor, MessageRole, ToolCallDescriptor, MESSAGE_PREVIEW_CHARS,
 };
-pub use yield_condition::{
+pub use crate::api::subagent::turn_request::{SUBAGENT_MAX_TURNS_CEILING, SUBAGENT_MIN_TURNS};
+pub use crate::api::subagent::worktree_reset::{ResetTarget, WorktreeReset};
+pub use crate::api::subagent::worktree_sync::{
+    sync_notice, sync_refusal, RewindApplied, SyncAnswer, WorktreeSync, SYNC_NOTICE_PATHS,
+};
+pub use crate::api::subagent::yield_condition::{
     evaluate as evaluate_yield_condition, validate as validate_yield_conditions, OutcomeFact, When,
     YieldCondition, YIELD_CONDITION_LIMIT, YIELD_CONTAINS_LIMIT,
 };
+pub use crate::api::subagent::{
+    normalize_replaced_tools, resolve_replaced_tools_for_defs, validate_replacement,
+    validate_tool_arguments, ArgumentProblem, ArgumentViolation, CodebaseAccess, ContentBlock,
+    ContextLine, GrepContext, ManagedDispatchFn, MessageId, PromptOutcome, StopReason,
+    SubagentError, SubagentSession, TurnCancelling, TurnRequest, WorktreeResetPort,
+    WorktreeSyncPort, DEFAULT_GLOB_PATH_CAP, DEFAULT_GREP_MATCH_CAP, GREP_CONTEXT_LINE_CEILING,
+};
+pub use repeated_calls::{RepeatedCall, RepeatedCalls, IDENTICAL_CALL_LIMIT};
+pub use tddy_subagent_worktree::{FileCounts, LineCounts, WorktreeChange};
 
-/// A single block of subagent response content — currently text-only, mirroring ACP's
-/// `ContentBlock`.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct ContentBlock {
-    #[serde(rename = "type")]
-    pub block_type: String,
-    pub text: String,
-}
-
-impl ContentBlock {
-    pub fn text(text: impl Into<String>) -> Self {
-        Self {
-            block_type: "text".to_string(),
-            text: text.into(),
-        }
-    }
-}
-
-/// Mirrors ACP's `PromptResponse.stopReason`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum StopReason {
-    EndTurn,
-    MaxTurnRequests,
-    Cancelled,
-    /// The model refused the turn because its context window is full.
-    ///
-    /// A stop reason rather than an error, for the same reason [`Self::MaxTurnRequests`] is one:
-    /// the caller should get the work that was gathered instead of a failure string. It is not a
-    /// condition this conversation can recover from — its history is still oversized, so every
-    /// further prompt re-sends it — so the outcome carries a handoff brief for a fresh one.
-    ContextExhausted,
-    /// The provider stopped generating because the turn hit [`SUBAGENT_MAX_OUTPUT_TOKENS`].
-    ///
-    /// Mirrors ACP's `max_tokens`. `finish_reason` was parsed and only logged until this existed,
-    /// so a model cut off mid-sentence produced an outcome shaped exactly like a finished one —
-    /// a truncated answer a caller had no way to tell from a whole one. What the model did
-    /// produce still comes back: a cut answer is still work, and discarding it would make the
-    /// caller re-run the turn to recover what it already said.
-    MaxTokens,
-    /// The caller's condition on a tool call fired, and the turn stopped at that call — the
-    /// result already appended stays in the transcript, and the model is never sent it.
-    ///
-    /// A stop reason rather than an error for the same reason [`Self::MaxTurnRequests`] is one:
-    /// the caller asked to be handed control at exactly this point, so the work up to and
-    /// including the yielded call is the answer. The outcome names the fired condition and the
-    /// yielded tool message's id, which is the id a resume-with-replacement consumes.
-    YieldedToCaller,
-    /// A coding agent asked permission for a tool call, and the turn yielded the request to the
-    /// caller. The agent's own turn is still running, paused on the question: the caller answers
-    /// with a resume carrying a [`PermissionAnswer`], which continues that turn. The outcome's
-    /// [`PromptOutcome::permission_request`] names the request.
-    PermissionRequested,
-}
-
-/// Result of one [`SubagentSession::take_turn`] call — the loop's yield point.
-#[derive(Debug, Clone)]
-pub struct PromptOutcome {
-    pub stop_reason: StopReason,
-    pub content: Vec<ContentBlock>,
-    /// Tokens spent by this call — the sum across every model turn it ran.
-    pub usage: TokenUsage,
-    /// The messages **this turn appended**, in the order they happened — not the whole history.
-    ///
-    /// What a caller reads to see what the agent actually did, and the only way it can learn an id
-    /// to rewind to. A turn that is a `{stopReason, content, usage}` and nothing else cannot say
-    /// that its 54 tool calls were all refused, which is how incident 2026-09-26 ran to two
-    /// fabricated summaries with two readers watching.
-    pub messages: Vec<MessageDescriptor>,
-    /// The budget actually applied, when the caller asked for more than
-    /// [`SUBAGENT_MAX_TURNS_CEILING`] and was given the ceiling instead; `None` when the caller got
-    /// what it asked for.
-    pub clamped_max_turns: Option<u32>,
-    /// The condition that fired, when the turn stopped on [`StopReason::YieldedToCaller`] —
-    /// which condition, as the caller wrote it. `None` for every other stop reason.
-    pub fired_condition: Option<yield_condition::YieldCondition>,
-    /// The tool message's id the turn stopped at, when it stopped on
-    /// [`StopReason::YieldedToCaller`] — the id a resume-with-replacement names. `None` for
-    /// every other stop reason.
-    pub yielded_message_id: Option<MessageId>,
-    /// What a rewind did to the conversation's worktree — where it now stands and which commits it
-    /// dropped. `None` when the turn rewound nothing, the caller kept the worktree
-    /// (`resetWorktree: false`), or the conversation has no worktree.
-    pub worktree_reset: Option<WorktreeReset>,
-    /// What the turn's sync merged from the caller before it ran — `None` when nothing was merged
-    /// (no worktree, an unchanged caller, or `syncWorktree: false`).
-    pub worktree_sync: Option<WorktreeSync>,
-    /// The request the turn yielded on, when it stopped on [`StopReason::PermissionRequested`];
-    /// `None` for every other stop reason.
-    pub permission_request: Option<PermissionRequestView>,
-}
-
-impl PromptOutcome {
-    /// An outcome with no per-turn transcript and no clamp to report — the shape of every
-    /// construction site that is not a subagent turn loop.
-    pub fn new(stop_reason: StopReason, content: Vec<ContentBlock>, usage: TokenUsage) -> Self {
-        Self {
-            stop_reason,
-            content,
-            usage,
-            messages: Vec::new(),
-            clamped_max_turns: None,
-            fired_condition: None,
-            yielded_message_id: None,
-            worktree_reset: None,
-            worktree_sync: None,
-            permission_request: None,
-        }
-    }
-}
-
-/// Error from a subagent session or the codebase-access layer it uses internally.
-#[derive(Debug)]
-pub struct SubagentError(String);
-
-impl std::fmt::Display for SubagentError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl std::error::Error for SubagentError {}
-
-impl SubagentError {
-    /// A request option that acts on an OpenAI-loop transcript, sent to a coding agent — which
-    /// keeps its own history and exposes none of it to rewind, correct or condition on.
-    pub fn unsupported_by_coding_agent(option: &str) -> Self {
-        SubagentError(format!(
-            "`{option}` is not supported by a coding agent: it acts on a model-loop transcript, and a \
-             coding agent keeps its own"
-        ))
-    }
-}
-
-impl From<String> for SubagentError {
-    fn from(message: String) -> Self {
-        SubagentError(message)
-    }
-}
-
-impl From<&str> for SubagentError {
-    fn from(message: &str) -> Self {
-        SubagentError(message.to_string())
-    }
-}
-
-/// A live, stateful conversation with a subagent. One instance per conversation id.
-#[async_trait]
-pub trait SubagentSession: Send {
-    /// Take one turn on this conversation: ask something new, carry on from where it stopped, or
-    /// rewind to a named message and try again — see [`TurnRequest`].
-    async fn take_turn(&mut self, request: TurnRequest) -> Result<PromptOutcome, SubagentError>;
-
-    /// Ask this conversation a new question under the agent definition's own turn budget — the
-    /// plain case, and the one nearly every caller wants.
-    async fn prompt(&mut self, text: &str) -> Result<PromptOutcome, SubagentError>;
-
-    /// The model this conversation talks to (e.g. an Ollama tag or a hosted model id).
-    fn model(&self) -> &str;
-
-    /// Running token total across every `prompt()` call made on this session.
-    fn cumulative_usage(&self) -> TokenUsage;
-
-    /// What this conversation's history currently costs to send — the most recent turn's prompt
-    /// tokens.
-    ///
-    /// Occupancy, not spend. [`Self::cumulative_usage`]'s input figure is the sum of every turn's
-    /// prompt, and every turn re-sends the whole history, so it is a sum of growing prefixes that
-    /// over-counts the window several times over: a caller watching it cannot tell a nearly-full
-    /// conversation from one that has merely run many cheap turns.
-    fn context_tokens(&self) -> u64;
-
-    /// The last `max_messages` messages of the history, oldest first, each truncated to a bound.
-    ///
-    /// Verbatim where the handoff brief is lossy: sometimes the useful thing is exactly where the
-    /// agent was standing when it stopped. Answers for a conversation that has already exhausted
-    /// its context — such a conversation is unpromptable, but it is not unreadable, and it stays in
-    /// the open table until it is cancelled.
-    ///
-    /// Bounded per message so that reading the tail of one full context cannot fill the reader's
-    /// own.
-    fn tail(&self, max_messages: usize) -> Vec<String>;
-
-    /// The updates this conversation streams as its turns run, or `None` when it does not stream: a
-    /// model loop answers each turn whole, when the turn ends.
-    ///
-    /// The receiver carries only what is sent after it is created, so a caller takes it before the
-    /// first turn runs. Every call returns a receiver of the same stream.
-    fn updates(&self) -> Option<tokio::sync::broadcast::Receiver<tddy_agent_backend::AcpUpdate>> {
-        None
-    }
-
-    /// The handle a permission request this conversation parks is answered through, or `None` when
-    /// the conversation parks none. The daemon's `AnswerAgentPermission` reaches a conversation's
-    /// parked requests through it, without holding the conversation's own lock.
-    fn permission_answerer(&self) -> Option<std::sync::Arc<dyn PermissionAnswering>> {
-        None
-    }
-
-    /// The handle this conversation's running turn is cancelled through while the conversation stays
-    /// open, or `None` when a turn cannot be cancelled on its own (a model loop: its cancel closes the
-    /// conversation). Read once when the conversation opens and held beside it, because a running
-    /// turn holds the conversation's own lock.
-    fn turn_canceller(&self) -> Option<std::sync::Arc<dyn TurnCancelling>> {
-        None
-    }
-}
-
-/// Cancels a conversation's running turn and keeps the conversation: a coding agent's ACP
-/// `session/cancel`. A request the turn is parked on is answered as cancelled first.
-#[async_trait]
-pub trait TurnCancelling: Send + Sync {
-    /// Cancel the running turn, if any, and return once it has ended (or the cancel's own bound has
-    /// passed). With no turn running there is nothing to cancel, and that is not an error.
-    async fn cancel_turn(&self) -> Result<(), SubagentError>;
-}
-
-/// Boxed async dispatch fn injected by the caller (`tddy-tools`) for managed codebase access.
-/// Takes the capitalized tool name (`"Read"`/`"Glob"`/`"Grep"`) and its JSON args, and returns the
-/// raw result JSON as a string (mirroring `session_tool_client::dispatch_session_tool`'s shape).
-type ManagedDispatchFn = Arc<
-    dyn Fn(String, serde_json::Value) -> Pin<Box<dyn Future<Output = String> + Send>> + Send + Sync,
->;
-
-/// How a subagent's internal READ/GLOB/GREP tool calls reach the codebase.
-pub enum CodebaseAccess {
-    /// Direct host filesystem access (a co-located subagent), through the filesystem port.
-    Local(std::sync::Arc<dyn tddy_fs_contract::Fs>),
-    /// Proxied through an injected dispatch function, keeping `tddy-discovery` free of any
-    /// dependency on `tddy-tools`/`tddy-rpc`/`tddy-stdio`.
-    Managed(ManagedDispatchFn),
-}
-
-impl CodebaseAccess {
-    /// Direct host filesystem access through the disk port — the composition root's
-    /// spelling of the `Local` case.
-    pub fn local(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self::Local(fs)
-    }
-
-    /// Build a [`CodebaseAccess::Managed`] from an async dispatch closure.
-    pub fn managed<F>(dispatch: F) -> Self
-    where
-        F: Fn(String, serde_json::Value) -> Pin<Box<dyn Future<Output = String> + Send>>
-            + Send
-            + Sync
-            + 'static,
-    {
-        CodebaseAccess::Managed(Arc::new(dispatch))
-    }
-
-    /// Parse a dispatch fn's raw result string, surfacing `is_error: true` responses as `Err`
-    /// rather than returning the error envelope as if it were a successful result.
-    fn parse_dispatch_result(result: &str) -> Result<serde_json::Value, SubagentError> {
-        let value: serde_json::Value = serde_json::from_str(result)
-            .map_err(|e| SubagentError(format!("invalid dispatch response JSON: {e}")))?;
-        if value
-            .get("is_error")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false)
-        {
-            let message = value
-                .get("error")
-                .and_then(|v| v.as_str())
-                .unwrap_or("managed dispatch error");
-            return Err(SubagentError(message.to_string()));
-        }
-        Ok(value)
-    }
-
+/// The tool-loop methods on [`CodebaseAccess`]: the reads and writes a subagent's internal tool
+/// loop runs against the codebase it was given. The access enum itself is in the crate's
+/// interface; the loop that drives it is this crate's, so the methods that reach the filesystem
+/// port or the injected dispatch are too.
+pub trait CodebaseAccessExt {
     /// Read a file with the default line cap and no explicit window — a thin alias for
     /// `read_window(path, None, None)`.
-    pub async fn read(&self, path: &str) -> Result<serde_json::Value, SubagentError> {
-        self.read_window(path, None, None).await
-    }
+    fn read(
+        &self,
+        path: &str,
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Read a line window of a file, bounding how much content flows back into the model's context.
-    ///
-    /// `offset` is a 0-based starting line (default 0); `limit` is the maximum number of lines
-    /// (default: every line that remains). The result carries `truncated` (true when more lines
-    /// follow the returned window) and `total_lines` (the file's true length) so the model can page
-    /// with a follow-up `offset` instead of blindly re-reading. An un-windowed read of a file within
-    /// the cap returns its bytes verbatim.
-    pub async fn read_window(
+    fn read_window(
         &self,
         path: &str,
         offset: Option<u64>,
         limit: Option<u64>,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(fs) => {
-                let content = fs
-                    .read_to_string(std::path::Path::new(path))
-                    .map_err(|e| SubagentError(format!("READ {path}: {e}")))?;
-                Ok(window_content(&content, offset, limit))
-            }
-            CodebaseAccess::Managed(dispatch) => {
-                // Forwarded exactly as the model wrote it — including the absence of a window.
-                // This layer used to substitute a 200-line cap for a missing `limit`, which made
-                // an un-windowed read of a 960-line file return its first 200 lines with
-                // `truncated: true`. A model that does not then page re-reads the same window
-                // instead, and session 01a0e285 did precisely that nine times on one file while
-                // its turn latency grew from 6s to 168s. Choosing the window is the model's job;
-                // this layer's job is to carry the choice faithfully, and `truncated` /
-                // `total_lines` come back either way so a model that does page still can.
-                let mut args = serde_json::json!({ "path": path });
-                if let Some(offset) = offset {
-                    args["offset"] = offset.into();
-                }
-                if let Some(limit) = limit {
-                    args["limit"] = limit.into();
-                }
-                let result = dispatch("Read".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
-    /// Match a glob with the default path cap and no explicit window — a thin alias for
-    /// `glob_limited(pattern, None)`.
-    pub async fn glob(&self, pattern: &str) -> Result<serde_json::Value, SubagentError> {
-        self.glob_limited(pattern, None).await
-    }
+    /// Match a glob with the default path cap and no explicit window.
+    fn glob(
+        &self,
+        pattern: &str,
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Match a glob, bounding how many paths flow back into the model's context.
-    ///
-    /// `limit` is the greatest number of paths to return (default [`DEFAULT_GLOB_PATH_CAP`]). The
-    /// result carries `truncated` (true when more paths follow the window) and `total_paths` (the
-    /// match set's true size) so the model can narrow its pattern, or ask for a different window,
-    /// instead of re-searching blind.
-    ///
-    /// The window resolves exactly the way [`Self::read_window`]'s does, and for the same reason:
-    /// on the **managed** path the cap goes *into the request*, because the paths cross the wire
-    /// before anything here could trim them — a cap applied after the transfer bounds the context
-    /// but not the wire, and a cap the daemon never hears about bounds neither. On **Local** the
-    /// paths are already in hand, so the cap is applied to them.
-    pub async fn glob_limited(
+    fn glob_limited(
         &self,
         pattern: &str,
         limit: Option<u64>,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(fs) => {
-                // Matched against the walk of the pattern's static prefix, as
-                // `ToolExecutor::glob` does: `glob::glob` would walk the disk itself.
-                let matcher = glob::Pattern::new(pattern)
-                    .map_err(|e| SubagentError(format!("GLOB pattern error: {e}")))?;
-                let mut paths: Vec<serde_json::Value> = Vec::new();
-                let mut pending = vec![static_prefix(pattern)];
-                while let Some(dir) = pending.pop() {
-                    if matcher.matches_path(&dir) {
-                        if let Some(s) = dir.to_str() {
-                            paths.push(serde_json::Value::String(s.to_string()));
-                        }
-                    }
-                    let Ok(entries) = fs.read_dir(&dir) else {
-                        continue;
-                    };
-                    for entry in entries {
-                        match fs.metadata(&entry).map(|m| m.kind) {
-                            Ok(tddy_fs_contract::FsKind::Dir) => pending.push(entry),
-                            Ok(_) => {
-                                if matcher.matches_path(&entry) {
-                                    if let Some(s) = entry.to_str() {
-                                        paths.push(serde_json::Value::String(s.to_string()));
-                                    }
-                                }
-                            }
-                            Err(_) => continue,
-                        }
-                    }
-                }
-                Ok(capped_results(
-                    paths,
-                    limit,
-                    DEFAULT_GLOB_PATH_CAP,
-                    "paths",
-                    "total_paths",
-                ))
-            }
-            CodebaseAccess::Managed(dispatch) => {
-                let args = serde_json::json!({
-                    "pattern": pattern,
-                    "limit": limit.unwrap_or(DEFAULT_GLOB_PATH_CAP as u64),
-                });
-                let result = dispatch("Glob".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
-    /// Search with the default match cap and no explicit window — a thin alias for
-    /// `grep_limited(pattern, path, None)`.
-    pub async fn grep(
+    /// Search with the default match cap and no explicit window.
+    fn grep(
         &self,
         pattern: &str,
         path: Option<&str>,
-    ) -> Result<serde_json::Value, SubagentError> {
-        self.grep_limited(pattern, path, None).await
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Search, bounding how many matches flow back into the model's context.
-    ///
-    /// `limit` is the greatest number of matches to return (default
-    /// [`DEFAULT_GREP_MATCH_CAP`]); `truncated` and `total_matches` report what the window left
-    /// out. The window resolves the same two ways [`Self::glob_limited`]'s does, for the same
-    /// reason.
-    pub async fn grep_limited(
+    fn grep_limited(
         &self,
         pattern: &str,
         path: Option<&str>,
         limit: Option<u64>,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(fs) => {
-                let re = Regex::new(pattern)
-                    .map_err(|e| SubagentError(format!("GREP invalid regex {pattern:?}: {e}")))?;
-                let matches = scan_local(&**fs, &re, path);
-                Ok(capped_results(
-                    matches,
-                    limit,
-                    DEFAULT_GREP_MATCH_CAP,
-                    "matches",
-                    "total_matches",
-                ))
-            }
-            CodebaseAccess::Managed(dispatch) => {
-                let mut args = serde_json::json!({
-                    "pattern": pattern,
-                    "limit": limit.unwrap_or(DEFAULT_GREP_MATCH_CAP as u64),
-                });
-                if let Some(p) = path {
-                    args["path"] = serde_json::Value::String(p.to_string());
-                }
-                let result = dispatch("Grep".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Search with context lines around each match — [`Self::grep_limited`] plus the
-    /// `before`/`after` window the call asked for ([`grep_context::GrepContext`]).
-    ///
-    /// Every match entry gains its `context` lines — `{lineNumber, text, relation}` each,
-    /// `before` then `after` in file order — while `truncated`/`total_matches` keep counting
-    /// matches, exactly as they do without context.
-    pub async fn grep_with_context(
+    /// `before`/`after` window the call asked for ([`GrepContext`]).
+    fn grep_with_context(
         &self,
         pattern: &str,
         path: Option<&str>,
         limit: Option<u64>,
-        context: grep_context::GrepContext,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(fs) => {
-                let re = Regex::new(pattern)
-                    .map_err(|e| SubagentError(format!("GREP invalid regex {pattern:?}: {e}")))?;
-                let matches =
-                    grep_context::with_local_windows(&**fs, scan_local(&**fs, &re, path), context);
-                Ok(capped_results(
-                    matches,
-                    limit,
-                    DEFAULT_GREP_MATCH_CAP,
-                    "matches",
-                    "total_matches",
-                ))
-            }
-            CodebaseAccess::Managed(dispatch) => {
-                let mut args = serde_json::json!({
-                    "pattern": pattern,
-                    "before": context.before,
-                    "after": context.after,
-                });
-                if let Some(p) = path {
-                    args["path"] = serde_json::Value::String(p.to_string());
-                }
-                if let Some(l) = limit {
-                    args["limit"] = serde_json::Value::from(l);
-                }
-                let result = dispatch("Grep".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+        context: GrepContext,
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
-    /// The mutation tools are Managed-only: the host tool engine confines every path to the
-    /// session/repo roots, exactly as it does for the main agent's own writes. `Local` has no
-    /// confinement layer, so a local-mode subagent must not be grantable unrestricted host
-    /// writes by a YAML `tools:` entry alone.
-    fn reject_local_mutation(tool: &str) -> SubagentError {
-        SubagentError(format!(
-            "{tool}: write tools require managed codebase access (local subagents are read-only)"
-        ))
-    }
-
-    /// Write `contents` to `path` (Managed-only; see [`Self::reject_local_mutation`]).
-    pub async fn write(
+    /// Write `contents` to `path` (Managed-only).
+    fn write(
         &self,
         path: &str,
         contents: &str,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(_) => Err(Self::reject_local_mutation("WRITE")),
-            CodebaseAccess::Managed(dispatch) => {
-                let args = serde_json::json!({ "path": path, "contents": contents });
-                let result = dispatch("Write".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Replace the unique occurrence of `old_string` in `path` with `new_string` (Managed-only).
-    pub async fn str_replace(
+    fn str_replace(
         &self,
         path: &str,
         old_string: &str,
         new_string: &str,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(_) => Err(Self::reject_local_mutation("STR_REPLACE")),
-            CodebaseAccess::Managed(dispatch) => {
-                let args = serde_json::json!({
-                    "path": path,
-                    "old_string": old_string,
-                    "new_string": new_string,
-                });
-                let result = dispatch("StrReplace".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Delete the file at `path` (Managed-only).
-    pub async fn delete(&self, path: &str) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(_) => Err(Self::reject_local_mutation("DELETE")),
-            CodebaseAccess::Managed(dispatch) => {
-                let args = serde_json::json!({ "path": path });
-                let result = dispatch("Delete".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    fn delete(
+        &self,
+        path: &str,
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
-    /// Run a shell command in the workspace (Managed-only, like the file-mutation tools: a command
-    /// is free to write anywhere, so it needs the host tool engine's confinement).
-    pub async fn shell(
+    /// Run a shell command in the workspace (Managed-only).
+    fn shell(
         &self,
         command: &str,
         block_until_ms: Option<u64>,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(_) => Err(Self::reject_local_mutation("SHELL")),
-            CodebaseAccess::Managed(dispatch) => {
-                let mut args = serde_json::json!({ "command": command });
-                if let Some(ms) = block_until_ms {
-                    args["block_until_ms"] = serde_json::json!(ms);
-                }
-                let result = dispatch("Shell".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
-    /// The tools that exist only as host-engine capabilities: a `Local` subagent has no job table,
-    /// no diagnostics feed and no semantic index of its own, so the honest answer is a typed
-    /// refusal rather than an empty result that reads like "nothing found".
-    fn reject_local_engine_tool(tool: &str) -> SubagentError {
-        SubagentError(format!(
-            "{tool}: this tool requires managed codebase access (the host tool engine provides it; \
-             local subagents have no equivalent)"
-        ))
-    }
-
-    /// Wait for a background shell job started by [`Self::shell`] (Managed-only; see
-    /// [`Self::reject_local_engine_tool`]).
-    pub async fn await_job(
+    /// Wait for a background shell job started by [`Self::shell`] (Managed-only).
+    fn await_job(
         &self,
         args: serde_json::Value,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(_) => Err(Self::reject_local_engine_tool("AWAIT")),
-            CodebaseAccess::Managed(dispatch) => {
-                let result = dispatch("Await".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Read linting diagnostics for the workspace (Managed-only).
-    pub async fn read_lints(&self, path: Option<&str>) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(_) => Err(Self::reject_local_engine_tool("READ_LINTS")),
-            CodebaseAccess::Managed(dispatch) => {
-                let mut args = serde_json::json!({});
-                if let Some(p) = path {
-                    args["path"] = serde_json::Value::String(p.to_string());
-                }
-                let result = dispatch("ReadLints".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    fn read_lints(
+        &self,
+        path: Option<&str>,
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 
     /// Search the codebase semantically (Managed-only).
-    pub async fn semantic_search(
+    fn semantic_search(
         &self,
         query: &str,
         path: Option<&str>,
-    ) -> Result<serde_json::Value, SubagentError> {
-        match self {
-            CodebaseAccess::Local(_) => Err(Self::reject_local_engine_tool("SEMANTIC_SEARCH")),
-            CodebaseAccess::Managed(dispatch) => {
-                let mut args = serde_json::json!({ "query": query });
-                if let Some(p) = path {
-                    args["path"] = serde_json::Value::String(p.to_string());
-                }
-                let result = dispatch("SemanticSearch".to_string(), args).await;
-                Self::parse_dispatch_result(&result)
-            }
-        }
-    }
+    ) -> impl std::future::Future<Output = Result<serde_json::Value, SubagentError>> + Send;
 }
 
-/// Default number of paths a single un-windowed GLOB returns before truncating.
-///
-/// 200 because a path is about the size of a line of source, so 200 of them cost a few thousand
-/// tokens — affordable in the 32k window a fast local agent runs in, and enough to see the shape
-/// of a directory. Session 01a0e200's `GLOB **/*` returned 408,282 bytes of tree into exactly
-/// such a window.
-///
-/// Unlike `READ`, this one is still applied when the model names no `limit`: `GLOB` has no
-/// `offset`, so a truncated match set cannot be paged and the cap is the only bound there is.
-/// See `docs/dev/todo/2026-09-27-glob-and-grep-cannot-be-paged.md`.
-pub const DEFAULT_GLOB_PATH_CAP: usize = 200;
+/// The mutation tools are Managed-only: the host tool engine confines every path to the
+/// session/repo roots, exactly as it does for the main agent's own writes. `Local` has no
+/// confinement layer, so a local-mode subagent must not be grantable unrestricted host
+/// writes by a YAML `tools:` entry alone.
+fn reject_local_mutation(tool: &str) -> SubagentError {
+    SubagentError(format!(
+        "{tool}: write tools require managed codebase access (local subagents are read-only)"
+    ))
+}
 
-/// Default number of matches a single un-windowed GREP returns before truncating.
-///
-/// Half [`DEFAULT_GLOB_PATH_CAP`] because a match is not a path: each one carries the matching
-/// line's whole text alongside the file and line number, so it costs several times what a path
-/// does, and 100 of them is the same order of context as 200 paths. The `GREP` that ran in
-/// session 01a0e200's fatal turn returned 180,475 bytes.
-pub const DEFAULT_GREP_MATCH_CAP: usize = 100;
+/// The tools that exist only as host-engine capabilities: a `Local` subagent has no job table,
+/// no diagnostics feed and no semantic index of its own, so the honest answer is a typed
+/// refusal rather than an empty result that reads like "nothing found".
+fn reject_local_engine_tool(tool: &str) -> SubagentError {
+    SubagentError(format!(
+        "{tool}: this tool requires managed codebase access (the host tool engine provides it; \
+         local subagents have no equivalent)"
+    ))
+}
 
 /// Apply a result window to a search's `results`, as `{<field>, truncated, <total_field>}`.
 ///
@@ -778,54 +255,308 @@ fn static_prefix(pattern: &str) -> std::path::PathBuf {
     prefix
 }
 
-/// Canonical exec-tool names a subagent can declare as replaced (mirrors
-/// `tddy_sandbox::workspace_exec_tool_names()`; kept local to avoid a cross-crate dependency for a
-/// name list).
-const CANONICAL_EXEC_TOOL_NAMES: &[&str] = &[
-    "Read",
-    "Write",
-    "StrReplace",
-    "Delete",
-    "Grep",
-    "Glob",
-    "Shell",
-    "Await",
-    "ReadLints",
-    "SemanticSearch",
-];
+impl CodebaseAccessExt for CodebaseAccess {
+    async fn read(&self, path: &str) -> Result<serde_json::Value, SubagentError> {
+        self.read_window(path, None, None).await
+    }
 
-/// Normalize a list of free-form tool-name tokens against the canonical exec-tool catalog: trim,
-/// case-insensitive match, canonical casing, drop unrecognized tokens (never fabricate a tool
-/// name), de-duplicate preserving first-occurrence order.
-pub fn normalize_replaced_tools(tools: &[String]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for token in tools {
-        let token = token.trim();
-        if token.is_empty() {
-            continue;
-        }
-        if let Some(canonical) = CANONICAL_EXEC_TOOL_NAMES
-            .iter()
-            .find(|canonical| canonical.eq_ignore_ascii_case(token))
-        {
-            let canonical = canonical.to_string();
-            if !out.contains(&canonical) {
-                out.push(canonical);
+    /// `offset` is a 0-based starting line (default 0); `limit` is the maximum number of lines
+    /// (default: every line that remains). The result carries `truncated` (true when more lines
+    /// follow the returned window) and `total_lines` (the file's true length) so the model can page
+    /// with a follow-up `offset` instead of blindly re-reading. An un-windowed read of a file within
+    /// the cap returns its bytes verbatim.
+    async fn read_window(
+        &self,
+        path: &str,
+        offset: Option<u64>,
+        limit: Option<u64>,
+    ) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(fs) => {
+                let content = fs
+                    .read_to_string(std::path::Path::new(path))
+                    .map_err(|e| SubagentError(format!("READ {path}: {e}")))?;
+                Ok(window_content(&content, offset, limit))
+            }
+            CodebaseAccess::Managed(dispatch) => {
+                // Forwarded exactly as the model wrote it — including the absence of a window.
+                // This layer used to substitute a 200-line cap for a missing `limit`, which made
+                // an un-windowed read of a 960-line file return its first 200 lines with
+                // `truncated: true`. A model that does not then page re-reads the same window
+                // instead, and session 01a0e285 did precisely that nine times on one file while
+                // its turn latency grew from 6s to 168s. Choosing the window is the model's job;
+                // this layer's job is to carry the choice faithfully, and `truncated` /
+                // `total_lines` come back either way so a model that does page still can.
+                let mut args = serde_json::json!({ "path": path });
+                if let Some(offset) = offset {
+                    args["offset"] = offset.into();
+                }
+                if let Some(limit) = limit {
+                    args["limit"] = limit.into();
+                }
+                let result = dispatch("Read".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
             }
         }
     }
-    out
-}
 
-/// Deduped, canonical union of every def's own `replaces` list. Pure aggregation: a def's own
-/// `replaces` is the only source of a withdrawn tool — no name is special-cased and no override
-/// widens the set (see docs/ft/daemon/session-agent-roster.md § Tool replacement, without
-/// behaviour).
-pub fn resolve_replaced_tools_for_defs(
-    defs: &[crate::agent_def::SpecializedAgentDef],
-) -> Vec<String> {
-    let combined: Vec<String> = defs.iter().flat_map(|def| def.replaces.clone()).collect();
-    normalize_replaced_tools(&combined)
+    async fn glob(&self, pattern: &str) -> Result<serde_json::Value, SubagentError> {
+        self.glob_limited(pattern, None).await
+    }
+
+    /// `limit` is the greatest number of paths to return (default [`DEFAULT_GLOB_PATH_CAP`]). The
+    /// result carries `truncated` (true when more paths follow the window) and `total_paths` (the
+    /// match set's true size) so the model can narrow its pattern, or ask for a different window,
+    /// instead of re-searching blind.
+    ///
+    /// The window resolves exactly the way [`Self::read_window`]'s does, and for the same reason:
+    /// on the **managed** path the cap goes *into the request*, because the paths cross the wire
+    /// before anything here could trim them — a cap applied after the transfer bounds the context
+    /// but not the wire, and a cap the daemon never hears about bounds neither. On **Local** the
+    /// paths are already in hand, so the cap is applied to them.
+    async fn glob_limited(
+        &self,
+        pattern: &str,
+        limit: Option<u64>,
+    ) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(fs) => {
+                // Matched against the walk of the pattern's static prefix, as
+                // `ToolExecutor::glob` does: `glob::glob` would walk the disk itself.
+                let matcher = glob::Pattern::new(pattern)
+                    .map_err(|e| SubagentError(format!("GLOB pattern error: {e}")))?;
+                let mut paths: Vec<serde_json::Value> = Vec::new();
+                let mut pending = vec![static_prefix(pattern)];
+                while let Some(dir) = pending.pop() {
+                    if matcher.matches_path(&dir) {
+                        if let Some(s) = dir.to_str() {
+                            paths.push(serde_json::Value::String(s.to_string()));
+                        }
+                    }
+                    let Ok(entries) = fs.read_dir(&dir) else {
+                        continue;
+                    };
+                    for entry in entries {
+                        match fs.metadata(&entry).map(|m| m.kind) {
+                            Ok(tddy_fs_contract::FsKind::Dir) => pending.push(entry),
+                            Ok(_) => {
+                                if matcher.matches_path(&entry) {
+                                    if let Some(s) = entry.to_str() {
+                                        paths.push(serde_json::Value::String(s.to_string()));
+                                    }
+                                }
+                            }
+                            Err(_) => continue,
+                        }
+                    }
+                }
+                Ok(capped_results(
+                    paths,
+                    limit,
+                    DEFAULT_GLOB_PATH_CAP,
+                    "paths",
+                    "total_paths",
+                ))
+            }
+            CodebaseAccess::Managed(dispatch) => {
+                let args = serde_json::json!({
+                    "pattern": pattern,
+                    "limit": limit.unwrap_or(DEFAULT_GLOB_PATH_CAP as u64),
+                });
+                let result = dispatch("Glob".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn grep(
+        &self,
+        pattern: &str,
+        path: Option<&str>,
+    ) -> Result<serde_json::Value, SubagentError> {
+        self.grep_limited(pattern, path, None).await
+    }
+
+    /// `limit` is the greatest number of matches to return (default
+    /// [`DEFAULT_GREP_MATCH_CAP`]); `truncated` and `total_matches` report what the window left
+    /// out. The window resolves the same two ways [`Self::glob_limited`]'s does, for the same
+    /// reason.
+    async fn grep_limited(
+        &self,
+        pattern: &str,
+        path: Option<&str>,
+        limit: Option<u64>,
+    ) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(fs) => {
+                let re = Regex::new(pattern)
+                    .map_err(|e| SubagentError(format!("GREP invalid regex {pattern:?}: {e}")))?;
+                let matches = scan_local(&**fs, &re, path);
+                Ok(capped_results(
+                    matches,
+                    limit,
+                    DEFAULT_GREP_MATCH_CAP,
+                    "matches",
+                    "total_matches",
+                ))
+            }
+            CodebaseAccess::Managed(dispatch) => {
+                let mut args = serde_json::json!({
+                    "pattern": pattern,
+                    "limit": limit.unwrap_or(DEFAULT_GREP_MATCH_CAP as u64),
+                });
+                if let Some(p) = path {
+                    args["path"] = serde_json::Value::String(p.to_string());
+                }
+                let result = dispatch("Grep".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    /// Every match entry gains its `context` lines — `{lineNumber, text, relation}` each,
+    /// `before` then `after` in file order — while `truncated`/`total_matches` keep counting
+    /// matches, exactly as they do without context.
+    async fn grep_with_context(
+        &self,
+        pattern: &str,
+        path: Option<&str>,
+        limit: Option<u64>,
+        context: GrepContext,
+    ) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(fs) => {
+                let re = Regex::new(pattern)
+                    .map_err(|e| SubagentError(format!("GREP invalid regex {pattern:?}: {e}")))?;
+                let matches =
+                    grep_context::with_local_windows(&**fs, scan_local(&**fs, &re, path), context);
+                Ok(capped_results(
+                    matches,
+                    limit,
+                    DEFAULT_GREP_MATCH_CAP,
+                    "matches",
+                    "total_matches",
+                ))
+            }
+            CodebaseAccess::Managed(dispatch) => {
+                let mut args = serde_json::json!({
+                    "pattern": pattern,
+                    "before": context.before,
+                    "after": context.after,
+                });
+                if let Some(p) = path {
+                    args["path"] = serde_json::Value::String(p.to_string());
+                }
+                if let Some(l) = limit {
+                    args["limit"] = serde_json::Value::from(l);
+                }
+                let result = dispatch("Grep".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn write(&self, path: &str, contents: &str) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(_) => Err(reject_local_mutation("WRITE")),
+            CodebaseAccess::Managed(dispatch) => {
+                let args = serde_json::json!({ "path": path, "contents": contents });
+                let result = dispatch("Write".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn str_replace(
+        &self,
+        path: &str,
+        old_string: &str,
+        new_string: &str,
+    ) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(_) => Err(reject_local_mutation("STR_REPLACE")),
+            CodebaseAccess::Managed(dispatch) => {
+                let args = serde_json::json!({
+                    "path": path,
+                    "old_string": old_string,
+                    "new_string": new_string,
+                });
+                let result = dispatch("StrReplace".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn delete(&self, path: &str) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(_) => Err(reject_local_mutation("DELETE")),
+            CodebaseAccess::Managed(dispatch) => {
+                let args = serde_json::json!({ "path": path });
+                let result = dispatch("Delete".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn shell(
+        &self,
+        command: &str,
+        block_until_ms: Option<u64>,
+    ) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(_) => Err(reject_local_mutation("SHELL")),
+            CodebaseAccess::Managed(dispatch) => {
+                let mut args = serde_json::json!({ "command": command });
+                if let Some(ms) = block_until_ms {
+                    args["block_until_ms"] = serde_json::json!(ms);
+                }
+                let result = dispatch("Shell".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn await_job(&self, args: serde_json::Value) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(_) => Err(reject_local_engine_tool("AWAIT")),
+            CodebaseAccess::Managed(dispatch) => {
+                let result = dispatch("Await".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn read_lints(&self, path: Option<&str>) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(_) => Err(reject_local_engine_tool("READ_LINTS")),
+            CodebaseAccess::Managed(dispatch) => {
+                let mut args = serde_json::json!({});
+                if let Some(p) = path {
+                    args["path"] = serde_json::Value::String(p.to_string());
+                }
+                let result = dispatch("ReadLints".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
+
+    async fn semantic_search(
+        &self,
+        query: &str,
+        path: Option<&str>,
+    ) -> Result<serde_json::Value, SubagentError> {
+        match self {
+            CodebaseAccess::Local(_) => Err(reject_local_engine_tool("SEMANTIC_SEARCH")),
+            CodebaseAccess::Managed(dispatch) => {
+                let mut args = serde_json::json!({ "query": query });
+                if let Some(p) = path {
+                    args["path"] = serde_json::Value::String(p.to_string());
+                }
+                let result = dispatch("SemanticSearch".to_string(), args).await;
+                CodebaseAccess::parse_dispatch_result(&result)
+            }
+        }
+    }
 }
 
 /// Configuration for constructing a subagent session via [`SubagentRegistry::create`]: everything
@@ -983,9 +714,7 @@ impl ToolDispatch {
         match self {
             ToolDispatch::Ran(_) => None,
             ToolDispatch::NeverRan(error) => Some(error.0.clone()),
-            ToolDispatch::Rejected { tool, violations } => {
-                Some(tool_arguments::rejection_reason(tool, violations))
-            }
+            ToolDispatch::Rejected { tool, violations } => Some(rejection_reason(tool, violations)),
             ToolDispatch::Repeated(repeated) => Some(repeated.to_string()),
         }
     }
@@ -1001,7 +730,7 @@ impl ToolDispatch {
             ToolDispatch::Ran(value) => value.to_string(),
             ToolDispatch::NeverRan(error) => serde_json::json!({ "error": error.0 }).to_string(),
             ToolDispatch::Rejected { tool, violations } => {
-                tool_arguments::rejection_payload(tool, violations).to_string()
+                rejection_payload(tool, violations).to_string()
             }
             ToolDispatch::Repeated(repeated) => repeated.payload().to_string(),
         }
@@ -1125,7 +854,7 @@ async fn dispatch_tool_call(access: &CodebaseAccess, tool_call: &ToolCall) -> To
             let pattern = args["pattern"].as_str().unwrap_or("");
             let path = args["path"].as_str();
             let limit = args["limit"].as_u64();
-            match grep_context::GrepContext::from_args(&args) {
+            match GrepContext::from_args(&args) {
                 Some(context) => {
                     access
                         .grep_with_context(pattern, path, limit, context)
@@ -1547,7 +1276,7 @@ impl SpecializedSubagentSession {
     /// catalog — the read-only discovery trio, the mutation tools and the remaining engine tools —
     /// so a def that doesn't bind `WRITE`/`SHELL`/… never advertises them.
     fn tool_definitions(&self) -> Vec<crate::openai::ToolDefinition> {
-        discovery_tool_definitions()
+        crate::openai::discovery_tool_definitions()
             .into_iter()
             .chain(crate::openai::mutation_tool_definitions())
             .chain(crate::openai::engine_tool_definitions())
@@ -1597,7 +1326,7 @@ impl SpecializedSubagentSession {
     async fn run_one_turn(
         &mut self,
         tools_called: &mut ToolCallTally,
-        yield_conditions: &[yield_condition::YieldCondition],
+        yield_conditions: &[YieldCondition],
     ) -> Result<(Option<PromptOutcome>, TokenUsage), SubagentError> {
         let tools = self.tool_definitions();
         let (step, turn_usage) = send_turn_and_check_final_answer(
@@ -1905,7 +1634,7 @@ impl SpecializedSubagentSession {
     async fn run_turn_loop(
         &mut self,
         max_turns: u32,
-        yield_conditions: &[yield_condition::YieldCondition],
+        yield_conditions: &[YieldCondition],
     ) -> Result<PromptOutcome, SubagentError> {
         let mut call_usage = TokenUsage::default();
         let mut tools_called = ToolCallTally::default();
@@ -2005,7 +1734,7 @@ impl SubagentSession for SpecializedSubagentSession {
         if let Some(replacement) = request.replacement() {
             validate_replacement(replacement).map_err(SubagentError)?;
         }
-        let budget = request.budget_within(self.max_turns);
+        let budget = turn_budget::budget_within(&request, self.max_turns);
         let worktree = self.prepare_turn(&request).await?;
         // Taken after the rewind: what this turn appended is what is new relative to the history
         // it actually ran against.

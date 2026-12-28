@@ -3,7 +3,7 @@
 //! `SandboxPlan` contract rather than `tddy_vm::VmConfig`.
 
 use std::path::{Path, PathBuf};
-use tddy_sandbox::SandboxPlan;
+use tddy_sandbox_api::api::SandboxPlan;
 
 use crate::spawn::QemuBackendOptions;
 
@@ -13,9 +13,13 @@ pub const RUNNER_MOUNT_TAG: &str = "tddy-runner";
 pub const PLAN_MOUNT_TAG: &str = "tddy-plan";
 
 /// Build the `-fsdev`/`-device virtio-9p-pci` argument pair for one
-/// [`tddy_sandbox::MountSpec`], tagged `tag`. `index` distinguishes concurrent fsdevs
+/// [`tddy_sandbox_api::api::MountSpec`], tagged `tag`. `index` distinguishes concurrent fsdevs
 /// (`fs0`, `fs1`, ...). Read-only unless `mount.writable`.
-pub fn ninep_fsdev_args(index: usize, mount: &tddy_sandbox::MountSpec, tag: &str) -> Vec<String> {
+pub fn ninep_fsdev_args(
+    index: usize,
+    mount: &tddy_sandbox_api::api::MountSpec,
+    tag: &str,
+) -> Vec<String> {
     let mut fsdev = format!(
         "local,id=fs{index},path={},security_model=mapped-xattr",
         mount.host.display()
@@ -116,7 +120,7 @@ pub fn qemu_sandbox_argv(plan: &SandboxPlan, opts: &QemuBackendOptions) -> Vec<S
     // Reserved shares for the in-guest runner binary and the guest plan config, placed
     // after the caller-declared mounts so their fsdev ids never collide.
     let runner_index = plan.mounts.len();
-    let runner_mount = tddy_sandbox::MountSpec {
+    let runner_mount = tddy_sandbox_api::api::MountSpec {
         host: opts.runner_dir_path.clone(),
         jail: None,
         writable: false,
@@ -128,7 +132,7 @@ pub fn qemu_sandbox_argv(plan: &SandboxPlan, opts: &QemuBackendOptions) -> Vec<S
     ));
 
     let plan_index = runner_index + 1;
-    let plan_mount = tddy_sandbox::MountSpec {
+    let plan_mount = tddy_sandbox_api::api::MountSpec {
         host: plan_config_dir(opts),
         jail: None,
         writable: false,

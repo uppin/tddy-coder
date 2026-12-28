@@ -1,12 +1,10 @@
 use crate::registry::TaskRegistry;
-use crate::registry::TaskRegistryEvent;
 use crate::registry::TERMINAL_TASK_TTL;
-use crate::task::Retention;
-use crate::task::TaskHandle;
-use crate::task::TaskStatus;
 use crate::task_store::KEPT_TASK_TTL;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_task_contract::TaskRegistryEvent;
+use tddy_task_handle::{Retention, TaskHandle, TaskStatus};
 use tokio::sync::{broadcast, watch};
 
 /// How often the escalation re-checks the task's status while the body has its grace.
@@ -86,8 +84,8 @@ pub(crate) async fn exit_monitor(
         // store, that time is already in the past.
         let finished_ms = handle
             .finished_unix_ms()
-            .unwrap_or_else(crate::task_log::now_unix_ms);
-        let elapsed_ms = crate::task_log::now_unix_ms().saturating_sub(finished_ms);
+            .unwrap_or_else(tddy_task_handle::task_log::now_unix_ms);
+        let elapsed_ms = tddy_task_handle::task_log::now_unix_ms().saturating_sub(finished_ms);
         let remaining = KEPT_TASK_TTL.saturating_sub(Duration::from_millis(elapsed_ms));
         tokio::time::sleep(remaining).await;
         registry.remove(&handle.id).await;

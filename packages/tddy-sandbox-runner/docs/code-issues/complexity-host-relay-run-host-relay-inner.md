@@ -17,6 +17,7 @@
 | 2026-10-22 | 282 | 12 | — | — | PR #670 (`#provider-route` 9/9): +19 (fn line to closing brace) — the reader's sender is a `WeakSender`, upgraded at the RPC and tunnel arms (two `let … else { continue }`), the two answer sends through `send_if_open`. Nesting unchanged; branches and exits not re-derived |
 | 2026-10-25 | 284 | 12 | — | — | **worse** by 2 in PR #762 (`#term-snapshot` 3/4): the reader routes `TerminalOutput` and the new `TerminalResized` arm through `JailTerminalRoute` (outside the function), so the loop gains one arm and a struct literal in place of two `let`s. Deferred with the developer's consent (code issues may be deferred in `#term-snapshot`) |
 | 2026-11-02 | 301 | 12 | — | — | **worse** by 17 in PR #792 (`#agent-tools` 3/12): the `TunnelOpen` arm refuses an undeclared host before `spawn_tunnel` (one `if let Err … continue`). Nesting unchanged. Deferred: stack-shared file |
+| 2026-12-28 | 301 | 12 | — | — | #1476 (`#flat-ports` 6/16): touched by it and **unchanged by it** — the stale `tddy-discovery` dependency was deleted from the package; in this file only the comment above the dispatch that named it was rewritten (the function now stands at `:596`, fn line to closing brace `:896` = 301). Not restructured: the dependent node #1486 (`discovery-ports`) also touches this file |
 
 ## What the tool found
 

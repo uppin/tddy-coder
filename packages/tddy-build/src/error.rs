@@ -1,22 +1,5 @@
-//! Error type for tddy-build.
+//! The error type lives in the build's interface, [`tddy_build_api::api::error`].
+//! Re-exported at the old path for the engine and the crates that stay; new code
+//! should name the interface.
 
-#[derive(Debug, thiserror::Error)]
-pub enum BuildError {
-    #[error("yaml parse error: {0}")]
-    Yaml(String),
-
-    #[error("manifest error: {0}")]
-    Manifest(String),
-
-    #[error("build graph cycle detected: {0}")]
-    Cycle(String),
-
-    #[error("unknown target: {0}")]
-    UnknownTarget(String),
-
-    #[error("io error: {0}")]
-    Io(String),
-
-    #[error("action execution failed: {0}")]
-    Exec(String),
-}
+pub use tddy_build_api::api::error::*;

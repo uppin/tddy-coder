@@ -1,0 +1,138 @@
+name: Bazel web
+
+# The check `Web tests`: builds, type-checks and tests the web packages with Bazel (bazel/web.bzl).
+#
+#   gate        build-gate.yml: a draft skips the work, as every other check does, and so does a pull
+#               request that changes documents only
+#   Web tests   every target tagged `web`, of the packages that declare them. No Rust is compiled
+#   Drop superseded results
+#               deletes the cache entries that a newer one replaces (scripts/bazel-cache.ts)
+#
+# It uses the same GitHub-hosted runners as every other check, and shares no job, cache entry or queue
+# with the Rust checks. All jobs of the account count against one limit of twenty at a time, so this
+# workflow may hold six at most (scripts/bazel-web.test.ts).
+#
+# The cache holds what Bazel built, tested and downloaded. A run starts from the newest entry of master
+# and the newest one of its own branch, and saves both and its own results as the next one, also when a
+# test failed.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# A new push to a pull request cancels the run before it. On master a run finishes: later runs start
+# from its cache entry.
+concurrency:
+  group: web-bazel-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+  checks: write # action-junit-report publishes the test check runs
+  pull-requests: read # the build gate reads a draft's comments for #forcebuild
+
+jobs:
+  gate:
+    uses: ./.github/workflows/build-gate.yml
+
+  web-tests:
+    name: Web tests
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # The key names what the toolchains and rules come from: with other ones, little of an entry is of use.
+      - name: Name the cache entries
+        id: cache
+        env:
+          TOOLS: ${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelversion') }}
+          BRANCH: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+        run: |
+          echo "master=$TOOLS-master" >> "$GITHUB_OUTPUT"
+          echo "own=$TOOLS-${BRANCH//[^A-Za-z0-9]/-}" >> "$GITHUB_OUTPUT"
+
+      - name: Take the results of master
+        uses: actions/cache/restore@v6
+        with:
+          path: &cached |
+            ~/.cache/bazel-disk-cache
+            ~/.cache/bazel-repository-cache
+          key: bazel-changed-web-v1-${{ steps.cache.outputs.master }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bazel-changed-web-v1-${{ steps.cache.outputs.master }}-
+
+      # Files are named by their content, so the two entries add up. On master both are the same one.
+      - name: Take the results of this branch
+        if: steps.cache.outputs.own != steps.cache.outputs.master
+        uses: actions/cache/restore@v6
+        with:
+          path: *cached
+          key: bazel-changed-web-v1-${{ steps.cache.outputs.own }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bazel-changed-web-v1-${{ steps.cache.outputs.own }}-
+
+      # Only the packages that call tddy_web_package are loaded: `//...` would resolve every Rust crate first.
+      # .bazelrc starts tests through a Rust program, which one that is not in Rust passes through; `env` does
+      # the same without a compiler. Bazel keeps no unpacked downloads: they would double the saved entry.
+      - name: Build and test the web packages
+        id: work
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git grep -l '^tddy_web_package(' -- 'packages/*/BUILD.bazel')
+          targets=()
+          for file in "${files[@]}"; do targets+=("//${file%/BUILD.bazel}:all"); done
+          scripts/bazel-run.sh test --keep_going --build_tag_filters=web --test_tag_filters=web \
+            --repo_contents_cache= --run_under=/usr/bin/env "${targets[@]}"
+
+      # Bazel keeps the reports outside the checkout, where the action does not look.
+      - name: Collect the test reports
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        run: |
+          set -euo pipefail
+          logs="$(scripts/bazel-run.sh info bazel-testlogs)"
+          mkdir -p web-reports
+          (cd "$logs" && find . -name test.xml -exec cp --parents {} "$GITHUB_WORKSPACE/web-reports/" \;)
+
+      - name: Annotate the failed tests
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: web-reports/**/test.xml
+          annotate_only: true
+          detailed_summary: true
+
+      - name: Size of the cache
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        run: du -sh ~/.cache/bazel-disk-cache ~/.cache/bazel-repository-cache
+
+      - name: Keep the results for later runs
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        uses: actions/cache/save@v6
+        with:
+          path: *cached
+          key: bazel-changed-web-v1-${{ steps.cache.outputs.own }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  drop-superseded:
+    name: Drop superseded results
+    needs: web-tests
+    if: >-
+      ${{ !cancelled() && needs.web-tests.result != 'skipped'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # gh cache delete
+      contents: read
+      pull-requests: read # which are open
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Delete them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bun scripts/bazel-cache.ts results-retention

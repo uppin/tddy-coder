@@ -17,7 +17,8 @@ use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_sandbox::{
-    clear_context_stale_on, diff_manifests, mark_context_stale_on, ContextEntry, ContextManifest,
+    clear_context_stale_on, context_manifest_of_worktree_on, diff_manifests, mark_context_stale_on,
+    ContextEntry, ContextManifest,
 };
 
 // ---------------------------------------------------------------------------
@@ -87,7 +88,7 @@ impl ATargetRepo {
     }
 
     fn manifest_capped_at(&self, max_bytes: u64) -> ContextManifest {
-        ContextManifest::of_worktree_on(
+        context_manifest_of_worktree_on(
             &git_program(),
             &tddy_fs_testing::DiskFs,
             self.path(),

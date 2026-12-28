@@ -372,6 +372,8 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
                 &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                 s,
                 installed_languages,
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                    as std::sync::Arc<dyn tddy_task_contract::TasksFactory>,
                 git,
             )
             .await?

@@ -4,7 +4,9 @@
 use pretty_assertions::assert_eq;
 use rstest::rstest;
 use tddy_core::pending_question::PendingQuestion;
-use tddy_discovery::subagent::{PermissionChoice, PermissionRequestView, PermissionToolCall};
+use tddy_discovery_api::api::subagent::{
+    PermissionChoice, PermissionRequestView, PermissionToolCall,
+};
 use tddy_session_activity::answers::permission_request_view;
 
 fn a_permission(tool_name: &str, tool_input_json: &str) -> PendingQuestion {

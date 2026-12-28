@@ -1,7 +1,9 @@
-# Bazel build of the Rust crates
+# Bazel build of the Rust crates and the web packages
 
 **Status:** Complete on Linux: every crate of the workspace has a `BUILD.bazel`, no test is left out, and
-Bazel is the only thing that builds the workspace's Rust. The macOS build of `tddy-desktop` has not been run.
+Bazel is the only thing that builds the workspace's Rust. The web packages are starting to join it:
+`tddy-react-commons` builds, type-checks and tests with Bazel; the other web packages and the bundles are
+not on it yet. The macOS build of `tddy-desktop` has not been run.
 
 A build of the Rust workspace **without nix**. Bazel is the only thing that builds this repository's
 Rust: the shipped command-line binaries, what the developer commands run, and CI's tests and lint
@@ -116,6 +118,38 @@ calls it web-only ([ci.md](../../dev/guides/ci.md#rust-inputs-inside-web-package
 
 Git worktree tests run hermetically against the stub git. Each builds its repository in a temporary directory of its
 own, so two runs of one test can be alive at once.
+
+## The web packages
+
+The web packages come to Bazel too, with Aspect Build's JavaScript and TypeScript rules
+([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). **`tddy-react-commons` is
+the first one.** The other library packages, `tddy-web`, `tddy-storybook` and the bundles are not on
+Bazel yet, and `bun install` stays what developers and the Vite dev servers run.
+
+A web package on Bazel gives three targets, one per thing a package gives:
+
+- `:types` type-checks the production sources into `.d.ts` and nothing else. A type error fails the
+  build, and the declarations are what a package that imports this one compiles against, so it needs
+  none of this package's code.
+- `:code` holds the sources, the styles and a `package.json` whose exports carry a `types` entry per
+  TypeScript file, the way a consumer of the compiled package sees one.
+- `:unit` runs the package's tests with a bun that `MODULE.bazel` pins by checksum, and fails when one
+  of the package's test files did not run.
+
+The npm packages are downloaded from the public registry, every archive held to the checksum the lock
+names. Bazel runs no npm package's install script, and the lock cannot be derived while an npm package
+with an unlisted one exists
+([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)).
+
+A host that cannot reach the public registry runs `scripts/bazel-host-registry.sh` once. Its private
+registry then answers every npm download, and when it does not answer, the download fails: nothing
+falls back to the public registry
+([guide § The npm registry of a host](../../dev/guides/bazel.md#the-npm-registry-of-a-host)).
+
+CI runs the same targets in the check **`Web tests`**, on the same GitHub-hosted runners as every
+other check, in a workflow of its own
+([ci.md § Web tests](../../dev/guides/ci.md#web-tests)). It is not one of the required checks, and it
+shares no job, cache entry or queue with the Rust checks.
 
 ## Acceptance criteria
 

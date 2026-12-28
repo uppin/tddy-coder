@@ -190,7 +190,7 @@ impl AnOrchestrator {
             ),
         )
         .expect("write orchestrator metadata");
-        tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &dir,
             Changeset {

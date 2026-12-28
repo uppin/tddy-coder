@@ -51,7 +51,7 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
-use tddy_sandbox::{ContextEntry, ContextManifest, ContextReach};
+use tddy_sandbox::{context_manifest_of_worktree_on, ContextEntry, ContextReach};
 use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry,
 };
@@ -136,7 +136,7 @@ pub fn context_agent_for_session(meta: &tddy_core::SessionMetadata) -> SessionCo
 
 /// Every allow-listed path under `worktree_root`, with the hash that says whether it moved.
 ///
-/// The walk is [`ContextManifest::of_worktree`]'s, shared with the copier and the syncer on purpose:
+/// The walk is [`tddy_sandbox::ContextManifest::of_worktree`]'s, shared with the copier and the syncer on purpose:
 /// a second traversal with its own idea of containment is how a manifest ends up advertising a path
 /// the reader then refuses. A symlink travels as a link, its `symlink_target` set; one whose target
 /// escapes the root or is withheld is skipped there, so it is absent here too.
@@ -157,7 +157,7 @@ pub fn context_manifest(
         "context_manifest: worktree_root={worktree_root:?} globs={globs:?} max_bytes={max_bytes}"
     );
     let manifest =
-        ContextManifest::of_worktree_on(git, fs, worktree_root, globs, guidance_files, max_bytes)
+        context_manifest_of_worktree_on(git, fs, worktree_root, globs, guidance_files, max_bytes)
             .map_err(|e| {
             log::error!("context_manifest: walking {worktree_root:?} failed: {e}");
             Status::internal(format!("failed to build context manifest: {e}"))

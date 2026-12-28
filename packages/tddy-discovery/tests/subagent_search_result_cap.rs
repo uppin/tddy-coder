@@ -19,7 +19,9 @@
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use tddy_discovery::openai::discovery_tool_definitions;
-use tddy_discovery::subagent::{CodebaseAccess, DEFAULT_GLOB_PATH_CAP, DEFAULT_GREP_MATCH_CAP};
+use tddy_discovery::subagent::{
+    CodebaseAccess, CodebaseAccessExt, DEFAULT_GLOB_PATH_CAP, DEFAULT_GREP_MATCH_CAP,
+};
 
 /// Comfortably more matches than the cap, so a capped answer and an uncapped one differ.
 const MORE_FILES_THAN_THE_CAP: usize = DEFAULT_GLOB_PATH_CAP + 50;

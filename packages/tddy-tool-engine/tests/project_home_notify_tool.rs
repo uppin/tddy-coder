@@ -2,11 +2,11 @@
 //! `ProjectHomeNotifyPort::notify_operator`, which `tddy-daemon-rpc`'s
 //! `notify_operator_tool_acceptance.rs` exercises end to end.
 //!
-//! The limits are `tddy-tools notify`'s (`tddy_daemon_kernel::agent_notification_limits`): a
+//! The limits are `tddy-tools notify`'s (`tddy_daemon_kernel_api::api::agent_notification_limits`): a
 //! standing-role session is refused exactly what the CLI is.
 
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::agent_notification_limits::{MAX_BODY_CHARS, MAX_TITLE_CHARS};
+use tddy_daemon_kernel_api::api::agent_notification_limits::{MAX_BODY_CHARS, MAX_TITLE_CHARS};
 use tddy_service_interface::proto::activity::NotificationLevel;
 use tddy_tool_engine::project_home_notify_tools::{
     is_project_home_notify_tool, notify_operator_tool_def, NotifyOperatorArgs, OperatorNotice,

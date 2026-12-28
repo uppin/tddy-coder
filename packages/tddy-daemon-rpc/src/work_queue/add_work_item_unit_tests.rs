@@ -75,7 +75,7 @@ fn write_unit_changeset(session_dir: &std::path::Path, recipe: Option<&str>) {
         recipe: recipe.map(str::to_string),
         ..Changeset::default()
     };
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         session_dir,
         changeset,
@@ -94,7 +94,7 @@ fn write_unit_changeset_naming_a_store_stack(
         recipe: recipe.map(str::to_string),
         ..Changeset::default()
     };
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         session_dir,
         changeset,
@@ -228,7 +228,7 @@ async fn add_work_item_succeeds_for_a_pr_stack_orchestrator_session() {
     assert_eq!(parsed["nodes"][0]["title"], "Add auth middleware");
     assert_eq!(parsed["nodes"][0]["parents"], serde_json::json!([]));
     assert_eq!(
-        tddy_changeset::work_queue_fixtures::stack_on_disk(
+        tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &session_dir
         )

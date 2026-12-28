@@ -16,7 +16,7 @@ use tddy_lsp::{
     DocumentSource, LanguageId, LaunchSpec, LspAllowList, LspClient, LspKey, LspRegistry,
     LspService,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 const A_SOURCE_FILE: &str = "file:///workspace/src/lib.rs";
 const ANOTHER_SOURCE_FILE: &str = "file:///workspace/src/main.rs";
@@ -27,7 +27,7 @@ fn a_registry() -> LspRegistry {
         LanguageId::RUST,
         LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")),
     );
-    LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
 }
 
 fn a_workspace() -> LspKey {

@@ -23,7 +23,7 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
-tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
+tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt"] }
 tddy-workflow = { path = "../tddy-workflow" }

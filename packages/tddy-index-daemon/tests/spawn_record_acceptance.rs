@@ -33,8 +33,12 @@ fn a_host_recording_to(record: &Path) -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
-            .with_spawn_observer(Arc::new(sink)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        )
+        .with_spawn_observer(Arc::new(sink)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }

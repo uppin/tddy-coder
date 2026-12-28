@@ -36,7 +36,7 @@ use std::sync::Mutex;
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
-use tddy_sandbox::SandboxError;
+use tddy_sandbox_api::api::SandboxError;
 use tddy_service::proto::exec_tools::ExecuteToolResponse;
 
 const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a44";
@@ -288,12 +288,32 @@ async fn a_sandboxed_workspace_session_served_by(
 
 impl SeededWorkspace {
     /// The path the 2026-09-26 incident took: a roster agent this daemon serves locally.
-    fn agent_codebase_access(&self) -> tddy_discovery::subagent::CodebaseAccess {
+    fn agent_codebase_access(&self) -> tddy_discovery_api::api::subagent::CodebaseAccess {
         self.service.agent_roster().local_agent_codebase_access(
             &self.session_id,
             &self.session_dir,
             AGENT_ID,
             TEST_TOKEN,
+        )
+    }
+
+    /// One tool call as the agent's loop drives it: the tool name and args handed to the
+    /// managed dispatch [`Self::agent_codebase_access`] holds, answered through the
+    /// interface's own result parser. The same call the discovery crate's loop methods run
+    /// on the `Managed` variant, driven here through the interface crate so this test names
+    /// no implementation.
+    async fn agent_tool_call(
+        &self,
+        tool_name: &str,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, tddy_discovery_api::api::subagent::SubagentError> {
+        let tddy_discovery_api::api::subagent::CodebaseAccess::Managed(dispatch) =
+            self.agent_codebase_access()
+        else {
+            panic!("a roster agent this daemon serves locally holds managed access");
+        };
+        tddy_discovery_api::api::subagent::CodebaseAccess::parse_dispatch_result(
+            &dispatch(tool_name.to_string(), args).await,
         )
     }
 
@@ -318,8 +338,7 @@ async fn a_tool_call_that_hits_a_dead_jail_relaunches_it_once_and_succeeds_on_th
 
     // When an agent reads a file
     let result = workspace
-        .agent_codebase_access()
-        .read("src/main.rs")
+        .agent_tool_call("Read", serde_json::json!({ "path": "src/main.rs" }))
         .await
         .expect("the rebuilt jail answers");
 
@@ -349,7 +368,9 @@ async fn a_tool_that_ran_and_failed_does_not_relaunch_the_jail() {
     let workspace = a_sandboxed_workspace_session_served_by(provisioner).await;
 
     // When an agent runs something that exits non-zero
-    let result = workspace.agent_codebase_access().read("src/gone.rs").await;
+    let result = workspace
+        .agent_tool_call("Read", serde_json::json!({ "path": "src/gone.rs" }))
+        .await;
 
     // Then the failure is the caller's to handle, and the jail was left alone
     assert!(result.is_err(), "a failing tool is still a failing tool");
@@ -372,7 +393,9 @@ async fn a_second_transport_failure_is_reported_rather_than_relaunched_again() {
     let workspace = a_sandboxed_workspace_session_served_by(provisioner).await;
 
     // When an agent reads a file
-    let result = workspace.agent_codebase_access().read("src/main.rs").await;
+    let result = workspace
+        .agent_tool_call("Read", serde_json::json!({ "path": "src/main.rs" }))
+        .await;
 
     // Then the caller is told, after exactly one rebuild
     let error = result
@@ -403,8 +426,7 @@ async fn the_replaced_jail_is_stopped_when_it_is_rebuilt() {
 
     // When the call goes through the rebuild
     workspace
-        .agent_codebase_access()
-        .read("src/main.rs")
+        .agent_tool_call("Read", serde_json::json!({ "path": "src/main.rs" }))
         .await
         .expect("the rebuilt jail answers");
 
@@ -425,8 +447,13 @@ async fn a_jailed_sessions_tools_never_reach_the_host_worktree_when_a_relaunch_f
 
     // When an agent tries to write to the worktree
     let result = workspace
-        .agent_codebase_access()
-        .write(A_CANARY, "written by the host tool engine")
+        .agent_tool_call(
+            "Write",
+            serde_json::json!({
+                "path": A_CANARY,
+                "contents": "written by the host tool engine"
+            }),
+        )
         .await;
 
     // Then the call failed and the host's copy is exactly as it was

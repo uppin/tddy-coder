@@ -24,18 +24,19 @@ prost = "0.13"
 # and to plain text. Approved by the developer 2026-10-25 (`#home-inbox` 1/8). Already in Cargo.lock
 # through the workspace's transitive dependencies.
 pulldown-cmark = { version = "0.13", default-features = false }
+# `DaemonConfig` and the config value types: a value library of their own, so a caller that needs
+# only the config needs no edge into this kernel.
+tddy-daemon-kernel-config = { path = "config" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
-# users.yaml's model and validation, shared with the other reader (`#agent-tools` 33/33). An
-# internal crate depending on serde/serde_yaml only: nothing new in Cargo.lock but itself.
-tddy-users-file = { path = "../tddy-users-file" }
 tddy-core = { path = "../tddy-core" }
 # `DaemonConfig::agent_warmup_options` answers in `tddy_discovery`'s own `WarmupOptions`, so the
 # config block and what consumes it cannot disagree about the shape.
 tddy-discovery = { path = "../tddy-discovery" }
-# `DaemonConfig::sandbox_cgroup_config` returns `tddy_sandbox::CgroupConfig` — the config type is
-# the sandbox crate's, and the daemon's YAML block is a serde mirror of it.
+# `DaemonConfig::sandbox_cgroup_config` returns the sandbox `:api`'s `CgroupConfig` — the config type
+# is the interface's (`//packages/tddy-sandbox/api` in BUILD.bazel); this stands in for cargo, where
+# the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-metrics = { path = "../tddy-metrics" }

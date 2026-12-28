@@ -325,7 +325,7 @@ impl super::WorkQueueRpcHandler {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use tddy_changeset::work_queue_fixtures::{a_stack_host, A_PROJECT};
+    use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, A_PROJECT};
     use tddy_core::changeset::{WorkItem, WorkQueue};
     use tddy_session_lifecycle::test_util::{signing_test_host_as, TEST_USER};
     use tddy_work_queue::schedule::{Schedule, ScheduleKind};

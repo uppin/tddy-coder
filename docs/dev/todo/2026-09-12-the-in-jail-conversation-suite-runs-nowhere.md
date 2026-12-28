@@ -57,11 +57,14 @@ Open and unchanged — and it cost that change a real piece of coverage, which i
 while the cost is visible.
 
 **One correction to the path.** This entry reads as though the suite lives under
-`packages/tddy-daemon/tests/`. It is
+    `packages/tddy-daemon/tests/`. It is
 `packages/tddy-daemon-rpc/tests/in_jail_conversation_acceptance.rs`, and the gate is at `:28`.
 It is **not** `#[ignore]`d: it is `#![cfg(target_os = "macos")]` while every CI job is
 `runs-on: ubuntu-*` (`.github/workflows/ci.yml:35,73,148,275,318,354`), so on CI it compiles to an
-empty binary — which is this entry's point, stated more precisely.
+empty binary — which is this entry's point, stated more precisely. *(2026-12-28, #1473: the suite
+moved to `packages/tddy-daemon-rpc/whole/wiring-tests/tests/in_jail_conversation_acceptance.rs` —
+it needs the sandbox implementation, which `tddy-daemon-rpc` itself may not depend on. It still
+runs on macOS only.)*
 
 **What it blocked.** That change added `ResumeAgentConversation` to `session_agents.proto` and to
 the in-jail relay allowlist. This suite is the only one that would drive an in-jail agent opening,

@@ -22,7 +22,7 @@ use tddy_daemon_sandbox::workspace_tool_sandbox::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_rpc::{Request, Status};
-use tddy_sandbox::SandboxError;
+use tddy_sandbox_api::api::SandboxError;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::exec_tools::{
     ExecuteToolRequest as ConnExecuteToolRequest, ExecuteToolResponse as ConnExecuteToolResponse,

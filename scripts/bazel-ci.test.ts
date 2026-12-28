@@ -681,11 +681,45 @@ esac
       "khronos-egl-no-pkg-config.patch",
       "wayland-sys-no-pkg-config.patch",
       "libspa-sys-manifest-dir.patch",
+      "scratch-out-dir-at-run-time.patch",
     ]);
     for (const patch of patches) {
       expect(existsSync(join(ROOT, "bazel", patch))).toBe(true);
       expect(build).toContain(`"${patch}"`);
     }
+  });
+
+  test("what build scripts compile does not name the sandbox it was compiled in, so two builds of it are the same bytes", () => {
+    // Given
+    const module = readFileSync(join(ROOT, "MODULE.bazel"), "utf8");
+    const build = readFileSync(join(ROOT, "bazel", "BUILD.bazel"), "utf8");
+
+    // When
+    const override = module.match(/^single_version_override\(\n {4}module_name = "rules_rust",[\s\S]*?^\)/m)?.[0];
+    const patch = readFileSync(join(ROOT, "bazel", "rules-rust-c-prefix-map.patch"), "utf8");
+    const added = patch.split("\n").filter((line) => /^\+ *env\[/.test(line));
+
+    // Then: the sandbox directory is another one in every run
+    expect(override).toContain('patches = ["//bazel:rules-rust-c-prefix-map.patch"]');
+    expect(build).toContain('"rules-rust-c-prefix-map.patch"');
+    expect(added).toHaveLength(2);
+    for (const line of added) expect(line).toContain('"-ffile-prefix-map=${pwd}=."');
+  });
+
+  test("webrtc-sys names the objects of its generated C++ by paths below the exec root, so two builds hold the same files", () => {
+    // Given: `cc` puts a hash of the source's directory in each object's name, and takes off only CARGO_MANIFEST_DIR
+    const patch = readFileSync(join(ROOT, "bazel", "webrtc-sys-out-dir.patch"), "utf8");
+    const lines = patch.split("\n").map((line) => line.slice(1).trim());
+
+    // When
+    const toExecRoot = lines.indexOf('env::set_var("CARGO_MANIFEST_DIR", exec_root);');
+    const compiled = lines.indexOf('builder.warnings(false).compile("webrtcsys-cxx");');
+    const putBack = lines.indexOf('env::set_var("CARGO_MANIFEST_DIR", manifest_dir);');
+
+    // Then: only while it compiles; the script reads its own directory again later
+    expect(toExecRoot).toBeGreaterThan(-1);
+    expect(compiled).toBeGreaterThan(toExecRoot);
+    expect(putBack).toBeGreaterThan(compiled);
   });
 
   test("every bindgen build script runs with include-path detection off, so no host clang's headers leak in", () => {

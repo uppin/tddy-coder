@@ -70,7 +70,7 @@ tddy_rust_crate(
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-lsp",
-        "//packages/tddy-task",
+        "//packages/tddy-task/contract:tddy-task-contract",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",

@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::work_queue_fixtures::{a_stack_host, A_PROJECT};
+use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, A_PROJECT};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_work_queue::schedule::{ConditionState, ScheduleView};
 use tddy_work_queue::schedule_runner::ScheduleRunner;

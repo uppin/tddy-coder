@@ -24,7 +24,7 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
-tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
+tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 serde_yaml = "0.9"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tempfile = "3"

@@ -106,7 +106,7 @@ async fn resolve_specialized_agent_defs_with_no_names_produces_no_defs() {
     // Then
     assert_eq!(
         result.unwrap(),
-        Vec::<tddy_discovery::agent_def::SpecializedAgentDef>::new(),
+        Vec::<tddy_discovery_api::api::agent_def::SpecializedAgentDef>::new(),
         "an empty specialized_agents list must resolve to no defs, not an error"
     );
 }

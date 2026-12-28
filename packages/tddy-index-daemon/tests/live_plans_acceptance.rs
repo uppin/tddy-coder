@@ -7,6 +7,7 @@
 //! re-resolution through a real outline is `tddy-code-restructuring`'s `live_plans_acceptance`.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message;
@@ -35,7 +36,11 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }

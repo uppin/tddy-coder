@@ -131,7 +131,7 @@ pub fn build_split_context_dir_on(
 
     // The guidance files the preamble leads are the split agent's spec's `instructions.files`.
     let guidance_files = spec.agent.instructions.files.clone();
-    let preamble = tddy_sandbox::managed_codebase_preamble(&replacements, &guidance_files);
+    let preamble = tddy_sandbox_api::api::managed_codebase_preamble(&replacements, &guidance_files);
     let glob_strings: Vec<String> = globs.iter().map(ToString::to_string).collect();
     tddy_session_files::context_sync::ContextSyncer::populate(
         fs,
@@ -160,7 +160,7 @@ pub fn build_split_context_dir_on(
         };
         fs.write(
             &path,
-            tddy_sandbox::prepend_preamble(&preamble, &body).as_bytes(),
+            tddy_sandbox_api::api::prepend_preamble(&preamble, &body).as_bytes(),
         )
         .map_err(|e| {
             Status::internal(format!(
@@ -1492,9 +1492,9 @@ mod roster_seed_tests {
         let [(key, value)] = pairs.as_slice() else {
             panic!("exactly one seed pair expected; got {pairs:?}");
         };
-        assert_eq!(key, tddy_discovery::roster::ROSTER_SEED_ENV);
+        assert_eq!(key, tddy_discovery_roster_seed::ROSTER_SEED_ENV);
         assert_eq!(
-            tddy_discovery::roster::roster_seed_from_value(value),
+            tddy_discovery_roster_seed::roster_seed_from_value::<SessionAgentRoster>(value),
             Ok(roster),
             "the agent must be handed back exactly the roster the spawn read"
         );

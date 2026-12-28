@@ -16,7 +16,7 @@ use tddy_coding_subagent::{
 use tddy_core::adapters::{AcpHooksAdapters, AcpHooksLaunch, PreparedAcpHooks};
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::{AcpAgentCommand, McpServerSpec};
-use tddy_discovery::subagent::SubagentError;
+use tddy_discovery_api::api::subagent::SubagentError;
 
 impl DaemonCodingAgentLauncher {
     /// The ACP command of `launch` from its declaration (`#agent-tools 11/12`), before the user

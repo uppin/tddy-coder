@@ -80,13 +80,9 @@ pub fn user_socket_path_for_user(data_dir: &Path, os_user: &str) -> anyhow::Resu
 pub use crate::agent_tool_sockets::bind::user_socket_fds;
 use crate::agent_tool_sockets::bind::InheritedAgentToolSocket;
 
-/// A service served on each user's one daemon socket **for that user** (`#agent-tools` 31/32): the
-/// host-session service, which answers only sessions registered for the socket's OS user. The
-/// roster is the same on every socket; these entries are made per socket.
-pub trait UserScopedService: Send + Sync {
-    /// The entry to serve on `os_user`'s socket.
-    fn entry_for(&self, os_user: &str) -> ServiceEntry;
-}
+// The port lives in the kernel's interface (`tddy-daemon-kernel/api`); the roster that serves
+// it per socket stays here, with the sockets themselves.
+pub use tddy_daemon_kernel_api::api::UserScopedService;
 
 use crate::agent_tool_sockets::bind::acquire_agent_tool_socket_on;
 pub use crate::agent_tool_sockets::bind::{

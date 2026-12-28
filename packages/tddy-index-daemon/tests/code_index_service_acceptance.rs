@@ -10,6 +10,7 @@
 //! run and is a production test by this repo's own definition.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message;
@@ -49,7 +50,11 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }
@@ -74,7 +79,11 @@ fn a_host_over_fake_language_servers_that_load_a_graph() -> tddy_rpc::ServiceEnt
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }
@@ -1436,7 +1445,11 @@ fn a_host_over_fake_language_servers_answering_in_their_workspace() -> tddy_rpc:
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }

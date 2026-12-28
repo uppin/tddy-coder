@@ -81,7 +81,7 @@ impl ContextRead<'_> {
     async fn files_bounded_as_they_arrive(
         &self,
         mut frames: MpscResultStream<ContextFileBatchChunk>,
-        entries: &[tddy_sandbox::ContextEntry],
+        entries: &[tddy_sandbox_api::api::ContextEntry],
         max_bytes: u64,
     ) -> Result<std::collections::BTreeMap<String, Vec<u8>>, Status> {
         let advertised: std::collections::BTreeMap<&str, u64> = entries
@@ -261,14 +261,14 @@ impl SplitSessions {
             .await
             .map_err(|status| read.refusal("reading the context manifest", status))?;
 
-        let entries: Vec<tddy_sandbox::ContextEntry> = manifest
+        let entries: Vec<tddy_sandbox_api::api::ContextEntry> = manifest
             .into_iter()
             .map(tddy_session_files::context_files::context_entry_from_wire)
             .collect();
         // A link carries no bytes — it is recreated from its target — so only the files are read,
         // sized and verified below. Links still ride into `PrefetchedContext`, whose syncer is what
         // vets each target before recreating it.
-        let files_to_read: Vec<tddy_sandbox::ContextEntry> = entries
+        let files_to_read: Vec<tddy_sandbox_api::api::ContextEntry> = entries
             .iter()
             .filter(|entry| entry.symlink_target.is_none())
             .cloned()
@@ -366,7 +366,7 @@ impl SplitSessions {
                     Status::internal("context file stream ended before the file did"),
                 ));
             }
-            let received = tddy_sandbox::sha256_hex(bytes);
+            let received = tddy_sandbox_api::api::sha256_hex(bytes);
             if received != entry.sha256 {
                 return Err(read.refusal(
                     &format!(
@@ -480,10 +480,10 @@ mod the_bound_a_batch_read_is_held_to_as_it_arrives {
     ///
     /// `sha256` is what the *handler* checks the assembled bytes against; the drain never reads it,
     /// which is why it is the hash of nothing in particular here.
-    fn the_manifest_it_advertised() -> Vec<tddy_sandbox::ContextEntry> {
-        vec![tddy_sandbox::ContextEntry {
+    fn the_manifest_it_advertised() -> Vec<tddy_sandbox_api::api::ContextEntry> {
+        vec![tddy_sandbox_api::api::ContextEntry {
             rel_path: THE_ADVERTISED_PATH.to_string(),
-            sha256: tddy_sandbox::sha256_hex(b"0123"),
+            sha256: tddy_sandbox_api::api::sha256_hex(b"0123"),
             size_bytes: THE_ADVERTISED_SIZE,
             symlink_target: None,
         }]

@@ -28,7 +28,7 @@ use tddy_credentials::{
 use tddy_daemon_extensions::desktop_inspect::{
     read_inspect_report, AdvertisedMethod, InspectTarget, INSPECT_FLAG,
 };
-use tddy_daemon_kernel::config::{
+use tddy_daemon_kernel_config::{
     resolve_ios_simulator_binary_path, resolve_rdp_binary_path, resolve_vnc_binary_path,
     DaemonConfig,
 };

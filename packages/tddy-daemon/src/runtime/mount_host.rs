@@ -523,7 +523,7 @@ impl BuildContext {
         // nothing and its registry, which the reaper drives, stays empty.
         let lsp_executor = tddy_lsp_executor::TddyLspExecutor::with_fs(
             tddy_lsp::LspAllowList::rust_only(),
-            task_registry.clone(),
+            std::sync::Arc::new(task_registry.clone()) as std::sync::Arc<dyn tddy_task::Tasks>,
             Duration::from_secs(300),
             std::sync::Arc::new(tddy_fs::DiskFs),
         );

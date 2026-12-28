@@ -4,6 +4,7 @@
 #![cfg(test)]
 
 use super::*;
+use tddy_core::changeset::WorkQueueGraph;
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{write_changeset_on, Changeset};
@@ -30,7 +31,7 @@ fn a_planned_node(node_id: &str, branch_suggestion: &str, parents: &[&str]) -> W
 fn an_orchestrator_with_a_two_node_stack(sessions_base: &std::path::Path) -> PathBuf {
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
@@ -53,7 +54,7 @@ fn an_orchestrator_with_a_two_node_stack(sessions_base: &std::path::Path) -> Pat
 fn an_orchestrator_with_a_renamed_bottom_branch(sessions_base: &std::path::Path) -> PathBuf {
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
@@ -83,7 +84,7 @@ fn an_orchestrator_whose_bottom_node_lost_its_child_session(
 ) -> PathBuf {
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
@@ -125,7 +126,7 @@ fn an_orchestrator_whose_bottom_branch_only_its_session_knows(
 
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
@@ -174,7 +175,7 @@ fn spawning_bases_a_node_on_a_parent_branch_only_its_child_session_recorded() {
 }
 
 fn stack_of(orchestrator_dir: &std::path::Path) -> WorkQueue {
-    tddy_changeset::work_queue_fixtures::stack_on_disk(
+    tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         orchestrator_dir,
     )

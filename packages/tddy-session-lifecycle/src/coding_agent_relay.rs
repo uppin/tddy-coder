@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_core::AcpAgentCommand;
-use tddy_discovery::subagent::SubagentError;
+use tddy_discovery_api::api::subagent::SubagentError;
 use tddy_supervisor::{SpawnRelayedRequest, SpawnedProcess, SupervisorError};
 
 /// How long the supervisor gets to connect to the daemon's socket once it accepted the request.

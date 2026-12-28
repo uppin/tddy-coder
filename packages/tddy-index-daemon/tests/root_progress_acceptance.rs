@@ -8,6 +8,7 @@
 //! towards. Every await on a stream is bounded, so a missing message fails rather than hangs.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
@@ -44,7 +45,11 @@ fn a_host_running_fake_lsp(args: Vec<String>) -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }

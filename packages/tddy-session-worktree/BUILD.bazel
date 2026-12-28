@@ -10,6 +10,7 @@ tddy_rust_crate(
         "//packages/tddy-session-store/api:api",
     ],
     dev_deps = [
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
         "//packages/tddy-fs-testing",
         "//packages/tddy-workflow",
         "//packages/tddy-workspace-bins",

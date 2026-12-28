@@ -14,8 +14,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-use crate::task::{TaskBody, TaskContext, TaskStatus};
-use crate::task_log::{LogStream, TaskLog};
+use tddy_task_contract::TaskBody;
+use tddy_task_handle::task_log::{LogStream, TaskLog};
+use tddy_task_handle::{TaskContext, TaskStatus};
 
 /// One program to run as a task.
 #[derive(Debug, Clone, PartialEq, Eq)]

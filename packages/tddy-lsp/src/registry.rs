@@ -1,6 +1,6 @@
 //! The reuse core: a per-`(workspace root, language)` registry of live language servers.
 //!
-//! This adds the lookup-or-spawn-by-stable-key layer that [`tddy_task::TaskRegistry`]
+//! This adds the lookup-or-spawn-by-stable-key layer that the [`Tasks`] port's registry
 //! lacks (it keys by generated UUID and evicts terminal tasks). Two requests with the
 //! same [`LspKey`] return the same running server; idle servers are reaped; a server
 //! whose task has become terminal is re-spawned on the next request.
@@ -10,7 +10,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_task::{ChannelKind, IdleTimeoutTracker, TaskChannel, TaskId, TaskRegistry};
+use tddy_task_api::api::{
+    ChannelKind, Retention, TaskChannel, TaskId, TaskLabels, TaskSpec, Tasks,
+};
+use tddy_task_idle::IdleTimeoutTracker;
 use tokio::sync::{oneshot, Mutex};
 
 use crate::allowlist::{LanguageId, LspAllowList};
@@ -58,7 +61,7 @@ const SAID_NOTHING: &str = "its task ended without saying why";
 #[derive(Clone)]
 pub struct LspRegistry {
     allow: LspAllowList,
-    task_registry: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
     /// Live services keyed by workspace+language, each with its idle-timer.
     services: Arc<Mutex<HashMap<LspKey, ServiceEntry>>>,
     /// One gate per key with a spawn in flight. Held only across that key's spawn, so two roots
@@ -70,12 +73,12 @@ pub struct LspRegistry {
 }
 
 impl LspRegistry {
-    /// Create a registry over `allow`, spawning servers on `task_registry`, tearing down
+    /// Create a registry over `allow`, spawning servers on `tasks`, tearing down
     /// servers idle for longer than `idle_timeout`.
-    pub fn new(allow: LspAllowList, task_registry: TaskRegistry, idle_timeout: Duration) -> Self {
+    pub fn new(allow: LspAllowList, tasks: Arc<dyn Tasks>, idle_timeout: Duration) -> Self {
         Self {
             allow,
-            task_registry,
+            tasks,
             services: Arc::new(Mutex::new(HashMap::new())),
             spawn_gates: Arc::new(Mutex::new(HashMap::new())),
             idle_timeout,
@@ -134,7 +137,7 @@ impl LspRegistry {
         let (existing, tracker) = services
             .get(key)
             .map(|(svc, tracker)| (Arc::clone(svc), Arc::clone(tracker)))?;
-        let alive = match self.task_registry.get(&existing.task_id).await {
+        let alive = match self.tasks.get(&existing.task_id).await {
             Some(handle) => !handle.status().is_terminal(),
             None => false,
         };
@@ -191,29 +194,29 @@ impl LspRegistry {
             },
             self.spawn_observer.clone(),
         );
-        let handle = self
-            .task_registry
-            .spawn(
-                body,
-                format!("lsp:{}", key.language.as_str()),
-                "",
-                vec![channel],
-            )
-            .await;
+        let spec = TaskSpec {
+            kind: format!("lsp:{}", key.language.as_str()),
+            session_id: String::new(),
+            labels: TaskLabels::default(),
+            retention: Retention::Default,
+            channels: vec![channel],
+            with_log: false,
+        };
+        let handle = self.tasks.spawn_with(Box::new(body), spec).await;
 
         let client = match tokio::time::timeout(SPAWN_TIMEOUT, client_rx).await {
             Ok(Ok(Ok(client))) => client,
             Ok(Ok(Err(refusal))) => {
-                self.task_registry.cancel_task(&handle.id).await;
+                self.tasks.cancel_task(&handle.id).await;
                 return Err(refusal);
             }
             // The body went away without a word, which only a defect in it can do.
             Ok(Err(_)) => {
-                self.task_registry.cancel_task(&handle.id).await;
+                self.tasks.cancel_task(&handle.id).await;
                 return Err(LspError::ServerExited(SAID_NOTHING.to_string()));
             }
             Err(_) => {
-                self.task_registry.cancel_task(&handle.id).await;
+                self.tasks.cancel_task(&handle.id).await;
                 return Err(LspError::Timeout);
             }
         };
@@ -289,7 +292,7 @@ impl LspRegistry {
         let mut reaped = Vec::new();
         for key in expired {
             if let Some((service, _)) = services.remove(&key) {
-                self.task_registry.cancel_task(&service.task_id).await;
+                self.tasks.cancel_task(&service.task_id).await;
                 reaped.push(key);
             }
         }
@@ -300,7 +303,7 @@ impl LspRegistry {
     /// what the server was started with no longer describes its root.
     pub async fn release(&self, key: &LspKey) {
         if let Some((service, _)) = self.services.lock().await.remove(key) {
-            self.task_registry.cancel_task(&service.task_id).await;
+            self.tasks.cancel_task(&service.task_id).await;
         }
     }
 
@@ -320,7 +323,7 @@ impl LspRegistry {
             services.drain().map(|(_, value)| value).collect()
         };
         for (service, _) in drained {
-            self.task_registry.cancel_task(&service.task_id).await;
+            self.tasks.cancel_task(&service.task_id).await;
         }
     }
 }

@@ -20,8 +20,9 @@ import { join } from "node:path";
  *       trims, prints `save=true|false` for $GITHUB_OUTPUT and the kept size
  *   bun scripts/bazel-cache.ts retention --prefix <bazel-v1-<os>-<arch>-…->
  *       lists the repository's caches with `gh cache list` and deletes with `gh cache delete`
- *   bun scripts/bazel-cache.ts results-retention
- *       the same for the entries that hold compiled results, `bazel-changed-…`
+ *   bun scripts/bazel-cache.ts results-retention [--closed <pull request>]
+ *       the same for the entries that hold compiled results, `bazel-changed-…`, and drops the oldest of pull requests
+ *       and branches while all caches together are too large; `--closed` was closed just now, whatever GitHub lists
  */
 
 /** One file of the cache. */
@@ -119,21 +120,51 @@ export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: 
     });
 }
 
+/**
+ * GitHub keeps 10 GB, and above that drops what was read longest ago, whoever needs it. The difference is room for
+ * what the runs save before the next clean-up.
+ */
+const LIMIT_BYTES = 8.5e9;
+
+/** `…-<run>-<attempt>`, the end of the key of an entry of compiled results. */
+const RUN = /-(\d+)-\d+$/;
+
+/**
+ * The entries of compiled results to delete so that all `caches` together fit the limit: the oldest of pull requests
+ * and branches, and none of `master`, which every run starts from. The later jobs of a run fail without the entry of
+ * its first one, so the entry of a run that is not finished stays.
+ */
+export function overTheLimit(caches: CacheEntry[], { limit, isRunning }: { limit: number; isRunning: (run: number) => boolean }): CacheEntry[] {
+  let total = caches.reduce((sum, { sizeInBytes }) => sum + sizeInBytes, 0);
+  const oldestFirst = caches
+    .filter(({ key, ref }) => key.startsWith("bazel-changed-") && ref !== MASTER_REF)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const doomed: CacheEntry[] = [];
+  for (const cache of oldestFirst) {
+    if (total <= limit) break;
+    const run = RUN.exec(cache.key)?.[1];
+    if (run && isRunning(Number(run))) continue;
+    doomed.push(cache);
+    total -= cache.sizeInBytes;
+  }
+  return doomed;
+}
+
 /** What the CLI was asked for. */
 export type CliArgs =
   | { command: "prune"; dir: string; marker: string; maxGb: number }
   | { command: "retention"; prefix: string }
-  | { command: "results-retention" };
+  | { command: "results-retention"; closed?: number };
 
 const USAGE = `usage:
   bun scripts/bazel-cache.ts prune <repository-cache-dir> --marker <file> --max-gb <n>
   bun scripts/bazel-cache.ts retention --prefix <prefix>
-  bun scripts/bazel-cache.ts results-retention`;
+  bun scripts/bazel-cache.ts results-retention [--closed <pull request>]`;
 
 /** Parse the CLI arguments; throws with the usage text on an unknown, missing or repeated one. */
 export function parseCliArgs(argv: readonly string[]): CliArgs {
   const [command, ...rest] = argv;
-  const allowed = command === "prune" ? ["--marker", "--max-gb"] : command === "retention" ? ["--prefix"] : command === "results-retention" ? [] : null;
+  const allowed = command === "prune" ? ["--marker", "--max-gb"] : command === "retention" ? ["--prefix"] : command === "results-retention" ? ["--closed"] : null;
   if (!allowed) throw new Error(`bazel-cache: unknown command '${command ?? ""}'\n${USAGE}`);
   const values = new Map<string, string>();
   const positional: string[] = [];
@@ -147,7 +178,12 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
       throw new Error(`bazel-cache: unexpected argument '${arg}'\n${USAGE}`);
     }
   }
-  if (command === "results-retention") return { command };
+  if (command === "results-retention") {
+    const closed = values.get("--closed");
+    if (closed === undefined) return { command };
+    if (!/^\d+$/.test(closed)) throw new Error(`bazel-cache: --closed needs the number of a pull request\n${USAGE}`);
+    return { command, closed: Number(closed) };
+  }
   if (command === "retention") {
     const prefix = values.get("--prefix");
     if (!prefix) throw new Error(`bazel-cache: retention needs --prefix\n${USAGE}`);
@@ -193,8 +229,9 @@ function prune(args: Extract<CliArgs, { command: "prune" }>): void {
   writeOutputs({ save: verdict.save, "kept-bytes": result.keptBytes });
 }
 
-function cachesNamed(prefix: string): CacheEntry[] {
-  return JSON.parse(gh(["cache", "list", "--limit", "100", "--json", "id,key,ref,createdAt,sizeInBytes", "--key", prefix])) as CacheEntry[];
+function cachesNamed(prefix?: string): CacheEntry[] {
+  const named = prefix ? ["--key", prefix] : [];
+  return JSON.parse(gh(["cache", "list", "--limit", "1000", "--json", "id,key,ref,createdAt,sizeInBytes", ...named])) as CacheEntry[];
 }
 
 function retention(args: Extract<CliArgs, { command: "retention" }>): void {
@@ -202,23 +239,37 @@ function retention(args: Extract<CliArgs, { command: "retention" }>): void {
   deleteCaches(caches, cachesToDelete(caches, { prefix: args.prefix }));
 }
 
-function resultsRetention(): void {
+const isRunning = (run: number) => gh(["api", `repos/{owner}/{repo}/actions/runs/${run}`, "--jq", ".status"]).trim() !== "completed";
+
+function resultsRetention({ closed }: Extract<CliArgs, { command: "results-retention" }>): void {
   const open = JSON.parse(gh(["pr", "list", "--state", "open", "--limit", "1000", "--json", "number"])) as { number: number }[];
-  const caches = cachesNamed("bazel-changed-");
+  const caches = cachesNamed();
   // Listed after the caches: a branch pushed in between is then not taken for a deleted one.
   const branches = gh(["api", "--paginate", "repos/{owner}/{repo}/git/matching-refs/heads/?per_page=100", "--jq", ".[].ref"]).split("\n").filter(Boolean);
-  deleteCaches(caches, resultsToDelete(caches, { openPullRequests: open.map(({ number }) => number), branches }));
+  const openPullRequests = open.map(({ number }) => number).filter((number) => number !== closed);
+  const unused = resultsToDelete(caches, { openPullRequests, branches });
+  const left = caches.filter((cache) => !unused.includes(cache));
+  deleteCaches(caches, [...unused, ...overTheLimit(left, { limit: LIMIT_BYTES, isRunning })]);
 }
 
 function deleteCaches(caches: CacheEntry[], doomed: CacheEntry[]): void {
   for (const cache of doomed) {
-    gh(["cache", "delete", String(cache.id)]);
+    try {
+      gh(["cache", "delete", String(cache.id)]);
+    } catch (error) {
+      // Several runs clean up at the same time.
+      if (!/HTTP 404|could not find a cache/i.test((error as Error).message)) throw error;
+      process.stdout.write(`already gone: ${cache.key}\n`);
+      continue;
+    }
     process.stdout.write(`deleted ${cache.key} (${cache.ref}, ${cache.createdAt}, ${cache.sizeInBytes} bytes)\n`);
   }
   const doomedIds = new Set(doomed.map((cache) => cache.id));
   for (const cache of caches.filter((c) => !doomedIds.has(c.id))) {
     process.stdout.write(`kept ${cache.key} (${cache.ref}, ${cache.createdAt}, ${cache.sizeInBytes} bytes)\n`);
   }
+  const kept = caches.filter(({ id }) => !doomedIds.has(id)).reduce((sum, { sizeInBytes }) => sum + sizeInBytes, 0);
+  process.stdout.write(`${(kept / 1e9).toFixed(1)} GB kept\n`);
 }
 
 if (import.meta.main) {
@@ -232,7 +283,7 @@ if (import.meta.main) {
   try {
     if (args.command === "prune") prune(args);
     else if (args.command === "retention") retention(args);
-    else resultsRetention();
+    else resultsRetention(args);
   } catch (error) {
     process.stderr.write(`${(error as Error).message}\n`);
     process.exit(1);

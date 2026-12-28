@@ -32,7 +32,7 @@ use tddy_core::provider_route::{
     opencode_config_for, resolve_route, HarnessRoute, RouteEndpoints, RouteSecret, RouteTarget,
 };
 use tddy_core::OpenSession;
-use tddy_discovery::subagent::SubagentError;
+use tddy_discovery_api::api::subagent::SubagentError;
 use tddy_session_lifecycle::coding_agent_as_user::DropContext;
 use tddy_session_lifecycle::coding_agent_launcher::{DaemonCodingAgentLauncher, RouteResolver};
 

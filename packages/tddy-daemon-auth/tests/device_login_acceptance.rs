@@ -13,7 +13,7 @@
 //! flow produces — same access token, same refresh token, same claims.
 
 use tddy_daemon_auth::auth::{build_auth_entries, github_auth_flow, GitHubAuthFlow};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{
     Code, MultiRpcService, RequestMetadata, RpcBridge, RpcMessage, ServiceEntry, Status,
 };

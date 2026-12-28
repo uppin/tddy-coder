@@ -15,7 +15,11 @@ name = "fake_lsp"
 path = "tests/bin/fake_lsp.rs"
 
 [dependencies]
+# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
+# re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
+# The idle tracker, a library part so this registry needs no edge onto the registry itself.
+tddy-task-idle = { path = "../tddy-task/idle" }
 async-trait = "0.1"
 bytes = "1"
 log = "0.4"
@@ -27,6 +31,8 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 tokio = { version = "1", features = ["rt", "sync", "time", "process", "io-util", "macros"] }
 
 [dev-dependencies]
+# The in-memory fake of the `Tasks` port the tests run their servers through.
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

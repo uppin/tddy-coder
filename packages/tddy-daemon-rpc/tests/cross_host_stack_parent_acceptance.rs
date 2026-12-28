@@ -327,7 +327,7 @@ fn a_session(
     (changeset, stack): (Changeset, Option<WorkQueue>),
 ) {
     let dir = unified_session_dir_path(data_dir, session_id);
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         changeset,

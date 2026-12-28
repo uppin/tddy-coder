@@ -28,11 +28,15 @@ stays exactly one definition of each.
 
 - **A subsystem.** The model registry, telegram, screen sharing, sandbox, spawn, auth and LiveKit are
   services in their own right and belong to their own crates.
-- **A module, as a rule.** `config` is the first exception, and a deliberate one: four moving
+- **A module, as a rule.** `config` was the first exception, and a deliberate one: four moving
   modules and every handler in both new services take `&DaemonConfig` and read disjoint parts of it,
   so there is no smaller cut at the crate level — the symbol *is* the module. Inside the crate it is a
   module directory (see [`config` layout](#config-layout)). The alternative, a narrow value struct per
-  consuming crate, is authoring rather than moving, and every later node would repeat it. The other
+  consuming crate, is authoring rather than moving, and every later node would repeat it. Since
+  `#flat-ports` p2 (#1472) the config **values** live one step further out, in the
+  `tddy-daemon-kernel-config` library part (`packages/tddy-daemon-kernel/config/`), so a crate that
+  only reads a config section depends on the library and not on the kernel; the environment reads and
+  the config-to-crate mappings stayed in this crate, and `config` re-exports the library. The other
   two are whole leaf modules with no session-host state, which the host and the RPC families above
   it both reach, and which no subsystem crate owns: `relay_idle` (`RpcActivity`, the handle every RPC
   handler bumps so a relay daemon does not shut down mid-session, over
@@ -167,8 +171,9 @@ Telegram's own and the daemon's wiring names a Telegram crate — is the ratchet
 ### `users_file` — where the mapping is read from
 
 The GitHub → OS-user mapping lives in **`users.yaml`**, never in `daemon.yaml`
-(`src/users_file.rs`). `DaemonConfig::load_on` refuses a `users:` key on disk before typed parsing
-(`refuse_users_key` in `config/daemon_methods.rs`), with an error naming `users.yaml`, the way it
+(the config library's `users_file.rs`). `DaemonConfig::load_on` refuses a `users:` key on disk
+before typed parsing (`refuse_users_key` in the library's `daemon_methods.rs`), with an error naming
+`users.yaml`, the way it
 refuses `supervisor:`; then it fills `DaemonConfig.users` from the file:
 
 | `UsersFileSource` | When | The file | Enrolment |
@@ -186,7 +191,7 @@ way this system renders it. `USERS_FILE_ENV`'s spelling is pinned against the su
 
 ### `LiveUsers` — the rows held once per running daemon
 
-`DaemonConfig.users` is a `LiveUsers` (`src/live_users.rs`), not a `Vec<UserMapping>`. It is a
+`DaemonConfig.users` is a `LiveUsers` (the config library's `live_users.rs`), not a `Vec<UserMapping>`. It is a
 cheap-to-clone handle on one `Arc`'d set of rows, so **cloning a `DaemonConfig` shares the rows
 rather than copying them**. The daemon hands each of its services a clone of one loaded config, and
 every one of them therefore reads the same rows: a row enrolled through any of them is seen by all of
@@ -266,8 +271,8 @@ second account deliberately is `#keyring` 8/9 ([#515](https://github.com/uppin/t
 
 `tests/first_login_enrolment_acceptance.rs` pins the first login written to `users.yaml` with
 `daemon.yaml` byte-identical, a second account refused, and an unmapped login still resolving to
-nobody; `src/users_file.rs` pins both sources, the root-owned check and the missing file;
-`src/config.rs` pins a `users:` key refused and the mapping never serialised; `src/live_users.rs` pins
+nobody; the library's `users_file.rs` pins both sources, the root-owned check and the missing file;
+its `lib.rs` pins a `users:` key refused and the mapping never serialised; its `live_users.rs` pins
 a supervised holder refusing to enrol and a missing `users.yaml` refused with nothing written.
 
 ## `pending_login_ttl`, `open_vault_idle_ttl` — two settings read here and meant elsewhere
@@ -423,7 +428,9 @@ these resolvers checks that the file exists; the tooling probe does that
 
 ## `notification_markdown` and `agent_notification_limits` — an agent notification's body
 
-Kernel-owned because more than one surface renders the same agent-written body:
+Kernel-owned because more than one surface renders the same agent-written body; both live in the
+kernel's [`:api`](../../api/BUILD.bazel) (`tddy-daemon-kernel/api`), so a surface that needs only
+them depends on the api, not on the kernel:
 
 - `notification_markdown::to_telegram_html(md)` — `pulldown-cmark` events to Telegram's HTML subset:
   `b`, `i`, `code`, `pre`, `a` (headings bold, list items as `•` lines); every other construct,
@@ -438,8 +445,10 @@ Tests: `tests/notification_markdown_unit.rs`, `tests/agent_notification_limits_u
 
 ## `agent_list_mapping` and `daemon_hook_urls` — two daemon-wide helpers with no session state
 
-`agent_list_mapping` is the daemon-facing adapter over `tddy_discovery::agent_list_mapping`: it maps the
-daemon's `DaemonConfig` agent definitions to the `AssistantEntry` list a client reads.
+`agent_list_mapping` maps the daemon's `DaemonConfig` agent definitions to the `AssistantEntry` list a
+client reads. It moved here from `tddy-discovery` (#flat-ports 6/16): the mapping is the daemon's own
+ListAgents vocabulary — its config entries and its model registry's assistants — so the kernel that owns
+both no longer reaches into the discovery implementation for it.
 
 `daemon_hook_urls` holds `advertise_daemon_url`, `local_daemon_hook_url`, `claude_hook_daemon_url` and
 `DEFAULT_WEB_PORT`: where a hook command reaches this daemon (its own web listener on loopback when nothing
@@ -607,10 +616,20 @@ this one by `tddy-session-lifecycle`'s `the_supervisor_and_the_daemon_share_one_
 
 ## `config` layout
 
-`config.rs` holds `DaemonConfig` with its `Default` and its field-level `impl`,
-`TelegramConfig`, `ListenConfig`, `LiveKitConfig`, the serde defaults those name, and the facades below.
-About 440 production lines (production code excluding `#[cfg(test)]` items). Nine modules under
-`src/config/` hold the rest:
+Since `#flat-ports` p2 (#1472) the config **values** are their own library part,
+[`tddy-daemon-kernel-config`](../../config/README.md) (`packages/tddy-daemon-kernel/config/`, flat
+class `library`): `DaemonConfig` with its `Default` and field-level `impl`, `TelegramConfig`,
+`ListenConfig`, `LiveKitConfig`, the serde defaults those name, the `LiveUsers` holder,
+first-login enrolment and the `users.yaml` reader. `DaemonConfig::load_on` takes the filesystem
+port and the mapping file's source as arguments; the crate reads no process environment and names
+no deep type. The kernel's `config` module re-exports the whole library, so every
+`tddy_daemon_kernel::config::…` path inside the daemon and its subsystems keeps resolving, and the
+kernel keeps what reads this process and maps a value onto a consuming crate: the `TDDY_*`
+override layers, the socket path's `XDG_RUNTIME_DIR` fallback, the `users_file::from_environment`
+source decision, and the `sandbox_cgroup_config` / `agent_warmup_options` / `toolchain()` mappings.
+
+The library's sources sit under `packages/tddy-daemon-kernel/config/src/`; `lib.rs` holds
+`DaemonConfig` and the facades, and the modules that were `src/config/` are its siblings:
 
 | Module | Holds |
 |---|---|
@@ -624,13 +643,13 @@ About 440 production lines (production code excluding `#[cfg(test)]` items). Nin
 | `sandbox_paths` | `SANDBOX_CONFIG_*`, `sandbox_config_os_token`, `resolve_sandbox_config_path{,_with}` |
 | `access` | `GitHubConfig`, `UserMapping`, `AllowedTool`, `AllowedAgent` (`pub(crate)`: in-crate code names the module) |
 
-`config.rs` re-exports the items a caller outside the crate uses, so `tddy_daemon_kernel::config::…`
-paths are unchanged for them. **Seven items have no path outside the crate:** `LocalConfig`,
-`KeyringConfig`, `SandboxCgroupConfig`, `GitConfig`, `AgentWarmupConfig`, `SessionRoomConfig` and
-`AllowedTool`. A caller reads them through the `DaemonConfig` fields but cannot name the types. To give one
-a public path, add it to a `pub use` in `config.rs` (for example `pub use sections::{LocalConfig, …};`).
-`ListenConfig` and `LiveKitConfig` stay in `config.rs` because the serde defaults they name are not contiguous
-with them.
+The library's `lib.rs` re-exports the items a caller outside the crate uses, so
+`tddy_daemon_kernel::config::…` paths are unchanged for them. **Seven items have no path outside
+the crate:** `LocalConfig`, `KeyringConfig`, `SandboxCgroupConfig`, `GitConfig`, `AgentWarmupConfig`,
+`SessionRoomConfig` and `AllowedTool`. A caller reads them through the `DaemonConfig` fields but
+cannot name the types. To give one a public path, add it to a `pub use` in the library's `lib.rs`
+(for example `pub use sections::{LocalConfig, …};`). `ListenConfig` and `LiveKitConfig` stay in
+`lib.rs` because the serde defaults they name are not contiguous with them.
 
 **There is no `supervisor:` section.** Whether a daemon spawns through `tddy-supervisor` follows from how it
 was started (`TDDY_SUPERVISOR_SOCKET`, read by `tddy_spawn::supervisor_client::SpawnBackendChoice`), not from

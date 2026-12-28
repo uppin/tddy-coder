@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -24,52 +25,54 @@ const LOCKED = {
 
 const hashOf = (spec: string) => `sha512-${Buffer.from(spec).toString("base64")}`;
 
-/** An npm that installs what it is asked for, from the registry it is given, and writes down each call. */
-const FAKE_NPM = `#!${process.execPath}
-const { appendFileSync, mkdirSync, symlinkSync, writeFileSync } = require("node:fs");
+/**
+ * The bun that the registry gives. It writes down each install, and writes the lock of what it is asked for;
+ * after the install, the real bun is in its place.
+ */
+const FAKE_BUN = `#!${process.execPath}
+const { appendFileSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } = require("node:fs");
 const args = process.argv.slice(2);
-appendFileSync(process.env.NPM_CALLS, JSON.stringify(args) + "\\n");
-const prefix = args[args.indexOf("--prefix") + 1];
-const registry = args.find((arg) => arg.startsWith("--registry=")).slice("--registry=".length);
-const packages = {};
-for (const spec of args.filter((arg) => /^@?[a-z][^=]*@[0-9]/.test(arg))) {
-  const at = spec.lastIndexOf("@");
-  const name = spec.slice(0, at);
-  const hash = "sha512-" + Buffer.from(process.env.NPM_TAMPERS_WITH === name ? "tampered" : spec).toString("base64");
-  packages["node_modules/" + name] = {
-    version: spec.slice(at + 1),
-    resolved: (process.env.NPM_REDIRECTS_TO || registry) + "/" + name + ".tgz",
-    integrity: name.startsWith("@oven/") && process.env.NPM_TAMPERS_WITH !== name ? process.env.BUN_HASH : hash,
-  };
-  if (name.startsWith("@oven/")) {
-    mkdirSync(prefix + "/node_modules/" + name + "/bin", { recursive: true });
-    symlinkSync(process.execPath, prefix + "/node_modules/" + name + "/bin/bun");
-  }
+const { dependencies } = JSON.parse(readFileSync("package.json", "utf8"));
+const settings = Bun.TOML.parse(readFileSync("bunfig.toml", "utf8")).install;
+appendFileSync(process.env.INSTALLS, JSON.stringify({ args, dependencies, settings }) + "\\n");
+if (args.includes("--lockfile-only")) {
+  const lines = Object.entries(dependencies).map(([name, version]) => {
+    const hash = "sha512-" + Buffer.from(process.env.TAMPERED === name ? "tampered" : name + "@" + version).toString("base64");
+    const address = process.env.RESOLVED_FROM === undefined ? settings.registry + "/" + name + ".tgz" : process.env.RESOLVED_FROM;
+    return "    " + JSON.stringify(name) + ": [" + JSON.stringify(name + "@" + version) + ", " + JSON.stringify(address) + ', { "bin": "x" }, ' + JSON.stringify(hash) + "],\\n";
+  });
+  writeFileSync("bun.lock", '{\\n  "packages": {\\n' + lines.join("\\n") + "  }\\n}\\n");
+} else {
+  mkdirSync("node_modules/.bin", { recursive: true });
+  unlinkSync(process.argv[1]);
+  symlinkSync(process.execPath, process.argv[1]);
 }
-mkdirSync(prefix + "/node_modules/.bin", { recursive: true });
-writeFileSync(prefix + "/package-lock.json", JSON.stringify({ packages }, null, 2));
 `;
 
-/** The hash the script expects of this platform's bun. */
-function pinnedBunHash(): string {
-  const platform = { "linux x64": "bun-linux-x64-baseline", "linux arm64": "bun-linux-aarch64", "darwin arm64": "bun-darwin-aarch64" }[
-    `${process.platform} ${process.arch}`
-  ];
-  const line = readFileSync(SCRIPT, "utf8").split("\n").find((l) => l.includes(platform ?? "no bun for this platform") && l.includes("sha512-"));
-  return line?.match(/sha512-[A-Za-z0-9+/=]+/)?.[0] ?? "";
-}
+/** Gives the archive of that bun, whatever is asked for, and writes the address down. */
+const FAKE_CURL = `#!/bin/bash
+echo "\${@: -1}" >>"$DOWNLOADS"
+while [ "$1" != "-o" ]; do shift; done
+cp "$BUN_ARCHIVE" "$2"
+`;
 
+const sha512Of = (file: string) => `sha512-${createHash("sha512").update(readFileSync(file)).digest("base64")}`;
+
+type Install = { args: string[]; dependencies: Record<string, string>; settings: { registry: string; scopes: Record<string, string> } };
 type Run = { status: number | null; output: string };
 
 class ACheckout {
   readonly root = mkdtempSync(join(tmpdir(), "script-checks-"));
+  private readonly archive = join(this.root, "bun.tgz");
   private readonly home = mkdtempSync(join(tmpdir(), "script-checks-home-"));
   private readonly env: Record<string, string> = { LOCAL_REGISTRY_URL: PRIVATE_REGISTRY };
   private readonly listed: string[] = [];
 
   constructor() {
-    this.file("npm-bin/npm", FAKE_NPM);
-    chmodSync(join(this.root, "npm-bin/npm"), 0o755);
+    this.file("bin/curl", FAKE_CURL);
+    this.file("archive/package/bin/bun", FAKE_BUN);
+    for (const program of ["bin/curl", "archive/package/bin/bun"]) chmodSync(join(this.root, program), 0o755);
+    spawnSync("tar", ["-czf", this.archive, "-C", join(this.root, "archive"), "package"]);
     this.file(
       "bun.lock",
       Object.entries(LOCKED)
@@ -77,7 +80,8 @@ class ACheckout {
         .join(""),
     );
     this.file("scripts/generated-code.sh", 'echo "generated-code.sh $*"; exit "${DRIFT:-0}"\n');
-    copyFileSync(SCRIPT, join(this.root, "scripts/run-ci-script-checks.sh"));
+    // The script as it is, except that the bun it pins is the one of this checkout.
+    this.file("scripts/run-ci-script-checks.sh", readFileSync(SCRIPT, "utf8").replace(/BUN_HASH=sha512-\S+/g, `BUN_HASH=${sha512Of(this.archive)}`));
     this.withScriptTest("generated-code", { listed: false }).withScriptTest("always-listed");
   }
 
@@ -117,9 +121,18 @@ test("${name} holds", () => { writeFileSync(${JSON.stringify(ran)}, ""); expect(
 
   ran = (name: string) => existsSync(join(this.root, `${name}.ran`));
 
-  installs(): string[][] {
-    const calls = join(this.root, "npm-calls");
-    return existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
+  /** The registry gives another bun than the pinned one. */
+  withAnotherBunInTheRegistry(): this {
+    this.file("other.tgz", "another archive");
+    return this.with("BUN_ARCHIVE", join(this.root, "other.tgz"));
+  }
+
+  downloads = () => this.linesOf("downloads");
+  installs = () => this.linesOf("installs").map((line) => JSON.parse(line) as Install);
+
+  private linesOf(file: string): string[] {
+    const path = join(this.root, file);
+    return existsSync(path) ? readFileSync(path, "utf8").trim().split("\n") : [];
   }
 
   check(...args: string[]): Run {
@@ -132,10 +145,11 @@ test("${name} holds", () => { writeFileSync(${JSON.stringify(ran)}, ""); expect(
       cwd: tmpdir(),
       encoding: "utf8",
       env: {
-        PATH: `${join(this.root, "npm-bin")}:/usr/local/bin:/usr/bin:/bin:${process.env.PATH}`,
+        PATH: `${join(this.root, "bin")}:/usr/local/bin:/usr/bin:/bin:${process.env.PATH}`,
         HOME: this.home,
-        NPM_CALLS: join(this.root, "npm-calls"),
-        BUN_HASH: pinnedBunHash(),
+        BUN_ARCHIVE: this.archive,
+        DOWNLOADS: join(this.root, "downloads"),
+        INSTALLS: join(this.root, "installs"),
         ...this.env,
       },
     });
@@ -162,11 +176,14 @@ describe("the tools", () => {
     const { status } = checkout.check();
 
     expect(status).toBe(0);
-    const [install] = checkout.installs();
-    expect(install).toEqual(expect.arrayContaining(Object.entries(LOCKED).map(([name, version]) => `${name}@${version}`)));
-    expect(install).toEqual(
-      expect.arrayContaining(["--ignore-scripts", ...["", "@bufbuild:", "@oven:", "@typescript:"].map((scope) => `--${scope}registry=${PRIVATE_REGISTRY}`)]),
-    );
+    expect(checkout.downloads()).toEqual([expect.stringMatching(new RegExp(`^${PRIVATE_REGISTRY}/@oven/bun-.*-${Bun.version}\\.tgz$`))]);
+    const [resolved, installed] = checkout.installs();
+    expect(resolved.dependencies).toEqual(LOCKED);
+    expect(resolved.settings).toEqual({ registry: PRIVATE_REGISTRY, scopes: { "@bufbuild": PRIVATE_REGISTRY, "@typescript": PRIVATE_REGISTRY } });
+    expect([resolved, installed].map(({ args }) => args)).toEqual([
+      ["install", "--lockfile-only", "--ignore-scripts"],
+      ["install", "--frozen-lockfile", "--ignore-scripts"],
+    ]);
   });
 
   test("they are installed once", () => {
@@ -175,7 +192,8 @@ describe("the tools", () => {
     checkout.check();
     checkout.check();
 
-    expect(checkout.installs()).toHaveLength(1);
+    expect(checkout.downloads()).toHaveLength(1);
+    expect(checkout.installs()).toHaveLength(2);
   });
 
   test.each(["https://registry.npmjs.org", "https://registry.npmjs.org/", "https://registry.yarnpkg.com"])(
@@ -187,32 +205,44 @@ describe("the tools", () => {
 
       expect(status).toBe(2);
       expect(output).toContain("LOCAL_REGISTRY_URL");
-      expect(checkout.installs()).toEqual([]);
+      expect(checkout.downloads()).toEqual([]);
     },
   );
 
-  test("a package that came from another registry is refused, and stays refused", () => {
-    const checkout = aCheckout().withScriptTest("one").with("NPM_REDIRECTS_TO", "https://registry.npmjs.org");
+  test.each([
+    ["https://registry.npmjs.org/debug.tgz", "registry.npmjs.org"],
+    ["", "the public registry"],
+  ])("a package resolved from %j is refused before it is installed, and stays refused", (address, named) => {
+    const checkout = aCheckout().withScriptTest("one").with("RESOLVED_FROM", address);
 
     const runs = [checkout.check(), checkout.check()];
 
     expect(runs.map(({ status }) => status)).toEqual([2, 2]);
-    expect(runs[0].output).toContain("registry.npmjs.org");
+    expect(runs[0].output).toContain(`refused: debug resolved from ${address === "" ? "" : "https://"}${named}`);
+    expect(checkout.installs().every(({ args }) => args.includes("--lockfile-only"))).toBe(true);
     expect(checkout.ran("one")).toBe(false);
   });
 
-  test.each(["@bufbuild/protoc-gen-es", `@oven/${process.platform === "darwin" ? "bun-darwin-aarch64" : process.arch === "arm64" ? "bun-linux-aarch64" : "bun-linux-x64-baseline"}`])(
-    "%s with another hash than the pinned one is refused, and stays refused",
-    (name) => {
-      const checkout = aCheckout().withScriptTest("one").with("NPM_TAMPERS_WITH", name);
+  test("a package with another hash than bun.lock names is refused, and stays refused", () => {
+    const checkout = aCheckout().withScriptTest("one").with("TAMPERED", "@bufbuild/protoc-gen-es");
 
-      const runs = [checkout.check(), checkout.check()];
+    const runs = [checkout.check(), checkout.check()];
 
-      expect(runs.map(({ status }) => status)).toEqual([2, 2]);
-      expect(runs[0].output).toContain(name);
-      expect(checkout.ran("one")).toBe(false);
-    },
-  );
+    expect(runs.map(({ status }) => status)).toEqual([2, 2]);
+    expect(runs[0].output).toContain("refused: @bufbuild/protoc-gen-es");
+    expect(checkout.ran("one")).toBe(false);
+  });
+
+  test("a bun with another hash than the pinned one never runs", () => {
+    const checkout = aCheckout().withScriptTest("one").withAnotherBunInTheRegistry();
+
+    const runs = [checkout.check(), checkout.check()];
+
+    expect(runs.map(({ status }) => status)).toEqual([2, 2]);
+    expect(runs[0].output).toContain("refused: @oven/bun-");
+    expect(checkout.installs()).toEqual([]);
+    expect(checkout.ran("one")).toBe(false);
+  });
 });
 
 describe("the checks", () => {
@@ -274,7 +304,7 @@ describe("the checks", () => {
     const checkout = aCheckout();
 
     expect(checkout.check("everything").status).toBe(2);
-    expect(checkout.installs()).toEqual([]);
+    expect(checkout.downloads()).toEqual([]);
   });
 });
 

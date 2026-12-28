@@ -33,6 +33,13 @@ for name in ${BAZEL_RUN_PASS:-}; do
   [[ -n "${!name:-}" ]] && passed+=("$name=${!name}")
 done
 
+# The host's own settings for this repository (scripts/bazel-host-registry.sh writes them). ~/.bazelrc
+# imports them, and --nohome_rc skips that file.
+rc_options=(--nohome_rc)
+if [[ -f "$HOME/.config/bazel/tddy.bazelrc" ]]; then
+  rc_options+=("--bazelrc=$HOME/.config/bazel/tddy.bazelrc")
+fi
+
 cd "$ROOT"
 exec env -i \
   HOME="$HOME" \
@@ -43,4 +50,4 @@ exec env -i \
   PATH="$CLEAN_PATH" \
   USE_BAZEL_VERSION="$(tr -d '[:space:]' <"$ROOT/.bazelversion")" \
   ${passed[@]+"${passed[@]}"} \
-  "$launcher" --nohome_rc "$@"
+  "$launcher" "${rc_options[@]}" "$@"

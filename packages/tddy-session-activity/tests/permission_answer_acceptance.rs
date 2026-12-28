@@ -22,7 +22,7 @@ use tddy_core::pending_question::{
 };
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
-use tddy_discovery::subagent::PermissionAnswer;
+use tddy_discovery_api::api::subagent::PermissionAnswer;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::activity::{
     ActivityService as _, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,

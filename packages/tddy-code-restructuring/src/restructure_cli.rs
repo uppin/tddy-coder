@@ -22,7 +22,7 @@ use anyhow::{Context, Result};
 use tddy_lsp::allowlist::LanguageId;
 use tddy_lsp::registry::{LspKey, LspRegistry};
 use tddy_lsp::SpawnObserver;
-use tddy_task::TaskRegistry;
+use tddy_task_contract::TasksFactory;
 use tokio_util::sync::CancellationToken;
 
 use crate::backends::rust::ProgressSink;
@@ -43,9 +43,10 @@ pub use crate::restructure_args::{
 pub async fn run(
     args: RestructureArgs,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    tasks: Arc<dyn TasksFactory>,
     git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
-    run_with_installed(args, SupportRegistry::new(), fs, git).await
+    run_with_installed(args, SupportRegistry::new(), fs, tasks, git).await
 }
 
 /// [`run`], routing the files the built-ins do not claim to `installed` — the languages a front end
@@ -59,9 +60,10 @@ pub async fn run_with_installed(
     args: RestructureArgs,
     installed: SupportRegistry,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    tasks: Arc<dyn TasksFactory>,
     git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
-    run_with_extensions(args, installed, Vec::new(), fs, git).await
+    run_with_extensions(args, installed, Vec::new(), fs, tasks, git).await
 }
 
 /// [`run_with_installed`], also handing a `verify`'s changed files of those languages to `verifies`
@@ -72,6 +74,7 @@ pub async fn run_with_extensions(
     installed: SupportRegistry,
     verifies: Vec<Arc<dyn SourceVerify>>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    tasks: Arc<dyn TasksFactory>,
     git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
     let mut options = options_for(args, fs, git);
@@ -93,7 +96,7 @@ pub async fn run_with_extensions(
 
     let client = if needs_lsp_client(&options) {
         let observer: Arc<dyn SpawnObserver> = Arc::clone(&record) as Arc<dyn SpawnObserver>;
-        Some(start_servers(&root, &mut options, observer).await?)
+        Some(start_servers(&root, &mut options, observer, tasks).await?)
     } else {
         None
     };
@@ -116,6 +119,7 @@ async fn start_servers(
     root: &std::path::Path,
     options: &mut Options,
     observer: Arc<dyn SpawnObserver>,
+    tasks: Arc<dyn TasksFactory>,
 ) -> Result<Arc<tddy_lsp::client::LspClient>> {
     let launches = installed_launches_of_an_apply(options);
     let mut allow = SupportRegistry::with_builtins(options.fs.clone()).allow_list();
@@ -126,7 +130,7 @@ async fn start_servers(
             allow.allow(language.clone(), launch.clone());
         }
     }
-    let lsp_registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(600))
+    let lsp_registry = LspRegistry::new(allow, tasks.new_tasks(), Duration::from_secs(600))
         .with_spawn_observer(observer);
     let spawn = |language: LanguageId| {
         lsp_registry.get_or_spawn(LspKey {

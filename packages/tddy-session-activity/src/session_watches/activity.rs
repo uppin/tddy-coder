@@ -3,7 +3,7 @@
 //! [`ActivityFilter`].
 //!
 //! The notice a record becomes ([`ActivityItemNotice`], [`ActivityStatus`],
-//! [`ACTIVITY_TEXT_MAX_BYTES`]) is `tddy_changeset::agent_activity`'s, re-exported here: the
+//! [`ACTIVITY_TEXT_MAX_BYTES`]) is `tddy_changeset_format::agent_activity`'s, re-exported here: the
 //! session-notification kernel carries the notice, and the kernel sits below this crate.
 //!
 //! Feature: docs/ft/daemon/project-concept.md#watching-sessions
@@ -14,7 +14,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use tddy_changeset::agent_activity::{
+pub use tddy_changeset_format::agent_activity::{
     ActivityItemNotice, ActivityStatus, ACTIVITY_TEXT_MAX_BYTES,
 };
 
@@ -191,7 +191,7 @@ fn json_strings(value: Option<&Value>, field: &str) -> Result<Vec<String>, Strin
 #[cfg(test)]
 mod cut_tests {
     use super::*;
-    use tddy_changeset::agent_activity::cut_on_a_char_boundary;
+    use tddy_changeset_format::agent_activity::cut_on_a_char_boundary;
 
     #[test]
     fn a_short_text_is_not_cut() {

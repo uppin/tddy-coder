@@ -11,7 +11,9 @@ path = "src/lib.rs"
 [dependencies]
 # Every message this crate sends is defined by a proto in tddy-service.
 tddy-service-interface = { path = "../tddy-service-interface" }
-# `session_id_from_env` — the jail's own name for the session it belongs to.
+# `session_id_from(lookup)` — the jail's own name for the session it belongs to — and the pure
+# socket-path rule, from the sandbox `:api` (`//packages/tddy-sandbox/api` in BUILD.bazel); this
+# stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 # The sandbox socket is a duplex byte stream; `StdioEndpoint::from_duplex` wraps it as one.
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }

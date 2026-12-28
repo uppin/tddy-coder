@@ -4,6 +4,15 @@ module(name = "tddy_coder")
 
 bazel_dep(name = "rules_rust", version = "0.75.0")
 
+# The C and C++ files a crate's build script compiles would otherwise record the directory they were compiled in (debug
+# info, `__FILE__`), a sandbox with another number in every run. Then two jobs that build the same crate get different bytes,
+# and whoever uses the results of both has to compile again everything that depends on it.
+single_version_override(
+    module_name = "rules_rust",
+    patch_strip = 1,
+    patches = ["//bazel:rules-rust-c-prefix-map.patch"],
+)
+
 # protoc comes from the Bazel Central Registry, not nix: prebuilt binaries, selected for the execution
 # platform by toolchain resolution (`bazel/rust.bzl` `build_script`). `toolchains_protoc` registers its own
 # toolchains from its MODULE.bazel; the version is pinned here, so a registry update cannot change protoc.
@@ -177,7 +186,8 @@ crate.annotation(
 # `cxx-build` also leaves two symlinks in OUT_DIR that point outside it (`cxxbridge/crate/webrtc-sys` into the manifest directory
 # rules_rust empties afterwards, `cxxbridge/include/rust/cxx.h` into a scratch directory of another action), and Bazel rejects an
 # output tree with a dangling link: `bazel/webrtc-sys-out-dir.patch` keeps cxx-build's target dir inside OUT_DIR (so linux-sandbox's
-# read-only scratch input never fails with os error 30) and deletes the symlinks and target dir at the end of the script. rules_rust
+# read-only scratch input never fails with os error 30) and deletes the symlinks and target dir at the end of the script. It also keeps
+# the sandbox's path, another one in every run, out of the names of the objects `cc` makes from the generated C++. rules_rust
 # 0.75 has no per-crate way to keep the manifest directory (its retain list is a global build setting), so the patch is the narrowest answer.
 # On Linux the script also compiles a second copy of `cxx`'s runtime (`src/cxx.cc`) against libwebrtc's hermetic libc++, and finds
 # it through `DEP_CXXBRIDGE1_HEADER` (`<cxx root>/include/cxx.h`), which cargo sets from `cxx`'s `links = "cxxbridge1"` build script.
@@ -322,6 +332,14 @@ crate.annotation(
         "LIBZ_SYS_STATIC": "1",
         "PKG_CONFIG": "/nonexistent",
     },
+)
+
+# `scratch` compiles its own `OUT_DIR` in, the sandbox directory it was built in, which has another number in every run (see
+# `rules-rust-c-prefix-map.patch` at the top); the patch reads the one of the build script that calls it.
+crate.annotation(
+    crate = "scratch",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:scratch-out-dir-at-run-time.patch"],
 )
 
 # The GTK and WebKit crates, which only `tddy-desktop` depends on (on Linux). Their build scripts resolve libraries
@@ -706,4 +724,74 @@ zsh(
     name = "zsh_arm64",
     sha256 = "aa98e6147128130661a0e6d7d7166e9cbc0b67be01b97c8cf508a2071ae1005c",
     url = "https://deb.debian.org/debian/pool/main/z/zsh/zsh-static_5.9-8+b25_arm64.deb",
+)
+
+# The web packages (bazel/web.bzl): the npm packages resolved from pnpm-lock.yaml, the TypeScript
+# type-checked into declarations, the unit tests run with a pinned bun. The rule versions are pinned,
+# so a registry update cannot change the rules the build runs.
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
+
+# The npm packages of pnpm-lock.yaml, fetched from the registry by checksum. No package runs an
+# install script: pnpm-workspace.yaml's onlyBuiltDependencies is empty, so no lifecycle hook runs
+# (scripts/web-install-scripts.json lists the packages that have one, and how each is covered).
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
+npm.npm_translate_lock(
+    name = "npm",
+    pnpm_lock = "//:pnpm-lock.yaml",
+    data = [
+        "//:package.json",
+        "//:pnpm-workspace.yaml",
+    ],
+)
+use_repo(npm, "npm")
+
+# The TypeScript compiler the sources type-check with, at the version the sources were written for.
+ts = use_extension("@aspect_rules_ts//ts:extensions.bzl", "typescript")
+ts.deps(version = "5.9.3")
+use_repo(ts, "npm_typescript")
+
+# The bun the unit tests run with: its own runtime, needs no Node, and the tests start no network.
+# One archive per platform, pinned by the SHA-256 that the release's SHASUMS256.txt names; the rule
+# in bazel/web.bzl selects the archive of the execution platform.
+bun = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+bun(
+    name = "bun_linux_x64",
+    build_file_content = """
+exports_files(["bun"])
+""",
+    sha256 = "8611ba935af886f05a6f38740a15160326c15e5d5d07adef966130b4493607ed",
+    strip_prefix = "bun-linux-x64",
+    urls = ["https://github.com/oven-sh/bun/releases/download/bun-v1.3.11/bun-linux-x64.zip"],
+)
+
+bun(
+    name = "bun_linux_aarch64",
+    build_file_content = """
+exports_files(["bun"])
+""",
+    sha256 = "d13944da12a53ecc74bf6a720bd1d04c4555c038dfe422365356a7be47691fdf",
+    strip_prefix = "bun-linux-aarch64",
+    urls = ["https://github.com/oven-sh/bun/releases/download/bun-v1.3.11/bun-linux-aarch64.zip"],
+)
+
+bun(
+    name = "bun_darwin_x64",
+    build_file_content = """
+exports_files(["bun"])
+""",
+    sha256 = "c4fe2b9247218b0295f24e895aaec8fee62e74452679a9026b67eacbd611a286",
+    strip_prefix = "bun-darwin-x64",
+    urls = ["https://github.com/oven-sh/bun/releases/download/bun-v1.3.11/bun-darwin-x64.zip"],
+)
+
+bun(
+    name = "bun_darwin_aarch64",
+    build_file_content = """
+exports_files(["bun"])
+""",
+    sha256 = "6f5a3467ed9caec4795bf78cd476507d9f870c7d57b86c945fcb338126772ffc",
+    strip_prefix = "bun-darwin-aarch64",
+    urls = ["https://github.com/oven-sh/bun/releases/download/bun-v1.3.11/bun-darwin-aarch64.zip"],
 )

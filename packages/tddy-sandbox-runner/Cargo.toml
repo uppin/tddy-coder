@@ -12,7 +12,6 @@ path = "src/lib.rs"
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-core = { path = "../tddy-core" }
-tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-service-interface = { path = "../tddy-service-interface" }

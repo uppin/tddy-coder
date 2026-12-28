@@ -468,7 +468,7 @@ async fn a_stub_operator_creates_their_vault_with_a_first_passphrase() {
 }
 
 /// Complete a whole sign-in through the served `auth.AuthService`.
-async fn sign_in_to(config: &tddy_daemon_kernel::config::DaemonConfig) -> ExchangeCodeResponse {
+async fn sign_in_to(config: &tddy_daemon_kernel_config::DaemonConfig) -> ExchangeCodeResponse {
     sign_in_through(&the_auth_service(config)).await
 }
 

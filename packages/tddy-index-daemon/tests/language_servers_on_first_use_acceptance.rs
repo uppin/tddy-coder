@@ -249,7 +249,7 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
     );
     let servers = LspRegistry::new(
         supports.allow_list(),
-        TaskRegistry::new(),
+        Arc::new(TaskRegistry::new()),
         AN_IDLE_LIMIT_NOTHING_REACHES,
     );
     let entry = build_code_index_entry_with_supports(
@@ -278,7 +278,7 @@ fn a_rust_host_letting_servers_go_after(idle_limit: Duration) -> AHost {
     ];
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let servers = LspRegistry::new(allow, TaskRegistry::new(), idle_limit);
+    let servers = LspRegistry::new(allow, Arc::new(TaskRegistry::new()), idle_limit);
     let entry = build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),

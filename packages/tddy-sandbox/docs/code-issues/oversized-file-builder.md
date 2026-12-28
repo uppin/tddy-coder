@@ -1,12 +1,15 @@
 # oversized-file: builder.rs
 
-**Location:** `packages/tddy-sandbox/src/builder.rs`
+**Location:** `packages/tddy-sandbox/api/builder.rs` (was `packages/tddy-sandbox/src/builder.rs`)
 **Category:** oversized-file
 **Detected:** 2026-10-22 by `/pr-wrap` step 3.5 file-length gate on PR #670 (`#provider-route` 9/9)
-**Metrics:** **628 production lines** (2026-11-03, after #799) (counted to the first `#[cfg(test)]`) · budget 500
-**Thresholds breached:** length 573 > 500
+**Metrics:** **598 production lines** (2026-12-28, after #1473) (counted to the first `#[cfg(test)]`) · budget 500
+**Thresholds breached:** length 598 > 500
 **Restructure:** required — not designed, `/code-restructuring` territory
-**Status:** Open — regressed 2026-11-03 (+32 in #799); deferred to the #agent-tools sweep node — **unclaimed**
+**Status:** Open — unclaimed
+**Moved:** 2026-12-28 (#1473, `#flat-ports` 3/16): the file is the sandbox `:api`'s `api/builder.rs`
+now; the values it held are the interface's. 30 lines left it (`session_id_from`,
+`short_ipc_socket_path`'s derivation) but it is still over budget.
 
 ## Measurement history
 

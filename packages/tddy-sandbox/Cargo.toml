@@ -15,6 +15,8 @@ log = "0.4"
 sha2 = "0.10"
 tempfile = "3"
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
+# The pure rules and the child-process handle, split out so their callers need no edge to here.
+tddy-sandbox-rules = { path = "rules" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

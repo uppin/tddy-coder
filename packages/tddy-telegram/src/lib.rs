@@ -30,7 +30,7 @@
 //! Telegram is a **satellite**: only `tddy-telegram-control` (the control plane) and `tddy-daemon`
 //! (the wiring) depend on this crate, never a session crate or the kernel — the ratchet
 //! `tddy-daemon-extensions/tests/telegram_is_a_satellite.rs` holds that line. The core reaches a
-//! chat only through `tddy_daemon_kernel::operator_channel::OperatorChannel`, which the control
+//! chat only through the kernel's `OperatorChannel` port, which the control
 //! plane's `TelegramDaemonHooks` implements. Nothing here names the control plane as a path — the
 //! doc references to it are deliberately plain code spans, not intra-doc links, because this crate
 //! cannot see it.
@@ -57,7 +57,7 @@ mod tests {
     use super::*;
     use async_trait::async_trait;
     use std::sync::Mutex;
-    use tddy_daemon_kernel::config::DaemonConfig;
+    use tddy_daemon_kernel_config::DaemonConfig;
 
     /// A sender that records what it was asked to deliver, so a test can assert on the message
     /// rather than on the fact that a call happened.

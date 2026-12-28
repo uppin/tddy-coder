@@ -24,6 +24,16 @@ use tddy_rpc::Code;
 use sandbox_tab_support::fake_tab_jails::jailed_shell_banner;
 use support::this_os_user;
 
+use tddy_sandbox_api::api::SandboxSpec;
+
+/// The per-user temp directory the tool-IPC socket lives under, canonicalized through the
+/// filesystem port — [`SandboxSpec::short_ipc_socket_path`]'s lookup.
+fn temp_dir_lookup() -> std::path::PathBuf {
+    use tddy_fs_contract::Fs as _;
+    let tmp = std::env::temp_dir();
+    tddy_fs_testing::disk_fs().canonicalize(&tmp).unwrap_or(tmp)
+}
+
 use sandbox_tab_support::{
     a_sandboxed_session, an_unsandboxed_session, wire_kinds_of, JAILED_SESSION_ID,
 };
@@ -147,10 +157,7 @@ async fn two_jailed_tabs_of_one_session_get_distinct_jail_paths() {
         )
     );
     // ... with a tool-IPC socket that is neither the other tab's nor the main's
-    let main_socket = tddy_sandbox::SandboxSpec::short_ipc_socket_path(
-        &tddy_fs_testing::DiskFs,
-        JAILED_SESSION_ID,
-    );
+    let main_socket = SandboxSpec::short_ipc_socket_path(temp_dir_lookup, JAILED_SESSION_ID);
     assert_eq!(
         BTreeSet::from([&one.paths.ipc_socket, &other.paths.ipc_socket, &main_socket]).len(),
         3,

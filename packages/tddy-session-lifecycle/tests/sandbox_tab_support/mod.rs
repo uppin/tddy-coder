@@ -193,7 +193,7 @@ fn a_session_host(
 
 /// A `sleep` standing in for a jail's runner: it runs until it is stopped or killed. `dir` names the
 /// files its handle carries, which nothing reads.
-pub fn a_stand_in_runner(dir: &Path) -> tddy_sandbox::SandboxHandle {
+pub fn a_stand_in_runner(dir: &Path) -> tddy_sandbox_api::api::SandboxHandle {
     let child = Command::new("sleep")
         .arg("300")
         .stdin(Stdio::null())
@@ -201,7 +201,7 @@ pub fn a_stand_in_runner(dir: &Path) -> tddy_sandbox::SandboxHandle {
         .stderr(Stdio::null())
         .spawn()
         .expect("the stand-in runner starts");
-    tddy_sandbox::SandboxHandle::new(
+    tddy_sandbox_api::api::SandboxHandle::new(
         child,
         dir.join("unused-profile.sb"),
         dir.join("unused.sock"),

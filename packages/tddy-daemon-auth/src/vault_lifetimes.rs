@@ -31,7 +31,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use tddy_credentials::{SessionVaults, PENDING_LOGIN_LIFETIME};
-use tddy_daemon_kernel::config::GitHubConfig;
+use tddy_daemon_kernel_config::GitHubConfig;
 use tddy_github::REFRESH_TOKEN_TTL;
 
 use crate::AUTH_LOG_TARGET;

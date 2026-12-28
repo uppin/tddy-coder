@@ -60,7 +60,6 @@ tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 tokio-stream = "0.1"
 tddy-connectrpc = { path = "../tddy-connectrpc" }
-tddy-sandbox = { path = "../tddy-sandbox" }
 # The extracted sandbox subsystem: `sandbox_session`, `workspace_tool_sandbox`, `sandbox_action`,
 # `sandbox_plan_builder` and `sandbox_runtime`. `tddy-sandbox-qemu` and `tddy-sandbox-darwin` left
 # with them; the per-OS backends are reached only through this crate now.
@@ -137,7 +136,7 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 tddy-actions-testing = { path = "../tddy-actions/testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
-tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
+tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 # `usage_context_acceptance` reads back the context a launch records (`#usage-binding 2/5`).
 tddy-usage = { path = "../tddy-usage" }
 # `test-util`: a paused clock drives the split-start keep-alive test past the old 300 s budget.
@@ -148,6 +147,9 @@ tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
+# Only the tests reach the sandbox now: the `:api`'s values and rules (`//packages/tddy-sandbox/api`
+# in BUILD.bazel); this stands in for cargo, where the `:api` has no package of its own.
+tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # `host_launch_one_call_start_acceptance`: a home session caches and installs a host's launch
 # script through the real roster before a child session starts on that host.

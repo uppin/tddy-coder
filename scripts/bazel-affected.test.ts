@@ -391,6 +391,25 @@ describe("full-rebuild triggers", () => {
   });
 });
 
+describe("the targets of the web packages", () => {
+  const WEB = [
+    rule("//packages/web:code", "js_library", ["//packages/web:src/index.ts"], ["web"]),
+    rule("//:node_modules", "js_library", ["//:.aspect_rules_js/node_modules/react@19.0.0/ref"]),
+    rule("//:.aspect_rules_js/node_modules/web@0.0.0/ref", "alias", ["//:.aspect_rules_js/node_modules/web@0.0.0"]),
+    rule("//packages/web:node_modules/react", "npm_link_package_store", ["//:.aspect_rules_js/node_modules/react@19.0.0/ref"]),
+  ];
+  const graph: Graph = { packages: [...GRAPH.packages, "packages/web"], rules: [...GRAPH.rules, ...WEB] };
+
+  test("are left to the web checks, the links of their npm packages included", () => {
+    // Given a change that selects everything
+    const changes = [modified("BUILD.bazel")];
+
+    // Then the Rust checks do the same as without the web packages
+    expect(changedScope(changes, graph)).toEqual(changedScope(changes, GRAPH));
+    expect(selectTargets(changes, graph)).toEqual(selectTargets(changes, GRAPH));
+  });
+});
+
 describe("selection: touched targets and their dependents", () => {
   test("no change selects nothing", () => {
     // When

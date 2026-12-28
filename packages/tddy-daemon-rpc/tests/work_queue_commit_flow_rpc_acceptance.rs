@@ -110,10 +110,10 @@ fn a_queue_over_real_branches() -> AQueueOverRealBranches {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), OWNER);
     std::fs::create_dir_all(&session_dir).expect("owner session dir");
-    tddy_changeset::write_initial_tool_session_metadata_on(
+    tddy_changeset_api::api::session_metadata::write_initial_tool_session_metadata_on(
         &tddy_fs_testing::DiskFs,
         &session_dir,
-        tddy_changeset::InitialToolSessionMetadataOpts {
+        tddy_changeset_api::api::session_metadata::InitialToolSessionMetadataOpts {
             project_id: THIS_PROJECT.to_string(),
             repo_path: Some(repos.path().join("checkout").to_string_lossy().into_owned()),
             ..Default::default()

@@ -23,6 +23,9 @@ tddy-workflow = { path = "../tddy-workflow" }
 tddy-discovery = { path = "../tddy-discovery" }
 uuid = { version = "1", features = ["v4"] }
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
+# The `TasksFactory` port a cold restructure run starts its language servers behind; the CLI
+# passes the factory this crate threads down.
+tddy-task-contract = { path = "../tddy-task/contract" }
 # `restructure` against a warm daemon, when `TDDY_INDEX_SOCKET` names one: the crate owns
 # `code_index.proto`, serves it, and publishes both the message types and the tonic client, so a
 # caller that addresses the coordinate depends on it rather than re-declaring the schema.

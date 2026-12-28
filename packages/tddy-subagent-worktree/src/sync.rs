@@ -9,56 +9,23 @@
 //! conversation took in. The subagent's own work is therefore always the branch's first-parent line
 //! without merges ([`crate::ConversationWorktree::subagent_commits`]).
 
-use serde::{Deserialize, Serialize};
-
-use crate::change_facts::{count_change, FileCounts, LineCounts};
+use crate::change_facts::count_change;
 use crate::git::{git, git_raw};
 use crate::inherit;
 use crate::serialise;
 use crate::worktree::{ConversationWorktree, WorktreeError};
 
-/// How many changed paths a sync names; the rest are counted in [`WorktreeSync::more_paths`].
-pub const SYNC_NOTICE_PATHS: usize = 20;
-
-/// The subject a sync's merge commit carries.
-pub const SYNC_MERGE_SUBJECT: &str = "Merge the caller's changes";
-
-/// The subject of the commit a sync makes of uncommitted changes it finds in the conversation
-/// worktree — the subagent's own work (a background job that finished between turns).
-pub const OUTSIDE_A_TOOL_CALL_SUBJECT: &str = "Changes made outside a tool call";
+// The sync values live in the crate's interface (`tddy_subagent_worktree_api`), which this
+// implementation re-exports; the git work here is the merge itself.
+pub use tddy_subagent_worktree_api::api::sync::{
+    SyncOutcome, WorktreeSync, OUTSIDE_A_TOOL_CALL_SUBJECT, SYNC_MERGE_SUBJECT, SYNC_NOTICE_PATHS,
+};
 
 /// `git merge-tree --write-tree` exits 0 for a clean merge.
 const MERGE_TREE_CLEAN: i32 = 0;
 /// `git merge-tree --write-tree` exits 1 for a merge with conflicts; any other code is a merge that
 /// could not be attempted.
 const MERGE_TREE_CONFLICTED: i32 = 1;
-
-/// What a sync merged — the `worktreeSync` object on a turn's outcome.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WorktreeSync {
-    /// Short hash of the merge commit.
-    pub commit: String,
-    /// What the merge changed in the conversation worktree.
-    pub files: FileCounts,
-    pub lines: LineCounts,
-    /// The changed paths, sorted, at most [`SYNC_NOTICE_PATHS`].
-    pub paths: Vec<String>,
-    /// How many changed paths `paths` leaves out.
-    pub more_paths: usize,
-}
-
-/// What a sync did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SyncOutcome {
-    /// The caller's files are what the conversation last took in: nothing merged.
-    Unchanged,
-    /// The caller's changes were merged.
-    Merged(WorktreeSync),
-    /// The caller's changes and the subagent's work touch the same lines in these paths; nothing
-    /// was merged and nothing moved.
-    Conflicted { paths: Vec<String> },
-}
 
 impl ConversationWorktree {
     /// Merge the caller's current files into the conversation's branch and worktree.

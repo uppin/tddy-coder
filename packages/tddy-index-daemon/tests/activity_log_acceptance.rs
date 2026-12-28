@@ -18,6 +18,7 @@
 //! gets — which is what makes "no line per operation" an assertion rather than an intention.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -83,7 +84,11 @@ fn a_daemon_whose_log_is_captured() -> CodeIndexServiceImpl {
     CodeIndexServiceImpl::new(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        servers: LspRegistry::new(
+            allow,
+            Arc::new(TaskRegistry::new()),
+            Duration::from_secs(60),
+        ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })
 }

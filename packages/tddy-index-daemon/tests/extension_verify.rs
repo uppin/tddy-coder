@@ -77,7 +77,7 @@ fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
     );
     let servers = LspRegistry::new(
         supports.allow_list(),
-        TaskRegistry::new(),
+        Arc::new(TaskRegistry::new()),
         Duration::from_secs(60),
     );
     CodeIndexServiceImpl::with_supports(

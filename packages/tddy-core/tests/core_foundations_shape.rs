@@ -35,6 +35,24 @@ fn src(relative: &str) -> PathBuf {
         .join(relative)
 }
 
+/// The changeset modules `#flat-ports` 5/16 moved into `tddy-changeset`'s `format` library part.
+const CHANGESET_FORMAT_MODULES: [&str; 2] = ["work_queue", "model"];
+
+/// Where the changeset module `module` lives: the `format` library part for the record models,
+/// `tddy-changeset` itself for the rest.
+fn changeset_module(module: &str) -> PathBuf {
+    let relative = format!("changeset/{module}.rs");
+    if CHANGESET_FORMAT_MODULES.contains(&module) {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the packages directory")
+            .join("tddy-changeset/format/src")
+            .join(relative)
+    } else {
+        src(&relative)
+    }
+}
+
 fn read(relative: &str) -> String {
     let path = src(relative);
     std::fs::read_to_string(&path)
@@ -153,10 +171,10 @@ fn the_changeset_splits_into_its_four_concerns() {
     // Given the four modules the split produces
     let modules = ["work_queue", "model", "io", "merge"];
 
-    // When each is looked for
+    // When each is looked for, in `tddy-changeset` or in its `format` library part
     let absent: Vec<&str> = modules
         .into_iter()
-        .filter(|module| !src(&format!("changeset/{module}.rs")).exists())
+        .filter(|module| !changeset_module(module).exists())
         .collect();
 
     // Then none is missing

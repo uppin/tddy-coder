@@ -1,0 +1,14 @@
+[package]
+name = "tddy-changeset-fixtures"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Test fixtures for code that reads or writes a session's PR stack: the sessions layout a PR stack lives in, written through the Fs port over tddy-changeset-format's records."
+
+[dependencies]
+# The record values and codecs the fixtures lay out.
+tddy-changeset-format = { path = "../format" }
+# The filesystem port every fixture write goes through (#fs-port).
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+serde_yaml = "0.9"
+tempfile = "3"

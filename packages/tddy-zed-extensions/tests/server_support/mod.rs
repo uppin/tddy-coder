@@ -21,7 +21,7 @@ use tddy_code_restructuring::{
     LanguageSupport, LiveServer, RefactorOp, Resolution, RestructureError, ServerHandle,
 };
 use tddy_lsp::{LspAllowList, LspKey, LspRegistry, LspService};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_zed_extensions::{load_installed_on, ExtensionSettings, ExtensionSupport};
 use tokio_util::sync::CancellationToken;
 
@@ -90,7 +90,7 @@ pub async fn the_server_of(support: &ExtensionSupport, root: &Path) -> Arc<LspSe
         .expect("the support has a configured server");
     let mut allow = LspAllowList::new();
     allow.allow(support.id().clone(), launch);
-    LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),
             language: support.id().clone(),
@@ -152,7 +152,7 @@ pub async fn a_rust_server_for(root: &Path) -> Arc<LspService> {
         tddy_lsp::LanguageId::RUST,
         tddy_lsp::LaunchSpec::new(the_fake_server()),
     );
-    LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),
             language: tddy_lsp::LanguageId::RUST,

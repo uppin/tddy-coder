@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CacheEntry, type CacheFile, cachesToDelete, entriesToPrune, parseCliArgs, pruneCache, resultsToDelete, sizeVerdict } from "./bazel-cache";
+import { type CacheEntry, type CacheFile, cachesToDelete, entriesToPrune, overTheLimit, parseCliArgs, pruneCache, resultsToDelete, sizeVerdict } from "./bazel-cache";
 
 /**
  * The Bazel CI cache (Bazel's repository cache: downloads) is written by `master` only, trimmed to the
@@ -66,10 +66,54 @@ describe("the retention of compiled results", () => {
     expect(cachesToDelete([entry(1, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-27T10:00:00Z")], { prefix: PREFIX })).toEqual([]);
   });
 
-  test("takes no argument", () => {
+  test("may be told which pull request was just closed, and takes no other argument", () => {
     expect(parseCliArgs(["results-retention"])).toEqual({ command: "results-retention" });
+    expect(parseCliArgs(["results-retention", "--closed", "7"])).toEqual({ command: "results-retention", closed: 7 });
+    expect(() => parseCliArgs(["results-retention", "--closed", "x"])).toThrow("--closed");
     expect(() => parseCliArgs(["results-retention", "--prefix", PREFIX])).toThrow("unexpected argument");
   });
+
+  describe("when the entries that are left are still too large", () => {
+    // Given entries of 3 GiB each, those of master the oldest
+    const caches = [
+      entry(1, `${PREFIX}a-1`, MASTER, "2026-12-20T10:00:00Z"),
+      entry(2, `${RESULTS}master-20-1`, MASTER, "2026-12-20T11:00:00Z"),
+      entry(3, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-27T10:00:00Z"),
+      entry(4, `${RESULTS}release-pr-8-40-1`, pull(8), "2026-12-27T09:00:00Z"),
+      entry(5, `${RESULTS}branch-ci-kept-50-2`, "refs/heads/ci/kept", "2026-12-27T11:00:00Z"),
+      entry(6, "nix-Linux-abc", MASTER, "2026-12-01T10:00:00Z"),
+    ];
+    const dropped = (limitGib: number, running: number[] = []) => overTheLimit(caches, { limit: limitGib * GIB, isRunning: (run) => running.includes(run) }).map(({ id }) => id);
+
+    test("the oldest of pull requests and branches go, until the rest fits", () => {
+      expect(dropped(18)).toEqual([]);
+      expect(dropped(17)).toEqual([4]);
+      expect(dropped(12)).toEqual([4, 3]);
+    });
+
+    test("what master saved stays, and so does any other cache, even when they alone are too large", () => {
+      expect(dropped(1)).toEqual([4, 3, 5]);
+    });
+
+    test("the entry of a run that is not finished stays: its later jobs start from it", () => {
+      expect(dropped(17, [40])).toEqual([3]);
+    });
+  });
+});
+
+test("a pull request that closes loses its entries at once, by the script of master", () => {
+  // Given
+  const workflow = Bun.YAML.parse(readFileSync(join(import.meta.dir, "../.github/workflows/closed-pull-request.yml"), "utf8")) as any;
+
+  // When
+  const [checkout, , clean] = workflow.jobs["drop-its-cache"].steps;
+
+  // Then
+  expect(workflow.on).toEqual({ pull_request: { types: ["closed"] } });
+  expect(workflow.permissions).toEqual({ actions: "write", contents: "read", "pull-requests": "read" });
+  expect(checkout.with.ref).toBe("${{ github.event.repository.default_branch }}");
+  expect(clean.env.CLOSED).toBe("${{ github.event.pull_request.number }}");
+  expect(clean.run).toBe('bun scripts/bazel-cache.ts results-retention --closed "$CLOSED"');
 });
 
 describe("retention", () => {

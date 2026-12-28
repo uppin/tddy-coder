@@ -1,0 +1,10 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The build protocol: the generated proto types and their serde converters. A contract
+# part (docs/dev/guides/flat-dependencies.md § Parts of a crate) because it owns the
+# build script, which an `:api` cannot have; it depends on no workspace crate.
+tddy_rust_crate(
+    name = "tddy-build-proto",
+    build_script = True,
+    protoc = True,
+)

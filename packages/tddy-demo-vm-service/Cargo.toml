@@ -8,7 +8,9 @@ description = "The demo_vm.DemoVmService handlers: per-session demo VM start, st
 async-trait = "0.1"
 log = "0.4"
 tddy-core = { path = "../tddy-core" }
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The daemon config values the demo-VM handlers read: a value library, so no edge into the
+# kernel. The session-token resolver and the RPC activity bump come from the kernel's api.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }

@@ -1,0 +1,14 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -117,7 +117,10 @@
+ use std::path::{Path, PathBuf};
+ 
+ pub fn path(suffix: &str) -> PathBuf {
+-    let p = Path::new(env!("OUT_DIR")).join(suffix);
++    // Applied under Bazel only (tddy-coder's bazel/scratch-out-dir-at-run-time.patch): `env!` would compile in the
++    // sandbox directory scratch itself was built in, which differs per run and is gone when a build script calls this.
++    let out_dir = std::env::var_os("OUT_DIR").expect("scratch::path is called by a build script, which has an OUT_DIR");
++    let p = Path::new(&out_dir).join(suffix);
+     let _ = fs::create_dir(&p);
+     p
+ }

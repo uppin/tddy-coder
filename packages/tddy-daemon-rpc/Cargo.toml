@@ -104,7 +104,7 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `start_session_tool_acceptance` reads the recipe names the start-options catalogue offers.
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
-tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
+tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 # The acceptance suites stand up the plugin's own peer and room wiring; dev edges are not counted by
 # the LiveKit ratchet, which only bounds what the crate builds with.
 tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
@@ -119,6 +119,8 @@ pretty_assertions = { workspace = true }
 # `LaunchSpec` (`#reshape` extension-language-server, R7). Already in this crate's tree through
 # `tddy-code-restructuring`; test-only.
 tddy-lsp = { path = "../tddy-lsp" }
+# The `:api` (error, handle) the staying sandbox suites reach — `//packages/tddy-sandbox/api` in
+# BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 # The exec-tool suites that moved here with `ExecToolRpcHandler` — the workspace-jail and seatbelt
 # suites among them, and the session-room test that calls a tool through a room — bring what they
@@ -133,7 +135,6 @@ tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-actions-testing = { path = "../tddy-actions/testing" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
-tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # The roster-stream suite serves the daemon's `/rpc` mount on a loopback port: `connect_router`
 # mounts it and `axum` serves it, as the daemon does. Both are existing workspace crates.
 tddy-connectrpc = { path = "../tddy-connectrpc" }

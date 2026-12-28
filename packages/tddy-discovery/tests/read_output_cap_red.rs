@@ -16,7 +16,7 @@
 //! packages/tddy-discovery/src/openai.rs (`discovery_tool_definitions`).
 
 use tddy_discovery::openai::discovery_tool_definitions;
-use tddy_discovery::subagent::CodebaseAccess;
+use tddy_discovery::subagent::{CodebaseAccess, CodebaseAccessExt};
 
 /// A window small enough that the fixtures below have lines on both sides of it.
 const A_WINDOW: usize = 200;

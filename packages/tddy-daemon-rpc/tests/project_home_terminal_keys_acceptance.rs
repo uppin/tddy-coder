@@ -203,7 +203,7 @@ async fn a_jailed_child_of(host: &Host, session_id: &str) -> JailedChild {
 /// A process standing in for the jail's runner: nothing on the terminal surface reads it, but it
 /// must keep running — a jail whose runner exited is ended by its death watch, and its terminal
 /// ends with it. Dropping the state stops it.
-fn a_running_sandbox_process() -> tddy_sandbox::SandboxHandle {
+fn a_running_sandbox_process() -> tddy_sandbox_api::api::SandboxHandle {
     let child = std::process::Command::new("sleep")
         .arg("300")
         .stdin(std::process::Stdio::null())
@@ -212,7 +212,7 @@ fn a_running_sandbox_process() -> tddy_sandbox::SandboxHandle {
         .spawn()
         .expect("a stand-in runner");
     let unused = || PathBuf::from("/unused-by-the-terminal-surface");
-    tddy_sandbox::SandboxHandle::new(child, unused(), unused(), unused())
+    tddy_sandbox_api::api::SandboxHandle::new(child, unused(), unused(), unused())
 }
 
 impl JailedChild {

@@ -91,7 +91,7 @@ fn a_tabs_ipc_socket_is_not_its_sessions_main_socket() {
     // Then
     assert_ne!(
         tab_socket,
-        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, SESSION_ID)
+        tddy_sandbox::short_ipc_socket_path_on(&tddy_fs_testing::DiskFs, SESSION_ID)
     );
 }
 
@@ -113,8 +113,7 @@ fn a_tabs_ipc_socket_lives_beside_its_sessions_main_socket_out_of_the_tree() {
     // Then the socket is in the same short temp directory the main's is, not under the session
     assert_eq!(
         tab_socket.parent(),
-        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, SESSION_ID)
-            .parent()
+        tddy_sandbox::short_ipc_socket_path_on(&tddy_fs_testing::DiskFs, SESSION_ID).parent()
     );
 }
 

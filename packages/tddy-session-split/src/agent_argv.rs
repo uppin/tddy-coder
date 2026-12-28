@@ -31,7 +31,7 @@ pub fn wire_roster_withdrawals(
         .map(|agent| {
             (
                 agent.name.clone(),
-                tddy_discovery::subagent::normalize_replaced_tools(&agent.replaces),
+                tddy_discovery_api::api::subagent::normalize_replaced_tools(&agent.replaces),
             )
         })
         .collect()
@@ -51,13 +51,13 @@ pub fn roster_seed_env_pairs(
     if roster.agents.is_empty() {
         return Vec::new();
     }
-    vec![tddy_discovery::roster::roster_seed_env(roster)]
+    vec![tddy_discovery_roster_seed::roster_seed_env(roster)]
 }
 
 /// Every tool the roster withdraws from the main agent, once each: the union across its agents,
 /// which is the rule (PRD § Tool replacement, AC19).
 fn withdrawn_tools(withdrawals: &[(String, Vec<String>)]) -> Vec<String> {
-    tddy_discovery::subagent::normalize_replaced_tools(
+    tddy_discovery_api::api::subagent::normalize_replaced_tools(
         &withdrawals
             .iter()
             .flat_map(|(_, tools)| tools.clone())
@@ -67,7 +67,7 @@ fn withdrawn_tools(withdrawals: &[(String, Vec<String>)]) -> Vec<String> {
 
 /// The withdrawn tool names as borrowed slices, one `Vec` per agent — the storage
 /// [`subagent_replacements`] borrows from, kept separate because
-/// [`tddy_sandbox::SubagentReplacement`] holds `&[&str]`.
+/// [`tddy_sandbox_api::api::SubagentReplacement`] holds `&[&str]`.
 pub(crate) fn borrowed_withdrawals(withdrawals: &[(String, Vec<String>)]) -> Vec<Vec<&str>> {
     withdrawals
         .iter()
@@ -79,11 +79,11 @@ pub(crate) fn borrowed_withdrawals(withdrawals: &[(String, Vec<String>)]) -> Vec
 pub(crate) fn subagent_replacements<'a>(
     withdrawals: &'a [(String, Vec<String>)],
     borrowed: &'a [Vec<&'a str>],
-) -> Vec<tddy_sandbox::SubagentReplacement<'a>> {
+) -> Vec<tddy_sandbox_api::api::SubagentReplacement<'a>> {
     withdrawals
         .iter()
         .zip(borrowed.iter())
-        .map(|((name, _), replaced)| tddy_sandbox::SubagentReplacement { name, replaced })
+        .map(|((name, _), replaced)| tddy_sandbox_api::api::SubagentReplacement { name, replaced })
         .collect()
 }
 

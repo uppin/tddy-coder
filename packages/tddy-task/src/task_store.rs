@@ -9,9 +9,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::json_wire::{self, Json};
-use crate::task::{TaskId, TaskLabels, TaskStatus};
-use crate::task_log::TaskLogError;
+use tddy_task_handle::json_wire::{self, Json};
+use tddy_task_handle::task_log::TaskLogError;
+use tddy_task_handle::{TaskId, TaskLabels, TaskStatus};
 
 /// How long a kept task is kept after it finished.
 pub const KEPT_TASK_TTL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -103,7 +103,7 @@ impl TaskStore {
 
 /// A kept task's record as it stands while `status` is (about to become) its status.
 pub(crate) fn kept_task_record(
-    handle: &crate::task::TaskHandle,
+    handle: &tddy_task_handle::TaskHandle,
     status: &TaskStatus,
 ) -> KeptTaskRecord {
     KeptTaskRecord {
@@ -113,7 +113,9 @@ pub(crate) fn kept_task_record(
         labels: handle.labels().clone(),
         created_unix_ms: handle.created_unix_ms,
         status: status.clone(),
-        finished_unix_ms: status.is_terminal().then(crate::task_log::now_unix_ms),
+        finished_unix_ms: status
+            .is_terminal()
+            .then(tddy_task_handle::task_log::now_unix_ms),
     }
 }
 

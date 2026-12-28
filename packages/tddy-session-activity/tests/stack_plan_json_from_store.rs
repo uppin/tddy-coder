@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::work_queue_fixtures::seed_session_stack;
+use tddy_changeset_fixtures::work_queue_fixtures::seed_session_stack;
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::changeset::{
     read_session_stack, write_changeset_on, Changeset, WorkItem, WorkQueue,

@@ -12,7 +12,7 @@ impl DaemonSessionHost {
     #[cfg(test)]
     pub(crate) fn specialized_subagent_env(
         &self,
-        defs: &[tddy_discovery::agent_def::SpecializedAgentDef],
+        defs: &[tddy_discovery_api::api::agent_def::SpecializedAgentDef],
     ) -> Result<Vec<(String, String)>, tddy_rpc::Status> {
         self.launch_sessions().specialized_subagent_env(defs)
     }

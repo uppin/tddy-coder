@@ -21,7 +21,8 @@ production lines.
 
 | Module | Owns |
 |---|---|
-| `log_backend` | `LogConfig` (loggers, policies, selectors), `TddyLogger`, `init_tddy_logger`, rotation, the TUI log buffer |
+| `config` ([`tddy-log-config`](../config/README.md)) | `LogConfig` (loggers, policies, selectors) as a value library — the sink re-exports it at the old path |
+| `log_backend` | `TddyLogger`, `init_tddy_logger`, rotation, the TUI log buffer |
 | `stdio_safety` | `enforce_stdio_safe_log_output`, `redirect_fd_to_file` for `--stdio` processes |
 
 ## Relationship to `tddy-core`

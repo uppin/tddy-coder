@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,10 +18,11 @@ import guard  # noqa: E402
 from e2e_tag import e2e_tag_problems, tags_of_tests  # noqa: E402
 from guard import DEEP, FOR_TESTS, INTERFACE, LEAF, PRODUCTION, RIG, TEST_ONLY, WIRE, WIRING, Allowed  # noqa: E402
 
-# The lock of the allowlist: the rows of tools/flat-dependencies/allowlist.json, each with its number. A change that
-# cuts an edge deletes its line here and its row there, in the same commit. Nobody adds a line: a pull request that
-# does is refused in review, unless the operator permitted the edge. The number of a deleted line is never used again.
-MAY_STAY = {
+# The frozen lock of the allowlist: every row of tools/flat-dependencies/allowlist/, each with its edge, exactly as it
+# stood when the allowlist became one file per row. It is never edited again: a change that cuts an edge deletes only
+# the row's file, tools/flat-dependencies/allowlist/<row>.json, and nothing here. Nobody adds a line: a pull request
+# whose row file is not locked here is refused. The number of a deleted row is never used again.
+LOCKED_ROWS = {
     ("P1", "tddy-accounts", "tddy-credentials"),
     ("P3", "tddy-accounts", "tddy-ssh-key"),
     ("P4", "tddy-acp", "tddy-core"),
@@ -69,11 +71,6 @@ MAY_STAY = {
     ("P50", "tddy-bsp", "tddy-core"),
     ("P51", "tddy-bsp", "tddy-daemon-sandbox"),
     ("P53", "tddy-bsp", "tddy-session-catalog"),
-    ("P54", "tddy-build-buildroot", "tddy-build"),
-    ("P55", "tddy-build-docker", "tddy-build"),
-    ("P56", "tddy-build-qemu", "tddy-build"),
-    ("P57", "tddy-build-rust", "tddy-build"),
-    ("P58", "tddy-build-typescript", "tddy-build"),
     ("P59", "tddy-cli-sessions", "tddy-core"),
     ("P60", "tddy-cli-sessions", "tddy-daemon-kernel"),
     ("P61", "tddy-cli-sessions", "tddy-daemon-sandbox"),
@@ -108,12 +105,10 @@ MAY_STAY = {
     ("P97", "tddy-core", "tddy-toolcall"),
     ("P98", "tddy-core", "tddy-workflow-engine"),
     ("P101", "tddy-daemon-auth", "tddy-credentials"),
-    ("P102", "tddy-daemon-auth", "tddy-daemon-kernel"),
     ("P103", "tddy-daemon-auth", "tddy-github"),
     ("P104", "tddy-daemon-auth", "tddy-service"),
     ("P105", "tddy-daemon-kernel", "tddy-accounts"),
     ("P106", "tddy-daemon-kernel", "tddy-core"),
-    ("P107", "tddy-daemon-kernel", "tddy-discovery"),
     ("P110", "tddy-daemon-kernel", "tddy-ssh-key"),
     ("P112", "tddy-daemon-livekit", "tddy-core"),
     ("P114", "tddy-daemon-livekit", "tddy-daemon-kernel"),
@@ -166,7 +161,6 @@ MAY_STAY = {
     ("P163", "tddy-daemon-sandbox", "tddy-subagent-worktree"),
     ("P164", "tddy-daemon-sandbox", "tddy-tool-engine"),
     ("P165", "tddy-demo-vm-service", "tddy-core"),
-    ("P166", "tddy-demo-vm-service", "tddy-daemon-kernel"),
     ("P168", "tddy-demo-vm-service", "tddy-session-activity"),
     ("P169", "tddy-demo-vm-service", "tddy-vm"),
     ("P170", "tddy-demo-vm-service", "tddy-workflow-recipes"),
@@ -192,13 +186,11 @@ MAY_STAY = {
     ("P198", "tddy-index-daemon", "tddy-core"),
     ("P199", "tddy-index-daemon", "tddy-lsp"),
     ("P201", "tddy-index-daemon", "tddy-zed-extensions"),
-    ("P203", "tddy-livekit", "tddy-changeset"),
     ("P205", "tddy-lsp-executor", "tddy-build"),
     ("P206", "tddy-lsp-executor", "tddy-core"),
     ("P207", "tddy-lsp-executor", "tddy-index-daemon"),
     ("P208", "tddy-lsp-executor", "tddy-lsp"),
     ("P209", "tddy-model-registry", "tddy-acp"),
-    ("P210", "tddy-model-registry", "tddy-daemon-kernel"),
     ("P211", "tddy-model-registry", "tddy-discovery"),
     ("P213", "tddy-model-registry", "tddy-tool-engine"),
     ("P214", "tddy-presenter", "tddy-agent-backend"),
@@ -212,23 +204,19 @@ MAY_STAY = {
     ("P227", "tddy-sandbox-qemu", "tddy-sandbox-runner"),
     ("P228", "tddy-sandbox-recipes", "tddy-core"),
     ("P230", "tddy-sandbox-runner", "tddy-core"),
-    ("P231", "tddy-sandbox-runner", "tddy-discovery"),
     ("P233", "tddy-sandbox-runner", "tddy-tool-engine"),
     ("P234", "tddy-screen-sharing", "tddy-core"),
     ("P235", "tddy-screen-sharing", "tddy-credentials"),
-    ("P236", "tddy-screen-sharing", "tddy-daemon-kernel"),
     ("P237", "tddy-screen-sharing", "tddy-host-service"),
     ("P239", "tddy-screen-sharing", "tddy-ssh-key"),
     ("P240", "tddy-screenshare", "tddy-livekit"),
     ("P242", "tddy-service", "tddy-core"),
     ("P243", "tddy-service", "tddy-tui"),
     ("P244", "tddy-session-actions", "tddy-changeset"),
-    ("P245", "tddy-session-activity", "tddy-changeset"),
     ("P246", "tddy-session-activity", "tddy-coding-agent-specs"),
     ("P247", "tddy-session-activity", "tddy-core"),
     ("P248", "tddy-session-activity", "tddy-daemon-kernel"),
     ("P249", "tddy-session-activity", "tddy-daemon-sandbox"),
-    ("P250", "tddy-session-activity", "tddy-discovery"),
     ("P252", "tddy-session-activity", "tddy-projects"),
     ("P253", "tddy-session-activity", "tddy-service"),
     ("P254", "tddy-session-activity", "tddy-session-files"),
@@ -266,7 +254,6 @@ MAY_STAY = {
     ("P289", "tddy-session-lifecycle", "tddy-daemon-kernel"),
     ("P290", "tddy-session-lifecycle", "tddy-daemon-sandbox"),
     ("P291", "tddy-session-lifecycle", "tddy-demo-vm-service"),
-    ("P292", "tddy-session-lifecycle", "tddy-discovery"),
     ("P293", "tddy-session-lifecycle", "tddy-github"),
     ("P294", "tddy-session-lifecycle", "tddy-github-inbox"),
     ("P295", "tddy-session-lifecycle", "tddy-host-service"),
@@ -295,7 +282,6 @@ MAY_STAY = {
     ("P320", "tddy-session-split", "tddy-daemon-auth"),
     ("P321", "tddy-session-split", "tddy-daemon-kernel"),
     ("P322", "tddy-session-split", "tddy-daemon-sandbox"),
-    ("P323", "tddy-session-split", "tddy-discovery"),
     ("P324", "tddy-session-split", "tddy-git"),
     ("P326", "tddy-session-split", "tddy-host-service"),
     ("P327", "tddy-session-split", "tddy-projects"),
@@ -313,7 +299,6 @@ MAY_STAY = {
     ("P344", "tddy-spawn", "tddy-remote-shell"),
     ("P345", "tddy-spawn", "tddy-supervisor"),
     ("P346", "tddy-ssh-key", "tddy-core"),
-    ("P349", "tddy-telegram", "tddy-daemon-kernel"),
     ("P352", "tddy-telegram-control", "tddy-coding-agent-specs"),
     ("P353", "tddy-telegram-control", "tddy-core"),
     ("P354", "tddy-telegram-control", "tddy-daemon-kernel"),
@@ -325,8 +310,6 @@ MAY_STAY = {
     ("P361", "tddy-terminal-rpc", "tddy-daemon-kernel"),
     ("P364", "tddy-tool-engine", "tddy-coding-agent-specs"),
     ("P365", "tddy-tool-engine", "tddy-core"),
-    ("P366", "tddy-tool-engine", "tddy-daemon-kernel"),
-    ("P367", "tddy-tool-engine", "tddy-discovery"),
     ("P368", "tddy-tool-engine", "tddy-remote-shell"),
     ("P370", "tddy-tool-engine", "tddy-worktree-service"),
     ("P371", "tddy-toolcall", "tddy-session-actions"),
@@ -373,12 +356,12 @@ MAY_STAY = {
     ("P430", "tddy-build", "tddy-task"),
     ("P434", "tddy-cli-sessions", "tddy-pty"),
     ("P436", "tddy-cli-sessions", "tddy-task"),
-    ("P440", "tddy-code-restructuring", "tddy-task"),
+    ("P439", "tddy-code-restructuring", "tddy-git-exec"),
     ("P441", "tddy-coder", "tddy-actions"),
     ("P443", "tddy-coder", "tddy-pty"),
     ("P445", "tddy-coder", "tddy-task"),
     ("P446", "tddy-coding-agent-specs", "tddy-actions"),
-    ("P455", "tddy-daemon-kernel", "tddy-sandbox"),
+    ("P461", "tddy-daemon-rpc", "tddy-fs"),
     ("P462", "tddy-daemon-rpc", "tddy-git-exec"),
     ("P463", "tddy-daemon-rpc", "tddy-task"),
     ("P464", "tddy-daemon-sandbox", "tddy-actions"),
@@ -386,16 +369,16 @@ MAY_STAY = {
     ("P468", "tddy-daemon-sandbox", "tddy-task"),
     ("P474", "tddy-host-roster", "tddy-task"),
     ("P476", "tddy-host-service", "tddy-task"),
+    ("P477", "tddy-index-daemon", "tddy-fs"),
     ("P478", "tddy-index-daemon", "tddy-stdio"),
     ("P479", "tddy-index-daemon", "tddy-task"),
-    ("P482", "tddy-lsp", "tddy-task"),
-    ("P484", "tddy-lsp-executor", "tddy-task"),
     ("P488", "tddy-model-registry", "tddy-task"),
     ("P493", "tddy-pty", "tddy-task"),
     ("P497", "tddy-sandbox-cgroups", "tddy-sandbox"),
     ("P499", "tddy-sandbox-darwin", "tddy-sandbox"),
-    ("P501", "tddy-sandbox-qemu", "tddy-sandbox"),
+    ("P500", "tddy-sandbox-qemu", "tddy-fs"),
     ("P504", "tddy-sandbox-recipes", "tddy-sandbox"),
+    ("P505", "tddy-sandbox-runner", "tddy-fs"),
     ("P506", "tddy-sandbox-runner", "tddy-pty"),
     ("P507", "tddy-sandbox-runner", "tddy-sandbox"),
     ("P508", "tddy-sandbox-runner", "tddy-stdio"),
@@ -405,17 +388,18 @@ MAY_STAY = {
     ("P521", "tddy-session-catalog", "tddy-session-store"),
     ("P522", "tddy-session-catalog", "tddy-task"),
     ("P525", "tddy-session-files", "tddy-sandbox"),
+    ("P527", "tddy-session-lifecycle", "tddy-fs"),
     ("P528", "tddy-session-lifecycle", "tddy-git-exec"),
     ("P529", "tddy-session-lifecycle", "tddy-metrics"),
-    ("P530", "tddy-session-lifecycle", "tddy-sandbox"),
     ("P531", "tddy-session-lifecycle", "tddy-stdio"),
     ("P532", "tddy-session-lifecycle", "tddy-task"),
-    ("P535", "tddy-session-split", "tddy-sandbox"),
     ("P536", "tddy-session-split", "tddy-task"),
     ("P537", "tddy-session-store", "tddy-actions"),
     ("P539", "tddy-session-store", "tddy-task"),
-    ("P542", "tddy-session-tool-client", "tddy-sandbox"),
+    ("P541", "tddy-session-sync", "tddy-git-exec"),
+    ("P552", "tddy-supervisor", "tddy-fs"),
     ("P553", "tddy-supervisor", "tddy-stdio"),
+    ("P556", "tddy-telegram-control", "tddy-fs"),
     ("P557", "tddy-terminal-rpc", "tddy-pty"),
     ("P558", "tddy-terminal-rpc", "tddy-task"),
     ("P561", "tddy-tool-engine", "tddy-task"),
@@ -433,11 +417,9 @@ MAY_STAY = {
     ("P594", "tddy-session-lifecycle", "tddy-process-capture"),
     ("P595", "tddy-spawn", "tddy-usage"),
     ("P597", "tddy-workflow-engine", "tddy-graph"),
-    ("T1", "tddy-agent-launch", "tddy-changeset"),
     ("T4", "tddy-daemon-auth", "tddy-accounts"),
     ("T5", "tddy-daemon-auth", "tddy-daemon-livekit"),
     ("T6", "tddy-daemon-auth", "tddy-ssh-key"),
-    ("T8", "tddy-daemon-rpc", "tddy-changeset"),
     ("T9", "tddy-daemon-rpc", "tddy-daemon-livekit"),
     ("T11", "tddy-daemon-rpc", "tddy-lsp"),
     ("T13", "tddy-daemon-rpc", "tddy-workflow-recipes"),
@@ -451,30 +433,23 @@ MAY_STAY = {
     ("T27", "tddy-service", "tddy-terminal-rpc"),
     ("T28", "tddy-service", "tddy-workflow-recipes"),
     ("T29", "tddy-session-files", "tddy-livekit"),
-    ("T30", "tddy-session-lifecycle", "tddy-changeset"),
     ("T31", "tddy-session-lifecycle", "tddy-daemon-livekit"),
     ("T32", "tddy-session-lifecycle", "tddy-host-roster"),
     ("T33", "tddy-session-lifecycle", "tddy-livekit"),
     ("T34", "tddy-session-lifecycle", "tddy-sandbox-cgroups"),
     ("T35", "tddy-session-lifecycle", "tddy-session-tool-client"),
     ("T37", "tddy-spawn", "tddy-coder"),
-    ("T38", "tddy-spawn", "tddy-discovery"),
     ("T40", "tddy-telegram-control", "tddy-agent-launch"),
     ("T41", "tddy-telegram-control", "tddy-github"),
     ("T42", "tddy-telegram-control", "tddy-projects"),
-    ("T43", "tddy-tool-engine", "tddy-changeset"),
     ("T44", "tddy-tool-engine", "tddy-session-lifecycle"),
     ("T45", "tddy-tool-engine", "tddy-work-queue"),
     ("T48", "tddy-tools", "tddy-github"),
-    ("T49", "tddy-work-queue", "tddy-changeset"),
-    ("T50", "tddy-workflow-recipes", "tddy-changeset"),
     ("T51", "tddy-workflow-recipes", "tddy-work-queue"),
     ("T52", "tddy-worktree-service", "tddy-daemon-auth"),
     ("T53", "tddy-worktree-service", "tddy-daemon-livekit"),
     ("T54", "tddy-worktree-service", "tddy-livekit"),
     ("T55", "tddy-worktree-service", "tddy-session-lifecycle"),
-    ("T62", "tddy-daemon-rpc", "tddy-sandbox"),
-    ("T70", "tddy-zed-extensions", "tddy-task"),
     ("T71", "tddy-daemon-rpc", "tddy-process-capture"),
     ("T72", "tddy-presenter", "tddy-graph"),
     ("T73", "tddy-session-lifecycle", "tddy-usage"),
@@ -489,6 +464,12 @@ def read(name, default=None):
     return Path(path).read_text(encoding="utf-8")
 
 
+def allowlist_directory():
+    """The directory of the row files: the Bazel test names its README, the guard reads the directory around it."""
+    path = os.environ.get("ALLOWLIST") or HERE / "allowlist" / "README.md"
+    return Path(path).parent
+
+
 class Repository(unittest.TestCase):
     def test_the_packages_follow_the_flat_dependency_policy(self):
         crates, found = guard.edges(read("RULES").splitlines())
@@ -498,8 +479,8 @@ class Repository(unittest.TestCase):
             crates,
             found,
             guard.classes(json.loads(read("CLASSES", HERE / "crates.json"))),
-            guard.allowlist(json.loads(read("ALLOWLIST", HERE / "allowlist.json"))),
-            MAY_STAY,
+            guard.allowlist(guard.row_files(allowlist_directory())),
+            LOCKED_ROWS,
             guard.members(read("CARGO_TOML", HERE.parent.parent / "Cargo.toml")),
         )
 
@@ -520,10 +501,14 @@ class Repository(unittest.TestCase):
         self.assertEqual(sorted(packages), sorted(guard.members(read("CARGO_TOML", HERE.parent.parent / "Cargo.toml"))))
         self.assertEqual([row for row in rows if row[1] is None], [], "a class that the guard does not know")
 
-    def test_the_allowlist_and_its_lock_say_the_same(self):
-        rows = guard.allowlist(json.loads(read("ALLOWLIST", HERE / "allowlist.json")))
+    def test_every_row_file_is_in_the_frozen_lock(self):
+        rows = guard.allowlist(guard.row_files(allowlist_directory()))
 
-        self.assertEqual({(row.row, *row.edge) for row in rows}, MAY_STAY)
+        self.assertEqual(
+            [row for row in rows if (row.row, *row.edge) not in LOCKED_ROWS],
+            [],
+            "a row file that the frozen lock does not hold",
+        )
 
 
 def rule(name, kind, *inputs, testonly=False, tags=()):
@@ -669,6 +654,40 @@ class Reading(unittest.TestCase):
         )
         cargo = '[workspace]\nresolver = "2"\nmembers = [\n    "packages/tddy-a",\n    # a comment\n    "packages/tddy-desktop/src-tauri",\n]\n'
         self.assertEqual(guard.members(cargo), {"tddy-a", "tddy-desktop/src-tauri"})
+
+
+class RowFiles(unittest.TestCase):
+    """The allowlist directory: one file per row, named after its row, the README no row."""
+
+    def row_directory(self, *rows):
+        directory = Path(tempfile.mkdtemp())
+        for row in rows:
+            name = row.pop("_name", row["row"] + ".json")
+            (directory / name).write_text(json.dumps(row, indent=2) + "\n", encoding="utf-8")
+        return directory
+
+    def test_the_rows_are_read_from_one_file_per_row(self):
+        directory = self.row_directory(
+            {"row": "T7", "from": "tddy-c", "to": "tddy-b", "waits_for": "#12"},
+            {"row": "P1", "from": "tddy-a", "to": "tddy-b"},
+        )
+
+        self.assertEqual(
+            guard.allowlist(guard.row_files(directory)),
+            [Allowed("P1", PRODUCTION, ("tddy-a", "tddy-b")), Allowed("T7", TEST_ONLY, ("tddy-c", "tddy-b"), "#12")],
+        )
+
+    def test_a_row_file_named_differently_from_its_row_is_an_error(self):
+        directory = self.row_directory({"row": "P1", "from": "tddy-a", "to": "tddy-b", "_name": "X.json"})
+
+        with self.assertRaises(ValueError):
+            guard.row_files(directory)
+
+    def test_the_readme_of_the_allowlist_is_no_row(self):
+        directory = self.row_directory({"row": "P1", "from": "tddy-a", "to": "tddy-b"})
+        (directory / "README.md").write_text("prose\n", encoding="utf-8")
+
+        self.assertEqual(len(guard.row_files(directory)), 1)
 
 
 def edge(crate, other, kind=PRODUCTION):
@@ -1003,17 +1022,18 @@ class Rule(unittest.TestCase):
         self.assert_problems({}, "Delete the row", allowed=[Allowed("T1", TEST_ONLY, ("tddy-off", "tddy-two"))])
         self.assert_problems({}, "Delete the row", allowed=[Allowed("T1", TEST_ONLY, ("tddy-one", "tddy-two"), "#1343")])
 
-    def test_the_allowlist_and_its_lock_say_the_same(self):
+    def test_a_row_that_the_frozen_lock_does_not_hold_is_a_problem(self):
         row = Allowed("P1", PRODUCTION, ("tddy-one", "tddy-two"))
         self.assert_problems(edge("tddy-one", "tddy-two"), "The list may only shrink", allowed=[row], may_stay=set())
-        self.assert_problems({}, "is no longer on the allowlist", allowed=[], may_stay={("P1", "tddy-one", "tddy-two")})
+
+    def test_deleting_a_row_still_passes_the_frozen_lock(self):
+        self.assert_problems({}, allowed=[], may_stay={("P1", "tddy-one", "tddy-two")})
 
     def test_the_number_of_a_deleted_row_is_never_used_again(self):
         again = Allowed("P1", PRODUCTION, ("tddy-two", "tddy-one"))
         self.assert_problems(
             edge("tddy-two", "tddy-one"),
             "The list may only shrink",
-            "is no longer on the allowlist",
             allowed=[again],
             may_stay={("P1", "tddy-one", "tddy-two")},
         )

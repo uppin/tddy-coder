@@ -18,6 +18,20 @@ traits, `agent_def::SpecializedAgentDef`, `openai::TokenUsage` — plus the two 
 `tddy-service` is *below*, so it cannot hold `registry`) and `tddy-session-tool-client` (how a jail
 reaches its facilitating daemon).
 
+Since #flat-ports 6/16 the **vocabulary** — the agent and harness-profile definitions with the
+parsing of text already read, the OpenAI chat wire types, the permission / turn / yield / result /
+replacement / tool-argument values, `StopReason`, `PromptOutcome`, `SubagentError`,
+`CodebaseAccess`, `WarmupOptions`, `normalize_replaced_tools`, and the `SubagentSession`,
+`TurnCancelling` and `PermissionAnswering` traits — lives in the crate's interface
+(`tddy_discovery_api`, built from `api/`), re-exported here as `api` and again at every old
+module path. What runs — the turn loops, the OpenAI HTTP client, the codebase scanning, the
+roster and its registry, the warm-up probes and the provider queue — stays in this
+implementation; a caller that only names and reads those values depends on the interface alone.
+The roster **seed codec** lives in the library part `tddy-discovery-roster-seed` beside this
+crate, generic over `prost::Message` (a library may not depend on an interface, and the roster
+messages live in `tddy-service-interface`); `roster::roster_seed` keeps the
+`SessionAgentRoster` spelling of it and the wrapper that reads the environment.
+
 `agent_def::load_agent_defs_on` classifies each `<tddyhome>/agents/*.yaml` through
 `read_agent_def_document` → `AgentDefDocument` (a definition, a harness profile, or malformed); a
 profile — any document with a top-level `harness:` key, `harness_profile::names_a_harness` — is

@@ -40,6 +40,16 @@ use sandboxed_claude_support::{
 /// running at all, so the production budget would only turn a broken fixture into a two-minute
 /// hang. Supplied through the same `agent_warmup` config the operator uses — the test environment
 /// picks test values, it does not get a test-only code path.
+use tddy_sandbox_api::api::SandboxSpec;
+
+/// The per-user temp directory the tool-IPC socket lives under, canonicalized through the
+/// filesystem port — [`SandboxSpec::short_ipc_socket_path`]'s lookup.
+fn temp_dir_lookup() -> std::path::PathBuf {
+    use tddy_fs_contract::Fs as _;
+    let tmp = std::env::temp_dir();
+    tddy_fs_testing::disk_fs().canonicalize(&tmp).unwrap_or(tmp)
+}
+
 const AGENT_WARMUP_FOR_A_LOOPBACK_STUB: &str = r#"
 agent_warmup:
   timeout_secs: 10
@@ -325,8 +335,7 @@ async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
         .into_inner()
         .session_id;
 
-    let tool_ipc =
-        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, &session_id);
+    let tool_ipc = SandboxSpec::short_ipc_socket_path(temp_dir_lookup, &session_id);
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     while !tool_ipc.exists() {

@@ -6,9 +6,9 @@
 
 use serde::Deserialize;
 
-use tddy_build::plugin::{BuildPlugin, LowerContext};
-use tddy_build::proto::{ActionType, BuildAction};
-use tddy_build::BuildError;
+use tddy_build_api::api::plugin::{BuildPlugin, LowerContext};
+use tddy_build_api::api::proto::{ActionType, BuildAction};
+use tddy_build_api::api::BuildError;
 
 /// Lowers QEMU disk image targets via `qemu-img convert`.
 pub struct QemuPlugin;
@@ -41,7 +41,7 @@ impl BuildPlugin for QemuPlugin {
         };
 
         let final_outputs = if cfg.outputs.is_empty() {
-            vec![tddy_build::OutputSpec {
+            vec![tddy_build_api::api::OutputSpec {
                 path: output_path.clone(),
                 kind: "file".to_string(),
             }]
@@ -63,8 +63,8 @@ impl BuildPlugin for QemuPlugin {
                 cfg.input.clone(),
                 output_path,
             ],
-            inputs: tddy_build::srcs_to_inputs(&cfg.srcs, ""),
-            outputs: tddy_build::outputs_to_decls(&final_outputs)?,
+            inputs: tddy_build_api::api::srcs_to_inputs(&cfg.srcs, ""),
+            outputs: tddy_build_api::api::outputs_to_decls(&final_outputs)?,
             ..Default::default()
         }])
     }
@@ -94,7 +94,7 @@ struct QemuDiskImage {
     input: String,
     input_format: String,
     srcs: Vec<String>,
-    outputs: Vec<tddy_build::OutputSpec>,
+    outputs: Vec<tddy_build_api::api::OutputSpec>,
 }
 
 #[cfg(test)]
