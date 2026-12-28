@@ -15,9 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun run test:unit && bun run cypress:component",
     "test:unit": "bun test src",
-    "test:ci": "bun test src --reporter=junit --reporter-outfile=../../reports/junit/livekit-web.xml",
-    "cypress:component": "CYPRESS_DISABLE_REACT_COMPILER=1 ELECTRON_EXTRA_LAUNCH_ARGS='--disable-gpu --no-sandbox' cypress run --component",
-    "cypress:component:ci": "bun run cypress:component -- --reporter junit --reporter-options 'mochaFile=../../reports/junit/livekit-web-component-[hash].xml'"
+    "cypress:component": "CYPRESS_DISABLE_REACT_COMPILER=1 ELECTRON_EXTRA_LAUNCH_ARGS='--disable-gpu --no-sandbox' cypress run --component"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.2.0",
