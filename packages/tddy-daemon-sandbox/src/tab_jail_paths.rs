@@ -12,7 +12,6 @@
 use std::path::{Path, PathBuf};
 
 use tddy_rpc::Status;
-use tddy_sandbox::SandboxSpec;
 
 /// The directory under a session's `sandbox/` holding one directory per jailed tab.
 pub const TAB_JAILS_DIR: &str = "tabs";
