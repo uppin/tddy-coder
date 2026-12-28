@@ -109,10 +109,10 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated
 
 ## Technical Changes
@@ -150,6 +150,10 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Handle types are a library** (`TaskHandle`, `TaskChannel`, `TaskLog` hold mutexes): relies on the `IdleTimeoutTracker` precedent of flat-api n2; recorded because a library holding shared state is a judgement call.
 - **The fake is a contract part**, not a library for tests (guard rule).
 - **On flat-api n2 (#1457)**: it extends n2's task `:api`; fixes to n2 go up into this node, never down into n2.
+- **The port lives in the contract; the `:api` re-exports it** (green-stage decision): a contract may not depend on an interface, so a fake implementing a trait declared in the `:api` was impossible without a new allowlist row. The `Tasks` / `TasksFactory` / `TaskBody` traits, the port's vocabulary and the fake live in `tddy-task/contract` — which owns the trait its fake implements, the `tddy-fs-contract` pattern — and the `:api` re-exports them at the paths this changeset named. Alternatives: the fake in the `:api` (an interface holds no behaviour) or a new row (forbidden).
+- **The task keepers' constructors are public** (`TaskHandle::new` / `with_spec` / `set_running` / `set_terminal`, `TaskContext::new`): the registry and the fake both build and move handles, and the types left the crate that kept them private. A body only reads the status; the doc comments say so.
+- **Guide § Metrics / § Allowlist numbers left alone** (orchestrator, 2026-12-28: no row totals or fan-in numbers in docs, the changeset or the PR body): `allowlist.json` and `MAY_STAY` are the source of truth; the Scope box stays open for the wrap stage to decide with the operator.
+- **Local verification scoped per the operator's 2026-12-28 rule**: scoped Bazel builds of every touched package, the touched packages' own tests, `guard_test` + `lines_test` green, `rustfmt --check` on the changed files, `scripts/run-ci-script-checks.sh` exit 0. Lint and the broad caller runs are CI's.
 
 ## TODO
 
@@ -158,6 +162,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
