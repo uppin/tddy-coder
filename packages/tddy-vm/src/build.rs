@@ -1277,7 +1277,7 @@ pub async fn build_vm_image(
         .find(|target| target.id == build_target)
         .ok_or_else(|| VmError::BuildFailed(format!("unknown target: {build_target}")))?;
     let actions = engine
-        .lower(target, tddy_build_api::api::BuildMode::Compile, &registry)
+        .lower(target, BuildMode::Compile, &registry)
         .map_err(|e| VmError::BuildFailed(e.to_string()))?;
     let output_path = actions
         .first()
@@ -1295,7 +1295,7 @@ pub async fn build_vm_image(
             no_cache: false,
             dry_run: false,
             hermetic: false,
-            mode: tddy_build_api::api::BuildMode::Compile,
+            mode: BuildMode::Compile,
             registry: Arc::new(registry),
         })
         .await
