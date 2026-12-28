@@ -159,9 +159,11 @@ allowed_tools:
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         data_dir.to_path_buf(),
@@ -295,7 +297,7 @@ impl World {
         let session_dir = unified_session_dir_path(self.data_dir.path(), RECORDED_SESSION);
         std::fs::create_dir_all(&session_dir).unwrap();
         write_session_yaml(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             &a_session_metadata()
                 .with_session_id(RECORDED_SESSION)
@@ -498,8 +500,12 @@ async fn a_resumed_session_that_was_started_naming_local_gh_still_acts_as_gh() {
     });
     // And a session it recorded as started naming Local gh
     let session_dir = world.a_recorded_tool_session();
-    write_session_github_source_on(&tddy_fs::DiskFs, &session_dir, SessionGithubSource::LocalGh)
-        .expect("record the session's source");
+    write_session_github_source_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        SessionGithubSource::LocalGh,
+    )
+    .expect("record the session's source");
 
     // When the session is resumed
     world.resume_the_recorded_tool_session().await;

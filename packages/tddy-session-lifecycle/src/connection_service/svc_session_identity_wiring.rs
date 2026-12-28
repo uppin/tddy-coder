@@ -121,7 +121,7 @@ impl super::DaemonSessionHost {
         // `Ok(None)` and `Err` alike leave the handler without a socket: the settle then refuses
         // readably naming the machine, rather than the session starting without a handler.
         let agent_socket = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
         )
         .socket_for(os_user)
         {

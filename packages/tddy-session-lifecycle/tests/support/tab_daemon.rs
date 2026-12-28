@@ -73,7 +73,10 @@ pub fn a_tab_daemon() -> TabDaemon {
         .build();
     let (config_dir, config) = a_config_mapping_to_this_user();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+            tddy_fs_testing::DiskFs,
+        )),
         &[("muse", &muse), ("claude", &claude)],
     );
     let worktree_dir = tempfile::tempdir().unwrap();
@@ -119,7 +122,7 @@ fn a_recorded_session(sessions_base: &Path, worktree: &Path, tmux_session: Optio
         .without_pid()
         .build();
     metadata.tmux_session = tmux_session.map(str::to_string);
-    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &metadata);
 }
 
 fn a_session_host(
@@ -134,6 +137,7 @@ fn a_session_host(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     Arc::new(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -164,7 +168,7 @@ impl TabDaemon {
 
     /// The session's roster, as the file beside its `.session.yaml` holds it.
     pub fn roster(&self) -> TabRoster {
-        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir())
+        read_tab_roster_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's tabs.yaml reads")
     }
 

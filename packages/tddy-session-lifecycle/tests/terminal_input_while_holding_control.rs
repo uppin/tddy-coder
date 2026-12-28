@@ -56,7 +56,7 @@ fn test_config() -> (tempfile::TempDir, DaemonConfig) {
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 
@@ -100,6 +100,7 @@ async fn a_world_with_a_running_main_terminal() -> World {
         }
     });
     let service = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base,
         tddy_data_dir,

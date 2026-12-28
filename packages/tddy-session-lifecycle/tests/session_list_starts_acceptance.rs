@@ -59,7 +59,7 @@ fn a_config_for_the_current_user() -> (tempfile::TempDir, DaemonConfig) {
     .expect("write the users");
     (
         dir,
-        DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the config parses"),
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config parses"),
     )
 }
 
@@ -74,6 +74,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
         _ => None,
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -84,7 +85,10 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+                tddy_fs_testing::DiskFs,
+            )),
             &[("claude", Path::new("/bin/cat"))],
         ),
     )

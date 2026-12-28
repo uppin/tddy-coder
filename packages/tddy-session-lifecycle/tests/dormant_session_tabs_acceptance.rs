@@ -296,9 +296,12 @@ fn a_config_naming_muse(muse: &Path) -> (tempfile::TempDir, AConfigAndItsAgents)
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+            tddy_fs_testing::DiskFs,
+        )),
         &[("muse", muse)],
     );
     (dir, (config, agents))
@@ -315,6 +318,7 @@ fn session_host(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir,

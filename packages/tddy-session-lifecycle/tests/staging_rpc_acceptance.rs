@@ -59,7 +59,8 @@ fn write_config() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -79,6 +80,7 @@ fn minimal_service(
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

@@ -201,7 +201,7 @@ pub fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     Arc::new(HostCodingAgents::new(
         registry,
         Arc::new(
-            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+            a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                 .with_path(vec![tool_bin])
                 .with_home(home)
                 .build(),
@@ -292,7 +292,7 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
         HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                     .with_path(vec![stub_bin.clone()])
                     .with_home(host_home.clone())
                     .build(),
@@ -304,7 +304,7 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
                 tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded,
                 tddy_stdio::framing(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_fs_testing::DiskFs),
             ),
         ))
     } else {
@@ -398,7 +398,7 @@ impl ACursorDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
     }
 
     pub async fn resume(&self, session_id: &str) {
@@ -417,12 +417,12 @@ impl ACursorDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session records metadata")
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }
@@ -566,7 +566,8 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -574,6 +575,7 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
     let sessions_base = tddy_home.clone();
     let user = current_os_user();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         tddy_home,

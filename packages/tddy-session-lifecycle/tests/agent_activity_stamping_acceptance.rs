@@ -68,14 +68,14 @@ fn a_session_checked_out_at(worktree: &Path) -> ReportingSession {
     let session_dir = unified_session_dir_path(sessions.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
     tddy_core::write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_claude_cli_session(&session_id, worktree),
     )
     .expect("write session metadata");
 
     ReportingSession {
-        service: test_service(sessions.path().to_path_buf()),
+        service: test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf()),
         session_id,
         session_dir,
         _sessions: sessions,
@@ -148,7 +148,7 @@ async fn a_recorded_call(
         .await
         .expect("ReportAgentActivity must accept a hook event");
 
-    let mut rows = read_agent_activity_on(&tddy_fs::DiskFs, &session.session_dir)
+    let mut rows = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session.session_dir)
         .expect("read agent activity");
     assert_eq!(rows.len(), 1, "one reported call must persist one row");
     rows.remove(0)

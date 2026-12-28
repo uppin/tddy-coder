@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tddy_task::TaskRegistry;
 
 pub(super) fn default_agent_tool_sockets(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets> {
     // Managed workflows serve a toolcall socket per session, over the same framing.
     let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
@@ -12,7 +13,7 @@ pub(super) fn default_agent_tool_sockets(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,
             tddy_stdio::framing(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
         ),
     )
 }
@@ -21,12 +22,13 @@ pub(super) fn default_agent_tool_sockets(
 /// `session_agent_clones` holds: an installed registry replaces it (`with_coding_agents`).
 pub(super) fn default_session_agent_rosters(
     session_agent_clones: &Arc<tddy_session_agents::session_agent_clone::SessionAgentCloneStore>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> Arc<crate::session_agent_roster::SessionAgentRosterStore> {
     Arc::new(crate::session_agent_roster::SessionAgentRosterStore::new(
         Arc::clone(session_agent_clones),
         Arc::new(crate::session_agent_status::SessionAgentActivityStore::new()),
         tddy_agent_launch::host_coding_agents::no_coding_agents().agents_shared(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs,
     ))
 }
 
@@ -48,12 +50,13 @@ pub(super) struct HostStores {
 }
 
 pub(super) fn build_host_stores(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &std::path::Path,
     cli_manager: &Arc<CliSessionManager>,
 ) -> HostStores {
     let workspace_sandbox_provisioner =
         tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::for_tddy_home(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&fs),
             tddy_data_dir,
         );
     let task_registry = cli_manager.task_registry();
@@ -69,7 +72,7 @@ pub(super) fn build_host_stores(
         tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
             tddy_worktree_service::worktrees::projects_stats_cache_root(tddy_data_dir),
             tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
-            Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&fs),
         ),
     );
     HostStores {

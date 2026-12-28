@@ -52,7 +52,7 @@ fn appends_chunks_in_order_and_returns_the_absolute_host_path_on_the_last_chunk(
 
     // When — a file arrives as two ordered chunks, the second marked final
     let first = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -62,7 +62,7 @@ fn appends_chunks_in_order_and_returns_the_absolute_host_path_on_the_last_chunk(
     )
     .unwrap();
     let last = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -92,7 +92,7 @@ fn keeps_each_drops_files_in_its_own_upload_id_folder() {
 
     // When
     let a = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -103,7 +103,7 @@ fn keeps_each_drops_files_in_its_own_upload_id_folder() {
     .unwrap()
     .unwrap();
     let b = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         other_upload,
@@ -127,7 +127,7 @@ fn rejects_a_file_name_containing_a_path_separator() {
 
     // When / Then — a nested name would escape the flat per-drop folder
     let err = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -146,7 +146,7 @@ fn rejects_a_parent_traversal_file_name() {
 
     // When / Then
     let err = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -165,7 +165,7 @@ fn rejects_a_parent_traversal_upload_id() {
 
     // When / Then — the upload_id is untrusted client input and must be a safe basename
     let err = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         "../escape",
@@ -184,7 +184,7 @@ fn rejects_an_upload_id_containing_a_path_separator() {
 
     // When / Then
     let err = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         "a/b",
@@ -203,7 +203,7 @@ fn rejects_an_empty_file_name() {
 
     // When / Then
     let err = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -222,7 +222,7 @@ fn writes_nothing_outside_the_uploads_dir_when_the_name_is_rejected() {
 
     // When — a traversal name is rejected
     let _ = write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -259,7 +259,7 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// The daemon's `session_files.SessionFilesService`, over this test's own data dir.
@@ -267,6 +267,7 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
 /// `#unbundle` node 6 moved the thirteen session-file methods off `the pre-unbundle monolithic RPC coordinate`;
 /// this is the served implementation the host registers, built from the same daemon.
 fn test_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     os_user: &str,
 ) -> tddy_session_lifecycle::connection_service::PeerRoutedSessionFiles {
@@ -277,6 +278,7 @@ fn test_service(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));
     Arc::new(DaemonSessionHost::new(
+        fs,
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -300,7 +302,11 @@ fn test_service(
 async fn upload_session_file_chunk_rejects_an_invalid_session_token() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        tempfile::tempdir().unwrap().path().to_path_buf(),
+        &os_user,
+    );
 
     // When
     let err = service

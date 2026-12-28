@@ -81,7 +81,7 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
         format!("- github_user: \"{os_user}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+    let config = crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
         .expect("daemon config must parse");
 
     let sessions_base = sessions.path().to_path_buf();
@@ -90,6 +90,7 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
     let user_resolver: SessionUserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| resolved_user.clone()));
     let service = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         resolver,
         sessions.path().to_path_buf(),
@@ -100,7 +101,10 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         crate::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+                tddy_fs_testing::DiskFs,
+            )),
             &[("claude", &stub)],
         ),
     );
@@ -151,7 +155,7 @@ impl Orchestrator {
         )
         .expect("write orchestrator metadata");
         tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &dir,
             Changeset {
                 ..Changeset::default()
@@ -231,7 +235,7 @@ impl Orchestrator {
         let vault = tempfile::tempdir().expect("vault dir");
         let passphrase = SecretString::new("correct horse battery staple");
         let store = CredentialStore::create_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &CredentialStore::path_in(vault.path(), OWNER),
             &passphrase,
             OWNER,
@@ -252,7 +256,7 @@ impl Orchestrator {
             })
             .expect("the record is retained");
         let vaults = Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             vault.path(),
         ));
         vaults
@@ -539,12 +543,15 @@ async fn a_conversation_of_any_session_type_is_started_through_the_universal_sta
     .await;
     assert_eq!(done["state"], "succeeded", "{done}");
     let child = done["session_id"].as_str().expect("the started session");
-    let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &orchestrator.session_dir(child))
-            .unwrap();
+    let metadata = tddy_core::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &orchestrator.session_dir(child),
+    )
+    .unwrap();
     assert_eq!(metadata.session_type.as_deref(), Some("workspace"));
     let changeset =
-        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &orchestrator.session_dir(child)).unwrap();
+        tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &orchestrator.session_dir(child))
+            .unwrap();
     assert_eq!(changeset.branch.as_deref(), Some("conversation/universal"));
     assert_eq!(
         changeset.orchestrator_session_id.as_deref(),

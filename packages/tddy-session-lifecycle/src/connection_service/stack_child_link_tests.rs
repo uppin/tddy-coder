@@ -31,7 +31,7 @@ fn an_orchestrator_with_a_two_node_stack(sessions_base: &std::path::Path) -> Pat
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -54,7 +54,7 @@ fn an_orchestrator_with_a_renamed_bottom_branch(sessions_base: &std::path::Path)
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -84,7 +84,7 @@ fn an_orchestrator_whose_bottom_node_lost_its_child_session(
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -114,7 +114,7 @@ fn an_orchestrator_whose_bottom_branch_only_its_session_knows(
     let child_dir = unified_session_dir_path(sessions_base, "child-1");
     std::fs::create_dir_all(&child_dir).expect("create child session dir");
     write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &child_dir,
         &Changeset {
             branch: Some("feature/bottom".to_string()),
@@ -126,7 +126,7 @@ fn an_orchestrator_whose_bottom_branch_only_its_session_knows(
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -155,7 +155,7 @@ fn spawning_bases_a_node_on_a_parent_branch_only_its_child_session_recorded() {
 
     // When — `top` is spawned and the daemon resolves the node it materializes
     let (_dir, stack, node_id) = tddy_core::work_item_for_spawn(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         tmp.path(),
         "orchestrator-1",
         "",
@@ -175,7 +175,7 @@ fn spawning_bases_a_node_on_a_parent_branch_only_its_child_session_recorded() {
 
 fn stack_of(orchestrator_dir: &std::path::Path) -> WorkQueue {
     tddy_changeset::work_queue_fixtures::stack_on_disk(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         orchestrator_dir,
     )
 }

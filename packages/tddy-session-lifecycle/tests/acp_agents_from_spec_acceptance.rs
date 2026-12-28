@@ -197,12 +197,13 @@ fn a_launcher_resolving_routes_by(
     let agents = Arc::new(HostCodingAgents::new(
         registry,
         Arc::new(
-            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+            a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                 .with_envs(env)
                 .build(),
         ),
     ));
     let launcher = DaemonCodingAgentLauncher::with_identity(
+        tddy_fs_testing::disk_fs(),
         the_daemons_own_identity(),
         route,
         Arc::new(|_| {
@@ -289,7 +290,7 @@ async fn open(
         usage_tap: None,
     };
     CodingAgentSession::start(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         command,
         open,
         STUB_MODEL.to_string(),

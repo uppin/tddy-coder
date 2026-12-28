@@ -76,7 +76,8 @@ max_attachment_bytes: {max_attachment_bytes}
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -140,6 +141,7 @@ fn a_workspace_service_with_cap(max_attachment_bytes: u64) -> Fixture {
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
 
     let service = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base.clone(),

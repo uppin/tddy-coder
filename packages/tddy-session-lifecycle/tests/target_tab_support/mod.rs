@@ -93,7 +93,7 @@ fn a_recorded_target_session(sessions_base: &Path) {
         .without_pid()
         .build();
     metadata.target = Some(SessionTarget::ssh("buildbox"));
-    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &metadata);
 }
 
 fn a_session_host(
@@ -109,6 +109,7 @@ fn a_session_host(
         Arc::new(|token| (token == VALID_TOKEN).then(|| OWNER.to_string()));
     Arc::new(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             tddy_data_dir,
@@ -161,7 +162,7 @@ impl TargetTabDaemon {
 
     /// The session's roster, as the file beside its `.session.yaml` holds it.
     pub fn roster(&self) -> TabRoster {
-        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir())
+        read_tab_roster_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's tabs.yaml reads")
     }
 

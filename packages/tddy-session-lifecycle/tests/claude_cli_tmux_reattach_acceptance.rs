@@ -146,9 +146,12 @@ fn a_config_running(stub_agent: &Path) -> (tempfile::TempDir, AConfigAndItsAgent
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+            tddy_fs_testing::DiskFs,
+        )),
         &[("claude", stub_agent)],
     );
     (dir, (config, agents))
@@ -166,6 +169,7 @@ fn a_session_host(
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
     let host = Arc::new(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir,
@@ -243,7 +247,7 @@ impl TmuxAgentDaemon {
     }
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -683,7 +687,7 @@ impl TmuxAgentDaemon {
         let mut meta = self.metadata_of(session_id);
         meta.session_type = None;
         tddy_core::write_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.session_dir(session_id),
             &meta,
         )
@@ -873,7 +877,7 @@ async fn the_first_stream_does_not_reattach_a_session_whose_agent_is_recorded_en
     let (session_id, _) = daemon.is_running_in_tmux().await;
     daemon.host.shut_down_children().await;
     tddy_core::agent_run_record::record_agent_ended_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &daemon.sessions_base.join("sessions").join(&session_id),
         "exit code 0",
     )

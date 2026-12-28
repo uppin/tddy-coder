@@ -85,14 +85,18 @@ impl World {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session has metadata")
     }
 
     /// Overwrite `session_id`'s metadata with `metadata`.
     pub fn rewrite_metadata_of(&self, session_id: &str, metadata: &SessionMetadata) {
-        write_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id), metadata)
-            .expect("the session's metadata is written");
+        write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir(session_id),
+            metadata,
+        )
+        .expect("the session's metadata is written");
     }
 
     pub fn session_dirs(&self) -> usize {

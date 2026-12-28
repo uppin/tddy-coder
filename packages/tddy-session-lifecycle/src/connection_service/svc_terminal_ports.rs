@@ -53,6 +53,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn terminal_sessions(&self) -> DaemonTerminalSessionStore {
         DaemonTerminalSessionStore::new(
+            std::sync::Arc::clone(&self.fs),
             Arc::clone(&self.cli_manager),
             Arc::clone(&self.sandbox_manager),
         )
@@ -153,6 +154,7 @@ impl DaemonSessionHost {
             recorded_history: Arc::new(
                 crate::session_dir_recorded_history::SessionDirRecordedHistory::new(
                     self.tddy_data_dir.clone(),
+                    std::sync::Arc::clone(&self.fs),
                 ),
             ),
             main_reattach: Arc::new(TmuxMainReattach::new(
@@ -174,14 +176,15 @@ impl DaemonSessionHost {
         tddy_cli_sessions::tmux::set_user_runner(
             tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 self.spawn_backend(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::clone(&self.fs),
             ),
         );
         Arc::new(tmux_host::SessionTmux {
             user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 self.spawn_backend(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::clone(&self.fs),
             ),
+            fs: std::sync::Arc::clone(&self.fs),
             tddy_data_dir: self.tddy_data_dir.clone(),
             target_shell: self.launch_sessions().tab_target_shell(),
         })
@@ -190,6 +193,7 @@ impl DaemonSessionHost {
     /// The roster every tab of this host's sessions is started, closed and ended through.
     fn terminal_roster(&self, tmux: Arc<dyn TmuxHost>) -> CliManagerTerminalRoster {
         CliManagerTerminalRoster::new(
+            std::sync::Arc::clone(&self.fs),
             Arc::clone(&self.cli_manager),
             self.launch_coding_agents(),
             self.tddy_data_dir.clone(),
@@ -354,6 +358,7 @@ impl TerminalControl for CliManagerTerminalControl {
 
 /// The terminals of a session, spawned as tasks by [`CliSessionManager`].
 struct CliManagerTerminalRoster {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: Arc<CliSessionManager>,
     /// The coding agents an agent tab's binary is resolved from: the spec's, never daemon.yaml's.
     coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
@@ -379,6 +384,7 @@ struct JailedTabs {
 
 impl CliManagerTerminalRoster {
     fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         manager: Arc<CliSessionManager>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
         tddy_data_dir: PathBuf,
@@ -386,6 +392,7 @@ impl CliManagerTerminalRoster {
         session_closes: Arc<super::svc_close_session::SessionCloses>,
     ) -> Self {
         CliManagerTerminalRoster {
+            fs,
             manager,
             coding_agents,
             tddy_data_dir,
@@ -444,10 +451,12 @@ impl TerminalRoster for CliManagerTerminalRoster {
             Some(main) => main.worktree_path.clone(),
             // A target session's worktree is on its target: a tab "On this host" runs in the
             // session's own directory here (`#session-liveness` 6/8).
-            None if target_tabs::records_a_target(&self.tddy_data_dir, session_id) => {
+            None if target_tabs::records_a_target(&self.fs, &self.tddy_data_dir, session_id) => {
                 self.target_sessions_host_directory(session_id)?
             }
-            None => recorded_worktree::recorded_worktree(&self.tddy_data_dir, session_id)?,
+            None => {
+                recorded_worktree::recorded_worktree(&self.fs, &self.tddy_data_dir, session_id)?
+            }
         };
         let tab = self.start_tab(session_id, worktree, launch).await?;
         self.record_started(session_id, &tab).await?;

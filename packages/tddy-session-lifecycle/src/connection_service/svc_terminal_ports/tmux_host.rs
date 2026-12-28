@@ -22,6 +22,8 @@ use super::target_tabs::records_a_target;
 pub(super) struct SessionTmux {
     /// The brokered runner the host's tmux listing runs through on a supervised host.
     pub user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner,
+    /// The filesystem port a session's target record is read through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// Where session directories live: a session's record says whether it runs on a target.
     pub tddy_data_dir: PathBuf,
     /// What resolves a target session's target, as the asking subject.
@@ -42,7 +44,7 @@ impl TmuxHost for SessionTmux {
         &self,
         listing: &TmuxListing<'_>,
     ) -> Result<Vec<TmuxSession>, Status> {
-        if !records_a_target(&self.tddy_data_dir, listing.session_id) {
+        if !records_a_target(&self.fs, &self.tddy_data_dir, listing.session_id) {
             return self.list(listing.os_user).await;
         }
         let session_dir = unified_session_dir_path(&self.tddy_data_dir, listing.session_id);

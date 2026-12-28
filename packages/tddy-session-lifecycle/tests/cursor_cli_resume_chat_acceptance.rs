@@ -348,7 +348,7 @@ allowed_tools:
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse")
 }
 
 fn connection_service(
@@ -365,6 +365,7 @@ fn connection_service(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

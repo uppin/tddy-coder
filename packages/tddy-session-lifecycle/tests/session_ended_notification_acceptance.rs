@@ -115,7 +115,7 @@ fn a_session_record(sessions_base: &Path, session_id: &str, name: &str) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 
@@ -164,6 +164,7 @@ async fn an_ended_agent_lands_in_its_projects_notification_log() {
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let _forwarder = forward_agent_ends(
         manager.agent_ends(),
+        tddy_fs_testing::disk_fs(),
         bus,
         None,
         host.resolver(),
@@ -216,6 +217,7 @@ async fn an_end_whose_owner_has_no_sessions_base_is_not_published() {
     let nowhere: SessionsBaseResolver = Arc::new(|_os_user: &str| None);
     let _forwarder = forward_agent_ends(
         manager.agent_ends(),
+        tddy_fs_testing::disk_fs(),
         bus,
         None,
         nowhere,

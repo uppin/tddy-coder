@@ -21,7 +21,7 @@ fn make_unit_config() -> crate::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
@@ -36,6 +36,7 @@ fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base.clone(),
@@ -95,7 +96,7 @@ fn write_unit_session(session_dir: &std::path::Path, pid: u32) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &metadata).unwrap();
 }
 
 /// Unit: signal_session rejects an invalid (empty) session token.

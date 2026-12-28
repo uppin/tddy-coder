@@ -115,8 +115,8 @@ async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
     );
 
     let session_dir = sessions_tmp.path().join("sessions").join(&inner.session_id);
-    let meta =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect(".session.yaml must exist");
     assert_eq!(meta.sandbox, Some(true));
     assert_eq!(meta.session_type.as_deref(), Some("claude-cli"));
     assert!(meta.pid.is_some());
@@ -161,8 +161,8 @@ async fn sandboxed_claude_cli_starts_on_linux_with_the_cgroups_backend() {
         "sandboxed claude-cli must not allocate LiveKit"
     );
     let session_dir = sessions_tmp.path().join("sessions").join(&inner.session_id);
-    let meta =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect(".session.yaml must exist");
     assert_eq!(meta.sandbox, Some(true));
     assert_eq!(meta.session_type.as_deref(), Some("claude-cli"));
     assert!(meta.pid.is_some());
@@ -325,7 +325,8 @@ async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
         .into_inner()
         .session_id;
 
-    let tool_ipc = tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, &session_id);
+    let tool_ipc =
+        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, &session_id);
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     while !tool_ipc.exists() {
@@ -389,8 +390,8 @@ async fn sandboxed_claude_cli_start_wires_specialized_agents_env_and_metadata() 
 
     // Then — persisted metadata
     let session_dir = sessions_tmp.path().join("sessions").join(&inner.session_id);
-    let meta =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect(".session.yaml must exist");
     let persisted_roster: Vec<&str> = meta.agents.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(persisted_roster, vec!["fastcontext"]);
 

@@ -216,7 +216,7 @@ pub fn a_config_mapping_to_this_user() -> (tempfile::TempDir, DaemonConfig) {
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 
@@ -252,6 +252,7 @@ pub fn session_host(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir,

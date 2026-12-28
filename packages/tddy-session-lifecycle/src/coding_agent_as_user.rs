@@ -55,7 +55,7 @@ pub struct DropContext {
 impl DropContext {
     /// This process's own identity and the `setpriv` on its `PATH`.
     #[must_use]
-    pub fn current() -> Self {
+    pub fn current(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         #[cfg(unix)]
         {
             let (uid, gid) = unsafe { (libc::geteuid(), libc::getegid()) };
@@ -64,8 +64,7 @@ impl DropContext {
                 gid,
                 privileged: uid == 0,
                 setpriv: tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-                    &tddy_fs::DiskFs,
-                    "setpriv",
+                    &*fs, "setpriv",
                 ),
             }
         }

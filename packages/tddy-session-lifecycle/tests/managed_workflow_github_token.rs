@@ -32,7 +32,12 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
     let worktree = tempfile::tempdir().unwrap();
     let tddy_data = tempfile::tempdir().unwrap();
     let socket_dir = tempfile::tempdir().unwrap();
-    write_changeset_on(&tddy_fs::DiskFs, session_dir.path(), &Changeset::default()).unwrap();
+    write_changeset_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        &Changeset::default(),
+    )
+    .unwrap();
     let handler: Option<Arc<dyn GithubCredentialHandler>> =
         credential.map(|c| Arc::new(FixedCredential(c)) as Arc<dyn GithubCredentialHandler>);
     let workflow = set_up_managed_workflow(
@@ -41,7 +46,7 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
         resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "tdd",
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
         .expect("recipe must resolve"),
         session_dir.path(),

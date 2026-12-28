@@ -100,7 +100,10 @@ async fn a_daemon_with_a_running_session() -> AgentTabDaemon {
     let claude = a_stub_harness(stub_dir.path(), "claude");
     let (config_dir, config) = a_config();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+            tddy_fs_testing::DiskFs,
+        )),
         &[
             ("muse", &muse.binary),
             ("opencode", &opencode.binary),
@@ -370,7 +373,7 @@ fn a_config() -> (tempfile::TempDir, DaemonConfig) {
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 
@@ -386,6 +389,7 @@ fn session_host(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

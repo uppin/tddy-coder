@@ -53,7 +53,7 @@ impl VaultPassphraseAsker for ACountingOwner {
 
 /// The owner's vault, holding ada's GitHub account, after a restart: locked.
 fn locked_vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
-    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), dir);
+    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir);
     before_restart
         .retain(
             OWNER,
@@ -75,7 +75,7 @@ fn locked_vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
         .create(OWNER, &SecretString::new(PASSPHRASE))
         .unwrap();
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
     ));
     assert_eq!(vaults.state(OWNER), VaultState::Locked);
@@ -117,7 +117,8 @@ fn a_host_with_a_vault_settle(
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     let settle = SessionVaultSettle::new(
         Arc::clone(&vaults),
@@ -126,6 +127,7 @@ fn a_host_with_a_vault_settle(
         Some(owner),
     );
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         data_dir.to_path_buf(),

@@ -70,7 +70,8 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -86,6 +87,7 @@ fn a_service(
     let user_resolver: SessionUserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| resolved_user.clone()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -96,7 +98,10 @@ fn a_service(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+                tddy_fs_testing::DiskFs,
+            )),
             &[("claude", Path::new("/bin/cat"))],
         ),
     )
@@ -153,7 +158,7 @@ fn a_session_owning(
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     std::fs::create_dir_all(&dir).unwrap();
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &Changeset {
             branch: Some(branch.to_string()),
@@ -166,7 +171,7 @@ fn a_session_owning(
         .with_status(if alive { "active" } else { "idle" })
         .build();
     meta.updated_at = updated_at.to_string();
-    write_session_yaml(&tddy_fs::DiskFs, &dir, &meta);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &meta);
 }
 
 /// How many session directories exist — a refusal must not add one.
@@ -466,7 +471,7 @@ async fn start_session_suffixes_when_the_branch_exists_but_no_session_owns_it() 
         .path()
         .join(SESSIONS_SUBDIR)
         .join(&resp.session_id);
-    let branch = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+    let branch = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("changeset must be written")
         .branch
         .expect("the session must be on a branch");
@@ -500,7 +505,7 @@ async fn start_session_suffixes_an_owned_branch_when_on_branch_conflict_is_empty
         .path()
         .join(SESSIONS_SUBDIR)
         .join(&resp.session_id);
-    let branch = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+    let branch = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("changeset must be written")
         .branch
         .expect("the session must be on a branch");
@@ -561,7 +566,8 @@ async fn start_session_work_on_selected_branch_shares_the_owning_sessions_worktr
         .path()
         .join(SESSIONS_SUBDIR)
         .join(&resp.session_id);
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset must be written");
+    let cs = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("changeset must be written");
     assert_eq!(
         cs.repo_path.as_deref(),
         Some(

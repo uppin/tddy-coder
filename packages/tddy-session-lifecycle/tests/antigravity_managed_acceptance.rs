@@ -45,9 +45,13 @@ fn write_config_with_antigravity_binary(
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+            tddy_fs_testing::DiskFs,
+        )),
         &[("antigravity", std::path::Path::new(stub_binary))],
     );
     (dir, (config, agents))
@@ -70,6 +74,7 @@ fn minimal_service_with_manager(
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -226,8 +231,8 @@ async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_over
         "agy process must not receive TDDY_SOCKET directly; got: {output:?}"
     );
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("read session metadata");
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read session metadata");
     let worktree = PathBuf::from(meta.repo_path.expect("session worktree recorded"));
     let overlay_dir = worktree.join(".tddy/agy").join(&session_id);
     let expected_flag = format!("--add-dir {}", overlay_dir.display());

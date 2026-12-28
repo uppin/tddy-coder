@@ -44,19 +44,23 @@ impl SignedTestCredentials {
 /// tokens (`with_session_tokens`) as the daemon does — so it can tell the main agent's token from
 /// the operator's. [`TEST_TOKEN`] is not accepted; [`SignedTestCredentials`] are.
 #[must_use]
-pub fn signing_test_host(sessions_base: PathBuf) -> (DaemonSessionHost, SignedTestCredentials) {
-    signing_test_host_as(sessions_base, "testdev")
+pub fn signing_test_host(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+) -> (DaemonSessionHost, SignedTestCredentials) {
+    signing_test_host_as(fs, sessions_base, "testdev")
 }
 
 /// [`signing_test_host`], whose daemon maps [`TEST_USER`] to `os_user` — an OS user that resolves
 /// in the passwd database, for a suite whose host spawns an agent process as that user.
 pub fn signing_test_host_as(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     os_user: &str,
 ) -> (DaemonSessionHost, SignedTestCredentials) {
     let key_home = tempfile::tempdir().expect("create temp dir for the host's signing key");
     let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-        &tddy_fs::DiskFs,
+        &*fs,
         &key_home.path().join(tddy_daemon_auth::SIGNING_KEY_FILE),
     )
     .expect("the host generates its signing key");
@@ -65,6 +69,7 @@ pub fn signing_test_host_as(
         Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
     );
     let config = config_from_mapping(
+        &fs,
         SIGNING_CONFIG_YAML,
         &format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n"),
     );
@@ -73,7 +78,7 @@ pub fn signing_test_host_as(
         "127.0.0.1",
         0,
         &tokens,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::clone(&fs),
     )
     .expect("the auth wiring builds")
     .user_resolver
@@ -99,6 +104,7 @@ pub fn signing_test_host_as(
     let sessions_base_resolver: SessionsBaseResolver =
         Arc::new(move |_| Some(sessions_base.clone()));
     let host = DaemonSessionHost::new(
+        std::sync::Arc::clone(&fs),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -107,7 +113,7 @@ pub fn signing_test_host_as(
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new(std::sync::Arc::new(tddy_fs::DiskFs))),
+        Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
         builtin_coding_agents(),
     )
     .with_session_tokens(tokens);

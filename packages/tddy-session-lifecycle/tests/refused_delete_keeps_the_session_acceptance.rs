@@ -102,6 +102,7 @@ fn a_daemon_out_of_its_common_room() -> ADaemon {
         common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
     };
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         resolver,
         sessions_base,
@@ -138,7 +139,7 @@ impl ADaemon {
         metadata.tmux_session = Some(tmux_session.to_string());
         metadata.codebase_daemon_instance_id = Some(CODEBASE_DAEMON.to_string());
         metadata.codebase_session_id = Some(CODEBASE_SESSION_ID.to_string());
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
             .expect("write the metadata");
         session_dir
     }

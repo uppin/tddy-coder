@@ -25,7 +25,7 @@ fn a_recorded_session(sessions_base: &std::path::Path, session_id: &str) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_session_metadata()
             .with_session_id(session_id)
@@ -43,9 +43,13 @@ fn a_daemon_with_a_grace_of(
     for session_id in session_ids {
         a_recorded_session(temp.path(), session_id);
     }
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.session_stop.grace_secs = grace_secs;
-    let daemon = test_service_with_config(temp.path().to_path_buf(), config);
+    let daemon = test_service_with_config(
+        tddy_fs_testing::disk_fs(),
+        temp.path().to_path_buf(),
+        config,
+    );
     (temp, daemon)
 }
 

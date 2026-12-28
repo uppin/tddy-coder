@@ -144,7 +144,7 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised,
             tddy_stdio::framing(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ),
     );
     user_sockets.install_roster(vec![tddy_rpc::ServiceEntry {
@@ -153,7 +153,7 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
     }]);
     user_sockets.adopt_inherited(
         tddy_daemon_kernel::agent_tool_sockets::adopt_user_descriptors_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             vec![(user.clone(), handed_over(&listener))],
         ),
     );
@@ -212,7 +212,7 @@ async fn a_supervised_host_session_refusal_names_users_yaml() {
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised,
             tddy_stdio::framing(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ),
     );
     let host_sessions = HostSessionSockets::new(tddy_stdio::framing());

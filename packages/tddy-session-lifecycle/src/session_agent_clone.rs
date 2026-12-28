@@ -24,11 +24,12 @@ pub use tddy_session_agents::session_agent_clone::*;
 
 /// Where a clone's checkout is, given the `workspace` session that holds it.
 pub fn clone_worktree_path(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     codebase_session_id: &str,
 ) -> Result<PathBuf, Status> {
     crate::connection_service::peer_session_answer::resolve_worktree_root_for_session(
-        &tddy_fs::DiskFs,
+        &**fs,
         sessions_base,
         codebase_session_id,
     )

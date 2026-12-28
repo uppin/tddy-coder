@@ -249,11 +249,10 @@ async fn a_sandboxed_workspace_session_served_by(
     )
     .expect("register project");
 
-    let service =
-        test_service(sessions.path().to_path_buf())
-            .with_workspace_sandbox_provisioner(
-                Arc::clone(&provisioner) as Arc<dyn WorkspaceSandboxProvisioner>
-            );
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf())
+        .with_workspace_sandbox_provisioner(
+            Arc::clone(&provisioner) as Arc<dyn WorkspaceSandboxProvisioner>
+        );
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {
@@ -269,7 +268,7 @@ async fn a_sandboxed_workspace_session_served_by(
 
     let session_dir = unified_session_dir_path(sessions.path(), &started.session_id);
     let worktree = PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),

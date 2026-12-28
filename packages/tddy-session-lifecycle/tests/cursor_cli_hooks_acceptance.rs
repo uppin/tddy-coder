@@ -31,7 +31,7 @@ fn minimal_service(sessions_base: PathBuf) -> DaemonSessionHost {
         format!("- github_user: \"{TEST_OS_USER}\"\n  os_user: \"{TEST_OS_USER}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap();
 
     let base = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |os_user| {
@@ -44,6 +44,7 @@ fn minimal_service(sessions_base: PathBuf) -> DaemonSessionHost {
     let user_resolver: SessionUserResolver = Arc::new(|_| Some(TEST_OS_USER.to_string()));
 
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base,
@@ -103,7 +104,7 @@ fn write_cursor_cli_session(session_dir: &std::path::Path, hook_token: &str) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &metadata).unwrap();
 }
 
 #[tokio::test]
@@ -133,7 +134,7 @@ async fn cursor_cli_report_session_status_writes_activity_status() {
 
     // Then
     assert!(response.into_inner().ok);
-    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     assert_eq!(meta.activity_status.as_deref(), Some("Running"));
 }
 
@@ -213,7 +214,8 @@ async fn cursor_cli_report_session_status_rejects_tool_session_type() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+        .unwrap();
     let service = minimal_service(sessions_base);
 
     // When

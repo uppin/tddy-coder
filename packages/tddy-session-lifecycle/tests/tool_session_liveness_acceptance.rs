@@ -132,9 +132,11 @@ allowed_tools:
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         data_dir.to_path_buf(),
@@ -235,7 +237,7 @@ impl ToolDaemon {
             RecordedPid::OfTheUnrelatedProcess => builder.with_pid(self.unrelated.pid()).build(),
             RecordedPid::None => builder.without_pid().build(),
         };
-        write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+        write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
     }
 
     async fn resumes(&self, session_id: &str) {

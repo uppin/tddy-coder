@@ -136,7 +136,7 @@ fn a_launcher_with_coding_agents(data_dir: &Path, stub: &AStubClaude) -> DaemonC
     let tools = data_dir.join("tools");
     let registry =
         load_agent_registry(&tddy_fs_testing::DiskFs, &tools).expect("the agent registry loads");
-    let host = a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+    let host = a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
         .with_envs(BTreeMap::from([
             (
                 "TDDY_CLAUDE_BINARY".to_string(),
@@ -149,6 +149,7 @@ fn a_launcher_with_coding_agents(data_dir: &Path, stub: &AStubClaude) -> DaemonC
         ]))
         .build();
     DaemonCodingAgentLauncher::with_identity(
+        tddy_fs_testing::disk_fs(),
         the_daemons_own_identity(),
         Arc::new(|_| Ok(None)),
         Arc::new(|launch| {

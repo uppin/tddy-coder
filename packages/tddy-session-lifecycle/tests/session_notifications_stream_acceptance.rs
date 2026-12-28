@@ -117,7 +117,7 @@ fn write_claude_cli_session(sessions_base: &Path, session_id: &str, repo_path: &
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 }
 
 /// A daemon serving two operators, plus a third GitHub identity mapped to no OS user at all.
@@ -161,6 +161,7 @@ fn a_service_with_a_notification_stream(sessions_base: PathBuf) -> DaemonSession
         .with_subscriber(Arc::new(SessionNotificationStreamSubscriber::new()));
 
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         a_config_for_two_operators(),
         sessions_base_resolver,
         tddy_data_dir,

@@ -118,7 +118,10 @@ async fn a_session_paired_with(split_agent: Option<SplitAgentPlacement>) -> ASes
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().expect("sessions tempdir");
     register_project(sessions.path(), repo.path());
-    let service = std::sync::Arc::new(test_service(sessions.path().to_path_buf()));
+    let service = std::sync::Arc::new(test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions.path().to_path_buf(),
+    ));
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {
@@ -137,7 +140,7 @@ async fn a_session_paired_with(split_agent: Option<SplitAgentPlacement>) -> ASes
         &started.session_id,
     );
     let worktree = PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),
@@ -158,10 +161,11 @@ impl ASession {
     /// be *started* in a test without a Cursor process, and the type is exactly the persisted fact
     /// the handler is supposed to read, so it is set the way the daemon sets it: in `.session.yaml`.
     fn persisted_as(self, session_type: &str) -> Self {
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir)
-            .expect("session metadata");
+        let mut meta =
+            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir)
+                .expect("session metadata");
         meta.session_type = Some(session_type.to_string());
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir, &meta)
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir, &meta)
             .expect("rewrite metadata");
         self
     }

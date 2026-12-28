@@ -84,8 +84,8 @@ impl CliManagerTerminalRoster {
         launch: &TerminalLaunch,
     ) -> Result<(PathBuf, TabJailLaunch), Status> {
         let session_dir = self.session_dir(session_id)?;
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
-            .map_err(|error| {
+        let metadata =
+            tddy_core::read_session_metadata_on(&*self.fs, &session_dir).map_err(|error| {
                 Status::internal(format!(
                     "failed to read the record of session {session_id}: {error}"
                 ))
@@ -95,10 +95,10 @@ impl CliManagerTerminalRoster {
                 "session {session_id} is not sandboxed, so it has no jail to open a tab in"
             )));
         }
-        let worktree = recorded_worktree(&self.tddy_data_dir, session_id)?;
+        let worktree = recorded_worktree(&self.fs, &self.tddy_data_dir, session_id)?;
         let terminal_id = uuid::Uuid::now_v7().to_string();
         let jail = TabJailLaunch::for_tab(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             session_id,
             &terminal_id,
             &session_dir,

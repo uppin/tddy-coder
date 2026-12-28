@@ -55,7 +55,7 @@ fn this_daemons_session_tokens() -> &'static SessionTokens {
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
         let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");
@@ -180,6 +180,7 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
     };
     TestDaemon::from_arc(Arc::new(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             test_config(),
             resolver,
             sessions_base,
@@ -191,8 +192,9 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             // `/bin/cat` stands for `claude`, as the fixture config used to name it.
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+                &tddy_fs_testing::disk_fs(),
                 tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-                    tddy_fs::DiskFs,
+                    tddy_fs_testing::DiskFs,
                 )),
                 &[("claude", Path::new("/bin/cat"))],
             ),
@@ -214,7 +216,7 @@ fn a_sandboxed_codebase_request() -> StartSessionRequest {
 
 fn metadata_of(sessions_base: &Path, session_id: &str) -> SessionMetadata {
     read_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &unified_session_dir_path(sessions_base, session_id),
     )
     .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
@@ -283,7 +285,7 @@ async fn a_jailed_codebase_session_started_by_an_orchestrator_records_it_in_its_
 
     // Then the agent half's changeset names the orchestrator and its host
     let recorded = tddy_core::read_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &unified_session_dir_path(sessions_tmp.path(), &started.session_id),
     )
     .expect("the agent half has a changeset");

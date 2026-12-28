@@ -112,6 +112,7 @@ impl BuildContext {
             let os_user_config = self.config.clone();
             let passphrase_notices =
                 tddy_session_lifecycle::passphrase_notices::PassphraseNoticePublisher::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
                     Arc::clone(&session_notification_bus),
                     Arc::new(move |github_user: &str| {
                         os_user_config.os_user_for_github(github_user)

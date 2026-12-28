@@ -110,6 +110,7 @@ fn service_with_known_codebase_peer_and_config(
         common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
     };
     TestDaemon::from_arc(Arc::new(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         resolver,
         sessions_base,
@@ -764,6 +765,6 @@ fn write_split_session_metadata(sessions_base: &std::path::Path, session_id: &st
     metadata.repo_path = None;
     metadata.codebase_daemon_instance_id = Some(CODEBASE_PEER_ID.to_string());
     metadata.codebase_session_id = Some("019d105b-ac0f-78d3-9a89-40973114bb02".to_string());
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("write metadata");
 }

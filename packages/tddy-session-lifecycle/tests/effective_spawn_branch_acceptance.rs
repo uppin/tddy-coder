@@ -131,7 +131,7 @@ fn an_existing_branch_spawn_strips_a_non_origin_remote_prefix() {
 fn a_session_that_created(branch: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp session dir");
     write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         &Changeset {
             branch: Some(branch.to_string()),

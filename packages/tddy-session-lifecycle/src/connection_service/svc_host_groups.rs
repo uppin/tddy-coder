@@ -233,8 +233,9 @@ pub(crate) struct HostRegistries {
     pub(super) session_list_feeds:
         Arc<tddy_agent_launch::session_list_feed_ports::SessionListFeeds>,
 }
-impl Default for HostRegistries {
-    fn default() -> Self {
+impl HostRegistries {
+    /// The fresh stores a host starts with, all reading `fs`.
+    pub(super) fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             tab_jails: Arc::new(tddy_daemon_sandbox::tab_jails::TabJails::new()),
             jail_relaunch: Arc::new(super::jail_relaunch::JailRelaunch::default()),
@@ -245,12 +246,10 @@ impl Default for HostRegistries {
             ),
             pending_answers: Arc::new(tddy_session_activity::pending_answers::PendingAnswers::new()),
             path_access_requests: tddy_session_activity::path_access::PathAccessRequests::new(
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::clone(&fs),
             ),
             session_agent_inference: Arc::new(
-                crate::session_agent_inference::SessionAgentInferenceStore::new(
-                    std::sync::Arc::new(tddy_fs::DiskFs),
-                ),
+                crate::session_agent_inference::SessionAgentInferenceStore::new(fs),
             ),
             remote_hook_followers:
                 tddy_agent_launch::remote_hook_follower::RemoteHookFollowers::new(),

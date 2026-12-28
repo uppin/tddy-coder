@@ -28,10 +28,11 @@ fn a_host_launches_from_the_registry_it_was_constructed_over() {
 
 /// A host over `coding_agents` and nothing else of note.
 fn a_host_over(coding_agents: Arc<HostCodingAgents>) -> DaemonSessionHost {
-    let config = test_config();
+    let config = test_config(tddy_fs_testing::disk_fs());
     let base = PathBuf::from("/nonexistent-tddy-home");
     let sessions_base = base.clone();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         base,

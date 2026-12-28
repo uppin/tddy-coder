@@ -7,6 +7,7 @@ fn sweep_headless_files(
     tddy_data_dir: &std::path::Path,
 ) {
     match tddy_session_lifecycle::coding_agent_launcher::sweep_headless_files_left_by_this_daemon(
+        &std::sync::Arc::new(tddy_fs::DiskFs),
         config,
         tddy_data_dir,
     ) {

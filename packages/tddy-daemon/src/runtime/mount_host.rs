@@ -67,6 +67,7 @@ impl BuildContext {
         };
         tddy_session_lifecycle::session_notifications::forward_agent_ends(
             self.registries.shared_cli_manager.agent_ends(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
             Arc::clone(&shared.session_notification_bus),
             Some(self.coding_agents.agents_shared()),
             Arc::clone(&mount.sessions_base_resolver),
@@ -89,6 +90,7 @@ impl BuildContext {
         tddy_session_lifecycle::agent_run_records::record_agent_runs(
             self.registries.shared_cli_manager.agent_starts(),
             self.registries.shared_cli_manager.agent_ends(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
             Arc::clone(&mount.sessions_base_resolver),
             daemon_os_user,
         );
@@ -357,6 +359,7 @@ impl BuildContext {
             user_resolver,
             tokens: Some(session_tokens.clone()),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
+            fs: Arc::new(tddy_fs::DiskFs),
         }
     }
 
@@ -409,6 +412,7 @@ impl BuildContext {
         // its OS user instead of refusing with `CannotBecomeUser`.
         shared_cli_manager.set_spawn_backend(options.spawn_backend.clone());
         tddy_session_lifecycle::connection_service::DaemonSessionHost::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             config.clone(),
             sessions_base_resolver.clone(),
             tddy_data_dir.to_owned(),

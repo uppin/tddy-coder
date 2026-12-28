@@ -48,7 +48,7 @@ fn write_tmux_main_roster(session_dir: &Path, start_epoch_secs: u64) {
         tabs: vec![TabEntry::new(MAIN_TERMINAL_ID, vec![tmux])],
         ..TabRoster::default()
     };
-    write_tab_roster_on(&tddy_fs::DiskFs, session_dir, &roster).expect("write tabs.yaml");
+    write_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir, &roster).expect("write tabs.yaml");
 }
 
 fn started_at(pid: u32) -> u64 {
@@ -101,7 +101,11 @@ async fn an_agent_main(manager: &CliSessionManager, session_id: &str, worktree: 
 }
 
 fn a_store_over(manager: &Arc<CliSessionManager>) -> DaemonTerminalSessionStore {
-    DaemonTerminalSessionStore::new(Arc::clone(manager), Arc::new(SandboxSessionManager::new()))
+    DaemonTerminalSessionStore::new(
+        tddy_fs_testing::disk_fs(),
+        Arc::clone(manager),
+        Arc::new(SandboxSessionManager::new()),
+    )
 }
 
 async fn roots_by_session(
@@ -228,7 +232,7 @@ fn a_session_that_is_not_tmux_run_has_no_pane_root() {
     write_metadata(&dir, "s-pty", "pid: 4242\n");
 
     // When
-    let root = tmux_pane_root(&dir);
+    let root = tmux_pane_root(&tddy_fs_testing::disk_fs(), &dir);
 
     // Then
     assert_eq!(root, Ok(None));
@@ -248,7 +252,7 @@ fn a_pane_whose_recorded_start_matches_is_the_root() {
     write_tmux_main_roster(&dir, started_at(pane.id()));
 
     // When
-    let root = tmux_pane_root(&dir);
+    let root = tmux_pane_root(&tddy_fs_testing::disk_fs(), &dir);
     let pane_pid = pane.id();
     release(pane);
 
@@ -271,7 +275,7 @@ fn a_pane_whose_pid_now_names_a_later_process_is_refused_as_reused() {
     write_tmux_main_roster(&dir, actual - 3_600);
 
     // When
-    let root = tmux_pane_root(&dir);
+    let root = tmux_pane_root(&tddy_fs_testing::disk_fs(), &dir);
     let pane_pid = pane.id();
     release(pane);
 
@@ -300,7 +304,7 @@ fn a_pane_whose_process_is_gone_is_refused_as_gone() {
     write_tmux_main_roster(&dir, 1_796_500_000);
 
     // When
-    let root = tmux_pane_root(&dir);
+    let root = tmux_pane_root(&tddy_fs_testing::disk_fs(), &dir);
 
     // Then
     assert_eq!(root, Err(PaneRootRefusal::Gone { pid: gone }));
@@ -319,7 +323,7 @@ fn a_tmux_run_session_without_a_recorded_start_is_refused_as_not_recorded() {
     );
 
     // When
-    let root = tmux_pane_root(&dir);
+    let root = tmux_pane_root(&tddy_fs_testing::disk_fs(), &dir);
     release(pane);
 
     // Then

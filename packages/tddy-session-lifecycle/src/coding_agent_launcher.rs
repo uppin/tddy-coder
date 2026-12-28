@@ -88,6 +88,8 @@ pub struct DaemonLauncherDeps {
     /// The agent-tool sockets the daemon serves, one per session OS user: the socket a managed
     /// agent's `tddy-tools --mcp` server reaches the daemon over.
     pub agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
+    /// The filesystem port every program lookup and headless-file write of a launch runs through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 /// What a headless conversation is launched with: the directory a conversation keeps the MCP config
@@ -125,13 +127,24 @@ pub struct DaemonCodingAgentLauncher {
     /// Why `for_daemon`'s coding agents did not load. A headless `claude` conversation is refused with
     /// it, never planned by hand: a tool file that does not load must not start the agent some other way.
     coding_agents_error: Option<String>,
+    /// The filesystem port every program lookup and headless-file write of a launch runs through.
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl DaemonCodingAgentLauncher {
     /// A launcher for this process's identity.
     #[must_use]
-    pub fn new(route: RouteResolver, tool_server: ToolServerResolver) -> Self {
-        Self::with_identity(DropContext::current(), route, tool_server)
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        route: RouteResolver,
+        tool_server: ToolServerResolver,
+    ) -> Self {
+        Self::with_identity(
+            std::sync::Arc::clone(&fs),
+            DropContext::current(std::sync::Arc::clone(&fs)),
+            route,
+            tool_server,
+        )
     }
 
     /// With the supervisor to ask when this daemon cannot become the session's user itself.
@@ -172,6 +185,7 @@ impl DaemonCodingAgentLauncher {
             user_resolver,
             tokens,
             agent_tool_sockets,
+            fs,
         } = deps;
         let relay_dir = tddy_data_dir.join(RELAY_SOCKET_DIR);
         let headless_dir = tddy_data_dir.join(HEADLESS_DIR);
@@ -208,8 +222,8 @@ impl DaemonCodingAgentLauncher {
                 )
                 .map_err(|status| SubagentError::from(status.message().to_string()))
         });
-        let mut launcher =
-            Self::new(route, tool_server).with_headless_wiring(headless_config, headless_dir);
+        let mut launcher = Self::new(std::sync::Arc::clone(&fs), route, tool_server)
+            .with_headless_wiring(headless_config, headless_dir);
         match coding_agents {
             Ok(agents) => launcher = launcher.with_coding_agents(agents),
             Err(error) => launcher.coding_agents_error = Some(format!("{error:#}")),
@@ -226,11 +240,13 @@ impl DaemonCodingAgentLauncher {
     /// A launcher whose identity is `drop` (tests).
     #[must_use]
     pub fn with_identity(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         drop: DropContext,
         route: RouteResolver,
         tool_server: ToolServerResolver,
     ) -> Self {
         Self {
+            fs,
             drop,
             route,
             tool_server,
@@ -356,10 +372,12 @@ impl DaemonCodingAgentLauncher {
                 // relayed start. Deferred by the user, 2026-11-09.
                 // TODO(daemon-creates-no-cgroup-scope-for-supervised-spawns):
                 // docs/dev/todo/2026-11-09-daemon-creates-no-cgroup-scope-for-supervised-spawns.md
-                Some(relay) => start_relayed(relay, &launch.session_os_user, &command, None)
-                    .await
-                    .map(AgentTransport::Stream)
-                    .map_err(|e| Self::refuse(launch, &e.to_string())),
+                Some(relay) => {
+                    start_relayed(&self.fs, relay, &launch.session_os_user, &command, None)
+                        .await
+                        .map(AgentTransport::Stream)
+                        .map_err(|e| Self::refuse(launch, &e.to_string()))
+                }
                 None => Err(Self::refuse(launch, &reason)),
             },
             Err(other) => Err(Self::refuse(launch, &other.to_string())),
@@ -570,6 +588,7 @@ mod tests {
 
     fn a_launcher_routed_by(route: RouteResolver) -> DaemonCodingAgentLauncher {
         DaemonCodingAgentLauncher::with_identity(
+            tddy_fs_testing::disk_fs(),
             the_daemons_own_identity(),
             route,
             Arc::new(|launch| {
@@ -623,7 +642,8 @@ mod tests {
             stub("tddy-tools"),
         );
         crate::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[
                 ("claude-acp", claude.as_path()),
                 ("codex-acp", codex_acp.as_path()),
@@ -702,6 +722,7 @@ mod tests {
         let mut launch = a_launch(OPENCODE);
         launch.session_os_user = "root".to_string();
         let launcher = DaemonCodingAgentLauncher::with_identity(
+            tddy_fs_testing::disk_fs(),
             an_unprivileged_identity(),
             Arc::new(|_| Ok(None)),
             Arc::new(|_| Err(SubagentError::from("unused"))),
@@ -947,6 +968,7 @@ mod tests {
             asked: std::sync::Mutex::new(Vec::new()),
         });
         let launcher = DaemonCodingAgentLauncher::with_identity(
+            tddy_fs_testing::disk_fs(),
             an_unprivileged_identity(),
             Arc::new(|_| Ok(None)),
             Arc::new(|_| Err(SubagentError::from("unused"))),

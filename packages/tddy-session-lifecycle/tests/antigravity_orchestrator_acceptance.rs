@@ -32,7 +32,7 @@ fn this_daemons_session_tokens() -> &'static SessionTokens {
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
         let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");
@@ -110,7 +110,8 @@ fn write_daemon_config() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -151,11 +152,15 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == a_caller_token()).then(|| resolved_user.clone()));
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+            tddy_fs_testing::DiskFs,
+        )),
         &[("antigravity", stub.as_path())],
     );
     let service = Arc::new(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             sessions_tmp.path().to_path_buf(),
@@ -199,8 +204,8 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
     let argv = extract_argv_line(&output);
 
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("read session metadata");
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read session metadata");
     let home_worktree = PathBuf::from(meta.repo_path.clone().expect("home worktree recorded"));
     let settings_path = session_dir.join("agy-settings.json");
     let expected_settings_flag = format!("--settings {}", settings_path.display());
@@ -296,11 +301,11 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
 
     // When stopping and resuming main via EnsureProjectHomeSession (start: None)
     manager.stop_session(&session_id).await;
-    let mut stopped_meta =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("read metadata to stop");
+    let mut stopped_meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read metadata to stop");
     stopped_meta.status = "inactive".to_string();
     stopped_meta.pid = None;
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &stopped_meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &stopped_meta)
         .expect("write inactive metadata");
 
     let resumed = service

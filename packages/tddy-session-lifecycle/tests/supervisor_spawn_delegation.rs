@@ -78,7 +78,7 @@ fn plans_the_argv_a_new_session_is_started_with() {
 
     // When
     let plan = spawner::plan_session_child_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.to_str().unwrap(),
         data_dir.path(),
@@ -144,7 +144,7 @@ fn plans_a_resumed_session_to_reopen_its_own_id_rather_than_start_a_new_one() {
 
     // When
     let plan = spawner::plan_session_child_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.to_str().unwrap(),
         data_dir.path(),
@@ -330,7 +330,7 @@ fn forks_no_spawn_worker_when_a_supervisor_does_the_spawning() {
     let worker = spawn_worker_for(
         tddy_workspace_bins::git_stub::git_program(),
         &choice,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .expect("deciding not to fork cannot fail");
 
@@ -374,7 +374,7 @@ allowed_tools:
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse")
 }
 
 fn a_service(
@@ -390,6 +390,7 @@ fn a_service(
     let eligible: Arc<dyn EligibleDaemonSource> =
         Arc::new(LocalOnlyEligibleDaemonSource::for_config(&config));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

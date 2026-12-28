@@ -210,7 +210,8 @@ fn a_codebase_host_in_a_common_room() -> ACodebaseHostInACommonRoom {
         "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
 
     let laptop = Arc::new(ALaptopListingOneCodingAgent::default());
     let peer_routing = PeerRouting::new(
@@ -227,6 +228,7 @@ fn a_codebase_host_in_a_common_room() -> ACodebaseHostInACommonRoom {
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| TEST_USER.to_string()));
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config,
         sessions_base_resolver,
         sessions_base.clone(),

@@ -21,7 +21,7 @@ use crate::cli_session_manager::{ReattachOutcome, MAIN_TERMINAL_ID};
 impl Reattach<'_> {
     /// The OS user the session's recorded owner subject maps to, when configured.
     fn owner_os_user(&self, session_dir: &Path) -> Option<String> {
-        let owner = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let owner = read_session_metadata_on(&*self.fs, session_dir)
             .ok()?
             .owner_subject?;
         self.host.config.users.os_user_for_github(&owner)
@@ -47,7 +47,7 @@ impl Reattach<'_> {
     /// The watcher location of a target session whose resolver refused: the adapter itself,
     /// which resolves its target per call, so a later unlock/reach is picked up by its probes.
     fn unreachable_location(&self, session_dir: &Path) -> Option<SharedTmuxLocation> {
-        let owner = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let owner = read_session_metadata_on(&*self.fs, session_dir)
             .ok()?
             .owner_subject?;
         let owner = owner.trim();
@@ -65,7 +65,7 @@ impl Reattach<'_> {
     /// died with it, unlike a dropped client's, which keep reading. The follower reads on from
     /// the offset persisted in the session's directory, so no hook is replayed or lost.
     fn restart_hook_follower(&self, session_id: &str, session_dir: &Path) {
-        let Ok(metadata) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
+        let Ok(metadata) = read_session_metadata_on(&*self.fs, session_dir) else {
             return;
         };
         let (Some(token), Some(owner)) = (
@@ -166,7 +166,7 @@ impl Reattach<'_> {
         let name = recorded_name
             .map(str::to_string)
             .or_else(|| {
-                read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+                read_session_metadata_on(&*self.fs, session_dir)
                     .ok()
                     .and_then(|metadata| metadata.tmux_session)
             })

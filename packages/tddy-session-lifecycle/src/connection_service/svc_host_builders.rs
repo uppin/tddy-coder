@@ -33,6 +33,7 @@ impl DaemonSessionHost {
     /// refused `FAILED_PRECONDITION`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         config: DaemonConfig,
         sessions_base_for_user: tddy_daemon_kernel::SessionsBaseResolver,
         tddy_data_dir: PathBuf,
@@ -53,11 +54,11 @@ impl DaemonSessionHost {
             host_session_sockets,
             session_agent_clones,
             worktree_size_calculator,
-        } = build_host_stores(&tddy_data_dir, &cli_manager);
+        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir, &cli_manager);
         let user_runner =
             std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 spawn_backend.clone(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::clone(&fs),
             ));
         Self {
             config,
@@ -82,19 +83,23 @@ impl DaemonSessionHost {
             host_session_sockets,
             // A server daemon's placement; `runtime::build` replaces it on an embedded host
             // (`with_agent_tool_sockets`).
-            agent_tool_sockets: default_agent_tool_sockets(),
+            agent_tool_sockets: default_agent_tool_sockets(std::sync::Arc::clone(&fs)),
             worktree_size_calculator,
-            github_cli: tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
-                tddy_fs::DiskFs,
+            github_cli: tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::clone(
+                &fs,
             ))
             .with_user_runner(user_runner),
             staging_base_dir: crate::session_attachment_staging::default_staging_base_dir(),
-            session_agent_rosters: default_session_agent_rosters(&session_agent_clones),
+            session_agent_rosters: default_session_agent_rosters(
+                &session_agent_clones,
+                std::sync::Arc::clone(&fs),
+            ),
             session_agent_clones,
             coding_agents,
             ports: HostPorts::unwired(),
             installs: HostInstalls::default(),
-            registries: HostRegistries::default(),
+            registries: HostRegistries::new(std::sync::Arc::clone(&fs)),
+            fs,
         }
     }
 

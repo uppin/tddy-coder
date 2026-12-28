@@ -134,8 +134,8 @@ impl ShutdownTerminations {
 /// Whether the session in `session_dir` runs its agent in tmux — locally or on a target: its
 /// record names a tmux session, as [`StopTarget::resolve`] reads it. Either way the agent
 /// outlives the daemon, so a shutdown never terminates it.
-fn session_runs_in_tmux(session_dir: &Path) -> bool {
-    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+fn session_runs_in_tmux(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, session_dir: &Path) -> bool {
+    tddy_core::read_session_metadata_on(&**fs, session_dir)
         .map(|metadata| metadata.tmux_session.is_some())
         .unwrap_or(false)
 }
@@ -232,7 +232,7 @@ impl DaemonSessionHost {
         for session_id in ids {
             if self.cli_manager.get(&session_id).await.is_some() {
                 let session_dir = unified_session_dir_path(&self.tddy_data_dir, &session_id);
-                let kind = if session_runs_in_tmux(&session_dir) {
+                let kind = if session_runs_in_tmux(&self.fs, &session_dir) {
                     ShutdownCandidateKind::TmuxRunMain
                 } else {
                     ShutdownCandidateKind::PtyMain

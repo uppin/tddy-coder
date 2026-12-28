@@ -159,7 +159,7 @@ impl ADaemonWithATarget {
     }
 
     fn roster_of(&self, session_id: &str) -> TabRoster {
-        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_tab_roster_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session's tabs.yaml reads")
     }
 
@@ -504,7 +504,7 @@ async fn the_startup_re_attach_leaves_a_target_tmux_tab_whose_tmux_session_is_go
     daemon.stop(&session_id).await;
     let os_user = std::env::var("USER").expect("the test runs as a named user");
     write_tab_roster_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &daemon.session_dir(&session_id),
         &TabRoster {
             tabs: vec![TabEntry::new(

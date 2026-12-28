@@ -37,7 +37,7 @@ impl DaemonSessionHost {
     ) -> Result<Vec<SessionTab>, String> {
         let mut tabs: BTreeMap<String, SessionTab> = BTreeMap::new();
         let dir = self.session_dir_of(session_id)?;
-        let recorded = read_tab_roster_on(&tddy_fs::DiskFs, &dir).map_err(|error| {
+        let recorded = read_tab_roster_on(&*self.fs, &dir).map_err(|error| {
             format!(
                 "the tab roster of session {session_id} cannot be read, so not every tab of it can \
                  be ended: {error:#}"

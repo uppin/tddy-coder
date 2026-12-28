@@ -197,7 +197,7 @@ fn a_launcher_with_coding_agents(
 ) -> DaemonCodingAgentLauncher {
     let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_data_dir.join("tools"))
         .expect("the agent registry loads");
-    let host = a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+    let host = a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
         .with_envs(BTreeMap::from([
             ("TDDY_CURSOR_AGENT".to_string(), stubs.binary("agent")),
             ("TDDY_CODEX_CLI".to_string(), stubs.binary("codex")),
@@ -206,6 +206,7 @@ fn a_launcher_with_coding_agents(
         ]))
         .build();
     DaemonCodingAgentLauncher::with_identity(
+        tddy_fs_testing::disk_fs(),
         the_daemons_own_identity(),
         Arc::new(|_| Ok(None)),
         Arc::new(|_| {
@@ -345,8 +346,9 @@ async fn a_closed_cursor_conversation_leaves_no_cursor_mcp_json_and_a_retry_unde
     );
 
     // When
-    let removed = close_headless_conversation_on(&tddy_fs::DiskFs, data_dir.path(), "conv-1")
-        .expect("the close");
+    let removed =
+        close_headless_conversation_on(&tddy_fs_testing::DiskFs, data_dir.path(), "conv-1")
+            .expect("the close");
     let retried = launcher
         .headless_command_for(&a_headless_launch("cursor", "conv-1", worktree.path()))
         .await
@@ -375,8 +377,12 @@ async fn the_startup_sweep_removes_a_recorded_file_of_a_conversation_the_daemon_
     );
 
     // When
-    let swept = sweep_headless_files_left_by_this_daemon(&a_daemon_config(), data_dir.path())
-        .expect("the sweep");
+    let swept = sweep_headless_files_left_by_this_daemon(
+        &tddy_fs_testing::disk_fs(),
+        &a_daemon_config(),
+        data_dir.path(),
+    )
+    .expect("the sweep");
 
     // Then
     assert_eq!(

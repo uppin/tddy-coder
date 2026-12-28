@@ -104,7 +104,7 @@ fn the_coding_agents() -> Arc<HostCodingAgents> {
             .to_string_lossy()
             .into_owned()
     };
-    let host = a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+    let host = a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
         .with_envs(BTreeMap::from([
             ("TDDY_CLAUDE_BINARY".to_string(), stub("claude")),
             ("TDDY_CURSOR_AGENT".to_string(), stub("agent")),
@@ -120,6 +120,7 @@ fn the_coding_agents() -> Arc<HostCodingAgents> {
 /// agents installed, whose provider route resolves to `route`.
 fn a_headless_launcher(data_dir: &Path, route: Option<HarnessRoute>) -> DaemonCodingAgentLauncher {
     DaemonCodingAgentLauncher::with_identity(
+        tddy_fs_testing::disk_fs(),
         the_daemons_own_identity(),
         Arc::new(move |_| Ok(route.clone())),
         Arc::new(|launch| {
@@ -352,6 +353,7 @@ async fn a_launcher_not_wired_for_headless_conversations_refuses_one() {
     let worktree = tempfile::tempdir().expect("worktree");
     let launch = a_headless_launch("claude", worktree.path());
     let launcher = DaemonCodingAgentLauncher::with_identity(
+        tddy_fs_testing::disk_fs(),
         the_daemons_own_identity(),
         Arc::new(|_| Ok(None)),
         Arc::new(|_| Err(SubagentError::from("the tool server is not reached"))),
@@ -583,15 +585,19 @@ async fn the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_
         .await
         .expect("the claude CLI is settled");
     tddy_coding_subagent::launcher::claim_headless_conversation_dir_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &headless.join("conv-of-another-daemon"),
         "another-daemon",
     )
     .expect("another daemon's conversation");
 
     // When this daemon starts again, and sweeps
-    let swept = sweep_headless_files_left_by_this_daemon(&a_daemon_config(), tddy_data_dir.path())
-        .expect("the sweep succeeds");
+    let swept = sweep_headless_files_left_by_this_daemon(
+        &tddy_fs_testing::disk_fs(),
+        &a_daemon_config(),
+        tddy_data_dir.path(),
+    )
+    .expect("the sweep succeeds");
 
     // Then its own conversation's files are gone, and the other daemon's are not
     assert_eq!(swept, vec![CONVERSATION.to_string()]);
@@ -610,6 +616,7 @@ async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_
     )
     .expect("daemon config should parse");
     let launcher = DaemonCodingAgentLauncher::with_identity(
+        tddy_fs_testing::disk_fs(),
         the_daemons_own_identity(),
         Arc::new(|_| Ok(None)),
         Arc::new(|launch| {

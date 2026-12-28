@@ -110,7 +110,7 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
         format!("- github_user: \"{os_user}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+    let config = crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
         .expect("daemon config parses");
 
     let sessions_base = sessions.path().to_path_buf();
@@ -119,6 +119,7 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
     let user_resolver: SessionUserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| resolved_user.clone()));
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         resolver,
         sessions.path().to_path_buf(),
@@ -141,7 +142,7 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
                     )
                     .expect("the built-in coding agents load"),
                     Arc::new(
-                        a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                        a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                             .with_home(stubs.clone())
                             .with_path([stubs.clone()])
                             .build(),
@@ -190,7 +191,7 @@ impl AnOrchestrator {
         )
         .expect("write orchestrator metadata");
         tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &dir,
             Changeset {
                 ..Changeset::default()
@@ -229,7 +230,7 @@ impl AnOrchestrator {
 
     /// The session type a spawned child's `.session.yaml` records.
     fn session_type_of(&self, session_id: &str) -> Option<String> {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the child records its metadata")
             .session_type
     }

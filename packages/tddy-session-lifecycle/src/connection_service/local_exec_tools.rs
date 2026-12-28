@@ -44,6 +44,8 @@ pub struct LocalExecTools {
     /// Resolves a cross-user `RemoteShell` when the host is supervised and tools must not run
     /// inside the daemon's own account.
     user_shells: Arc<dyn UserToolShells>,
+    /// The filesystem port every session-directory read and jail provisioning runs through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl LocalExecTools {
@@ -55,6 +57,7 @@ impl LocalExecTools {
         jail_relaunch: Arc<JailRelaunch>,
         hosted_agent_clones: Arc<HostedAgentClones>,
         user_shells: Arc<dyn UserToolShells>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             task_registry,
@@ -63,6 +66,7 @@ impl LocalExecTools {
             jail_relaunch,
             hosted_agent_clones,
             user_shells,
+            fs,
         }
     }
 
@@ -72,7 +76,7 @@ impl LocalExecTools {
     /// the request is the caller's claim and the metadata is the session's. A `workspace` session
     /// that recorded `sandbox: true` is served by the jail registered for it and by nothing else.
     async fn exec_tool_route(&self, session_dir: &Path, session_id: &str) -> ExecToolRoute {
-        let meta = match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir) {
+        let meta = match tddy_core::read_session_metadata_on(&*self.fs, session_dir) {
             Ok(meta) => meta,
             // The callers all resolved this session's worktree out of this same file moments ago, so
             // an unreadable one here is a transient failure rather than a session that is not
@@ -152,11 +156,9 @@ impl LocalExecTools {
                 .unwrap_or_default()
                 .as_millis() as u64,
         };
-        if let Err(e) = tddy_tool_engine::tool_call_log::append_tool_call_on(
-            &tddy_fs::DiskFs,
-            &session_dir,
-            &record,
-        ) {
+        if let Err(e) =
+            tddy_tool_engine::tool_call_log::append_tool_call_on(&*self.fs, &session_dir, &record)
+        {
             log::warn!(
                 "tool_call_log: failed to persist tool call for session {}: {}",
                 req.session_id,
@@ -178,14 +180,14 @@ impl LocalExecTools {
     ) -> ExecuteToolResponse {
         match self.exec_tool_route(session_dir, &req.session_id).await {
             ExecToolRoute::HostWorktree => {
-                let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok();
+                let meta = tddy_core::read_session_metadata_on(&*self.fs, session_dir).ok();
                 let ssh_host = meta
                     .as_ref()
                     .and_then(|m| m.ssh_config_host.as_deref())
                     .unwrap_or("");
                 let shell: Box<dyn tool_engine::Shell> = if !ssh_host.is_empty() {
                     tool_engine::session_shell(
-                        std::sync::Arc::new(tddy_fs::DiskFs),
+                        std::sync::Arc::clone(&self.fs),
                         worktree_root.to_path_buf(),
                         ssh_host,
                     )
@@ -196,7 +198,7 @@ impl LocalExecTools {
                             worktree_root.to_string_lossy().into_owned(),
                         )),
                         Ok(None) => tool_engine::session_shell(
-                            std::sync::Arc::new(tddy_fs::DiskFs),
+                            std::sync::Arc::clone(&self.fs),
                             worktree_root.to_path_buf(),
                             "",
                         ),
@@ -204,7 +206,7 @@ impl LocalExecTools {
                     }
                 };
                 let outcome = tool_engine::execute_tool_on_shell(
-                    &tddy_fs::DiskFs,
+                    &*self.fs,
                     shell.as_ref(),
                     &req.tool_name,
                     &req.args_json,
@@ -253,7 +255,7 @@ impl LocalExecTools {
         };
         let worktrees = ConversationWorktrees::new(
             git,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
             worktree_root,
             &req.session_id,
         );
@@ -393,7 +395,7 @@ impl LocalExecTools {
             };
         }
         let outcome = tool_engine::execute_tool(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &clone.worktree_path,
             &req.tool_name,
             &req.args_json,
