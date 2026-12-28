@@ -13,6 +13,7 @@ const config: StorybookConfig = {
   addons: [],
   core: {
     allowedHosts: true,
+    disableTelemetry: true,
   },
   async viteFinal(config) {
     const merged = mergeConfig(config, {

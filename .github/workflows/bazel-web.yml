@@ -9,7 +9,8 @@ name: Bazel web
 #                       (//tools/web-dependencies:guard_test). No Rust is compiled
 #   Web build           the dashboard bundle (//packages/tddy-web:dist), which the production desktop app
 #                       embeds and the releases ship; it checks that the bundle holds its entry document and
-#                       its script and style. No Rust is compiled
+#                       its script and style. Then the static Storybook (//packages/tddy-storybook:static),
+#                       checked to hold every story file. No Rust is compiled
 #   Web test plan       which shards a pull request starts (scripts/web-component-groups.ts); a few seconds,
 #                       no Bazel
 #   Web tests           every target tagged `web` except the component groups. No Rust is compiled
@@ -109,6 +110,15 @@ jobs:
           set -euo pipefail
           scripts/bazel-web-dist.sh --out web-dist
           ls web-dist/index.html web-dist/assets/*.js web-dist/assets/*.css
+
+      # `-c opt` as the dashboard above, so the npm packages are linked once. `.bazelrc` starts tests
+      # through a Rust program, which one that is not in Rust passes through; `env` does the same
+      # without a compiler.
+      - name: Build the Storybook and check that it holds every story
+        run: |
+          set -euo pipefail
+          scripts/bazel-run.sh test -c opt --run_under=/usr/bin/env \
+            //packages/tddy-storybook:static //packages/tddy-storybook:every_story_is_in_it
 
   web-tests:
     name: Web tests

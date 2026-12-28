@@ -189,7 +189,7 @@ Every check on this page but the changed-code steps, the CI script tests, `Relea
 they are when switched on. To run them on a branch, start the workflow by hand:
 
 ```bash
-gh workflow run ci.yml --ref <branch> -f disabled_checks=true    # also bazel.yml, web.yml, storybook.yml
+gh workflow run ci.yml --ref <branch> -f disabled_checks=true    # also bazel.yml, web.yml
 ```
 
 `#forcebuild` on a draft starts what a ready pull request gets.
@@ -216,9 +216,8 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
 | `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), and the guard over the whole graph | |
-| `Web build` | the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; see [Web tests](#web-tests) | |
+| `Web build` | the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; then the static Storybook `//packages/tddy-storybook:static`, with a check that it holds every story file; see [Web tests](#web-tests) | |
 | `Web test shard 1/4`…`4/4` | the component groups of the affected packages, dealt across four shards (`bazel-web.yml`); see [Web tests](#web-tests) | |
-| `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
 
 **`Rust build (shipped)` builds the deployment set the VM chain leg installs**; the shipped binaries the snapshot
 packaging and desktop jobs collect come from the check `Release build`, and a web-only PR's suites that need Rust stage
@@ -271,8 +270,8 @@ the only thing keeping two tests apart. The guard test `livekit_tests_use_unique
 
 Every JS workspace package in the root `package.json` `workspaces` builds, type-checks, tests and
 bundles with Bazel, in the checks `Web lint`, `Web build` and `Web tests` of
-`.github/workflows/bazel-web.yml` ([Web tests](#web-tests)); the Storybook is built by
-`.github/workflows/storybook.yml`. The two suites that start Rust programs, the Cypress component
+`.github/workflows/bazel-web.yml` ([Web tests](#web-tests)); `Web build` builds
+the static Storybook too. The two suites that start Rust programs, the Cypress component
 specs of tddy-livekit-rpc-web and the test of tddy-rust-typescript-tests, are Bazel targets tagged
 `web-rust`, which the checks of `bazel-web.yml` leave out and `Web tests with Rust programs` runs
 ([What runs today](#what-runs-today)). `.github/workflows/web.yml` holds no suite of its own.
@@ -280,12 +279,11 @@ specs of tddy-livekit-rpc-web and the test of tddy-rust-typescript-tests, are Ba
 | Check | What it runs |
 |-------|--------------|
 | `Web lint` | every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
-| `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style |
+| `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style, then of the static Storybook `//packages/tddy-storybook:static`, checked to hold every story file |
 | `Web test plan` | which shards a pull request starts (scripts/web-component-groups.ts); a few seconds, no Bazel |
 | `Web tests` | every Bazel web target except the component groups and the `web-rust` tests: the bun `:unit` of every package |
 | `Web test shard i of 4` | this shard's component groups; it starts when one of them is of an affected package, and the groups that no change reaches come from the cache |
 | `Web tests with Rust programs` | the targets tagged `web-rust` (`release-e2e.yml`), when the change reaches them |
-| `Storybook build` | `build-storybook` of the package named by `STORYBOOK_PACKAGE` in `storybook.yml`, when that package is affected |
 
 All sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
 
@@ -296,7 +294,7 @@ group never mixes packages, so a change of one spec reruns one group.
 
 **What a package declares.** Its targets, in its `BUILD.bazel`. `web.yml`, which is switched off, reads `test:ci`, `cypress:component:ci` and `tddyCi.needs` of the two packages whose tests start Rust programs (`scripts/web-ci.ts`).
 
-**Affected packages.** The plan job asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `storybook.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`. The component shards also count what only the component tests are built from (`COMPONENT_TEST_INPUTS`; the Storybook is built without it): `MODULE.bazel`, `.bazelrc`, `.bazelversion`, `pnpm-lock.yaml`, `bazel/web.bzl`, the two drivers in `bazel/` and `bazel/web-component-port.mjs`, `bazel-web.yml` and `scripts/web-component-groups.ts`.
+**Affected packages.** The plan job asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`. The component shards also count what only the component tests are built from (`COMPONENT_TEST_INPUTS`): `MODULE.bazel`, `.bazelrc`, `.bazelversion`, `pnpm-lock.yaml`, `bazel/web.bzl`, the two drivers in `bazel/` and `bazel/web-component-port.mjs`, `bazel-web.yml` and `scripts/web-component-groups.ts`.
 
 **Pre-bundled dependencies.** Every package's `vite.config.ts` takes its `optimizeDeps` from `scripts/vite-prebundle.ts`: the specs, support files and sources as scan entries, and the heavy dependencies the package can resolve as `include`. Without it, Vite under Cypress could meet a dependency mid-run, re-optimise and reload, and the spec in flight failed with "Failed to fetch dynamically imported module …/cypress/support/component.ts".
 
@@ -313,7 +311,7 @@ a spec imports and its component target does not declare: `scripts/bazel-web-clu
 host shared with other work, a container that starts or stops while a page loads: the browser drops its requests when
 a network interface changes. The component shards start no container.
 
-`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with its one job, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards, `storybook.yml` with `Storybook build`.
+`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with its one job, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards.
 
 ## Web-only and docs-only PRs
 
@@ -333,7 +331,7 @@ classifier is consulted only for PRs.
 | `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the component shards and the rust-backed suites of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip. `Web lint` runs: it builds no Rust |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
-CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
+CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`,
 `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts`,
 `scripts/vite-prebundle.ts`) and the web rule tests the `CI script tests` step runs — and **nothing else**.
 Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/`build-gate.yml`/`snapshot.yml`,

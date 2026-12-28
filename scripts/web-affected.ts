@@ -1,13 +1,13 @@
 /**
- * Which JS workspace packages a change affects — the decision behind the `Web tests` shards and the
- * `Storybook build` check.
+ * Which JS workspace packages a change affects — the decision behind the `Web tests` shards of
+ * `web.yml`.
  *
  * A package is affected when a file under its directory changed, when a workspace package it depends
  * on (`workspace:*` in `dependencies` or `devDependencies`, transitively) is affected, or when a
  * global input changed — the lockfile, the root manifest, the
  * toolchain, or the CI machinery itself.
  *
- * CLI (`.github/workflows/storybook.yml`; the shards plan through `scripts/web-ci.ts`):
+ * CLI, for one package (the shards plan through `scripts/web-ci.ts`):
  *
  *   bun scripts/web-affected.ts --package <name> --base <sha> --head <sha>
  *   bun scripts/web-affected.ts --package <name> --all
@@ -41,7 +41,6 @@ export const GLOBAL_INPUTS: readonly string[] = [
   "flake.nix",
   "flake.lock",
   ".github/workflows/web.yml",
-  ".github/workflows/storybook.yml",
   ".github/workflows/build-gate.yml",
   "scripts/web-affected.ts",
   "scripts/web-ci.ts",
@@ -51,10 +50,7 @@ export const GLOBAL_INPUTS: readonly string[] = [
   "scripts/web-package-boundary.ts",
 ];
 
-/**
- * What the component tests are built from under Bazel, beside the global inputs. The Storybook is
- * built without it, so it is a list of its own.
- */
+/** What the component tests are built from under Bazel, beside the global inputs. */
 export const COMPONENT_TEST_INPUTS: readonly string[] = [
   "MODULE.bazel",
   ".bazelrc",
