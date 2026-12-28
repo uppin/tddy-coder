@@ -644,3 +644,12 @@ Newest last. Each: what happened, the fix, the PR.
     Rust checks passes `-//:all`: with `//...` it would keep every npm package in their cache. After adding rules to the root package,
     run the selection on the real graph: `scripts/bazel-run.sh query //... --output=streamed_jsonproto`, then
     `scripts/bazel-affected.ts --changed-out`. (#1521)
+98. **A bundler that follows links to the checkout puts one module into the bundle twice.** Vite's config was a link into the
+    source tree, so what it imported resolved from there, and what the entry document imported from Bazel's output tree: two
+    paths, two copies. The entry document and the config are copied into the output tree, beside the sources and their
+    `node_modules`. Compare the bundle with the one `vite build` makes in the checkout: the size gives a second copy away. (#1524)
+99. **A tool that looks for its settings upwards from each source file needs them among the inputs.** Vite takes compiler options
+    from the nearest `tsconfig.json`; without it the build passes and the script differs. `:code` carries the file. (#1524)
+100. **A hash over inputs takes `short_path`, never `path`.** `path` names the configuration (`k8-opt`, `k8-fastbuild`), so the
+     same sources gave another build id in each mode, and no two builds shared the bundle. The manifest holds both: the short
+     path is hashed, the full one is where the file is read. (#1524)
