@@ -167,7 +167,8 @@ pub fn test_host(
     test_host_with_config(
         std::sync::Arc::clone(&fs),
         sessions_base,
-        test_config(std::sync::Arc::clone(&fs), sandbox_ports),
+        test_config(std::sync::Arc::clone(&fs)),
+        sandbox_ports,
     )
 }
 
