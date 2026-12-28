@@ -42,7 +42,7 @@ pub fn supervised_spawn_backend(
 pub async fn index_session_worktree(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,
-    task_registry: &tddy_task::TaskRegistry,
+    task_registry: &dyn tddy_task_api::api::Tasks,
     session_id: &str,
     worktree_path: &Path,
     session_dir: &Path,

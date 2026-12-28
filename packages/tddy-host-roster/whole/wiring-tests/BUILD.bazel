@@ -16,6 +16,8 @@ tddy_rust_crate(
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-session-activity",
         "//packages/tddy-task",
+        "//packages/tddy-task/api",
+        "//packages/tddy-task/contract:tddy-task-contract",
     ],
     # The fixture module of the crate under test, compiled in by path.
     test_compile_data = ["//packages/tddy-host-roster:tddy-host-roster-cargo-files"],

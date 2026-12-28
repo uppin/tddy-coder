@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 
 use tddy_acp::provider_agent::{ProviderTool, ToolDispatcher, ToolOutcome};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 use crate::error::ModelRegistryError;
 
@@ -19,7 +19,7 @@ pub struct EngineToolDispatcher {
     /// The root every path argument is confined to (`tddy_tool_engine` enforces it).
     workspace: PathBuf,
     /// The daemon's registry, so a dispatched call is observable as a task like any other.
-    tasks: TaskRegistry,
+    tasks: std::sync::Arc<dyn Tasks>,
     /// The chat session the calls are attributed to.
     session_id: String,
     /// The filesystem port the tools read and write through.
@@ -32,7 +32,7 @@ impl EngineToolDispatcher {
     pub fn new(
         tool_names: &[String],
         workspace: PathBuf,
-        tasks: TaskRegistry,
+        tasks: std::sync::Arc<dyn Tasks>,
         session_id: impl Into<String>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Self, ModelRegistryError> {
@@ -79,7 +79,7 @@ impl ToolDispatcher for EngineToolDispatcher {
             &self.workspace,
             name,
             input_json,
-            &self.tasks,
+            self.tasks.as_ref(),
             &self.session_id,
         )
         .await;

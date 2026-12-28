@@ -2,7 +2,7 @@
 //! roster's owner: a manual add (and not an automatic entry appearing), a lifecycle task's end, a
 //! change made outside tddy seen on the next poll.
 //!
-//! A real `HostRoster` (fakes behind it, manual clock), a real `TaskRegistry`, a real
+//! A real `HostRoster` (fakes behind it, manual clock), an in-memory task registry, a real
 //! `SessionNotificationBus` with a recording subscriber.
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-activities.md
@@ -23,7 +23,7 @@ use tddy_host_service::host_lifecycle::{HostPower, HOST_STOP_TASK_KIND};
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
-use tddy_task::{TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, LABEL_HOST};
+use tddy_task::{TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, Tasks, LABEL_HOST};
 
 struct AdaOwnsTheOrchestrator;
 
@@ -56,7 +56,7 @@ fn publishing(
     let bus = Arc::new(SessionNotificationBus::new().with_subscriber(notices.clone()));
     let task = HostActivityPublisher::new(
         roster.clone(),
-        world.tasks.clone(),
+        Arc::new(world.tasks.clone()),
         bus,
         Arc::new(AdaOwnsTheOrchestrator),
     )
@@ -149,9 +149,9 @@ async fn a_lifecycle_task_ending_emits_finished_or_failed_with_the_task_id() {
     let stop = world
         .tasks
         .spawn_with(
-            EndsWith(TaskStatus::Failed {
+            Box::new(EndsWith(TaskStatus::Failed {
                 message: "coder exited with status 1".to_string(),
-            }),
+            })),
             TaskSpec {
                 kind: HOST_STOP_TASK_KIND.to_string(),
                 session_id: SESSION.to_string(),

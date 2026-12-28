@@ -20,7 +20,7 @@ use tddy_code_restructuring::SupportRegistry;
 use tddy_index_daemon::proto::code_index::{CodeIndexService, VerifyRequest, VerifyResponse};
 use tddy_index_daemon::{CodeIndexPorts, CodeIndexServiceImpl};
 use tddy_lsp::LspRegistry;
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_zed_extensions::testkit::{self, APP, APP_TOML};
 use tddy_zed_extensions::{ExtensionsDir, InstalledExtensions};
 
@@ -77,7 +77,7 @@ fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
     );
     let servers = LspRegistry::new(
         supports.allow_list(),
-        Arc::new(TaskRegistry::new()),
+        Arc::new(MemTasks::new()),
         Duration::from_secs(60),
     );
     CodeIndexServiceImpl::with_supports(

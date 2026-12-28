@@ -47,8 +47,8 @@ use tddy_session_split::split_ports::{
     SplitHost, SplitSessionAgents, SplitSessionFiles, SplitSessions,
 };
 use tddy_session_split::split_session::{split_remote_tool_env_from_join, SplitSpawnTarget};
-use tddy_task::CancellationToken;
 use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
 
 #[test]
 fn a_split_agent_is_spawned_with_the_join_the_port_issued() {

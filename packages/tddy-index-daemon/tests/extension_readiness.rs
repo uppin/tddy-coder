@@ -11,7 +11,7 @@ use serde_json::json;
 use tddy_index_daemon::proto::code_index::IndexState;
 use tddy_index_daemon::readiness::{index_state_of, Readiness};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, LspService};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 fn an_extension_language() -> LanguageId {
     LanguageId::new("demo-toml")
@@ -32,11 +32,7 @@ fn a_launch_without_server_status() -> LaunchSpec {
 async fn an_initialized_server(spec: LaunchSpec) -> Arc<LspService> {
     let mut allow = LspAllowList::new();
     allow.allow(an_extension_language(), spec);
-    let registry = LspRegistry::new(
-        allow,
-        Arc::new(TaskRegistry::new()),
-        Duration::from_secs(60),
-    );
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     registry
         .get_or_spawn(LspKey {
             root: PathBuf::from("/workspace"),

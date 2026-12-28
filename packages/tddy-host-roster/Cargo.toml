@@ -27,6 +27,7 @@ tddy-task = { path = "../tddy-task" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 
 [dev-dependencies]
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The launch-install suites drive the port through its in-memory double (the testing part).
 tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }

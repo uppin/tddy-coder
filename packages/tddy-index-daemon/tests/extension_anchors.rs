@@ -18,7 +18,7 @@ use tddy_code_restructuring::{Anchor, Fingerprint, ItemPath, SupportRegistry};
 use tddy_index_daemon::proto::code_index::{AnchorsRequest, AnchorsResponse};
 use tddy_index_daemon::{build_code_index_entry_with_supports, CodeIndexPorts};
 use tddy_lsp::LspRegistry;
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_zed_extensions::{ExtensionsDir, InstalledExtensions};
 
 const APP: &str = "config/app.toml";
@@ -91,7 +91,7 @@ fn the_supports_installed_under(data: &Path) -> SupportRegistry {
 fn a_host_over(supports: SupportRegistry) -> tddy_rpc::ServiceEntry {
     let servers = LspRegistry::new(
         supports.allow_list(),
-        Arc::new(TaskRegistry::new()),
+        Arc::new(MemTasks::new()),
         Duration::from_secs(60),
     );
     build_code_index_entry_with_supports(

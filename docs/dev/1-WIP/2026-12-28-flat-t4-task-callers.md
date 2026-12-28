@@ -102,3 +102,6 @@ Signatures checked by the orchestrator against master before [G]; all match.
 - P479 tests move to `MemTasks`; a test-only edge would be a `T` row.
 - Cargo follows the `tddy-lsp` convention (the api has no Cargo manifest).
 - P561 is left out of this node.
+- Rebased onto 970f2dcef: #1487 had already moved `tddy-tool-engine`, `HostLifecycle` and `tddy-vm` to `&dyn Tasks`; its
+  version is kept, and this node adds only the callers, the test fakes and the six crates' changes. CI slots were
+  idle, so the branch was pushed while the local `-Dwarnings` batches were still running.

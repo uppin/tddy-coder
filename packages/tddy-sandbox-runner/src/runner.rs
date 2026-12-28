@@ -31,6 +31,7 @@ use tddy_sandbox::{
     append_line_on, egress_log_path, session_id_from_env, EgressPolicy, SANDBOX_RUNNER_FAILURE,
     SANDBOX_RUNNER_LOG,
 };
+use tddy_task_api::api::{Tasks, TasksFactory};
 
 /// The filesystem the runner reads and writes through, installed by the run's entry point.
 static RUNNER_FS: std::sync::OnceLock<Arc<dyn Fs>> = std::sync::OnceLock::new();
@@ -1765,6 +1766,7 @@ pub fn resolve_workspace_tools_transport(
 async fn run_workspace_tool_runner_inner(
     args: &SandboxRunnerArgs,
     worktree: PathBuf,
+    tasks: &dyn TasksFactory,
 ) -> Result<()> {
     let transport = resolve_workspace_tools_transport(args.stdio, args.grpc_listen_port)
         .map_err(|message| anyhow::anyhow!(message))
@@ -1799,7 +1801,7 @@ async fn run_workspace_tool_runner_inner(
         in_jail_tools: Some(Arc::new(InJailToolExecutor {
             worktree,
             session_id: args.session_id.clone(),
-            registry: tddy_task::TaskRegistry::new(),
+            registry: tasks.new_tasks(),
             tool_env: egress_proxy_env(shim_port),
         })),
     };
@@ -1827,7 +1829,7 @@ struct InJailToolExecutor {
     /// tool call, and its background jobs belong in this runner's registry under this id.
     session_id: String,
     /// Backs `Shell`'s detached (`block_until_ms = 0`) jobs for the lifetime of the jail.
-    registry: tddy_task::TaskRegistry,
+    registry: Arc<dyn Tasks>,
     /// Laid over the environment of every command the tool engine spawns: the proxy variables that
     /// point a jailed build at the egress shim, or nothing where there is no shim (see
     /// [`egress_proxy_env`]).
@@ -1856,7 +1858,7 @@ impl InJailToolExecutor {
             &root,
             &req.tool_name,
             &req.args_json,
-            &self.registry,
+            self.registry.as_ref(),
             &self.session_id,
             &self.tool_env,
         )
@@ -1971,10 +1973,11 @@ pub async fn run_workspace_tool_runner(
     args: SandboxRunnerArgs,
     worktree: PathBuf,
     fs: Arc<dyn Fs>,
+    tasks: Arc<dyn TasksFactory>,
 ) -> Result<()> {
     set_runner_fs(fs);
     prepare_runner_boot("run_workspace_tool_runner", &args);
-    let result = run_workspace_tool_runner_inner(&args, worktree).await;
+    let result = run_workspace_tool_runner_inner(&args, worktree, tasks.as_ref()).await;
     finish_runner_run("run_workspace_tool_runner", result)
 }
 

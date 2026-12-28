@@ -4,7 +4,7 @@
 
 use tddy_host_service::host_lifecycle::{HostLifecycleError, HostLifecycleState, HostPower};
 use tddy_host_service::host_roster_port::RosterCaller;
-use tddy_task::{TaskFilter, TaskState};
+use tddy_task_api::api::{TaskFilter, TaskState};
 
 use crate::model::{
     DiskReading, Reachability, RosterEntry, RosterError, RosterHostView, RunningTaskRef,

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use tddy_host_service::host_lifecycle::HostLifecycleResolver;
 use tddy_host_service::host_roster_port::RosterCaller;
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 use tokio::sync::broadcast;
 
 use crate::launch_script_store::LaunchScriptStore;
@@ -34,7 +34,7 @@ pub struct HostRosterDeps {
     pub sessions: Arc<dyn RosterSessionSource>,
     pub directory: Arc<dyn HostDirectory>,
     pub lifecycles: Arc<dyn HostLifecycleResolver>,
-    pub tasks: TaskRegistry,
+    pub tasks: Arc<dyn Tasks>,
     pub disk: Arc<dyn DiskProbe>,
     /// The remote shell of an SSH / Coder / VM host, for installs and probes.
     pub shells: Arc<dyn ShellForHost>,

@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use tddy_index_daemon::index::WorkspaceIndex;
 use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// A host whose warm servers are the deterministic fake.
 fn an_index_over_fake_language_servers() -> WorkspaceIndex {
@@ -29,11 +29,7 @@ fn an_index_over_fake_language_servers() -> WorkspaceIndex {
         ))),
     );
     WorkspaceIndex::new(
-        LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(60),
-        ),
+        LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         tddy_fs_testing::disk_fs(),
         tddy_workspace_bins::git_stub::git_program(),
     )
