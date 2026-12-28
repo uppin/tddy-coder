@@ -1,18 +1,19 @@
 # dead-code: github_pr.rs — MockGithubTransport
 
-**Location:** `packages/tddy-github/src/github_pr.rs` — `MockGithubTransport`, `create_pull_request`, `update_pull_request`
+**Location:** `packages/tddy-tools/src/github_pr.rs` — `MockGithubTransport`, `create_pull_request`, `update_pull_request`
 **Category:** dead-code — *production*-dead: referenced only from a test binary
 **Detected:** 2026-09-22 by `/pr-wrap` step 3 (`/validate-prod-ready`) on #492
 **Metrics:** 1 struct + 2 public functions compiled into production · 0 production callers · 1 test binary caller
 **Restructure:** not required — ordinary work, not a move
 **Status:** Open
-**Moved:** was `packages/tddy-workflow-recipes/src/github_pr.rs` — relocated byte-identical by #492 (`#carve` 6/11)
+**Moved:** was `packages/tddy-workflow-recipes/src/github_pr.rs` — relocated byte-identical by #492 (`#carve` 6/11); then `packages/tddy-github/src/github_pr.rs` — relocated by #1462 (`#flat-api` 7/9), which moved the module to its only user, `tddy-tools`
 
 ## Measurement history
 
 | Run | Production callers | Test callers | Note |
 |---|---|---|---|
 | 2026-09-22 | 0 | 1 (`tddy-workflow-recipes/tests/github_pr_acceptance.rs`) | first detection |
+| 2026-12-28 | 0 | 1 (`tddy-tools/tests/github_pr_acceptance.rs`, moved with the module) | #1462 (`#flat-api` 7/9): the module moved to `tddy-tools`, its only user; unchanged by line — still compiled into production, still test-only |
 
 ## What the tool found
 
@@ -45,7 +46,7 @@ enforce it.
 Gate the three items `#[cfg(any(test, feature = "test-support"))]` and have the acceptance test
 enable the feature — or, better, turn the transport into a trait the `_via_rest_api` functions take,
 so tests pass the recorder and production passes `curl`, and the duplicate pair goes away. Either is
-an API change to `tddy_github::github_pr`, so it needs its own PR; #492's boundary is relocation only.
+an API change to the module's owner (now `tddy_tools::github_pr`), so it needs its own PR; #492's boundary was relocation only, and #1462's was the move to the module's only user.
 
 ## Verified by hand
 
