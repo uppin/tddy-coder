@@ -22,6 +22,7 @@ members = [
     "packages/tddy-discovery",
     "packages/tddy-core",
     "packages/tddy-log",
+    "packages/tddy-log/config",
     "packages/tddy-agent-skills",
     "packages/tddy-changeset",
     "packages/tddy-metrics",

@@ -13894,7 +13894,16 @@ dependencies = [
  "serde_yaml",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-log-config",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-log-config"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
 ]
 
 [[package]]
