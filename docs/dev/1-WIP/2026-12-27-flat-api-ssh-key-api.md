@@ -114,10 +114,10 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
-- [ ] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6) — `api/` (an `:api` needs no row) and `login-run/` (row `tddy-ssh-key/login-run`, class `library`, README)
+- [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers — nothing to update: the guide copies no counts (§ The rows themselves are the record), and the orchestrator's 2026-12-28 no-row-counts rule forbids writing row totals anywhere. The cut rows are named by id here and in the PR.
 
 ## Technical Changes
 
@@ -152,6 +152,9 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator, via the orchestrator, 2026-12-27): a shared library is the `library` / `contract` class only; every other target is reached through an `:api` or interface.
 - **On n6** for `ShellAddress` and the shell port.
 - **Kept**: P31 (`tddy-agent-launch` settles keys: the `KeySettler` port is filled by `tddy-daemon`, and about nine of its test files move) — tranche 3.
+- **SettlingGitKeyGate lands in `tddy-daemon`'s `runtime/mount_host`** (beside the code that builds it), re-exported from the crate root for its acceptance suite — not as a new top-level module, so `tests/unbundle_endpoint.rs`'s endpoint-module list is untouched. Its suite moved with its `use` path only. The suites that spawn `tddy-askpass` are now agent-launch's and the daemon's, so `askpass_helper_shipping`'s package list, the root `e2e-root-files` and the acceptance lists (`daemon-rpc.txt`, `flat-api-actions-api.txt`, `flat-api-remote-shell-api.txt`, this node's) name `tddy-daemon`.
+- **tddy-agent-launch's dead re-export of `key_settle`/`target_git_key` deleted** — no consumer anywhere, and the modules are private in the implementation now. The crate keeps the implementation (P31).
+- **`KeySettler` is published, not yet filled**: the port lives in the `:api`; the loader fills it in tranche 3 (P31), whose callers hold it instead of the implementation.
 
 ## TODO
 
@@ -160,6 +163,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
