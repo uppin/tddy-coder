@@ -10,7 +10,7 @@
 //! empty (docs/dev/changesets/2026-11-22-coder-target-back-channel.md, problem 1). The shim runs
 //! under `bash` either way, so the login shell cannot change how the report is read.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use pretty_assertions::assert_eq;
@@ -51,7 +51,8 @@ fn the_report_command_a_target_child_is_told_to_run(report: &str, worktree: &Pat
 /// Run `command` with `shell -c` in `cwd`, as the agent's Bash tool runs it there, with no
 /// terminal on stdin and the session's shim (installed in `worktree`) first on `PATH` — the way
 /// the launch leaves it.
-fn run_in(shell: &str, command: &str, worktree: &Path, cwd: &Path) {
+fn run_in(shell: impl AsRef<Path>, command: &str, worktree: &Path, cwd: &Path) {
+    let shell = shell.as_ref();
     let shim_dir = worktree.join(".tddy/bin");
     let base = std::env::var("PATH").unwrap_or_default();
     let output = Command::new(shell)
@@ -61,18 +62,21 @@ fn run_in(shell: &str, command: &str, worktree: &Path, cwd: &Path) {
         .stdin(std::process::Stdio::null())
         .env("PATH", format!("{}:{base}", shim_dir.to_string_lossy()))
         .output()
-        .unwrap_or_else(|e| {
-            panic!(
-                "{shell} must be installed to run this test (a Coder workspace's login shell): {e}"
-            )
-        });
+        .unwrap_or_else(|e| panic!("{} runs: {e}", shell.display()));
     assert!(
         output.status.success(),
-        "{shell} -c {command:?} failed: {}\nstdout: {}\nstderr: {}",
+        "{} -c {command:?} failed: {}\nstdout: {}\nstderr: {}",
+        shell.display(),
         output.status,
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr),
     );
+}
+
+/// The zsh this test brings along (`//bazel:zsh`), by its absolute path: a command runs in a directory of its own.
+fn the_pinned_zsh() -> PathBuf {
+    let zsh = std::env::var_os("TDDY_TEST_ZSH").expect("TDDY_TEST_ZSH names the zsh to run");
+    std::path::absolute(zsh).expect("the working directory is known")
 }
 
 /// The lines of the hook log in `worktree`.
@@ -117,7 +121,7 @@ fn a_report_run_from_a_zsh_login_shell_is_a_message_line_the_follower_accepts() 
     let command = the_report_command_a_target_child_is_told_to_run("Step 1 done.", worktree.path());
 
     // When the child runs it from its worktree
-    run_in("zsh", &command, worktree.path(), worktree.path());
+    run_in(the_pinned_zsh(), &command, worktree.path(), worktree.path());
 
     // Then the hook log holds one message line, carrying the report — not an empty payload the
     // follower drops as broken
