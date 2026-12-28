@@ -1,4 +1,3 @@
-load("@rules_rust//rust:defs.bzl", "rust_test")
 load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
@@ -6,26 +5,8 @@ tddy_rust_api(
     # `serde` carries its own derive macros; `thiserror` is versioned because the lock holds two,
     # and this crate's implementation resolves 1.0.69.
     crates = ["serde", "serde_json", "serde_yaml", "thiserror-1.0.69"],
+    dev_crates = ["pretty_assertions"],
     # The `ToolHost` port and the `TargetBinary` it names live in the contract part, so a library
     # for tests may implement the port.
     deps = ["//packages/tddy-actions/contract:tddy-actions-contract"],
-)
-
-# The interface's own unit tests (`render_argv`'s rendering, the `network:` section's serde and
-# `HostPattern::parse`): `tddy_rust_api` declares no unit target for an `:api`, so this mirrors
-# what `tddy_rust_crate` builds for one — the library under `cfg(test)`, with the interface's
-# crates and its contract dep.
-rust_test(
-    name = "api-unit",
-    crate = ":api",
-    deps = [
-        "//packages/tddy-actions/contract:tddy-actions-contract",
-        "@crates//:pretty_assertions",
-        "@crates//:serde",
-        "@crates//:serde_json",
-        "@crates//:serde_yaml",
-        "@crates//:thiserror-1.0.69",
-    ],
-    edition = "2021",
-    version = "0.1.0",
 )

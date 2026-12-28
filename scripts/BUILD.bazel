@@ -1,0 +1,69 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+
+exports_files(
+    [
+        "bazel-bins.sh",
+        "dev-livekit.sh",
+        "dev-process.sh",
+        "package-deb.sh",
+        "test-each.ts",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# The scripts the web packages' tests import from outside their package. The type declarations of
+# each land beside the script's place in the repository, where the test's import finds them, and the
+# `js_library` puts the script itself where the test's runfiles hold it. The tag `web` keeps them out
+# of the Rust checks (scripts/bazel-affected.ts).
+ts_project(
+    name = "types",
+    srcs = [
+        "real-git.ts",
+        "vite-prebundle.ts",
+        "web-package-boundary.ts",
+    ],
+    declaration = True,
+    emit_declaration_only = True,
+    supports_workers = 0,
+    tsconfig = {
+        "compilerOptions": {
+            "esModuleInterop": True,
+            "isolatedModules": True,
+            "lib": ["ES2022"],
+            "module": "ESNext",
+            "moduleResolution": "bundler",
+            "skipLibCheck": True,
+            "strict": True,
+            "target": "ES2022",
+            "types": ["bun"],
+        },
+    },
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+    deps = ["//:node_modules/@types/bun"],
+)
+
+js_library(
+    name = "real-git",
+    srcs = ["real-git.ts"],
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+    deps = [":types"],
+)
+
+js_library(
+    name = "web-package-boundary",
+    srcs = ["web-package-boundary.ts"],
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+    deps = [":types"],
+)
+
+js_library(
+    name = "vite-prebundle",
+    srcs = ["vite-prebundle.ts"],
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+    deps = [":types"],
+)

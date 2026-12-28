@@ -5,7 +5,7 @@ use prost::Message as _;
 use tddy_service_interface::proto::activity::{
     AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
 };
-use tddy_session_activity::hook_decision::question_decision_json_for;
+use tddy_session_activity_api::api::hook_decision::question_decision_json_for;
 
 use super::{exchange, SessionHookArgs};
 

@@ -1,13 +1,14 @@
 import { tddyDebug } from "tddy-client-web";
+import type { TddyDebug } from "../terminal/terminalLoggers";
 import type { TerminalViewHandle } from "../terminal/types";
 
 // `[tddy]` diagnostics for the terminal byte stream (enabled by the DEBUG mask).
 // The 220-col garbling on reconnect lived here, so log incoming bytes / buffering / resize.
-export const dTerm = tddyDebug("tddy:term:session");
-export const dResize = tddyDebug("tddy:term:resize");
-export const dHistory = tddyDebug("tddy:term:history");
-export const dModes = tddyDebug("tddy:term:modes");
-export const dChrome = tddyDebug("tddy:term:chrome");
+export const dTerm: TddyDebug = tddyDebug("tddy:term:session");
+export const dResize: TddyDebug = tddyDebug("tddy:term:resize");
+export const dHistory: TddyDebug = tddyDebug("tddy:term:history");
+export const dModes: TddyDebug = tddyDebug("tddy:term:modes");
+export const dChrome: TddyDebug = tddyDebug("tddy:term:chrome");
 
 /** Hex preview of the first `n` bytes for diagnosing garbled / misaligned output. */
 export function hexPreview(data: Uint8Array, n = 24): string {

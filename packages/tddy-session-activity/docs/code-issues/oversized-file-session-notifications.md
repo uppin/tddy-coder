@@ -19,6 +19,7 @@ territory
 |---|---|---|
 | 2026-12-28 | 504 → 504 | touched by #1475 (`#flat-ports` 5/16): the `tddy_changeset::agent_activity` → `tddy_changeset_format::agent_activity` use-path change only; no lines added or removed. Split still deferred to the post-stack follow-up |
 | 2026-12-11 | 499 → 504 | first detection, at #1192's (`#hard-stop` 2/5) wrap gate: +5 (`captured: None` in the five full-field `SessionNotification` literals for the new `AgentCaptured` source). No other `#hard-stop` node touches this file in the stack tip's history; split deferred to the post-stack follow-up so all four of #1192's over-budget files land in one coordinated restructure |
+| 2026-12-28 | 504 → 515 | worse by 11 (#flat-ports 8/16, #1478): the bus's `publish` is reached through the api's `NotificationPublisher` port and the imports it needs. Split measured and prepared, **not taken**: #1475 (`feature/flat-ports/changeset-format`), which lands next in the streak, also modifies this file, and a split here would conflict on its landing rebase — left for the stack sweep |
 
 ## What the tool found
 

@@ -80,7 +80,7 @@ fn the_self_handle_that_only_the_god_object_needed_is_gone() {
 /// set exact.
 #[test]
 fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
-    const ENDPOINT: [&str; 46] = [
+    const ENDPOINT: [&str; 47] = [
         "main.rs",
         "lib.rs",
         "server.rs",
@@ -179,6 +179,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // (`wire_host_roster`) — and it lives here because only the crate that holds those
         // handles can join them.
         "host_roster_wiring.rs",
+        // `host_roster_wiring`'s port adapters (disk source, clock, derived hosts, shells),
+        // split out of `host_roster_wiring.rs` to keep that file under its size record. Wiring by
+        // the same criterion — no RPC method, no session state, called only by
+        // `host_roster_wiring::wire_host_roster`.
+        "host_roster_wiring/adapters.rs",
         // `runtime.rs` as a directory (`#satellite` 16/16): its pieces, each wiring by the same
         // criterion as `runtime.rs` itself — no RPC method, no session state, built and called
         // only by `runtime::build` and the host that starts the `RuntimeTasks` it hands back.

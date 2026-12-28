@@ -73,11 +73,11 @@ export const RUST_TEST_INPUTS: readonly string[] = [
 ];
 
 /**
- * The script tests the `Web lint` job runs (`web.yml`'s "Web rule tests" step), file by file. A
- * test the gate itself depends on — `ci-web-only*.test.ts` — is deliberately absent: changing it
- * must force the full run it guards.
+ * The web rule tests, run by the `CI script tests` step of ci.yml, file by file. A test the gate
+ * itself depends on — `ci-web-only*.test.ts` — is deliberately absent: changing it must force the
+ * full run it guards.
  */
-const WEB_LINT_RULE_TESTS: readonly string[] = [
+const WEB_RULE_TESTS: readonly string[] = [
   "scripts/web-ci.test.ts",
   "scripts/web-workflows.test.ts",
   "scripts/web-package-boundary.test.ts",
@@ -111,7 +111,7 @@ function classifyPath(filePath: string, repository: Repository): PathKind {
   if (filePath === "docs" || filePath.startsWith("docs/") || filePath.endsWith(".md")) {
     return "docs";
   }
-  if (WEB_CI_INPUTS.includes(filePath) || WEB_LINT_RULE_TESTS.includes(filePath)) {
+  if (WEB_CI_INPUTS.includes(filePath) || WEB_RULE_TESTS.includes(filePath)) {
     return "web";
   }
   // The JS workspace packages, read from the root `workspaces` list — never restated here.

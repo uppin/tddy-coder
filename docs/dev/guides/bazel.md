@@ -12,8 +12,8 @@ too ([§ Lint](#lint)), and the required `Rust tests` and `Rust lint` checks are
 ([§ CI](#ci)). `Cargo.toml` and `Cargo.lock` stay the source of the crate graph (crate_universe reads
 them). Bazel needs no nix shell.
 
-**The web packages are joining it**: `tddy-react-commons` builds, type-checks and tests with Bazel
-([§ The web packages](#the-web-packages)); the rest of them, and the bundles, are still to come.
+**The web packages are on it**: every one of them builds, type-checks and tests with Bazel
+([§ The web packages](#the-web-packages)); the bundles are still to come.
 
 Writing a crate's `BUILD.bazel`, and every lesson learned doing it, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
@@ -306,9 +306,17 @@ of npm packages below `node_modules`, which carry no tag.
 
 - **`:types`** type-checks the sources and holds only `.d.ts` files. A type error fails the build. A package compiles
   against the `:types` of the packages in its `deps`, never against their code.
-- **`:code`** holds the sources, the styles and a `package.json` that names the `.d.ts` of each export.
+- **`:types_tests`** type-checks the tests, stories and Cypress specs. `tests_not_type_checked` names the backlog entry of
+  a package that is not clean yet. Both type checks have the tag `types`, by which the check `Web lint` finds them.
+- **`:code`** holds the sources, the styles and a `package.json` that names the `.d.ts` of each export. Only its own
+  package, `tddy-web` and `tddy-storybook` may name it.
+- **`:code_for_tests`** is the same code, `testonly`: how the code of one package reaches the tests of another.
 - **`:unit`** runs the tests with the bun that `MODULE.bazel` pins, and fails when a test file did not run. What only
   the tests need goes into `test_deps`, `npm_test_deps` and `test_data`, so that `:code` does not hand it on.
+
+`node_modules/<web package>` holds that package's `:declarations`, so an import resolves to its `.d.ts` files. A new web
+package calls the macro and joins `WEB_PACKAGES` in the root `BUILD.bazel`, which `//tools/web-dependencies:guard_test`
+reads. Scripts that tests import from `scripts/` have targets in `scripts/BUILD.bazel`.
 
 The npm packages come from `pnpm-lock.yaml`. It is derived from `bun.lock`, which decides the versions because
 `bun install` is what developers run. After a change of `bun.lock`:

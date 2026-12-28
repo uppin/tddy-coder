@@ -3,12 +3,13 @@
  * A Bazel HTTP cache in one directory: how a CI job starts from what earlier runs did, and hands what it did itself
  * to the jobs and the runs after it.
  *
- *   bun scripts/bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>]
+ *   bun scripts/bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>]…
  *     [--tests --run <id>]
  *
  * `--from` and `--read` are further directories, which are only read. What Bazel takes from `--from` is added to
  * `--dir`, so `--dir` ends up with what it held, what this run did, and what this run used of the other one. What it
- * takes from `--read` is not added.
+ * takes from `--read`, which may be given more than once, is not added: a pull request reads master's entry that way,
+ * so that its own holds only what master's does not.
  *
  * `--tests` is for the job that runs the tests:
  * - Files over 4 MB are not kept: they are the programs of the tests, about 73 GB. Their digests are, and with those
@@ -50,7 +51,7 @@ function dropOldest(dir: string, above: number): string {
 /** Larger than any log of a passing test, smaller than nearly every program. */
 const PROGRAM_BYTES = 4_000_000;
 
-export type Options = { from?: string; read?: string; tests?: boolean; run?: string };
+export type Options = { from?: string; read?: string[]; tests?: boolean; run?: string };
 
 /**
  * A run in which tests failed: their labels, and the actions it did not finish, by the hash of all their inputs. Bazel
@@ -65,7 +66,7 @@ const failedRunsOf = (dir: string): FailedRun[] => {
   return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 };
 
-export function serveResults(dir: string, port: number, { from, read, tests = false, run = "?" }: Options = {}): ReturnType<typeof Bun.serve> {
+export function serveResults(dir: string, port: number, { from, read = [], tests = false, run = "?" }: Options = {}): ReturnType<typeof Bun.serve> {
   for (const kind of KINDS) mkdirSync(join(dir, kind), { recursive: true });
   const ownFailedRuns = failedRunsOf(dir);
   const failedRuns = [...(from ? failedRunsOf(from) : []), ...ownFailedRuns];
@@ -85,8 +86,7 @@ export function serveResults(dir: string, port: number, { from, read, tests = fa
     if (!existsSync(path)) {
       const other = from && join(from, kind, hash);
       if (!other || !existsSync(other)) {
-        const readOnly = read && join(read, kind, hash);
-        return readOnly && existsSync(readOnly) ? readOnly : undefined;
+        return read.map((one) => join(one, kind, hash)).find((one) => existsSync(one));
       }
       linkSync(other, path);
     }
@@ -155,12 +155,12 @@ export function serveResults(dir: string, port: number, { from, read, tests = fa
 
 if (import.meta.main) {
   const string = { type: "string" } as const;
-  const { values } = parseArgs({ options: { dir: string, port: string, from: string, read: string, run: string, tests: { type: "boolean" } } });
+  const { values } = parseArgs({ options: { dir: string, port: string, from: string, read: { ...string, multiple: true }, run: string, tests: { type: "boolean" } } });
   const { dir, port, from, read, tests, run } = values;
   if (!dir || !/^\d+$/.test(port ?? "") || Boolean(tests) !== Boolean(run)) {
-    console.error("usage: bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>] [--tests --run <id>]");
+    console.error("usage: bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>]… [--tests --run <id>]");
     process.exit(2);
   }
-  const server = serveResults(resolve(dir), Number(port), { from: from && resolve(from), read: read && resolve(read), tests, run });
+  const server = serveResults(resolve(dir), Number(port), { from: from && resolve(from), read: read?.map((one) => resolve(one)), tests, run });
   console.log(`bazel-results-cache: ${resolve(dir)} at ${server.url}`);
 }

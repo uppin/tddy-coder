@@ -14,7 +14,6 @@ tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
-tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-vm = { path = "../tddy-vm" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }

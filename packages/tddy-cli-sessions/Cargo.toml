@@ -31,6 +31,8 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-pty = { path = "../tddy-pty" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
+# The ProcessProbe process-table probes a shutdown signals through — the interface's, which Bazel
+# wires (`api:api`), no Cargo package of its own.
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-task = { path = "../tddy-task" }

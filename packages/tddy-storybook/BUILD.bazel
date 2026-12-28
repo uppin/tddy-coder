@@ -1,0 +1,39 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-storybook",
+    deps = [
+        "//packages/tddy-chat-web",
+        "//packages/tddy-client-web",
+        "//packages/tddy-connectrpc-testkit",
+        "//packages/tddy-hosts-web",
+        "//packages/tddy-livekit-web",
+        "//packages/tddy-react-commons",
+        "//packages/tddy-rpc-playground-web",
+        "//packages/tddy-session-create-web",
+        "//packages/tddy-session-web",
+        "//packages/tddy-terminal-web",
+        "//packages/tddy-ui-web",
+        "//packages/tddy-workqueue-web",
+        "//packages/tddy-workspace-web",
+    ],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@storybook/react",
+        "@testing-library/react",
+        "@types/react",
+        "react",
+        "react-dom",
+        "vite",
+    ],
+    npm_test_deps = [
+        "@happy-dom/global-registrator",
+        "@storybook/react-vite",
+        "@tailwindcss/vite",
+        "@types/bun",
+    ],
+    # The Storybook config reads the pre-bundle list it shares with every package's Vite config
+    # (scripts/vite-prebundle).
+    test_data = ["//scripts:vite-prebundle"],
+    test_types = ["bun"],
+)

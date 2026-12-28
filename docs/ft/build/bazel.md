@@ -1,9 +1,8 @@
 # Bazel build of the Rust crates and the web packages
 
 **Status:** Complete on Linux: every crate of the workspace has a `BUILD.bazel`, no test is left out, and
-Bazel is the only thing that builds the workspace's Rust. The web packages are starting to join it:
-`tddy-react-commons` builds, type-checks and tests with Bazel; the other web packages and the bundles are
-not on it yet. The macOS build of `tddy-desktop` has not been run.
+Bazel is the only thing that builds the workspace's Rust. Every web package type-checks and runs its unit
+tests with Bazel too; the bundles and the Cypress specs are not on it yet. The macOS build of `tddy-desktop` has not been run.
 
 A build of the Rust workspace **without nix**. Bazel is the only thing that builds this repository's
 Rust: the shipped command-line binaries, what the developer commands run, and CI's tests and lint
@@ -121,18 +120,25 @@ own, so two runs of one test can be alive at once.
 
 ## The web packages
 
-The web packages come to Bazel too, with Aspect Build's JavaScript and TypeScript rules
-([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). **`tddy-react-commons` is
-the first one.** The other library packages, `tddy-web`, `tddy-storybook` and the bundles are not on
-Bazel yet, and `bun install` stays what developers and the Vite dev servers run.
+All 18 web packages are on Bazel, with Aspect Build's JavaScript and TypeScript rules
+([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The bundles and the Cypress specs
+are not yet, nor is `tddy-rust-typescript-tests`, whose tests start Rust programs. `bun install` stays what
+developers and the Vite dev servers run.
 
-A web package on Bazel gives three targets, one per thing a package gives:
+**What a web package ships depends only on the type declarations of the other web packages.** Their code
+reaches its tests, and the two packages that make the bundles, `tddy-web` and `tddy-storybook`. Bazel refuses
+a target that breaks this, and `//tools/web-dependencies:guard_test` reads the whole graph for one written by
+hand. So a change that leaves a package's declarations alone type-checks no other package again.
+
+The targets of a web package:
 
 - `:types` type-checks the production sources into `.d.ts` and nothing else. A type error fails the
   build, and the declarations are what a package that imports this one compiles against, so it needs
   none of this package's code.
 - `:code` holds the sources, the styles and a `package.json` whose exports carry a `types` entry per
   TypeScript file, the way a consumer of the compiled package sees one.
+- `:types_tests` type-checks the tests, stories and specs. The packages whose specs are not type-clean yet have
+  none, and `scripts/bazel-web-packages.test.ts` lists them; the list may only get shorter.
 - `:unit` runs the package's tests with a bun that `MODULE.bazel` pins by checksum, and fails when one
   of the package's test files did not run.
 
@@ -146,10 +152,10 @@ registry then answers every npm download, and when it does not answer, the downl
 falls back to the public registry
 ([guide § The npm registry of a host](../../dev/guides/bazel.md#the-npm-registry-of-a-host)).
 
-CI runs the same targets in the check **`Web tests`**, on the same GitHub-hosted runners as every
+CI runs the same targets in the checks **`Web lint`** (the type checks and the guard) and **`Web tests`**, on the same GitHub-hosted runners as every
 other check, in a workflow of its own
-([ci.md § Web tests](../../dev/guides/ci.md#web-tests)). It is not one of the required checks, and it
-shares no job, cache entry or queue with the Rust checks.
+([ci.md § Web tests](../../dev/guides/ci.md#web-tests)). They are not required checks, and they
+share no job, cache entry or queue with the Rust checks.
 
 ## Acceptance criteria
 

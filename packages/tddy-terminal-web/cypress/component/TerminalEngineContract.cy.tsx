@@ -5,6 +5,6 @@
  */
 
 import { xtermEngine } from "../../src/engine/xtermEngine";
-import { describeTerminalEngine } from "../../src/engine/terminalEngineContract";
+import { describeTerminalEngine } from "../support/terminalEngineContract";
 
 describeTerminalEngine("xtermEngine", xtermEngine);

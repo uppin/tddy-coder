@@ -3,13 +3,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Web CI is one workflow (`web.yml`: build, lint, three test shards) plus `storybook.yml`. Packages
- * are discovered from the root `workspaces` by scripts/web-ci.ts, so no per-package workflow exists.
+ * Web CI is one workflow (`web.yml`: build, three test shards) plus `storybook.yml`, and the Bazel
+ * check `Web lint` (bazel-web.yml). Packages are discovered from the root `workspaces` by
+ * scripts/web-ci.ts, so no per-package workflow exists.
  */
 
 const REPO_ROOT = join(import.meta.dir, "..");
 const WORKFLOWS = join(REPO_ROOT, ".github", "workflows");
 const read = (file: string) => readFileSync(join(WORKFLOWS, file), "utf8");
+const workflow = (file: string) => Bun.YAML.parse(read(file)) as { jobs: Record<string, { name?: string }> };
+const jobs = (of: { jobs: Record<string, { name?: string }> }) => Object.values(of.jobs);
 
 describe("web workflows", () => {
   test("no per-package web workflow and no shared package workflow is left", () => {
@@ -20,17 +23,25 @@ describe("web workflows", () => {
     expect(leftovers).toEqual([]);
   });
 
-  test("web.yml has the build, lint and three test-shard checks", () => {
+  test("web.yml has the build and three test-shard checks, and no lint of its own", () => {
     // Given
     const web = read("web.yml");
 
-    // Then
+    // Then — the type checks are the Bazel check `Web lint` (bazel-web.yml)
     expect(web).toMatch(/^\s+name: Web build$/m);
-    expect(web).toMatch(/^\s+name: Web lint$/m);
+    expect(web).not.toMatch(/^\s+name: Web lint$/m);
     expect(web).toMatch(/^\s+name: Web tests shard \$\{\{ matrix\.shard \}\}\/3$/m);
     expect(web).toMatch(/^\s+shard: \[1, 2, 3\]$/m);
     expect(web).toContain("bun scripts/web-ci.ts plan --shard");
     expect(web).toContain("--of 3");
+  });
+
+  test("Web lint is the Bazel web check, beside Web tests", () => {
+    // Given
+    const bazelWeb = workflow("bazel-web.yml");
+
+    // Then
+    expect(jobs(bazelWeb).map((job) => job.name)).toContain("Web lint");
   });
 
   test("a shard's test report is not named like its job", () => {

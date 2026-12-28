@@ -64,34 +64,11 @@ pub struct SessionEntry {
     pub display_name: String,
 }
 
-/// Interpret the raw return value and errno of `kill(pid, 0)`: `0` means the process exists and
-/// the caller may signal it; `-1` with `EPERM` means the process exists and belongs to another
-/// OS user (normal on a supervised host where the daemon runs under its own service account).
-#[cfg(unix)]
-pub fn is_pid_alive_from_kill_result(ret: i32, errno: Option<i32>) -> bool {
-    ret == 0 || errno == Some(libc::EPERM)
-}
-
-/// Check if a process with the given PID is alive (same semantics as listing sessions).
-///
-/// Treats `EPERM` from `kill(pid, 0)` as alive so a supervised daemon running under its own
-/// service account does not misclassify another user's live process as dead.
-#[cfg(unix)]
-pub fn is_pid_alive(pid: u32) -> bool {
-    let ret = unsafe { libc::kill(pid as i32, 0) };
-    let errno = (ret != 0)
-        .then(|| std::io::Error::last_os_error().raw_os_error())
-        .flatten();
-    is_pid_alive_from_kill_result(ret, errno)
-}
-
-/// Non-Unix stub: treat every PID as not alive so `is_active` is always false in listings.
-/// Session delete therefore does not use `kill(2)` semantics; callers on non-Unix targets should
-/// treat process state as best-effort only.
-#[cfg(not(unix))]
-pub fn is_pid_alive(_pid: u32) -> bool {
-    false
-}
+// The process-table probes live in the crate's interface (`api::process_probe`); re-exported here
+// at the reader's old path, so a liveness ask keeps its spelling.
+pub use tddy_session_activity_api::api::process_probe::{
+    is_pid_alive, is_pid_alive_from_kill_result,
+};
 
 /// List sessions under `{sessions_base}/sessions/`.
 /// Each subdir with `.session.yaml` is returned.
@@ -226,6 +203,8 @@ mod tests {
     use tddy_core::testing::a_session_metadata;
     use tddy_core::{write_session_metadata_on, SessionMetadata};
     use tddy_daemon_kernel::live_sessions::LiveSessions;
+    // The probe under test, through the interface it moved into (`api::process_probe`).
+    use tddy_session_activity_api::api::process_probe::is_pid_alive_from_kill_result;
 
     /// Records `session_id` under `sessions_base`, with `pid` as its recorded pid.
     fn a_recorded_session(sessions_base: &std::path::Path, session_id: &str, pid: Option<u32>) {

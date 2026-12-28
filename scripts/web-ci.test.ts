@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { type CiPackage, lintGaps, planOutputs, planShard, readCiPackages, readLintExclusions } from "./web-ci";
+import { type CiPackage, planOutputs, planShard, readCiPackages } from "./web-ci";
 
 const REPO_ROOT = join(import.meta.dir, "..");
 
@@ -75,39 +74,5 @@ describe("planShard", () => {
 
   test("rejects a shard outside 1..of", () => {
     expect(() => planShard([], new Set(), 4, 3)).toThrow();
-  });
-});
-
-describe("lint exclusions", () => {
-  test("every package without a typecheck script is listed, and only those", () => {
-    // When
-    const gaps = lintGaps(readCiPackages(REPO_ROOT), readLintExclusions(REPO_ROOT));
-
-    // Then
-    expect(gaps).toEqual({ unlisted: [], stale: [] });
-  });
-
-  test("an unlisted package without a typecheck script and an entry for a missing package are reported", () => {
-    // Given
-    const packages = [pkg("typed", { scripts: new Set(["typecheck"]) }), pkg("untyped")];
-
-    // When
-    const gaps = lintGaps(packages, [
-      { package: "typed", reason: "fails today", todo: "docs/dev/todo/x.md" },
-      { package: "gone", reason: "", todo: null },
-    ]);
-
-    // Then
-    expect(gaps).toEqual({ unlisted: ["untyped"], stale: ["gone"] });
-  });
-
-  test("every exclusion with typecheck debt names an existing todo record", () => {
-    // When
-    const missing = readLintExclusions(REPO_ROOT)
-      .filter((e) => e.todo !== null && !existsSync(join(REPO_ROOT, e.todo)))
-      .map((e) => e.package);
-
-    // Then
-    expect(missing).toEqual([]);
   });
 });

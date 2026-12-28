@@ -1,5 +1,6 @@
-# Bazel does not build this JavaScript package; it only hands files to the Rust tests that read them.
-# `tddy-tool-engine`'s `worktree_tools_parity` reads the sort order the web table is tested against.
+load("//bazel:web.bzl", "tddy_web_package")
+
+# The worktree sort order, which `tddy-tool-engine`'s `worktree_tools_parity` reads.
 exports_files(
     ["cypress/support/fixtures/worktree-sort-order.json"],
     visibility = ["//packages/tddy-tool-engine:__pkg__"],
@@ -7,7 +8,7 @@ exports_files(
 
 # The built dashboard (`bun run --filter tddy-web build`, or the Web workflow's artifact), which the
 # production Tddy Desktop binary embeds at compile time (`generate_context!` reads `dist/` through
-# tauri.conf.json's `frontendDist`). Without a built dashboard it is incompatible, and with it
+# tauri.conf.json's frontendDist). Without a built dashboard it is incompatible, and with it
 # whatever embeds it: `scripts/bazel-lint.sh` passes over the production app on a checkout that has no
 # bundle, and a build that names the app fails saying so — never a binary with an empty window. The
 # glob must live in this package: the root package's globs stop at this BUILD.bazel.
@@ -18,4 +19,51 @@ filegroup(
     target_compatible_with = [] if glob(["dist/index.html"], allow_empty = True) else ["@platforms//:incompatible"],
     tags = ["manual"],
     visibility = ["//visibility:public"],
+)
+
+tddy_web_package(
+    name = "tddy-web",
+    deps = [
+        "//packages/tddy-chat-web",
+        "//packages/tddy-client-web",
+        "//packages/tddy-hosts-web",
+        "//packages/tddy-livekit-web",
+        "//packages/tddy-react-commons",
+        "//packages/tddy-rpc-playground-web",
+        "//packages/tddy-session-create-web",
+        "//packages/tddy-session-web",
+        "//packages/tddy-tauri-web",
+        "//packages/tddy-terminal-web",
+        "//packages/tddy-ui-web",
+        "//packages/tddy-workqueue-web",
+        "//packages/tddy-workspace-web",
+    ],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@connectrpc/connect-web",
+        "@fontsource-variable/geist",
+        "@tailwindcss/vite",
+        "@types/react",
+        "@types/react-dom",
+        "class-variance-authority",
+        "clsx",
+        "livekit-client",
+        "lucide-react",
+        "radix-ui",
+        "react",
+        "react-dom",
+        "tailwind-merge",
+        "tailwindcss",
+        "tw-animate-css",
+        "vite",
+    ],
+    test_deps = [
+        "//packages/tddy-connectrpc-testkit",
+        "//packages/tddy-rpc-web",
+    ],
+    # Run by hand with bun, in a terminal.
+    dev_scripts = ["scripts/wheel-tui/wheel-tui.ts"],
+    # The Cypress specs and their support are not type-clean yet.
+    tests_not_type_checked = "docs/dev/todo/2026-11-07-tddy-web-does-not-typecheck.md",
 )

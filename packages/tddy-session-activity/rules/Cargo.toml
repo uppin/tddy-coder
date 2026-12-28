@@ -1,0 +1,17 @@
+[package]
+name = "tddy-session-activity-rules"
+version = "0.1.0"
+edition = "2021"
+description = "Pure session-activity rules: the hook-status vocabulary and its event mapping, the active/idle line, and the Antigravity orchestrator guard"
+
+[lib]
+name = "tddy_session_activity_rules"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# The mapping table's row tests (`one status per hook event`).
+rstest = { workspace = true }

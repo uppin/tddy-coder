@@ -1,0 +1,21 @@
+[package]
+name = "tddy-host-roster-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-host-roster that publish through the real notification bus: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tddy-core = { path = "../../../tddy-core" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-host-roster = { path = "../.." }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
+tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-task = { path = "../../../tddy-task" }

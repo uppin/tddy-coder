@@ -1,0 +1,46 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-ui-web",
+    npm_deps = [
+        "@fontsource-variable/geist",
+        "@types/react",
+        "class-variance-authority",
+        "clsx",
+        "lucide-react",
+        "radix-ui",
+        "react",
+        "tailwind-merge",
+        "tailwindcss",
+        "tw-animate-css",
+    ],
+    npm_test_deps = [
+        "@types/bun",
+        "cypress",
+        "react",
+    ],
+    # The theme's test reads every other web package's sources, and the boundary test reads the rule
+    # they share (scripts/web-package-boundary).
+    test_data = [
+        "//scripts:web-package-boundary",
+        "//packages/tddy-chat-web:code_for_tests",
+        "//packages/tddy-client-web:code_for_tests",
+        "//packages/tddy-connectrpc-testkit:code_for_tests",
+        "//packages/tddy-hosts-web:code_for_tests",
+        "//packages/tddy-livekit-rpc-web:code_for_tests",
+        "//packages/tddy-livekit-web:code_for_tests",
+        "//packages/tddy-react-commons:code_for_tests",
+        "//packages/tddy-rpc-playground-web:code_for_tests",
+        "//packages/tddy-rpc-web:code_for_tests",
+        "//packages/tddy-session-create-web:code_for_tests",
+        "//packages/tddy-session-web:code_for_tests",
+        "//packages/tddy-tauri-web:code_for_tests",
+        "//packages/tddy-terminal-web:code_for_tests",
+        "//packages/tddy-workqueue-web:code_for_tests",
+        "//packages/tddy-workspace-web:code_for_tests",
+    ],
+    test_types = [
+        "bun",
+        "cypress",
+    ],
+)
