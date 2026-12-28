@@ -26,6 +26,7 @@
 | 2026-12-26 | 2378 → 2378 | #1374 (`#flat-deps` 4/15): the count to the first `#[cfg(test)]` is unchanged; `run_full_workflow_tui`, below that line, gained 6 lines (4,955 → 4,961 total) opening `--stdio` with the installed framing. Not split |
 | 2026-12-26 | 2,378 → 2,381 | **worse** by 3: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 2385 | **worse** by 4 (2381 → 2385): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-27 | 2291 → 2291 | #1467: the ACP transcript writer moves into the LiveKit runtime. The count to the first `#[cfg(test)]` is unchanged; `run_full_workflow_tui`, below that line, gained 6 lines (5,006 → 5,012 total). Not split |
 | 2026-12-26 | 2291 | **better** by 37 (2328 → 2291): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 
 ## What would close it — designed seams

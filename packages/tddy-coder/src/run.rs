@@ -3275,15 +3275,14 @@ fn run_full_workflow_tui(
         // current working directory (the repo under development), mirroring the interactive path's
         // `agent_working_dir`. FIXME: wire the `session` metadata tap into this headless path's own
         // thread/runtime (the interactive path above now spawns `spawn_session_metadata_tap`).
-        // Persist the coder's presenter events into this session's own ACP transcript
+        // The coder's presenter events, for this session's own ACP transcript
         // (`acp-transcript.jsonl`), served read-only by `StreamAcpReplay`.
-        let _acp_transcript_handle = crate::session_participant::spawn_acp_transcript_writer(
-            fs.clone(),
-            event_tx.subscribe(),
-            args.session_dir
-                .clone()
-                .unwrap_or_else(|| std::path::PathBuf::from(".")),
-        );
+        let transcript_fs = fs.clone();
+        let transcript_events = event_tx.subscribe();
+        let transcript_dir = args
+            .session_dir
+            .clone()
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
         let session_connection_svc = crate::session_participant::SessionConnectionService {
             fs: fs.clone(),
             session_id: args.session_id.clone().unwrap_or_default(),
@@ -3389,18 +3388,25 @@ fn run_full_workflow_tui(
                 .enable_all()
                 .build()
                 .expect("tokio runtime");
-            rt.block_on(serve_until_ended(
-                host,
-                join,
-                livekit_multi,
-                ParticipantOptions {
+            rt.block_on(async move {
+                let transcript = crate::session_participant::spawn_acp_transcript_writer(
+                    transcript_fs,
+                    transcript_events,
+                    transcript_dir,
+                );
+                let options = ParticipantOptions {
                     metadata: Some(metadata_rx),
                     codex_oauth_watch,
                     projects_registry_dir: None,
                     reconnect,
                     shutdown,
-                },
-            ));
+                };
+                serve_until_ended(host, join, livekit_multi, options).await;
+                // The session goes on without its room, and so does its transcript.
+                if let Err(error) = transcript.await {
+                    log::warn!("the ACP transcript writer failed: {error}");
+                }
+            });
         });
     }
 
