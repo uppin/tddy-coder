@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { git } from "./real-git";
 
 /**
@@ -21,6 +20,8 @@ import { git } from "./real-git";
  */
 
 const REPO_ROOT = `${import.meta.dir}/..`;
+const RUST = ["packages/**/*.rs"];
+const SCRIPTS = ["packages/**/*.ts", "packages/**/*.tsx", "packages/**/*.js", "packages/**/*.mjs"];
 
 const RUST_JOIN_INTO_TARGET_DEBUG = /\.join\(\s*"(?:(?:\.\.\/)*target\/debug|debug\/tddy-[a-z0-9-]+)(?:\/|")/;
 const SCRIPT_JOIN_INTO_TARGET_DEBUG = /join\([^)]*["'](?:\.\.\/)*target(?:\/debug|["']\s*,\s*["']debug)/;
@@ -39,43 +40,50 @@ function trackedFiles(pathspecs: string[]): string[] {
     .filter((path) => path !== "");
 }
 
-function joinsIntoTargetDebug(files: string[], pattern: RegExp): Offence[] {
-  return files.flatMap((file) =>
-    readFileSync(`${REPO_ROOT}/${file}`, "utf8")
+/**
+ * The lines of tracked files that have both a `join(` and a `debug`, which every forbidden join has. git reads the files
+ * several at a time. One after another, a cold checkout beside other disk work took over 30 s.
+ */
+function candidateLines(pathspecs: string[]): Offence[] {
+  try {
+    return git(["grep", "-n", "-z", "-I", "-F", "-e", "join(", "--and", "-e", "debug", "--", ...pathspecs], REPO_ROOT)
       .split("\n")
-      .map((text, index) => ({ file, line: index + 1, text: text.trim() }))
-      .filter(({ text }) => !text.startsWith("//") && !text.startsWith("*") && pattern.test(text)),
-  );
+      .filter((found) => found !== "")
+      .map((found) => {
+        const [file, line, ...text] = found.split("\0");
+        return { file, line: Number(line), text: text.join("\0").trim() };
+      });
+  } catch (error) {
+    // git grep exits 1 when nothing matches; anything else is a real failure
+    if ((error as { status?: number }).status === 1) return [];
+    throw error;
+  }
 }
 
-const rustFiles = () => trackedFiles(["packages/**/*.rs"]);
-const scriptFiles = () => trackedFiles(["packages/**/*.ts", "packages/**/*.tsx", "packages/**/*.js", "packages/**/*.mjs"]);
+function joinsIntoTargetDebug(pathspecs: string[], pattern: RegExp): Offence[] {
+  return candidateLines(pathspecs).filter(({ text }) => !text.startsWith("//") && !text.startsWith("*") && pattern.test(text));
+}
+
+const notAllowed = ({ file }: Offence) => !(file in ALLOWED);
 
 const asReport = (offences: Offence[]) => offences.map(({ file, line, text }) => `${file}:${line}  ${text}`);
 
 describe("tests locate workspace binaries by their own profile", () => {
   test("no Rust test joins a literal target/debug path to reach a workspace binary", () => {
-    // Given
-    const files = rustFiles().filter((file) => !(file in ALLOWED));
-
     // When
-    const offences = joinsIntoTargetDebug(files, RUST_JOIN_INTO_TARGET_DEBUG);
+    const offences = joinsIntoTargetDebug(RUST, RUST_JOIN_INTO_TARGET_DEBUG).filter(notAllowed);
 
     // Then
-    expect(files.length).toBeGreaterThan(0);
+    expect(trackedFiles(RUST).length).toBeGreaterThan(0);
     expect(asReport(offences)).toEqual([]);
-    // Reading every tracked Rust file has outlasted bun's 5 s default on a loaded host.
-  }, 30_000);
+  });
 
   test("no TS or JS fixture joins a literal target/debug path to reach a workspace binary", () => {
-    // Given
-    const files = scriptFiles().filter((file) => !(file in ALLOWED));
-
     // When
-    const offences = joinsIntoTargetDebug(files, SCRIPT_JOIN_INTO_TARGET_DEBUG);
+    const offences = joinsIntoTargetDebug(SCRIPTS, SCRIPT_JOIN_INTO_TARGET_DEBUG).filter(notAllowed);
 
     // Then
-    expect(files.length).toBeGreaterThan(0);
+    expect(trackedFiles(SCRIPTS).length).toBeGreaterThan(0);
     expect(asReport(offences)).toEqual([]);
   });
 
