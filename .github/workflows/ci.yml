@@ -311,6 +311,7 @@ jobs:
           ./scripts/release-e2e-ci.test.ts
           ./scripts/bundle-desktop.test.ts
           ./scripts/desktop-bazel.test.ts
+          ./scripts/test-each.test.ts
           ./scripts/tauri-production-copies.test.ts
           ./scripts/master-jobs-on-a-branch.test.ts
           ./scripts/snapshot-mode.test.ts
