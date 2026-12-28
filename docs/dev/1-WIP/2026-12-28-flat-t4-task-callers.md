@@ -94,3 +94,11 @@ imports it (index-daemon). Cargo.lock lists are hand-edited.
 `//tools/flat-dependencies:all`; the hermetic structure tests; `scripts/run-ci-script-checks.sh`; rustfmt.
 
 ## Decisions
+Signatures checked by the orchestrator against master before [G]; all match.
+- `tddy-tool-engine` and host-service `HostLifecycle` take `&dyn Tasks`: without it P488, P509 and P463 cannot be cut.
+  Alternative: keep those rows for wave 2.
+- P488 takes `Arc<dyn Tasks>` (its `TaskRegistry::new()` was test code); P509 takes a `TasksFactory` from `whole/`.
+- P536: callers coerce, so session-lifecycle does not change.
+- P479 tests move to `MemTasks`; a test-only edge would be a `T` row.
+- Cargo follows the `tddy-lsp` convention (the api has no Cargo manifest).
+- P561 is left out of this node.
