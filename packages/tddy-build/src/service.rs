@@ -68,6 +68,7 @@ pub fn build_list_json(
 ///
 /// `tasks` is the source of the task registry each action's run spawns on — the wiring hands
 /// the factory in, and every action of the build gets a fresh registry.
+#[allow(clippy::too_many_arguments)]
 pub async fn build_json(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     repo_root: &Path,

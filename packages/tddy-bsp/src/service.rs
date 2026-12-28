@@ -20,7 +20,7 @@ use tddy_service_interface::proto::bsp::{
     WorkspaceReloadRequest, WorkspaceReloadResponse,
 };
 use tddy_session_catalog::{BuildTargetSummary, SessionCatalog};
-use tddy_task_api::api::{Tasks, TasksFactory};
+use tddy_task_api::api::TasksFactory;
 use tokio::sync::Mutex;
 
 use crate::plugins::plugin_registry;
