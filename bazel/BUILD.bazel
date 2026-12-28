@@ -1,4 +1,5 @@
 # Starlark for the Rust build: tddy_rust_crate in rust.bzl. See docs/dev/guides/bazel.md.
+load("@aspect_rules_js//js:defs.bzl", "js_binary")
 load(":cmake.bzl", "cmake")
 load(":libclang.bzl", "libclang_dir")
 load(":libwebrtc.bzl", "libwebrtc_dir")
@@ -22,7 +23,19 @@ exports_files([
     "wayland-sys-no-pkg-config.patch",
     "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",
+    "web-bundle-driver.mjs",
 ])
+
+# The driver tddy_web_bundle (bazel/web.bzl) runs the bundle action with: Vite, imported from the
+# bundling package's own node_modules, under the Node that rules_js brings. Its only data is the
+# driver itself; the bundle's inputs are declared by the bundle target that names it.
+js_binary(
+    name = "web-bundle-driver",
+    data = ["web-bundle-driver.mjs"],
+    entry_point = "web-bundle-driver.mjs",
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+)
 
 # The prebuilt cmake of the execution platform, for a third-party build script that spawns `cmake` from `PATH`.
 cmake(
