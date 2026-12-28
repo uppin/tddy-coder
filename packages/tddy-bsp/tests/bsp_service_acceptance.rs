@@ -13,6 +13,7 @@ use tddy_service_interface::proto::bsp::{
     WorkspaceBuildTargetsResponse, WorkspaceReloadRequest, WorkspaceReloadResponse,
 };
 use tddy_service_interface::BspServiceServer;
+use tddy_task_contract::MemTasks;
 
 const SERVICE: &str = "bsp.BspService";
 
@@ -69,6 +70,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
         session.path().to_path_buf(),
         repo.path().to_path_buf(),
         data.path().to_path_buf(),
+        std::sync::Arc::new(MemTasks::new()),
     ));
     BspHarness {
         bridge: RpcBridge::new(server),

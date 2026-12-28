@@ -21,6 +21,7 @@ use tddy_service_interface::proto::bsp::{
     WorkspaceBuildTargetsRequest, WorkspaceBuildTargetsResponse, WorkspaceReloadRequest,
     WorkspaceReloadResponse,
 };
+use tddy_task_api::api::TasksFactory;
 
 /// Resolves a `(session_token, session_id)` to that session's `(session_dir, repo_root)`, or a
 /// `Status` error (unauthenticated / permission-denied / not-found). Injected so the resolution
@@ -34,14 +35,22 @@ pub struct DaemonBspService {
     fs: Arc<dyn Fs>,
     resolver: SessionPathsResolver,
     tddy_data_dir: PathBuf,
+    /// The source of the task registry each session's populate scan runs on.
+    tasks: Arc<dyn TasksFactory>,
 }
 
 impl DaemonBspService {
-    pub fn new(fs: Arc<dyn Fs>, resolver: SessionPathsResolver, tddy_data_dir: PathBuf) -> Self {
+    pub fn new(
+        fs: Arc<dyn Fs>,
+        resolver: SessionPathsResolver,
+        tddy_data_dir: PathBuf,
+        tasks: Arc<dyn TasksFactory>,
+    ) -> Self {
         Self {
             fs,
             resolver,
             tddy_data_dir,
+            tasks,
         }
     }
 
@@ -53,6 +62,7 @@ impl DaemonBspService {
             session_dir,
             repo_root,
             self.tddy_data_dir.clone(),
+            Arc::clone(&self.tasks),
         ))
     }
 }
@@ -140,6 +150,7 @@ impl BspService for DaemonBspService {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_task_contract::MemTasks;
 
     const A_RUST_LIBRARY: &str = "\
 schema_version: 1
@@ -174,6 +185,7 @@ targets:
             tddy_fs_testing::disk_fs(),
             a_resolver_for(session.path().to_path_buf(), repo.path().to_path_buf()),
             data.path().to_path_buf(),
+            std::sync::Arc::new(MemTasks::new()),
         );
 
         // When
@@ -202,6 +214,7 @@ targets:
             tddy_fs_testing::disk_fs(),
             a_resolver_for(PathBuf::from("/unused"), PathBuf::from("/unused")),
             PathBuf::from("/unused"),
+            std::sync::Arc::new(MemTasks::new()),
         );
 
         // When

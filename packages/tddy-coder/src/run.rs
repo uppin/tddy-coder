@@ -2040,6 +2040,8 @@ fn run_daemon(
                         session_artifact_dir.clone(),
                         std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
                         tddy_data_dir.clone(),
+                        std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                            as std::sync::Arc<dyn tddy_task::TasksFactory>,
                     ),
                 )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
             });

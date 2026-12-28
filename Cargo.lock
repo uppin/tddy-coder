@@ -12387,6 +12387,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-catalog",
  "tddy-task",
+ "tddy-task-contract",
  "tempfile",
  "tokio",
 ]
