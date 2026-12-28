@@ -13,6 +13,7 @@ tddy_rust_api(
     ],
 )
 
+# TODO(flat-deps): drop once tddy_rust_api generates <part>-unit by default (the root-fix PR); the name then collides.
 # The interface's own unit tests (the saturating clock read, the common room's deadline and relay,
 # the routing vocabulary): `tddy_rust_api` declares no unit target for an `:api`, so this mirrors
 # what `tddy_rust_crate` builds for one — the library under `cfg(test)`, with the interface's
