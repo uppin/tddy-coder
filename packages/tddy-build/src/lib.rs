@@ -37,6 +37,7 @@ pub mod plugin;
 pub mod service;
 
 pub use capabilities::{resolve_target_metadata, BuildMode, ResolvedMeta};
+pub use engine::TddyBuildEngine;
 pub use error::BuildError;
 pub use io::{outputs_to_decls, srcs_to_inputs, OutputSpec};
 pub use manifest::{

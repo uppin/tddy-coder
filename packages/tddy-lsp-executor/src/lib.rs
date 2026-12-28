@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use tddy_build::service::{build_list_json, BuildListQuery};
+use tddy_build_api::api::{BuildListQuery, BuildTargetLister};
 use tddy_core::toolcall::lsp::{register_lsp_executor, LspExecutor, LspQuery};
 use tddy_lsp::registry::workspace_root_for_on;
 use tddy_lsp::{
@@ -24,14 +24,17 @@ use tddy_task_api::api::Tasks;
 
 /// Register a process-global executor over `allow`, sharing `tasks` (so LSP
 /// servers appear as ordinary tasks) and reaping servers idle past `idle_timeout`.
-/// Returns the underlying [`LspRegistry`] so the caller can drive an idle-reaper loop.
+/// Build targets are listed through the injected `build_lister` — the engine the host
+/// wiring runs. Returns the underlying [`LspRegistry`] so the caller can drive an
+/// idle-reaper loop.
 pub fn register(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tasks: std::sync::Arc<dyn Tasks>,
     allow: LspAllowList,
     idle_timeout: Duration,
+    build_lister: std::sync::Arc<dyn BuildTargetLister>,
 ) -> LspRegistry {
-    let executor = TddyLspExecutor::with_fs(allow, tasks, idle_timeout, fs);
+    let executor = TddyLspExecutor::with_fs(allow, tasks, idle_timeout, fs, build_lister);
     let registry = executor.registry();
     register_lsp_executor(Arc::new(executor));
     registry
@@ -43,22 +46,25 @@ pub struct TddyLspExecutor {
     allow: LspAllowList,
     registry: LspRegistry,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    build_lister: std::sync::Arc<dyn BuildTargetLister>,
 }
 
 impl TddyLspExecutor {
-    /// Build an executor over `allow`, spawning servers on `tasks`, reading build targets
-    /// and documents through `fs`.
+    /// Build an executor over `allow`, spawning servers on `tasks`, listing build targets
+    /// through `build_lister`, and reading documents through `fs`.
     pub fn with_fs(
         allow: LspAllowList,
         tasks: std::sync::Arc<dyn Tasks>,
         idle_timeout: Duration,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        build_lister: std::sync::Arc<dyn BuildTargetLister>,
     ) -> Self {
         let registry = LspRegistry::new(allow.clone(), tasks, idle_timeout);
         Self {
             allow,
             registry,
             fs,
+            build_lister,
         }
     }
 
@@ -69,7 +75,10 @@ impl TddyLspExecutor {
 
     /// The allowed language for a target id, resolved from its `BUILD.yaml` `config.type`.
     fn language_for_target(&self, repo_dir: &Path, target: &str) -> Option<LanguageId> {
-        let list = build_list_json(&*self.fs, repo_dir, &BuildListQuery::default()).ok()?;
+        let list = self
+            .build_lister
+            .list(repo_dir, &BuildListQuery::default())
+            .ok()?;
         let targets = list.get("targets")?.as_array()?;
         let type_name = targets
             .iter()
@@ -81,7 +90,10 @@ impl TddyLspExecutor {
     /// The first allowed language found among the repo's build targets, if any. Backs both
     /// `is_available` and workspace-level diagnostics.
     fn first_available_language(&self, repo_dir: &Path) -> Option<LanguageId> {
-        let list = build_list_json(&*self.fs, repo_dir, &BuildListQuery::default()).ok()?;
+        let list = self
+            .build_lister
+            .list(repo_dir, &BuildListQuery::default())
+            .ok()?;
         let targets = list.get("targets")?.as_array()?;
         targets.iter().find_map(|t| {
             t.get("type")
@@ -286,6 +298,7 @@ fn symbol_json(s: &SymbolInfo) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_build_api::api::{BuildError, BuildListQuery, BuildTargetLister};
     use tddy_task_contract::MemTasks;
 
     /// A throwaway repo dir holding a single `BUILD.yaml`, cleaned up on drop.
@@ -318,12 +331,45 @@ mod tests {
 
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+    /// A stand-in for the real build lister: reads the repo's `BUILD.yaml` and summarizes its
+    /// targets, the part of the engine these tests do not exercise.
+    struct YamlTargetLister;
+
+    impl BuildTargetLister for YamlTargetLister {
+        fn list(
+            &self,
+            repo_root: &Path,
+            _query: &BuildListQuery,
+        ) -> Result<serde_json::Value, BuildError> {
+            let yaml = std::fs::read_to_string(repo_root.join("BUILD.yaml"))
+                .map_err(|e| BuildError::Io(e.to_string()))?;
+            let manifest = tddy_build_api::api::load_build_manifest(&yaml).expect("fixture parses");
+            Ok(serde_json::json!({
+                "targets": manifest
+                    .targets
+                    .iter()
+                    .map(|t| {
+                        serde_json::json!({
+                            "id": t.id,
+                            "name": t.name,
+                            "type": t.config.as_ref().map(|c| c.r#type.clone()).unwrap_or_default(),
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+                "total": manifest.targets.len(),
+                "offset": 0,
+                "limit": serde_json::Value::Null,
+            }))
+        }
+    }
+
     fn rust_executor() -> TddyLspExecutor {
         TddyLspExecutor::with_fs(
             LspAllowList::rust_only(),
             std::sync::Arc::new(MemTasks::new()),
             Duration::from_secs(60),
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(YamlTargetLister),
         )
     }
 

@@ -527,6 +527,11 @@ impl BuildContext {
             std::sync::Arc::new(task_registry.clone()) as std::sync::Arc<dyn tddy_task::Tasks>,
             Duration::from_secs(300),
             std::sync::Arc::new(tddy_fs::DiskFs),
+            // The engine the daemon runs its builds with, serving the lsp executor's
+            // target resolution.
+            std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))),
         );
         self.tasks.lsp_idle_reaper = Some(lsp_executor.registry());
         let index_channel = index_daemon_registry.clone().map(|registry| {
