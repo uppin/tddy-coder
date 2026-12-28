@@ -327,11 +327,9 @@ describe("the Bazel workflow", () => {
     const dir = mkdtempSync(join(tmpdir(), "serve-"));
 
     // When
-    const { stdout } = spawnSync("bash", ["-c", `nohup() { echo "$@" >&3; }; curl() { :; }\n${serve}\nwait`], {
+    spawnSync("bash", ["-c", `nohup() { echo "$@" > served.txt; }; curl() { :; }\n${serve}\nwait`], {
       cwd: dir,
       env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind, GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2" },
-      stdio: ["ignore", "pipe", "pipe", 1],
-      encoding: "utf8",
     });
 
     // Then
@@ -340,7 +338,7 @@ describe("the Bazel workflow", () => {
     expect(own.with?.["restore-keys"]).toBe("${{ needs.bazel-changed.outputs.entries }}-${{ env.KIND }}-${{ needs.bazel-changed.outputs.of }}-");
     const order = [steps(follower).indexOf(master), indexRunning(follower, /mv ~\/\.cache\/bazel-results ~\/\.cache\/bazel-results-of-master/), steps(follower).indexOf(own), indexRunning(follower, /bazel-results-cache\.ts/)];
     expect(order).toEqual(order.toSorted((a, b) => a - b));
-    expect(stdout.trim()).toBe(
+    expect(readFileSync(join(dir, "served.txt"), "utf8").trim()).toBe(
       `bun scripts/bazel-results-cache.ts --port 8917 --dir /h/.cache/bazel-results --from /h/.cache/bazel-results-of-master --read /h/.cache/bazel-changed${flags}`,
     );
   });

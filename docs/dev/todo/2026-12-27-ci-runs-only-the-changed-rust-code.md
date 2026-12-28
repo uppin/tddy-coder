@@ -15,8 +15,8 @@ break that only a release build, an end-to-end test or a web test shows, all rea
 | 3 | `Bazel cache` (the downloads every Bazel job restores) and its retention | `bazel.yml` | delete the prefix from `bazel-cache` |
 | 4 | The release build (`-c opt`) | `bazel-release-check` in `bazel.yml` | let it follow the selection of the changed code |
 | 5 | `Bazel selection`, the four shards and their sum `Rust tests (all shards)` | `bazel.yml` | only if one runner no longer holds a change to everything; otherwise delete them |
-| 6 | `Rust build (shipped)`, whose binaries other jobs download | `ci.yml` | delete the prefix from `gate` and `rust-build` |
-| 7 | `Generated code`, which also runs the tests of the CI scripts | `ci.yml` | delete the prefix from `generated-code` |
+| 6 | `Rust build (shipped)`, whose binaries other jobs download | `ci.yml` | delete the prefix from `rust-build` |
+| 7 | `Generated code`, which also runs the tests of the CI scripts, on pull requests that change neither `scripts/` nor `.github/` | `ci.yml` | drop `scripts` from the condition of `generated-code` |
 | 8 | `Web build`, `Web lint`, `Web tests` | `web.yml` | delete the prefix from every job |
 | 9 | `Storybook build` | `storybook.yml` | the same |
 | 10 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |

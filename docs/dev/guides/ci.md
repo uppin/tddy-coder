@@ -62,6 +62,10 @@ in the same way. So a run repeats only what failed or changed:
 The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
 only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.
 
+**The tests of the CI scripts** run in the check `Generated code` (`ci.yml`), on a pull request that changes `scripts/`
+or `.github/` and on every push to `master`. The ruleset does not require it, so a pull request with auto-merge can
+land while it is red or still running: wait for it before arming one that changes a script.
+
 Every other check on this page is switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
 they are when switched on. To run them on a branch, start the workflow by hand:
