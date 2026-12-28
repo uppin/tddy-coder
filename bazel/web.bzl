@@ -142,9 +142,21 @@ def _unit_impl(ctx):
         include_transitive_types = False,
         include_npm_sources = True,
     )
+    # What the tests read from outside the package, files or the code of another package, as files
+    # under their own paths in the runfiles tree.
+    reads = depset(ctx.files.reads, transitive = [
+        js_lib_helpers.gather_files_from_js_infos(
+            targets = [read for read in ctx.attr.reads if JsInfo in read],
+            include_sources = True,
+            include_transitive_sources = True,
+            include_types = False,
+            include_transitive_types = False,
+            include_npm_sources = False,
+        ),
+    ])
     runfiles = ctx.runfiles(
         files = [ctx.executable.bun, ctx.file.test_each] + ctx.files.reads,
-        transitive_files = code,
+        transitive_files = depset(transitive = [code, reads]),
     )
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
@@ -186,8 +198,9 @@ def tddy_web_package(
       npm_deps: the npm packages its code uses.
       test_deps: the web packages only its tests use, by label of their package.
       npm_test_deps: the npm packages only its tests use.
-      test_data: files its tests read that are outside the package; the type check of the tests
-        reads them too.
+      test_data: what its tests read that is outside the package — files, or the code of another
+        package (`:code_for_tests`) when a test reads that package's sources as files; the type
+        check of the tests reads it too.
       test_types: the ambient types its tsconfig names for the tests; each maps to an npm package.
       tests_not_type_checked: the `docs/dev/todo/` record of a package whose tests are not type-clean
         today; it gets no `:types_tests`.
@@ -319,13 +332,16 @@ def tddy_web_package(
         tags = ["web"],
         tests = tests,
     )
-
 # How many specs one group runs: measured on tddy-hosts-web (25 specs) as groups of 5, 10 and 25
 # (docs/dev/1-WIP/2026-12-28-bazel-web-component-tests.md). scripts/web-component-groups.ts cuts
 # the groups with the same number.
 COMPONENT_GROUP_SIZE = 10
 
-def tddy_component_tests(name, deps = [], npm_deps = [], scripts = ["//scripts:vite-prebundle"], env = {}, group_size = COMPONENT_GROUP_SIZE):
+def _component_dep_name(dep):
+    """The target name of a package label: `//packages/x` and `//packages/x:x` both give `x`."""
+    return dep.split(":")[-1].split("/")[-1]
+
+def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers = [], scripts = ["//scripts:vite-prebundle"], env = {}, group_size = COMPONENT_GROUP_SIZE):
     """Declares one component test per group of the package's Cypress specs (`component-<n>`).
 
     One group is one Cypress process: it starts Vite and the browser once and runs the group's
@@ -337,6 +353,10 @@ def tddy_component_tests(name, deps = [], npm_deps = [], scripts = ["//scripts:v
       name: the package's name, for documentation only; the targets are `component-<n>`.
       deps: the web packages whose code the specs reach, by label of their package.
       npm_deps: the npm packages the specs, the support files and the Vite config resolve.
+      extra_npm: links of npm packages that a package in `deps` imports from its own sources and
+        its `npm_deps` does not name, by label of the link, as `//packages/tddy-ui-web:node_modules/shadcn`.
+      helpers: testonly targets of other packages that the specs import by a relative path, as
+        labels, as `//packages/tddy-terminal-web:cypress_drivers`.
       scripts: the targets of `scripts/` that `vite.config.ts` imports; every Vite config imports
         scripts/vite-prebundle.
       env: environment variables of the run, as the package's `package.json` scripts set them.
@@ -347,6 +367,10 @@ def tddy_component_tests(name, deps = [], npm_deps = [], scripts = ["//scripts:v
     support = native.glob(["cypress/support/**"], allow_empty = True)
     configs = ["cypress.config.ts", "vite.config.ts", "tsconfig.json"]
     code = [":code_for_tests"] + [dep + ":code_for_tests" for dep in deps]
+    # The link that puts a used package into this package's node_modules, where the specs and the
+    # Vite config import it from. The link lives in this package; `npm_link_all_packages` in
+    # tddy_web_package declared one for every web package of the workspace.
+    links = [":node_modules/" + _component_dep_name(dep) for dep in deps]
 
     for index in range(0, len(specs), group_size):
         group = specs[index:index + group_size]
@@ -357,12 +381,17 @@ def tddy_component_tests(name, deps = [], npm_deps = [], scripts = ["//scripts:v
             chdir = native.package_name(),
             # `cypress` is in `data` twice when the package names it in `npm_deps`: once as the
             # link, once as the program the test rule brings. A label list refuses duplicates.
-            data = _without_duplicates(group + support + configs + scripts + code + npm_links(npm_deps)),
+            data = _without_duplicates(group + support + configs + scripts + code + links + extra_npm + helpers + npm_links(npm_deps) + ["//bazel:bun"]),
             disable_sandbox = False,
             env = dict(
                 env,
                 COMPONENT_SPECS = " ".join([file.removeprefix(native.package_name() + "/") for file in group]),
+                # The driver hands itself over to the pinned bun before it runs Cypress.
+                COMPONENT_BUN = "$(location //bazel:bun)",
             ),
+            # The bun of the runfiles tree: a file of an external repository, which rules_js would
+            # otherwise insist on copying into this package's output tree.
+            no_copy_to_bin = ["//bazel:bun"],
             tags = ["web", "component"],
             # A group runs Vite, the browser and its specs; ten of them take minutes.
             timeout = "long",

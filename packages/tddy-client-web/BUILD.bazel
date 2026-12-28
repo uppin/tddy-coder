@@ -31,3 +31,10 @@ tddy_web_package(
         "cypress",
     ],
 )
+
+tddy_component_tests(
+    name = "tddy-client-web",
+    deps = ["//packages/tddy-connectrpc-testkit"],
+    npm_deps = ["@vitejs/plugin-react", "react-dom", "vite"],
+    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
+)

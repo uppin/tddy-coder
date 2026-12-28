@@ -22,10 +22,34 @@ tddy_web_package(
         "react",
     ],
     test_deps = ["//packages/tddy-connectrpc-testkit"],
-    # The boundary test reads the rule the packages share (scripts/web-package-boundary).
-    test_data = ["//scripts:web-package-boundary"],
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary), and
+    # noBrowserCrypto.test.ts reads the production sources of the other packages that answer
+    # prompts.
+    test_data = [
+        "//scripts:web-package-boundary",
+        "//packages/tddy-session-web:code_for_tests",
+        "//packages/tddy-web:code_for_tests",
+    ],
     test_types = [
         "bun",
         "cypress",
     ],
+)
+
+# The Vite config's plugins and the testkit the support mounts, beside what `:code_for_tests`
+# carries (react, react-dom and the connectrpc packages of `deps`).
+tddy_component_tests(
+    name = "tddy-hosts-web",
+    group_size = 10,
+    deps = ["//packages/tddy-connectrpc-testkit"],
+    extra_npm = [
+        # The theme of tddy-ui-web imports it from ui-web's own node_modules.
+        "//packages/tddy-ui-web:node_modules/shadcn",
+    ],
+    npm_deps = [
+        "@tailwindcss/vite",
+        "@vitejs/plugin-react",
+        "vite",
+    ],
+    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )

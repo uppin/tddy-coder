@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_web_bundle", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_bundle", "tddy_web_package")
 
 # The worktree sort order, which `tddy-tool-engine`'s `worktree_tools_parity` reads.
 exports_files(
@@ -97,4 +97,15 @@ tddy_web_package(
     dev_scripts = ["scripts/wheel-tui/wheel-tui.ts"],
     # The Cypress specs and their support are not type-clean yet.
     tests_not_type_checked = "docs/dev/todo/2026-11-07-tddy-web-does-not-typecheck.md",
+)
+
+tddy_component_tests(
+    name = "tddy-web",
+    deps = ["//packages/tddy-connectrpc-testkit", "//packages/tddy-rpc-web"],
+    extra_npm = [
+        # The theme of tddy-ui-web imports it from ui-web's own node_modules.
+        "//packages/tddy-ui-web:node_modules/shadcn",
+    ],
+    npm_deps = ["@vitejs/plugin-react", "livekit-server-sdk"],
+    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )
