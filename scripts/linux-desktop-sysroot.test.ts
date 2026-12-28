@@ -69,6 +69,22 @@ describe("tddy-desktop", () => {
     expect(read("packages/tddy-desktop/src-tauri/BUILD.bazel")).not.toContain("@platforms//:incompatible");
   });
 
+  test("is compiled as every other program and only linked against its own sysroot, so it shares their compiled crates", () => {
+    // Given
+    const build = read("packages/tddy-desktop/src-tauri/BUILD.bazel").replace(/#.*$/gm, "");
+
+    // When
+    const programs = build.match(/^(?:rust_binary|tddy_rust_crate)\([\s\S]*?^\)/gm) ?? [];
+
+    // Then: a platform of its own would compile everything below the program a second time
+    expect(programs.length).toBeGreaterThanOrEqual(3);
+    for (const program of programs) {
+      expect(program).not.toMatch(/^\s+platform = /m);
+      expect(program).toContain("_flags = DESKTOP_LINK_FLAGS,");
+      expect(program).toContain("= DESKTOP_LINK_FILES,");
+    }
+  });
+
   test("is built and tested on every platform, not only on macOS", () => {
     // When
     const directives = acceptanceLines()
