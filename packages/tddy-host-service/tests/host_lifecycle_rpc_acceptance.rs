@@ -159,7 +159,7 @@ impl EligibleDaemonSource for ThePeerIsOnline {
 fn this_daemons_config() -> DaemonConfig {
     DaemonConfig {
         daemon_instance_id: Some(THIS_DAEMON.to_string()),
-        ..test_config()
+        ..test_config(tddy_fs_testing::disk_fs())
     }
 }
 

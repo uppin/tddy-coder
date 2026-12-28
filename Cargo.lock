@@ -15085,7 +15085,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-demo-vm-service",
  "tddy-discovery",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-git-exec-contract",

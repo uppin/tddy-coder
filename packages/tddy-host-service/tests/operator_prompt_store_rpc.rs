@@ -68,7 +68,7 @@ fn a_daemon() -> ADaemon {
     let logins: SessionUserResolver =
         Arc::new(move |token: &str| caller_of(token).map(|(login, _)| login.to_string()));
     let service = HostServiceImpl::new(
-        test_config(),
+        test_config(tddy_fs_testing::disk_fs()),
         dir.path(),
         logins,
         tddy_fs_testing::disk_fs(),
@@ -94,7 +94,7 @@ fn from_the_lan() -> RequestMetadata {
 
 /// This daemon's own id, as its prompts carry it.
 fn this_daemon() -> String {
-    local_instance_id_for_config(&test_config())
+    local_instance_id_for_config(&test_config(tddy_fs_testing::disk_fs()))
 }
 
 impl ADaemon {

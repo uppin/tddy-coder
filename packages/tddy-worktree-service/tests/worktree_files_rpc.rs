@@ -89,7 +89,11 @@ struct Fixture {
 
 fn a_project_with_worktree(os_user: &str) -> Fixture {
     let data_dir = tempfile::tempdir().unwrap();
-    let service = test_service(data_dir.path().to_path_buf(), os_user);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        data_dir.path().to_path_buf(),
+        os_user,
+    );
     let projects_dir =
         projects_path_for_user(os_user, Some(data_dir.path())).expect("projects dir");
 
@@ -199,7 +203,11 @@ async fn list_worktree_directory_lists_the_projects_primary_worktree() {
 async fn list_worktree_directory_rejects_invalid_session() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        tempfile::tempdir().unwrap().path().to_path_buf(),
+        &os_user,
+    );
 
     // When
     let err = service
@@ -222,7 +230,11 @@ async fn list_worktree_directory_unknown_project_not_found() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
     projects_path_for_user(&os_user, None).expect("projects path for current user");
-    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        tempfile::tempdir().unwrap().path().to_path_buf(),
+        &os_user,
+    );
 
     // When
     let err = service

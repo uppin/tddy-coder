@@ -116,7 +116,7 @@ fn a_daemon_whose_vault_is_locked() -> ADaemon {
     let logins: SessionUserResolver =
         Arc::new(|token: &str| (token == OWNER_TOKEN).then(|| OWNER.to_string()));
     let service = HostServiceImpl::new(
-        test_config(),
+        test_config(tddy_fs_testing::disk_fs()),
         host.path(),
         logins,
         tddy_fs_testing::disk_fs(),

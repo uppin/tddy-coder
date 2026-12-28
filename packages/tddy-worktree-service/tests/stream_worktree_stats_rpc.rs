@@ -110,6 +110,7 @@ fn a_project_with_a_secondary_worktree() -> Fixture {
     let data_dir = tempfile::tempdir().unwrap();
     let calc_dir = tempfile::tempdir().unwrap();
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         data_dir.path().to_path_buf(),
         &os_user,
         calc_dir.path().to_path_buf(),

@@ -88,7 +88,7 @@ fn callers() -> (SessionUserResolver, SessionCallerResolver) {
 }
 
 fn config_of(instance_id: &str) -> DaemonConfig {
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.daemon_instance_id = Some(instance_id.to_string());
     config
 }
