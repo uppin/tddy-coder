@@ -11,8 +11,11 @@ path = "src/lib.rs"
 [dependencies]
 # `#fs-port`: the filesystem port every disk read and write goes through.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-# `HOST_DOCUMENT_FRAME_BYTES` and `user_paths::sessions_base_for_user` — node 1's kernel.
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The kernel's interface values (`HOST_DOCUMENT_FRAME_BYTES`, the routing vocabulary, the two
+# daemon ids, the `PeerCalls` port) are its `:api` — a Bazel-only target with no manifest of its
+# own, which the kernel re-exports (`#flat-ports` p16). The config values are a library of their
+# own, so this crate names no deep module's implementation.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 # `Status` and `ServiceEntry`: every method here answers an RPC, so `Status` is the error type
 # rather than something converted to one at the edge.
 tddy-rpc = { path = "../tddy-rpc" }
