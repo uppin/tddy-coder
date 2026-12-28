@@ -15,7 +15,7 @@ use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 
 use tddy_rpc::Status;
 
-use tddy_task::IdleTimeoutTracker;
+use tddy_task_idle::IdleTimeoutTracker;
 
 use crate::pull_request_view::SessionPullRequests;
 

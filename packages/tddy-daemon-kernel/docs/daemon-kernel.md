@@ -35,10 +35,11 @@ stays exactly one definition of each.
   consuming crate, is authoring rather than moving, and every later node would repeat it. The other
   two are whole leaf modules with no session-host state, which the host and the RPC families above
   it both reach, and which no subsystem crate owns: `relay_idle` (`RpcActivity`, the handle every RPC
-  handler bumps so a relay daemon does not shut down mid-session, over `tddy_task::IdleTimeoutTracker`)
+  handler bumps so a relay daemon does not shut down mid-session, over
+  `tddy_task_idle::IdleTimeoutTracker`)
   and `local_token_tonic_adapter` (`LocalTokenUdsTonicAdapter`, which serves `MintLocalToken` from the
-  Unix socket's peer credential). They are why this crate depends on `tddy-task`, `tddy-github` and
-  `tonic`, and `tddy-session-lifecycle` re-exports both under their old paths.
+  Unix socket's peer credential). They are why this crate depends on `tddy-task-idle`, `tddy-github`
+  and `tonic`, and `tddy-session-lifecycle` re-exports both under their old paths.
 - **Anything the moving families do not reach.** `pty_registry.rs` was moved here and then retracted
   untouched on exactly that test.
 - **The daemon's signing key and key directory.** They are auth's (`tddy-daemon-auth`), and they

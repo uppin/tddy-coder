@@ -658,6 +658,11 @@
       "class": "deep_module",
       "note": "Long-running background Task abstraction, registry, and cancellation. Corrected from library: TaskRegistry keeps the live tasks and their status between calls and spawns and cancels them, see \u00a7 Corrections"
     },
+    "tddy-task/idle": {
+      "path": "packages/tddy-task/idle",
+      "class": "library",
+      "note": "IdleTimeoutTracker \u2014 a clock-driven value with no I/O, re-exported by tddy-task"
+    },
     "tddy-tauri-rpc": {
       "path": "packages/tddy-tauri-rpc",
       "class": "library",

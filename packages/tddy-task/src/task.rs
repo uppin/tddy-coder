@@ -70,29 +70,9 @@ impl std::fmt::Display for TaskId {
     }
 }
 
-/// Lifecycle status of a task.
-///
-/// Transitions: `Pending → Running` → one of `Completed | Failed | Cancelled`.
-/// A cancel request while `Running` does not flip the status immediately; the body
-/// handles its own cleanup, then reports the terminal state.
-#[derive(Debug, Clone, PartialEq)]
-pub enum TaskStatus {
-    Pending,
-    Running,
-    Completed { exit_code: Option<i32> },
-    Failed { message: String },
-    Cancelled,
-}
-
-impl TaskStatus {
-    /// Returns true for any terminal status.
-    pub fn is_terminal(&self) -> bool {
-        matches!(
-            self,
-            TaskStatus::Completed { .. } | TaskStatus::Failed { .. } | TaskStatus::Cancelled
-        )
-    }
-}
+// The task's lifecycle status is one of the interface's values (`tddy_task_api::api`); the
+// registry and the handle move it through its transitions.
+pub use tddy_task_api::api::TaskStatus;
 
 /// Direction/type of a task channel's output stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

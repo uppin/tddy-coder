@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use log::{debug, info};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tddy_task::TaskStatus;
+use tddy_task_api::api::TaskStatus;
 
 use crate::error::WorkflowError;
 use crate::read_changeset_on;

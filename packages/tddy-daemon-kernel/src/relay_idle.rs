@@ -1,12 +1,13 @@
 //! Idle-timeout tracker for relay daemon mode.
 //!
-//! The implementation now lives in `tddy-task` ([`tddy_task::IdleTimeoutTracker`]) so it can
-//! be shared with other long-running subsystems (e.g. the reusable-LSP registry). This
-//! re-export keeps the historical `crate::relay_idle::IdleTimeoutTracker` path stable.
+//! The implementation now lives in the library part `tddy-task-idle`
+//! ([`tddy_task_idle::IdleTimeoutTracker`]) so it can be shared with other long-running
+//! subsystems (e.g. the reusable-LSP registry). This re-export keeps the historical
+//! `crate::relay_idle::IdleTimeoutTracker` path stable.
 
 use std::sync::Arc;
 
-pub use tddy_task::IdleTimeoutTracker;
+pub use tddy_task_idle::IdleTimeoutTracker;
 
 /// What every RPC handler bumps so a relay daemon does not shut itself down mid-session: the
 /// daemon's idle tracker, when it has one.
