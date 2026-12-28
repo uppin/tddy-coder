@@ -461,10 +461,10 @@ async fn a_streamed_watch_does_not_wake_its_idle_orchestrator() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn events_after_the_last_acknowledgement_return_to_answers_and_the_wake_once_the_lease_lapses(
 ) {
-    // Given an idle orchestrator whose stream printed and acknowledged the child's first prompt
+    // Given an orchestrator whose stream printed and acknowledged the child's first prompt —
+    // mid-turn, so no wake competes for what the lapse hands back
     let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
-    world.the_orchestrator_reports("Done").await;
     let stream = world.starts_a_stream(&watch_id).await;
     world.the_child_asks_permission("req-1").await;
     let printed = world.streamed_batch(&watch_id, &stream).await;
@@ -483,7 +483,9 @@ async fn events_after_the_last_acknowledgement_return_to_answers_and_the_wake_on
         vec!["req-2".to_string()]
     );
 
-    // — and the child's next prompt wakes the orchestrator again, naming only itself
+    // — and once the turn ends, the child's next prompt wakes the orchestrator again, naming
+    // only itself
+    world.the_orchestrator_reports("Done").await;
     world.the_child_asks_permission("req-3").await;
     let typed = world.agent.after_wakes(1).await;
     assert_eq!(
