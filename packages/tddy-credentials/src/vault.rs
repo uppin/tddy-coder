@@ -68,10 +68,11 @@ use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
-use crate::api::{AccountId, ProviderId};
+use crate::api::{AccountId, CredentialRecord, ProviderId, Tombstone, VaultEntry};
 use crate::kdf::{hkdf_expand, keyed_name, to_hex};
-use crate::record::{CredentialRecord, Tombstone, VaultEntry};
-use crate::secret::{SecretBytes, SecretString};
+// The interface's values, re-exported so the crate's own paths hold: the vault's error, the bound
+// on a passphrase, and the unlock key whose bytes the slot derivations borrow.
+pub use crate::api::{SecretBytes, SecretString, UnlockKey, VaultError, MAX_PASSPHRASE_CHARS};
 use crypto::{
     check_verifier, open, passphrase_kek, random_bytes, random_key, record_aad, seal,
     unwrap_data_key, wrap_under_passphrase, VERIFIER_AAD, VERIFIER_PLAINTEXT,
@@ -81,7 +82,7 @@ use format::{
     SealedRecord, VaultFile, SALT_BYTES,
 };
 
-pub use unlock::{UnlockKey, MAX_UNLOCK_SLOTS};
+pub use unlock::MAX_UNLOCK_SLOTS;
 
 /// The shortest passphrase a vault is created or reset under, in characters.
 ///
@@ -89,74 +90,12 @@ pub use unlock::{UnlockKey, MAX_UNLOCK_SLOTS};
 /// Argon2id only slows guessing down; it cannot make a four-letter word safe.
 pub const MIN_PASSPHRASE_CHARS: usize = 8;
 
-/// The longest passphrase a vault is created, reset or unlocked with, in characters.
-///
-/// Far beyond any passphrase a person types, and small enough that nobody can make the daemon
-/// hash a megabyte for every guess.
-pub const MAX_PASSPHRASE_CHARS: usize = 1024;
-
 /// How many of one subject's old vaults a reset keeps set aside beside the live one.
 ///
 /// A reset **never deletes**: past this many, it is refused, and the operator removes an old
 /// vault on the daemon's disk by hand before resetting again. Without a cap, every reset — each
 /// one needing a fresh sign-in — would leave one more file behind for good.
 pub const MAX_SET_ASIDE_VAULTS: usize = 5;
-
-/// Why a vault operation did not happen.
-///
-/// `Locked` is deliberately distinct from `Crypto`. A wrong key is an ordinary event — a mistyped
-/// passphrase, an unlock key rotated since — and the remedy is to try again or reset; a crypto
-/// failure on a key that does open the vault is corruption, and the remedy is not the same.
-/// Collapsing them would tell the operator to do the wrong thing.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum VaultError {
-    /// The key presented does not unwrap the data key — a wrong passphrase, or an unlock key whose
-    /// slot has been rotated or removed. **Nothing is re-initialised**, and there is no second key.
-    #[error("the credential vault is locked: that key does not open it")]
-    Locked,
-
-    /// The file's header names a format or KDF this build does not produce.
-    #[error("the credential store is in {found} format; this build writes {expected}")]
-    FormatMismatch { expected: String, found: String },
-
-    /// There is no vault to open — the user has not chosen a passphrase yet.
-    #[error("the credential vault has not been created yet; choose a passphrase to create it")]
-    Uninitialized,
-
-    /// A vault already exists where one was to be created. Replacing it is a reset.
-    #[error("a credential vault already exists; unlock it with its passphrase, or reset it")]
-    AlreadyInitialized,
-
-    /// A first passphrase or a reset was asked for with no credential from a fresh sign-in
-    /// waiting for the vault. Only a login proves possession of the account a vault is for, so a
-    /// session token alone can neither create a vault nor replace one.
-    #[error(
-        "choosing a credential vault passphrase needs a fresh GitHub sign-in on this daemon, and \
-         the last one has expired or was never made; sign in to GitHub again, then choose it"
-    )]
-    NoFreshLogin,
-
-    /// A reset was asked for while the vault is open on this daemon — nothing was forgotten.
-    #[error("the credential vault is open on this daemon; it is not reset while it is open")]
-    AlreadyOpen,
-
-    /// A reset would set aside one vault more than [`MAX_SET_ASIDE_VAULTS`]. Nothing is deleted
-    /// to make room: an old vault is removed from the daemon's disk by hand first.
-    #[error(
-        "{kept} earlier credential vaults are already set aside on this daemon; remove one before \
-         resetting again"
-    )]
-    TooManySetAside { kept: usize },
-
-    /// Reading or replacing the file failed. Names server-side detail — for the log, not the client.
-    #[error("{0}")]
-    Io(String),
-
-    /// A sealed unit did not authenticate under a key that does open the vault: corruption, or
-    /// tampering with a record's label, metadata or secret.
-    #[error("a stored credential failed to authenticate; the store has been altered")]
-    Crypto,
-}
 
 /// The sealed file itself — a path, and the ability to open it into a session.
 ///
@@ -604,10 +543,30 @@ fn create_file_on(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::record::FIRST_VERSION;
+    use crate::api::FIRST_VERSION;
+    use zeroize::ZeroizeOnDrop;
 
     const THE_OPERATOR: &str = "operator";
     const THE_PASSPHRASE: &str = "correct horse battery staple";
+
+    /// Compiles only for a type that wipes itself when it is dropped.
+    fn wipes_itself_on_drop<T: ZeroizeOnDrop>() {}
+
+    #[test]
+    fn every_holder_of_key_material_wipes_itself_on_drop() {
+        // Given / When / Then — the bound is the proof: a type that dropped its bytes unwiped
+        // would not compile here. The cipher is the one every seal and open builds from a key; the
+        // MAC is the one every HKDF step keys.
+        wipes_itself_on_drop::<SecretBytes>();
+        wipes_itself_on_drop::<SecretString>();
+        wipes_itself_on_drop::<chacha20poly1305::ChaCha20Poly1305>();
+        // `hmac` marks no `Hmac` as wiping itself, but everything one holds does: the two keyed
+        // SHA-256 states (inner and outer pad) and the block buffer beside them.
+        wipes_itself_on_drop::<<sha2::Sha256 as hmac::EagerHash>::Core>();
+        wipes_itself_on_drop::<
+            hmac::digest::block_api::Buffer<hmac::block_api::HmacCore<sha2::Sha256>>,
+        >();
+    }
 
     fn the_passphrase() -> SecretString {
         SecretString::new(THE_PASSPHRASE)

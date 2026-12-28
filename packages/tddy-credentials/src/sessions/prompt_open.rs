@@ -5,7 +5,7 @@
 //! goes idle or the daemon restarts, and what was waiting for it is sealed as on any open.
 
 use super::{held, SessionVaults};
-use crate::secret::SecretString;
+use crate::api::SecretString;
 use crate::vault::VaultError;
 
 impl SessionVaults {
@@ -36,10 +36,10 @@ impl SessionVaults {
 mod tests {
     use std::path::Path;
 
-    use crate::api::{AccountId, ProviderId};
-    use crate::record::{CredentialRecord, FIRST_VERSION};
-    use crate::secret::SecretString;
-    use crate::sessions::{SessionVaults, VaultState};
+    use crate::api::{
+        AccountId, CredentialRecord, ProviderId, SecretString, VaultState, FIRST_VERSION,
+    };
+    use crate::sessions::SessionVaults;
     use crate::vault::{CredentialStore, VaultError};
 
     const THE_OPERATOR: &str = "operator";

@@ -12,22 +12,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::held;
-use crate::record::CredentialRecord;
+use crate::api::{Clock, CredentialRecord, PENDING_LOGIN_LIFETIME};
 
 /// Where the pending set logs: a hold, an expiry, and a refusal because a sign-in expired.
 pub(super) const LOG_TARGET: &str = "tddy_credentials::sessions";
-
-/// How long a sign-in's credential waits in memory for its vault to open, unless the daemon
-/// configures otherwise ([`super::SessionVaults::with_pending_lifetime`]).
-///
-/// The waiting credential is a live GitHub token, unsealed, and it is also what permits a first
-/// passphrase or a reset (see [`super::SessionVaults::create`]); neither should outlive the moment
-/// the operator could reasonably be choosing a passphrase.
-pub const PENDING_LOGIN_LIFETIME: Duration = Duration::from_secs(600);
-
-/// Where [`super::SessionVaults`] reads the time from when deciding a pending credential's age —
-/// `Instant::now` in a daemon, a clock the test moves by hand in a test.
-pub type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
 
 /// A credential waiting for its vault, and when the sign-in that produced it arrived.
 ///

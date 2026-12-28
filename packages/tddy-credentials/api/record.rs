@@ -7,9 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::secret::SecretString;
-
-use crate::api::{AccountId, ProviderId};
+use super::secret::SecretString;
+use super::{AccountId, ProviderId};
 
 /// One stored credential.
 ///

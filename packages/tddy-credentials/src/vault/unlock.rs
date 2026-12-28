@@ -4,16 +4,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use subtle::ConstantTimeEq;
-use zeroize::{Zeroize, Zeroizing};
-
 use super::crypto::{
     check_verifier, random_bytes, random_key, seal, unlock_aad, unlock_kek, unwrap_data_key,
 };
 use super::format::{read_vault_file_on, serialised, write_vault_file_on, UnlockSlot};
-use super::{session, CredentialStore, SessionVault, VaultError};
-use crate::kdf::{from_hex, to_hex};
-use crate::secret::SecretBytes;
+use super::{session, CredentialStore, SecretBytes, SessionVault, UnlockKey, VaultError};
+use crate::kdf::to_hex;
 
 /// How many browser session lineages may hold an unlock slot on one vault at once.
 ///
@@ -37,120 +33,29 @@ impl CredentialStore {
         unlock: &UnlockKey,
     ) -> Result<SessionVault, VaultError> {
         let file = read_vault_file_on(fs.as_ref(), path)?.ok_or(VaultError::Locked)?;
-        let data_key = unlock.open_slot_in(&file.unlock_slots)?;
+        let data_key = open_slot_in(unlock, &file.unlock_slots)?;
         check_verifier(&file.verifier, &data_key)?;
-        Ok(session(fs, path, &unlock.subject, data_key))
+        Ok(session(fs, path, unlock.subject(), data_key))
     }
 }
 
-/// The key to one unlock slot: what a browser session lineage holds so that its refresh can reopen
-/// the vault after a daemon restart without a new login.
+/// Unwrap the data key from the slot among `slots` the presented unlock key names —
+/// [`VaultError::Locked`] when the slot is gone or the key does not open it.
 ///
-/// **A wrap key, not a stored credential.** Alone it opens nothing — it is useful only together
-/// with the vault file, which never leaves the daemon's disk — and it is rotated on every refresh
-/// that presents it. The trade-off is stated in `docs/credential-store.md`: it crosses the same
-/// plain-http LAN origin the session token does, and a copy of it is worth nothing without the
-/// daemon's `auth_storage`.
-///
-/// Carries the subject and slot id beside the key, so a logout can find and remove its slot from
-/// the key alone, whether or not its access token is still valid.
-pub struct UnlockKey {
-    subject: String,
-    slot_id: String,
-    key: SecretBytes,
-}
-
-impl UnlockKey {
-    /// Whose vault this opens.
-    #[must_use]
-    pub fn subject(&self) -> &str {
-        &self.subject
-    }
-
-    /// Which unlock slot of that vault this opens.
-    #[must_use]
-    pub fn slot_id(&self) -> &str {
-        &self.slot_id
-    }
-
-    /// The opaque form a client stores and sends back: `<hex subject>.<slot id>.<hex key>`.
-    #[must_use]
-    pub fn to_wire(&self) -> String {
-        format!(
-            "{}.{}.{}",
-            to_hex(self.subject.as_bytes()),
-            self.slot_id,
-            to_hex(self.key.expose())
-        )
-    }
-
-    /// Parse [`Self::to_wire`]'s form; `None` for anything else, including an empty string.
-    #[must_use]
-    pub fn from_wire(wire: &str) -> Option<Self> {
-        let mut parts = wire.split('.');
-        let (subject, slot_id, key) = (parts.next()?, parts.next()?, parts.next()?);
-        if parts.next().is_some() || slot_id.is_empty() || from_hex(slot_id).is_none() {
-            return None;
-        }
-        let subject = String::from_utf8(from_hex(subject)?).ok()?;
-        let key = Zeroizing::new(from_hex(key)?);
-        let mut bytes = <[u8; 32]>::try_from(key.as_slice()).ok()?;
-        let key = SecretBytes::new(bytes);
-        bytes.zeroize();
-        Some(Self {
-            subject,
-            slot_id: slot_id.to_string(),
-            key,
-        })
-    }
-}
-
-impl UnlockKey {
-    /// Unwrap the data key from the slot among `slots` this key names — [`VaultError::Locked`] when
-    /// the slot is gone or this key does not open it.
-    fn open_slot_in(&self, slots: &[UnlockSlot]) -> Result<SecretBytes, VaultError> {
-        let slot = slots
-            .iter()
-            .find(|slot| slot.id == self.slot_id)
-            .ok_or(VaultError::Locked)?;
-        let kek = unlock_kek(&self.key, &slot.id, &self.subject);
-        unwrap_data_key(
-            &kek,
-            &slot.nonce,
-            &slot.ciphertext,
-            &unlock_aad(&slot.id, &self.subject),
-        )
-    }
-
-    /// A second owned copy, for the registry to hand a racing refresh the same successor.
-    pub(crate) fn duplicate(&self) -> Self {
-        let mut bytes = *self.key.expose();
-        let key = SecretBytes::new(bytes);
-        bytes.zeroize();
-        Self {
-            subject: self.subject.clone(),
-            slot_id: self.slot_id.clone(),
-            key,
-        }
-    }
-
-    /// Whether `other` is this very key — same vault, same slot, same key bytes, compared in
-    /// constant time.
-    pub(crate) fn is_the_same_key_as(&self, other: &Self) -> bool {
-        self.subject == other.subject
-            && self.slot_id == other.slot_id
-            && bool::from(self.key.expose().ct_eq(other.key.expose()))
-    }
-}
-
-impl std::fmt::Debug for UnlockKey {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("UnlockKey")
-            .field("subject", &self.subject)
-            .field("slot_id", &self.slot_id)
-            .field("key", &self.key)
-            .finish()
-    }
+/// The key's bytes stay behind its own methods: they are borrowed here for the one derivation,
+/// never copied out.
+fn open_slot_in(unlock: &UnlockKey, slots: &[UnlockSlot]) -> Result<SecretBytes, VaultError> {
+    let slot = slots
+        .iter()
+        .find(|slot| slot.id == unlock.slot_id())
+        .ok_or(VaultError::Locked)?;
+    let kek = unlock_kek(unlock.expose_key(), &slot.id, unlock.subject());
+    unwrap_data_key(
+        &kek,
+        &slot.nonce,
+        &slot.ciphertext,
+        &unlock_aad(&slot.id, unlock.subject()),
+    )
 }
 
 impl SessionVault {
@@ -180,7 +85,7 @@ impl SessionVault {
         let _serialised = serialised();
         let mut file = self.load()?;
         // Proven here, against the file as it is under the lock — not trusted from an earlier open.
-        presented.open_slot_in(&file.unlock_slots)?;
+        open_slot_in(presented, &file.unlock_slots)?;
         let slot_id = presented.slot_id();
         file.unlock_slots.retain(|slot| slot.id != slot_id);
         let (slot, unlock) = self.new_unlock_slot(slot_id.to_string())?;
@@ -213,7 +118,7 @@ impl SessionVault {
 
     fn new_unlock_slot(&self, id: String) -> Result<(UnlockSlot, UnlockKey), VaultError> {
         let key = random_key();
-        let kek = unlock_kek(&key, &id, &self.subject);
+        let kek = unlock_kek(key.expose(), &id, &self.subject);
         let sealed = seal(
             &kek,
             self.data_key.expose(),
@@ -225,11 +130,7 @@ impl SessionVault {
                 nonce: sealed.nonce,
                 ciphertext: sealed.ciphertext,
             },
-            UnlockKey {
-                subject: self.subject.clone(),
-                slot_id: id,
-                key,
-            },
+            UnlockKey::new(self.subject.clone(), id, key),
         ))
     }
 }
