@@ -30,6 +30,8 @@ tddy-coder = { path = "../tddy-coder" }
 tddy-build = { path = "../tddy-build" }
 tddy-bsp = { path = "../tddy-bsp" }
 serde_json = "1"
+# What a resolved specialized agent's backend is built from — the implementation's.
+tddy-discovery = { path = "../tddy-discovery" }
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }

@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use clap::Parser;
-use tddy_coder::{load_config, merge_config_into_args, run_main, Args, CoderArgs};
+use tddy_coder::{
+    load_config, merge_config_into_args, run_main, Args, CoderArgs, SpecializedAgentPorts,
+};
 use tddy_coder_cli::LiveKitParticipantHost;
 
 /// When Codex runs `BROWSER <url>` with `TDDY_CODEX_OAUTH_OUT` set (during `codex exec` or
@@ -79,5 +81,29 @@ fn main() {
         args,
         Arc::new(LiveKitParticipantHost),
         build_engine,
+        specialized_agent_ports(),
     );
+}
+
+/// The discovery ports this binary's specialized-agent runs go through: the canonical
+/// `<tddyhome>/agents` read, and the discovery backend a resolved def is built from.
+fn specialized_agent_ports() -> SpecializedAgentPorts {
+    struct DiscoverySpecializedBackends;
+
+    impl tddy_coder::SpecializedBackendFactory for DiscoverySpecializedBackends {
+        fn backend_from_def(
+            &self,
+            def: &tddy_discovery::agent_def::SpecializedAgentDef,
+            fs: Arc<dyn tddy_fs::Fs>,
+        ) -> tddy_coder::SharedBackend {
+            tddy_coder::SharedBackend::from_arc(Arc::new(
+                tddy_discovery::backend::SpecializedAgentBackend::from_def(def, fs),
+            ))
+        }
+    }
+
+    SpecializedAgentPorts {
+        agent_defs: Arc::new(tddy_discovery::agent_def::DirectoryAgentDefs),
+        backends: Arc::new(DiscoverySpecializedBackends),
+    }
 }

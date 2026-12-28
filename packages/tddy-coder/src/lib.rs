@@ -32,6 +32,7 @@ pub use run::{
 };
 pub use spec_backend_build::SpecializedBackendFactory;
 pub use tddy_core::{
-    ActivityEntry, ActivityKind, AppMode, Presenter, PresenterState, PresenterView, UserIntent,
+    ActivityEntry, ActivityKind, AppMode, Presenter, PresenterState, PresenterView, SharedBackend,
+    UserIntent,
 };
 pub use tddy_tui::disable_raw_mode;
