@@ -25,7 +25,7 @@ unchanged, no new row, the guard green.
   trait (they return the store interface's `WorkflowError`, which the format library may not
   name); `display_order` (pure) stays a method. `merge_participant_metadata_json` moves to the
   format library; the graph merge stays in the implementation.
-- The eight callers that needed only those surfaces moved onto the parts: T1, T8, T30, T43, T49,
+- The callers that needed only those surfaces moved onto the parts: T1, T8, T30, T43, T49,
   T50, P203, P245 — `tddy-agent-launch`, `tddy-daemon-rpc`, `tddy-session-lifecycle`,
   `tddy-tool-engine`, `tddy-work-queue`, `tddy-workflow-recipes` (through tests),
   `tddy-livekit` and `tddy-session-activity` — production and tests both. The rows are deleted
