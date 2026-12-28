@@ -245,6 +245,9 @@ function resolvedUnder(entries: Map<string, BunEntry>, parentKey: string, depend
 /** The quote a YAML key needs: scoped names are quoted, and so is anything with a character outside a name, a version or a path. */
 const quoted = (key: string) => (key.startsWith("@") || !/^[\w@/.-]+$/.test(key) ? `'${key}'` : key);
 
+/** The quote a YAML scalar value needs: anything a plain version or range is not reads as another YAML construct. */
+const scalar = (value: string) => (/^[\w~^][\w~^./+-]*$/.test(value) ? value : `'${value}'`);
+
 /** The version a pnpm packages entry names, from its key line. */
 const pnpmKeyOf = (line: string) => {
   const key = line.match(/^  (?:'([^']+)'|(\S+)):\s*$/);
@@ -257,7 +260,7 @@ function packagesEntryOf(entry: BunEntry, entries: Map<string, BunEntry>): strin
   const lines = [`  ${quoted(`${entry.name}@${entry.version}`)}:`, `    resolution: {integrity: ${entry.integrity}}`];
   if (entry.peerDependencies && Object.keys(entry.peerDependencies).length > 0) {
     lines.push("    peerDependencies:");
-    for (const [name, spec] of Object.entries(entry.peerDependencies)) lines.push(`      ${quoted(name)}: ${spec}`);
+    for (const [name, spec] of Object.entries(entry.peerDependencies)) lines.push(`      ${quoted(name)}: ${scalar(spec)}`);
     for (const name of entry.optionalPeers ?? []) {
       lines.push("    peerDependenciesMeta:");
       lines.push(`      ${quoted(name)}:`);
@@ -266,13 +269,13 @@ function packagesEntryOf(entry: BunEntry, entries: Map<string, BunEntry>): strin
   }
   if (entry.optionalDependencies && Object.keys(entry.optionalDependencies).length > 0) {
     lines.push("    optionalDependencies:");
-    for (const [name, spec] of Object.entries(entry.optionalDependencies)) {
+    for (const [name] of Object.entries(entry.optionalDependencies)) {
       const version = resolvedUnder(entries, entry.key, name);
       if (!version) throw new Error(`web-lockfile: bun.lock resolves no ${name} for ${entry.name}@${entry.version}`);
       lines.push(`      ${quoted(name)}: ${version}`);
     }
   }
-  return `${lines.join("\n")}\n`;
+  return lines.join("\n");
 }
 
 /** The text of one snapshot entry, with the dependencies resolved the way `bun` resolved them for the parent. */
@@ -283,10 +286,10 @@ function snapshotEntryOf(entry: BunEntry, entries: Map<string, BunEntry>): strin
     return `      ${quoted(name)}: ${version}`;
   });
   const body = dependencies.length > 0 ? `    dependencies:\n${dependencies.join("\n")}` : "    {}";
-  return `  ${quoted(`${entry.name}@${entry.version}`)}:\n${body}\n`;
+  return `  ${quoted(`${entry.name}@${entry.version}`)}:\n${body}`;
 }
 
-/** Inserts `entry` into `section`'s block of the lock, where the keys around it sort it. */
+/** Inserts `entry`, followed by the blank line entries are separated by, into `section`'s block of the lock. */
 function insertIntoSection(lock: string, section: string, entry: string, key: string): string {
   const lines = lock.split("\n");
   const start = lines.findIndex((line) => line === `${section}:`);
@@ -305,7 +308,7 @@ function insertIntoSection(lock: string, section: string, entry: string, key: st
     insertAt = lines.findIndex((line, index) => index > start && /^[^ \t]/.test(line));
     if (insertAt < 0) insertAt = lines.length;
   }
-  lines.splice(insertAt, 0, ...entry.split("\n").filter((line) => line !== ""));
+  lines.splice(insertAt, 0, ...entry.split("\n"), "");
   return lines.join("\n");
 }
 
@@ -455,11 +458,15 @@ async function write(): Promise<number> {
     const bunLock = readFileSync(join(ROOT, "bun.lock"), "utf8");
     const reconciled = reconcileWithBun(readFileSync(join(work, "pnpm-lock.yaml"), "utf8"), bunLock);
 
-    // The lock must say what bun.lock says, or it is not written: a disagreement left here would
-    // fail `check` on every run after it.
+    // The lock must say what bun.lock says, and be a lock a YAML reader can read, or it is not
+    // written: a disagreement left here would fail `check` on every run after it.
     const left = lockDisagreements(bunLock, reconciled);
     if (left.length > 0) {
       console.error(`web-lockfile: the reconciled lock still disagrees with bun.lock:\n${left.map((line) => `  ${line}`).join("\n")}`);
+      return 1;
+    }
+    if (Bun.YAML.parse(reconciled) === null) {
+      console.error(`web-lockfile: the reconciled lock is not a YAML file a reader can read`);
       return 1;
     }
     writeFileSync(join(ROOT, "pnpm-lock.yaml"), withoutRegistryAddresses(reconciled));

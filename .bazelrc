@@ -130,5 +130,9 @@ common:ci --disk_cache=
 # cheap to recompute.
 common:ci --repo_contents_cache=
 
+# The web packages' rules read this (DO_NOT_TRACK, the vendor opt-out the rules of the npm and
+# TypeScript builds honour): Bazel reports no usage to their vendor.
+common --repo_env=DO_NOT_TRACK=1
+
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc

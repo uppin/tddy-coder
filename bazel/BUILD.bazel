@@ -10,6 +10,7 @@ load(":rust_analyzer.bzl", "rust_analyzer_sysroot")
 
 exports_files([
     "binaries.tsv",
+    "bun_test.sh.tpl",
     "khronos-api-relative-paths.patch",
     "khronos-egl-no-pkg-config.patch",
     "linux-desktop-packages.json",
@@ -168,4 +169,37 @@ pkg_config(
         "//conditions:default": None,
     }),
     visibility = ["//visibility:public"],
+)
+
+# The platform a web package builds and tests on (bazel/web.bzl picks its pinned bun by these).
+config_setting(
+    name = "linux_x86_64",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+
+config_setting(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)
+
+config_setting(
+    name = "macos_x86_64",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:macos",
+    ],
+)
+
+config_setting(
+    name = "macos_aarch64",
+    constraint_values = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:macos",
+    ],
 )

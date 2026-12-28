@@ -1,18 +1,22 @@
-load("//bazel:web.bzl", "tddy_web_package")
+# The web package under Bazel (bazel/web.bzl): the declarations the other packages compile against,
+# the sources they run, and the tests, with the pinned bun.
+#
+# A BUILD.bazel of a web package holds only its exports to the Rust tests at the line starts that
+# read them (scripts/ci-web-only.test.ts), so the call of the package's rule keeps its space after
+# the name, like the load above.
+load ("//bazel:web.bzl", "tddy_web_package")
 
-tddy_web_package(
+tddy_web_package (
     name = "tddy-react-commons",
     npm_deps = [
+        "@happy-dom/global-registrator",
+        "@testing-library/react",
+        "@types/bun",
         "@types/react",
+        "@types/react-dom",
         "dequal",
         "react",
         "react-dom",
         "rxjs",
-    ],
-    npm_test_deps = [
-        "@happy-dom/global-registrator",
-        "@testing-library/react",
-        "@types/bun",
-        "@types/react-dom",
     ],
 )

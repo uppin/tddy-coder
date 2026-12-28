@@ -161,7 +161,7 @@ for name in RUST_LOG RUST_BACKTRACE; do
 done
 
 status=0
-"$ROOT/scripts/bazel-run.sh" test --keep_going --test_output=all --test_tag_filters=-nonhermetic \
+"$ROOT/scripts/bazel-run.sh" test --keep_going --test_output=all --test_tag_filters=-nonhermetic,-web \
   ${environment[@]+"${environment[@]}"} ${test_args[@]+"${test_args[@]}"} "${targets[@]}" 2>&1 |
   tee "$RESULT" || {
   status=${PIPESTATUS[0]}

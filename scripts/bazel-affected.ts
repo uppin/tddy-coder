@@ -238,6 +238,9 @@ export function selectTargets(changes: Change[], graph: Graph, options: { all?: 
 const RUST_LIBRARY = /^rust_(library|proc_macro|shared_library|static_library)$/;
 const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_library)$/;
 
+/** A target of a web package (bazel/web.bzl), which the Rust checks leave out; `Web tests` selects it. */
+const isWeb = (rule: Rule) => rule.tags.includes("web");
+
 /** The changed Rust code and what depends on it: what to build, lint, run and link. */
 export type ChangedScope = {
   scope: "everything" | "changed" | "none";
@@ -349,7 +352,7 @@ function readFilesOf(files: ReadonlySet<string>, rust: Rule[], graph: Graph): Se
 
 /** The scope of the changed `rules` and of the `dependents` they have elsewhere. */
 function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph, dependents: Rule[] = []): ChangedScope {
-  const real = rules.filter((r) => !isCanary(r));
+  const real = rules.filter((r) => !isCanary(r) && !isWeb(r));
   const built = real.filter((r) => !isManual(r));
   const linted = real.filter((r) => isManual(r) && !isTest(r) && isRust(r));
   const checked = [...built, ...linted];
@@ -385,9 +388,9 @@ function librariesOf(rules: Rule[], graph: Graph): Rule[] {
   return [...used].filter((r) => RUST_LIBRARY.test(r.kind));
 }
 
-/** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual` out. */
+/** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual` and the web packages' targets out. */
 function split(mode: Selection["mode"], reason: string, seeds: string[], rules: Rule[]): Selection {
-  const kept = rules.filter((r) => !isManual(r));
+  const kept = rules.filter((r) => !isManual(r) && !isWeb(r));
   return {
     mode,
     reason,
