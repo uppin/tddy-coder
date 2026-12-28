@@ -27,8 +27,8 @@ worktree-service→remote-shell · P506 sandbox-runner→pty · P557 terminal-rp
 - Classes touched: deep `tddy-pty`, `tddy-terminal-rpc`, `tddy-remote-shell`, `tddy-cli-sessions`, `tddy-tool-engine`,
   `tddy-worktree-service`, `tddy-sandbox-runner`, `tddy-tools`, `tddy-service`, `tddy-session-lifecycle`. Wiring:
   `tddy-daemon`, `tddy-tools-cli`. New: interfaces `//packages/tddy-pty/api`, `//packages/tddy-terminal-rpc/api`;
-  library `tddy-pty-terminal`; tests-only `tddy-tool-engine-whole-wiring-tests`,
-  `tddy-worktree-service-whole-wiring-tests`. **Adds no deep→implementation edge and no allowlist row.**
+  library `tddy-pty-terminal`; tests-only `tddy-worktree-service-whole-wiring-tests`. The existing
+  `tddy-tool-engine-whole-wiring-tests` gets one more test file. **Adds no deep→implementation edge and no allowlist row.**
   session-lifecycle already has `P299 → tddy-remote-shell` and gets one more use of it (step C3).
 - Out of scope: P344, P434, P443 coder→pty, P421 agent-launch→pty, P21/P299 (remote-shell), P33/P82/P150/P312
   (terminal-rpc). tddy-tool-engine is already over 10k (11,871 prod). This PR takes about 10 lines out of it, so no
@@ -45,7 +45,7 @@ None blocking. Files shared with parallel nodes, so whoever lands second rebases
 `tddy-daemon/src/runtime/mount_entries.rs` (SB2: :276, ours :215); root `Cargo.toml`, root `BUILD.bazel`, `crates.json`.
 
 ## Plan
-All lines are at master `f25693e35`. "api path" means `tddy_<crate>_api::api::X`. The implementation re-exports
+All lines are at master `d9d2da8b9` (after #1487 put tddy-pty and terminal-rpc on the `Tasks` port). "api path" means `tddy_<crate>_api::api::X`. The implementation re-exports
 every moved name at its old path (`pub use tddy_<crate>_api::api; pub use api::{…};`), so unlisted callers stay
 as they are.
 
@@ -62,29 +62,27 @@ A1. New library part `packages/tddy-pty/terminal`: Cargo `tddy-pty-terminal`, li
     terminal_writer};`. Note that the module and the fn share the name, as they do today. `runtime.rs:619` keeps
     `crate::terminal_writer::terminal_writer`.
 A2. New `packages/tddy-pty/api` (`tddy_rust_api(crate_name = "tddy_pty", crates = ["bytes", "portable-pty", "tokio"],
-    proc_macro_crates = ["async-trait"], deps = ["//packages/tddy-task/contract:tddy-task-contract",
-    "//packages/tddy-task/handle:tddy-task-handle"])`). Move these verbatim: `runtime.rs:28-29` DEFAULT_TERM_ROWS/COLS,
-    `:51-65` PtySpawnSpec, `:68-77` PtyEnvBase, `:83` PtyExitHook, `:86-90` PtyReady; `registry.rs:11-80`
-    PtyControl and PtyRegistry, with the test `:82-121`; `exit_status.rs:9` REPORTED_EXIT_TAIL_BYTES and `:28-74`
-    ExitCodeInOutput, whose `read_from_capture` (`:61`) becomes `pub` because runtime.rs calls it across crates.
-    The `ExitCodeInOutput` tests of `exit_status.rs:78-` move too. `task_status_of` (`:13`) stays.
-    Imports: `TaskId`, `TaskStatus`, `TerminalCapture`, `TaskHandle` come from `tddy_task_handle`
-    (`handle/src/lib.rs:19,20-22,28-31`), and `Tasks` from `tddy_task_contract` (`contract/src/lib.rs:15`).
-    Add the port, which replaces `PtyRuntime::spawn_with_exit_hook(registry: &TaskRegistry, pty_registry: &PtyRegistry,
-    spec: PtySpawnSpec, ready_tx: oneshot::Sender<Result<PtyReady, String>>, exit_hook: Option<PtyExitHook>) ->
-    Arc<TaskHandle>` (runtime.rs:107):
+    proc_macro_crates = ["async-trait"], deps = ["//packages/tddy-task/api", "//packages/tddy-task/terminal:tddy-task-terminal"])`,
+    the same two deps tddy-pty has today, `tddy-pty/BUILD.bazel:6-7`). Move these verbatim: `runtime.rs:29-31`
+    DEFAULT_TERM_ROWS/COLS, `:53-67` PtySpawnSpec, `:70-79` PtyEnvBase, `:85` PtyExitHook, `:87-92` PtyReady;
+    `registry.rs:11-81` PtyControl and PtyRegistry, while its test `:83-122` stays in tddy-pty as
+    `tests/pty_registry.rs`, because it opens a real pty; `exit_status.rs:10` REPORTED_EXIT_TAIL_BYTES and `:29-75`
+    ExitCodeInOutput, whose `read_from_capture` (`:62`) becomes `pub` because runtime.rs calls it across crates.
+    The `ExitCodeInOutput` tests of `exit_status.rs:79-` move too. `task_status_of` (`:14`) stays.
+    Imports, as tddy-pty writes them today: `TaskId`, `TaskStatus`, `TaskHandle`, `Tasks` come from
+    `tddy_task_api::api` (`tddy-task/api/mod.rs:15-22`, `pub use tddy_task_contract::{…Tasks…}` and
+    `pub use tddy_task_handle::{…TaskHandle, TaskId…TaskStatus…}`), and `TerminalCapture` from `tddy_task_terminal`
+    (`tddy-task/terminal/src/lib.rs:16-19`). Add the port, which replaces
+    `PtyRuntime::spawn_with_exit_hook(tasks: &dyn Tasks, pty_registry: &PtyRegistry, spec: PtySpawnSpec, ready_tx:
+    oneshot::Sender<Result<PtyReady, String>>, exit_hook: Option<PtyExitHook>) -> Arc<TaskHandle>` (runtime.rs:109):
     `#[async_trait] pub trait PtySpawner: Send + Sync { async fn spawn_with_exit_hook(&self, tasks: &dyn Tasks,
     pty_registry: &PtyRegistry, spec: PtySpawnSpec, ready_tx: oneshot::Sender<Result<PtyReady, String>>, exit_hook:
     Option<PtyExitHook>) -> Arc<TaskHandle>; }`
     tddy-pty: `has_api = True`, and `lib.rs` re-exports each moved name at `tddy_pty::` and `tddy_pty::runtime::` /
     `::registry::` / `::exit_status::` (cli-sessions uses `tddy_pty::runtime::{PtyReady, DEFAULT_TERM_*}`).
-A3. tddy-pty `runtime.rs:96,107`: `registry: &TaskRegistry` becomes `&dyn Tasks`. At `:121-124`, `registry.spawn(body,
-    spec.kind, spec.session_id, vec![channel])` becomes `registry.spawn_with(Box::new(body), TaskSpec { kind:
-    spec.kind, session_id: spec.session_id, channels: vec![channel], ..Default::default() })`, the same defaults
-    `TaskRegistry::spawn` (`tddy-task/src/registry.rs:227`) uses (as in T1 #1540 § 1). `adopt_with_exit_hook`
-    (`:131`) is unchanged. In the new `src/spawner.rs`, `pub struct NativePtySpawner;` implements `PtySpawner` by
-    delegating to `PtyRuntime::spawn_with_exit_hook`, and is re-exported from `lib.rs`. `&TaskRegistry` callers
-    coerce: coder `terminal_manager.rs:125`, pty tests.
+A3. tddy-pty already takes `&dyn Tasks` (#1487). In the new `src/spawner.rs`, `pub struct NativePtySpawner;`
+    implements `PtySpawner` by delegating to `PtyRuntime::spawn_with_exit_hook` (runtime.rs:109), and is
+    re-exported from `lib.rs`. `adopt_with_exit_hook` (`:137`) is unchanged.
 A4. sandbox-runner (P506): `runner.rs:63` becomes `use tddy_pty_terminal::strip_resize as strip_resize_escape;`,
     and `:1179` becomes `tddy_pty_terminal::terminal_writer(…)`. In BUILD/Cargo, `//packages/tddy-pty` is
     replaced by `//packages/tddy-pty/terminal:tddy-pty-terminal` (Cargo `tddy-pty-terminal = { path = "../tddy-pty/terminal" }`).
@@ -99,27 +97,29 @@ B1. New `packages/tddy-terminal-rpc/api` (`crate_name = "tddy_terminal_rpc"`, cr
     `crate::service::…` (via ports.rs `pub use`), `crate::session::…` (`bridge.rs:412` keeps
     `crate::session::unsized_screen_refusal`), `crate::pty_relay::PtyRelayConfig` and `lib.rs:56-63`.
     `has_api = True`.
-B2. Move the os-user wrapper to tddy-cli-sessions: `pty_runtime.rs:46-215` (PtySpawnSpec, PtyRuntime,
-    FailedSpawnBody, ResolvedArgvEnv, resolve_final_argv_env{,_as}) and its tests `:216-420` go into the new
+B2. Move the os-user wrapper to tddy-cli-sessions: `pty_runtime.rs:47-218` (PtySpawnSpec at :50, PtyRuntime at :74
+    with `spawn` :77 and `spawn_with_exit_hook` :89, FailedSpawnBody, ResolvedArgvEnv, resolve_final_argv_env{,_as}
+    :159-217) and its tests `:219-424` go into the new
     `tddy-cli-sessions/src/pty_runtime.rs` (`pub mod pty_runtime;` in `lib.rs`). They call `tddy_pty::PtyRuntime`
     as before (P434 stays), with `crate::tddy_user_config::spawn_path_extra_for_home` replaced by
     `tddy_daemon_kernel_privilege::spawn_path_extra_for_home` (re-exported at `tddy-terminal-rpc/src/tddy_user_config.rs:8-10`).
-    terminal-rpc's `pty_runtime.rs` keeps only `:1-26` (the privilege re-exports, so
+    terminal-rpc's `pty_runtime.rs` keeps only `:1-28` (the privilege re-exports, so
     `tddy_session_lifecycle::pty_runtime::ResolvedPtyUser` stays valid: `session-lifecycle/src/lib.rs:89`) and
     `pub use tddy_pty_api::api::{PtyReady, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS};`.
-B3. `local_pty_relay.rs:18` `run(argv, cwd, env)` becomes `run(pty: &dyn PtySpawner, argv, cwd, env)`.
-    `spawn_local_pty_task` (`:72`) takes `pty`, and `:94` becomes `pty.spawn_with_exit_hook(&registry, &pty_registry,
-    spec, ready_tx, None)`. `:12`, `:79` and `:90` use api paths. `pty_relay.rs:96`
-    `run_pty_relay(config, connector)` gains `pty: Arc<dyn PtySpawner>`, passed through `run_local_pty`
-    (`:128-131`). In BUILD, `//packages/tddy-pty` is replaced by `//packages/tddy-pty/api`. Move
-    `tests/local_pty_relay.rs` to `tddy-tools-cli/tests/`, passing `&tddy_pty::NativePtySpawner`.
+B3. `local_pty_relay.rs:24` `run(argv, cwd, env, tasks: Arc<dyn TasksFactory>)` gains `pty: Arc<dyn PtySpawner>`
+    after `tasks`. `spawn_local_pty_task` (`:83`) takes it too, and `:102` becomes `pty.spawn_with_exit_hook(&*registry,
+    &pty_registry, spec, ready_tx, None)`. `:16`, `:88` and `:98` use api paths. `pty_relay.rs:97`
+    `run_pty_relay(config, connector, tasks)` gains `pty: Arc<dyn PtySpawner>`, passed through `run_local_pty`
+    (`:130-132`). In BUILD, `//packages/tddy-pty` (`:8`) is replaced by `//packages/tddy-pty/api`. Move
+    `tests/local_pty_relay.rs` to `tddy-tools-cli/tests/`, passing `Arc::new(tddy_pty::NativePtySpawner)`.
 B4. cli-sessions (P66): `cli_session_manager.rs:34,48`, `control_lease.rs:2-3`, `terminals.rs:12`, `pty_spawn.rs:21`,
     `tmux.rs:44` and `pty_terminal_service.rs:149` take api paths. `pty_spawn.rs:19,23` become
     `crate::pty_runtime::{PtyRuntime, PtySpawnSpec}`. In BUILD, `//packages/tddy-terminal-rpc` is replaced by
     `//packages/tddy-terminal-rpc/api`.
-B5. tools (P382): delete `tddy-tools/src/pty_relay.rs:137-142` (`run_pty_relay`), make `into_config` (`:144-145`)
-    `pub`, and import `PtyRelayConfig` from the api (`:42`). tools-cli `main.rs:358` becomes
-    `tddy_terminal_rpc::pty_relay::run_pty_relay(s.into_config(), connector, Arc::new(tddy_pty::NativePtySpawner)).await?`.
+B5. tools (P382): delete `tddy-tools/src/pty_relay.rs:135-143` (`run_pty_relay`), make `into_config` (`:146`)
+    `pub`, and import `PtyRelayConfig` from the api (`:42`). tools-cli `main.rs:358-364` becomes
+    `tddy_terminal_rpc::pty_relay::run_pty_relay(s.into_config(), connector, <the TasksFactory it passes today>,
+    Arc::new(tddy_pty::NativePtySpawner)).await?`. If tddy-tools no longer names `tddy_task_contract`, drop that dep.
     tools-cli BUILD gains `//packages/tddy-terminal-rpc` and `//packages/tddy-pty`. tools BUILD replaces
     terminal-rpc with its api.
 B6. T27: in `tddy-service/BUILD.bazel:25`, `//packages/tddy-terminal-rpc:proto` becomes the file label
@@ -143,12 +143,13 @@ C2. tool-engine: `start_ledger/progress_fold.rs:51,61-63` and `start_ledger/remo
     `//packages/tddy-remote-shell/redact:tddy-remote-shell-redact`. Drop `tests/remote_shell_exec_acceptance.rs`
     from `nonhermetic_tests`.
 C3. session-lifecycle `connection_service/local_exec_tools.rs:189,200` pass `&tddy_remote_shell::OpenSshShells`.
-C4. tool-engine tests: move `remote_shell_exec_acceptance.rs:30-87` (StandInBuildbox and the first test) and
-    `:122-166` (`RemoteShell::new` becomes `RemoteShell::over(Arc::new(SshShell::new(…)), …)`) to
-    `tests/remote_shell_over_ssh_acceptance.rs` in the new `packages/tddy-tool-engine/whole/wiring-tests`. That
-    package is `wiring_tests_only`, shaped like `tddy-daemon-rpc/whole/wiring-tests`, with dev deps tool-engine,
-    remote-shell, task, fs-testing and the host-tools nonhermetic tag. Register it like A1. The test at `:186`
-    passes a test-local `SshShells` returning `InMemoryShell`. The other `tddy_remote_shell::` names become api paths.
+C4. tool-engine tests: move `remote_shell_exec_acceptance.rs:22-88` (StandInBuildbox and the first test) and
+    `:123-167` (`RemoteShell::new` becomes `RemoteShell::over(Arc::new(SshShell::new(…)), …)`) to
+    `tests/remote_shell_over_ssh_acceptance.rs` in the existing `packages/tddy-tool-engine/whole/wiring-tests`
+    (on master since #1487, `tddy-tool-engine-whole-wiring-tests`). It gains dev deps `//packages/tddy-remote-shell`
+    and `//packages/tddy-task/contract:tddy-task-contract` (for `MemTasks`: copy the `registry()` helper at `:19`, and
+    `TARGET_WORKTREE` at `:24` if the staying tests still use it), and `nonhermetic_tag = "host-tools"` for that file. The test at `:187` passes a test-local `SshShells`
+    returning `InMemoryShell`. The other `tddy_remote_shell::` names become api paths.
 C5. worktree-service: `RealPackSpawner` (`child_relay.rs:36-39`) gains `pub ssh_shells: Option<Arc<dyn SshShells>>`.
     `GitChildRelay::spawn_pack_verb(git, execution, argv, env)` (`:84`) gains `ssh_shells: Option<&dyn SshShells>`
     after `git`. The Remote arm (`:95-107`) uses `ssh.ssh_shell(ssh_config_host)`, and `None` there is
