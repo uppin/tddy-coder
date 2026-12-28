@@ -167,6 +167,7 @@ fn a_codebase_holding_no_agent_guidance() -> (
         ],
         A_GENEROUS_CONTEXT_CAP,
         std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_sandbox_testing::a_sandbox_ports().context_tree,
     );
     (repo, source)
 }
@@ -509,6 +510,7 @@ impl FacilitatingDaemon {
                 )),
                 &[("claude", claude_stub.as_path())],
             ),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_staging_base_dir(staging.path().to_path_buf())
         .with_session_rooms(rooms)
@@ -884,6 +886,9 @@ async fn a_split_agent_is_wired_to_the_session_room_rather_than_the_lobby() {
     // When its agent's remote-tool wiring is prepared, with the checkout placed on another daemon
     let wiring = tddy_session_lifecycle::split_session::prepare_split_agent_wiring(
         &tddy_fs_testing::DiskFs,
+        tddy_sandbox_testing::a_sandbox_ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         daemon.split_rooms.as_ref(),
         &daemon.config,
@@ -942,6 +947,9 @@ async fn a_split_agent_addresses_the_daemon_that_hosts_its_room() {
     // When its agent's remote-tool wiring is prepared, with the checkout placed on another daemon
     let wiring = tddy_session_lifecycle::split_session::prepare_split_agent_wiring(
         &tddy_fs_testing::DiskFs,
+        tddy_sandbox_testing::a_sandbox_ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         daemon.split_rooms.as_ref(),
         &daemon.config,

@@ -46,6 +46,7 @@ fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         crate::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
 }
 

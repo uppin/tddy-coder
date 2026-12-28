@@ -147,7 +147,6 @@ impl DaemonSessionHost {
             self.task_registry.clone(),
             Arc::clone(&self.workspace_sandboxes),
             Arc::clone(&self.workspace_sandbox_provisioner),
-            std::sync::Arc::new(self.sandbox_ports.clone()),
             Arc::clone(&self.registries.jail_relaunch),
             Arc::clone(&self.registries.hosted_agent_clones),
             Arc::new(super::local_exec_tools::BackendUserToolShells::new(

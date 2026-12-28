@@ -98,6 +98,7 @@ fn minimal_service(config: DaemonConfig, stub: &str, sessions_base: PathBuf) -> 
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         agents,
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
 }
 

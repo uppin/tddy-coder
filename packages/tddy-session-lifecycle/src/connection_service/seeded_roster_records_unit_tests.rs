@@ -46,6 +46,7 @@ fn a_daemon_with_no_peers(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHos
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         crate::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
 }
 

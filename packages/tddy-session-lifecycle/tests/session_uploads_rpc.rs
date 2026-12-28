@@ -315,6 +315,7 @@ fn test_service(
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     ))
     .session_files_service()
 }
@@ -326,11 +327,7 @@ async fn list_session_uploads_returns_previously_uploaded_files() {
     let base = tempfile::tempdir().unwrap();
     upload_one(base.path(), UPLOAD_A, "report.pdf", b"Hello!");
     upload_one(base.path(), UPLOAD_B, "diagram.png", b"PNG");
-    let service = test_service(
-        base.path().to_path_buf(),
-        &os_user,
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(base.path().to_path_buf(), &os_user);
 
     // When
     let resp = service
@@ -352,11 +349,7 @@ async fn list_session_uploads_returns_previously_uploaded_files() {
 async fn list_session_uploads_rejects_an_invalid_session_token() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service
@@ -375,11 +368,7 @@ async fn list_session_uploads_rejects_an_invalid_session_token() {
 async fn delete_session_upload_rejects_an_invalid_session_token() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service

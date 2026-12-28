@@ -191,6 +191,7 @@ fn a_session_host(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         coding_agents,
+        tddy_sandbox_testing::a_sandbox_ports(),
     ));
     host.install_sandbox_rpc_bridge();
     host

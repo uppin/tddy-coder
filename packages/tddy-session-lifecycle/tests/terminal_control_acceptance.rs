@@ -86,6 +86,7 @@ fn make_service(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     let sessions = tempfile::tempdir().unwrap();
     (service.terminal_session_service(), cfg_dir, sessions)

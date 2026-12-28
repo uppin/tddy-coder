@@ -143,6 +143,7 @@ allowed_tools:
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_credential_vaults(vaults_holding_ada(vault_dir))
 }

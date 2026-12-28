@@ -166,6 +166,7 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::clone(&manager),
             agents,
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_session_tokens(this_daemons_session_tokens().clone()),
     );

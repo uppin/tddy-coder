@@ -93,6 +93,7 @@ fn minimal_service(
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_staging_base_dir(staging_base)
 }

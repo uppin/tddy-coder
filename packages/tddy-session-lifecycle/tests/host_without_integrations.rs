@@ -121,6 +121,7 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", claude.as_path())],
         ),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     AHostWithNothingWired {
         host,

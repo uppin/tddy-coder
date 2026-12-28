@@ -13,6 +13,7 @@ path = "src/lib.rs"
 local-model = ["tddy-agent-launch/local-model"]
 
 [dependencies]
+tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 anyhow = "1"
 tempfile = "3"

@@ -385,6 +385,7 @@ impl ADaemonWithATarget {
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::clone(&manager),
             coding_agents_over(&self.sessions_base),
+            tddy_sandbox_testing::a_sandbox_ports(),
         );
         if let Some(shells) = shells {
             host = host.with_tab_target_shell(shells);

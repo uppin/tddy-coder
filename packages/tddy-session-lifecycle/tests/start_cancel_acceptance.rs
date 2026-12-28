@@ -75,6 +75,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", Path::new("/bin/cat"))],
         ),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
 }
 

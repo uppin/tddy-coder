@@ -196,6 +196,7 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
                 )),
                 &[("claude", Path::new("/bin/cat"))],
             ),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_session_tokens(this_daemons_session_tokens().clone()),
     ))

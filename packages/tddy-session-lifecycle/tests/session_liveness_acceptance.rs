@@ -386,6 +386,7 @@ fn session_host(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         agents,
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
 }
 

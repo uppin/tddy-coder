@@ -140,6 +140,7 @@ fn a_host_with_a_vault_settle(
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_trunk_watch(
         Arc::new(SessionNotificationBus::new()),

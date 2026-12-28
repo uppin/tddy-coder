@@ -237,6 +237,7 @@ fn a_codebase_host_in_a_common_room() -> ACodebaseHostInACommonRoom {
         Arc::new(NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_session_reach(Arc::new(ASessionRoomThatOpens));
 

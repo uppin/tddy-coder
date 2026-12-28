@@ -103,6 +103,7 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", &stub)],
         ),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     let orchestrator = Orchestrator {

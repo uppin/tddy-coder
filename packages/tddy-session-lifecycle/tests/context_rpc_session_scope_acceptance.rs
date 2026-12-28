@@ -118,13 +118,10 @@ async fn a_session_paired_with(split_agent: Option<SplitAgentPlacement>) -> ASes
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().expect("sessions tempdir");
     register_project(sessions.path(), repo.path());
-    let service = std::sync::Arc::new(
-        test_service(
-            sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
-        ),
+    let service = std::sync::Arc::new(test_service(
+        sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    ));
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

@@ -278,6 +278,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
                 )),
                 &[("claude", agent_binary.as_path())],
             ),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_session_rooms(rooms.clone())
         .with_session_delta_stores(Arc::new(RoomsHostedByThisDaemon::new(rooms)))

@@ -67,6 +67,7 @@ fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> TestDaemon {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )))
 }
 

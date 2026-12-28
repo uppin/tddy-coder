@@ -110,6 +110,7 @@ async fn a_world_with_a_running_main_terminal() -> World {
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .terminal_session_service();
     World {
