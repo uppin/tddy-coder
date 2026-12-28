@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use tddy_task::{TaskId, TaskRegistry};
+use tddy_task::{TaskId, Tasks};
 
 /// The kind of a host-start task.
 pub const HOST_START_TASK_KIND: &str = "host_start";
@@ -148,13 +148,13 @@ pub trait HostLifecycle: Send + Sync {
     /// Start the host as a kept task recorded for `requested_by` (a session id).
     async fn start(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError>;
     /// Stop the host as a kept task recorded for `requested_by`.
     async fn stop(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError>;
     /// Schedule the host to shut down at `at_unix_ms`; answers the state after the change.
@@ -312,7 +312,7 @@ impl HostLifecycle for NoLifecycle {
 
     async fn start(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let _ = (tasks, requested_by);
@@ -324,7 +324,7 @@ impl HostLifecycle for NoLifecycle {
 
     async fn stop(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let _ = (tasks, requested_by);

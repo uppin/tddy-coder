@@ -176,7 +176,7 @@ fn a_host_service(data: &tempfile::TempDir, bin: &tempfile::TempDir) -> HostServ
     .with_host_lifecycles(Arc::new(HostLifecycles::new(Arc::new(TheDevboxKind {
         coder_cli,
     }))))
-    .with_task_registry(TaskRegistry::new())
+    .with_tasks(std::sync::Arc::new(TaskRegistry::new()))
 }
 
 fn an_op_on(host_id: &str) -> Request<HostLifecycleOpRequest> {

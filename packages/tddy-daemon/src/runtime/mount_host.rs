@@ -158,7 +158,7 @@ impl BuildContext {
                     host_service,
                     vaults,
                     Arc::clone(user_resolver),
-                    self.registries.shared_cli_manager.task_registry(),
+                    Arc::new(self.registries.shared_cli_manager.task_registry()),
                     tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
                 );
             }

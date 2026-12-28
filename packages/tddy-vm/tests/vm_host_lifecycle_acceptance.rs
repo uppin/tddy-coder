@@ -13,7 +13,10 @@ use pretty_assertions::assert_eq;
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostPower, HOST_START_TASK_KIND,
 };
-use tddy_task::{LogStream, Retention, TaskHandle, TaskRegistry, TaskStatus, LABEL_HOST};
+use tddy_task_api::api::Tasks;
+use tddy_task_api::api::{Retention, TaskHandle, TaskStatus, LABEL_HOST};
+use tddy_task_contract::MemTasks;
+use tddy_task_handle::LogStream;
 use tddy_vm::host_lifecycle::{vm_host_id, VmHostLifecycle};
 use tddy_vm::ProcessProbe;
 use vm_host_support::*;
@@ -31,13 +34,16 @@ fn the_build_box(manager: Arc<tddy_vm::VmManager>, processes: &TheProcesses) -> 
 }
 
 async fn wait_terminal(handle: &TaskHandle) -> TaskStatus {
-    let mut status = handle.status_watch();
+    // Polls on the deadline rather than awaiting one watch wake: under the parallel load of a
+    // full test binary the single wake of a watch send can be delivered seconds late, long
+    // after the body has finished.
     tokio::time::timeout(WAIT, async {
         loop {
-            if status.borrow().is_terminal() {
-                return status.borrow().clone();
+            let status = handle.status();
+            if status.is_terminal() {
+                return status;
             }
-            status.changed().await.expect("status channel open");
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
     })
     .await
@@ -62,7 +68,7 @@ async fn starting_a_vm_host_returns_a_task_whose_log_shows_boot_progress_and_end
     let dir = tempfile::tempdir().unwrap();
     let processes = TheProcesses::default();
     let build_box = the_build_box(a_manager(&dir, &processes, None), &processes);
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When
     let started = build_box
@@ -103,7 +109,7 @@ async fn a_failed_boot_fails_the_task_with_the_boot_error() {
         a_manager(&dir, &processes, Some("qemu: could not open disk image")),
         &processes,
     );
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When
     let started = build_box
@@ -133,7 +139,7 @@ async fn stopping_a_vm_host_returns_a_task_that_ends_when_its_process_is_gone() 
     let manager = a_manager(&dir, &processes, None);
     manager.start(VM).await.expect("boots");
     let build_box = the_build_box(manager, &processes);
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When
     let stopped = build_box

@@ -71,9 +71,9 @@ impl HostServiceImpl {
                 "this daemon was started without host lifecycles",
             ));
         };
-        let Some(registry) = &self.task_registry else {
+        let Some(registry) = &self.tasks else {
             return Err(Status::failed_precondition(
-                "this daemon was started without a task registry",
+                "this daemon was started without a task source",
             ));
         };
 
@@ -82,7 +82,7 @@ impl HostServiceImpl {
             .await
             .map_err(lifecycle_status)?;
         let started = lifecycle
-            .start(registry, &req.requested_by_session_id)
+            .start(registry.as_ref(), &req.requested_by_session_id)
             .await
             .map_err(lifecycle_status)?;
         let state_after = lifecycle.state().await.ok();
@@ -113,9 +113,9 @@ impl HostServiceImpl {
                 "this daemon was started without host lifecycles",
             ));
         };
-        let Some(registry) = &self.task_registry else {
+        let Some(registry) = &self.tasks else {
             return Err(Status::failed_precondition(
-                "this daemon was started without a task registry",
+                "this daemon was started without a task source",
             ));
         };
 
@@ -124,7 +124,7 @@ impl HostServiceImpl {
             .await
             .map_err(lifecycle_status)?;
         let started = lifecycle
-            .stop(registry, &req.requested_by_session_id)
+            .stop(registry.as_ref(), &req.requested_by_session_id)
             .await
             .map_err(lifecycle_status)?;
         let state_after = lifecycle.state().await.ok();

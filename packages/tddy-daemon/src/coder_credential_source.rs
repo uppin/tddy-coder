@@ -111,7 +111,7 @@ pub fn wire_coder(
     host_service: tddy_host_service::HostServiceImpl,
     vaults: Arc<tddy_credentials::SessionVaults>,
     user_resolver: tddy_daemon_kernel::SessionUserResolver,
-    task_registry: tddy_task::TaskRegistry,
+    task_registry: std::sync::Arc<dyn tddy_task::Tasks>,
     daemon_instance_id: String,
 ) -> tddy_host_service::HostServiceImpl {
     let coder_accounts = Arc::new(CoderAccounts::new(
@@ -144,7 +144,7 @@ pub fn wire_coder(
                 ),
             )),
         ))
-        .with_task_registry(task_registry)
+        .with_tasks(task_registry)
 }
 
 impl CoderCredentialSource for VaultCoderCredentialSource {
