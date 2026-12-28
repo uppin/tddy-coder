@@ -734,8 +734,7 @@ bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
 
 # The npm packages of pnpm-lock.yaml, fetched from the registry by checksum. No package runs an
 # install script: pnpm-workspace.yaml's onlyBuiltDependencies is empty, so no lifecycle hook runs
-# (scripts/web-lockfile.ts holds the packages whose script would run under `bun install`, and how
-# each is covered).
+# (scripts/web-install-scripts.json lists the packages that have one, and how each is covered).
 npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
 npm.npm_translate_lock(
     name = "npm",

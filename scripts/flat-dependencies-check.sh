@@ -7,7 +7,7 @@
 # Runs //tools/flat-dependencies:guard_test (the edges of every target below packages/, read by the genquery
 # //:flat_dependency_rules, against tools/flat-dependencies/crates.json and allowlist.json) and :lines_test the
 # way every script runs Bazel (scripts/bazel-run.sh), then lists the packages over or near the
-    10|# 10,000-line limit. The size list is information for rule 10 of docs/dev/guides/flat-dependencies.md: it never fails.
+# 10,000-line limit. The size list is information for rule 10 of docs/dev/guides/flat-dependencies.md: it never fails.
 # Exit 0 only when the guard passes.
 set -euo pipefail
 

@@ -1,99 +1,67 @@
 #!/usr/bin/env bash
-# Point Bazel's npm downloads at the npm registry a host's own npm settings name.
+# Make Bazel download npm packages from this host's private npm registry.
 #
 #   scripts/bazel-host-registry.sh
 #
-# It reads the last `registry=` line of ~/.npmrc (never a token), writes ~/.config/bazel/downloads.cfg
-# with that registry in place of the public one and the public one blocked, and ~/.config/bazel/
-# tddy.bazelrc, which names that file as Bazel's --downloader_config. ~/.bazelrc gets one try-import
-# line, so a plain `bazel` reads the settings too. The repository's scripts pass --nohome_rc, so
-# ~/.bazelrc does not reach them; scripts/bazel-run.sh names the settings itself with --bazelrc= when
-# the file exists, and so does tddy-code-restructuring.
+# For a host that cannot reach registry.npmjs.org, which the repository names. The registry is the
+# `registry=` line of ~/.npmrc; no token is read. The script writes
 #
-# Bazel obeys one downloader file only, the last one named. The rewrite and block lines of every
-# file the host already names — in ~/.bazelrc, in an earlier ~/.config/bazel/downloads.cfg and in
-# the user.bazelrc of the worktree this runs in — move into the one file, with its npm lines
-# replaced, never doubled.
+#   ~/.config/bazel/downloads.cfg   sends registry.npmjs.org to that registry, and blocks it: when the
+#                                   private registry does not answer, the download fails
+#   ~/.config/bazel/tddy.bazelrc    names that file to Bazel
+#   ~/.bazelrc                      gets one line that imports it, for a plain `bazel`
 #
-# A host that names no registry, or the public one, is told so and nothing is written.
+# The repository's own scripts run Bazel with --nohome_rc, so scripts/bazel-run.sh and
+# tddy-code-restructuring name tddy.bazelrc themselves.
+#
+# Bazel obeys one downloader file, the last one named. So the lines of the files this host already
+# names, in ~/.bazelrc and in the checkout's user.bazelrc, are taken over (a crates proxy, say).
+# Running it again changes nothing.
 set -euo pipefail
 
-say() { echo "bazel-host-registry: $*"; }
-
-CONFIG="$HOME/.config/bazel/downloads.cfg"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DOWNLOADS="$HOME/.config/bazel/downloads.cfg"
 SETTINGS="$HOME/.config/bazel/tddy.bazelrc"
 BAZELRC="$HOME/.bazelrc"
 
-# --- the registry, and nothing else, of ~/.npmrc ---
-
 registry=""
 if [[ -f "$HOME/.npmrc" ]]; then
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    case "$line" in registry=*) registry="${line#registry=}" ;; esac
-  done <"$HOME/.npmrc"
+  registry="$(sed -n 's/^[[:space:]]*registry[[:space:]]*=[[:space:]]*//p' "$HOME/.npmrc" | tail -n 1)"
 fi
-case "$registry" in
-  https://registry.npmjs.org/* | http://registry.npmjs.org/* | "")
-    say "no private npm registry in $HOME/.npmrc; Bazel keeps the public one nothing is written for"
-    exit 1
-    ;;
-esac
 host="${registry#*://}"
 host="${host%/}"
+if [[ -z "$host" || "$host" = registry.npmjs.org ]]; then
+  echo "bazel-host-registry: no private npm registry in $HOME/.npmrc, so nothing was written" >&2
+  exit 1
+fi
 
-# --- the rewrite and block lines of the downloader files the host already has ---
-
-lines=()
-
-# Takes the rewrite and block lines of one downloader config, without its npm lines: they are
-# replaced below, never doubled.
-take_lines() {
-  local file="$1" line
-  [[ -f "$file" ]] || return 0
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    case "$line" in
-      rewrite* | block*)
-        case "$line" in *registry.npmjs.org*) ;; *) lines+=("$line") ;; esac
-        ;;
-    esac
-  done <"$file"
+# The downloader files that are in use, each once.
+named_files() {
+  local rc
+  for rc in "$BAZELRC" "$ROOT/user.bazelrc"; do
+    [[ ! -f "$rc" ]] || sed -n 's/^[^#]*--downloader_config=\([^[:space:]]*\).*/\1/p' "$rc"
+  done
+  echo "$DOWNLOADS"
 }
 
-# The downloader files ~/.bazelrc and the worktree's user.bazelrc name. The worktree is where this
-# script sits: its scripts/ is one level below the root.
-for rc in "$BAZELRC" "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/user.bazelrc"; do
-  [[ -f "$rc" ]] || continue
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    case "$line" in
-      *--downloader_config=*) take_lines "${line#*--downloader_config=}" ;;
-    esac
-  done <"$rc"
-done
-take_lines "$CONFIG"
+wanted="$(
+  while IFS= read -r file; do
+    [[ ! -f "$file" ]] || grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' -e 'registry\.npmjs\.org' "$file" || true
+  done < <(named_files) | awk '!seen[$0]++'
+  echo "rewrite registry.npmjs.org/(.*) $host/\$1"
+  echo "block registry.npmjs.org"
+)"
 
-# The host's registry in the public one's place, and the public one blocked: an unreachable private
-# registry fails the download, and nothing falls back.
-lines+=("rewrite registry.npmjs.org/(.*) $host/\$1" "block registry.npmjs.org")
+mkdir -p "$(dirname "$DOWNLOADS")"
+printf '%s\n' "$wanted" >"$DOWNLOADS"
+echo "common --downloader_config=$DOWNLOADS" >"$SETTINGS"
 
-# --- the three files, each only when it changes ---
-
-wanted="$(printf '%s\n' "${lines[@]}" | awk '!seen[$0]++')"
-if [[ ! -f "$CONFIG" ]] || [[ "$(cat "$CONFIG")" != "$wanted" ]]; then
-  mkdir -p "$(dirname "$CONFIG")"
-  printf '%s\n' "$wanted" >"$CONFIG"
+import="try-import $SETTINGS"
+if ! grep -qxF "$import" "$BAZELRC" 2>/dev/null; then
+  # A last line without its newline must not swallow this one.
+  [[ ! -s "$BAZELRC" || -z "$(tail -c 1 "$BAZELRC")" ]] || echo >>"$BAZELRC"
+  echo "$import" >>"$BAZELRC"
 fi
 
-line="common --downloader_config=$CONFIG"
-if [[ ! -f "$SETTINGS" ]] || ! grep -qxF "$line" "$SETTINGS"; then
-  mkdir -p "$(dirname "$SETTINGS")"
-  printf '%s\n' "$line" >"$SETTINGS"
-fi
-
-import_line="try-import $SETTINGS"
-if [[ ! -f "$BAZELRC" ]] || ! grep -qxF "$import_line" "$BAZELRC"; then
-  printf '%s\n' "$import_line" >>"$BAZELRC"
-fi
-
-say "wrote $CONFIG: npm downloads go to $registry, and registry.npmjs.org is blocked"
-say "wrote $SETTINGS"
-say "$BAZELRC imports the settings"
+echo "bazel-host-registry: npm packages now come from $host, and never from registry.npmjs.org"
+echo "bazel-host-registry: wrote $DOWNLOADS and $SETTINGS, which $BAZELRC imports"

@@ -1,8 +1,8 @@
 #!/bin/bash
 # The runner of a web package's `:unit` target (bazel/web.bzl): the package's tests, with the pinned
 # bun, the package's own bunfig.toml, and the preload of the root bunfig (scripts/test-each.ts) added
-# to it, since bun reads one config and the root one is not this package's. No Node and no network:
-# bun is its own runtime, and Bazel hands the test no network. The JUnit XML goes to XML_OUTPUT_FILE.
+# to it, since bun reads one config and the root one is not this package's. The JUnit XML goes to
+# XML_OUTPUT_FILE.
 set -euo pipefail
 
 # The tests run from the package's directory in the runfiles tree, where its bunfig and its
@@ -24,7 +24,8 @@ PACKAGE_BUNFIG="bunfig.toml" \
 MERGED_BUNFIG="$merged" \
   "$bun" -e '
 const settings = Bun.TOML.parse(await Bun.file(process.env.PACKAGE_BUNFIG).text());
-const test = settings.test ?? {};
+const { test = {}, ...others } = settings;
+if (Object.keys(others).length > 0) throw new Error(`bun_test.sh.tpl: the merged bunfig does not hold ${Object.keys(others)}`);
 if (test.preload === undefined) test.preload = [];
 test.preload.push(process.env.TEST_EACH);
 const lines = ["[test]"];

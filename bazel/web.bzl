@@ -6,8 +6,8 @@
   build, and the declarations are what a package that imports this one compiles against.
 - `:code` holds the sources, the styles and a `package.json` whose exports carry a `types` entry per
   TypeScript file, the way a consumer of the compiled package sees it.
-- `:unit` runs the package's tests with the pinned bun: no Node and no network, JUnit XML to
-  `XML_OUTPUT_FILE`, and a run that misses one of the package's test files fails.
+- `:unit` runs the package's tests with the pinned bun and without Node. It writes JUnit XML to
+  `XML_OUTPUT_FILE`, and fails when one of the package's test files did not run.
 
 Every target carries the tag `web`, which the Rust checks leave out and the `Web tests` check selects.
 """
@@ -40,16 +40,6 @@ _TYPESCRIPT = {
         "types": [],
     },
 }
-
-# The target a `deps` entry names a web package by: `:types` for what compiles against it, `:code`
-# for what runs it.
-def _types_of(dep):
-    label = str(dep)
-    return label if ":" in label else label + ":types"
-
-def _code_of(dep):
-    label = str(dep)
-    return label if ":" in label else label + ":code"
 
 def _package_json_impl(ctx):
     out = ctx.actions.declare_file("package.json")
@@ -111,7 +101,7 @@ def _unit_impl(ctx):
         },
         template = ctx.file._runner,
     )
-    runfiles = ctx.runfiles(files = [ctx.executable.bun, ctx.file.bunfig, ctx.file.test_each] + ctx.files.tests + ctx.files.sources)
+    runfiles = ctx.runfiles(files = [ctx.executable.bun, ctx.file.bunfig, ctx.file.test_each] + ctx.files.tests)
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
     return [DefaultInfo(executable = runner, runfiles = runfiles)]
@@ -122,7 +112,6 @@ _bun_test = rule(
     attrs = {
         "bunfig": attr.label(allow_single_file = True, mandatory = True),
         "data": attr.label_list(),
-        "sources": attr.label_list(allow_files = True),
         "test_each": attr.label(default = "//:scripts/test-each.ts", allow_single_file = True),
         "tests": attr.label_list(allow_files = True),
         "bun": attr.label(cfg = "exec", executable = True, allow_single_file = True),
@@ -130,69 +119,60 @@ _bun_test = rule(
     },
 )
 
-def tddy_web_package(name, npm_deps = [], deps = []):
-    """The three targets of one web package.
+def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_deps = [], test_data = []):
+    """Declares the targets of one web package: `:types`, `:code` and `:unit`. Each carries the tag `web`.
 
     Args:
-        name: the package's directory name; `:types`, `:code` and `:unit` are its targets.
-        npm_deps: the npm packages the sources import, by name, resolved to this package's own
-            node_modules.
-        deps: the web packages the sources import, by label; `:types` compiles against their
-            `:types`, never their `:code`.
+      name: the package's name in `package.json`.
+      deps: the web packages it uses, by label of their package; it compiles against their `:types`.
+      npm_deps: the npm packages its code uses.
+      test_deps: the web packages only its tests use, by label of their package.
+      npm_test_deps: the npm packages only its tests use.
+      test_data: files its tests read that are outside the package.
     """
     npm_link_all_packages(name = "node_modules")
     web_package_json(name = "package_json", src = "package.json", bun = _BUN)
 
-    # The production sources of the package: what its exports serve, without its tests, the helpers
-    # only its tests preload, and its stories.
-    production = native.glob(
+    npm = [":node_modules/" + dep for dep in npm_deps]
+    only_tests = ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-utils/**"]
+    sources = native.glob(
         ["src/**/*.ts", "src/**/*.tsx"],
-        exclude = [
-            "src/**/*.test.ts",
-            "src/**/*.test.tsx",
-            "src/**/*.stories.ts",
-            "src/**/*.stories.tsx",
-            "src/test-utils/**",
-        ],
-        allow_empty = True,
-    )
-    # The sources of the tests: the test files, the helpers they sit beside, and the preload the
-    # package's own bunfig.toml names.
-    tests = native.glob(
-        [
-            "src/**/*.test.ts",
-            "src/**/*.test.tsx",
-            "src/test-utils/**",
-            "test-utils/**",
-        ],
-        allow_empty = True,
+        exclude = only_tests + ["src/**/*.stories.ts", "src/**/*.stories.tsx"],
     )
 
     ts_project(
         name = "types",
-        srcs = production,
+        srcs = sources,
         declaration = True,
-        deps = [_types_of(dep) for dep in deps] + [":node_modules/%s" % dep for dep in npm_deps],
         emit_declaration_only = True,
         supports_workers = 0,
         tags = ["web"],
         tsconfig = _TYPESCRIPT,
+        visibility = ["//visibility:public"],
+        deps = [dep + ":types" for dep in deps] + npm,
     )
 
     js_library(
         name = "code",
-        srcs = production + native.glob(["src/**/*.css"], allow_empty = True) + [":package_json"],
-        deps = [_code_of(dep) for dep in deps] + [":node_modules/%s" % dep for dep in npm_deps],
+        srcs = sources + native.glob(["src/**/*.css"], allow_empty = True) + [":package_json"],
         tags = ["web"],
         visibility = ["//visibility:public"],
+        deps = [dep + ":code" for dep in deps] + npm,
+    )
+
+    # What only the tests need, so that `:code` does not hand it to the packages that use this one.
+    js_library(
+        name = "unit_deps",
+        data = test_data,
+        tags = ["web"],
+        deps = [dep + ":code" for dep in test_deps] + [":node_modules/" + dep for dep in npm_test_deps],
     )
 
     _bun_test(
         name = "unit",
         bun = _BUN,
         bunfig = "bunfig.toml",
-        data = [":code"] + deps,
-        sources = production,
+        data = [":code", ":unit_deps"],
         tags = ["web"],
-        tests = tests,
+        tests = native.glob(only_tests + ["test-utils/**"], allow_empty = True),
     )
