@@ -873,6 +873,7 @@ jobs:
           ./scripts/web-ci.test.ts
           ./scripts/cargo-free.test.ts
           ./scripts/cargo-lock.test.ts
+          ./scripts/workspace-cargo-files.test.ts
           ./scripts/livekit-ci-server.test.ts
           ./scripts/livekit-server-per-run.test.ts
           ./scripts/local-package-cache.test.ts
