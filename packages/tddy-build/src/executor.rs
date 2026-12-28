@@ -11,7 +11,6 @@ use tddy_actions::ProcessRuntime;
 use tddy_task_api::api::{TaskHandle, TaskStatus, TasksFactory};
 
 use crate::action_convert::build_action_to_spec;
-use crate::action_sandbox::ActionSandbox;
 use crate::cache::{compute_run_cache_key, lookup_cache_on, persist_cache_on, sanitize, CacheMode};
 use crate::capabilities::BuildMode;
 use crate::error::BuildError;
@@ -103,18 +102,12 @@ impl BuildTools {
     }
 }
 
-/// Result of running a single action.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct ActionOutcome {
-    pub action_id: String,
-    /// True when the action was served from cache (not executed).
-    pub cached: bool,
-    pub exit_code: i32,
-    /// The resolved argv (also populated on `dry_run`).
-    pub argv: Vec<String>,
-    pub stdout: String,
-    pub stderr: String,
-}
+/// Result of running a single action: the port's [`ActionOutcome`]
+/// ([`tddy_build_api::api::sandbox`]), re-exported at the old path.
+pub use crate::api::sandbox::ActionOutcome;
+
+/// The hermetic-action port, from the interface — the executor runs [`BuildTools`]' sandbox.
+pub use crate::api::sandbox::ActionSandbox;
 
 /// Result of building a target (its own actions, after deps are built).
 #[derive(Debug, Clone, serde::Serialize)]

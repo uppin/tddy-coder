@@ -10,16 +10,28 @@
 //! - its tool closure is the only set of executables beyond the jail's baseline;
 //! - its network is the lowering of that closure's `network:` sections.
 //!
-//! It is a port so this crate stays free of sandbox crates: the implementation is
+//! It is a port so the engine stays free of sandbox crates: the implementation is
 //! `tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox`, wired by the binaries that
 //! run builds.
 
 use futures::future::BoxFuture;
-use tddy_actions::tool::ResolvedTool;
-use tddy_actions::ActionSpec;
+use tddy_actions_api::api::tool::ResolvedTool;
+use tddy_actions_api::api::ActionSpec;
 
-use crate::error::BuildError;
-use crate::executor::ActionOutcome;
+use crate::api::error::BuildError;
+
+/// What running one action produced.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ActionOutcome {
+    pub action_id: String,
+    /// True when the action was served from cache (not executed).
+    pub cached: bool,
+    pub exit_code: i32,
+    /// The resolved argv (also populated on `dry_run`).
+    pub argv: Vec<String>,
+    pub stdout: String,
+    pub stderr: String,
+}
 
 /// Runs one build action hermetically.
 pub trait ActionSandbox: Send + Sync {

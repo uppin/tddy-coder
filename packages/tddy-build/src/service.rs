@@ -14,13 +14,9 @@ use crate::graph::BuildGraph;
 use crate::manifest::BuildTarget;
 use crate::plugin::PluginRegistry;
 
-/// Filters for [`build_list_json`].
-#[derive(Debug, Clone, Default)]
-pub struct BuildListQuery {
-    pub query: Option<String>,
-    pub limit: Option<usize>,
-    pub offset: usize,
-}
+/// Filters for a build-target listing: the port's [`BuildListQuery`]
+/// ([`tddy_build_api::api::engine`]), re-exported at the old path.
+pub use crate::api::BuildListQuery;
 
 /// Discover and list build targets across the repo as
 /// `{"targets":[…],"total":N,"offset":X,"limit":Y}`.
