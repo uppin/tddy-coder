@@ -32,7 +32,7 @@ tddy_rust_crate(
     test_bins = {
         "tddy-acp-stub": "//packages/tddy-acp-stub",
         # The jailed runner the in-jail conversation suite starts in its Seatbelt jail.
-        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
     },
     stage_test_bins = True,
     # The jailed runner is found in its toolchain directory, the sibling of the daemon binary under

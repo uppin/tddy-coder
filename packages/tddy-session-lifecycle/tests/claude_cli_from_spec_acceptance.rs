@@ -225,7 +225,7 @@ impl ATddyHome {
         Arc::new(HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                     .with_path(vec![stubs.path()])
                     .with_envs(env)
                     .build(),
@@ -249,7 +249,8 @@ fn a_daemon_config() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -272,6 +273,7 @@ fn a_session_host(
         }
     });
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -377,7 +379,7 @@ fn an_exited_host_session(sessions_base: &Path, worktree: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 }
 
 /// [`an_exited_host_session`] whose `.session.yaml` also records the effort it was started at, as
@@ -460,7 +462,7 @@ async fn agent_launched(manager: &CliSessionManager, session_id: &str) {
 /// The checkout a started session runs in, as `.session.yaml` records it.
 fn worktree_of(sessions_base: &Path, session_id: &str) -> PathBuf {
     let meta = read_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join("sessions").join(session_id),
     )
     .expect("the session records its metadata");
@@ -597,7 +599,7 @@ async fn the_mcp_config_allow_deny_flags_permission_prompt_and_preamble_equal_to
     let launch = stubs.last_launch();
     let worktree = worktree_of(sessions_tmp.path(), &session_id);
     let meta = read_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &sessions_tmp.path().join("sessions").join(&session_id),
     )
     .expect("the session records its metadata");

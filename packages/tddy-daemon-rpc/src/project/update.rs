@@ -111,7 +111,7 @@ impl ProjectRpcHandler {
             }
         }
         let row = project_storage::update_project(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &caller.projects_dir,
             project_id,
             Some(name),

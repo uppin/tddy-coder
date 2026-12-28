@@ -31,7 +31,7 @@ pub fn this_daemons_session_tokens() -> &'static SessionTokens {
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
         let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");
@@ -365,7 +365,8 @@ fn write_daemon_config(extra_yaml: &str) -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -381,6 +382,7 @@ fn minimal_service_with_manager(
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == a_caller_token()).then(|| resolved_user.clone()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

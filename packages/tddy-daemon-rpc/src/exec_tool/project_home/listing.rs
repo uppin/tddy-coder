@@ -13,6 +13,7 @@ pub(super) struct SessionRow {
     pub(super) base_ref: String,
 }
 pub(super) fn session_rows(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     tddy_data_dir: &Path,
     os_user: &str,
@@ -22,9 +23,9 @@ pub(super) fn session_rows(
     // A project's main branch is the diff base of every session in it, so each is read once.
     let mut main_branch_refs: HashMap<String, Option<String>> = HashMap::new();
     let mut rows = Vec::new();
-    for entry in list_sessions_in_dir_on(&tddy_fs::DiskFs, sessions_base, live)? {
+    for entry in list_sessions_in_dir_on(fs.as_ref(), sessions_base, live)? {
         let session_dir = unified_session_dir_path(sessions_base, &entry.session_id);
-        let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).ok();
+        let changeset = tddy_core::read_changeset_on(fs.as_ref(), &session_dir).ok();
         let branch = changeset
             .as_ref()
             .and_then(|c| c.branch.clone())
@@ -39,7 +40,7 @@ pub(super) fn session_rows(
                 .or_insert_with(|| {
                     let dir = projects_dir.as_ref()?;
                     tddy_projects::project_storage::find_project_on(
-                        &tddy_fs::DiskFs,
+                        fs.as_ref(),
                         dir,
                         &entry.project_id,
                     )

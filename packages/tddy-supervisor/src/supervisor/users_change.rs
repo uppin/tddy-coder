@@ -72,6 +72,7 @@ impl Supervisor {
                     continue;
                 }
                 slot.user_listeners = slot.user_listeners.rebuild(
+                    &*self.fs,
                     &slot.service.name.clone(),
                     &users_config.sockets_dir,
                     next,

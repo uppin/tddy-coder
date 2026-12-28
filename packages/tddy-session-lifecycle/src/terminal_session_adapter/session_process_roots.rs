@@ -38,21 +38,21 @@ pub enum PaneRootRefusal {
 /// The pane pid of the tmux-run main of the session in `session_dir`: `Ok(None)` when the session
 /// is not tmux-run, `Ok(Some(pid))` when `.session.yaml`'s `pid` still names the process whose start
 /// `tabs.yaml` recorded. Never runs tmux.
-pub fn tmux_pane_root(session_dir: &Path) -> Result<Option<u32>, PaneRootRefusal> {
-    let metadata =
-        tddy_core::session_metadata::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
-            .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
+pub fn tmux_pane_root(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> Result<Option<u32>, PaneRootRefusal> {
+    let metadata = tddy_core::session_metadata::read_session_metadata_on(&**fs, session_dir)
+        .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
     let Some(_tmux_session) = metadata.tmux_session else {
         return Ok(None);
     };
     let Some(pid) = metadata.pid else {
         return Err(PaneRootRefusal::NotRecorded);
     };
-    let recorded = tddy_agent_launch::tmux_main_roster::recorded_tmux_main_start(
-        &tddy_fs::DiskFs,
-        session_dir,
-    )
-    .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
+    let recorded =
+        tddy_agent_launch::tmux_main_roster::recorded_tmux_main_start(&**fs, session_dir)
+            .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
     let Some(recorded) = recorded else {
         return Err(PaneRootRefusal::NotRecorded);
     };
@@ -84,7 +84,7 @@ impl DaemonTerminalSessionStore {
         {
             let session_dir = tddy_data_dir.join("sessions").join(&session_id);
             let metadata = match tddy_core::session_metadata::read_session_metadata_on(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &session_dir,
             ) {
                 Ok(metadata) => metadata,
@@ -102,7 +102,7 @@ impl DaemonTerminalSessionStore {
                 continue;
             }
             let pane = if metadata.tmux_session.is_some() {
-                match tmux_pane_root(&session_dir) {
+                match tmux_pane_root(&self.fs, &session_dir) {
                     Ok(Some(pane)) => Some(pane),
                     Ok(None) => None,
                     Err(refusal) => {

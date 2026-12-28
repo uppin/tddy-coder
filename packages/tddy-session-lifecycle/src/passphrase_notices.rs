@@ -84,6 +84,7 @@ fn operation_word(operation: PromptOperation) -> &'static str {
 
 /// Publishes a session's pending passphrase prompts on the bus.
 pub struct PassphraseNoticePublisher {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     bus: Arc<SessionNotificationBus>,
     os_user_for_github: OsUserForGithub,
     sessions_base_for: SessionsBaseResolver,
@@ -97,6 +98,7 @@ impl PassphraseNoticePublisher {
     /// does.
     #[must_use]
     pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         bus: Arc<SessionNotificationBus>,
         os_user_for_github: OsUserForGithub,
         sessions_base_for: SessionsBaseResolver,
@@ -104,6 +106,7 @@ impl PassphraseNoticePublisher {
         daemon_instance_id: impl Into<String>,
     ) -> Self {
         Self {
+            fs,
             bus,
             os_user_for_github,
             sessions_base_for,
@@ -197,7 +200,7 @@ impl PromptLifecycleSink for PassphraseNoticePublisher {
             return;
         };
         let label = tddy_session_activity::session_notification_publishing::resolve_session_label(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             self.agents.as_deref(),
             &sessions_base,
             session_id,

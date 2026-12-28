@@ -25,6 +25,7 @@ impl ThroughToolGithub {
 
     pub(crate) fn source(&self) -> GithubSource {
         GithubSource {
+            fs: self.github.fs.clone(),
             projects_dir: self.github.projects_dir.clone(),
             project_id: self.project_id.clone(),
             os_user: self.github.os_user.clone(),

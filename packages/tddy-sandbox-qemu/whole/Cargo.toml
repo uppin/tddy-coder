@@ -1,0 +1,18 @@
+[package]
+name = "tddy-sandbox-qemu-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring binary for tddy-sandbox-qemu: builds DiskFs and hands it to run_sandbox_qemu"
+
+[[bin]]
+name = "tddy-sandbox-qemu"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+env_logger = "0.11"
+tddy-fs = { path = "../../tddy-fs" }
+tddy-sandbox-qemu = { path = ".." }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }

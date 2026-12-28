@@ -37,7 +37,8 @@ fn write_config() -> (tempfile::TempDir, DaemonConfig) {
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -53,6 +54,7 @@ fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> TestDaemon {
         }
     });
     TestDaemon::from_arc(Arc::new(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -66,7 +68,7 @@ fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> TestDaemon {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )))
 }
 
@@ -154,7 +156,7 @@ async fn workspace_session_creates_worktree_with_no_pty() {
 
     // AC1 — verify .session.yaml
     let session_dir = unified_session_dir_path(sessions_tmp.path(), session_id);
-    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let metadata = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect(".session.yaml must be written after StartSession");
 
     assert_eq!(

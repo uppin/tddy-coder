@@ -32,6 +32,7 @@ fn a_host_recording_to(record: &Path) -> tddy_rpc::ServiceEntry {
         .expect("the record file opens for appending");
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
+        git: tddy_workspace_bins::git_stub::git_program(),
         servers: LspRegistry::new(
             allow,
             Arc::new(TaskRegistry::new()),

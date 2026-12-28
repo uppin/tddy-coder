@@ -166,7 +166,7 @@ fn a_codebase_holding_no_agent_guidance() -> (
             std::path::PathBuf::from("AGENTS.md"),
         ],
         A_GENEROUS_CONTEXT_CAP,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     (repo, source)
 }
@@ -446,8 +446,8 @@ impl FacilitatingDaemon {
             format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
         )
         .unwrap();
-        let config =
-            DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("daemon.yaml must load");
+        let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
+            .expect("daemon.yaml must load");
 
         let sessions = tempfile::tempdir().unwrap();
         register_project(&sessions.path().join("projects"), repo_dir.path());
@@ -466,7 +466,7 @@ impl FacilitatingDaemon {
         );
         let identity = tempfile::tempdir().unwrap();
         let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &identity.path().join(SIGNING_KEY_FILE),
         )
         .expect("the daemon generates its keypair");
@@ -494,6 +494,7 @@ impl FacilitatingDaemon {
             ThePlugin::NotWired => Arc::new(NoSplitRooms),
         };
         let host = DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             resolver,
             sessions.path().to_path_buf(),
@@ -504,9 +505,8 @@ impl FacilitatingDaemon {
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::clone(&agents),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-                tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-                    tddy_fs::DiskFs,
-                )),
+                &tddy_fs_testing::disk_fs(),
+                tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", claude_stub.as_path())],
             ),
         )
@@ -595,7 +595,7 @@ impl FacilitatingDaemon {
             &self.staging_base,
         );
         tddy_session_files::session_attachment_staging::write_staged_chunk_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &staging_root,
             STAGING_ID,
             basename,
@@ -623,7 +623,7 @@ impl FacilitatingDaemon {
 
     fn worktree_of(&self, session_id: &str) -> PathBuf {
         let dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .unwrap_or_else(|e| panic!("session metadata for {session_id} must be readable: {e}"));
         PathBuf::from(
             metadata

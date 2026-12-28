@@ -19,12 +19,13 @@ pub use tddy_cli_sessions::cli_session_manager::{
 /// [`RecordedTerminalHistory`] over this daemon's session directories.
 pub struct SessionDirRecordedHistory {
     tddy_data_dir: PathBuf,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl SessionDirRecordedHistory {
     #[must_use]
-    pub fn new(tddy_data_dir: PathBuf) -> Self {
-        SessionDirRecordedHistory { tddy_data_dir }
+    pub fn new(tddy_data_dir: PathBuf, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        SessionDirRecordedHistory { tddy_data_dir, fs }
     }
 }
 
@@ -45,7 +46,7 @@ impl RecordedTerminalHistory for SessionDirRecordedHistory {
             return None;
         }
         let path = main_capture_recording_path(&self.tddy_data_dir, session_id);
-        match CaptureRecording::read_on(&tddy_fs::DiskFs, &path) {
+        match CaptureRecording::read_on(&*self.fs, &path) {
             Ok(recording) => Some(recording),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => {

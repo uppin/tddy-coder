@@ -58,9 +58,9 @@ async fn removes_inactive_session_directory() {
         .with_tool("test-tool")
         .with_livekit_room("test-room")
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
 
-    let service = test_service(sessions_base);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let request = Request::direct(DeleteSessionRequest {
@@ -118,9 +118,9 @@ async fn terminates_active_session_then_removes_directory() {
         .with_tool("test-tool")
         .with_livekit_room("test-room")
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
 
-    let service = test_service(sessions_base);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let request = Request::direct(DeleteSessionRequest {

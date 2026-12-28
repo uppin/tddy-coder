@@ -160,7 +160,7 @@ impl Harness {
         );
         meta.repo_path = Some(worktree.path().display().to_string());
         meta.sandbox = Some(false);
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
             .expect("write session metadata");
 
         let tools = LocalExecTools::new(
@@ -170,6 +170,7 @@ impl Harness {
             Arc::new(JailRelaunch::default()),
             Arc::new(HostedAgentClones::new()),
             user_shells,
+            tddy_fs_testing::disk_fs(),
         );
         Self {
             tools,
@@ -370,10 +371,14 @@ fn current_os_user() -> String {
 #[test]
 fn backend_user_tool_shells_returns_none_for_forked_worker_and_same_user_under_supervisor() {
     // Given — an unsupervised backend and a supervised backend queried for this process's own user
-    let forked = BackendUserToolShells::new(SpawnBackendChoice::ForkedWorker);
-    let supervised = BackendUserToolShells::new(SpawnBackendChoice::Supervisor {
-        socket_path: PathBuf::from("/run/tddy/supervisor.sock"),
-    });
+    let forked =
+        BackendUserToolShells::new(SpawnBackendChoice::ForkedWorker, tddy_fs_testing::disk_fs());
+    let supervised = BackendUserToolShells::new(
+        SpawnBackendChoice::Supervisor {
+            socket_path: PathBuf::from("/run/tddy/supervisor.sock"),
+        },
+        tddy_fs_testing::disk_fs(),
+    );
 
     // When / Then
     assert!(
@@ -399,9 +404,12 @@ fn backend_user_tool_shells_returns_os_user_shell_for_different_user_under_super
     } else {
         "root"
     };
-    let supervised = BackendUserToolShells::new(SpawnBackendChoice::Supervisor {
-        socket_path: PathBuf::from("/run/tddy/supervisor.sock"),
-    });
+    let supervised = BackendUserToolShells::new(
+        SpawnBackendChoice::Supervisor {
+            socket_path: PathBuf::from("/run/tddy/supervisor.sock"),
+        },
+        tddy_fs_testing::disk_fs(),
+    );
 
     // When
     let shell = supervised
@@ -416,9 +424,12 @@ fn backend_user_tool_shells_returns_os_user_shell_for_different_user_under_super
 #[test]
 fn backend_user_tool_shells_refuses_empty_and_unknown_users_under_supervisor() {
     // Given — a supervised backend
-    let supervised = BackendUserToolShells::new(SpawnBackendChoice::Supervisor {
-        socket_path: PathBuf::from("/run/tddy/supervisor.sock"),
-    });
+    let supervised = BackendUserToolShells::new(
+        SpawnBackendChoice::Supervisor {
+            socket_path: PathBuf::from("/run/tddy/supervisor.sock"),
+        },
+        tddy_fs_testing::disk_fs(),
+    );
 
     // When / Then — blank or unresolvable users fail closed
     assert!(

@@ -43,7 +43,7 @@ fn expected_upload_dir(base: &Path, session_id: &str, upload_id: &str) -> PathBu
 /// Write a completed one-chunk upload and return its absolute host path.
 fn upload_one(base: &Path, upload_id: &str, file_name: &str, bytes: &[u8]) -> PathBuf {
     write_upload_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base,
         SESSION_ID,
         upload_id,
@@ -79,7 +79,7 @@ fn lists_uploaded_files_across_upload_folders_newest_first() {
     set_mtime(&newer, at_secs(2_000));
 
     // When
-    let uploads = list_uploads_on(&tddy_fs::DiskFs, base.path(), SESSION_ID).unwrap();
+    let uploads = list_uploads_on(&tddy_fs_testing::DiskFs, base.path(), SESSION_ID).unwrap();
 
     // Then — one flat list, newest mtime first, with the mtime surfaced in milliseconds
     let names: Vec<&str> = uploads.iter().map(|u| u.file_name.as_str()).collect();
@@ -95,7 +95,7 @@ fn reports_each_files_absolute_host_path_and_size() {
     upload_one(base.path(), UPLOAD_A, "report.pdf", b"Hello!");
 
     // When
-    let uploads = list_uploads_on(&tddy_fs::DiskFs, base.path(), SESSION_ID).unwrap();
+    let uploads = list_uploads_on(&tddy_fs_testing::DiskFs, base.path(), SESSION_ID).unwrap();
 
     // Then — the entry carries the absolute host path and exact byte size
     assert_eq!(uploads.len(), 1);
@@ -116,7 +116,7 @@ fn returns_an_empty_list_when_no_uploads_directory_exists() {
     let base = tempfile::tempdir().unwrap();
 
     // When
-    let uploads = list_uploads_on(&tddy_fs::DiskFs, base.path(), SESSION_ID).unwrap();
+    let uploads = list_uploads_on(&tddy_fs_testing::DiskFs, base.path(), SESSION_ID).unwrap();
 
     // Then — empty, not an error
     assert!(uploads.is_empty());
@@ -135,7 +135,7 @@ fn delete_upload_removes_the_file() {
 
     // When
     delete_upload_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_A,
@@ -156,7 +156,7 @@ fn delete_upload_prunes_the_emptied_upload_folder() {
 
     // When — that file is deleted
     delete_upload_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_A,
@@ -178,7 +178,7 @@ fn delete_upload_keeps_sibling_files_in_the_same_folder() {
 
     // When — one is deleted
     delete_upload_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_A,
@@ -199,7 +199,7 @@ fn delete_upload_of_a_missing_file_reports_not_found() {
 
     // When / Then — deleting a name that was never uploaded is NotFound
     let err = delete_upload_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_A,
@@ -216,7 +216,7 @@ fn delete_upload_rejects_a_file_name_with_a_path_separator() {
 
     // When / Then — a nested name could escape the flat per-drop folder
     let err = delete_upload_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_A,
@@ -233,7 +233,7 @@ fn delete_upload_rejects_a_parent_traversal_upload_id() {
 
     // When / Then — the upload_id is untrusted client input and must be a safe basename
     let err = delete_upload_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         "../escape",
@@ -254,7 +254,7 @@ fn delete_upload_writes_nothing_and_removes_nothing_outside_the_uploads_dir_when
 
     // When — a traversal file_name is rejected
     let err = delete_upload_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_A,
@@ -285,12 +285,13 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// The daemon's `session_files.SessionFilesService`, over this test's own data dir — the
 /// coordinate the two upload-inspector methods declare since `#unbundle` node 6.
 fn test_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     os_user: &str,
 ) -> tddy_session_lifecycle::connection_service::PeerRoutedSessionFiles {
@@ -301,6 +302,7 @@ fn test_service(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));
     Arc::new(DaemonSessionHost::new(
+        fs,
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -314,7 +316,7 @@ fn test_service(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
     .session_files_service()
 }
@@ -326,7 +328,11 @@ async fn list_session_uploads_returns_previously_uploaded_files() {
     let base = tempfile::tempdir().unwrap();
     upload_one(base.path(), UPLOAD_A, "report.pdf", b"Hello!");
     upload_one(base.path(), UPLOAD_B, "diagram.png", b"PNG");
-    let service = test_service(base.path().to_path_buf(), &os_user);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        base.path().to_path_buf(),
+        &os_user,
+    );
 
     // When
     let resp = service
@@ -348,7 +354,11 @@ async fn list_session_uploads_returns_previously_uploaded_files() {
 async fn list_session_uploads_rejects_an_invalid_session_token() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        tempfile::tempdir().unwrap().path().to_path_buf(),
+        &os_user,
+    );
 
     // When
     let err = service
@@ -367,7 +377,11 @@ async fn list_session_uploads_rejects_an_invalid_session_token() {
 async fn delete_session_upload_rejects_an_invalid_session_token() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        tempfile::tempdir().unwrap().path().to_path_buf(),
+        &os_user,
+    );
 
     // When
     let err = service

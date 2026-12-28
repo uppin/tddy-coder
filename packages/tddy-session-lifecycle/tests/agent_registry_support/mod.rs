@@ -589,7 +589,7 @@ fn a_running_daemon(
     let host = host.with_coding_agents(Arc::new(HostCodingAgents::new(
         registry.tools().clone(),
         Arc::new(
-            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+            a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                 .with_path(vec![stub_bin.to_path_buf()])
                 .with_home(host_home)
                 .build(),
@@ -605,7 +605,7 @@ fn vaults_holding_the_meta_account(dir: &Path) -> Arc<SessionVaults> {
     let owner = current_os_user();
     let passphrase = SecretString::new(PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir, &owner),
         &passphrase,
         &owner,
@@ -623,7 +623,7 @@ fn vaults_holding_the_meta_account(dir: &Path) -> Arc<SessionVaults> {
         .put(account.to_record(1_760_000_000))
         .expect("the record is retained");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
     ));
     vaults
@@ -829,7 +829,7 @@ impl ARegistryDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
     }
 
     /// What `ReportSessionStatus` answers when `session_id`'s hook reports `Running`.
@@ -885,10 +885,10 @@ impl ARegistryDaemon {
         self.stub_report(&orchestrator).await;
         let child_dir = self.session_dir(child);
         let mut changeset =
-            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir).unwrap_or_default();
+            tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &child_dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.clone());
         changeset.orchestrator_daemon_instance_id = None;
-        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset).unwrap();
+        tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &child_dir, &changeset).unwrap();
         orchestrator
     }
 
@@ -896,7 +896,7 @@ impl ARegistryDaemon {
     /// as `#home-inbox` 3/8 records it.
     pub fn asks_for_a_permission(&self, session_id: &str) {
         write_pending_question_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.session_dir(session_id),
             &PendingQuestion {
                 kind: "permission".to_string(),
@@ -959,7 +959,7 @@ impl ARegistryDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session records metadata")
     }
 
@@ -1044,7 +1044,8 @@ fn a_daemon_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig)
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -1057,7 +1058,7 @@ fn this_daemons_session_tokens() -> &'static tddy_daemon_auth::SessionTokens {
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
         let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");
@@ -1092,6 +1093,7 @@ fn a_session_host(
     let sessions_base = tddy_home.clone();
     let user = current_os_user();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         tddy_home,

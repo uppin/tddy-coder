@@ -65,6 +65,7 @@ impl WorkQueueRpcHandler {
         let (sessions_base, _, trunk) = self.read_queue_and_trunk(&call)?;
         let store = self.stack_store(&sessions_base);
         let ctx = ScheduleCtx {
+            fs: &self.fs,
             store: &store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &call.os_user,

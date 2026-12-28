@@ -79,7 +79,7 @@ repos_base_path: "{repos}"
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
@@ -91,6 +91,7 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
     let eligible: Arc<dyn EligibleDaemonSource> =
         Arc::new(LocalOnlyEligibleDaemonSource::for_config(&config));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -110,7 +111,7 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 

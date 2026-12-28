@@ -26,12 +26,17 @@ pub(crate) trait UserToolShells: Send + Sync {
 /// Production [`UserToolShells`] driven by the daemon's [`SpawnBackendChoice`].
 pub(crate) struct BackendUserToolShells {
     backend: SpawnBackendChoice,
+    /// The filesystem port the shells' own program lookups run through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BackendUserToolShells {
     #[must_use]
-    pub(crate) fn new(backend: SpawnBackendChoice) -> Self {
-        Self { backend }
+    pub(crate) fn new(
+        backend: SpawnBackendChoice,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self { backend, fs }
     }
 }
 
@@ -63,13 +68,11 @@ impl UserToolShells for BackendUserToolShells {
                     let mut shell = OsUserShell::new(
                         user,
                         self.backend.clone(),
-                        std::sync::Arc::new(tddy_fs::DiskFs),
+                        std::sync::Arc::clone(&self.fs),
                     );
-                    if let Some(socket) = tddy_session_split::service_util::git_remote_ssh_env_for(
-                        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-                        user,
-                    )
-                    .agent_socket()
+                    if let Some(socket) =
+                        tddy_session_split::service_util::git_remote_ssh_env_for(&self.fs, user)
+                            .agent_socket()
                     {
                         shell = shell.with_agent_socket(socket.to_path_buf());
                     }

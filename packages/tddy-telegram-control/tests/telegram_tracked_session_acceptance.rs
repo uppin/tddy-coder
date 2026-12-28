@@ -137,7 +137,8 @@ fn write_minimal_running_session(sessions_base: &std::path::Path, session_id: &s
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+        .unwrap();
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +266,7 @@ async fn telegram_start_workflow_binds_tracked_chat_so_first_elicitation_shows_o
         None,
         Some(coord),
         Some(tracked),
+        tddy_fs_testing::disk_fs(),
     );
     harness.connect_telegram_elicitation_replay_bridge(cfg.clone(), watcher_arc.clone());
 
@@ -339,6 +341,7 @@ async fn telegram_enter_session_tracks_chat_and_replays_elicitation_with_full_ke
         None,
         Some(coord),
         Some(tracked),
+        tddy_fs_testing::disk_fs(),
     );
     harness.connect_telegram_elicitation_replay_bridge(cfg.clone(), watcher_arc.clone());
 

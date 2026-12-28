@@ -370,12 +370,21 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         }
         Some(Subcommand::Analyze(s)) => tddy_code_analysis::analyze_cli::run(s, &tddy_fs::DiskFs)?,
         Some(Subcommand::Restructure(s)) => {
+            // The git every restructure runs, resolved here — the one subcommand that needs it
+            // (`TDDY_GIT_BIN` when set, else `git` on `PATH`) — and handed on unopened. A
+            // subcommand that never runs git (`list-models`, the MCP server) does not require a
+            // usable git: a daemon that spawns this binary as another OS user hands a
+            // runfiles-relative `TDDY_GIT_BIN` a user's home cannot resolve, and the probe must
+            // still work.
+            let git = tddy_git_exec::resolved_git_program()
+                .map_err(|err| anyhow::anyhow!("cannot resolve git: {err}"))?;
             index_client::run_restructure(
                 &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                 s,
                 installed_languages,
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory)
                     as std::sync::Arc<dyn tddy_task_contract::TasksFactory>,
+                git,
             )
             .await?
         }

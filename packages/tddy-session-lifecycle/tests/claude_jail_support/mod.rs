@@ -243,7 +243,7 @@ pub fn a_jailed_claude_daemon(spec: ADaemonSpec) -> AJailedClaudeDaemon {
         host = host.with_coding_agents(Arc::new(HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                     .with_path(vec![stub_bin.clone()])
                     .build(),
             ),
@@ -329,7 +329,7 @@ impl AJailedClaudeDaemon {
 
     /// The record `session_id`'s start wrote.
     pub fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -351,7 +351,7 @@ impl AJailedClaudeDaemon {
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }
@@ -426,13 +426,15 @@ allowed_tools:
         format!("- github_user: \"{OWNER}\"\n  os_user: \"{OWNER}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
 fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost {
     let sessions_base = tddy_home.clone();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         tddy_home,
@@ -451,7 +453,7 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
 fn vaults_holding_a_gateway_account(dir: &Path, base_url: &str) -> Arc<SessionVaults> {
     let passphrase = SecretString::new(PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir, OWNER),
         &passphrase,
         OWNER,
@@ -469,7 +471,7 @@ fn vaults_holding_a_gateway_account(dir: &Path, base_url: &str) -> Arc<SessionVa
         .put(account.to_record(1_760_000_000))
         .expect("the record is retained");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
     ));
     vaults

@@ -32,18 +32,19 @@ use super::ExecToolRpcHandler;
 
 /// [`LspRootPort`] over this host for one orchestrator call.
 struct DaemonLspRoots {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: PathBuf,
     /// The caller's request port; its read reach decides whether a root needs a request.
     path_access: DaemonPathAccess,
 }
 
-fn canonical(path: &Path) -> PathBuf {
-    canonical_on(&tddy_fs::DiskFs, path)
+fn canonical(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, path: &Path) -> PathBuf {
+    canonical_on(&**fs, path)
 }
 
 /// [`canonical`] through the filesystem port: resolved when the path still exists, else the path
 /// as spelled.
-fn canonical_on(fs: &dyn tddy_fs::Fs, path: &Path) -> PathBuf {
+fn canonical_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> PathBuf {
     fs.canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
@@ -92,9 +93,8 @@ impl LspRootPort for DaemonLspRoots {
         if !requested.is_dir() {
             return Err(format!("{} is not a directory", args.root));
         }
-        let root = canonical(&requested);
-        let store =
-            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &self.session_dir);
+        let root = canonical(&self.fs, &requested);
+        let store = SessionLspRoots::open_on(std::sync::Arc::clone(&self.fs), &self.session_dir);
         let added = store.roots().map_err(|e| e.to_string())?;
         let already_added = added.iter().any(|a| a.root == root);
         let root_path = root.display().to_string();
@@ -138,10 +138,11 @@ impl LspRootPort for DaemonLspRoots {
     }
 
     async fn remove_lsp_root(&self, _caller: &HomeCaller, root: PathBuf) -> Result<(), String> {
-        let store =
-            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &self.session_dir);
+        let store = SessionLspRoots::open_on(std::sync::Arc::clone(&self.fs), &self.session_dir);
         let removed = store.remove(&root).map_err(|e| e.to_string())?
-            || store.remove(&canonical(&root)).map_err(|e| e.to_string())?;
+            || store
+                .remove(&canonical(&self.fs, &root))
+                .map_err(|e| e.to_string())?;
         if removed {
             Ok(())
         } else {
@@ -154,7 +155,7 @@ impl LspRootPort for DaemonLspRoots {
 
     async fn list_lsp_roots(&self, _caller: &HomeCaller) -> Result<Vec<PathBuf>, String> {
         Ok(
-            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &self.session_dir)
+            SessionLspRoots::open_on(std::sync::Arc::clone(&self.fs), &self.session_dir)
                 .roots()
                 .map_err(|e| e.to_string())?
                 .into_iter()
@@ -183,9 +184,10 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
         worktree_root: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let caller = orchestrator_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let caller = orchestrator_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
         let home = unified_session_dir_path(sessions_base, &req.session_id);
         let port = DaemonLspRoots {
+            fs: std::sync::Arc::clone(&self.fs),
             session_dir: home,
             path_access: self
                 .path_access_port(req, sessions_base, worktree_root)
@@ -193,7 +195,7 @@ impl ExecToolRpcHandler {
         };
         let outcome = execute_lsp_root_tool(&port, &caller, &req.tool_name, &req.args_json).await;
         let response = response_of(outcome);
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
     }
 
@@ -209,7 +211,7 @@ impl ExecToolRpcHandler {
             return Ok(None);
         }
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-        let is_orchestrator = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let is_orchestrator = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .ok()
             .and_then(|metadata| metadata.session_role)
             .as_deref()
@@ -223,14 +225,14 @@ impl ExecToolRpcHandler {
             .orchestrator_read_reach(&req.session_token, session_dir.clone(), worktree_root)
             .await?;
         let added: Vec<PathBuf> =
-            SessionLspRoots::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &session_dir)
+            SessionLspRoots::open_on(std::sync::Arc::clone(&self.fs), &session_dir)
                 .roots()
                 .map_err(|e| Status::internal(format!("cannot read the session's LSP roots: {e}")))?
                 .into_iter()
                 .map(|added| added.root)
                 .collect();
         let os_user = self.os_user_of(&req.session_token)?;
-        let response = match lsp_root_for_on(&tddy_fs::DiskFs, &args, &reach, &added) {
+        let response = match lsp_root_for_on(self.fs.as_ref(), &args, &reach, &added) {
             Ok(root) => {
                 self.local_exec_tools
                     .run_exec_tool_locally(req, sessions_base, &root, &os_user)
@@ -242,7 +244,7 @@ impl ExecToolRpcHandler {
                 ..Default::default()
             },
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(Some(response))
     }
 }

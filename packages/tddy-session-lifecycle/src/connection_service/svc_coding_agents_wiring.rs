@@ -19,7 +19,7 @@ impl DaemonSessionHost {
                 std::sync::Arc::clone(&self.session_agent_clones),
                 std::sync::Arc::clone(self.session_agent_rosters.activity()),
                 agents.agents_shared(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::clone(&self.fs),
             ));
         self.coding_agents = agents;
         self

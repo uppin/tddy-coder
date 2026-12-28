@@ -4,7 +4,6 @@ tddy_rust_crate(
     name = "tddy-sandbox-runner",
     deps = [
         "//packages/tddy-core",
-        "//packages/tddy-fs",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-pty",
         "//packages/tddy-rpc",
@@ -15,7 +14,6 @@ tddy_rust_crate(
         "//packages/tddy-task",
         "//packages/tddy-tool-engine",
     ],
-    bins = {"tddy-sandbox-runner": "src/main.rs"},
-    test_bins = {"tddy-sandbox-runner": ":bin-tddy-sandbox-runner"},
+    test_bins = {"tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole"},
     dev_deps = ["//packages/tddy-fs-testing"],
 )

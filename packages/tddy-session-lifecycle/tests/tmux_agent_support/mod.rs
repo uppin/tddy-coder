@@ -164,9 +164,10 @@ fn a_config_running(stub_agent: &Path) -> (tempfile::TempDir, AConfigAndItsAgent
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", stub_agent)],
     );
     (dir, (config, agents))
@@ -194,6 +195,7 @@ fn a_session_host_in(
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
     let host = Arc::new(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir,
@@ -320,7 +322,7 @@ impl TmuxAgentDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -338,7 +340,7 @@ impl TmuxAgentDaemon {
         change: impl FnOnce(&mut tddy_core::tab_roster::LaunchNode) -> T,
     ) -> T {
         let dir = self.session_dir(session_id);
-        let mut roster = tddy_core::tab_roster::read_tab_roster_on(&tddy_fs::DiskFs, &dir)
+        let mut roster = tddy_core::tab_roster::read_tab_roster_on(&tddy_fs_testing::DiskFs, &dir)
             .expect("the session's tabs.yaml reads");
         let node = roster
             .tabs
@@ -351,7 +353,7 @@ impl TmuxAgentDaemon {
             })
             .expect("a tmux-run session's roster records its main's tmux node");
         let answer = change(node);
-        tddy_core::tab_roster::write_tab_roster_on(&tddy_fs::DiskFs, &dir, &roster)
+        tddy_core::tab_roster::write_tab_roster_on(&tddy_fs_testing::DiskFs, &dir, &roster)
             .expect("tabs.yaml is rewritten");
         answer
     }

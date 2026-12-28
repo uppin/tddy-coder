@@ -1,7 +1,7 @@
 # refactor(fs): inject the Fs port into daemon-kernel, daemon-auth, spawn, vm and three more (#flat-deps 12/15)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/flat-deps-fs-daemon-kernel.txt (plus //tools/flat-dependencies:guard_test and :lines_test)
 # build <label> must build; test <label> must build and pass.
-build //packages/tddy-sandbox-runner:bin-tddy-sandbox-runner
+build //packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole
 build //packages/tddy-daemon-auth:tddy-daemon-auth
 build //packages/tddy-daemon-kernel:tddy-daemon-kernel
 build //packages/tddy-fs-testing:tddy-fs-testing

@@ -43,6 +43,15 @@ conformance suite runs both adapters, so a change to one that the other does not
   `(path, len)` for regular files in `dir`, empty when `dir` is absent, following symlinks via
   `metadata_follow`)
 
+## Where `DiskFs` is built
+
+`DiskFs` is built at program entry points. `tddy-daemon` builds it and passes it to
+`tddy-daemon-rpc`, `tddy-session-lifecycle` and `tddy-telegram-control`, which depend on the
+contract only. A program whose library is a deep module has its `main` in a `wiring` part that
+builds the adapters and hands them to the library: `tddy-index-daemon/whole`,
+`tddy-sandbox-runner/whole`, `tddy-supervisor/whole` and `tddy-sandbox-qemu/whole`;
+`tddy-session-sync-cli` does the same for session sync, and builds the git program as well.
+
 ## The atomic write
 
 `write_atomic(path, contents, mode)` replaces `path` so a reader sees the whole old file or the
@@ -117,7 +126,7 @@ port it reads `demo-plan.md` through from its host (`DemoVmState::fs`).
 (`AgentToolSockets`, `OsUserShell`, `BackendUserRunner`, `FirstLoginEnrolment`), and
 `spawn_worker_for(choice, fs)` takes it. `tddy-sandbox-runner`'s library takes the port at its
 entry points (`run_sandbox_runner`, `run_exec_plan`, `run_workspace_tool_runner`,
-`connect_sandbox_client`); its own binary builds `DiskFs`.
+`connect_sandbox_client`); its binary's wiring part builds `DiskFs`.
 
 `tddy-worktree-service`, `tddy-host-service`, `tddy-tool-engine` and `tddy-session-files` depend on
 the contract only as well, their tests on `tddy-fs-testing`, and have no `DiskFs` convenience form
@@ -138,7 +147,7 @@ well, their tests on `tddy-fs-testing`, and build no filesystem. Long-lived valu
 `SessionRoomRegistry`, `HostRosterStore`, `LaunchScriptStore`, `SessionDirRosterSource`,
 `ConfiguredSessionOwners`), `HostRosterDeps` and `AgentTmuxStart` carry it as a field, and free
 functions take it as a parameter. `tddy-sandbox-qemu`'s library takes the port at its entry points
-too; its own binary builds `DiskFs`, so the crate keeps its `tddy-fs` dependency. Their callers
+too; its binary's wiring part builds `DiskFs`. Their callers
 pass the port.
 
 `tddy-agent-launch`, `tddy-coder`, `tddy-session-split` and `tddy-tools` depend on the contract only as well, their

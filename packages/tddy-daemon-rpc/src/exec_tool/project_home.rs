@@ -87,7 +87,7 @@ impl ExecToolRpcHandler {
         let projects_dir = projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         tddy_projects::project_storage::refuse_if_project_deleted(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &projects_dir,
             project_id,
         )
@@ -169,8 +169,9 @@ impl ExecToolRpcHandler {
                 .run_exec_tool_locally(req, sessions_base, worktree_root, &os_user)
                 .await);
         }
-        let (home, role) = project_home_caller(sessions_base, &req.session_id, &req.tool_name)?;
-        refuse_a_spawner_outside_its_own_sessions(sessions_base, &home, role, req)?;
+        let (home, role) =
+            project_home_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
+        refuse_a_spawner_outside_its_own_sessions(&self.fs, sessions_base, &home, role, req)?;
         self.refuse_a_deleted_project(&req.session_token, &home.project_id)?;
         let response = match self.served_on_target_host(req).await? {
             Some(answered) => answered,
@@ -187,7 +188,7 @@ impl ExecToolRpcHandler {
                     .await
             }
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
     }
 
@@ -209,13 +210,14 @@ impl ExecToolRpcHandler {
             .mapping_for_os_user(&os_user)
             .map(|mapping| mapping.github_user);
         Ok(DaemonProjectHome {
+            fs: std::sync::Arc::clone(&self.fs),
             launch: self.attached_launch(&req.tool_name)?,
             session_token: req.session_token.clone(),
             os_user,
             sessions_base: sessions_base.to_path_buf(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             identity: SessionAccountAccess::new(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                &self.fs,
                 self.project_home_host.credential_vaults.clone(),
                 self.user_resolver.clone(),
                 &req.session_token,
@@ -299,7 +301,7 @@ impl ExecToolRpcHandler {
         let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
+        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir).map_err(|e| {
             Status::not_found(format!(
                 "session {session_id}: cannot read its record to tell which tools it is offered ({e})"
             ))
@@ -315,7 +317,7 @@ impl ExecToolRpcHandler {
             ),
         );
         with_work_and_group_session_tools_offered_to(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             catalogue,
             &sessions_base,
             session_id,

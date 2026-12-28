@@ -186,3 +186,39 @@ fn refusal_without_a_log_file_prints_once_to_stderr() {
         "expected pointer refusal once on stderr, got: {stderr:?}"
     );
 }
+
+#[test]
+fn a_non_restructure_subcommand_runs_with_an_unresolvable_git_bin() {
+    // Given — `TDDY_GIT_BIN` naming a path no working directory can resolve (absolute, nowhere),
+    // as a daemon that spawns this binary as another OS user hands a runfiles-relative value the
+    // user's home cannot resolve
+    let workdir = tempfile::tempdir().expect("workdir");
+    let tools = tempfile::tempdir().expect("tools dir");
+
+    // When — `list-models`, which never runs git, is served
+    let output = clean_tddy_tools_cmd(workdir.path(), None)
+        .env("TDDY_GIT_BIN", "/nonexistent/tddy-git-stub")
+        .args(["list-models", "--agent", "claude-cli", "--tools-dir"])
+        .arg(tools.path())
+        .output()
+        .expect("run tddy-tools list-models");
+
+    // Then — the subcommand runs: its JSON catalogue is on stdout, and no startup refusal about
+    // git was printed
+    assert!(
+        output.status.success(),
+        "list-models must run without a usable git: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !stderr.contains("cannot resolve git"),
+        "no git refusal may reach a subcommand that never runs git, got: {stderr:?}"
+    );
+    let listed: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("list-models prints its catalogue as JSON");
+    assert!(
+        listed.get("models").is_some(),
+        "expected a models catalogue, got: {listed:?}"
+    );
+}

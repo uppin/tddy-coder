@@ -8,14 +8,10 @@ description = "Warm rust-analyzer index served as code_index.CodeIndexService ov
 name = "tddy_index_daemon"
 path = "src/lib.rs"
 
-[[bin]]
-name = "tddy-index-daemon"
-path = "src/main.rs"
-
 [dependencies]
-# `tddy-fs` is for the binary alone (`src/main.rs`); the library takes the port from the contract.
-tddy-fs = { path = "../tddy-fs" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The git every restructure this daemon applies, received from the wiring unopened.
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 anyhow = "1"
 async-trait = "0.1"
 clap = { version = "4", features = ["derive"] }

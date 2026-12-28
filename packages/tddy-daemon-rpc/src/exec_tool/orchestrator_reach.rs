@@ -48,24 +48,31 @@ pub(super) struct GrantedWrite {
 /// every write grant, and a read-only grant. The path is resolved the way a read's is
 /// ([`ReadReach::resolve`]): symlinks followed, `..` refused, a path not yet created judged by the
 /// directory it would be created in.
-pub(super) fn granted_write(session_dir: &Path, args_json: &str) -> Option<GrantedWrite> {
+pub(super) fn granted_write(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+    args_json: &str,
+) -> Option<GrantedWrite> {
     let args: serde_json::Value = serde_json::from_str(args_json).ok()?;
-    granted_write_path(session_dir, args.get("path")?.as_str()?)
+    granted_write_path(fs, session_dir, args.get("path")?.as_str()?)
 }
 
 /// The write grant `path` lies inside, as [`granted_write`] judges a tool's `path` argument.
-pub(super) fn granted_write_path(session_dir: &Path, path: &str) -> Option<GrantedWrite> {
+pub(super) fn granted_write_path(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+    path: &str,
+) -> Option<GrantedWrite> {
     if !Path::new(path).is_absolute() {
         return None;
     }
-    let roots: Vec<PathBuf> =
-        PathGrantStore::open_on(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
-            .grants()
-            .ok()?
-            .into_iter()
-            .filter(|grant| grant.mode == PathGrantMode::Write)
-            .map(|grant| grant.path)
-            .collect();
+    let roots: Vec<PathBuf> = PathGrantStore::open_on(std::sync::Arc::clone(fs), session_dir)
+        .grants()
+        .ok()?
+        .into_iter()
+        .filter(|grant| grant.mode == PathGrantMode::Write)
+        .map(|grant| grant.path)
+        .collect();
     // The session directory stands in for the home, which the reach always contains: the check
     // that decides is the write roots below, never the reach.
     let reach = ReadReach::new(session_dir.to_path_buf(), roots);
@@ -83,8 +90,11 @@ pub(super) fn granted_write_path(session_dir: &Path, path: &str) -> Option<Grant
 
 /// Whether the session whose directory is `session_dir` records an orchestrator role; an unreadable
 /// record is not one.
-fn is_orchestrator_session(session_dir: &Path) -> bool {
-    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+fn is_orchestrator_session(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> bool {
+    tddy_core::read_session_metadata_on(fs.as_ref(), session_dir)
         .ok()
         .and_then(|metadata| metadata.session_role)
         .as_deref()
@@ -122,7 +132,7 @@ impl ExecToolRpcHandler {
             return Ok(None);
         }
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-        if !is_orchestrator_session(&session_dir) {
+        if !is_orchestrator_session(&self.fs, &session_dir) {
             return Ok(None);
         }
 
@@ -130,7 +140,7 @@ impl ExecToolRpcHandler {
             .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
             .await?;
         let outcome =
-            execute_in_reach_on(&tddy_fs::DiskFs, &reach, &req.tool_name, &req.args_json).await;
+            execute_in_reach_on(self.fs.as_ref(), &reach, &req.tool_name, &req.args_json).await;
         let response = ExecuteToolResponse {
             result_json: outcome.result_json,
             is_error: outcome.is_error,
@@ -138,7 +148,7 @@ impl ExecToolRpcHandler {
             job_id: outcome.job_id,
             job_running: outcome.job_running,
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(Some(response))
     }
 
@@ -160,7 +170,8 @@ impl ExecToolRpcHandler {
             agents: self.agent_homes(),
         };
         let git = crate::resolved_git()?;
-        tokio::task::spawn_blocking(move || build_reach(&git, inputs))
+        let fs = std::sync::Arc::clone(&self.fs);
+        tokio::task::spawn_blocking(move || build_reach(&fs, &git, inputs))
             .await
             .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))?
             .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))
@@ -179,10 +190,10 @@ impl ExecToolRpcHandler {
             return Ok(None);
         }
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-        if !is_orchestrator_session(&session_dir) {
+        if !is_orchestrator_session(&self.fs, &session_dir) {
             return Ok(None);
         }
-        let Some(granted) = granted_write(&session_dir, &req.args_json) else {
+        let Some(granted) = granted_write(&self.fs, &session_dir, &req.args_json) else {
             return Ok(None);
         };
         let mut args: serde_json::Value = serde_json::from_str(&req.args_json)
@@ -197,7 +208,7 @@ impl ExecToolRpcHandler {
             .local_exec_tools
             .run_exec_tool_locally(&confined, sessions_base, &granted.root, &os_user)
             .await;
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(Some(response))
     }
 
@@ -229,14 +240,18 @@ impl ExecToolRpcHandler {
     }
 }
 
-fn build_reach(git: &GitProgram, inputs: ReachInputs) -> Result<ReadReach, String> {
+fn build_reach(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    git: &GitProgram,
+    inputs: ReachInputs,
+) -> Result<ReadReach, String> {
     let home = inputs.home_worktree.canonicalize().map_err(|e| {
         format!(
             "cannot canonicalize {}: {e}",
             inputs.home_worktree.display()
         )
     })?;
-    let worktrees = project_worktrees(&inputs);
+    let worktrees = project_worktrees(fs, &inputs);
     let mut roots = Vec::new();
     for agent in &inputs.agents {
         for home_dir in &agent.home_dirs {
@@ -244,7 +259,7 @@ fn build_reach(git: &GitProgram, inputs: ReachInputs) -> Result<ReadReach, Strin
             roots.extend(agent.own_home.iter().map(|h| h.join(home_dir)));
         }
     }
-    let grants = PathGrantStore::open_on(std::sync::Arc::new(tddy_fs::DiskFs), &inputs.session_dir)
+    let grants = PathGrantStore::open_on(std::sync::Arc::clone(fs), &inputs.session_dir)
         .grants()
         .map_err(|e| format!("cannot read the session's path grants: {e}"))?;
     roots.extend(grants.into_iter().map(|grant| grant.path));
@@ -253,23 +268,26 @@ fn build_reach(git: &GitProgram, inputs: ReachInputs) -> Result<ReadReach, Strin
 
 /// Every worktree of every project registered on this host, each project's main checkout included.
 /// A project whose repository is missing or unreadable contributes nothing.
-fn project_worktrees(inputs: &ReachInputs) -> Vec<PathBuf> {
+fn project_worktrees(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    inputs: &ReachInputs,
+) -> Vec<PathBuf> {
     let Some(projects_dir) = &inputs.projects_dir else {
         return Vec::new();
     };
-    let projects =
-        match tddy_projects::project_storage::read_projects_on(&tddy_fs::DiskFs, projects_dir) {
-            Ok(projects) => projects,
-            Err(e) => {
-                log::warn!("orchestrator reach: cannot read the project list: {e}");
-                return Vec::new();
-            }
-        };
+    let projects = match tddy_projects::project_storage::read_projects_on(fs.as_ref(), projects_dir)
+    {
+        Ok(projects) => projects,
+        Err(e) => {
+            log::warn!("orchestrator reach: cannot read the project list: {e}");
+            return Vec::new();
+        }
+    };
     projects
         .iter()
         .filter_map(|project| {
             tddy_projects::project_storage::main_repo_path_for_host(
-                &tddy_fs::DiskFs,
+                fs.as_ref(),
                 projects_dir,
                 &project.project_id,
                 &inputs.local_instance_id,

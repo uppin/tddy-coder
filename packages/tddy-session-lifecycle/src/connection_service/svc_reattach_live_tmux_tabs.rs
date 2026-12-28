@@ -61,8 +61,10 @@ impl DaemonSessionHost {
         let shells = self.launch_sessions().tab_target_shell();
         let reattach = Reattach {
             host: self,
+            fs: std::sync::Arc::clone(&self.fs),
             shells: Arc::clone(&shells),
             main: TmuxMainReattach::new(
+                std::sync::Arc::clone(&self.fs),
                 Arc::clone(&self.cli_manager),
                 self.launch_coding_agents(),
                 self.tddy_data_dir.clone(),
@@ -71,7 +73,7 @@ impl DaemonSessionHost {
             ),
         };
         let mut report = ReattachReport::default();
-        for session_id in session_ids_under(&self.tddy_data_dir) {
+        for session_id in session_ids_under(&self.fs, &self.tddy_data_dir) {
             reattach.session(&session_id, &mut report).await;
         }
         for tab in &report.reattached {
@@ -95,28 +97,31 @@ impl DaemonSessionHost {
 }
 
 /// The ids of the sessions whose directory lies under `tddy_data_dir`.
-fn session_ids_under(tddy_data_dir: &Path) -> Vec<String> {
-    session_ids_under_on(&tddy_fs::DiskFs, tddy_data_dir)
+fn session_ids_under(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tddy_data_dir: &Path,
+) -> Vec<String> {
+    session_ids_under_on(&**fs, tddy_data_dir)
 }
 
 /// The re-attach skip `session_dir`'s own records name — its agent's end, then its close — and
 /// `None` for a session neither records, which re-attaches as before the record existed.
-fn skip_of_records(session_dir: &Path) -> Option<ReattachSkip> {
+fn skip_of_records(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> Option<ReattachSkip> {
     if matches!(
-        tddy_core::agent_run_record::agent_run_on(&tddy_fs::DiskFs, session_dir),
+        tddy_core::agent_run_record::agent_run_on(&**fs, session_dir),
         Some(tddy_core::agent_run_record::AgentRun::Ended { .. })
     ) {
         return Some(ReattachSkip::AgentEnded);
     }
-    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
-        &tddy_fs::DiskFs,
-        session_dir,
-    )
-    .then_some(ReattachSkip::Closed)
+    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(&**fs, session_dir)
+        .then_some(ReattachSkip::Closed)
 }
 
 /// [`session_ids_under`] through the filesystem port.
-fn session_ids_under_on(fs: &dyn tddy_fs::Fs, tddy_data_dir: &Path) -> Vec<String> {
+fn session_ids_under_on(fs: &dyn tddy_fs_contract::Fs, tddy_data_dir: &Path) -> Vec<String> {
     let dir = tddy_data_dir.join(SESSIONS_SUBDIR);
     let entries = match fs.read_dir(&dir) {
         Ok(entries) => entries,
@@ -134,7 +139,7 @@ fn session_ids_under_on(fs: &dyn tddy_fs::Fs, tddy_data_dir: &Path) -> Vec<Strin
         .filter(|path| {
             // `is_dir`, as before: what a session's directory is, following a link to one.
             fs.metadata_follow(path)
-                .is_ok_and(|meta| meta.kind == tddy_fs::FsKind::Dir)
+                .is_ok_and(|meta| meta.kind == tddy_fs_contract::FsKind::Dir)
         })
         .filter_map(|path| {
             path.file_name()
@@ -151,6 +156,7 @@ fn session_ids_under_on(fs: &dyn tddy_fs::Fs, tddy_data_dir: &Path) -> Vec<Strin
 /// path.
 struct Reattach<'a> {
     host: &'a DaemonSessionHost,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     shells: Arc<dyn TabTargetShell>,
     main: TmuxMainReattach,
 }
@@ -161,11 +167,11 @@ impl Reattach<'_> {
         let session_dir = unified_session_dir_path(&self.host.tddy_data_dir, session_id);
         // An ended or closed session is never re-attached: its records say its agent is gone,
         // so nothing is probed and nothing holds it (`#live-truth` 1/5).
-        if let Some(skip) = skip_of_records(&session_dir) {
+        if let Some(skip) = skip_of_records(&self.fs, &session_dir) {
             report.leave(session_id, MAIN_TERMINAL_ID, &skip.to_string());
             return;
         }
-        let roster = match read_tab_roster_on(&tddy_fs::DiskFs, &session_dir) {
+        let roster = match read_tab_roster_on(&*self.fs, &session_dir) {
             Ok(roster) => roster,
             Err(error) => {
                 log::warn!("the tab roster of session {session_id} is not re-attached: {error:#}");
@@ -174,7 +180,7 @@ impl Reattach<'_> {
         };
         // A target session's main may record its tmux node without a `target` node (its
         // `.session.yaml` is the target record): its main is a target chain either way.
-        let session_is_target = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let session_is_target = read_session_metadata_on(&*self.fs, &session_dir)
             .ok()
             .is_some_and(|metadata| metadata.target.is_some());
         let mut main_in_roster = false;
@@ -239,7 +245,7 @@ impl Reattach<'_> {
     ) {
         // A target main records no roster entry: its `.session.yaml` (`target` + `tmux_session`)
         // is the record, re-attached on its target as its owner subject (`#target-reconnect` 3/3).
-        let target_tmux = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let target_tmux = read_session_metadata_on(&*self.fs, session_dir)
             .ok()
             .and_then(|metadata| {
                 (metadata.target.is_some())
@@ -252,7 +258,7 @@ impl Reattach<'_> {
             return;
         }
         // A host session's tmux runs here, never in a tmux server of its target.
-        let ran_in_tmux = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let ran_in_tmux = read_session_metadata_on(&*self.fs, session_dir)
             .ok()
             .is_some_and(|metadata| metadata.tmux_session.is_some() && metadata.target.is_none());
         if !ran_in_tmux {
@@ -345,7 +351,7 @@ impl Reattach<'_> {
         if let Some(why) = why_tmux_session_is_not_alive(os_user, name).await {
             return report.leave(session_id, terminal_id, &why);
         }
-        let Some(worktree) = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, session_dir) else {
+        let Some(worktree) = tddy_core::repo_root_for_session(&*self.fs, session_dir) else {
             return report.leave(session_id, terminal_id, "the session records no worktree");
         };
         match manager

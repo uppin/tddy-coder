@@ -281,7 +281,7 @@ async fn a_running_main_serves_its_live_capture_not_the_recording() {
         end_offset: 5,
         data: b"stale".to_vec(),
     }
-    .write_atomically_on(&tddy_fs::DiskFs, &stale)
+    .write_atomically_on(&tddy_fs_testing::DiskFs, &stale)
     .expect("the stale recording is written");
     let agent = daemon
         .with_a_recorded_agent_printing("live-output", "bye")
@@ -360,7 +360,7 @@ fn a_config() -> (tempfile::TempDir, DaemonConfig) {
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 
@@ -375,6 +375,7 @@ fn session_host(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir,
@@ -384,6 +385,6 @@ fn session_host(
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
 }

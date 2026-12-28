@@ -78,7 +78,7 @@ fn a_call(seq: u64) -> AgentActivityRecord {
 fn record_calls(host: &Host, session_id: &str, seqs: std::ops::RangeInclusive<u64>) {
     let dir = session_dir(host, session_id);
     for seq in seqs {
-        append_agent_activity_on(&tddy_fs::DiskFs, &dir, &a_call(seq)).unwrap();
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, &dir, &a_call(seq)).unwrap();
     }
 }
 
@@ -201,7 +201,7 @@ async fn the_question_a_session_waits_on_comes_with_its_activity() {
     // Given a session waiting on a question
     let world = a_world().await;
     write_pending_question_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir(&world.a, &world.on_a),
         &PendingQuestion {
             kind: "permission".to_string(),
@@ -232,10 +232,11 @@ const CLAUDE_CLI_HOOK_TOKEN: &str = "tok-claude-cli-permission";
 /// `session_id` on `host` is a claude-cli session, whose hooks present [`CLAUDE_CLI_HOOK_TOKEN`].
 fn make_claude_cli(host: &Host, session_id: &str) {
     let dir = session_dir(host, session_id);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.session_type = Some("claude-cli".to_string());
     meta.hook_token = Some(CLAUDE_CLI_HOOK_TOKEN.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
 }
 
 #[tokio::test]

@@ -113,7 +113,7 @@ fn a_world() -> AWorld {
         std::fs::create_dir_all(&dir).expect("session dir");
         if let Some(orchestrator) = orchestrator {
             write_changeset_on(
-                &tddy_fs::DiskFs,
+                &tddy_fs_testing::DiskFs,
                 &dir,
                 &Changeset {
                     orchestrator_session_id: Some(orchestrator.to_string()),
@@ -135,6 +135,7 @@ impl AWorld {
         DaemonTaskTools::new(
             self.registry.clone(),
             Arc::new(SessionTaskScope::new(
+                tddy_fs_testing::disk_fs(),
                 self.base.path().to_path_buf(),
                 Arc::new(TheDevboxIsOnTheRoster),
             )),

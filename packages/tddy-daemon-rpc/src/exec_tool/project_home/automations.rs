@@ -94,7 +94,7 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &std::path::Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let caller = orchestrator_caller_of(sessions_base, req)?;
+        let caller = orchestrator_caller_of(&self.fs, sessions_base, req)?;
         let port = self.project_home_port(
             req,
             self.os_user_of(&req.session_token)?,
@@ -123,17 +123,17 @@ impl ExecToolRpcHandler {
 /// for any other role, which the tool answers itself. A record that cannot be read is refused:
 /// the role cannot be known.
 fn orchestrator_caller_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &std::path::Path,
     req: &ExecuteToolRequest,
 ) -> Result<Option<HomeCaller>, Status> {
     let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-    let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
-            Status::permission_denied(format!(
-                "tool {} is refused: cannot read session {}'s record ({e})",
-                req.tool_name, req.session_id
-            ))
-        })?;
+    let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|e| {
+        Status::permission_denied(format!(
+            "tool {} is refused: cannot read session {}'s record ({e})",
+            req.tool_name, req.session_id
+        ))
+    })?;
     if session_tool_role(&metadata) != SessionToolRole::ProjectHome {
         return Ok(None);
     }
@@ -206,7 +206,7 @@ impl DaemonProjectHome {
     ) -> Result<(), String> {
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&self.sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| {
                 format!("the {role} session {session_id} has no readable record on this host ({e})")
             })?;

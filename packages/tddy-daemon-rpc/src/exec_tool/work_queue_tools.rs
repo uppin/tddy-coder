@@ -23,6 +23,7 @@ mod ops;
 mod shape;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use tddy_github::pr_api::{GithubPrApi, GithubPrInsightApi, RealGithubPrApi};
 use tddy_github::stacks::{GithubStack, GithubStackApi};
@@ -88,12 +89,22 @@ impl GithubStackApi for NoStacks {
 }
 
 /// The GitHub REST API itself.
-pub struct RealWorkQueueGithubClients;
+pub struct RealWorkQueueGithubClients {
+    /// The filesystem port the client's session-directory reads run through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl RealWorkQueueGithubClients {
+    /// The real clients over `fs`.
+    pub fn on(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+}
 
 impl WorkQueueGithubClients for RealWorkQueueGithubClients {
     fn client_for(&self, repo: &str, token: &str) -> Box<dyn WorkQueueGithub> {
         Box::new(RealGithubPrApi::with_token(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
             repo,
             token,
         ))
@@ -101,7 +112,7 @@ impl WorkQueueGithubClients for RealWorkQueueGithubClients {
 
     fn stacks_for(&self, repo: &str, token: &str) -> Box<dyn GithubStackApi> {
         Box::new(RealGithubPrApi::with_token(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
             repo,
             token,
         ))
@@ -243,11 +254,12 @@ impl GithubPrInsightApi for RecordingGithubClient {
 /// item of one links to it); `None` for a session offered no work tool. A session whose records
 /// cannot be read is refused: its access cannot be known.
 pub(super) fn work_queue_caller_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<Option<(WorkQueueCaller, WorkQueueAccess)>, Status> {
     tddy_tool_engine::work_queue_tools::caller_records::work_queue_caller_from_records(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         sessions_base,
         session_id,
     )
@@ -269,7 +281,12 @@ impl ExecToolRpcHandler {
             return Ok(answered);
         }
         let tool = &req.tool_name;
-        let (caller, access) = work_queue_caller_of(sessions_base, &req.session_id)?.ok_or_else(|| {
+        let (caller, access) = work_queue_caller_of(
+            &self.fs,
+            sessions_base,
+            &req.session_id,
+        )?
+        .ok_or_else(|| {
             Status::permission_denied(format!(
                 "tool {tool} is served only to a session that owns a work queue, or one an item of a \
                  work queue links to"
@@ -289,7 +306,7 @@ impl ExecToolRpcHandler {
                 response_of(execute_stack_tool(&port, &caller, tool, &req.args_json).await)
             }
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
     }
 
@@ -312,7 +329,7 @@ impl ExecToolRpcHandler {
         let Some(answered) = self.served_on_target_host(req).await? else {
             return Ok(None);
         };
-        record_call(sessions_base, req, &answered);
+        record_call(&self.fs, sessions_base, req, &answered);
         Ok(Some(answered))
     }
 

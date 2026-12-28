@@ -12640,7 +12640,7 @@ dependencies = [
  "syn 2.0.118",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-lsp",
  "tddy-task-contract",
  "tddy-workspace-bins",
@@ -12934,6 +12934,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-git-exec-contract",
@@ -13175,7 +13176,7 @@ dependencies = [
  "tddy-daemon-livekit",
  "tddy-daemon-sandbox",
  "tddy-discovery",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git",
  "tddy-git-exec",
@@ -13569,7 +13570,6 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-workspace-bins",
  "tempfile",
- "tokio",
 ]
 
 [[package]]
@@ -13766,9 +13766,9 @@ dependencies = [
  "tddy-code-restructuring",
  "tddy-codegen",
  "tddy-core",
- "tddy-fs",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-exec-contract",
  "tddy-lsp",
  "tddy-rpc",
  "tddy-service-interface",
@@ -13782,6 +13782,33 @@ dependencies = [
  "tokio-util",
  "tonic 0.12.3",
  "tonic-build",
+ "tower 0.5.3",
+]
+
+[[package]]
+name = "tddy-index-daemon-whole"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "env_logger",
+ "futures-util",
+ "hyper-util",
+ "log",
+ "tddy-code-restructuring",
+ "tddy-core",
+ "tddy-fs",
+ "tddy-fs-contract",
+ "tddy-git-exec",
+ "tddy-index-daemon",
+ "tddy-lsp",
+ "tddy-rpc",
+ "tddy-stdio",
+ "tddy-task",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tonic 0.12.3",
  "tower 0.5.3",
 ]
 
@@ -14515,12 +14542,23 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "serde_json",
- "tddy-fs",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-sandbox",
  "tddy-sandbox-runner",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-sandbox-qemu-whole"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "env_logger",
+ "tddy-fs",
+ "tddy-sandbox-qemu",
  "tokio",
 ]
 
@@ -14567,7 +14605,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-core",
- "tddy-fs",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-pty",
@@ -14583,6 +14620,19 @@ dependencies = [
  "tokio-stream",
  "tonic 0.12.3",
  "tower 0.4.13",
+]
+
+[[package]]
+name = "tddy-sandbox-runner-whole"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "env_logger",
+ "tddy-fs",
+ "tddy-fs-contract",
+ "tddy-sandbox-runner",
+ "tokio",
 ]
 
 [[package]]
@@ -14972,7 +15022,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-demo-vm-service",
  "tddy-discovery",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-git-exec-contract",
@@ -15158,7 +15208,7 @@ dependencies = [
  "serde_json",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-service-interface",
@@ -15177,6 +15227,7 @@ dependencies = [
  "env_logger",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec",
  "tddy-livekit",
  "tddy-session-sync",
  "tokio",
@@ -15355,13 +15406,25 @@ dependencies = [
  "serde",
  "serde_yaml",
  "tddy-codegen",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
  "tddy-stdio",
  "tddy-testing-commons",
  "tddy-users-file",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-supervisor-whole"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "log",
+ "tddy-fs",
+ "tddy-supervisor",
  "tokio",
 ]
 
@@ -15470,7 +15533,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-github",
@@ -15631,6 +15694,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-exec-contract",
  "tddy-github",
  "tddy-index-daemon",
  "tddy-lsp-executor",
@@ -15680,6 +15744,8 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-livekit",
  "tddy-room-client",
  "tddy-rpc",

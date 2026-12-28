@@ -30,10 +30,12 @@ fn a_daemon_allowing(ids: &[&str]) -> (tempfile::TempDir, TestDaemon) {
         "- github_user: u\n  os_user: u\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("the config loads");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("the config loads");
     let tddy_home: PathBuf = home.path().to_path_buf();
     let sessions_base = tddy_home.clone();
     let daemon = TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         tddy_home,
@@ -47,7 +49,7 @@ fn a_daemon_allowing(ids: &[&str]) -> (tempfile::TempDir, TestDaemon) {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ));
     (home, daemon)
 }

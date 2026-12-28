@@ -53,7 +53,7 @@ async fn a_world() -> World {
     a.make_project_home(&home);
     let child = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     let ordinary = a_workspace_in(&a.daemon, THIS_PROJECT).await;
-    let os_user = test_config()
+    let os_user = test_config(tddy_fs_testing::disk_fs())
         .os_user_for_github(TEST_USER)
         .expect("the test user maps to an OS user");
     World {

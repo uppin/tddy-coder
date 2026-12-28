@@ -43,12 +43,12 @@ async fn daemon_finds_sessions_created_by_tddy_coder() {
         .with_pid(99999)
         .with_tool("tddy-coder")
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
 
     // The daemon uses sessions_base_for_user which returns ~/.tddy/sessions
     // (i.e., data_dir + "sessions").
     let sessions_base = sessions_base_like_production(tddy_data_dir.path());
-    let service = test_service(sessions_base);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let response = service

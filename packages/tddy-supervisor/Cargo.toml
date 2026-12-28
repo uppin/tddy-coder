@@ -8,13 +8,9 @@ description = "Root-run mini-init and policy-gated privileged broker in front of
 name = "tddy_supervisor"
 path = "src/lib.rs"
 
-[[bin]]
-name = "tddy-supervisor"
-path = "src/main.rs"
-
 [dependencies]
-# `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+# `#fs-port`: production disk I/O goes through the port (tddy-fs-contract), never the adapter.
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
 async-trait = "0.1"
 clap = { version = "4", features = ["derive", "env"] }

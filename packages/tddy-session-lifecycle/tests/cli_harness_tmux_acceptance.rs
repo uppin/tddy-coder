@@ -157,7 +157,7 @@ fn a_config_running() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 
@@ -181,6 +181,7 @@ fn a_session_host(
         cursor_cli_support::install_an_agent_as(&data_dir, command, stub.to_str().unwrap());
     }
     let host = Arc::new(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir,
@@ -270,7 +271,7 @@ impl HarnessTmuxDaemon {
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
         let dir = self.sessions_base.join("sessions").join(session_id);
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .expect("the session's .session.yaml is readable")
     }
 
@@ -455,7 +456,7 @@ fn record_the_warp_token_the_first_run_printed(
     let dir = daemon.sessions_base.join("sessions").join(session_id);
     let mut meta = daemon.metadata_of(session_id);
     meta.harness_resume_token = harness.resume_value.map(str::to_string);
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta).unwrap();
 }
 
 #[tokio::test]

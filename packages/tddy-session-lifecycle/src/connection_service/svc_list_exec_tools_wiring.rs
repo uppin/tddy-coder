@@ -81,6 +81,7 @@ pub fn start_choices(
 /// read from the session's own record under the session directory the daemon resolved for the jail.
 /// A project-home session's `StartSession` offers `choices` ([`start_choices`]).
 pub(crate) fn list_exec_tools_from_jail(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     bound: &BoundJailSession,
     payload: &[u8],
     choices: &StartChoices,
@@ -98,20 +99,19 @@ pub(crate) fn list_exec_tools_from_jail(
             bound.session_id, req.session_id
         )));
     }
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &bound.session_dir)
-        .map_err(|e| {
-            Status::not_found(format!(
-                "session {}: cannot read its record to tell which tools it is offered ({e})",
-                bound.session_id
-            ))
-        })?;
+    let metadata = tddy_core::read_session_metadata_on(&**fs, &bound.session_dir).map_err(|e| {
+        Status::not_found(format!(
+            "session {}: cannot read its record to tell which tools it is offered ({e})",
+            bound.session_id
+        ))
+    })?;
     let role = tddy_agent_launch::conversation_spawn::session_tool_role(&metadata);
     let catalogue = session_offered_catalog_for(role, choices);
     // The work tools follow the queue alone — the queue reads on this host, and with them the
     // group-session tools a group of one of its queues records this session as (`#pr-groups` 5/5).
     let tools: Vec<ToolDef> = match bound.sessions_base() {
         Some(sessions_base) => with_work_and_group_session_tools_offered_to(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            fs,
             catalogue,
             sessions_base,
             &bound.session_id,
@@ -146,7 +146,7 @@ mod tests {
                 "workspace",
             )
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, dir.path(), &metadata)
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &metadata)
             .expect("the record is written");
         let bound = BoundJailSession {
             session_id: session_id.to_string(),
@@ -166,7 +166,13 @@ mod tests {
             agents: Vec::new(),
             session_types: Vec::new(),
         };
-        list_exec_tools_from_jail(bound, &request.encode_to_vec(), &choices).map(|bytes| {
+        list_exec_tools_from_jail(
+            &tddy_fs_testing::disk_fs(),
+            bound,
+            &request.encode_to_vec(),
+            &choices,
+        )
+        .map(|bytes| {
             ListExecToolsResponse::decode(bytes.as_slice())
                 .expect("a ListExecToolsResponse")
                 .tools
@@ -206,7 +212,7 @@ mod tests {
     #[test]
     fn a_stack_node_jail_is_answered_status_and_read_for_its_stack() {
         // Given an orchestrator whose node n1 is bound to a session that runs in a jail
-        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let host = a_stack_host(tddy_fs_testing::disk_fs());
         let orch = host.orchestrator(
             "orch",
             WorkQueue {
@@ -220,10 +226,15 @@ mod tests {
                 ..Default::default()
             },
         );
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &orch).unwrap();
+        let mut meta =
+            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &orch).unwrap();
         meta.session_role = Some("orchestrator".to_string());
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &orch, &meta)
-            .unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &orch,
+            &meta,
+        )
+        .unwrap();
         let child = host.session(
             "child",
             Changeset {

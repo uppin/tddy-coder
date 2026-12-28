@@ -22,7 +22,7 @@ fn a_host_holding_a_queue_with_one_item() -> (Host, WorkQueueAddress) {
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let queues = SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)

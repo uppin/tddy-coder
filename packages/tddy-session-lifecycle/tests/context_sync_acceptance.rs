@@ -332,7 +332,7 @@ fn a_tick_with_nothing_changed_fetches_the_manifest_and_transfers_no_content() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     let reads_after_setup = host.reads();
     let manifests_after_setup = host.manifests();
@@ -378,7 +378,7 @@ fn a_tick_after_an_edit_transfers_only_the_file_that_changed() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     let reads_after_setup = host.reads();
 
@@ -423,7 +423,7 @@ fn a_tick_deletes_a_file_the_project_removed() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -463,7 +463,7 @@ fn a_tick_never_deletes_the_preamble_file_the_agent_reads_its_orientation_from()
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -516,7 +516,7 @@ fn a_deletion_recorded_for_a_path_outside_the_context_dir_never_reaches_the_file
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -559,7 +559,7 @@ fn a_corrupt_sync_record_re_syncs_in_full_instead_of_wedging_the_session() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -636,7 +636,7 @@ fn a_failing_tick_keeps_the_session_and_marks_the_guidance_stale() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -682,7 +682,7 @@ fn a_tick_that_recovers_clears_the_staleness_warning() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     host.unreachable("peer link dropped");
     let _ = syncer.tick(&host);
@@ -734,7 +734,7 @@ fn the_co_located_source_produces_the_same_manifest_as_a_remote_one() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         A_GENEROUS_CAP,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     let from_local = ContextSource::manifest(&local).expect("local manifest");
     let from_remote = remote.manifest().expect("remote manifest");
@@ -759,7 +759,7 @@ fn a_co_located_tick_picks_up_an_edit_to_the_worktree_beside_it() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         A_GENEROUS_CAP,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     let session_dir = a_session_dir();
     let context_dir = build_split_context_dir_on(
@@ -778,7 +778,7 @@ fn a_co_located_tick_picks_up_an_edit_to_the_worktree_beside_it() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -896,7 +896,7 @@ fn a_tick_after_a_rebuild_that_retracted_a_path_has_nothing_left_to_repair() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .tick(&host)
     .expect("the tick must succeed");
@@ -1201,7 +1201,7 @@ fn a_tick_after_a_link_is_retargeted_repoints_the_symlink() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -1241,7 +1241,7 @@ fn a_tick_that_drops_a_link_removes_the_symlink_and_keeps_its_target() {
             std::path::PathBuf::from("CLAUDE.md"),
             std::path::PathBuf::from("AGENTS.md"),
         ],
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When
@@ -1415,7 +1415,7 @@ fn a_co_located_read_answers_from_the_manifest_it_serves() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         A_GENEROUS_CAP,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     ContextSource::manifest(&source).expect("manifest");
     std::os::unix::fs::symlink(

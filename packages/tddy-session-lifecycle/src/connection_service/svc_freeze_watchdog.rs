@@ -152,7 +152,7 @@ impl DaemonSessionHost {
             }
             let label =
                 tddy_session_activity::session_notification_publishing::resolve_session_label(
-                    &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                    &self.fs,
                     Some(self.coding_agents.agents()),
                     &base,
                     session_id,
@@ -186,7 +186,7 @@ impl DaemonSessionHost {
                 &session_id,
             );
             let metadata = match tddy_core::session_metadata::read_session_metadata_on(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &session_dir,
             ) {
                 Ok(metadata) => metadata,

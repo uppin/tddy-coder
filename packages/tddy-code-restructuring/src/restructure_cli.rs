@@ -44,8 +44,9 @@ pub async fn run(
     args: RestructureArgs,
     fs: Arc<dyn tddy_fs_contract::Fs>,
     tasks: Arc<dyn TasksFactory>,
+    git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
-    run_with_installed(args, SupportRegistry::new(), fs, tasks).await
+    run_with_installed(args, SupportRegistry::new(), fs, tasks, git).await
 }
 
 /// [`run`], routing the files the built-ins do not claim to `installed` — the languages a front end
@@ -60,8 +61,9 @@ pub async fn run_with_installed(
     installed: SupportRegistry,
     fs: Arc<dyn tddy_fs_contract::Fs>,
     tasks: Arc<dyn TasksFactory>,
+    git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
-    run_with_extensions(args, installed, Vec::new(), fs, tasks).await
+    run_with_extensions(args, installed, Vec::new(), fs, tasks, git).await
 }
 
 /// [`run_with_installed`], also handing a `verify`'s changed files of those languages to `verifies`
@@ -73,8 +75,9 @@ pub async fn run_with_extensions(
     verifies: Vec<Arc<dyn SourceVerify>>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
     tasks: Arc<dyn TasksFactory>,
+    git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
-    let mut options = options_for(args, fs);
+    let mut options = options_for(args, fs, git);
     options.installed = Arc::new(installed);
     options.verifies = verifies;
 
@@ -416,7 +419,11 @@ mod tests {
     fn parse(argv: &[&str]) -> Options {
         let mut all = vec!["restructure"];
         all.extend_from_slice(argv);
-        options_for(RestructureArgs::parse_from(all), tddy_fs_testing::disk_fs())
+        options_for(
+            RestructureArgs::parse_from(all),
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     }
 
     #[test]

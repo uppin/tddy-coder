@@ -230,7 +230,7 @@ impl World {
         let main_checkout = main_checkout_of(&self.a.worktree_of(&self.on_a));
         tddy_worktree_service::home_worktree::ensure_home_worktree_on(
             &tddy_workspace_bins::git_stub::git_program(),
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &main_checkout,
             &tddy_core::worktree_dir(&main_checkout),
             THIS_PROJECT,

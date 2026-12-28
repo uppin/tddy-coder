@@ -18,6 +18,7 @@ use tddy_session_lifecycle::agent_list_mapping::agent_allowlist_rows;
 /// A registry this daemon has but cannot read is an error, not "there are no assistants" — a session
 /// started against a missing agent id fails much later and much less clearly.
 pub(super) async fn listed_agents(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     config: &DaemonConfig,
     tddy_data_dir: &Path,
     model_registry: Option<&ModelRegistryStore>,
@@ -26,9 +27,9 @@ pub(super) async fn listed_agents(
         Some(registry) => registry.list_assistants().await.map_err(Status::from)?,
         None => Vec::new(),
     };
-    let registry = CodingAgentRegistry::load(&tddy_fs::DiskFs, &tddy_data_dir.join("tools"))
+    let registry = CodingAgentRegistry::load(&**fs, &tddy_data_dir.join("tools"))
         .map_err(|e| Status::internal(format!("load the coding agent tools: {e}")))?;
-    let profiles = load_harness_profiles_on(&tddy_fs::DiskFs, &tddy_data_dir.join("agents"));
+    let profiles = load_harness_profiles_on(&**fs, &tddy_data_dir.join("agents"));
     let agents = agent_allowlist_rows(config, &assistants)
         .into_iter()
         .map(|row| (row.id, row.display_label))

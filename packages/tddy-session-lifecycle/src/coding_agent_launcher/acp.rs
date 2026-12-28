@@ -268,7 +268,7 @@ impl DaemonCodingAgentLauncher {
             .collect();
         adapter
             .prepare(AcpHooksLaunch {
-                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                fs: std::sync::Arc::clone(&self.fs),
                 command,
                 route: None,
                 deps: &deps,

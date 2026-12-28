@@ -4,7 +4,7 @@
 build //packages/tddy-index-daemon:bin-tddy-index-daemon
 build //packages/tddy-index-daemon:tddy-index-daemon-build-script_
 build //packages/tddy-livekit:tddy-livekit-build-script_
-build //packages/tddy-sandbox-runner:bin-tddy-sandbox-runner
+build //packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole
 build //packages/tddy-service:tddy-service-build-script_
 build //packages/tddy-supervisor:bin-tddy-supervisor
 build //packages/tddy-supervisor:tddy-supervisor-build-script_

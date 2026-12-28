@@ -242,17 +242,19 @@ impl SupervisorConfig {
     /// assumption about how the file got there rather than something the supervisor checked. It is
     /// worth checking independently: `install` creating `/etc/tddy` with an inherited `umask` of `000`
     /// is enough for a local user to rewrite `spawn_policy` and have the root broker enforce it.
-    pub fn load(path: &Path) -> Result<SupervisorConfig, ConfigError> {
-        Self::load_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`SupervisorConfig::load`] through the filesystem port.
+    /// Read and validate the policy file at `path` through `fs`.
     ///
+    /// The metadata and the bytes come from the same path through the port: it has no
+    /// open-file handle to pin the checked file to the parsed one, as the `File` this
+    /// replaces did. The ancesto
     /// The metadata and the bytes come from the same path through the port: it has no
     /// open-file handle to pin the checked file to the parsed one, as the `File` this
     /// replaces did. The ancestor walk below still refuses a writable directory in
     /// between, which is what a swap would need.
-    pub fn load_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<SupervisorConfig, ConfigError> {
+    pub fn load_on(
+        fs: &dyn tddy_fs_contract::Fs,
+        path: &Path,
+    ) -> Result<SupervisorConfig, ConfigError> {
         // Stat before reading, as the opened-then-`fstat`ed file this replaces did: the
         // ownership check precedes the read, and a missing file is reported as unreadable
         // rather than uninspectable.
@@ -895,7 +897,8 @@ spawn_policy:
         let (_directory, path) = a_policy_file_on_disk();
 
         // When
-        let config = SupervisorConfig::load(&path).expect("load the policy file");
+        let config = SupervisorConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+            .expect("load the policy file");
 
         // Then
         assert_eq!(
@@ -914,7 +917,10 @@ spawn_policy:
 
         // When / Then — whoever can write this file decides which OS users the root broker will
         // spawn as, so it is not a policy file at all.
-        assert_rejected_because(SupervisorConfig::load(&path), "writable");
+        assert_rejected_because(
+            SupervisorConfig::load_on(&tddy_fs_testing::DiskFs, &path),
+            "writable",
+        );
     }
 
     #[test]
@@ -926,7 +932,10 @@ spawn_policy:
             .expect("make the config directory world-writable");
 
         // When / Then
-        assert_rejected_because(SupervisorConfig::load(&path), "could be replaced");
+        assert_rejected_because(
+            SupervisorConfig::load_on(&tddy_fs_testing::DiskFs, &path),
+            "could be replaced",
+        );
     }
 
     #[test]
@@ -936,7 +945,8 @@ spawn_policy:
         let relative = pathdiff_from_current_directory(&path);
 
         // When
-        let config = SupervisorConfig::load(&relative).expect("load the policy file");
+        let config = SupervisorConfig::load_on(&tddy_fs_testing::DiskFs, &relative)
+            .expect("load the policy file");
 
         // Then — the directories checked are the ones the path resolves to, not the ones it spells.
         assert_eq!(
@@ -964,7 +974,10 @@ spawn_policy:
         // When / Then — no default policy is invented for a missing file; the supervisor has nothing
         // to enforce and says so.
         assert_rejected_because(
-            SupervisorConfig::load(&directory.path().join("absent.yaml")),
+            SupervisorConfig::load_on(
+                &tddy_fs_testing::DiskFs,
+                &directory.path().join("absent.yaml"),
+            ),
             "could not read",
         );
     }

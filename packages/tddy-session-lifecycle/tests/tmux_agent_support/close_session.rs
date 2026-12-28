@@ -290,7 +290,7 @@ impl TmuxAgentDaemon {
         metadata.codebase_daemon_instance_id = Some(daemon_instance_id.to_string());
         metadata.codebase_session_id = Some(codebase_session_id.to_string());
         tddy_core::write_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.session_dir(session_id),
             &metadata,
         )
@@ -321,7 +321,7 @@ impl TmuxAgentDaemon {
             placement: Default::default(),
         });
         tddy_core::write_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.session_dir(session_id),
             &metadata,
         )

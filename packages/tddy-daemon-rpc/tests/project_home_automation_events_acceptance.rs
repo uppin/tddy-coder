@@ -35,7 +35,7 @@ async fn a_world() -> World {
     let (a, _bus) = a_host_running_automations(HOST_A, &peers, NOW);
     let main = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&main);
-    let os_user = test_config()
+    let os_user = test_config(tddy_fs_testing::disk_fs())
         .os_user_for_github(TEST_USER)
         .expect("the test user maps to an OS user");
     World { a, main, os_user }

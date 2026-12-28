@@ -209,8 +209,12 @@ async fn telegram_active_session_token_routes_plain_text_answer_correctly() {
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let sender = Arc::new(InMemoryTelegramSender::new());
-    let harness =
-        TelegramSessionControlHarness::new(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf(), sender);
+    let harness = TelegramSessionControlHarness::new(
+        vec![AUTHORIZED_CHAT],
+        tmp.path().to_path_buf(),
+        sender,
+        tddy_fs_testing::disk_fs(),
+    );
 
     // When
     let sid_active = "01900000-0000-7000-8000-0000000000aa";
@@ -231,8 +235,12 @@ async fn telegram_callback_for_non_active_session_is_rejected_or_ignored_per_pol
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let sender = Arc::new(InMemoryTelegramSender::new());
-    let harness =
-        TelegramSessionControlHarness::new(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf(), sender);
+    let harness = TelegramSessionControlHarness::new(
+        vec![AUTHORIZED_CHAT],
+        tmp.path().to_path_buf(),
+        sender,
+        tddy_fs_testing::disk_fs(),
+    );
 
     let sid_active = "01900000-0000-7000-8000-0000000000aa";
     let sid_other = "01900000-0000-7000-8000-0000000000bb";
@@ -256,8 +264,12 @@ async fn telegram_active_token_transfers_when_session_completes_elicitation() {
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let sender = Arc::new(InMemoryTelegramSender::new());
-    let mut harness =
-        TelegramSessionControlHarness::new(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf(), sender);
+    let mut harness = TelegramSessionControlHarness::new(
+        vec![AUTHORIZED_CHAT],
+        tmp.path().to_path_buf(),
+        sender,
+        tddy_fs_testing::disk_fs(),
+    );
 
     let sid_a = "01900000-0000-7000-8000-0000000000aa";
     let sid_b = "01900000-0000-7000-8000-0000000000bb";
@@ -282,8 +294,12 @@ async fn telegram_regression_single_session_elicitation_still_works() {
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let sender = Arc::new(InMemoryTelegramSender::new());
-    let harness =
-        TelegramSessionControlHarness::new(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf(), sender);
+    let harness = TelegramSessionControlHarness::new(
+        vec![AUTHORIZED_CHAT],
+        tmp.path().to_path_buf(),
+        sender,
+        tddy_fs_testing::disk_fs(),
+    );
 
     // When
     let only_sid = "01900000-0000-7000-8000-0000000000cc";

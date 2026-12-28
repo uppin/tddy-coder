@@ -137,7 +137,7 @@ impl WorkQueueRpcHandler {
         let integration_base =
             tddy_projects::project_storage::effective_integration_base_ref_for_project(
                 &crate::resolved_git()?,
-                &tddy_fs::DiskFs,
+                self.fs.as_ref(),
                 &store.projects_dir(),
                 &call.address.project_id,
             )
@@ -163,7 +163,7 @@ impl WorkQueueRpcHandler {
         };
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, owner_session_id);
-        let Some(repo_root) = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir)
+        let Some(repo_root) = tddy_core::repo_root_for_session(self.fs.as_ref(), &session_dir)
         else {
             return Vec::new();
         };

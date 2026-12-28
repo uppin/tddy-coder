@@ -101,6 +101,7 @@ fn service_with_known_codebase_peer_and_config(
         common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
     };
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         resolver,
         sessions_base,
@@ -110,7 +111,7 @@ fn service_with_known_codebase_peer_and_config(
         tddy_daemon_livekit::peer_routing::peer_routing_over(&config, Some(discovery)),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 
@@ -123,6 +124,7 @@ fn service_with_a_user_this_daemon_does_not_map(sessions_base: PathBuf) -> TestD
     };
     let unmapped_user: UserResolver = Arc::new(|_| Some("someone-else".to_string()));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_config(),
         resolver,
         sessions_base,
@@ -132,7 +134,7 @@ fn service_with_a_user_this_daemon_does_not_map(sessions_base: PathBuf) -> TestD
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&test_config()),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 

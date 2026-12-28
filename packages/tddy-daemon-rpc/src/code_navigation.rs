@@ -61,6 +61,9 @@ pub use crate::api::{IndexChannelError, IndexChannelSource, CODE_NAVIGATION_SERV
 /// `code_navigation.CodeNavigationService`, over this daemon's worktree authorisation and its
 /// managed index daemon.
 pub struct CodeNavigationServiceImpl {
+    /// The filesystem port the session worktrees and index supports are resolved through,
+    /// shared with the daemon that serves this entry.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     /// Whose `resolve_listed_worktree` gates every request, so this service can never reach a path
     /// the worktree service would refuse to read.
     worktrees: Arc<WorktreeServiceImpl>,
@@ -76,9 +79,11 @@ pub struct CodeNavigationServiceImpl {
 /// for itself ([`tddy_index_daemon::host_supports`] — the built-ins, then every installed
 /// extension's language), so the two cannot disagree on which worktrees have an index. For
 /// [`CodeNavigationServiceImpl::with_supports`], and the warm-up observer's.
-pub fn host_supports() -> anyhow::Result<Arc<SupportRegistry>> {
+pub fn host_supports(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> anyhow::Result<Arc<SupportRegistry>> {
     Ok(Arc::new(tddy_index_daemon::host_supports(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::clone(fs),
     )?))
 }
 
@@ -95,10 +100,12 @@ impl CodeNavigationServiceImpl {
     /// A service authorising through `worktrees` and forwarding to `index_daemon`, when there is one.
     #[must_use]
     pub fn new(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         worktrees: Arc<WorktreeServiceImpl>,
         index_daemon: Option<Arc<dyn IndexChannelSource>>,
     ) -> Self {
         Self {
+            fs,
             worktrees,
             index_daemon,
             supports: None,
@@ -240,10 +247,10 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let session_dir = self
             .worktrees
             .resolve_owned_session_dir(&r.session_token, &r.session_id)?;
-        let worktree = session_worktree(&session_dir)?;
+        let worktree = session_worktree(&self.fs, &session_dir)?;
         let (tx, rx) = tokio::sync::mpsc::channel(WATCH_BUFFER);
         let (Some(worktree), Some(source)) = (
-            worktree.filter(|root| has_an_index(root, self.supports.as_deref())),
+            worktree.filter(|root| has_an_index(self.fs.as_ref(), root, self.supports.as_deref())),
             self.index_daemon.as_ref(),
         ) else {
             // Nothing to follow: an empty stream, so no indicator shows.
@@ -275,6 +282,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         request: Request<tddy_rpc::Streaming<CodeSessionRequest>>,
     ) -> Result<Response<Self::CodeSessionStream>, Status> {
         Ok(Response::new(crate::code_session::start(
+            std::sync::Arc::clone(&self.fs),
             Arc::clone(&self.worktrees),
             self.index_daemon.clone(),
             self.supports.clone(),
@@ -300,6 +308,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
             .await?;
         let rows = plan::read_plan_rows(
             &crate::resolved_git()?,
+            &self.fs,
             Path::new(&forward.workspace_root),
             &forward.file,
         )
@@ -332,6 +341,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
             .await?;
         let rows = plan::read_plan_rows(
             &crate::resolved_git()?,
+            &self.fs,
             Path::new(&forward.workspace_root),
             &forward.file,
         )
@@ -373,6 +383,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
             .await?;
         let rows = plan::read_plan_rows(
             &crate::resolved_git()?,
+            &self.fs,
             Path::new(&forward.workspace_root),
             &forward.file,
         )
@@ -398,13 +409,13 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
 
 /// The worktree `session_dir`'s `.session.yaml` records, or `None` while it records none — a session
 /// whose worktree does not exist yet has no index to follow.
-fn session_worktree(session_dir: &Path) -> Result<Option<std::path::PathBuf>, Status> {
-    let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|err| {
-            Status::failed_precondition(format!(
-                "the session's .session.yaml cannot be read: {err}"
-            ))
-        })?;
+fn session_worktree(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> Result<Option<std::path::PathBuf>, Status> {
+    let metadata = tddy_core::read_session_metadata_on(&**fs, session_dir).map_err(|err| {
+        Status::failed_precondition(format!("the session's .session.yaml cannot be read: {err}"))
+    })?;
     Ok(metadata.repo_path.map(std::path::PathBuf::from))
 }
 
@@ -529,7 +540,11 @@ mod tests {
         let worktree = an_extension_only_worktree();
 
         // When a code session or `WatchCodeIndex` asks whether it has an index
-        let indexed = has_an_index(worktree.path(), Some(&supports_serving_toml()));
+        let indexed = has_an_index(
+            &tddy_fs_testing::DiskFs,
+            worktree.path(),
+            Some(&supports_serving_toml()),
+        );
 
         // Then it has one: the session follows it rather than reporting `NONE`
         assert!(

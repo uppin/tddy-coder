@@ -78,7 +78,12 @@ impl OpEnv {
 }
 
 /// Run `op` on the stack `env` names, reaching GitHub through `github` when the operation needs it.
-pub(super) fn run(env: &OpEnv, github: &GithubSource, op: WorkQueueOp) -> Result<Value, String> {
+pub(super) fn run(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    env: &OpEnv,
+    github: &GithubSource,
+    op: WorkQueueOp,
+) -> Result<Value, String> {
     match op {
         // `work_queue_status` reads GitHub through the inbox and so runs async, ahead of this blocking
         // dispatcher: see `DaemonStackTools::run_stack_op`.
@@ -167,7 +172,7 @@ pub(super) fn run(env: &OpEnv, github: &GithubSource, op: WorkQueueOp) -> Result
             if let Some(queue_id) = &env.queue_id {
                 if let Err(e) = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
                     env.sessions_base.join("sessions"),
-                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    std::sync::Arc::clone(fs),
                 )
                 .remove_item(queue_id, &node_id)
                 {
@@ -299,7 +304,11 @@ mod annotation_edits;
 /// answer reflects what is stored. Each node lists its linked sessions with their hosts, and its
 /// `branch` is the effective one (stored, else a linked session's, else its PR's): resolved for
 /// display, never written back. A refresh failure is surfaced as `refresh_error`, never hidden.
-pub(super) fn status_answer(env: &OpEnv, refresh_error: Option<String>) -> Result<Value, String> {
+pub(super) fn status_answer(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    env: &OpEnv,
+    refresh_error: Option<String>,
+) -> Result<Value, String> {
     // Read after the possible persist, so the answer reflects what is stored.
     let stack = env.stack()?;
     // A cycle in hand-edited edges leaves wave 0 and no binding needs rather than failing the status.
@@ -311,7 +320,7 @@ pub(super) fn status_answer(env: &OpEnv, refresh_error: Option<String>) -> Resul
             let (wave, binding_needs) = waves_ops::wave_and_needs(derived.as_ref(), &n.node_id);
             // The item's actual branch: what it records, else a linked session's, else its PR's.
             // Resolved for display only — a fallback-derived branch is never written back.
-            let branch = resolve_stack_node_branch(&tddy_fs::DiskFs, &env.sessions_base, n)
+            let branch = resolve_stack_node_branch(fs.as_ref(), &env.sessions_base, n)
                 .or_else(|| n.pr.as_ref().map(|pr| pr.head_branch.clone()));
             json!({
                 "wave": wave,

@@ -53,6 +53,7 @@ impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
     ) -> Result<Response<ListAgentsResponse>, Status> {
         log::debug!("list_agents RPC: mapping config allowlist to AgentInfo");
         let (agents, session_types) = listed_agents(
+            &self.fs,
             &self.config,
             &self.agents.tddy_data_dir,
             self.agents.model_registry.as_deref(),
@@ -170,7 +171,7 @@ impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
         log::debug!("list_subagents RPC: resolving agent defs");
         let daemon_instance_id = local_instance_id_for_config(&self.config);
         let defs = resolvable_agent_defs(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.agents.tddy_data_dir,
             self.agents.model_registry.as_deref(),
         )
@@ -187,6 +188,7 @@ impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
             })
             .collect();
         subagents.extend(coding_agent_rows(
+            &self.fs,
             &self.agents.tddy_data_dir,
             &self.config,
             &daemon_instance_id,

@@ -23,7 +23,7 @@ impl ProjectHomeAnswerPort for DaemonProjectHome {
     ) -> Result<serde_json::Value, String> {
         let answered = answer_permission(
             &AnswerContext {
-                fs: &tddy_fs::DiskFs,
+                fs: self.fs.as_ref(),
                 sessions_base: &self.sessions_base,
                 this_daemon_instance_id: &self.daemon_instance_id,
                 pending: &self.pending_answers,
@@ -62,7 +62,7 @@ impl ProjectHomeAnswerPort for DaemonProjectHome {
         self.refuse_a_target_whose_agent_takes_no_structured_answer(target)?;
         let answered = answer_question(
             &AnswerContext {
-                fs: &tddy_fs::DiskFs,
+                fs: self.fs.as_ref(),
                 sessions_base: &self.sessions_base,
                 this_daemon_instance_id: &self.daemon_instance_id,
                 pending: &self.pending_answers,
@@ -106,7 +106,7 @@ impl DaemonProjectHome {
         target: &SessionTarget,
     ) -> Result<(), String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| format!("cannot read session {}'s record: {e}", target.session_id))?;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
         let Some(agent) = self

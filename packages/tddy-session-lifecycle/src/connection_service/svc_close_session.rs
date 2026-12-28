@@ -122,7 +122,7 @@ impl DaemonSessionHost {
         )
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = held_session(&session_dir)?;
+        let metadata = held_session(&self.fs, &session_dir)?;
         Ok(CloseContext {
             os_user,
             subject: (self.user_resolver)(session_token),
@@ -150,26 +150,22 @@ impl DaemonSessionHost {
         )
         .ok_or_else(|| "the projects of the session's user cannot be resolved".to_string())?;
         let project_id = ctx.metadata.project_id.clone();
-        let project = tddy_projects::project_storage::find_project_on(
-            &tddy_fs::DiskFs,
-            &projects_dir,
-            &project_id,
-        )
-        .map_err(|e| format!("the projects cannot be read: {e:#}"))?
-        .ok_or_else(|| {
-            format!(
+        let project =
+            tddy_projects::project_storage::find_project_on(&*self.fs, &projects_dir, &project_id)
+                .map_err(|e| format!("the projects cannot be read: {e:#}"))?
+                .ok_or_else(|| {
+                    format!(
                 "the session's project {project_id} is not registered on this daemon, so the \
                      clone its worktree belongs to is unknown"
             )
-        })?;
+                })?;
         let (repo, worktree) = (
             PathBuf::from(project.main_repo_path),
             worktree.to_path_buf(),
         );
-        if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            &ctx.os_user,
-        ) {
+        if let Some(shell) =
+            tddy_session_split::service_util::supervised_shell_for_user(&self.fs, &ctx.os_user)
+        {
             return worktree_reads::remove_local_worktree_via_shell(
                 &shell,
                 &repo,
@@ -178,20 +174,17 @@ impl DaemonSessionHost {
             )
             .await;
         }
-        let there =
-            tddy_worktree_service::worktrees::path_is_present_on(&tddy_fs::DiskFs, &worktree)
-                .map_err(|error| error.to_string())?;
+        let there = tddy_worktree_service::worktrees::path_is_present_on(&*self.fs, &worktree)
+            .map_err(|error| error.to_string())?;
         if there && !planned_present {
             return Err(close_task::reappeared());
         }
         let already_gone = !there;
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+        let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::worktrees::force_remove_worktree_under_repo(
-                &git,
-                &tddy_fs::DiskFs,
-                &repo,
-                &worktree,
+                &git, &*fs, &repo, &worktree,
             )
         })
         .await
@@ -229,13 +222,16 @@ impl DaemonSessionHost {
 /// The record of the session in `session_dir`, refused as `DeleteSession` refuses a session this
 /// daemon does not hold. A record that cannot be read is `INTERNAL`, never that refusal: a
 /// parent closing its codebase half reads "not held here" as a checkout already gone.
-fn held_session(session_dir: &Path) -> Result<SessionMetadata, Status> {
+fn held_session(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> Result<SessionMetadata, Status> {
     if !session_dir.is_dir() {
         return Err(Status::failed_precondition(
             tddy_session_agents::peer_session_answer::SESSION_NOT_HELD_HERE,
         ));
     }
-    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|error| {
+    tddy_core::read_session_metadata_on(&**fs, session_dir).map_err(|error| {
         Status::internal(format!(
             "the record of the session in {} cannot be read: {error}",
             session_dir.display()

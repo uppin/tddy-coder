@@ -89,7 +89,7 @@ impl World {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -149,16 +149,21 @@ async fn a_project_home_world() -> World {
         ],
     )
     .unwrap();
-    let service = test_service(sessions.path().to_path_buf());
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
     let home = a_workspace_in(&service, THIS_PROJECT).await;
     let sibling = a_workspace_in(&service, THIS_PROJECT).await;
     let second_sibling = a_workspace_in(&service, THIS_PROJECT).await;
     let foreign = a_workspace_in(&service, OTHER_PROJECT).await;
     let home_dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions.path(), &home);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &home_dir).unwrap();
+    let mut meta =
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &home_dir).unwrap();
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &home_dir, &meta)
-        .unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &home_dir,
+        &meta,
+    )
+    .unwrap();
     World {
         service,
         sessions,
@@ -182,10 +187,14 @@ impl World {
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
         meta.status = if active { "active" } else { "inactive" }.to_string();
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
-            .unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &meta,
+        )
+        .unwrap();
     }
 
     fn origin(&self) -> &Path {

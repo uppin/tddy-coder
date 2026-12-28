@@ -52,12 +52,13 @@ fn a_service(sessions_base: PathBuf) -> TestDaemon {
     )
     .unwrap();
     let config =
-        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap();
     let base = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == TOKEN).then(|| "u".to_string()));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base,
@@ -67,7 +68,7 @@ fn a_service(sessions_base: PathBuf) -> TestDaemon {
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 
@@ -78,7 +79,7 @@ fn write_changeset(
 ) {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         changeset.clone(),
         stack.clone(),
@@ -136,7 +137,7 @@ fn a_link_request(node_id: &str) -> LinkWorkItemRequest {
 fn stack_on_disk(sessions_base: &Path) -> WorkQueue {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(ORCHESTRATOR);
     tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
     )
 }

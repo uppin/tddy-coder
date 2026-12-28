@@ -15,6 +15,9 @@ path = "src/main.rs"
 tddy-core = { path = "../tddy-core" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-fs = { path = "../tddy-fs" }
+# Resolves the git every restructure this binary runs: the entry point owns the resolution.
+tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 env_logger = "0.11"

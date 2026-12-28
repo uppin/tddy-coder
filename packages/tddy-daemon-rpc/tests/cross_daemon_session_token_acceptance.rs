@@ -34,7 +34,8 @@ fn a_daemon_config() -> (
     )
     .unwrap();
     let config =
-        tddy_session_lifecycle::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
+        tddy_session_lifecycle::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+            .unwrap();
     (config, dir)
 }
 
@@ -51,7 +52,7 @@ fn a_github_user(login: &str) -> tddy_github::GitHubUser {
 fn a_daemon_key() -> (DaemonSigningKey, tempfile::TempDir) {
     let home = tempfile::tempdir().unwrap();
     let key = DaemonSigningKey::load_or_generate_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &home.path().join(SIGNING_KEY_FILE),
     )
     .expect("a daemon generates a keypair");
@@ -93,7 +94,7 @@ fn a_peer_daemon(
         "127.0.0.1",
         0,
         tokens,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .expect("auth wiring should build")
     .user_resolver
@@ -101,6 +102,7 @@ fn a_peer_daemon(
     let base = data_dir.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir,
@@ -110,7 +112,7 @@ fn a_peer_daemon(
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 

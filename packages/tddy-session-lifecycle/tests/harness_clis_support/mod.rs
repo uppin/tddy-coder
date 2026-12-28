@@ -318,7 +318,7 @@ pub fn a_harness_daemon(spec: ADaemonSpec) -> AHarnessDaemon {
         .with_coding_agents(Arc::new(HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                     .with_path(vec![stub_bin.clone()])
                     .with_home(host_home.clone())
                     .build(),
@@ -433,7 +433,7 @@ impl AHarnessDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
     }
 
     /// Resume `session_id`, and guard the jail its resume relaunched.
@@ -460,12 +460,12 @@ impl AHarnessDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect("the session records metadata")
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }
@@ -558,7 +558,7 @@ fn vaults_holding_the_accounts(
     let owner = current_os_user();
     let passphrase = SecretString::new(PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir, &owner),
         &passphrase,
         &owner,
@@ -589,7 +589,7 @@ fn vaults_holding_the_accounts(
             .expect("the record is retained");
     }
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
     ));
     vaults
@@ -613,7 +613,8 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -621,6 +622,7 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
     let sessions_base = tddy_home.clone();
     let user = current_os_user();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         tddy_home,

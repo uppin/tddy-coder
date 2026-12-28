@@ -27,8 +27,8 @@ async fn signal_session_sends_sigint_to_pid() {
         .with_session_id("test-session")
         .without_pid()
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
-    let service = test_service(sessions_base);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
     let main = service.holds_a_main_agent("test-session").await;
 
     // When
@@ -70,8 +70,8 @@ async fn signal_session_answers_already_gone_for_dead_pid() {
         .with_session_id("dead-session")
         .with_pid(pid)
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
-    let service = test_service(sessions_base);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let result = service
@@ -102,7 +102,7 @@ async fn signal_session_rejects_unauthenticated_request() {
     let temp = tempfile::tempdir().unwrap();
     let sessions_base = temp.path().join("sessions");
     std::fs::create_dir_all(&sessions_base).unwrap();
-    let service = test_service(sessions_base);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let result = service

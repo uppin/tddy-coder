@@ -102,7 +102,7 @@ impl RosteredSession {
     /// `relaunch_sandboxed_runner`), so this is the roster the daemon would launch from, not a
     /// snapshot cached in the service that attached the agent.
     fn persisted_roster(&self) -> Vec<tddy_core::SessionAgentRecord> {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's metadata must be readable")
             .agents
     }
@@ -219,11 +219,15 @@ fn a_rostered_session(
     let session_id = "1780828020298-replacement".to_string();
     let session_dir = unified_session_dir_path(sessions.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta(&session_id))
-        .expect("write session metadata");
+    tddy_core::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &meta(&session_id),
+    )
+    .expect("write session metadata");
 
     RosteredSession {
-        service: test_service(sessions.path().to_path_buf()),
+        service: test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf()),
         session_id,
         sessions,
     }

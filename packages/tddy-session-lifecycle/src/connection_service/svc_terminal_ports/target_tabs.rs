@@ -79,10 +79,14 @@ impl CliManagerTerminalRoster {
 
 /// Whether `session_id`'s record under `tddy_data_dir` names a target. An id that is not one path
 /// segment, or a session with no readable record, names none.
-pub(super) fn records_a_target(tddy_data_dir: &Path, session_id: &str) -> bool {
+pub(super) fn records_a_target(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tddy_data_dir: &Path,
+    session_id: &str,
+) -> bool {
     validate_session_id_segment(session_id).is_ok()
         && tddy_core::read_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &**fs,
             &unified_session_dir_path(tddy_data_dir, session_id),
         )
         .map(|metadata| metadata.target.is_some())

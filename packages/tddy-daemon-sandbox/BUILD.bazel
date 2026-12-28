@@ -36,7 +36,7 @@ tddy_rust_crate(
     # The jailed suites start the runner, `tddy-tools` and `tddy-coder`: binaries of three packages, staged in one directory.
     test_bins = {
         "tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder",
-        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,

@@ -151,7 +151,9 @@ impl DaemonSessionHost {
             Arc::clone(&self.registries.hosted_agent_clones),
             Arc::new(super::local_exec_tools::BackendUserToolShells::new(
                 self.spawn_backend(),
+                Arc::clone(&self.fs),
             )),
+            Arc::clone(&self.fs),
         )
     }
 
@@ -164,7 +166,7 @@ impl DaemonSessionHost {
             user_resolver: Arc::clone(&self.user_resolver),
             rpc_activity: self.registries.rpc_activity.clone(),
             config: self.config.clone(),
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::clone(&self.fs),
         }
     }
 
@@ -172,7 +174,7 @@ impl DaemonSessionHost {
     /// the same handles).
     pub(crate) fn presenter_observer_deps(&self) -> PresenterObserverDeps {
         PresenterObserverDeps {
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs: std::sync::Arc::clone(&self.fs),
             tddy_data_dir: self.tddy_data_dir.clone(),
             operator_channel: self.operator_channel.clone(),
             session_notification_bus: self.installs.session_notification_bus.clone(),
@@ -187,7 +189,7 @@ impl DaemonSessionHost {
     pub(crate) fn agent_roster(&self) -> AgentRoster {
         AgentRoster {
             git: git_resolver(),
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs: std::sync::Arc::clone(&self.fs),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_resolver: self.user_resolver.clone(),
@@ -217,7 +219,7 @@ impl DaemonSessionHost {
     pub(crate) fn split_sessions(&self) -> SplitSessions {
         SplitSessions {
             git: git_resolver(),
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs: std::sync::Arc::clone(&self.fs),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
@@ -240,7 +242,7 @@ impl DaemonSessionHost {
             coding_agents: self.launch_coding_agents().agents_shared(),
             session_pointers: Arc::new(
                 tddy_agent_launch::split_session_pointers::HostSplitSessionPointers {
-                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    fs: std::sync::Arc::clone(&self.fs),
                 },
             ),
             agent_roster: self.agent_roster(),
@@ -306,7 +308,7 @@ impl DaemonSessionHost {
             session_closes: Arc::clone(&self.registries.session_closes) as _,
             metrics: self.metrics().map(|metrics| metrics as _),
             processes: Arc::new(tddy_metrics::OsProcesses),
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::clone(&self.fs),
             session_list_feeds: Arc::clone(&self.registries.session_list_feeds),
             session_notification_bus: self.installs.session_notification_bus.clone(),
             vaults: self.installs.credential_vaults.clone(),

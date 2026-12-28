@@ -260,6 +260,7 @@ pub async fn the_file_after(workspace: &AFixtureWorkspace, op: RefactorOp, file:
         .expect("the operation resolves");
     apply_workspace_edit_on(
         &tddy_fs_testing::DiskFs,
+        &tddy_workspace_bins::git_stub::git_program(),
         workspace.path(),
         &resolved.edit,
         &SpawnRecorder::discard(),
@@ -293,7 +294,10 @@ pub async fn deep_checking(
         account: Arc::new(move |line: &str| {
             keeper.lock().expect("the account").push(line.to_string());
         }),
-        ..Options::new(tddy_fs_testing::disk_fs())
+        ..Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     let found = tokio::task::spawn_blocking(move || {
         runner::check(&root, options, Some(client), CancellationToken::new())

@@ -32,7 +32,7 @@ async fn the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds()
     write_agent_defs(sessions.path(), &[("linter", "")]);
     let session_id = "1780828020298-remote-roster";
     write_managed_session(sessions.path(), session_id);
-    let daemon = test_service(sessions.path().to_path_buf());
+    let daemon = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
     let agent_id = agent_id_for(&daemon, "linter").await;
     let daemon_instance_id = local_daemon_instance_id(&daemon).await;
     attach(&daemon, session_id, &agent_id).await;
@@ -78,7 +78,7 @@ fn write_managed_session(sessions_base: &Path, session_id: &str) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
     tddy_core::write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &SessionMetadata {
             owner_subject: None,

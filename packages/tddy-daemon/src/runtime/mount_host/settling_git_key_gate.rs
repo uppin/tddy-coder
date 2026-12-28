@@ -22,6 +22,8 @@ pub type AgentSocketFor = Arc<dyn Fn(&str) -> Result<Option<PathBuf>, String> + 
 /// operation's OS user: [`KeyAsking::Caller`] asks through `asker`, [`KeyAsking::Nobody`] fails
 /// fast with the refusal's text.
 pub struct SettlingGitKeyGate {
+    /// The filesystem port the shell's spawn records ride on, shared with the daemon.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub backend: SpawnBackendChoice,
     pub agent_socket_for: AgentSocketFor,
     pub asker: Arc<dyn OperatorPassphrase>,
@@ -57,7 +59,7 @@ impl GitKeyGate for SettlingGitKeyGate {
         let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
             os_user.to_string(),
             self.backend.clone(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
         );
         if let Some(socket) = (self.agent_socket_for)(os_user)? {
             shell = shell.with_agent_socket(socket);

@@ -201,7 +201,7 @@ async fn start_session_unknown_daemon_instance_id_returns_clear_error() {
     let temp = tempfile::tempdir().unwrap();
     let sessions_base = temp.path().join("sessions");
     std::fs::create_dir_all(&sessions_base).unwrap();
-    let service = test_service(sessions_base);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let request = Request::direct(StartSessionRequest {
@@ -323,6 +323,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
     let base_b = sessions_b.path().to_path_buf();
     let resolver_b: SessionsBaseResolver = Arc::new(move |_| Some(base_b.clone()));
     let service_b = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config_b.clone(),
         resolver_b,
         sessions_b.path().to_path_buf(),
@@ -336,7 +337,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     );
 
     // Daemon B's discovery participant: bare instance id, publishes the advertisement A discovers.
@@ -380,6 +381,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
     )
     .with_eligible_daemon_source(Arc::clone(&eligible));
     let service_a = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config_a.clone(),
         resolver_a,
         sessions_a.path().to_path_buf(),
@@ -393,7 +395,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     );
 
     tokio::time::timeout(Duration::from_secs(45), async {
@@ -470,7 +472,7 @@ async fn session_entry_includes_daemon_instance_id() {
         tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     write_exited_session(&session_dir, session_id, 99999);
-    let service = test_service(sessions_base);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let response = service
@@ -514,7 +516,7 @@ async fn cross_daemon_session_operation_rejected() {
     let session_dir_a = sessions_base_a.join(session_id);
     std::fs::create_dir_all(&session_dir_a).unwrap();
     write_exited_session(&session_dir_a, session_id, pid);
-    let service_b = test_service(sessions_base_b);
+    let service_b = test_service(tddy_fs_testing::disk_fs(), sessions_base_b);
 
     // When — daemon B attempts to delete daemon A's session
     let err = service_b

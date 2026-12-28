@@ -51,9 +51,10 @@ impl BuildContext {
         // The automations engine is fed the became_idle records the log keeps (`#automations` 2/4);
         // registered after the log, so a release reads a record the log already holds.
         let (automation_trigger, automation_cues) =
-            tddy_daemon_rpc::exec_tool::automation_runner::AutomationTrigger::channel(Arc::clone(
-                sessions_base_resolver,
-            ));
+            tddy_daemon_rpc::exec_tool::automation_runner::AutomationTrigger::channel(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                Arc::clone(sessions_base_resolver),
+            );
         // One registry for the whole daemon: the followers the re-attached target
         // chains register into, whose shell and worktree a posted message for a
         // followed target session is delivered through (#host-launch 4/5). Built here —
@@ -112,6 +113,7 @@ impl BuildContext {
             let os_user_config = self.config.clone();
             let passphrase_notices =
                 tddy_session_lifecycle::passphrase_notices::PassphraseNoticePublisher::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
                     Arc::clone(&session_notification_bus),
                     Arc::new(move |github_user: &str| {
                         os_user_config.os_user_for_github(github_user)

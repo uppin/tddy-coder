@@ -111,6 +111,7 @@ pub(super) fn checks_of(runs: &[tddy_github::pr_api::CheckRun]) -> ChecksVerdict
 }
 
 pub(super) fn worktree_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     git: &GitProgram,
     item: &WorkItem,
     sessions_base: &Path,
@@ -121,7 +122,7 @@ pub(super) fn worktree_of(
         .ok_or_else(|| "the item has no session, so no worktree to check".to_string())?;
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let worktree = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let worktree = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
         .map_err(|e| format!("session metadata: {e}"))?
         .repo_path
         .ok_or_else(|| "the item's session has no worktree".to_string())?;

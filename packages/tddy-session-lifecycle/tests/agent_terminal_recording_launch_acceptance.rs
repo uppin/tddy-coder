@@ -59,9 +59,11 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new(stub_binary))],
     );
     (dir, (config, agents))
@@ -84,6 +86,7 @@ fn minimal_service_with_manager(
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -155,7 +158,7 @@ const OBSERVE: Duration = Duration::from_secs(10);
 /// The recording at `path` once it holds the stub's output.
 async fn recording_of_the_stub(path: &std::path::Path) -> CaptureRecording {
     eventually("a recording of the stub agent's output", OBSERVE, || {
-        let recording = CaptureRecording::read_on(&tddy_fs::DiskFs, path)
+        let recording = CaptureRecording::read_on(&tddy_fs_testing::DiskFs, path)
             .map_err(|e| format!("{} is not a readable recording yet: {e}", path.display()))?;
         if String::from_utf8_lossy(&recording.data).contains("STUB-AGENT-OUTPUT") {
             Ok(recording)
@@ -253,7 +256,7 @@ async fn a_resumed_session_records_its_main_terminal() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = write_staying_alive_stub(stub_dir.path());
     let (_cfg_dir, config) = write_config_with_binary(stub.to_str().unwrap());

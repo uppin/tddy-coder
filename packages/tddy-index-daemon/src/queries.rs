@@ -64,7 +64,7 @@ async fn anchor_covering(
         trace: logged_trace,
         wait_heartbeat: index.wait_heartbeat(),
         installed: index.supports(),
-        ..Options::new(index.fs_arc())
+        ..Options::new(index.fs_arc(), index.git_program())
     };
     // A file only an installed language without a server claims is anchored from its text: no
     // server is started for it, and none is waited for.
@@ -194,7 +194,7 @@ async fn snapshotted(
         progress: logged_progress(),
         trace: logged_trace,
         installed: index.supports(),
-        ..Options::new(index.fs_arc())
+        ..Options::new(index.fs_arc(), index.git_program())
     };
 
     let queued = index.hold(&root).await;
@@ -264,7 +264,7 @@ async fn plan_progress(
     let options = Options {
         command: Command::Status,
         target: Some(plan.clone()),
-        ..Options::new(index.fs_arc())
+        ..Options::new(index.fs_arc(), index.git_program())
     };
 
     let _queued = index.hold(&root).await;

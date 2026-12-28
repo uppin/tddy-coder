@@ -315,9 +315,12 @@ impl ADaemonWithAWorkspace {
             .inspect(|session_id| {
                 // Whatever the start launched is terminated with the test, jailed or not.
                 let _started = AJailGuard(
-                    read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
-                        .ok()
-                        .and_then(|metadata| metadata.pid),
+                    read_session_metadata_on(
+                        &tddy_fs_testing::DiskFs,
+                        &self.session_dir(session_id),
+                    )
+                    .ok()
+                    .and_then(|metadata| metadata.pid),
                 );
             })
             .map_err(refusal)
@@ -430,7 +433,7 @@ impl ADaemonWithAWorkspace {
 
     /// The target `session_id` recorded in its `.session.yaml`.
     fn recorded_target_of(&self, session_id: &str) -> Option<tddy_core::SessionTarget> {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .expect(".session.yaml is written")
             .target
     }
@@ -503,9 +506,10 @@ async fn a_coder_target_start_cuts_its_checkout_under_the_workspace_users_home()
     // Then its checkout is under the workspace user's home — the stub's `$HOME`, in
     // `.tddy/repos/<repository>` — and that is the path the session records
     let worktree = daemon.workspace.worktree_of(&session_id);
-    let recorded = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
-        .expect(".session.yaml is written")
-        .repo_path;
+    let recorded =
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &daemon.session_dir(&session_id))
+            .expect(".session.yaml is written")
+            .repo_path;
     assert_eq!(
         (runs[0].cwd.clone(), recorded),
         (

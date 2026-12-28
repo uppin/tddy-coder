@@ -15,13 +15,8 @@ use tokio::net::UnixListener;
 ///
 /// When systemd handed over a listener it also owns the socket node's ownership and mode, so
 /// nothing here creates a directory, unlinks a stale file, or chmods anything.
-pub fn bind_privileged_listener(socket: &SocketConfig) -> anyhow::Result<UnixListener> {
-    bind_privileged_listener_on(&tddy_fs::DiskFs, socket)
-}
-
-/// [`bind_privileged_listener`] through the filesystem port.
 pub fn bind_privileged_listener_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     socket: &SocketConfig,
 ) -> anyhow::Result<UnixListener> {
     let mode = socket
@@ -280,7 +275,7 @@ pub(super) fn classify_accept_failure(error: &std::io::Error) -> AcceptFailure {
 /// The socket stays owned by root; the group is the entire grant, which is why a missing group is
 /// an error rather than something to shrug at.
 fn apply_socket_ownership(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &std::path::Path,
     group: Option<&str>,
     mode: u32,

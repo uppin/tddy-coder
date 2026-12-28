@@ -186,6 +186,7 @@ pub(super) fn build_telegram(
             elicitation_multi_select_meta: elicitation_multi_select_meta.clone(),
             pending_elicitation_other: Arc::new(StdMutex::new(HashMap::new())),
             cli_manager: Arc::clone(&registries.shared_cli_manager),
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
         },
     ));
     let harness = Arc::new(Mutex::new(
@@ -196,6 +197,7 @@ pub(super) fn build_telegram(
             workflow_spawn,
             Some(active_elicitation),
             Some(telegram_tracked),
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .with_session_rooms(registries.shared_session_rooms.clone())
         // Late-bound: the host owns the sandbox manager and is built after this harness, so the

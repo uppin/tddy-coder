@@ -32,7 +32,7 @@ fn an_orchestrator_with_a_two_node_stack(sessions_base: &std::path::Path) -> Pat
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -55,7 +55,7 @@ fn an_orchestrator_with_a_renamed_bottom_branch(sessions_base: &std::path::Path)
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -85,7 +85,7 @@ fn an_orchestrator_whose_bottom_node_lost_its_child_session(
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -115,7 +115,7 @@ fn an_orchestrator_whose_bottom_branch_only_its_session_knows(
     let child_dir = unified_session_dir_path(sessions_base, "child-1");
     std::fs::create_dir_all(&child_dir).expect("create child session dir");
     write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &child_dir,
         &Changeset {
             branch: Some("feature/bottom".to_string()),
@@ -127,7 +127,7 @@ fn an_orchestrator_whose_bottom_branch_only_its_session_knows(
     let dir = unified_session_dir_path(sessions_base, "orchestrator-1");
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
     tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -156,7 +156,7 @@ fn spawning_bases_a_node_on_a_parent_branch_only_its_child_session_recorded() {
 
     // When — `top` is spawned and the daemon resolves the node it materializes
     let (_dir, stack, node_id) = tddy_core::work_item_for_spawn(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         tmp.path(),
         "orchestrator-1",
         "",
@@ -176,7 +176,7 @@ fn spawning_bases_a_node_on_a_parent_branch_only_its_child_session_recorded() {
 
 fn stack_of(orchestrator_dir: &std::path::Path) -> WorkQueue {
     tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         orchestrator_dir,
     )
 }
@@ -189,6 +189,7 @@ fn linking_records_the_branch_a_child_created_on_the_planned_node_it_materialize
 
     // When — a child creates the branch the bottom node was planned to own
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         "feature/bottom",
@@ -218,6 +219,7 @@ fn linking_records_the_child_session_as_a_fallback_route_to_the_branch() {
 
     // When — a child creates the bottom node's branch
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         "feature/bottom",
@@ -251,6 +253,7 @@ fn linking_a_planned_node_unblocks_spawning_its_dependent_node() {
 
     // When — `bottom`'s branch is created and linked
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         "feature/bottom",
@@ -274,6 +277,7 @@ fn linking_is_a_no_op_when_the_spawn_materializes_no_planned_node() {
 
     // No stack parent at all, and a branch no planned node claims: both are ordinary sessions.
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         None,
         "feature/bottom",
@@ -281,6 +285,7 @@ fn linking_is_a_no_op_when_the_spawn_materializes_no_planned_node() {
     )
     .expect("a parentless spawn must not error");
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         "feature/unplanned",
@@ -301,6 +306,7 @@ fn linking_repoints_a_node_to_the_child_session_that_now_owns_its_branch() {
     let tmp = tempfile::tempdir().expect("temp dir");
     let orchestrator_dir = an_orchestrator_with_a_two_node_stack(tmp.path());
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         "feature/bottom",
@@ -310,6 +316,7 @@ fn linking_repoints_a_node_to_the_child_session_that_now_owns_its_branch() {
 
     // When — that session is replaced by a new one on the same branch (restart, re-attach)
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         "feature/bottom",
@@ -338,6 +345,7 @@ fn a_spawn_resuming_an_existing_branch_relinks_the_node_that_owns_it() {
 
     // When — the spawn links its node on the branch it actually operates on
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         effective_spawn_branch("work_on_selected_branch", "", "feature/bottom", "origin"),
@@ -366,6 +374,7 @@ fn a_spawn_resuming_a_remote_tracking_branch_relinks_the_node_that_owns_it() {
 
     // When
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         effective_spawn_branch(
@@ -398,6 +407,7 @@ fn linking_matches_a_node_by_the_branch_it_recorded_rather_than_its_suggestion()
 
     // When — a session attaches to the branch the node actually owns
     DaemonSessionHost::link_work_item_to_spawned_branch(
+        &tddy_fs_testing::disk_fs(),
         tmp.path(),
         Some("orchestrator-1"),
         "feature/bottom-renamed",

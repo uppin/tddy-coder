@@ -479,8 +479,12 @@ impl super::ExecToolRpcHandler {
         sessions_base: &std::path::Path,
     ) -> Result<ExecuteToolResponse, Status> {
         let sources = self.host_tools()?;
-        let (home, _role) =
-            super::task_tools::task_tool_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let (home, _role) = super::task_tools::task_tool_caller(
+            &self.fs,
+            sessions_base,
+            &req.session_id,
+            &req.tool_name,
+        )?;
         // The roster caller, the way `HostServiceImpl::roster_caller` builds one: the signed-in
         // person and the OS user their sessions run as. A call carrying no session, or one whose
         // person maps to no OS user here, has no roster to answer.

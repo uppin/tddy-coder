@@ -193,7 +193,7 @@ fn a_daemon_named(
     peers: Arc<InProcessPeers>,
     manager: Arc<CliSessionManager>,
 ) -> TestDaemon {
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.daemon_instance_id = Some(instance_id.to_string());
     let base = data_dir.to_path_buf();
     let routing = PeerRouting::new(
@@ -205,6 +205,7 @@ fn a_daemon_named(
         Some(CommonRoom::new(peers, &config)),
     );
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         data_dir.to_path_buf(),
@@ -214,7 +215,7 @@ fn a_daemon_named(
         routing,
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     );
     TestDaemon::from_host(host)
 }

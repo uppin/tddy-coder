@@ -112,11 +112,11 @@ pub(crate) fn store_status(error: WorkQueueStoreError) -> Status {
 /// The guard on a `session_id`-addressed mutation (`#workqueue` 5/14): the session must own a work
 /// queue. Nothing here creates one — a queue exists only because its session was started with one —
 /// so a session owning none is refused with the hint naming how a queue comes to exist.
-pub(crate) fn require_a_stack(session_dir: &Path) -> Result<(), Status> {
-    match tddy_core::changeset::read_session_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        session_dir,
-    ) {
+pub(crate) fn require_a_stack(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> Result<(), Status> {
+    match tddy_core::changeset::read_session_stack(std::sync::Arc::clone(fs), session_dir) {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(Status::failed_precondition(format!(
             "session {} has no work queue — {}",
@@ -132,13 +132,16 @@ pub(crate) fn require_a_stack(session_dir: &Path) -> Result<(), Status> {
 
 /// Sessions on this host that own a work queue, by queue id — a queue's id is its owning session's,
 /// so each queue is referenced by that one session.
-pub(super) fn referencing_sessions_by_stack(sessions_base: &Path) -> HashMap<String, Vec<String>> {
-    referencing_sessions_by_stack_on(&tddy_fs::DiskFs, sessions_base)
+pub(super) fn referencing_sessions_by_stack(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: &Path,
+) -> HashMap<String, Vec<String>> {
+    referencing_sessions_by_stack_on(fs.as_ref(), sessions_base)
 }
 
 /// [`referencing_sessions_by_stack`] through the filesystem port.
 pub fn referencing_sessions_by_stack_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
 ) -> HashMap<String, Vec<String>> {
     let mut by_stack: HashMap<String, Vec<String>> = HashMap::new();
@@ -149,7 +152,7 @@ pub fn referencing_sessions_by_stack_on(
     for path in entries {
         let owns_a_queue = fs
             .metadata(&path.join(tddy_core::session_work_queue::WORK_QUEUE_FILE))
-            .is_ok_and(|m| m.kind == tddy_fs::FsKind::File);
+            .is_ok_and(|m| m.kind == tddy_fs_contract::FsKind::File);
         if owns_a_queue {
             let session_id = path
                 .file_name()
@@ -199,7 +202,7 @@ impl WorkQueueRpcHandler {
     }
 
     pub(crate) fn stack_store(&self, sessions_base: &Path) -> WorkQueueStore {
-        WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs))
+        WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs))
     }
 
     /// Forward `req` to the daemon its target's address names, when the target is an address
@@ -260,7 +263,7 @@ impl WorkQueueRpcHandler {
                 let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
                     .ok_or_else(|| Status::internal("could not resolve projects path"))?;
                 Ok(project_storage::find_project_on(
-                    &tddy_fs::DiskFs,
+                    self.fs.as_ref(),
                     &projects_dir,
                     &address.project_id,
                 )
@@ -268,7 +271,7 @@ impl WorkQueueRpcHandler {
                 .map(|project| PathBuf::from(&project.main_repo_path)))
             }
             WorkQueueTarget::Session(_) => Ok(tddy_core::repo_root_for_session(
-                &tddy_fs::DiskFs,
+                self.fs.as_ref(),
                 &self.session_dir_for_target(sessions_base, target)?,
             )),
         }

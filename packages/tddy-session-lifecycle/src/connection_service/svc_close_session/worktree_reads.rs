@@ -16,16 +16,22 @@ use tddy_worktree_service::worktrees::path_is_present_on;
 use super::close_task;
 
 /// The base the session's worktree was cut from, as its changeset recorded it.
-pub(super) fn recorded_base(session_dir: &Path) -> Option<String> {
-    tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
+pub(super) fn recorded_base(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> Option<String> {
+    tddy_core::read_changeset_on(&**fs, session_dir)
         .ok()?
         .effective_worktree_integration_base_ref
         .filter(|base| !base.trim().is_empty())
 }
 
 /// The branch the session's changeset records — what a worktree no longer on disk was on.
-pub(super) fn recorded_branch(session_dir: &Path) -> String {
-    tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
+pub(super) fn recorded_branch(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> String {
+    tddy_core::read_changeset_on(&**fs, session_dir)
         .ok()
         .and_then(|changeset| changeset.branch)
         .unwrap_or_default()
@@ -36,6 +42,7 @@ pub(super) fn recorded_branch(session_dir: &Path) -> String {
 /// git or filesystem stats as the daemon user.
 pub(super) async fn read_host_worktree_via_shell(
     shell: &dyn RemoteShell,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     path: &Path,
     base: Option<&str>,
     session_dir: &Path,
@@ -51,7 +58,7 @@ pub(super) async fn read_host_worktree_via_shell(
         Err(refusal) => (unavailable(view, refusal.message().to_string()), false),
         Ok(false) => (
             CloseSessionWorktree {
-                branch: recorded_branch(session_dir),
+                branch: recorded_branch(fs, session_dir),
                 ..view
             },
             false,
@@ -72,24 +79,22 @@ pub(super) async fn read_host_worktree_via_shell(
 /// Read a worktree on this host for `os_user`: routes through `OsUserShell` on a supervised
 /// cross-user host so git and stat run as the session user, keeping the in-process path otherwise.
 pub(super) async fn read_host_worktree_for_user(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     path: &Path,
     base: Option<&str>,
     session_dir: &Path,
     os_user: &str,
 ) -> (CloseSessionWorktree, bool) {
-    if let Some(shell) = supervised_shell_for_user(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-        os_user,
-    ) {
-        return read_host_worktree_via_shell(&shell, path, base, session_dir).await;
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
+        return read_host_worktree_via_shell(&shell, fs, path, base, session_dir).await;
     }
     // Only "no such file" is gone: a worktree that cannot be looked at is never read as one
     // that holds nothing.
-    match path_is_present_on(&tddy_fs::DiskFs, path) {
+    match path_is_present_on(&**fs, path) {
         Ok(true) => (read_local_worktree(path, base).await, true),
         Ok(false) => (
             CloseSessionWorktree {
-                branch: recorded_branch(session_dir),
+                branch: recorded_branch(fs, session_dir),
                 ..CloseSessionWorktree::default()
             },
             false,
@@ -135,14 +140,12 @@ pub(super) async fn remove_local_worktree_via_shell(
 /// Remove a conversation worktree that recorded no base ref, routing through `OsUserShell` on a
 /// supervised cross-user host.
 pub(super) async fn remove_conversation_worktree_without_base_for_user(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     session_worktree: &Path,
     root: &Path,
 ) -> Result<String, String> {
-    if let Some(shell) = supervised_shell_for_user(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-        os_user,
-    ) {
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         let repo_str = session_worktree
             .to_str()
             .ok_or_else(|| format!("{} is not valid UTF-8", session_worktree.display()))?;
@@ -156,12 +159,10 @@ pub(super) async fn remove_conversation_worktree_without_base_for_user(
     } else {
         let (repo, root) = (session_worktree.to_path_buf(), root.to_path_buf());
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+        let fs = std::sync::Arc::clone(fs);
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::worktrees::force_remove_worktree_under_repo(
-                &git,
-                &tddy_fs::DiskFs,
-                &repo,
-                &root,
+                &git, &*fs, &repo, &root,
             )
         })
         .await
@@ -394,6 +395,7 @@ mod tests {
         // When the close preview reads the worktree through the user's shell
         let (view, present) = read_host_worktree_via_shell(
             &shell,
+            &tddy_fs_testing::disk_fs(),
             Path::new("/home/dev/repo/.worktrees/wt-1"),
             Some("origin/master"),
             session_dir.path(),

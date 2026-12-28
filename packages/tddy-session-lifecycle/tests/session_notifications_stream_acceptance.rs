@@ -117,7 +117,7 @@ fn write_claude_cli_session(sessions_base: &Path, session_id: &str, repo_path: &
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 }
 
 /// A daemon serving two operators, plus a third GitHub identity mapped to no OS user at all.
@@ -161,6 +161,7 @@ fn a_service_with_a_notification_stream(sessions_base: PathBuf) -> DaemonSession
         .with_subscriber(Arc::new(SessionNotificationStreamSubscriber::new()));
 
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         a_config_for_two_operators(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -170,7 +171,7 @@ fn a_service_with_a_notification_stream(sessions_base: PathBuf) -> DaemonSession
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&a_config_for_two_operators()),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(tddy_fs_testing::disk_fs())),
-tddy_session_lifecycle::test_util::builtin_coding_agents(),
+tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
 )
     .with_session_notification_bus(Arc::new(bus))
 }

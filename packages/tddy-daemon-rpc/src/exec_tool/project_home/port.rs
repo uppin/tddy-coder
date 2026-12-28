@@ -186,8 +186,9 @@ impl ProjectHomePort for DaemonProjectHome {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let session_id = target.session_id.clone();
         let project_id = target.project_id.clone();
+        let fs = std::sync::Arc::clone(&self.fs);
         let (env, remote_name, account_token) = tokio::task::spawn_blocking(move || {
-            let project = match registered_project(&tddy_data_dir, &os_user, &project_id) {
+            let project = match registered_project(&fs, &tddy_data_dir, &os_user, &project_id) {
                 Ok(project) => Some(project),
                 Err(reason) => {
                     log::warn!(
@@ -198,7 +199,7 @@ impl ProjectHomePort for DaemonProjectHome {
             };
             let session_dir = unified_session_dir_path(&sessions_base, &session_id);
             let env = identity
-                .session_identity_in(&tddy_fs::DiskFs, &session_id, &os_user, &session_dir, project.as_ref())
+                .session_identity_in(&*fs, &session_id, &os_user, &session_dir, project.as_ref())
                 .git_environment;
             let remote_name = project
                 .as_ref()
@@ -270,7 +271,7 @@ impl ProjectHomePort for DaemonProjectHome {
     /// opens with, so the tool and the screen cannot disagree (`#start-parity` 3/9).
     async fn list_worktrees(&self, project_id: &str) -> anyhow::Result<Vec<WorktreeEntry>> {
         let main_repo = project_main_repo_on_host(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &self.os_user,
@@ -290,14 +291,14 @@ impl ProjectHomePort for DaemonProjectHome {
     }
 
     async fn session_activity(&self, target: &SessionTarget) -> anyhow::Result<SessionActivity> {
-        project_home_session_follow::session_activity(&self.sessions_base, target).await
+        project_home_session_follow::session_activity(&self.fs, &self.sessions_base, target).await
     }
 
     async fn session_transcript(
         &self,
         target: &SessionTarget,
     ) -> anyhow::Result<Vec<TranscriptItem>> {
-        project_home_session_follow::session_transcript(&self.sessions_base, target).await
+        project_home_session_follow::session_transcript(&self.fs, &self.sessions_base, target).await
     }
 
     async fn session_tool_call(
@@ -305,8 +306,13 @@ impl ProjectHomePort for DaemonProjectHome {
         target: &SessionTarget,
         tool_call_id: &str,
     ) -> anyhow::Result<Option<ToolCallBodies>> {
-        project_home_session_follow::session_tool_call(&self.sessions_base, target, tool_call_id)
-            .await
+        project_home_session_follow::session_tool_call(
+            &self.fs,
+            &self.sessions_base,
+            target,
+            tool_call_id,
+        )
+        .await
     }
 
     /// Stop `target`'s agent as a `terminate_session` task — SIGTERM, the stop grace, then
@@ -350,7 +356,7 @@ impl ProjectHomePort for DaemonProjectHome {
         path: Option<&str>,
     ) -> anyhow::Result<tddy_tool_engine::project_home_disk_refresh::RefreshQueued> {
         let main_repo = project_main_repo_on_host(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &self.os_user,

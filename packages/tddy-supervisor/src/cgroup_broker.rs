@@ -7,8 +7,6 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use tddy_fs::Fs as _;
-
 use crate::config::CgroupPolicy;
 use crate::error::SupervisorError;
 use crate::policy::{clamp_limits, scope_dir};
@@ -17,20 +15,16 @@ use crate::request::{CreateScopeRequest, ScopeHandle};
 /// Owns the delegated cgroup v2 subtree and carves per-session scopes out of it.
 #[derive(Debug, Clone)]
 pub struct CgroupBroker {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     base: PathBuf,
     policy: CgroupPolicy,
 }
 
 impl CgroupBroker {
-    /// Take ownership of `base`, applying `policy`'s ceilings to every scope created under it.
-    pub fn new(base: PathBuf, policy: CgroupPolicy) -> CgroupBroker {
-        Self::new_on(std::sync::Arc::new(tddy_fs::DiskFs), base, policy)
-    }
-
-    /// [`CgroupBroker::new`] through the filesystem port.
+    /// Take ownership of `base`, applying `policy`'s ceilings to every scope created under it,
+    /// through `fs`.
     pub fn new_on(
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         base: PathBuf,
         policy: CgroupPolicy,
     ) -> CgroupBroker {
@@ -207,7 +201,8 @@ impl CgroupBroker {
     fn existing_scope_dir(&self, scope: &str) -> Result<PathBuf, SupervisorError> {
         let path = scope_dir(&self.base, scope)?;
         // `metadata_follow`, as before: `is_dir` follows a link.
-        if matches!(self.fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+        if matches!(self.fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir)
+        {
             Ok(path)
         } else {
             Err(SupervisorError::NotFound {
@@ -286,12 +281,7 @@ pub enum ScopeRemoval {
 ///
 /// `rmdir`, not a recursive delete, for the reason [`CgroupBroker::destroy_scope`] gives: a cgroup's
 /// control files cannot be unlinked, and the kernel removes them itself with the directory.
-pub fn remove_scope_dir(scope: &Path) -> ScopeRemoval {
-    remove_scope_dir_on(&tddy_fs::DiskFs, scope)
-}
-
-/// [`remove_scope_dir`] through the filesystem port.
-pub fn remove_scope_dir_on(fs: &dyn tddy_fs::Fs, scope: &Path) -> ScopeRemoval {
+pub fn remove_scope_dir_on(fs: &dyn tddy_fs_contract::Fs, scope: &Path) -> ScopeRemoval {
     match fs.remove_dir(scope) {
         Ok(()) => ScopeRemoval::Removed,
         Err(error) => match classify_removal_failure(&error) {
@@ -366,13 +356,16 @@ fn names_one_directory(name: &str) -> bool {
 /// `/proc/self/mountinfo` probe. It is a documented production option for hosts where the
 /// delegated slice is known up front, and the only reason scope handling is exercisable off a
 /// cgroupfs host.
-pub fn resolve_cgroup_base(policy: &CgroupPolicy) -> anyhow::Result<PathBuf> {
+pub fn resolve_cgroup_base_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    policy: &CgroupPolicy,
+) -> anyhow::Result<PathBuf> {
     if let Some(base) = &policy.base_override {
         return Ok(base.clone());
     }
     // `/proc` is the host's process table, not supervisor disk: read through the port on
     // the real disk, as the direct call this replaces did.
-    let own = tddy_fs::DiskFs
+    let own = fs
         .read_to_string(Path::new("/proc/self/cgroup"))
         .map_err(|error| anyhow::anyhow!("read /proc/self/cgroup: {error}"))?;
     let relative = cgroup_v2_path(&own).ok_or_else(|| {
@@ -412,7 +405,7 @@ mod tests {
     }
 
     fn a_broker_owning(base: &Path, policy: CgroupPolicy) -> CgroupBroker {
-        CgroupBroker::new(base.to_path_buf(), policy)
+        CgroupBroker::new_on(tddy_fs_testing::disk_fs(), base.to_path_buf(), policy)
     }
 
     fn contents_of(path: PathBuf) -> String {
@@ -633,7 +626,7 @@ mod tests {
         std::fs::create_dir(&scope).expect("create a scope directory");
 
         // When
-        let removal = remove_scope_dir(&scope);
+        let removal = remove_scope_dir_on(&tddy_fs_testing::DiskFs, &scope);
 
         // Then
         assert_eq!(removal, ScopeRemoval::Removed);
@@ -647,7 +640,7 @@ mod tests {
         let scope = base.path().join("tddy-session-destroyed.scope");
 
         // When
-        let removal = remove_scope_dir(&scope);
+        let removal = remove_scope_dir_on(&tddy_fs_testing::DiskFs, &scope);
 
         // Then — the goal is that the scope is gone, and it is. A caller cleaning up after itself is
         // cooperation, not a failure.
@@ -662,7 +655,7 @@ mod tests {
         std::fs::write(&scope, "not a cgroup").expect("create a file where a scope should be");
 
         // When
-        let removal = remove_scope_dir(&scope);
+        let removal = remove_scope_dir_on(&tddy_fs_testing::DiskFs, &scope);
 
         // Then — the message names the path, because a scope left behind is a leak an operator has to
         // be able to find. The errno text is built from the same errno the kernel returns.

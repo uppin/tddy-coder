@@ -20,7 +20,7 @@ async fn list_sessions_includes_workflow_fields_from_changeset() {
         .with_repo_path("/tmp/repo")
         .with_pid(0)
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
     std::fs::write(
         session_dir.join("changeset.yaml"),
         r"version: 1
@@ -43,7 +43,7 @@ state:
 ",
     )
     .unwrap();
-    let service = test_service(sessions_base);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let response = service
@@ -92,8 +92,8 @@ async fn list_sessions_sets_pending_elicitation_from_session_metadata() {
         .with_pid(0)
         .with_pending_elicitation(true)
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
-    let service = test_service(sessions_base);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
 
     // When
     let response = service

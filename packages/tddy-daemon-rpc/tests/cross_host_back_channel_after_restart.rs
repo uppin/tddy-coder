@@ -133,7 +133,7 @@ fn an_advertisement(routing_id: &str) -> DaemonAdvertisement {
 }
 
 fn a_config_for(instance_id: &str) -> tddy_daemon_kernel::config::DaemonConfig {
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.daemon_instance_id = Some(instance_id.to_string());
     config
 }
@@ -151,10 +151,11 @@ fn records_its_orchestrator(
     orchestrator_host: Option<&str>,
 ) {
     let dir = session_dir(host, started);
-    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
+    let mut changeset =
+        tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(orchestrator.to_string());
     changeset.orchestrator_daemon_instance_id = orchestrator_host.map(str::to_string);
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &changeset).unwrap();
 }
 
 async fn call_on(host: &Host, caller: &str, tool: &str, args: Value) -> ExecuteToolResponse {

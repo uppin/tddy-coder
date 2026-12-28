@@ -112,7 +112,7 @@ pub(crate) async fn serve_check(
             spawns: index.spawn_recorder(),
             wait_heartbeat: index.wait_heartbeat(),
             installed: index.supports(),
-            ..Options::new(index.fs_arc())
+            ..Options::new(index.fs_arc(), index.git_program())
         };
 
         // A loaded plan is checked as the store holds it, which is the plan an apply would run; one
@@ -191,7 +191,7 @@ pub(crate) async fn serve_apply(
         // join them in the one record the host named with `--spawn-record`.
         spawns: index.spawn_recorder(),
         wait_heartbeat: index.wait_heartbeat(),
-        ..Options::new(index.fs_arc())
+        ..Options::new(index.fs_arc(), index.git_program())
     };
     let (events, stream) = event_stream();
     let index = index.clone();

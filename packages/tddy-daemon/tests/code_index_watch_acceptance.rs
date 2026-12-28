@@ -46,6 +46,7 @@ fn the_navigation_entry_over(
     index_daemon: Option<IndexDaemonRegistry>,
 ) -> tddy_rpc::ServiceEntry {
     build_code_navigation_entry(CodeNavigationServiceImpl::new(
+        tddy_fs_testing::disk_fs(),
         Arc::new(worktree_service),
         index_daemon.map(|registry| Arc::new(registry) as Arc<dyn IndexChannelSource>),
     ))

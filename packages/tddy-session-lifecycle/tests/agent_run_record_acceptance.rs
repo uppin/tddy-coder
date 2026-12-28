@@ -43,7 +43,7 @@ fn a_recording_daemon() -> ARecordingDaemon {
     let session_dir = base.path().join("sessions").join(SESSION);
     std::fs::create_dir_all(&session_dir).unwrap();
     write_initial_tool_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         InitialToolSessionMetadataOpts {
             project_id: "a-project".to_string(),
@@ -51,14 +51,15 @@ fn a_recording_daemon() -> ARecordingDaemon {
         },
     )
     .unwrap();
-    let mut metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let mut metadata = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     metadata.updated_at = AN_OLD_TIME.to_string();
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata).unwrap();
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let base_path = base.path().to_path_buf();
     record_agent_runs(
         manager.agent_starts(),
         manager.agent_ends(),
+        tddy_fs_testing::disk_fs(),
         Arc::new(move |_os_user: &str| Some(base_path.clone())),
         "the-daemon-user".to_string(),
     );
@@ -92,11 +93,11 @@ impl ARecordingDaemon {
     }
 
     fn run(&self) -> Option<AgentRun> {
-        agent_run_on(&tddy_fs::DiskFs, &self.session_dir)
+        agent_run_on(&tddy_fs_testing::DiskFs, &self.session_dir)
     }
 
     fn updated_at(&self) -> String {
-        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir)
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir)
             .unwrap()
             .updated_at
     }

@@ -14,33 +14,33 @@ use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore
 /// This host's sessions of `project_id` whose agent may be running: held live, or held while
 /// their location cannot be asked (`#live-truth` 3/5).
 fn running_sessions(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     project_id: &str,
     live: &LiveSessions,
 ) -> Result<Vec<SessionEntry>, Status> {
-    Ok(
-        list_sessions_in_dir_on(&tddy_fs::DiskFs, sessions_base, live)
-            .map_err(|e| Status::internal(format!("list sessions: {e}")))?
-            .into_iter()
-            .filter(|s| s.project_id == project_id && live.may_be_running(&s.session_id))
-            .collect(),
-    )
+    Ok(list_sessions_in_dir_on(fs.as_ref(), sessions_base, live)
+        .map_err(|e| Status::internal(format!("list sessions: {e}")))?
+        .into_iter()
+        .filter(|s| s.project_id == project_id && live.may_be_running(&s.session_id))
+        .collect())
 }
 
 /// The project's running sessions that block a delete — every one but its project-home sessions —
 /// each as `<id> (<name>) on <host>`, or just `<id> on <host>` when the session has no name.
 pub(super) fn sessions_blocking_a_delete(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     project_id: &str,
     host: &str,
     live: &LiveSessions,
 ) -> Result<Vec<String>, Status> {
-    Ok(running_sessions(sessions_base, project_id, live)?
+    Ok(running_sessions(fs, sessions_base, project_id, live)?
         .into_iter()
         .filter(|s| s.session_role != PROJECT_HOME_ROLE)
         .map(|s| {
             let dir = unified_session_dir_path(sessions_base, &s.session_id);
-            match tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir)
+            match tddy_core::read_changeset_on(fs.as_ref(), &dir)
                 .ok()
                 .and_then(|c| c.name)
             {
@@ -57,6 +57,7 @@ pub(super) fn sessions_blocking_a_delete(
 /// cost one grace, not N (`#hard-stop` 1/5). Returns the ids it stopped; one whose process ended
 /// meanwhile is skipped.
 pub(super) async fn stop_project_home_sessions(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     terminals: &DaemonTerminalSessionStore,
     sessions_base: &Path,
     project_id: &str,
@@ -66,7 +67,7 @@ pub(super) async fn stop_project_home_sessions(
     use tddy_service::proto::session::StopOutcome;
     let live = terminals.live_sessions().await;
     let mut stops = tokio::task::JoinSet::new();
-    for session in running_sessions(sessions_base, project_id, &live)? {
+    for session in running_sessions(fs, sessions_base, project_id, &live)? {
         if session.session_role != PROJECT_HOME_ROLE {
             continue;
         }

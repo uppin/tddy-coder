@@ -69,7 +69,7 @@ fn write_session(sessions_base: &Path, repo_path: Option<&str>) {
         repo_path: repo_path.map(str::to_owned),
         ..a_session_metadata()
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 }
 
 /// A tool session's `changeset.yaml`. Its `sessions[].tag` is what the enrichment reports as
@@ -87,7 +87,7 @@ fn write_tool_session(
         repo_path: repo_path.map(str::to_owned),
         ..a_session_metadata()
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 
     let session_row = match goal_for_this_session {
         Some(tag) => format!(
@@ -261,7 +261,7 @@ fn names_a_session_after_the_name_it_was_given_ahead_of_its_worktree() {
         display_name: Some("Fix the login flow".to_string()),
         ..a_session_metadata()
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 
     // When
     let label = resolve_session_label(

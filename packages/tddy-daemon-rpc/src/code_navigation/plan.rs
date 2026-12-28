@@ -41,13 +41,15 @@ pub(super) struct PlanRow {
 /// store's events and stale list name an operation alike.
 pub(super) async fn read_plan_rows(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     rel_path: &str,
 ) -> Result<Vec<PlanRow>, Status> {
     let (root, rel_path) = (root.to_path_buf(), rel_path.to_string());
     let git = git.clone();
+    let fs = std::sync::Arc::clone(fs);
     let content = tokio::task::spawn_blocking(move || {
-        read_worktree_file_utf8_on(&git, &tddy_fs::DiskFs, &root, &rel_path)
+        read_worktree_file_utf8_on(&git, &*fs, &root, &rel_path)
     })
     .await
     .map_err(|err| Status::internal(format!("reading the plan: {err}")))??;

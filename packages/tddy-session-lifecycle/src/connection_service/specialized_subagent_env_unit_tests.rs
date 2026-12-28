@@ -31,7 +31,7 @@ fn make_unit_config() -> crate::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_service(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHost {
@@ -46,6 +46,7 @@ fn make_unit_service(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHost {
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -55,7 +56,7 @@ fn make_unit_service(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHost {
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        crate::test_util::builtin_coding_agents(),
+        crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
 }
 

@@ -337,7 +337,10 @@ impl Host {
     }
 
     fn stacks(&self) -> WorkQueueStore {
-        WorkQueueStore::with_fs(self.sessions.path(), std::sync::Arc::new(tddy_fs::DiskFs))
+        WorkQueueStore::with_fs(
+            self.sessions.path(),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        )
     }
 
     /// The project's main repository on this host: the checkout its session worktrees hang off.
@@ -407,7 +410,7 @@ impl Host {
     fn holds_a_stack(&self, owner: &str, planned: Vec<WorkItem>) -> String {
         let queues = SessionWorkQueues::with_fs(
             self.sessions.path().join("sessions"),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         );
         if queues.read(owner).unwrap().is_none() {
             queues.create_for_session(owner, THIS_PROJECT, 0).unwrap();
@@ -461,9 +464,9 @@ impl Host {
         fork_from: Option<&str>,
     ) -> NodeWorktree {
         let dir = self.session_dir(session_id);
-        let mut changeset = read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
+        let mut changeset = read_changeset_on(&tddy_fs_testing::DiskFs, &dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.to_string());
-        write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
+        write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &changeset).unwrap();
         let worktree = self.worktree_of(session_id);
         let branch = git_stdout(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"]);
         let base = fork_from
@@ -523,17 +526,21 @@ impl Host {
     async fn session_is_running(&self, session_id: &str, session_type: &str) {
         let _main = self.daemon.holds_a_main_agent(session_id).await;
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
         meta.session_type = Some(session_type.to_string());
         meta.status = "active".to_string();
         meta.activity_status = Some("Running".to_string());
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
-            .unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &meta,
+        )
+        .unwrap();
     }
 
     /// Whether the session's changeset names `orchestrator` as its orchestrator.
     fn orchestrator_of(&self, session_id: &str) -> Option<String> {
-        read_changeset_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+        read_changeset_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|c| c.orchestrator_session_id)
     }
@@ -1200,7 +1207,7 @@ async fn spawn_child_from_main_starts_the_nodes_session_linked_to_main() {
 fn a_files_store_of(host: &Host) -> tddy_core::session_work_queue_files::SessionWorkQueueFiles {
     tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
 }
 
@@ -1540,7 +1547,8 @@ fn the_owners_locked_vault() -> TheOwnersVault {
     let storage = tempfile::tempdir().unwrap();
     let keys = tempfile::tempdir().unwrap();
     let host = tempfile::tempdir().unwrap();
-    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path());
+    let before_restart =
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path());
     before_restart
         .retain(
             OWNER_LOGIN,
@@ -1565,7 +1573,7 @@ fn the_owners_locked_vault() -> TheOwnersVault {
         .create(OWNER_LOGIN, &SecretString::new(VAULT_PASSPHRASE))
         .unwrap();
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
     assert_eq!(vaults.state(OWNER_LOGIN), VaultState::Locked);

@@ -393,7 +393,8 @@ pub async fn build(
 
     let identity = Identity::assemble(&config, &options)?;
     // The index daemon's own registry: the session level serves what it serves (R7).
-    let index_supports = tddy_daemon_rpc::code_navigation::host_supports()?;
+    let disk_fs: std::sync::Arc<dyn tddy_fs_contract::Fs> = std::sync::Arc::new(tddy_fs::DiskFs);
+    let index_supports = tddy_daemon_rpc::code_navigation::host_supports(&disk_fs)?;
     // The daemon's one coding-agent registry (built-ins and `<tddy home>/tools`), loaded once, before
     // anything is assembled over it: a registry that does not load stops the start, whatever is
     // mounted. Telegram, the reserved-ids step and the session host share this instance.

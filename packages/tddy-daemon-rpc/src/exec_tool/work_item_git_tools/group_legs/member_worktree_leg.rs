@@ -46,7 +46,8 @@ impl DaemonStackGitTools {
             records,
             free_space: Arc::clone(&self.worktree_free_space),
         };
-        tokio::task::spawn_blocking(move || run_member_worktree(&env))
+        let fs = std::sync::Arc::clone(&self.fs);
+        tokio::task::spawn_blocking(move || run_member_worktree(&fs, &env))
             .await
             .map_err(|e| {
                 format!("work_group_member_worktree: the worktree step failed to finish: {e}")
@@ -72,7 +73,10 @@ struct MemberWorktreeEnv {
 /// The blocking half of [`DaemonStackGitTools::work_group_member_worktree`]: the access rule, the
 /// holder check, the disk gate, then reuse or creation — every store, git and disk access here is
 /// synchronous.
-fn run_member_worktree(env: &MemberWorktreeEnv) -> Result<Value, String> {
+fn run_member_worktree(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    env: &MemberWorktreeEnv,
+) -> Result<Value, String> {
     let refused = |why: String| format!("work_group_member_worktree: {why}");
     let queue = env
         .store
@@ -82,7 +86,7 @@ fn run_member_worktree(env: &MemberWorktreeEnv) -> Result<Value, String> {
     let branch =
         member_worktree_branch(&queue, &env.caller_session_id, &env.group_id, &env.item_id)
             .map_err(|r| refused(refusal_of(&r)))?;
-    let project = find_project_on(&tddy_fs::DiskFs, &env.projects_dir, &env.project_id)
+    let project = find_project_on(fs.as_ref(), &env.projects_dir, &env.project_id)
         .map_err(|e| {
             refused(format!(
                 "project {} could not be read: {e:#}",
@@ -122,7 +126,7 @@ fn run_member_worktree(env: &MemberWorktreeEnv) -> Result<Value, String> {
     let git = tddy_git_exec::resolved_git_program().map_err(|e| refused(e.to_string()))?;
     let created = add_worktree_for_existing_branch_on(
         &git,
-        &tddy_fs::DiskFs,
+        fs.as_ref(),
         &repo_root,
         &worktree_name_for_branch(&branch),
         &branch,

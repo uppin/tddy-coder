@@ -118,6 +118,7 @@ impl WorkQueueRpcHandler {
         let branch_for_scan = branch.to_string();
         let sessions_base_for_scan = sessions_base.to_path_buf();
         let live = self.terminals.live_sessions().await;
+        let fs = std::sync::Arc::clone(&self.fs);
         let owner = self
             .query_branch_lanes
             .session
@@ -127,8 +128,8 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: scan sessions by branch",
                 move || {
                     find_session_owning_branch(
-                        &tddy_fs::DiskFs,
-                        &DaemonSessionListing::new(std::sync::Arc::new(tddy_fs::DiskFs), live),
+                        fs.as_ref(),
+                        &DaemonSessionListing::new(std::sync::Arc::clone(&fs), live),
                         &sessions_base_for_scan,
                         &branch_for_scan,
                     )
@@ -280,7 +281,7 @@ impl WorkQueueRpcHandler {
         // This daemon's own checkout of the same logical project. The answer is a remote-tracking
         // ref, so the asking daemon's checkout and this one need only share an origin — never a path.
         let project = project_storage::find_project_on(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &projects_dir,
             req.project_id.trim(),
         )
@@ -295,7 +296,7 @@ impl WorkQueueRpcHandler {
 
         let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
             sessions_base,
             Some(work_queue_parent.to_string()),
             repo_root,

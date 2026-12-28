@@ -45,7 +45,7 @@ fn the_recorded_context(
     Option<String>,
     Option<std::path::PathBuf>,
 ) {
-    let context = read_usage_context_on(&tddy_fs::DiskFs, &daemon.session_dir(session_id))
+    let context = read_usage_context_on(&tddy_fs_testing::DiskFs, &daemon.session_dir(session_id))
         .unwrap_or_else(|| panic!("session {session_id} recorded no usage context"));
     (
         context.spec_id,

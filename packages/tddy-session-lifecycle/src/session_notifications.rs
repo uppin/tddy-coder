@@ -75,6 +75,7 @@ mod agent_end_notifications {
     /// counted in a warning.
     pub fn forward_agent_ends(
         ends: broadcast::Receiver<AgentEnd>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         bus: Arc<SessionNotificationBus>,
         agents: Option<Arc<tddy_coding_agent_specs::CodingAgentRegistry>>,
         sessions_base_for: SessionsBaseResolver,
@@ -86,6 +87,7 @@ mod agent_end_notifications {
                 match ends.recv().await {
                     Ok(end) => {
                         publish_agent_end(
+                            &fs,
                             &end,
                             &bus,
                             agents.as_deref(),
@@ -108,6 +110,7 @@ mod agent_end_notifications {
     /// Publish one announced `end` on `bus`, under its owner's label. An end whose owner has
     /// no sessions base is logged and dropped: a notification naming no owner reaches nobody.
     async fn publish_agent_end(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         end: &AgentEnd,
         bus: &SessionNotificationBus,
         agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
@@ -127,12 +130,7 @@ mod agent_end_notifications {
             );
             return;
         };
-        let label = resolve_session_label(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            agents,
-            &sessions_base,
-            &end.session_id,
-        );
+        let label = resolve_session_label(fs, agents, &sessions_base, &end.session_id);
         bus.publish(notification_for_agent_end(
             end,
             &os_user,

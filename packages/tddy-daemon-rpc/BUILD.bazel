@@ -24,7 +24,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-discovery",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git",
         "//packages/tddy-git-exec",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
@@ -88,7 +88,7 @@ tddy_rust_crate(
     # directory (lesson 72).
     test_bins = {
         "tddy-acp-stub": "//packages/tddy-acp-stub",
-        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,

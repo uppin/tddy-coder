@@ -10,7 +10,6 @@
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use tddy_core::changeset::WorkItemFile;
-use tddy_fs::Fs;
 use tddy_git_exec_contract::GitProgram;
 use tddy_service::proto::types::HostDocumentScope;
 use tddy_session_files::host_documents::resolve_host_document_on;
@@ -31,6 +30,7 @@ pub(super) struct FileEnv {
 /// Run one file op against `env`'s queue. The queue id is the owner session's, which is what roots
 /// the artifact arm and names the files' directory.
 pub(super) async fn run(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     git: &GitProgram,
     env: &OpEnv,
     files: &FileEnv,
@@ -59,7 +59,7 @@ pub(super) async fn run(
             source,
         } => {
             let (bytes, size_bytes) =
-                read_source(git, env, files, &queue_id, &source).map_err(|e| format!("attach: {e}"))?;
+                read_source(fs, git, env, files, &queue_id, &source).map_err(|e| format!("attach: {e}"))?;
             if size_bytes > files.max_attachment_bytes {
                 return Err(format!(
                     "attach: '{basename}' is {size_bytes} bytes; a work item file is at most {}",
@@ -69,7 +69,7 @@ pub(super) async fn run(
             // `sessions_base` is the data root; the files store takes the sessions directory
             // under it, exactly as `SessionWorkQueues` does.
             let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
-                env.sessions_base.join("sessions"), std::sync::Arc::new(tddy_fs::DiskFs));
+                env.sessions_base.join("sessions"), std::sync::Arc::clone(fs));
             store
                 .store(&queue_id, &item_id, &basename, &bytes)
                 .map_err(|e| format!("attach: {e}"))?;
@@ -99,7 +99,7 @@ pub(super) async fn run(
         }
         WorkQueueOp::DetachFile { item_id, basename } => {
             let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
-                env.sessions_base.join("sessions"), std::sync::Arc::new(tddy_fs::DiskFs));
+                env.sessions_base.join("sessions"), std::sync::Arc::clone(fs));
             // The bytes go first: a refusal here leaves the queue exactly as it was.
             store
                 .remove(&queue_id, &item_id, &basename)
@@ -141,6 +141,7 @@ fn files_answer(stack: &tddy_core::changeset::WorkQueue, item_id: &str) -> Resul
 /// The bytes one source names, resolved through the host-document gates on this host — the owner
 /// host, wherever the agent sits.
 fn read_source(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     git: &GitProgram,
     env: &OpEnv,
     files: &FileEnv,
@@ -162,6 +163,7 @@ fn read_source(
             // The same gate the RPC runs, shared with it so the two cannot drift: only a session
             // of the queue's project on this host lends a file, and only uploads and artifacts.
             let (scope, session_id) = crate::work_queue::session_file_source::session_file_read_of(
+                fs,
                 &files.os_user,
                 &files.tddy_data_dir,
                 &env.project_id,
@@ -181,7 +183,7 @@ fn read_source(
     };
     let resolved = resolve_host_document_on(
         git,
-        &tddy_fs::DiskFs,
+        fs.as_ref(),
         tddy_session_files::host_documents::HostDocumentRoots {
             os_user: &files.os_user,
             tddy_data_dir: &files.tddy_data_dir,
@@ -199,7 +201,7 @@ fn read_source(
             resolved.byte_size, files.max_attachment_bytes
         ));
     }
-    let bytes = tddy_fs::DiskFs
+    let bytes = fs
         .read(&resolved.path)
         .map_err(|e| format!("failed to read the file: {e}"))?;
     Ok((bytes, resolved.byte_size))

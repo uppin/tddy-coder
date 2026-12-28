@@ -104,9 +104,10 @@ impl SandboxedHarnessDaemon {
             .expect("a sandboxed start on a provider account succeeds")
             .into_inner()
             .session_id;
-        let pid = read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(&session_id))
-            .ok()
-            .and_then(|meta| meta.pid);
+        let pid =
+            read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(&session_id))
+                .ok()
+                .and_then(|meta| meta.pid);
         (session_id, JailGuard(pid))
     }
 
@@ -121,7 +122,7 @@ impl SandboxedHarnessDaemon {
             .await
             .expect("a sandboxed session on a provider account resumes");
         JailGuard(
-            read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
                 .ok()
                 .and_then(|meta| meta.pid),
         )
@@ -205,7 +206,7 @@ async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account()
         .await;
 
     // Then the session is recorded as a sandboxed OpenCode session
-    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &daemon.session_dir(&session_id))
         .expect("metadata");
     assert_eq!(meta.session_type.as_deref(), Some("opencode-cli"));
     assert_eq!(meta.sandbox, Some(true));
@@ -257,7 +258,7 @@ async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
         .await;
 
     // Then the session is recorded as a sandboxed Muse session
-    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &daemon.session_dir(&session_id))
         .expect("metadata");
     assert_eq!(meta.session_type.as_deref(), Some("muse-cli"));
     assert_eq!(meta.sandbox, Some(true));
@@ -294,7 +295,7 @@ async fn resuming_a_sandboxed_muse_session_relaunches_its_jail_continuing_on_the
     let _resumed_jail = daemon.resume(&session_id).await;
 
     // Then the relaunched jail continues Muse's session on the account's key
-    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &daemon.session_dir(&session_id))
         .expect("metadata");
     assert_eq!(meta.sandbox, Some(true));
     assert_eq!(meta.status, "active");
@@ -333,7 +334,7 @@ fn a_stub_harness_printing_its_launch(dir: &Path, name: &str) -> PathBuf {
 fn vaults_holding_a_meta_account(dir: &Path) -> Arc<SessionVaults> {
     let passphrase = SecretString::new(PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir, OWNER),
         &passphrase,
         OWNER,
@@ -351,7 +352,7 @@ fn vaults_holding_a_meta_account(dir: &Path) -> Arc<SessionVaults> {
         .put(account.to_record(1_760_000_000))
         .expect("the record is retained");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
     ));
     vaults
@@ -377,7 +378,8 @@ allowed_tools:
         format!("- github_user: \"{OWNER}\"\n  os_user: \"{OWNER}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -395,6 +397,7 @@ fn session_host(
         .expect("the harness binary is installed on the host's PATH");
     let tddy_data_dir = sessions_base.clone();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         tddy_data_dir,
@@ -428,7 +431,7 @@ fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     Arc::new(HostCodingAgents::new(
         registry,
         Arc::new(
-            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+            a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                 .with_path(vec![tool_bin])
                 .with_home(home)
                 .build(),

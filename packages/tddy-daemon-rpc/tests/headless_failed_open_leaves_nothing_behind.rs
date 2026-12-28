@@ -157,7 +157,7 @@ fn a_session_offering_a_headless_claude() -> AHeadlessSession {
     }))
     .expect("metadata");
     metadata.repo_path = Some(worktree.display().to_string());
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("write metadata");
 
     // The test host keeps its data in the sessions base.
@@ -168,7 +168,7 @@ fn a_session_offering_a_headless_claude() -> AHeadlessSession {
         tddy_data_dir: tddy_data_dir.clone(),
     });
     let service = TestDaemon::from_host(
-        test_host(sessions.path().to_path_buf())
+        test_host(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf())
             .with_approval_routes(Arc::clone(&routes))
             .with_coding_agent_launcher(launcher),
     );

@@ -164,6 +164,7 @@ async fn two_daemons() -> TwoDaemons {
     let base_b = sessions_b.path().to_path_buf();
     let resolver_b: SessionsBaseResolver = Arc::new(move |_| Some(base_b.clone()));
     let service_b = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config_b.clone(),
         resolver_b,
         sessions_b.path().to_path_buf(),
@@ -177,7 +178,7 @@ async fn two_daemons() -> TwoDaemons {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_staging_base_dir(staging_b.path().to_path_buf());
 
@@ -226,6 +227,7 @@ async fn two_daemons() -> TwoDaemons {
     let eligible: Arc<dyn tddy_host_service::multi_host::EligibleDaemonSource> =
         HubEligibleDaemonSource::new(Arc::new(config_a.clone()), registry, common_room_a.clone());
     let service_a = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config_a.clone(),
         resolver_a,
         sessions_a.path().to_path_buf(),
@@ -239,7 +241,7 @@ async fn two_daemons() -> TwoDaemons {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_staging_base_dir(staging_a.path().to_path_buf());
 

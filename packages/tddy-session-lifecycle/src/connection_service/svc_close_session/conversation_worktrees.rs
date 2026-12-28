@@ -13,21 +13,19 @@ use tddy_subagent_worktree::{ConversationId, ConversationWorktrees, SUBAGENT_WOR
 /// directory of them that cannot be listed is one worktree that could not be read: removing the
 /// session's worktree would delete whatever it holds.
 pub(super) async fn conversation_worktrees_in(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_worktree: &Path,
     session_id: &str,
     os_user: &str,
 ) -> Vec<PlannedWorktree> {
     let directory = session_worktree.join(SUBAGENT_WORKTREES_DIR);
-    let names = if let Some(shell) = supervised_shell_for_user(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-        os_user,
-    ) {
+    let names = if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         match conversation_directory_names_via_shell(&shell, &directory).await {
             Ok(names) => names,
             Err(error) => return vec![unlistable_conversations(&directory, &error)],
         }
     } else {
-        match conversation_directory_names(&directory) {
+        match conversation_directory_names(fs, &directory) {
             Ok(names) => names,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
             Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
@@ -37,12 +35,8 @@ pub(super) async fn conversation_worktrees_in(
         Ok(git) => git,
         Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
     };
-    let worktrees = ConversationWorktrees::new(
-        git,
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        session_worktree,
-        session_id,
-    );
+    let worktrees =
+        ConversationWorktrees::new(git, std::sync::Arc::clone(fs), session_worktree, session_id);
     let mut planned = Vec::new();
     for name in names {
         plan_conversation_worktree(session_worktree, &worktrees, &mut planned, name).await;
@@ -109,13 +103,16 @@ async fn plan_conversation_worktree(
 
 /// The name of every directory in `directory`, sorted. Only "there is no such directory" is no
 /// conversation; any other failure to read it, or one of its entries, is the error.
-fn conversation_directory_names(directory: &Path) -> std::io::Result<Vec<String>> {
-    conversation_directory_names_on(&tddy_fs::DiskFs, directory)
+fn conversation_directory_names(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    directory: &Path,
+) -> std::io::Result<Vec<String>> {
+    conversation_directory_names_on(&**fs, directory)
 }
 
 /// [`conversation_directory_names`] through the filesystem port.
 pub fn conversation_directory_names_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     directory: &Path,
 ) -> std::io::Result<Vec<String>> {
     let mut names = Vec::new();
@@ -123,7 +120,7 @@ pub fn conversation_directory_names_on(
         // `metadata_follow`, as before: the walk follows a link, and a link to nothing holds
         // nothing.
         match fs.metadata_follow(&path) {
-            Ok(meta) if meta.kind == tddy_fs::FsKind::Dir => {}
+            Ok(meta) if meta.kind == tddy_fs_contract::FsKind::Dir => {}
             Ok(_) => continue,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => return Err(error),

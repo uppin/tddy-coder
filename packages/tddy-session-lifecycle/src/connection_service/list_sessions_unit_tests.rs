@@ -23,7 +23,7 @@ fn make_unit_config() -> crate::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
@@ -38,6 +38,7 @@ fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base.clone(),
@@ -47,7 +48,7 @@ fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        crate::test_util::builtin_coding_agents(),
+        crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
 }
 
@@ -97,7 +98,7 @@ async fn list_sessions_unit_returns_new_metadata_fields() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata).unwrap();
 
     let service = make_unit_service(temp.path().to_path_buf());
     let result = service
@@ -131,7 +132,7 @@ async fn list_sessions_lists_the_name_a_session_was_given() {
          display_name: Fix the login flow\n"
     ))
     .unwrap();
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata).unwrap();
 
     // When
     let sessions = make_unit_service(temp.path().to_path_buf())

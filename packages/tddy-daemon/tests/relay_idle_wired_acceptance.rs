@@ -25,6 +25,7 @@ fn minimal_service_with_tracker(tracker: Arc<IdleTimeoutTracker>) -> TestDaemon 
 
     TestDaemon::from_host(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             DaemonConfig::default(),
             sessions_base,
             std::env::temp_dir().join("tddy-idle-test"),

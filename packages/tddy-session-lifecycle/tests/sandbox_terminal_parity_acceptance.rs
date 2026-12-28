@@ -204,6 +204,7 @@ impl SandboxedSession {
 
         SandboxedSession {
             store: DaemonTerminalSessionStore::new(
+                tddy_fs_testing::disk_fs(),
                 Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
                 sandboxes,
             ),
@@ -682,7 +683,10 @@ impl ADaemonServingAJailedSession {
         let (stdout_tx, _) = broadcast::channel(64);
         let (stdin_tx, stdin_rx) = mpsc::unbounded_channel();
 
-        let daemon = tddy_session_lifecycle::test_util::test_service(data_dir.path().to_path_buf());
+        let daemon = tddy_session_lifecycle::test_util::test_service(
+            tddy_fs_testing::disk_fs(),
+            data_dir.path().to_path_buf(),
+        );
         daemon
             .sandbox_sessions()
             .insert(

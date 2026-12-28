@@ -181,8 +181,9 @@ pub async fn run(
     credentials: &Credentials,
     attached: AttachedSession,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
 ) -> Result<(), SyncError> {
-    run_with_remote(credentials, attached, Arc::new(DaemonRemoteUrl), fs).await
+    run_with_remote(credentials, attached, Arc::new(DaemonRemoteUrl), fs, git).await
 }
 
 /// [`run`] with an explicit [`RemoteUrlResolver`] for `origin`.
@@ -191,6 +192,7 @@ pub async fn run_with_remote(
     attached: AttachedSession,
     remote: Arc<dyn RemoteUrlResolver>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
 ) -> Result<(), SyncError> {
     let AttachedSession {
         address,
@@ -210,6 +212,7 @@ pub async fn run_with_remote(
         connection.rpc(),
         remote,
         fs,
+        git,
     )?;
     syncer.first_attach_if_empty().await?;
 
@@ -239,6 +242,8 @@ struct Syncer {
     dest: PathBuf,
     transport: GitTransport,
     remote: Arc<dyn RemoteUrlResolver>,
+    /// The git every command of the sync runs: resolved once by the wiring that started it.
+    git: tddy_git_exec_contract::GitProgram,
     /// How long the daemon may say nothing on a stream before it is declared gone.
     rpc_timeout: Duration,
 }
@@ -251,11 +256,13 @@ impl Syncer {
         client: Arc<dyn tddy_rpc::RpcClientTransport>,
         remote: Arc<dyn RemoteUrlResolver>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        git: tddy_git_exec_contract::GitProgram,
     ) -> Result<Self, SyncError> {
         // Ownership is settled before a single byte is written: an unmarked non-empty destination
         // and one marked for another session are both refused here (AC26).
         let mirror = Mirror::open_or_create(
             &*fs,
+            git.clone(),
             &credentials.dest,
             MirrorMarker {
                 session_id: address.session_id.clone(),
@@ -277,6 +284,7 @@ impl Syncer {
                 token: credentials.token.clone(),
             },
             remote,
+            git,
             rpc_timeout: credentials.connect_timeout,
         })
     }
@@ -453,7 +461,7 @@ impl Syncer {
 
     async fn run_all(&self, commands: &[GitInvocation]) -> Result<(), SyncError> {
         for command in commands {
-            run_git(&self.dest, command).await?;
+            run_git(&self.git, &self.dest, command).await?;
         }
         Ok(())
     }
@@ -467,12 +475,14 @@ impl Syncer {
 /// The inherited environment is kept and the invocation's variables are added to it: `git` needs
 /// `PATH` to find `tddy-remote-git-repo` at all, and a cleared environment is how a transport that
 /// works from a shell stops working from the same shell's child.
-async fn run_git(dest: &Path, invocation: &GitInvocation) -> Result<(), SyncError> {
-    let mut command =
-        tddy_git_exec::tokio_git_command().map_err(|e| SyncError::GitUnavailable {
-            command: invocation.command_line(),
-            reason: e.to_string(),
-        })?;
+async fn run_git(
+    git: &tddy_git_exec_contract::GitProgram,
+    dest: &Path,
+    invocation: &GitInvocation,
+) -> Result<(), SyncError> {
+    // A resolved program cannot fail to name its command: the failure a `GitUnavailable` used to
+    // report was the resolution, which the wiring that handed this program over already did.
+    let mut command = git.tokio_command();
     command.args(&invocation.args).current_dir(dest);
     for (key, value) in &invocation.env {
         command.env(key, value);

@@ -37,6 +37,7 @@ fn service_with_config(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaem
         }
     });
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -50,7 +51,7 @@ fn service_with_config(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaem
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 
@@ -66,7 +67,7 @@ fn minimal_daemon_config() -> DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// With no `<tddyhome>/agents` directory at all (a fresh install), `ListSubagents` succeeds and

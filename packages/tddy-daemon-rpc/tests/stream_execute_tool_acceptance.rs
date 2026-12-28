@@ -89,7 +89,7 @@ async fn a_workspace_session() -> Workspace {
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().unwrap();
     register_project(sessions.path(), repo.path());
-    let service = test_service(sessions.path().to_path_buf());
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {
@@ -107,7 +107,7 @@ async fn a_workspace_session() -> Workspace {
         &started.session_id,
     );
     let worktree = std::path::PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),

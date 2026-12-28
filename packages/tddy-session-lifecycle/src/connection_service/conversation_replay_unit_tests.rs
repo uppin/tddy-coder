@@ -36,12 +36,13 @@ fn a_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
+    let config = crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap();
     let base = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == "valid").then(|| "u".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base,
@@ -51,7 +52,7 @@ fn a_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        crate::test_util::builtin_coding_agents(),
+        crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
 }
 

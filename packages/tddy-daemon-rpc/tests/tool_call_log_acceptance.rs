@@ -32,7 +32,7 @@ fn seed_session(sessions_base: &std::path::Path, session_id: &str, repo_path: &s
         .with_project_id("proj-tools-tab")
         .with_repo_path(repo_path.to_str().expect("repo_path must be valid UTF-8"))
         .build();
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("failed to write session metadata in test");
 }
 
@@ -52,7 +52,10 @@ async fn execute_tool_writes_durable_record_with_args_json() {
     seed_session(sessions_tmp.path(), session_id, repo_tmp.path());
     // Seed a readable file in the repo root.
     std::fs::write(repo_tmp.path().join("README.md"), b"hello").unwrap();
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_tmp.path().to_path_buf(),
+    );
     let args_json = r#"{"path":"README.md"}"#;
 
     // When
@@ -108,7 +111,10 @@ async fn durable_record_readable_independently_of_task_registry() {
     let session_id = "log-accept-durable-0000-0000-0000-000000000002";
     seed_session(sessions_tmp.path(), session_id, repo_tmp.path());
     std::fs::write(repo_tmp.path().join("notes.txt"), b"content").unwrap();
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_tmp.path().to_path_buf(),
+    );
 
     // When — execute two tools
     for (tool_name, args) in [
@@ -155,7 +161,10 @@ async fn list_session_tool_calls_is_scoped_to_session_id() {
     seed_session(sessions_tmp.path(), session_b, repo_b.path());
     std::fs::write(repo_a.path().join("a.txt"), b"a").unwrap();
     std::fs::write(repo_b.path().join("b.txt"), b"b").unwrap();
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_tmp.path().to_path_buf(),
+    );
 
     // Call a tool in session A twice and session B once.
     for args in [r#"{"path":"a.txt"}"#, r#"{"path":"a.txt"}"#] {
@@ -222,7 +231,10 @@ async fn list_session_tool_calls_returns_records_chronologically_with_args_json(
     let session_id = "log-accept-chrono-0000-0000-0000-000000000005";
     seed_session(sessions_tmp.path(), session_id, repo_tmp.path());
     std::fs::write(repo_tmp.path().join("file.txt"), b"data").unwrap();
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_tmp.path().to_path_buf(),
+    );
 
     let calls_in = vec![
         ("Read", r#"{"path":"file.txt"}"#),
@@ -276,7 +288,10 @@ async fn list_session_tool_calls_returns_records_chronologically_with_args_json(
 async fn list_session_tool_calls_rejects_invalid_token() {
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_tmp.path().to_path_buf(),
+    );
 
     // When
     let result = service
@@ -310,7 +325,10 @@ async fn list_session_tool_calls_for_session_with_no_calls_returns_empty() {
     let repo_tmp = tempfile::tempdir().unwrap();
     let session_id = "log-accept-empty-0000-0000-0000-000000000006";
     seed_session(sessions_tmp.path(), session_id, repo_tmp.path());
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_tmp.path().to_path_buf(),
+    );
 
     // Verify the JSONL file does not exist yet.
     let session_dir = unified_session_dir_path(sessions_tmp.path(), session_id);

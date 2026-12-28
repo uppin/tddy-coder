@@ -64,6 +64,8 @@ pub(crate) enum GitWork {
 }
 
 pub(crate) struct GitEnv {
+    /// The filesystem port the project's row is read through.
+    pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
     pub(crate) store: WorkQueueStore,
     pub(crate) projects_dir: PathBuf,
     pub(crate) project_id: String,
@@ -165,7 +167,7 @@ impl GitEnv {
     }
 
     pub(crate) fn project(&self) -> Result<ProjectData, String> {
-        find_project_on(&tddy_fs::DiskFs, &self.projects_dir, &self.project_id)
+        find_project_on(self.fs.as_ref(), &self.projects_dir, &self.project_id)
             .map_err(|e| format!("project {} could not be read: {e:#}", self.project_id))?
             .ok_or_else(|| format!("project {} is not registered on this host", self.project_id))
     }
@@ -213,7 +215,7 @@ impl GitEnv {
     }
 
     pub(crate) fn default_branch(&self, project: &ProjectData) -> String {
-        project_default_branch(&self.projects_dir, project)
+        project_default_branch(&self.fs, &self.projects_dir, project)
     }
 
     pub(crate) fn target_for(&self, node: &WorkItem) -> Option<SessionTarget> {
@@ -492,13 +494,17 @@ pub(super) fn vault_gate_of(
     }
 }
 
-pub(crate) fn project_default_branch(projects_dir: &Path, project: &ProjectData) -> String {
+pub(crate) fn project_default_branch(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    projects_dir: &Path,
+    project: &ProjectData,
+) -> String {
     let reference = tddy_git_exec::resolved_git_program()
         .ok()
         .and_then(|git| {
             tddy_projects::project_storage::effective_integration_base_ref_for_project(
                 &git,
-                &tddy_fs::DiskFs,
+                fs.as_ref(),
                 projects_dir,
                 &project.project_id,
             )
@@ -518,9 +524,13 @@ pub(crate) fn project_default_branch(projects_dir: &Path, project: &ProjectData)
     }
 }
 
-pub(crate) fn run_git_work(env: &GitEnv, work: GitWork) -> Result<Value, String> {
+pub(crate) fn run_git_work(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    env: &GitEnv,
+    work: GitWork,
+) -> Result<Value, String> {
     match work {
-        GitWork::Merge { node_id } => node_ops::merge_node(env, &node_id),
+        GitWork::Merge { node_id } => node_ops::merge_node(fs, env, &node_id),
         GitWork::Close { node_id } => node_ops::close_node(env, &node_id),
         GitWork::Repoint { node_id, new_base } => {
             node_ops::repoint_node(env, &node_id, new_base.as_deref())
@@ -532,7 +542,7 @@ pub(crate) fn run_git_work(env: &GitEnv, work: GitWork) -> Result<Value, String>
             from_wave,
             to_wave,
             held_up,
-        } => land_ops::land_waves(env, from_wave, to_wave, &held_up),
+        } => land_ops::land_waves(fs, env, from_wave, to_wave, &held_up),
     }
 }
 

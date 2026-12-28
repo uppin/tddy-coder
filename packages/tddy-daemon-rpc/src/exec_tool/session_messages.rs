@@ -76,6 +76,9 @@ fn outcome_err(message: impl Into<String>) -> ToolOutcome {
 
 /// [`SessionMessagePort`] over this host, for one caller.
 pub(super) struct DaemonSessionMessages {
+    /// The filesystem port every session-directory, changeset and project read of this
+    /// handler runs through, shared with the daemon that serves it.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The OS user the caller's sessions belong to: the only user its messages reach.
     os_user: String,
     /// Where the caller's and its recipients' records are read.
@@ -192,12 +195,7 @@ impl SessionMessagePort for DaemonSessionMessages {
         bus.publish(SessionNotification {
             session_id: caller.session_id.clone(),
             os_user: self.os_user.clone(),
-            label: resolve_session_label(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-                None,
-                &self.sessions_base,
-                &caller.session_id,
-            ),
+            label: resolve_session_label(&self.fs, None, &self.sessions_base, &caller.session_id),
             kind: SessionNotificationKind::AttentionRequired,
             source: SessionNotificationSource::Message,
             text: request.text.clone(),
@@ -282,9 +280,9 @@ impl DaemonSessionMessages {
             &self.sessions_base,
             &caller.session_id,
         );
-        let caller_metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir)
+        let caller_metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &caller_dir)
             .map_err(|e| format!("cannot read session {}'s record: {e}", caller.session_id))?;
-        let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &caller_dir).ok();
+        let changeset = tddy_core::read_changeset_on(self.fs.as_ref(), &caller_dir).ok();
         let orchestrator = changeset
             .as_ref()
             .and_then(|changeset| changeset.orchestrator_session_id.clone());
@@ -299,7 +297,7 @@ impl DaemonSessionMessages {
         let main_session = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .and_then(|projects_dir| {
                 tddy_projects::project_storage::find_project_on(
-                    &tddy_fs::DiskFs,
+                    self.fs.as_ref(),
                     &projects_dir,
                     &caller.project_id,
                 )
@@ -338,8 +336,9 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let caller = message_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let caller = message_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
         let port = DaemonSessionMessages {
+            fs: std::sync::Arc::clone(&self.fs),
             os_user: self.os_user_of(&req.session_token)?,
             sessions_base: sessions_base.to_path_buf(),
             tddy_data_dir: self.tddy_data_dir.clone(),
@@ -373,18 +372,18 @@ impl ExecToolRpcHandler {
 /// The calling session and its project, from its own record. A session whose record cannot be read
 /// is refused: its project cannot be known.
 fn message_caller(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     session_id: &str,
     tool_name: &str,
 ) -> Result<HomeCaller, Status> {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
-            Status::permission_denied(format!(
-                "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
-            ))
-        })?;
+    let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|e| {
+        Status::permission_denied(format!(
+            "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
+        ))
+    })?;
     Ok(HomeCaller {
         session_id: session_id.to_string(),
         project_id: metadata.project_id,

@@ -16,7 +16,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let deps = self.workflow_spawn_deps()?;
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
         let recipe = read_recipe_from_changeset_on(&*self.fs, &session_dir)?;
-        let project = project_for_workflow_spawn(&deps, project_id)?;
+        let project = project_for_workflow_spawn(&deps, &*self.fs, project_id)?;
         self.merge_chain_child_integration_base(&session_dir, Path::new(&project.main_repo_path))
             .await?;
         let result = deps
@@ -40,13 +40,13 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         session_dir: &Path,
         repo_path: &Path,
     ) -> anyhow::Result<()> {
-        let Some(parent_id) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let Some(parent_id) = read_session_metadata_on(&*self.fs, session_dir)
             .ok()
             .and_then(|meta| meta.previous_session_id)
         else {
             return Ok(());
         };
-        let explicit = explicit_integration_base_ref(session_dir);
+        let explicit = explicit_integration_base_ref(&*self.fs, session_dir);
         log::info!(
             target: "tddy_daemon::telegram_session_control",
             "spawn_telegram_workflow: chain child parent_session_id={} explicit_worktree_integration_base_ref={:?}",
@@ -54,12 +54,14 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             explicit.as_deref()
         );
         let git = self.workflow_spawn_deps()?.git.clone();
+        let fs = std::sync::Arc::clone(&self.fs);
         let sessions_base = self.sessions_base.clone();
         let session_dir = session_dir.to_path_buf();
         let repo_path = repo_path.to_path_buf();
         tokio::task::spawn_blocking(move || {
             merge_chain_integration_base_with_explicit_operator_overrides(
                 &git,
+                &*fs,
                 &sessions_base,
                 parent_id.as_str(),
                 &session_dir,
@@ -92,18 +94,22 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
 /// The project `project_id` names in the registry the workflow spawn reads.
 fn project_for_workflow_spawn(
     deps: &TelegramWorkflowSpawn,
+    fs: &dyn tddy_fs_contract::Fs,
     project_id: &str,
 ) -> anyhow::Result<ProjectData> {
     let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
-    let project = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)?
+    let project = project_storage::find_project_on(fs, &projects_dir, project_id)?
         .ok_or_else(|| anyhow::anyhow!("project not found"))?;
     project_storage::refuse_if_deleted(&project).map_err(|s| anyhow::anyhow!(s.message))?;
     Ok(project)
 }
 
 /// The integration base the operator set on the session's changeset, if any.
-fn explicit_integration_base_ref(session_dir: &Path) -> Option<String> {
-    read_changeset_on(&tddy_fs::DiskFs, session_dir)
+fn explicit_integration_base_ref(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Option<String> {
+    read_changeset_on(fs, session_dir)
         .ok()
         .and_then(|cs| cs.worktree_integration_base_ref)
         .map(|s| s.trim().to_string())

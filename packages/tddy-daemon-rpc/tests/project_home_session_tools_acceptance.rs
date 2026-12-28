@@ -95,7 +95,7 @@ impl World {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -144,7 +144,11 @@ async fn a_workspace_in(service: &TestDaemon, project_id: &str) -> String {
 
 async fn a_project_home_world() -> World {
     let sessions = tempfile::tempdir().unwrap();
-    a_project_home_world_on(test_service(sessions.path().to_path_buf()), sessions).await
+    a_project_home_world_on(
+        test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf()),
+        sessions,
+    )
+    .await
 }
 
 /// The same world, on a daemon that can spawn `claude-cli` sessions: its coding agents bind
@@ -165,6 +169,7 @@ async fn a_claude_capable_project_home_world() -> World {
     let sessions_base = sessions.path().to_path_buf();
     let base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(sessions_base.clone()));
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         base_resolver,
         sessions.path().to_path_buf(),
@@ -175,7 +180,8 @@ async fn a_claude_capable_project_home_world() -> World {
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", std::path::Path::new("/bin/cat"))],
         ),
     );
@@ -201,10 +207,15 @@ async fn a_project_home_world_on(service: TestDaemon, sessions: tempfile::TempDi
     let second_sibling = a_workspace_in(&service, THIS_PROJECT).await;
     let foreign = a_workspace_in(&service, OTHER_PROJECT).await;
     let home_dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions.path(), &home);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &home_dir).unwrap();
+    let mut meta =
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &home_dir).unwrap();
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &home_dir, &meta)
-        .unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &home_dir,
+        &meta,
+    )
+    .unwrap();
     World {
         service,
         sessions,
@@ -241,7 +252,7 @@ fn a_config_with_a_stub_claude() -> DaemonConfig {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse")
 }
 
 fn listed_ids(response: &ExecuteToolResponse) -> Vec<String> {
@@ -346,7 +357,7 @@ async fn a_project_home_session_starts_a_claude_cli_session_on_the_model_it_name
         support::session_started_by(&world.service, &world.home, &started.result_json).await;
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(world.sessions.path(), &new_id);
-    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("session metadata");
     assert_eq!(
         meta.model.as_deref(),
@@ -497,7 +508,7 @@ async fn a_project_home_session_is_offered_its_read_only_tools_and_the_project_h
     let world = a_project_home_world().await;
     tddy_core::session_work_queue::SessionWorkQueues::with_fs(
         world.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .create_for_session(&world.home, THIS_PROJECT, 0)
     .expect("the home session owns a queue");

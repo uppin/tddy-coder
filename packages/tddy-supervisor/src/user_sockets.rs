@@ -38,17 +38,19 @@ pub struct UserListeners {
 impl UserListeners {
     /// Create and bind one socket per OS user `users` names, for `service`.
     pub fn bind(
+        fs: &dyn tddy_fs_contract::Fs,
         service: &str,
         sockets_dir: &Path,
         users: &UsersFile,
     ) -> anyhow::Result<UserListeners> {
-        UserListeners::default().rebuild(service, sockets_dir, users)
+        UserListeners::default().rebuild(fs, service, sockets_dir, users)
     }
 
     /// The set for `next`: an OS user both mappings name keeps this set's listener (the same
     /// `Arc`), a user only `next` names is bound afresh, and a user only this set has is dropped.
     pub fn rebuild(
         &self,
+        fs: &dyn tddy_fs_contract::Fs,
         service: &str,
         sockets_dir: &Path,
         next: &UsersFile,
@@ -57,7 +59,8 @@ impl UserListeners {
         for os_user in next.os_users() {
             let listener = match self.by_user.get(&os_user) {
                 Some(existing) => Arc::clone(existing),
-                None => Arc::new(crate::host_socket::bind_host_socket(
+                None => Arc::new(crate::host_socket::bind_host_socket_on(
+                    fs,
                     service,
                     &crate::config::HostSocket {
                         user: os_user.clone(),
@@ -109,8 +112,13 @@ mod tests {
         let users = a_mapping_of(&[("work", &me), ("home", &me)]);
 
         // When the supervisor binds the mapping's sockets
-        let listeners =
-            UserListeners::bind("tddy-daemon", &sockets_dir, &users).expect("bind the sockets");
+        let listeners = UserListeners::bind(
+            &tddy_fs_testing::DiskFs,
+            "tddy-daemon",
+            &sockets_dir,
+            &users,
+        )
+        .expect("bind the sockets");
 
         // Then there is exactly one, at the derived path, and it accepts
         let path = user_socket_path(&sockets_dir, &me);
@@ -133,12 +141,18 @@ mod tests {
         let workspace = tempfile::TempDir::new().expect("create a workspace");
         let sockets_dir = workspace.path().join("users");
         let me = this_user();
-        let before = UserListeners::bind("tddy-daemon", &sockets_dir, &a_mapping_of(&[("a", &me)]))
-            .expect("bind the sockets");
+        let before = UserListeners::bind(
+            &tddy_fs_testing::DiskFs,
+            "tddy-daemon",
+            &sockets_dir,
+            &a_mapping_of(&[("a", &me)]),
+        )
+        .expect("bind the sockets");
 
         // When the mapping changes only in its GitHub logins
         let after = before
             .rebuild(
+                &tddy_fs_testing::DiskFs,
                 "tddy-daemon",
                 &sockets_dir,
                 &a_mapping_of(&[("a", &me), ("b", &me)]),
@@ -159,13 +173,23 @@ mod tests {
         let workspace = tempfile::TempDir::new().expect("create a workspace");
         let sockets_dir = workspace.path().join("users");
         let me = this_user();
-        let before = UserListeners::bind("tddy-daemon", &sockets_dir, &a_mapping_of(&[("a", &me)]))
-            .expect("bind the sockets");
+        let before = UserListeners::bind(
+            &tddy_fs_testing::DiskFs,
+            "tddy-daemon",
+            &sockets_dir,
+            &a_mapping_of(&[("a", &me)]),
+        )
+        .expect("bind the sockets");
         assert!(before.listener_for(&me).is_some(), "bound for the mapping");
 
         // When the mapping no longer names it
         let after = before
-            .rebuild("tddy-daemon", &sockets_dir, &UsersFile::default())
+            .rebuild(
+                &tddy_fs_testing::DiskFs,
+                "tddy-daemon",
+                &sockets_dir,
+                &UsersFile::default(),
+            )
             .expect("rebuild the sockets");
 
         // Then
