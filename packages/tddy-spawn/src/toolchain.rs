@@ -187,6 +187,15 @@ impl TddyToolchain {
     }
 }
 
+/// This deployment's tddy toolchain — where its binaries are, resolved absolutely.
+///
+/// Never derived from `allowed_tools`: that list is the operator's menu of `tddy-coder`
+/// builds, not a statement about where the toolchain lives.
+#[must_use]
+pub fn toolchain(config: &DaemonConfig) -> TddyToolchain {
+    TddyToolchain::resolve(config.toolchain_dir.as_deref())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,13 +321,4 @@ mod tests {
             "the refusal must name the binary and where it looked: {err}"
         );
     }
-}
-
-/// This deployment's tddy toolchain — where its binaries are, resolved absolutely.
-///
-/// Never derived from `allowed_tools`: that list is the operator's menu of `tddy-coder`
-/// builds, not a statement about where the toolchain lives.
-#[must_use]
-pub fn toolchain(config: &DaemonConfig) -> TddyToolchain {
-    TddyToolchain::resolve(config.toolchain_dir.as_deref())
 }

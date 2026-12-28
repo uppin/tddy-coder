@@ -201,7 +201,7 @@ impl BuildContext {
                 Arc::clone(user_resolver),
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
-                tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&config),
+                tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
             )
             .with_session_rooms(
                 Arc::clone(shared_session_rooms) as Arc<dyn tddy_daemon_extensions::SessionRooms>
