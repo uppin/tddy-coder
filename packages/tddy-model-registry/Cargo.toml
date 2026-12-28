@@ -32,6 +32,8 @@ agent-client-protocol = { version = "=0.10.4", features = ["unstable"] }
 # The daemon config values its acceptance tests load (`DaemonConfig::load_on`); a value
 # library of its own, so the production edge reaches the kernel's api only.
 tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
+# The agent-def values and the def source the store resolves `<tddyhome>/agents` through are
+# the :api (`tddy_discovery_api`); the implementation stays out of this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }

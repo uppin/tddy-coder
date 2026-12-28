@@ -91,6 +91,7 @@ async fn a_registry_reserving(allowed_agent_ids: &[&str]) -> Registry {
             THIS_DAEMON,
             &agents_dir,
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await
         .expect("open the registry store")
@@ -305,6 +306,7 @@ async fn a_registry_on_a_host_with_coding_agents(coding_agent_ids: &[&str]) -> R
             THIS_DAEMON,
             &agents_dir,
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await
         .expect("open the registry store")
