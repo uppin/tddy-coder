@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use tddy_session_catalog::{BuildCatalogProvider, BuildTargetCatalogEntry, SessionCatalog};
 use tddy_session_store::session_actions::{ActionSummary, DiscoveryQuery};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio::time::timeout;
 
 /// An in-memory build-target source standing in for `tddy-coder`'s `BUILD.yaml` provider.
@@ -92,7 +92,7 @@ async fn opening_a_worktree_scans_and_exposes_a_queryable_targets_catalog() {
             a_build_target("packages/foo:test", "Foo tests", "packages/foo"),
         ],
     });
-    let registry = TaskRegistry::new();
+    let tasks = MemTasks::new();
 
     // When — the worktree-open populate flow runs, then the catalog is queried.
     let catalog = SessionCatalog::open_and_populate_on(
@@ -100,7 +100,7 @@ async fn opening_a_worktree_scans_and_exposes_a_queryable_targets_catalog() {
         &session_dir,
         Some(&repo_root),
         &tddy_data_dir,
-        &registry,
+        &tasks,
         "session-accept",
         Some(provider),
     )

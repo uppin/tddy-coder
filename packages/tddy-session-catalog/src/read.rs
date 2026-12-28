@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use sqlx::SqlitePool;
-use tddy_task::{TaskHandle, TaskRegistry};
+use tddy_task_api::api::{Retention, TaskHandle, TaskLabels, TaskSpec, Tasks};
 
 use super::entry::CatalogEntry;
 use super::error::CatalogError;
@@ -55,15 +55,15 @@ impl SessionCatalog {
         }))
     }
 
-    /// Open the catalog at `<session_dir>/catalog.db`, spawn the [`super::PopulateCatalogTask`] on
-    /// `registry`, register the handle in the process-global map, and return it. The scan runs
+    /// Open the catalog at `<session_dir>/catalog.db`, spawn the [`super::PopulateCatalogTask`]
+    /// on `tasks`, register the handle in the process-global map, and return it. The scan runs
     /// asynchronously; reads block until it is terminal.
     pub async fn open_and_populate_on(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
         repo_root: Option<&Path>,
         tddy_data_dir: &Path,
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         session_id: &str,
         build_provider: Option<Arc<dyn BuildCatalogProvider>>,
     ) -> Result<Arc<SessionCatalog>, CatalogError> {
@@ -78,9 +78,15 @@ impl SessionCatalog {
             tddy_data_dir: tddy_data_dir.to_path_buf(),
             build_provider,
         };
-        let handle = registry
-            .spawn(task, populate::POPULATE_TASK_KIND, session_id, vec![])
-            .await;
+        let spec = TaskSpec {
+            kind: populate::POPULATE_TASK_KIND.to_string(),
+            session_id: session_id.to_string(),
+            labels: TaskLabels::default(),
+            retention: Retention::Default,
+            channels: vec![],
+            with_log: false,
+        };
+        let handle = tasks.spawn_with(Box::new(task), spec).await;
 
         let catalog = Arc::new(SessionCatalog {
             pool,

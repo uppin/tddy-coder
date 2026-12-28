@@ -5,7 +5,11 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-session-store",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
     ],
-    dev_deps = ["//packages/tddy-fs-testing"],
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        # The in-memory fake of the `Tasks` port the catalog's tests populate through.
+        "//packages/tddy-task/contract:tddy-task-contract",
+    ],
 )
