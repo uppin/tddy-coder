@@ -14,7 +14,7 @@
 
 use async_trait::async_trait;
 use tddy_daemon_extensions::{IntegrationReporter, IntegrationState};
-use tddy_daemon_kernel::config::TelegramConfig;
+use tddy_daemon_kernel_config::TelegramConfig;
 use teloxide::prelude::{Bot, Requester};
 
 use crate::sender::{InlineKeyboardRows, TelegramSender};
