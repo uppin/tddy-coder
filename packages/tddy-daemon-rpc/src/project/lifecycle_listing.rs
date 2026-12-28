@@ -37,6 +37,10 @@ pub(super) fn local_listing(rows: Vec<ProjectEntry>, include_deleted: bool) -> V
 /// Reconcile a merged listing as the module docs say. `local_id` names this host's rows, whose
 /// registry is `projects_dir` and whose sessions live under `sessions_base`. A failure to heal this
 /// host's row is logged, never fatal: the listing still answers with the reconciled state.
+/// The listing one host contributes to a fan-out, reconciled with its peers' rows: a delete or a
+/// restore this host recorded is adopted by the row's every other host, and this host's own row
+/// carries the winner's lifecycle.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn reconciled_listing(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     terminals: &DaemonTerminalSessionStore,

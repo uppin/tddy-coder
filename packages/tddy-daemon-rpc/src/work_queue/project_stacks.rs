@@ -116,7 +116,7 @@ pub(crate) fn require_a_stack(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
 ) -> Result<(), Status> {
-    match tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&fs), session_dir) {
+    match tddy_core::changeset::read_session_stack(std::sync::Arc::clone(fs), session_dir) {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(Status::failed_precondition(format!(
             "session {} has no work queue — {}",

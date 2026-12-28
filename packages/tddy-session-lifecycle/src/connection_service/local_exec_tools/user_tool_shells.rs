@@ -20,15 +20,13 @@ use tddy_spawn::supervisor_client::SpawnBackendChoice;
 /// - `Ok(Some(shell))`: tools must run through `shell`.
 /// - `Err(reason)`: fail closed — refuse the tool rather than running it as the daemon user.
 pub(crate) trait UserToolShells: Send + Sync {
-    /// The filesystem port the shells' own program lookups run through.
-    fn fs(&self) -> std::sync::Arc<dyn tddy_fs_contract::Fs>;
-
     fn shell_for(&self, os_user: &str) -> Result<Option<Arc<dyn RemoteShell>>, String>;
 }
 
 /// Production [`UserToolShells`] driven by the daemon's [`SpawnBackendChoice`].
 pub(crate) struct BackendUserToolShells {
     backend: SpawnBackendChoice,
+    /// The filesystem port the shells' own program lookups run through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
@@ -43,10 +41,6 @@ impl BackendUserToolShells {
 }
 
 impl UserToolShells for BackendUserToolShells {
-    fn fs(&self) -> std::sync::Arc<dyn tddy_fs_contract::Fs> {
-        std::sync::Arc::clone(&self.fs)
-    }
-
     fn shell_for(&self, os_user: &str) -> Result<Option<Arc<dyn RemoteShell>>, String> {
         match &self.backend {
             SpawnBackendChoice::ForkedWorker => Ok(None),

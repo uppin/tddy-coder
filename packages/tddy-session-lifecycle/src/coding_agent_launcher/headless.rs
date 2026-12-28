@@ -28,7 +28,6 @@ use tddy_core::McpServerSpec;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
 use tddy_discovery::subagent::SubagentError;
-use tddy_fs_contract::Fs as _;
 use tddy_subagent_worktree::ConversationId;
 
 /// Whether `spec`'s headless MCP slot (its agent's own when the headless block names none) registers

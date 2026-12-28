@@ -327,7 +327,7 @@ impl ScheduleCtx<'_> {
             WorktreeVerdict::Clean
         } else {
             worktree_of(
-                &self.fs,
+                self.fs,
                 &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
                 item,
                 self.sessions_base,

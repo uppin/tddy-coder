@@ -136,10 +136,6 @@ struct FixedUserShell {
 }
 
 impl UserToolShells for FixedUserShell {
-    fn fs(&self) -> std::sync::Arc<dyn tddy_fs_contract::Fs> {
-        tddy_fs_testing::disk_fs()
-    }
-
     fn shell_for(&self, _os_user: &str) -> Result<Option<Arc<dyn RemoteShell>>, String> {
         self.result.clone()
     }

@@ -1,7 +1,5 @@
 use crate::test_util::TestDaemon;
 use std::path::PathBuf;
-use tddy_fs_contract::Fs as _;
-
 impl TestDaemon {
     /// Make `session_id` live as the daemon defines it: hold a main agent terminal for it. The
     /// agent is a stub that records the first `INT` or `TERM` it receives, then exits; it is ready

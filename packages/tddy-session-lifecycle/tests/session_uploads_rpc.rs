@@ -302,7 +302,7 @@ fn test_service(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));
     Arc::new(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
+        fs,
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

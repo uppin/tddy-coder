@@ -66,7 +66,7 @@ pub(super) fn granted_write_path(
     if !Path::new(path).is_absolute() {
         return None;
     }
-    let roots: Vec<PathBuf> = PathGrantStore::open_on(std::sync::Arc::clone(&fs), session_dir)
+    let roots: Vec<PathBuf> = PathGrantStore::open_on(std::sync::Arc::clone(fs), session_dir)
         .grants()
         .ok()?
         .into_iter()
@@ -259,7 +259,7 @@ fn build_reach(
             roots.extend(agent.own_home.iter().map(|h| h.join(home_dir)));
         }
     }
-    let grants = PathGrantStore::open_on(std::sync::Arc::clone(&fs), &inputs.session_dir)
+    let grants = PathGrantStore::open_on(std::sync::Arc::clone(fs), &inputs.session_dir)
         .grants()
         .map_err(|e| format!("cannot read the session's path grants: {e}"))?;
     roots.extend(grants.into_iter().map(|grant| grant.path));
