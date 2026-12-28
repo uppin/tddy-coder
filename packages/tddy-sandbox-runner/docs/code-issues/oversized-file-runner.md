@@ -24,6 +24,7 @@
 | 2026-11-07 | 2,235 | **better** by 5 in PR #832 (`#agent-tools` 24/28): the vestigial `--model` argument is deleted from `SandboxRunnerArgs`. Still 4.5× over. Not split: this PR did not grow it |
 | 2026-12-26 | 2276 | unchanged (2276 → 2276): `#flat-deps` 12/15 (#1382) passed the `Fs` port through a call here and did not grow the file |
 | 2026-12-26 | 2277 | **worse** by 1 (2276 → 2277): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-28 | 2277 → 2287 | #1456 (`#flat-api` 1/9): touched by it and grown by 10 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
 
 ## What the tool found
 

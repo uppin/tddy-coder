@@ -13,6 +13,7 @@
 |---|---|---|
 | 2026-12-26 | 1324 → 1323 | Already over before PR #1398, which compiled the toolchain Dockerfile in without growing the file. Not split there: the restructure engine drives rust-analyzer through cargo, which that stage did not run. |
 | 2026-12-26 | 1305 | **better** by 18 (1323 → 1305): `#flat-deps` 12/15 (#1382) passes the filesystem port in. Still over budget, not split |
+| 2026-12-28 | 1305 → 1305 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
 
 ## What the tool found
 
