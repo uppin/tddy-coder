@@ -44,7 +44,7 @@ did not touch** — noise that is routinely misread as damage from the current c
 | Build | `scripts/bazel-run.sh build //packages/<pkg>:all` — [bazel.md](docs/dev/guides/bazel.md) has what one package builds | a Bazel build over every package |
 | Lint | `scripts/bazel-lint.sh //packages/<pkg>:all` | a Bazel lint over every package |
 | Format | `scripts/bazel-lint.sh --fix-format //packages/<pkg>:all` | a format rewrite over every package |
-| Web | the single spec or story under change | full `cypress:e2e` (~50 min, 207 specs) |
+| Web | the targets of the package you touched: `scripts/bazel-run.sh test //packages/<pkg>:unit`, and the one `:component-<n>` group that holds the spec under change | every `:component-<n>` group, or a full `cypress:e2e` (~50 min, 207 specs) |
 
 **For full-repo verification, push and read the PR checks — do not reproduce CI locally.** CI is the
 authority on whole-workspace health, and it runs in parallel on clean machines:
@@ -129,14 +129,21 @@ the build. The scripts that build or test Rust call Bazel, which brings its own 
 | Format | `scripts/bazel-lint.sh --fix-format` |
 | Run CLI | `scripts/bazel-run.sh run //packages/tddy-coder-cli:bin-tddy-coder -- --goal plan` (reads feature from stdin) |
 | Web install | `./dev bun install` — workspace JS deps (includes **`@zed-industries/codex-acp`** for **`./install`**) |
-| Web build | `./dev bun run build` (from root or `packages/tddy-web`) |
+| Web test | `scripts/bazel-run.sh test //packages/tddy-ui-web:unit` — one package's unit tests; `//packages/<pkg>:component-<n>` is one group of its Cypress component specs. **Scope it to the packages you touched**; all of them together are a CI job, not a local one |
+| Web build | `scripts/bazel-run.sh build //packages/tddy-web:dist` — the dashboard bundle |
 | Storybook | `./dev bun run storybook` — dev server at http://localhost:6006 |
-| Cypress component | `./dev bun run cypress:component` (from root or `packages/tddy-web`) |
+| Cypress component | one spec of tddy-web with bun: `./dev bun run cypress:component --spec cypress/component/<name>.cy.tsx`; a group of specs: **Web test** above |
 | Cypress e2e | `./dev bun run cypress:e2e` (from root or `packages/tddy-web`; builds Storybook, serves on ephemeral port, runs tests) |
 
 ### Bun Workspace
 
-The web packages live in `packages/tddy-web`. Bun and node come from the nix dev shell.
+Bazel builds and tests the web packages (`packages/tddy-*-web` and the others in the root `workspaces`), on CI and
+locally: see the **Web** rows above. Bun installs the packages for the dev servers, Storybook and a single Cypress
+spec. **Never use npm or yarn**: `bun.lock` decides the versions, and `pnpm-lock.yaml` is derived from it for
+Bazel. A host that may not reach the public npm registry uses its private one, which is set on the host and never in
+this repository, and nothing falls back to the public one
+([bazel.md § The npm registry of a host](docs/dev/guides/bazel.md#the-npm-registry-of-a-host)). Bun and node come from
+the nix dev shell.
 
 **Running bun/node with nix**
 
