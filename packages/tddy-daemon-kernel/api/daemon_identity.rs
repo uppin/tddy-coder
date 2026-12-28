@@ -15,7 +15,7 @@
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// The local machine's default daemon instance id — its short hostname when there is one.
 #[must_use]
@@ -106,3 +106,33 @@ pub fn process_startup_unix_ms_suffix() -> &'static str {
 /// here, with the two daemon ids, for the crates that mint agents' identities; `split_session`
 /// re-exports it in turn, so no caller's path changed and there stays exactly one definition.
 pub use tddy_service_interface::participant_identity::SPLIT_AGENT_IDENTITY_PREFIX;
+
+/// This daemon's two ids, held together: the **routing** id it answers to in the common room, and
+/// the **durable** id anything outliving the process keys on.
+///
+/// A caller that needs only one of the two derives it with [`local_instance_id_for_config`] or
+/// [`local_base_instance_id_for_config`]; a caller that holds both — the wiring crate above all —
+/// resolves one of these and passes the value, so the two ids in circulation can never disagree
+/// about the config they came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DaemonIdentity {
+    /// The **routing** id: what this process answers to in the common room and in
+    /// `classify_peer_route`, unique per run when `daemon_instance_id_append_startup_timestamp`
+    /// is set.
+    pub instance_id: String,
+    /// The **durable** id: what anything outliving the process must key on — the host registry
+    /// above all.
+    pub base_instance_id: String,
+}
+
+impl DaemonIdentity {
+    /// Resolve both ids from `config`: the routing id under its startup-timestamp rule, the
+    /// durable one without it.
+    #[must_use]
+    pub fn for_config(config: &DaemonConfig) -> Self {
+        Self {
+            instance_id: local_instance_id_for_config(config),
+            base_instance_id: local_base_instance_id_for_config(config),
+        }
+    }
+}

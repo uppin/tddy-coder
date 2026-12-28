@@ -42,7 +42,6 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex as StdMutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub(crate) use tddy_metrics_api::api as metrics_api;
 
 // What `#unbundle` node 1 added, and the granularity rule it follows.
@@ -67,7 +66,10 @@ pub mod agent_tool_sockets;
 pub mod config;
 pub mod conversation_frames;
 pub mod daemon_hook_urls;
-pub mod daemon_identity;
+/// The daemon's two ids and the peer-forwarding surface (the common room, the `PeerCalls` port,
+/// the routing vocabulary, the relay) moved into the `:api` (`#flat-ports` p16) — the subsystems
+/// that route hold the api, not this implementation; the modules keep their paths here.
+pub use api::{daemon_identity, peer_calls, peer_forwarding, stream_relay};
 /// The `users.yaml` loader and the first-login enrolment moved with the config into
 /// `tddy-daemon-kernel-config`; the modules keep their paths here.
 pub use tddy_daemon_kernel_config::{first_login_enrolment, live_users};
@@ -76,12 +78,9 @@ pub mod open_vault_idle_ttl;
 pub mod operator_channel;
 pub mod os_user_resolution;
 pub mod owner_socket;
-pub mod peer_calls;
-pub mod peer_forwarding;
 pub mod pending_login_ttl;
 pub use tddy_daemon_kernel_privilege as privilege_drop;
 pub mod session_notification;
-mod stream_relay;
 pub use agent_tool_socket::next_embedded_socket_path;
 pub mod local_token_tonic_adapter;
 pub mod relay_idle;
@@ -108,43 +107,13 @@ pub mod worktree_snapshot;
 // caller that already depends on the kernel changes no path.
 pub use api::{agent_notification_limits, notification_markdown};
 pub use api::{
-    escape_html, to_plain_text, to_telegram_html, trim_to_option, validate_agent_notification,
-    CallerPrincipal, HeldSessions, LiveSessions, RpcActivity, SessionCaller, SessionCallerResolver,
-    SessionUserResolver, SessionsBaseResolver, UserDirs, UserScopedService,
+    escape_html, now_unix_ms, to_plain_text, to_telegram_html, trim_to_option,
+    validate_agent_notification, CallerPrincipal, CommonRoom, DaemonIdentity,
+    ForwardedStartFailure, HeldSessions, LiveSessions, PeerCalls, RpcActivity, SessionCaller,
+    SessionCallerResolver, SessionUserResolver, SessionsBaseResolver, UserDirs, UserScopedService,
     HOST_DOCUMENT_FRAME_BYTES,
 };
 pub use tddy_daemon_kernel_api::api;
-
-/// Milliseconds since the Unix epoch, saturating rather than wrapping.
-///
-/// **This function resolves a real inconsistency rather than relocating one.** Of the three
-/// implementations it replaces, one saturated at `u64::MAX`, one returned `i64` with an explicit
-/// pre-1970 refusal, and one used a bare `as u64` cast that truncates. A truncating cast is the
-/// wrong behaviour for a timestamp: it turns a clock far in the future into a timestamp in the past,
-/// silently, which is indistinguishable from correct data downstream.
-///
-/// Saturation is chosen over the `i64` refusal because every caller here stamps a record it is
-/// about to write, and a caller that cannot proceed without a plausible clock is better served by
-/// checking the clock than by receiving an error from a timestamp function. Callers that need the
-/// pre-1970 diagnostic keep their own check.
-#[must_use]
-pub fn now_unix_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(unix_ms_of)
-        .unwrap_or_default()
-}
-
-/// The conversion [`now_unix_ms`] is built on: milliseconds since the epoch, saturated at
-/// `u64::MAX`.
-///
-/// Split out from the clock read because it is the half that carries the behaviour decision, and a
-/// function that reads `SystemTime::now()` cannot be handed a duration that overflows — a test
-/// against the wall clock would pass just as happily against the truncating cast this replaces.
-/// `Duration` counts seconds in a `u64`, so its millisecond count genuinely does not fit in one.
-fn unix_ms_of(since_epoch: Duration) -> u64 {
-    u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX)
-}
 
 /// Per-session live broadcast of agent activity, plus the stack of in-flight tool calls awaiting
 /// their terminal row.
@@ -336,89 +305,6 @@ mod tests {
 
         // Then "hello" is new again
         assert!(hub.first_time_spoken("s", "user\u{0}hello"));
-    }
-
-    /// That the epoch and the unit are right: a stamp taken now has to land in this century. This
-    /// says nothing about overflow — see [`saturates_a_millisecond_count_too_large_for_a_u64`],
-    /// which is where that decision is actually pinned.
-    #[test]
-    fn stamps_a_plausible_current_time() {
-        // Given a clock that is roughly now
-        // When
-        let stamped = now_unix_ms();
-
-        // Then — after 2020-01-01 and before 2100-01-01, which is as tight as a wall clock allows
-        assert!(
-            stamped > 1_577_836_800_000,
-            "stamp {stamped} is before 2020"
-        );
-        assert!(stamped < 4_102_444_800_000, "stamp {stamped} is after 2100");
-    }
-
-    /// A smoke test on the clock read, and nothing more: two reads nanoseconds apart would come
-    /// back ordered from a truncating implementation too. The overflow behaviour is the
-    /// conversion's, and it is asserted on the conversion.
-    #[test]
-    fn stamps_do_not_go_backwards() {
-        // Given
-        let first = now_unix_ms();
-
-        // When
-        let second = now_unix_ms();
-
-        // Then
-        assert!(second >= first, "{second} came back before {first}");
-    }
-
-    /// The behaviour decision this crate records. Of the three implementations consolidated here
-    /// one used a bare `as u64`, which **wraps**: a clock far in the future comes back as a
-    /// timestamp in the past, and downstream that is indistinguishable from correct data. The
-    /// ceiling has to be reached and stayed at.
-    #[test]
-    fn saturates_a_millisecond_count_too_large_for_a_u64() {
-        // Given a duration whose millisecond count overflows `u64` — `Duration` counts seconds in
-        // a `u64`, so this is representable as a duration and not as a stamp
-        let far_future = Duration::from_secs(u64::MAX);
-
-        // When
-        let stamped = unix_ms_of(far_future);
-
-        // Then — the ceiling, not the wrapped remainder a truncating cast would produce
-        assert_eq!(
-            stamped,
-            u64::MAX,
-            "{} ms saturates to the ceiling; a truncating cast would have wrapped it to {}",
-            far_future.as_millis(),
-            far_future.as_millis() as u64
-        );
-    }
-
-    /// Saturation must not start early: the largest stamp a `u64` can hold is a real timestamp, not
-    /// an overflow, and it comes back exactly.
-    #[test]
-    fn converts_the_largest_representable_millisecond_count_exactly() {
-        // Given
-        let at_the_ceiling = Duration::from_millis(u64::MAX);
-
-        // When
-        let stamped = unix_ms_of(at_the_ceiling);
-
-        // Then
-        assert_eq!(stamped, u64::MAX);
-    }
-
-    /// The ordinary case the clock actually hands it, so the ceiling logic cannot be hiding a
-    /// constant.
-    #[test]
-    fn converts_a_duration_the_clock_plausibly_yields_to_its_milliseconds() {
-        // Given 2020-01-01T00:00:00Z as the clock would report it
-        let since_epoch = Duration::from_secs(1_577_836_800) + Duration::from_millis(250);
-
-        // When
-        let stamped = unix_ms_of(since_epoch);
-
-        // Then
-        assert_eq!(stamped, 1_577_836_800_250);
     }
 
     #[test]
