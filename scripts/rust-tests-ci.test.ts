@@ -22,11 +22,19 @@ const stepsOf = (job: Job) => job.steps ?? [];
 const commandsOf = (job: Job) => stepsOf(job).map((step) => step.run ?? "").join("\n");
 const needsOf = (job: Job) => [job.needs ?? []].flat();
 
+/** The name GitHub gives the job's check when the jobs it needs ended with these results. */
+const checkNameOf = (job: Job, results: string[] = ["success"]): string | undefined => {
+  const expression = job.name?.match(/^\$\{\{ (.*) \}\}$/)?.[1];
+  if (expression === undefined) return job.name;
+  const evaluate = new Function("contains", "results", `return ${expression.replaceAll("needs.*.result", "results")};`);
+  return evaluate((list: string[], item: string) => list.includes(item), results);
+};
+
 /** Every job with this check name, as `file:key`, with the job. */
 const jobsNamed = (name: string): [string, Job][] =>
   files().flatMap((file) =>
     Object.entries(workflow(file).jobs)
-      .filter(([, job]) => job.name === name)
+      .filter(([, job]) => (job.name?.includes("needs.*.result") ? checkNameOf(job) : job.name) === name)
       .map(([key, job]): [string, Job] => [`${file}:${key}`, job]),
   );
 const theOnlyJobNamed = (name: string): [string, Job] => {
@@ -72,6 +80,53 @@ describe("the required Rust checks run on Bazel", () => {
     ["the gate failed", { MODE: "", BUILD: "skipped", SCOPE: "", OUTCOME: "skipped" }],
   ])("a required check fails when %s", (_, env) => {
     expect(checkWith(env)).toBe(1);
+  });
+
+  const REQUIRED = ["Rust build", "Rust tests", "Rust lint"];
+  type Run = Record<"gate" | "bazel-changed" | "bazel-changed-tests" | "bazel-changed-lint", string>;
+  const PASSED: Run = { gate: "success", "bazel-changed": "success", "bazel-changed-tests": "success", "bazel-changed-lint": "success" };
+  const CANCELLED_AT_ONCE: Run = { gate: "cancelled", "bazel-changed": "cancelled", "bazel-changed-tests": "cancelled", "bazel-changed-lint": "cancelled" };
+  const CANCELLED_WHILE_COMPILING: Run = { ...CANCELLED_AT_ONCE, gate: "success" };
+  const CANCELLED_WHILE_TESTING: Run = { ...PASSED, "bazel-changed-tests": "cancelled", "bazel-changed-lint": "cancelled" };
+
+  /** The checks the three jobs of a run leave on the commit: name and conclusion. */
+  const checksOf = (run: Run): [string | undefined, string][] =>
+    REQUIRED.map((name) => {
+      const [, job] = theOnlyJobNamed(name);
+      const part = job.env?.OUTCOME.match(/needs\.([\w-]+)\.result/)?.[1] as keyof Run;
+      const cut = run.gate !== "success";
+      const failed = checkWith({ MODE: cut ? "" : "full", BUILD: run["bazel-changed"], SCOPE: cut ? "" : "changed", OUTCOME: run[part] });
+      return [checkNameOf(job, needsOf(job).map((need) => run[need as keyof Run])), failed ? "failure" : "success"];
+    });
+
+  /** What a merge reads for each required check of a commit: of its runs, oldest first, the newest that has the check. */
+  const requiredChecks = (...runs: Run[]) =>
+    REQUIRED.map((name) => runs.flatMap(checksOf).findLast(([check]) => check === name)?.[1] ?? "missing");
+
+  test.each([
+    ["before its gate answered", CANCELLED_AT_ONCE],
+    ["while it compiled", CANCELLED_WHILE_COMPILING],
+  ])("a run cancelled %s leaves the required checks to the other run of the commit, whichever is newer", (_, cancelled) => {
+    // Given: a push and a `ready_for_review` at the same moment start two runs, and one cancels the other
+
+    // Then
+    expect(requiredChecks(cancelled, PASSED)).toEqual(["success", "success", "success"]);
+    expect(requiredChecks(PASSED, cancelled)).toEqual(["success", "success", "success"]);
+  });
+
+  test("a commit whose only run was cancelled is not green: the checks the run did not finish are missing", () => {
+    expect(requiredChecks(CANCELLED_AT_ONCE)).toEqual(["missing", "missing", "missing"]);
+    expect(requiredChecks(CANCELLED_WHILE_COMPILING)).toEqual(["missing", "missing", "missing"]);
+    expect(requiredChecks(CANCELLED_WHILE_TESTING)).toEqual(["success", "missing", "missing"]);
+  });
+
+  test("a cancelled run hides no failure of the other run", () => {
+    // Given
+    const failed: Run = { ...PASSED, "bazel-changed-tests": "failure" };
+
+    // Then
+    expect(requiredChecks(failed, CANCELLED_AT_ONCE)).toEqual(["success", "failure", "success"]);
+    expect(requiredChecks(CANCELLED_AT_ONCE, failed)).toEqual(["success", "failure", "success"]);
   });
 
   test("they run on every pull request event the other required checks run on", () => {

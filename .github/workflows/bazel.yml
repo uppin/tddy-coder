@@ -746,8 +746,13 @@ jobs:
   # The three checks the ruleset requires. Each is red unless its job succeeded, or no Rust code changed. No other
   # job may carry one of these names, not even one that is off: a skipped check satisfies the ruleset, and it would
   # do so while the job still runs, or after the gate failed.
+  #
+  # When a job it needs was cancelled, a check takes another name. A push and a `ready_for_review` at the same moment
+  # start two runs of one commit, and one cancels the other, not always the older. Under the required name the
+  # cancelled run would report a failure next to the other run's result and block the merge. Without a check of that
+  # name the other run alone decides, and a commit that has only the cancelled run waits for a result.
   rust-build:
-    name: Rust build
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Rust build (cancelled run)' || 'Rust build' }}
     needs: [gate, bazel-changed]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest
@@ -770,7 +775,7 @@ jobs:
           exit 1
 
   rust-tests:
-    name: Rust tests
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Rust tests (cancelled run)' || 'Rust tests' }}
     needs: [gate, bazel-changed, bazel-changed-tests]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest
@@ -781,7 +786,7 @@ jobs:
       - *required-check
 
   rust-lint:
-    name: Rust lint
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Rust lint (cancelled run)' || 'Rust lint' }}
     needs: [gate, bazel-changed, bazel-changed-lint]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest

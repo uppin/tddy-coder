@@ -26,6 +26,12 @@ jobs never start and all three checks are red. A test that does not compile turn
 longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests
 (tag `e2e`: the suites of the e2e rigs, and test files named so) and tests that need something of the host (tag `external`).
 
+**A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
+commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
+required names, in red, and they block nothing: the other run decides. A commit that has only a cancelled run cannot
+merge, because its required checks are missing. Start its run again (`gh run rerun <id>`). A job that ran into its time limit
+may count as cancelled too.
+
 ### The test shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
