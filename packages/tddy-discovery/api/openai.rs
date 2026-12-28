@@ -405,3 +405,34 @@ pub struct ChatChoice {
     pub message: ChatMessage,
     pub finish_reason: Option<String>,
 }
+
+/// The chat-completions call a provider loop runs: one `/v1/chat/completions` request in, the
+/// model's answer out. A caller holds this port instead of this crate's HTTP client, so its edge
+/// to the implementation is the interface alone — `OpenAiClient` is one implementation of it,
+/// which the composition root builds through [`ChatCompletionsFactory`].
+#[async_trait::async_trait]
+pub trait ChatCompletions: Send + Sync {
+    /// Send a chat completion request and return the response. A transport failure, a non-2xx
+    /// answer or an unparseable body is an error carrying what the endpoint said.
+    async fn complete(
+        &self,
+        request: ChatCompletionRequest,
+    ) -> Result<ChatCompletionResponse, Box<dyn std::error::Error + Send + Sync>>;
+}
+
+/// Builds the [`ChatCompletions`] a caller reaches one provider through. The caller owns the
+/// endpoint, the credential and the transport budget — it resolves them per call — and asks this
+/// factory for the client that carries them.
+#[async_trait::async_trait]
+pub trait ChatCompletionsFactory: Send + Sync {
+    /// A client for the OpenAI-compatible endpoint at `base_url`, authenticating with `api_key`
+    /// when one is set (a local endpoint needs none), under the transport budget
+    /// `connect_timeout`/`request_timeout`.
+    fn for_base_url(
+        &self,
+        base_url: &str,
+        api_key: Option<String>,
+        connect_timeout: std::time::Duration,
+        request_timeout: std::time::Duration,
+    ) -> std::sync::Arc<dyn ChatCompletions>;
+}

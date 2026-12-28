@@ -93,6 +93,39 @@ impl OpenAiClient {
     }
 }
 
+/// The port the model loops' callers hold: this client is one [`ChatCompletions`], the one the
+/// composition root hands out through [`OpenAiClientFactory`]. The inherent `complete` above
+/// stays the call the in-crate loops use.
+#[async_trait::async_trait]
+impl tddy_discovery_api::api::openai::ChatCompletions for OpenAiClient {
+    async fn complete(
+        &self,
+        request: ChatCompletionRequest,
+    ) -> Result<ChatCompletionResponse, Box<dyn std::error::Error + Send + Sync>> {
+        OpenAiClient::complete(self, request).await
+    }
+}
+
+/// The canonical [`tddy_discovery_api::api::openai::ChatCompletionsFactory`]: an
+/// [`OpenAiClient`] per endpoint, credential and transport budget.
+pub struct OpenAiClientFactory;
+
+impl tddy_discovery_api::api::openai::ChatCompletionsFactory for OpenAiClientFactory {
+    fn for_base_url(
+        &self,
+        base_url: &str,
+        api_key: Option<String>,
+        connect_timeout: std::time::Duration,
+        request_timeout: std::time::Duration,
+    ) -> std::sync::Arc<dyn tddy_discovery_api::api::openai::ChatCompletions> {
+        std::sync::Arc::new(
+            OpenAiClient::new(base_url)
+                .api_key(api_key)
+                .timeouts(connect_timeout, request_timeout),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! Unit tests: OpenAI chat completion client parses and serialises correctly.

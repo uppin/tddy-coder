@@ -194,3 +194,68 @@ pub fn read_agent_def_document(yaml: &str) -> AgentDefDocument {
         Err(e) => AgentDefDocument::Malformed(e.to_string()),
     }
 }
+
+/// Where a caller's specialized-agent defs come from: the `<tddyhome>/agents` directory read
+/// and parsed. The registry (`tddy-model-registry`'s name guard) and the workflow backend
+/// (`tddy-coder`) resolve against this port instead of this crate's implementation, so their
+/// edge to it is the interface alone.
+///
+/// [`DirectoryAgentDefs`] is the canonical source — the same read every caller must agree on,
+/// defined here so a caller (and its tests) can hold the real reading without depending on the
+/// implementation. A different source is a caller's own to define.
+pub trait AgentDefSource: Send + Sync {
+    /// The resolved def set of `dir`: every `*.yaml` def in it, and nothing else. A malformed
+    /// file is skipped with a warning naming it; a missing `dir` is the ordinary empty
+    /// `<tddyhome>`, an empty set and not an error.
+    fn resolve_defs_on(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        dir: &std::path::Path,
+    ) -> Vec<SpecializedAgentDef> {
+        directory_agent_defs(fs, dir)
+    }
+}
+
+/// The canonical [`AgentDefSource`]: the `<tddyhome>/agents` directory read through the
+/// filesystem port and parsed by [`read_agent_def_document`].
+pub struct DirectoryAgentDefs;
+
+impl AgentDefSource for DirectoryAgentDefs {}
+
+/// Every `*.yaml` file in `dir` parsed into a [`SpecializedAgentDef`]. A malformed file (invalid
+/// YAML, missing required fields, or an unrecognized `tools` entry) is skipped — logged, not a
+/// panic and not a silent empty result for the whole directory. A missing `dir` yields an empty
+/// list (not an error) — a fresh `<tddyhome>` with no user-defined agents is the common case.
+fn directory_agent_defs(
+    fs: &dyn tddy_fs_contract::Fs,
+    dir: &std::path::Path,
+) -> Vec<SpecializedAgentDef> {
+    let entries = match fs.read_dir(dir) {
+        Ok(entries) => entries,
+        Err(_) => return Vec::new(),
+    };
+
+    let mut defs = Vec::new();
+    for path in entries {
+        if path.extension().and_then(|e| e.to_str()) != Some("yaml") {
+            continue;
+        }
+        let contents = match fs.read_to_string(&path) {
+            Ok(contents) => contents,
+            Err(e) => {
+                log::warn!("agent_def: failed to read {}: {e}", path.display());
+                continue;
+            }
+        };
+        match read_agent_def_document(&contents) {
+            AgentDefDocument::Def(def) => defs.push(*def),
+            AgentDefDocument::HarnessProfile => {
+                log::debug!("agent_def: {} is a harness profile", path.display());
+            }
+            AgentDefDocument::Malformed(e) => {
+                log::warn!("agent_def: failed to parse {}: {e}", path.display());
+            }
+        }
+    }
+    defs
+}
