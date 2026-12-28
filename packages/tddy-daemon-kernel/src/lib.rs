@@ -56,10 +56,12 @@ pub(crate) use tddy_metrics_api::api as metrics_api;
 // module re-exports every name in each case, so no caller in `tddy-daemon` changed and there is
 // exactly one definition of each.
 //
-// [`config`] is the deliberate exception and the only whole-module move here: `DaemonConfig` is a
+// [`config`] was the deliberate exception and the only whole-module move here: `DaemonConfig` is a
 // single ~100-field struct that four moving modules and every handler in both new services take by
 // reference and read disjointly, so the symbol *is* the file. See the changeset's
-// `## Decisions & Trade-offs`.
+// `## Decisions & Trade-offs`. The values now live in the `tddy-daemon-kernel-config` library
+// (`#flat-ports` p2), re-exported through [`config`]; the environment reads and the
+// config-to-crate mappings stayed in this crate, in [`config`].
 pub mod agent_list_mapping;
 pub mod agent_notification_limits;
 pub mod agent_tool_socket;
@@ -68,9 +70,10 @@ pub mod config;
 pub mod conversation_frames;
 pub mod daemon_hook_urls;
 pub mod daemon_identity;
-pub mod first_login_enrolment;
+/// The `users.yaml` loader and the first-login enrolment moved with the config into
+/// `tddy-daemon-kernel-config`; the modules keep their paths here.
+pub use tddy_daemon_kernel_config::{first_login_enrolment, live_users};
 pub mod live_sessions;
-pub mod live_users;
 pub mod notification_markdown;
 pub mod open_vault_idle_ttl;
 pub mod operator_channel;
@@ -90,7 +93,20 @@ pub mod relay_idle;
 pub mod tool_turns;
 pub mod toolchain;
 pub mod user_paths;
-pub mod users_file;
+/// Where this daemon reads its `users.yaml` from. The file's reading lives in the config
+/// library; which source this deployment reads — the supervisor's hand-over named in the
+/// environment, else the file beside the config — is decided here, where the environment is read.
+pub mod users_file {
+    pub use tddy_daemon_kernel_config::users_file::{
+        load_users_file_on, UsersFileSource, USERS_FILE_ENV, USERS_FILE_NAME,
+    };
+
+    /// The source for a daemon started from `config_path`, given the value of
+    /// [`USERS_FILE_ENV`] it inherited (`None` when it was not supervised).
+    pub fn from_environment(config_path: &std::path::Path) -> UsersFileSource {
+        UsersFileSource::resolve(config_path, std::env::var_os(USERS_FILE_ENV).as_deref())
+    }
+}
 pub mod worktree_snapshot;
 
 /// Resolve a session token to the OS user that owns it.

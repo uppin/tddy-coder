@@ -6,6 +6,7 @@ tddy_rust_crate(
         "//packages/tddy-accounts",
         "//packages/tddy-core",
         "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-discovery",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-github/session-token:tddy-github-session-token",
@@ -16,7 +17,6 @@ tddy_rust_crate(
         "//packages/tddy-ssh-key",
         "//packages/tddy-stdio/contract:tddy-stdio-contract",
         "//packages/tddy-task/idle:tddy-task-idle",
-        "//packages/tddy-users-file",
     ],
     # telegram_extraction_shape scans other crates' sources (tddy-session-lifecycle is not on Bazel yet).
     test_data = ["//:workspace-cargo-files"],

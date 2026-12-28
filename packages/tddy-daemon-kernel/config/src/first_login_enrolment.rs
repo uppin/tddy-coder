@@ -22,7 +22,7 @@
 
 use std::path::Path;
 
-use crate::config::access::UserMapping;
+use crate::access::UserMapping;
 
 /// Why a deployment cannot enrol a first login.
 #[derive(Debug, Clone, PartialEq, Eq)]

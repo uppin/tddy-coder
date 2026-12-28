@@ -86,6 +86,7 @@ members = [
     "packages/tddy-github-inbox",
     "packages/tddy-daemon",
     "packages/tddy-daemon-kernel",
+    "packages/tddy-daemon-kernel/config",
     "packages/tddy-daemon-extensions",
     "packages/tddy-room-client",
     "packages/tddy-host-service",

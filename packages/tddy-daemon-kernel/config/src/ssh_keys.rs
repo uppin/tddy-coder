@@ -20,7 +20,7 @@ pub struct SshKeysConfig {
 
 #[cfg(test)]
 mod tests {
-    use crate::config::DaemonConfig;
+    use crate::DaemonConfig;
 
     /// The daemon config `yaml` describes, as the daemon's config loader reads it.
     fn a_daemon_config(yaml: &str) -> Result<DaemonConfig, String> {

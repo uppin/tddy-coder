@@ -1,11 +1,11 @@
-use crate::config::timings::MIN_WORKTREE_ROOM_INTERVAL_MS;
-use crate::config::DaemonConfig;
-use crate::config::TelegramConfig;
+use crate::timings::MIN_WORKTREE_ROOM_INTERVAL_MS;
+use crate::DaemonConfig;
+use crate::TelegramConfig;
 
 /// The pure half of [`DaemonConfig::apply_timing_env_overrides`]. `lookup` stands in for the
 /// process environment so the precedence rules are testable without mutating it — which no test
 /// running alongside others can do safely.
-pub(super) fn merge_timing_env(config: &mut DaemonConfig, lookup: impl Fn(&str) -> Option<String>) {
+pub fn merge_timing_env(config: &mut DaemonConfig, lookup: impl Fn(&str) -> Option<String>) {
     if let Some(ms) = env_u64(&lookup, "TDDY_SPAWN_STARTUP_GRACE_PERIOD_MS") {
         config.spawn_startup_grace_period_ms = ms;
     }
@@ -72,7 +72,7 @@ fn parse_chat_ids_csv(s: &str) -> Result<Vec<i64>, ()> {
     Ok(out)
 }
 
-pub(super) fn parse_env_bool(s: &str) -> Option<bool> {
+pub fn parse_env_bool(s: &str) -> Option<bool> {
     match s.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "on" => Some(true),
         "0" | "false" | "no" | "off" => Some(false),
@@ -80,7 +80,7 @@ pub(super) fn parse_env_bool(s: &str) -> Option<bool> {
     }
 }
 
-pub(super) fn merge_telegram_env(
+pub fn merge_telegram_env(
     config: &mut DaemonConfig,
     bot_token: Option<&str>,
     chat_ids_csv: Option<&str>,

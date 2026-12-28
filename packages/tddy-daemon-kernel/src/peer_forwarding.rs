@@ -103,7 +103,11 @@ pub fn session_room_name(session_id: &str) -> String {
 /// forever — the operator sees an action that neither completes nor fails. Generous enough for a
 /// forward carrying a whole attachment's bytes over chunked data frames, short enough that a dead
 /// peer surfaces as an error rather than a hang.
-pub const PEER_FORWARD_TIMEOUT: Duration = Duration::from_secs(30);
+///
+/// Derived from the config library's default (`default_peer_forward_timeout_secs`), so the YAML
+/// default and this constant cannot drift apart.
+pub const PEER_FORWARD_TIMEOUT: Duration =
+    Duration::from_secs(tddy_daemon_kernel_config::default_peer_forward_timeout_secs());
 
 /// How long a forwarded server stream may go without a frame before it is terminated as an error.
 ///

@@ -239,7 +239,7 @@ impl LaunchSessions {
             mounts: grants.mounts.clone(),
             // The home is seeded by its definition's `files`, not copied per session.
             host_home: None,
-            cgroup: self.config.sandbox_cgroup_config(),
+            cgroup: tddy_daemon_kernel::config::sandbox_cgroup_config(&self.config),
             route: session.route,
             context_dir: Some(session.dirs.context_dir.clone()),
             stdio: true,

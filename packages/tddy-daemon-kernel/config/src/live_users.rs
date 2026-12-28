@@ -1,10 +1,10 @@
 //! The `users:` map, held once for the whole running daemon.
 //!
 //! Every token-gated RPC resolves its caller's OS user through `users:`, and the daemon hands each
-//! of its ~20 services a clone of one [`DaemonConfig`](crate::config::DaemonConfig). While `users:`
+//! of its ~20 services a clone of one [`DaemonConfig`](crate::DaemonConfig). While `users:`
 //! was a plain `Vec` in that config, each clone was a snapshot: a row enrolled at run time would
 //! have been seen by whichever copy wrote it and by no other service until a restart. This is the
-//! one place the rows live instead. [`DaemonConfig`](crate::config::DaemonConfig) carries it as its
+//! one place the rows live instead. [`DaemonConfig`](crate::DaemonConfig) carries it as its
 //! `users` field, so **cloning a config shares the rows rather than copying them** — every service
 //! built from one loaded config reads the same map, and a row enrolled through any of them is seen
 //! by all of them at once.
@@ -16,7 +16,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard};
 
-use crate::config::access::UserMapping;
+use crate::access::UserMapping;
 use crate::first_login_enrolment::{enrol_first_login_on, EnrolmentRefusal};
 
 /// A cheap-to-clone handle on the daemon's `users:` rows. Clones share the rows.
@@ -230,7 +230,7 @@ mod tests {
 
         // Then one is enrolled, the other refused, and exactly one row exists in memory and on disk
         let enrolled = outcomes.iter().filter(|outcome| outcome.is_ok()).count();
-        let persisted = crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+        let persisted = crate::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
             .expect("the rewritten config loads")
             .users
             .snapshot()

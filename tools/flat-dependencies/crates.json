@@ -198,6 +198,11 @@
       "class": "deep_module",
       "note": "Types and helpers every tddy-daemon subsystem crate reaches for, extracted from connection_service so a subsystem can leave the daemon without depending on it"
     },
+    "tddy-daemon-kernel-config": {
+      "path": "packages/tddy-daemon-kernel/config",
+      "class": "library",
+      "note": "The daemon's configuration as a value library: DaemonConfig and every section under it, loaded through the filesystem port with the mapping file handed in as an argument"
+    },
     "tddy-daemon-livekit": {
       "path": "packages/tddy-daemon-livekit",
       "class": "deep_module",

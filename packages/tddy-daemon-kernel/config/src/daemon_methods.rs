@@ -1,11 +1,8 @@
-use crate::config::access::AllowedTool;
-use crate::config::access::{AllowedAgent, UserMapping};
-use crate::config::default_common_room_set_metadata_timeout_secs;
-use crate::config::env_overrides::merge_telegram_env;
-use crate::config::env_overrides::merge_timing_env;
-use crate::config::env_overrides::parse_env_bool;
-use crate::config::DaemonConfig;
-use std::path::PathBuf;
+use crate::access::AllowedTool;
+use crate::access::{AllowedAgent, UserMapping};
+use crate::default_common_room_set_metadata_timeout_secs;
+use crate::users_file::{UsersFileSource, USERS_FILE_NAME};
+use crate::DaemonConfig;
 use std::time::Duration;
 
 /// Refuse a `supervisor:` block, which a `daemon.yaml` written before `tddy-supervisor` told the
@@ -56,7 +53,7 @@ fn refuse_users_key(contents: &str, path: &std::path::Path) -> anyhow::Result<()
 fn refuse_removed_agent_sections(contents: &str, path: &std::path::Path) -> anyhow::Result<()> {
     let document: serde_yaml::Value = serde_yaml::from_str(contents)
         .map_err(|e| anyhow::anyhow!("failed to parse config {}: {}", path.display(), e))?;
-    crate::config::refuse_removed_agent_keys(&document)
+    crate::refuse_removed_agent_keys(&document)
         .map_err(|e| anyhow::anyhow!("{}: {}", path.display(), e))
 }
 
@@ -66,8 +63,22 @@ impl DaemonConfig {
         self.repos_base_path.as_deref().unwrap_or("repos")
     }
 
-    /// Load config from a YAML file.
+    /// Load config from a YAML file, reading `users.yaml` from beside it — the unsupervised
+    /// layout every installer and dev script renders. A daemon that may have been handed its
+    /// mapping by the supervisor loads through [`Self::load_with_users_on`] with the source its
+    /// environment names (see the kernel's `users_file::from_environment`).
     pub fn load_on(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path) -> anyhow::Result<Self> {
+        Self::load_with_users_on(fs, path, &UsersFileSource::BesideConfig(path.with_file_name(USERS_FILE_NAME)))
+    }
+
+    /// Load config from a YAML file, filling `users:` from `users` — the source this deployment
+    /// reads its GitHub → OS-user mapping from. The filesystem port is the only I/O here, and the
+    /// mapping source is an argument: this library reads no process environment.
+    pub fn load_with_users_on(
+        fs: &dyn tddy_fs_contract::Fs,
+        path: &std::path::Path,
+        users: &UsersFileSource,
+    ) -> anyhow::Result<Self> {
         let contents = fs
             .read_to_string(path)
             .map_err(|e| anyhow::anyhow!("failed to read config {}: {}", path.display(), e))?;
@@ -90,8 +101,7 @@ impl DaemonConfig {
         // installer and dev script renders one, so a daemon that finds none was not installed
         // or launched the way this system renders it, and mapping nobody silently would refuse
         // every login without saying why.
-        let source = crate::users_file::UsersFileSource::from_environment(path);
-        config.users = crate::users_file::load_users_file_on(fs, &source)?;
+        config.users = crate::users_file::load_users_file_on(fs, users)?;
         Ok(config)
     }
 
@@ -125,19 +135,6 @@ impl DaemonConfig {
             .map(|m| m.github_user)
     }
 
-    /// Resolve the path the local Unix-domain socket binds at. Uses the explicit `local.socket_path`
-    /// when configured; otherwise `${XDG_RUNTIME_DIR}/tddy-daemon.sock`, falling back to
-    /// `/run/tddy-daemon.sock` when `XDG_RUNTIME_DIR` is unset.
-    pub fn local_socket_path(&self) -> PathBuf {
-        if let Some(path) = &self.local.socket_path {
-            return path.clone();
-        }
-        let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/run"));
-        runtime_dir.join("tddy-daemon.sock")
-    }
-
     /// List allowed tools with path and label.
     pub fn allowed_tools(&self) -> &[AllowedTool] {
         &self.allowed_tools
@@ -153,14 +150,6 @@ impl DaemonConfig {
             .first()
             .map(|t| t.path.clone())
             .unwrap_or_else(|| "tddy-coder".to_string())
-    }
-
-    /// This deployment's tddy toolchain — where its binaries are, resolved absolutely.
-    ///
-    /// Never derived from `allowed_tools`: that list is the operator's menu of `tddy-coder`
-    /// builds, not a statement about where the toolchain lives.
-    pub fn toolchain(&self) -> crate::toolchain::TddyToolchain {
-        crate::toolchain::TddyToolchain::resolve(self.toolchain_dir.as_deref())
     }
 
     /// Allowed agent ids (`StartSession.agent` / `tddy-coder --agent`) and display labels.
@@ -216,18 +205,6 @@ impl DaemonConfig {
         Duration::from_secs(self.remote_agent_start_timeout_secs.max(1))
     }
 
-    /// The warm-up gate's timing budget, in the form `tddy_discovery` takes it.
-    ///
-    /// On a default config this is exactly `WarmupOptions::default()` — the config path is a way
-    /// to say something different, not a change of production behaviour.
-    pub fn agent_warmup_options(&self) -> tddy_discovery::warmup::WarmupOptions {
-        tddy_discovery::warmup::WarmupOptions {
-            timeout: Duration::from_secs(self.agent_warmup.timeout_secs.max(1)),
-            retry_interval: Duration::from_millis(self.agent_warmup.retry_interval_ms.max(1)),
-            request_timeout: Duration::from_secs(self.agent_warmup.request_timeout_secs.max(1)),
-        }
-    }
-
     /// How often a hosted worktree is measured.
     ///
     /// Not clamped: a value below [`MIN_WORKTREE_ROOM_INTERVAL_MS`] is refused when the config is
@@ -253,30 +230,6 @@ impl DaemonConfig {
         Duration::from_secs(secs)
     }
 
-    /// Merge Telegram settings from process environment (after YAML load).
-    ///
-    /// Variables:
-    /// - `TDDY_TELEGRAM_BOT_TOKEN` — Bot API token; when set, assigns the token. If there was no
-    ///   `telegram:` block in YAML, a new block is created.
-    /// - `TDDY_TELEGRAM_CHAT_IDS` — Comma-separated chat ids (e.g. `-1001234567890,123456`).
-    /// - `TDDY_TELEGRAM_ENABLED` — `true`/`false`/`1`/`0`/`yes`/`no`/`on`/`off` (case-insensitive).
-    ///
-    /// When a new `telegram` block is created solely because `TDDY_TELEGRAM_BOT_TOKEN` is set,
-    /// `enabled` defaults to `true` unless `TDDY_TELEGRAM_ENABLED` is set. When merging into an
-    /// existing YAML `telegram` block, `enabled` is not changed by the token alone (set
-    /// `TDDY_TELEGRAM_ENABLED` explicitly).
-    pub fn apply_telegram_env_overrides(&mut self) {
-        let bot_token = tddy_core::spawn_env::env_non_empty("TDDY_TELEGRAM_BOT_TOKEN");
-        let chat_ids_csv = tddy_core::spawn_env::env_non_empty("TDDY_TELEGRAM_CHAT_IDS");
-        let enabled = tddy_core::spawn_env::env_non_empty("TDDY_TELEGRAM_ENABLED");
-        merge_telegram_env(
-            self,
-            bot_token.as_deref(),
-            chat_ids_csv.as_deref(),
-            enabled.as_deref(),
-        );
-    }
-
     /// Validate that this config is suitable for relay mode.
     ///
     /// Relay mode requires the `relay:` section to be present. It does not require
@@ -287,41 +240,5 @@ impl DaemonConfig {
         } else {
             Err(anyhow::anyhow!("relay section is required in relay mode"))
         }
-    }
-
-    /// Override [`Self::codex_oauth_loopback_proxy_eligible`] from `TDDY_CODEX_OAUTH_LOOPBACK_PROXY_ELIGIBLE`
-    /// (`true`/`false`/`1`/`0`/`yes`/`no`/`on`/`off`, case-insensitive). Call after YAML load.
-    pub fn apply_oauth_loopback_proxy_env_override(&mut self) {
-        if let Some(s) =
-            tddy_core::spawn_env::env_non_empty("TDDY_CODEX_OAUTH_LOOPBACK_PROXY_ELIGIBLE")
-        {
-            if let Some(b) = parse_env_bool(&s) {
-                self.codex_oauth_loopback_proxy_eligible = b;
-            } else {
-                log::warn!(
-                    target: "tddy_daemon::config",
-                    "TDDY_CODEX_OAUTH_LOOPBACK_PROXY_ELIGIBLE: expected true/false/1/0/yes/no/on/off, ignoring"
-                );
-            }
-        }
-    }
-
-    /// Override the spawn-startup watch and the warm-up budget from the environment — the last
-    /// layer of `defaults ← daemon.yaml ← TDDY_*`. Call after YAML load.
-    ///
-    /// All seven take a whole number; an unparseable value warns and keeps the file/default value:
-    /// - `TDDY_SPAWN_STARTUP_GRACE_PERIOD_MS`
-    /// - `TDDY_SPAWN_STARTUP_POLL_INTERVAL_MS`
-    /// - `TDDY_AGENT_WARMUP_TIMEOUT_SECS`
-    /// - `TDDY_AGENT_WARMUP_RETRY_INTERVAL_MS`
-    /// - `TDDY_AGENT_WARMUP_REQUEST_TIMEOUT_SECS`
-    /// - `TDDY_SESSION_ROOM_POLL_INTERVAL_MS`
-    /// - `TDDY_SESSION_ROOM_GIT_TIMEOUT_MS`
-    ///
-    /// The two session-room values are additionally refused below
-    /// [`MIN_WORKTREE_ROOM_INTERVAL_MS`], the same floor the YAML section is loaded under — a floor
-    /// an environment variable could step under would not be one.
-    pub fn apply_timing_env_overrides(&mut self) {
-        merge_timing_env(self, tddy_core::spawn_env::env_non_empty);
     }
 }
