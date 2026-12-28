@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_remote_shell::{CoderCredentials, CoderShell, CoderWorkspaceRef};
 
 /// The deployment every stand-in is reached as.

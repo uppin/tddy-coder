@@ -18,7 +18,7 @@ use tddy_credential_sync::{
     Ack, GroupSecret, IdentityVerifier, PeerAdvertisement, PeerId, PeerTransport, RecordKey,
     RefusalReason, SignedAdvertisement, TransportError, VaultTransportKey, WrappedRecords,
 };
-use tddy_credentials::{
+use tddy_credentials_api::api::{
     AccountId, CredentialRecord, ProviderId, SecretBytes, SecretString, Tombstone, VaultEntry,
     FIRST_VERSION,
 };

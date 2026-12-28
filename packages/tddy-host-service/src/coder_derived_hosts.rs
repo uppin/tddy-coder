@@ -255,7 +255,7 @@ impl DerivedHostSource for CoderDerivedHosts {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use tddy_credentials::SecretString;
+    use tddy_credentials_api::api::SecretString;
     use tddy_service::proto::session::{session_target, CoderTarget, SessionTarget};
 
     use super::*;

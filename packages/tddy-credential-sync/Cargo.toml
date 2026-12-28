@@ -13,10 +13,10 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-# The records and the vault format this engine reconciles. The **only** tddy dependency, and
-# deliberately so: an engine that could reach `tddy-daemon-livekit` would be written against LiveKit
-# and would repeat the misplaced dependency `heavy-dependency-livekit-peer-forwarding` records.
-tddy-credentials = { path = "../tddy-credentials" }
+# The records and the wire format this engine reconciles: the VALUES of `tddy-credentials` — its
+# records, secrets and errors, reached through the interface crate `tddy_credentials_api` (the
+# `api/` subpackage Bazel builds, `#bazel-only-rust 16/16`). The vaults, the throttle and the
+# store stay in the implementation; this crate names none of them.
 # `VaultTransportKey`'s X25519 agreement — the companion of the `ed25519-dalek` already approved
 # for `#keyring` 1/9. CLAUDE.md § ASK: approved for this node's green phase.
 x25519-dalek = { version = "2", features = ["static_secrets"] }

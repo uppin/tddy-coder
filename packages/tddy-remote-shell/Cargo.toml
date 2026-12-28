@@ -19,8 +19,10 @@ log = "0.4"
 # A Coder one-shot's stdin crosses the workspace's pty as base64 lines, which no tty acts on.
 base64 = "0.22"
 # `SecretString`: the Coder session token a `CoderShell` holds is redacted in `Debug` and wiped on
-# drop by the workspace's one secret type, not by a second copy of it.
-tddy-credentials = { path = "../tddy-credentials" }
+# drop by the workspace's one secret type, not by a second copy of it. It is the VALUE of
+# `tddy-credentials`, reached through the interface crate `tddy_credentials_api` (the `api/`
+# subpackage Bazel builds, `#bazel-only-rust 16/16`); the vault, the throttle and the store stay
+# in the implementation, and this crate names none of them.
 tokio = { version = "1", features = ["rt", "macros", "sync", "time", "process", "io-util"] }
 
 [dev-dependencies]

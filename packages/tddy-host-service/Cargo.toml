@@ -65,10 +65,11 @@ tddy-accounts = { path = "../tddy-accounts" }
 libc = "0.2"
 
 [dev-dependencies]
-# `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
+# `fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-# `SecretString`: the token of the stand-in Coder account the listing's tests read.
-tddy-credentials = { path = "../tddy-credentials" }
+# `SecretString`: the token of the stand-in Coder account the listing's tests read. It is the
+# VALUE of `tddy-credentials`, reached through the interface crate `tddy_credentials_api` (the
+# `api/` subpackage Bazel builds, `#bazel-only-rust 16/16`); the tests name no vault.
 # `NoPeerForwarding`: a common room that is configured but carries nothing.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 futures-util = "0.3"
