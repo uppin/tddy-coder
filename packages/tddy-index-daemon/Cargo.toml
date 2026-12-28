@@ -10,6 +10,8 @@ path = "src/lib.rs"
 
 [dependencies]
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The git every restructure this daemon applies, received from the wiring unopened.
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 anyhow = "1"
 async-trait = "0.1"
 clap = { version = "4", features = ["derive"] }

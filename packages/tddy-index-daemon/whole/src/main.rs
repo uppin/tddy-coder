@@ -192,6 +192,10 @@ fn wired(
                 servers: servers.clone(),
                 wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
                 fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                // The git every restructure this daemon applies: resolved once here, at the
+                // program's entry point (`TDDY_GIT_BIN` when set, else `git` on `PATH`).
+                git: tddy_git_exec::resolved_git_program()
+                    .expect("resolve the git the daemon applies restructures with"),
             },
             Arc::new(supports),
         )

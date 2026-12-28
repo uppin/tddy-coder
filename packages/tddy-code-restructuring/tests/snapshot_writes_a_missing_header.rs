@@ -38,7 +38,10 @@ fn a_snapshot_of(plan: &Path) -> Options {
     Options {
         command: Command::Snapshot,
         target: Some(plan.to_path_buf()),
-        ..Options::new(tddy_fs_testing::disk_fs())
+        ..Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     }
 }
 
@@ -46,7 +49,10 @@ fn a_check_of(plan: &Path) -> Options {
     Options {
         command: Command::Check,
         target: Some(plan.to_path_buf()),
-        ..Options::new(tddy_fs_testing::disk_fs())
+        ..Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     }
 }
 

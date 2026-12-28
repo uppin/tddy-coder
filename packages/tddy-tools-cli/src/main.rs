@@ -8,6 +8,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use clap::Parser;
 use rmcp::ServiceExt;
+use tddy_git_exec_contract::GitProgram;
 use tddy_room_client::RoomConnector;
 use tddy_tools::server::PermissionServer;
 use tddy_tools::{
@@ -241,6 +242,15 @@ fn installed_languages() -> Result<index_client::ColdLanguages> {
 
 fn main() {
     let log_dest = init_logging();
+    // The git every restructure this binary runs: resolved once here, at the program's entry
+    // point, and handed on unopened (`TDDY_GIT_BIN` when set, else `git` on `PATH`).
+    let git = match tddy_git_exec::resolved_git_program() {
+        Ok(git) => git,
+        Err(err) => {
+            report_startup_refusal(log_dest, &format!("tddy-tools: cannot resolve git: {err}"));
+            std::process::exit(1);
+        }
+    };
 
     let args = match Args::try_parse() {
         Ok(args) => args,
@@ -281,13 +291,17 @@ fn main() {
             std::process::exit(1);
         }
     };
-    if let Err(err) = runtime.block_on(run(args, log_dest)) {
+    if let Err(err) = runtime.block_on(run(args, log_dest, git)) {
         report_startup_refusal(log_dest, &format!("tddy-tools: {err:?}"));
         std::process::exit(1);
     }
 }
 
-async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
+async fn run(
+    args: Args,
+    log_dest: LogDestination,
+    git: tddy_git_exec_contract::GitProgram,
+) -> Result<()> {
     let connector = room_connector();
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
@@ -344,7 +358,7 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         }
         Some(Subcommand::Analyze(s)) => tddy_code_analysis::analyze_cli::run(s, &tddy_fs::DiskFs)?,
         Some(Subcommand::Restructure(s)) => {
-            index_client::run_restructure(s, installed_languages).await?
+            index_client::run_restructure(s, installed_languages, git).await?
         }
         Some(Subcommand::Extensions(s)) => {
             tddy_zed_extensions::cli::run(std::sync::Arc::new(tddy_fs::DiskFs), s).await?

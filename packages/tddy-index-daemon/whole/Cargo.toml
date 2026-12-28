@@ -22,6 +22,8 @@ tokio-util = { version = "0.7", features = ["rt"] }
 tddy-code-restructuring = { path = "../../tddy-code-restructuring" }
 tddy-core = { path = "../../tddy-core" }
 tddy-fs = { path = "../../tddy-fs" }
+# Resolves the git every restructure this daemon applies: the entry point owns the resolution.
+tddy-git-exec = { path = "../../tddy-git-exec" }
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
 tddy-index-daemon = { path = ".." }
 tddy-lsp = { path = "../../tddy-lsp" }

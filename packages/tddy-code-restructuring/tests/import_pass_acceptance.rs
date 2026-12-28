@@ -258,6 +258,7 @@ async fn imports_the_parent_s_type_on_a_server_an_earlier_check_rehearsed_its_pa
     // Then
     apply_workspace_edit_on(
         &tddy_fs_testing::DiskFs,
+        &tddy_workspace_bins::git_stub::git_program(),
         workspace.path(),
         &edit,
         &SpawnRecorder::discard(),

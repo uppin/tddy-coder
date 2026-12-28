@@ -334,7 +334,15 @@ fn apply_held_plan(
             // Refused before anything of the operation is written or journalled; a dry run's
             // overlay holds what its earlier operations created and moved.
             let id = op.id.as_ref().filter(|_| !legacy);
-            preflight_moves(index, id, &resolved, root, &held.overlay, &options.spawns)?;
+            preflight_moves(
+                index,
+                id,
+                &resolved,
+                &options.git,
+                root,
+                &held.overlay,
+                &options.spawns,
+            )?;
 
             // A group member's account waits for its group to be kept: see below.
             if op.group.is_none() || options.dry_run {
@@ -372,6 +380,7 @@ fn apply_held_plan(
             )?;
             commit_operation(
                 &*options.fs,
+                &options.git,
                 index,
                 id,
                 &resolved,
@@ -661,8 +670,15 @@ mod tests {
         a_run_of_second_that_applied_c1(&store, &second, "fn untouched() {}\n");
 
         // When the run is checked for stale operations
-        let refusal =
-            refused(&store, &second, &Options::new(tddy_fs_testing::disk_fs())).unwrap_err();
+        let refusal = refused(
+            &store,
+            &second,
+            &Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            ),
+        )
+        .unwrap_err();
 
         // Then it says a run of the plan wrote it, that the run was undone, and to regenerate
         assert!(
@@ -685,7 +701,14 @@ mod tests {
         let (_root, store, second) = second_with_stale(1);
 
         // When the run is checked for stale operations
-        let refusal = refused(&store, &second, &Options::new(tddy_fs_testing::disk_fs()));
+        let refusal = refused(
+            &store,
+            &second,
+            &Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            ),
+        );
 
         // Then the refusal names the operation and why, and nothing about a run
         assert_eq!(
@@ -704,7 +727,10 @@ mod tests {
         let (_root, store, second) = second_with_stale(2);
         let options = Options {
             stop_after: Some(1),
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         };
 
         // When the run is checked for stale operations
@@ -720,7 +746,10 @@ mod tests {
         let (_root, store, second) = second_with_stale(1);
         let options = Options {
             stop_after: Some(2),
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         };
 
         // When the run is checked for stale operations
@@ -743,7 +772,10 @@ mod tests {
         let (_root, store, second) = second_with_stale(0);
         let options = Options {
             dry_run: true,
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         };
 
         // When the run is checked for stale operations
@@ -760,7 +792,14 @@ mod tests {
         let plan_before = std::fs::read(store.path_of(&second)).unwrap();
 
         // When the run is checked for stale operations
-        let refusal = refused(&store, &second, &Options::new(tddy_fs_testing::disk_fs()));
+        let refusal = refused(
+            &store,
+            &second,
+            &Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            ),
+        );
 
         // Then it is refused, and neither the tree, the plan file nor a journal was touched
         assert_eq!(

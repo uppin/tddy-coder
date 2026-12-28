@@ -117,11 +117,18 @@ pub struct WorkspaceIndex {
     verified_languages: Arc<Vec<tddy_zed_extensions::ExtensionSupport>>,
     /// The filesystem port tree snapshots and file reads run through.
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The git every restructure this index applies runs: resolved once by the wiring that
+    /// started the daemon.
+    git: tddy_git_exec_contract::GitProgram,
 }
 
 impl WorkspaceIndex {
     #[must_use]
-    pub fn new(servers: LspRegistry, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    pub fn new(
+        servers: LspRegistry,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        git: tddy_git_exec_contract::GitProgram,
+    ) -> Self {
         Self {
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
@@ -133,6 +140,7 @@ impl WorkspaceIndex {
             supports: Arc::new(SupportRegistry::new()),
             verified_languages: Arc::new(Vec::new()),
             fs,
+            git,
         }
     }
 
@@ -253,6 +261,11 @@ impl WorkspaceIndex {
     /// The index's filesystem port as a shareable handle (for `spawn_blocking` closures).
     pub fn fs_arc(&self) -> Arc<dyn tddy_fs_contract::Fs> {
         self.fs.clone()
+    }
+
+    /// The git every restructure this index applies runs.
+    pub fn git_program(&self) -> tddy_git_exec_contract::GitProgram {
+        self.git.clone()
     }
 
     pub fn complexity_scores(&self) -> Arc<InMemoryComplexityCache> {

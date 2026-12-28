@@ -53,6 +53,9 @@ pub struct CodeIndexPorts {
     pub wait_heartbeat: std::time::Duration,
     /// The filesystem port tree snapshots, plans and analyses run through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The git every restructure this daemon applies runs: resolved once by the wiring that
+    /// started the daemon.
+    pub git: tddy_git_exec_contract::GitProgram,
 }
 
 /// `code_index.CodeIndexService`, over a registry of warm language servers.
@@ -74,7 +77,8 @@ impl CodeIndexServiceImpl {
     #[must_use]
     pub fn new(ports: CodeIndexPorts) -> Self {
         Self::reaping(
-            WorkspaceIndex::new(ports.servers, ports.fs).with_wait_heartbeat(ports.wait_heartbeat),
+            WorkspaceIndex::new(ports.servers, ports.fs, ports.git)
+                .with_wait_heartbeat(ports.wait_heartbeat),
         )
     }
 
@@ -87,7 +91,7 @@ impl CodeIndexServiceImpl {
         supports: Arc<tddy_code_restructuring::SupportRegistry>,
     ) -> Self {
         Self::reaping(
-            WorkspaceIndex::new(ports.servers, ports.fs)
+            WorkspaceIndex::new(ports.servers, ports.fs, ports.git)
                 .with_wait_heartbeat(ports.wait_heartbeat)
                 .with_supports(supports),
         )

@@ -132,6 +132,9 @@ pub struct Options {
     ///
     /// A collaborator, like the sinks above: no flag sets it, and a test names a stand-in.
     pub bazel: Bazel,
+    /// The git every command of the run executes: resolved once by the wiring that started the
+    /// front end (`TDDY_GIT_BIN` when set, else `git` on `PATH`), like `fs` is.
+    pub git: tddy_git_exec_contract::GitProgram,
     /// How often a wait that lasts says what it is waiting for, through [`Self::progress`].
     ///
     /// Not a budget: no wait ends at it, and a run still waits until the server is ready or its
@@ -170,7 +173,7 @@ pub struct Options {
 impl Options {
     /// A run over `fs` with every other setting at its default: an `apply` of no plan yet, with
     /// silent sinks and no installed language.
-    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>, git: tddy_git_exec_contract::GitProgram) -> Self {
         Options {
             command: Command::Apply,
             target: None,
@@ -197,6 +200,7 @@ impl Options {
             trace: untraced,
             spawns: SpawnRecorder::discard(),
             bazel: Bazel::default(),
+            git,
             wait_heartbeat: WAIT_HEARTBEAT,
             installed: Arc::new(SupportRegistry::new()),
             installed_clients: Vec::new(),
@@ -206,10 +210,14 @@ impl Options {
 }
 
 /// Read a command line into options, taking flags and the positional argument in any order.
-pub fn parse_options(args: &[String], fs: Arc<dyn tddy_fs_contract::Fs>) -> Result<Options> {
+pub fn parse_options(
+    args: &[String],
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
+) -> Result<Options> {
     let mut options = Options {
         command: command_of(args),
-        ..Options::new(fs)
+        ..Options::new(fs, git)
     };
 
     let mut rest = args[1..].iter();
@@ -380,6 +388,7 @@ mod tests {
         let outcome = parse_options(
             &args(&["--indexing-budget", "900"]),
             tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
         );
 
         // Then it is refused as an unknown flag, naming it. `Options` carries no `Debug`, so the
@@ -396,6 +405,7 @@ mod tests {
         let options = parse_options(
             &args(&["--from", "3", "--stop-after", "7"]),
             tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
         )
         .unwrap();
 
@@ -427,6 +437,7 @@ mod tests {
                 "One, <Pair<A, B>> ,Two".to_string(),
             ],
             tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
         )
         .unwrap();
 
@@ -444,6 +455,7 @@ mod tests {
                 "plan.jsonl".to_string(),
             ],
             tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
         )
         .unwrap();
 
@@ -463,6 +475,7 @@ mod tests {
                 "two.jsonl".to_string(),
             ],
             tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
         );
 
         // Then parsing fails
@@ -475,6 +488,7 @@ mod tests {
         let options = parse_options(
             &args(&["--dry-run", "--from", "3", "--stop-after", "2"]),
             tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
         )
         .unwrap();
 
@@ -487,8 +501,12 @@ mod tests {
     #[test]
     fn reads_the_file_budget_a_run_was_given() {
         // Given a file-budget flag
-        let options =
-            parse_options(&args(&["--budget", "500"]), tddy_fs_testing::disk_fs()).unwrap();
+        let options = parse_options(
+            &args(&["--budget", "500"]),
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
+        .unwrap();
 
         // Then the budget is parsed
         assert_eq!(options.budget, Some(500));
@@ -497,7 +515,12 @@ mod tests {
     #[test]
     fn leaves_the_file_budget_unset_when_none_was_given() {
         // Given no file-budget flag
-        let options = parse_options(&args(&[]), tddy_fs_testing::disk_fs()).unwrap();
+        let options = parse_options(
+            &args(&[]),
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
+        .unwrap();
 
         // Then no budget is reported on
         assert_eq!(options.budget, None);
@@ -506,7 +529,11 @@ mod tests {
     #[test]
     fn refuses_a_file_budget_that_is_not_a_number() {
         // Given a non-numeric budget
-        let outcome = parse_options(&args(&["--budget", "short"]), tddy_fs_testing::disk_fs());
+        let outcome = parse_options(
+            &args(&["--budget", "short"]),
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        );
 
         // Then parsing fails
         assert!(outcome.is_err());

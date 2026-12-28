@@ -27,6 +27,7 @@ use super::{parse_options, Command, Options, Outcome, RunSummary};
 /// `cancel` is how those operations learn that whoever asked for them has stopped waiting.
 pub fn run(
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
     root: &Path,
     args: &[String],
     client: Option<Arc<LspClient>>,
@@ -41,7 +42,7 @@ pub fn run(
         return Err(usage(format!("unknown command `{command}`")));
     }
 
-    dispatch(root, parse_options(args, fs)?, client, cancel)
+    dispatch(root, parse_options(args, fs, git)?, client, cancel)
 }
 
 /// Dispatch a restructuring subcommand that has already been parsed.

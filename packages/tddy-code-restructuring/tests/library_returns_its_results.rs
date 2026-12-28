@@ -42,7 +42,10 @@ fn a_check_of(plan: &Path) -> Options {
     Options {
         command: Command::Check,
         target: Some(plan.to_path_buf()),
-        ..Options::new(tddy_fs_testing::disk_fs())
+        ..Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     }
 }
 
@@ -152,7 +155,10 @@ fn a_status_returns_the_plan_progress_it_read() {
         Options {
             command: Command::Status,
             target: Some(plan),
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         },
     )
     .expect("a status of an unstarted plan");
@@ -198,7 +204,10 @@ fn a_verify_returns_the_comparison_it_made() {
         Options {
             command: Command::Verify,
             against: Some("HEAD".to_string()),
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         },
     )
     .expect("a verify against HEAD");

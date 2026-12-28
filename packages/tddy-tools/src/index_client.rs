@@ -45,10 +45,11 @@ const TDDY_INDEX_SOCKET: &str = "TDDY_INDEX_SOCKET";
 pub async fn run_restructure(
     args: RestructureArgs,
     installed: impl FnOnce() -> Result<ColdLanguages>,
+    git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
     match warm_index_socket(std::env::var(TDDY_INDEX_SOCKET).ok().as_deref()) {
         Some(socket) if !answered_without_an_index(&args.command) => {
-            restructure_at(&socket, args).await
+            restructure_at(&socket, args, git).await
         }
         _ => {
             let ColdLanguages { supports, verifies } = installed()?;
@@ -57,6 +58,7 @@ pub async fn run_restructure(
                 supports,
                 verifies,
                 std::sync::Arc::new(tddy_fs::DiskFs),
+                git,
             )
             .await
         }
@@ -119,7 +121,11 @@ fn warm_index_socket(named: Option<&str>) -> Option<PathBuf> {
 }
 
 /// Run `args` against the daemon serving on `socket`.
-async fn restructure_at(socket: &Path, args: RestructureArgs) -> Result<()> {
+async fn restructure_at(
+    socket: &Path,
+    args: RestructureArgs,
+    git: tddy_git_exec_contract::GitProgram,
+) -> Result<()> {
     // The one place the process directory becomes a workspace root, and the same place the cold
     // path puts it: a command line is the case where the operator has already chosen a tree by
     // standing in it. The daemon serves several trees and refuses a relative root, so this is also
@@ -154,6 +160,7 @@ async fn restructure_at(socket: &Path, args: RestructureArgs) -> Result<()> {
                     command: RestructureCommand::Lines(lines),
                 },
                 std::sync::Arc::new(tddy_fs::DiskFs),
+                git.clone(),
             )
             .await
         }

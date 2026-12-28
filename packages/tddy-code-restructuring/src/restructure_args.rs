@@ -223,22 +223,26 @@ pub struct RestructureSnapshotArgs {
 ///
 /// What comes out is silent: where a run's live account goes is the front end's answer, installed
 /// by [`crate::restructure_cli`], because the library says nothing unless a caller asks it to.
-pub(crate) fn options_for(args: RestructureArgs, fs: Arc<dyn tddy_fs_contract::Fs>) -> Options {
+pub(crate) fn options_for(
+    args: RestructureArgs,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
+) -> Options {
     match args.command {
-        RestructureCommand::Apply(plan) => apply_options(plan, fs),
+        RestructureCommand::Apply(plan) => apply_options(plan, fs, git),
         RestructureCommand::Status(plan) => Options {
             command: Command::Status,
             target: Some(plan.plan),
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
         RestructureCommand::Check(check) => Options {
             command: Command::Check,
             target: Some(check.plan),
             deep: check.deep,
             budget: check.budget,
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
-        RestructureCommand::Anchors(anchors) => anchors_options(anchors, fs),
+        RestructureCommand::Anchors(anchors) => anchors_options(anchors, fs, git),
         RestructureCommand::Verify(verify) => Options {
             command: Command::Verify,
             against: Some(verify.against),
@@ -246,42 +250,46 @@ pub(crate) fn options_for(args: RestructureArgs, fs: Arc<dyn tddy_fs_contract::F
             repoints: verify.repoint,
             rebinds: verify.rebind,
             detaches: verify.detach,
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
         RestructureCommand::Snapshot(snapshot) => Options {
             command: Command::Snapshot,
             target: Some(snapshot.plan),
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
         RestructureCommand::Load(load) => Options {
             command: Command::Load,
             plans: load.plans,
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
         RestructureCommand::Unload(unload) => Options {
             command: Command::Unload,
             plans: unload.plans,
             all: unload.all,
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
         RestructureCommand::Plans => Options {
             command: Command::Plans,
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
         RestructureCommand::Warm => Options {
             command: Command::Warm,
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
         RestructureCommand::Lines(lines) => Options {
             command: Command::Lines,
             files: lines.files,
-            ..Options::new(fs)
+            ..Options::new(fs, git.clone())
         },
     }
 }
 
 /// The options of `apply`: the plan, its flags, and where to start and stop.
-fn apply_options(plan: RestructurePlanArgs, fs: Arc<dyn tddy_fs_contract::Fs>) -> Options {
+fn apply_options(
+    plan: RestructurePlanArgs,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
+) -> Options {
     Options {
         command: Command::Apply,
         target: Some(plan.plan),
@@ -296,19 +304,23 @@ fn apply_options(plan: RestructurePlanArgs, fs: Arc<dyn tddy_fs_contract::Fs>) -
             _ => None,
         },
         stop_after: plan.stop_after,
-        ..Options::new(fs)
+        ..Options::new(fs, git.clone())
     }
 }
 
 /// The options of `anchors`: the file, and the items or position to anchor.
-fn anchors_options(anchors: RestructureAnchorsArgs, fs: Arc<dyn tddy_fs_contract::Fs>) -> Options {
+fn anchors_options(
+    anchors: RestructureAnchorsArgs,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
+) -> Options {
     let items = anchors.item_names();
     Options {
         command: Command::Anchors,
         target: Some(anchors.file),
         items,
         at: anchors.at,
-        ..Options::new(fs)
+        ..Options::new(fs, git.clone())
     }
 }
 
@@ -349,7 +361,11 @@ mod tests {
     fn parse(argv: &[&str]) -> Options {
         let mut all = vec!["restructure"];
         all.extend_from_slice(argv);
-        options_for(RestructureArgs::parse_from(all), tddy_fs_testing::disk_fs())
+        options_for(
+            RestructureArgs::parse_from(all),
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     }
 
     #[test]
