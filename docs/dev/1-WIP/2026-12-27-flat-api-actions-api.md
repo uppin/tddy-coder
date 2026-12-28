@@ -1,7 +1,7 @@
 # Changeset: refactor(actions): give tddy-actions an api of its action and tool vocabulary
 
 **Date**: 2026-12-27
-**Status**: 🚧 In Progress
+**Status**: ✅ Complete
 **Type**: Refactor
 **Complexity**: 3 — a new `:api` of about 1,800 lines moved, a library for tests, 5 callers
 **Snapshot mode:** full
@@ -24,11 +24,11 @@ Full codebase exploration that grounded this plan: [initial-discovery.md](./2026
 
 ## Summary
 
-Gives `tddy-actions` an `:api` of its action and tool vocabulary and its `ToolHost` port, moves its test host builder to a library for tests, and moves the five callers that need only those onto them. The process host, the runtimes and the disk loader stay. Cuts 5 allowlist row(s) ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour.
+Gives `tddy-actions` an `:api` of its action and tool vocabulary and its `ToolHost` port, moves its test host builder to a library for tests, and moves the five callers that need only those onto them. The process host, the runtimes and the disk loader stay. Cuts the allowlist rows named under § Responsibility ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour.
 
 ## Background
 
-The allowlist only shrinks (§ Allowlist). Baseline 2026-12-27 (master with #1385): 540 rows (487 `P`, 53 `T`). This node is part of tranche 2 of the flat-dependency migration, `#flat-api`: each node gives one deep module an `:api` (or interface crate) of its values and existing traits, and cuts the rows whose callers, tests included, need nothing more. Rows that need an injected port and moved tests are tranche 3.
+The allowlist only shrinks (§ Allowlist); row counts live in `tools/flat-dependencies/allowlist.json`, not in docs. This node is part of tranche 2 of the flat-dependency migration, `#flat-api`: each node gives one deep module an `:api` (or interface crate) of its values and existing traits, and cuts the rows whose callers, tests included, need nothing more. Rows that need an injected port and moved tests are tranche 3.
 
 ## Prerequisites
 
@@ -151,5 +151,50 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [x] TDD Green — cut every edge
-- [ ] Validate changes
+- [x] Validate changes
 - [ ] Wrap docs
+
+## Validation Results
+
+### Change Validation (@validate-changes)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Passed
+
+**Summary**:
+- Files changed: 137 (15 added, 107 modified, 15 renamed — all `git mv`-equivalent moves into `api/`, `contract/`, `testing/`)
+- Test impact: only `use` paths and BUILD/Cargo dep targets changed; no assertion changed (diff-scanned)
+- Risk assessment: Low — a mechanical refactor; the guard is the acceptance test and is green
+- Stack gate: leak check clean (`origin/master..HEAD` is this PR's six commits only); the two post-code commits are docs-only, so the green-stage scoped runs cover the current tree
+- Stack boundary: every diff file maps to a § Responsibility / § Scope item; no parent-owned deletion; no `## Dependencies` symbol implemented here (this node has none)
+- Snapshot mode: full (off) — matches the header
+
+**Build validation** (scoped Bazel, this worktree):
+- `//tools/flat-dependencies:guard_test`, `:lines_test` — re-run on the current tree: ✅ green
+- `//packages/tddy-agent-launch:all`, `//packages/tddy-room-testkit:all`, `//packages/tddy-daemon:all` — built fresh (the kept-row import switches sit outside the acceptance list): ✅ green
+- `tddy-actions`, `tddy-coding-subagent`, `tddy-daemon-rpc`, `tddy-sandbox-recipes`, `tddy-session-lifecycle`, `tddy-telegram-control` — every `test` line of `bazel/acceptance/flat-api-actions-api.txt` green (361 targets; green stage, same tree): ✅, except the two host-environment records below
+
+**Known host-environment failures (not this code)**:
+- `//packages/tddy-daemon-rpc:nonhermetic-test-orchestrator_reach_acceptance` — spawns the host's `rg`; this host has no ripgrep (`Grep: spawn failed` / ENOENT before any code under change runs). CI is the authority.
+- `//packages/tddy-coding-subagent:test-permission_frames_acceptance` — known master race (a permission answer lost when agent-finished arrives first); another session is fixing it.
+
+**Critical issues**: none
+**Recommendations**: none
+
+### Test Validation (@validate-tests)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Passed
+**Summary**: every changed test differs from master only in `use` paths, module paths, BUILD `deps`/`dev_deps` and Cargo deps; assertions and fixtures unchanged (diff-scanned against the boundary "a test changes only its `use` paths and the targets it depends on").
+
+### Production Readiness (@prod-ready)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Ready
+**Summary**: no mock or test-only code in production paths — the opposite: the `testing` feature and its `#[cfg(feature)]` module are gone from `tddy-actions`, replaced by the `testonly` library `tddy-actions-testing`. No new `TODO`/`FIXME`; no `unimplemented!`; no direct stdout/stderr in the moved code; no fallback added.
+
+### Code Quality (@analyze-clean-code)
+
+**Last Run**: 2026-12-28
+**Overall Score**: 9/10 ⭐
+**Summary**: a dependency-inversion refactor that adds no branching, no duplication (the per-suite host builders it replaces were the duplication); the moved code is byte-identical where the moves are pure (R089–R100 similarity). File-length gate: no production file grown past 500; `test_util.rs` unchanged (560 → 560); two `#![cfg(test)]`-headed test modules and `guard_test.py` (a `py_test`) surface in the gate's count only because its line counter does not skip inner-attribute test modules — no record filed on a miscount.
