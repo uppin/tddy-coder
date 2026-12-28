@@ -113,11 +113,11 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide numbers: not updated, by decision — the row files are the source of truth and no totals are written into docs
 
 ## Technical Changes
 
@@ -150,6 +150,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator via the orchestrator, 2026-12-27): shared libraries are the `library` / `contract` classes only; `tddy-fs-contract` is the one shared Fs port.
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 
+- **PTY terminal wait**: `MemTasks` dropped the status watch's only receiver, so `watch::Sender::send` refused the terminal status; `TaskHandle` publishes it with `send_replace`.
+- **`tddy-tool-engine/whole/wiring-tests`**: the cap-eviction test needs the real registry, so it lives in a wiring-tests part.
 
 ## TODO
 
@@ -158,6 +160,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
