@@ -121,7 +121,7 @@ own, so two runs of one test can be alive at once.
 
 ## The web packages
 
-The web packages come to Bazel too, with [Aspect Build's JavaScript and TypeScript rules]
+The web packages come to Bazel too, with Aspect Build's JavaScript and TypeScript rules
 ([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). **`tddy-react-commons` is
 the first one.** The other library packages, `tddy-web`, `tddy-storybook` and the bundles are not on
 Bazel yet, and `bun install` stays what developers and the Vite dev servers run.
