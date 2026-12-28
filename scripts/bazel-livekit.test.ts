@@ -107,6 +107,15 @@ describe("bazel-livekit.sh", () => {
 });
 
 describe("the LiveKit suites", () => {
+  /** Every `livekit` test of the acceptance lists, once: a test may be in more than one list. */
+  const livekitSuites = () => [
+    ...new Set(
+      acceptanceLines()
+        .filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit")
+        .map(([, , label]) => label),
+    ),
+  ];
+
   test("are not left out of Bazel", () => {
     expect(
       excludedUnder(
@@ -122,11 +131,7 @@ describe("the LiveKit suites", () => {
   });
 
   test("are all 37 of them `livekit` tests", () => {
-    // When
-    const suites = acceptanceLines().filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit");
-
-    // Then
-    expect(suites).toHaveLength(37);
+    expect(livekitSuites()).toHaveLength(37);
   });
 
   test("and no other suite are selected by the check's default, so every suite runs in one place", () => {
@@ -144,10 +149,7 @@ describe("the LiveKit suites", () => {
 
     // Then it names exactly the 37 suites — no guard suite that needs no server, and no suite of
     // another package that a bare name would sweep in.
-    const expected = acceptanceLines()
-      .filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit")
-      .map(([, , label]) => label);
-    expect(selected.sort()).toEqual([...expected].sort());
+    expect(selected.sort()).toEqual(livekitSuites().sort());
   });
 });
 

@@ -16,13 +16,12 @@ break that only a release build, an end-to-end test or a web test shows, all rea
 | 4 | The release build (`-c opt`) | `bazel-release-check` in `bazel.yml` | let it follow the selection of the changed code |
 | 5 | `Bazel selection`, the four shards and their sum `Rust tests (all shards)` | `bazel.yml` | only if one runner no longer holds a change to everything; otherwise delete them |
 | 6 | `Rust build (shipped)`, whose binaries other jobs download | `ci.yml` | delete the prefix from `rust-build` |
-| 7 | `Generated code`, which also runs the tests of the CI scripts, on pull requests that change neither `scripts/` nor `.github/` | `ci.yml` | drop `scripts` from the condition of `generated-code` |
-| 8 | `Web build`, `Web lint`, `Web tests` | `web.yml` | delete the prefix from every job |
-| 9 | `Storybook build` | `storybook.yml` | the same |
-| 10 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
-| 11 | `Rust build (arm64)`, the snapshot packages and the desktop bundles | `ci.yml` | delete the prefix from each |
-| 12 | Publishing the snapshot after a push to `master` | `snapshot.yml` | delete the `false` in the condition of `publish`; needs 6, 8 and 11 |
-| 13 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
+| 7 | `Web build`, `Web lint`, `Web tests` | `web.yml` | delete the prefix from every job |
+| 8 | `Storybook build` | `storybook.yml` | the same |
+| 9 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
+| 10 | `Rust build (arm64)`, the snapshot packages and the desktop bundles | `ci.yml` | delete the prefix from each |
+| 11 | Publishing the snapshot after a push to `master` | `snapshot.yml` | delete the `false` in the condition of `publish`; needs 6, 7 and 10 |
+| 12 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
 
 The prefix is `inputs.disabled_checks && ` in a job's `if`. Each PR also takes its jobs out of `SWITCHED_OFF` in
 `scripts/switched-off-checks.test.ts`, and the last one deletes that file, the input and this entry.

@@ -12,8 +12,8 @@ name: CI
 # marked ready for review, or until someone comments `#forcebuild` on it
 # (build-gate.yml, forcebuild.yml). See docs/dev/guides/ci.md § Draft PRs.
 
-# This workflow is switched off but for `Generated code`, which runs the tests of the CI scripts when scripts/ or
-# .github/ change (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
+# This workflow is switched off but for `Generated code`, which also runs the tests of the CI scripts
+# (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
 # condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
 # on, delete that prefix from its `if`. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md
 
@@ -826,8 +826,8 @@ jobs:
   generated-code:
     name: Generated code
     needs: gate
-    # On a pull request only when it changes scripts/ or .github/. TODO(re-enable): run it for every pull request.
-    if: needs.gate.outputs.build == 'true' && (needs.gate.outputs.scripts == 'true' || inputs.disabled_checks)
+    # For every change: the tests of the CI scripts read files all over the repository.
+    if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-latest
     # No build, no browser: bun install for the pinned buf/protoc-gen-es, then
     # regenerate every committed *_pb.ts and diff. Deliberately its own check
