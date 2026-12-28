@@ -15,6 +15,7 @@
 ## Affected Packages
 
 - **tddy-react-commons**
+- **tddy-code-restructuring** (runs Bazel itself)
 
 ## Related Feature Documentation
 
@@ -49,7 +50,7 @@ This PR owns:
 
 - `MODULE.bazel`: `aspect_rules_js` 3.6.1, `aspect_rules_ts` 3.10.1, TypeScript 5.9.3, bun 1.3.11 by checksum; `common --repo_env=DO_NOT_TRACK=1` in `.bazelrc`
 - `pnpm-lock.yaml`, `pnpm-workspace.yaml` (public registry; no package may run install scripts), `scripts/web-install-scripts.json` (each package that has one, and how it is covered) and `scripts/web-lockfile.ts write|check`, which derives the lock from `bun.lock`
-- `scripts/bazel-host-registry.sh`: writes the host's override from `~/.npmrc` into `~/.config/bazel/tddy.bazelrc`, which `~/.bazelrc` imports and `scripts/bazel-run.sh` passes on
+- `scripts/bazel-host-registry.sh`: writes the host's override from `~/.npmrc` into `~/.config/bazel/tddy.bazelrc`, which `~/.bazelrc` imports for a plain `bazel`, and which every caller that passes `--nohome_rc` names with `--bazelrc=` when it exists: `scripts/bazel-run.sh` (`scripts/flat-dependencies-check.sh` now goes through it) and `tddy-code-restructuring`
 - `bazel/web.bzl`: `tddy_web_package` → `:types`, `:code`, `:unit`; every target tagged `web`
 - `packages/tddy-react-commons/BUILD.bazel`
 - `.github/workflows/bazel-web.yml`, a workflow of its own for the job group `Web tests`: its own jobs, concurrency group and cache keys (master's results, plus one set per PR that a failed run saves too)
@@ -152,9 +153,16 @@ See *Responsibility*.
 - the registry in ~/.npmrc becomes the host's override
 - running it twice changes nothing
 - every worktree of the host has it, in a plain bazel and in the repository's scripts
+- the crates redirect of the worktree it is set up in is kept
+- a host without the setting runs the scripts as today
+- no script starts Bazel by itself
 - an override also blocks the public registry, so nothing falls back to it
 - a host without a private registry is told so and nothing is written
 - the crates redirect a host already has is kept
+
+`packages/tddy-code-restructuring/tests/bazel_host_settings.rs`
+
+- a run of Bazel names the host's settings when they exist, and nothing when they do not
 
 `scripts/bazel-web.test.ts`
 
@@ -172,7 +180,7 @@ See *Responsibility*.
 
 ## Decisions & Trade-offs
 
-- **Registry:** public by default, pinned by checksum. A host that cannot reach it runs `scripts/bazel-host-registry.sh` once; there is no fallback. The setting is a file in the home directory, so every worktree has it. It cannot be in `~/.bazelrc` alone, because the repository's scripts ignore that file.
+- **Registry:** public by default, pinned by checksum. A host that cannot reach it runs `scripts/bazel-host-registry.sh` once; there is no fallback. The setting is a file in the home directory, so every worktree has it. It cannot be in `~/.bazelrc` alone: the repository's scripts and `tddy-code-restructuring` pass `--nohome_rc`, which ignores that file and what it imports, so they name the setting themselves. `bazel_cache_gc.sh` only stops a server, downloads nothing and stays as it is.
 - **One source for versions:** `bun.lock` stays the source because `bun install` stays for development; the pnpm lock is derived and checked. The alternative, moving everyone to pnpm, changes every dev script for no gain in the build.
 - **Vendor reporting is off** in the repository, not left to each host.
 - **bun test stays the test runner.** Aspect's own runner is Node's; the suites use `bun:test`.

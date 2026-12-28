@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -88,6 +88,23 @@ describe("a host with a private npm registry", () => {
     expect(read(DOWNLOADS)).toContain("block static.crates.io");
   });
 
+  test("keeps the crates redirect of the worktree it is set up in", () => {
+    // Bazel obeys one downloader file, the last one named, and the host's settings are read last.
+    given("crates.cfg", "rewrite static.crates.io/crates/(.*) 127.0.0.1:3080/$1\nblock static.crates.io\n");
+    given("worktree/user.bazelrc", `common --downloader_config=${join(home, "crates.cfg")}\n`);
+    given("worktree/scripts/bazel-host-registry.sh", "");
+    copyFileSync(SCRIPT, join(home, "worktree/scripts/bazel-host-registry.sh"));
+
+    const run = spawnSync("bash", [join(home, "worktree/scripts/bazel-host-registry.sh")], {
+      env: { HOME: home, PATH: process.env.PATH ?? "" },
+      encoding: "utf8",
+    });
+
+    expect(run.status).toBe(0);
+    expect(read(DOWNLOADS).split("\n")).toContain("block static.crates.io");
+    expect(read(DOWNLOADS).split("\n")).toContain("block registry.npmjs.org");
+  });
+
   test("never has a token of its npm settings copied", () => {
     given(".npmrc", `registry=${PRIVATE}/\n//npm.example.test/:_authToken=not-a-real-token\n`);
 
@@ -110,5 +127,29 @@ describe("a host without a private npm registry", () => {
     expect(status).not.toBe(0);
     expect(said).toContain("no private npm registry");
     expect(read(DOWNLOADS) + read(HOST_SETTINGS) + read(".bazelrc")).toBe("");
+  });
+});
+
+describe("a host whose registry was never set", () => {
+  test("runs the repository's scripts without a host file", () => {
+    given("bazel", '#!/usr/bin/env bash\necho "$@"\n');
+    chmodSync(join(home, "bazel"), 0o755);
+
+    const run = spawnSync("bash", [join(import.meta.dir, "bazel-run.sh"), "info"], {
+      env: { HOME: home, PATH: process.env.PATH ?? "", TDDY_BAZEL: join(home, "bazel") },
+      encoding: "utf8",
+    });
+
+    expect(run.stdout.trim()).toBe("--nohome_rc info");
+  });
+});
+
+describe("the repository's scripts", () => {
+  test("start Bazel in one place, the one that passes the host's settings on", () => {
+    const starters = readdirSync(import.meta.dir)
+      .filter((name) => name.endsWith(".sh"))
+      .filter((name) => /^[^#]*--nohome_rc/m.test(readFileSync(join(import.meta.dir, name), "utf8")));
+
+    expect(starters).toEqual(["bazel-run.sh"]);
   });
 });

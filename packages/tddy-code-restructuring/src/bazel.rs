@@ -26,6 +26,17 @@ const KEPT_VARIABLES: [&str; 5] = ["HOME", "USER", "LOGNAME", "TMPDIR", "TERM"];
 /// every command of this crate has to carry the same ones.
 pub const STARTUP_OPTION: &str = "--nohome_rc";
 
+/// The host's own Bazel settings, below the home directory: where `scripts/bazel-host-registry.sh`
+/// writes the registry of a host that cannot reach the public one. [`STARTUP_OPTION`] leaves out
+/// `~/.bazelrc`, so every command has to name this file itself, as `scripts/bazel-run.sh` does.
+pub const HOST_SETTINGS: &str = ".config/bazel/tddy.bazelrc";
+
+/// The startup options every invocation carries for a user whose home directory is `home`:
+/// [`STARTUP_OPTION`], and [`HOST_SETTINGS`] as a `--bazelrc` when that file exists.
+pub fn startup_options(_fs: &dyn tddy_fs_contract::Fs, _home: Option<&Path>) -> Vec<OsString> {
+    todo!("TODO(npm-rules): implement, and use it in `Bazel::command`")
+}
+
 /// The Bazel a run invokes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Bazel {
