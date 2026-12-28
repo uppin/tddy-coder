@@ -115,10 +115,10 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
-- [ ] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
+- [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after) — superseded by the orchestrator's no-row-counts rule (2026-12-28): row totals stay out of docs and the PR body, and the cut rows are named by id only; `allowlist.json` and `MAY_STAY` are the source of truth
 
 ## Technical Changes
 
@@ -149,6 +149,11 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 
 ## Decisions & Trade-offs
 
+- **Green stage (2026-12-28, decided by the implementer; no approval gates)**:
+  - **`LoginAdmission` moved into the api** with the provider and device-login types, as § Responsibility lists: `tddy-rpc` is a library, which an interface may depend on. Its users (`tddy-daemon-auth`, the wiring) keep the old paths through the implementation's re-exports.
+  - **`tddy-telegram`'s `complete_telegram_link_via_stub_exchange` takes `&impl GitHubOAuthProvider`** rather than the concrete stub: the stub stays in the implementation, and the function's only production content is the exchange-plus-store flow the trait names. Its unit test drives a scripted provider of its own (the assertions unchanged); the daemon's stub provider stays covered by `tddy-telegram-control`'s kept test edge (T41).
+  - **The tests of the two moved pieces moved with them**: `tddy-github`'s `tests/trunk_feed.rs` (the poller's) to `tddy-session-activity`, `tests/github_pr_acceptance.rs` (the PR helpers') to `tddy-tools`, and `tddy-workflow-recipes`' `github_rest_call_carries_the_session_hosts_token.rs` (it drives the real client) to `tddy-github`, which gained `tddy-stdio-testing` as a dev dependency for it. `bazel/acceptance/flat-api-github-api.txt` follows them, and gains the session-token unit suite.
+  - **`tddy-github`'s `git_plumbing_shape` test follows `github_pr` to `tddy-tools`**: it pins which crate publishes the moved modules, so it now asserts `tddy-tools` publishes `github_pr` and `tddy-github` still publishes `github_rest_common` and `pr_api` (a new assertion, `tddy_tools_owns_the_github_pr_helpers`, keeps the same guard on the new owner).
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Policy** (operator, via the orchestrator, 2026-12-27): a shared library is the `library` / `contract` class only; every other target is reached through an `:api` or interface.
 - **On n4** for `WorkflowError`.
@@ -162,6 +167,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
