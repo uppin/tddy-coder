@@ -8,7 +8,7 @@
 //! good as plaintext on the daemon's disk. That is acceptable only where no real GitHub token can
 //! ever be sealed: a daemon whose provider is the stub. Any other daemon **does not start** with it.
 
-use tddy_daemon_kernel::config::GitHubConfig;
+use tddy_daemon_kernel_config::GitHubConfig;
 
 use crate::AUTH_LOG_TARGET;
 

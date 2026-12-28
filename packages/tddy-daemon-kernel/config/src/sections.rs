@@ -199,7 +199,7 @@ impl IndexDaemonConfig {
 
 /// Project-home sessions. Carries only the retired `idle_stop_secs`: main used to be stopped once
 /// idle that long; it no longer is (`#automations` 1/4). The key still loads — an operator's
-/// config must not stop parsing — and [`DaemonConfig::retired_key_warnings`](crate::config::DaemonConfig::retired_key_warnings)
+/// config must not stop parsing — and [`DaemonConfig::retired_key_warnings`](crate::DaemonConfig::retired_key_warnings)
 /// tells the daemon to say it is ignored. Stopping an idle session is an automation.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]

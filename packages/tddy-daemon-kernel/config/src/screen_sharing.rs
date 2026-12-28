@@ -1,4 +1,4 @@
-use crate::config::DaemonConfig;
+use crate::DaemonConfig;
 
 /// Screen-sharing bridge binary configuration. Loaded from daemon YAML under `screen_sharing:`.
 #[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]

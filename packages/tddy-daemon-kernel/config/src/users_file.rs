@@ -12,7 +12,7 @@
 //! A missing file is an error naming it, not an empty mapping: the installers and dev scripts
 //! render one.
 //!
-//! [`DaemonConfig::users`](crate::config::DaemonConfig::users) stays the runtime holder every
+//! [`DaemonConfig::users`](crate::DaemonConfig::users) stays the runtime holder every
 //! lookup reads; this module only decides where it is filled from.
 
 use std::ffi::OsStr;
@@ -51,11 +51,6 @@ impl UsersFileSource {
         UsersFileSource::BesideConfig(config_path.with_file_name(USERS_FILE_NAME))
     }
 
-    /// [`Self::resolve`] over this process's own environment.
-    pub fn from_environment(config_path: &Path) -> UsersFileSource {
-        Self::resolve(config_path, std::env::var_os(USERS_FILE_ENV).as_deref())
-    }
-
     /// The file.
     pub fn path(&self) -> &Path {
         match self {
@@ -78,10 +73,10 @@ pub fn load_users_file_on(
     require_root_owned_users_file_on(fs, source, path)?;
     let mapping = tddy_users_file::UsersMapping::from_yaml(&contents)
         .map_err(|refusal| anyhow::anyhow!("users.yaml at {}: {refusal}", path.display()))?;
-    let rows: Vec<crate::config::access::UserMapping> = mapping
+    let rows: Vec<crate::access::UserMapping> = mapping
         .distinct_rows()
         .into_iter()
-        .map(|row| crate::config::access::UserMapping {
+        .map(|row| crate::access::UserMapping {
             github_user: row.github_user,
             os_user: row.os_user,
         })
@@ -123,7 +118,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
-    use crate::config::access::UserMapping;
+    use crate::access::UserMapping;
 
     fn is_root() -> bool {
         // SAFETY: reads this process's own effective uid.

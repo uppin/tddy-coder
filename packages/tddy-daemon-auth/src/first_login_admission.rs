@@ -24,8 +24,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_daemon_kernel::first_login_enrolment::EnrolmentRefusal;
-use tddy_daemon_kernel::live_users::LiveUsers;
+use tddy_daemon_kernel_config::first_login_enrolment::EnrolmentRefusal;
+use tddy_daemon_kernel_config::live_users::LiveUsers;
 use tddy_github::LoginAdmission;
 use tddy_rpc::{RequestTransport, Status};
 
@@ -150,7 +150,7 @@ impl LoginAdmission for FirstLoginEnrolment {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_daemon_kernel::config::{DaemonConfig, UserMapping};
+    use tddy_daemon_kernel_config::{DaemonConfig, UserMapping};
     use tddy_rpc::Code;
 
     const THE_OPERATOR: &str = "operator";

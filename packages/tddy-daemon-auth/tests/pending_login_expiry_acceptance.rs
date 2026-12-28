@@ -30,7 +30,7 @@ use tddy_credentials::{
 use tddy_daemon_auth::vault_lifetimes::{
     credential_vaults_in, spawn_credential_sweep, sweep_period, VaultLifetimes,
 };
-use tddy_daemon_kernel::config::GitHubConfig;
+use tddy_daemon_kernel_config::GitHubConfig;
 use tddy_rpc::Code;
 use tddy_service::proto::auth::VaultState;
 

@@ -34,7 +34,7 @@ use tddy_daemon_auth::github_pr_credentials::PrLookup;
 use tddy_daemon_auth::vault_lifetimes::{
     credential_vaults_in, spawn_credential_sweep, sweep_period, VaultLifetimes,
 };
-use tddy_daemon_kernel::config::GitHubConfig;
+use tddy_daemon_kernel_config::GitHubConfig;
 use tddy_service::proto::auth::VaultState;
 
 const AN_HOUR: Duration = Duration::from_secs(60 * 60);

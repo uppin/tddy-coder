@@ -24,7 +24,10 @@ thiserror = "2"
 tddy-credentials = { path = "../tddy-credentials" }
 # `SessionUserResolver` and `DaemonConfig` — the two shapes this crate needs from the daemon, and
 # the whole of what node 1 published so the auth subsystem could leave without depending on it.
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The config values (`DaemonConfig`, the GitHub/LiveKit sections) and the shared users holder: a
+# value library, so no edge into the kernel. The kernel's api supplies the resolver aliases and the
+# caller principal.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-github = { path = "../tddy-github" }

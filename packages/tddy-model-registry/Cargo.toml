@@ -29,7 +29,9 @@ uuid = { version = "1", features = ["v4", "v7"] }
 # session updates onto the protobuf mirror; the version is pinned to `tddy-acp`'s.
 tddy-acp = { path = "../tddy-acp" }
 agent-client-protocol = { version = "=0.10.4", features = ["unstable"] }
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The daemon config values its acceptance tests load (`DaemonConfig::load_on`); a value
+# library of its own, so the production edge reaches the kernel's api only.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }

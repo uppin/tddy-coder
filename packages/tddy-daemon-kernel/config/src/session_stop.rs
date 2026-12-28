@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn a_daemon_config_without_session_stop_gives_a_stopped_agent_thirty_seconds() {
         // Given a daemon YAML that says nothing about stopping sessions
-        let config: crate::config::DaemonConfig = serde_yaml::from_str("{}\n").expect("yaml");
+        let config: crate::DaemonConfig = serde_yaml::from_str("{}\n").expect("yaml");
 
         // Then a stopped agent is given thirty seconds
         assert_eq!(config.session_stop.grace(), Duration::from_secs(30));
@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn the_grace_is_read_from_session_stop_grace_secs() {
         // Given a daemon YAML that sets the grace
-        let config: crate::config::DaemonConfig =
+        let config: crate::DaemonConfig =
             serde_yaml::from_str("session_stop:\n  grace_secs: 7\n").expect("yaml");
 
         // Then that is the grace
@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn a_daemon_config_without_session_stop_gives_a_capture_ten_seconds() {
         // Given a daemon YAML that says nothing about stopping sessions
-        let config: crate::config::DaemonConfig = serde_yaml::from_str("{}\n").expect("yaml");
+        let config: crate::DaemonConfig = serde_yaml::from_str("{}\n").expect("yaml");
 
         // Then a capture before the kill is given ten seconds
         assert_eq!(

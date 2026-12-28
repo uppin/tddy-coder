@@ -26,7 +26,7 @@ use async_trait::async_trait;
 use ed25519_dalek::pkcs8::spki::der::pem::LineEnding;
 use ed25519_dalek::pkcs8::{DecodePrivateKey, EncodePrivateKey};
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github::session_token_v2::{
     spki_der, KeyId, SessionClaims, SessionTokenAuthority, SessionTokenError, SessionTokenSigner,
     SessionTokenVerifier,

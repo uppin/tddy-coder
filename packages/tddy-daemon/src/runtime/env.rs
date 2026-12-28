@@ -54,9 +54,9 @@ pub fn apply_env_overrides(config: &mut DaemonConfig) {
     if let Some(v) = env_var("TDDY_DAEMON_INSTANCE_ID") {
         config.daemon_instance_id = Some(v);
     }
-    config.apply_oauth_loopback_proxy_env_override();
-    config.apply_telegram_env_overrides();
-    config.apply_timing_env_overrides();
+    tddy_daemon_kernel::config::apply_oauth_loopback_proxy_env_override(config);
+    tddy_daemon_kernel::config::apply_telegram_env_overrides(config);
+    tddy_daemon_kernel::config::apply_timing_env_overrides(config);
 }
 
 fn env_var(name: &str) -> Option<String> {

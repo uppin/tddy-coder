@@ -15,7 +15,7 @@
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::json;
-use tddy_daemon_kernel::agent_notification_limits::validate_agent_notification;
+use tddy_daemon_kernel_api::api::agent_notification_limits::validate_agent_notification;
 use tddy_service_interface::proto::activity::NotificationLevel;
 use tddy_worktree_service::session_target::HomeCaller;
 
@@ -81,7 +81,7 @@ pub struct NotifyOperatorArgs {
 impl NotifyOperatorArgs {
     /// The notice these arguments ask for, or why it is refused: a title empty after trimming or
     /// over 200 characters, or a body over 2,000 — the limits `tddy-tools notify` is held to
-    /// ([`tddy_daemon_kernel::agent_notification_limits`]), refused and never truncated — or a level
+    /// ([`tddy_daemon_kernel_api::api::agent_notification_limits`]), refused and never truncated — or a level
     /// other than `info`, `success`, `warning` or `error`. An omitted level is `info`, an omitted
     /// sound silent.
     pub fn into_notice(self) -> Result<OperatorNotice, String> {

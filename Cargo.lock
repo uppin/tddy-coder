@@ -12940,7 +12940,7 @@ dependencies = [
  "tddy-accounts",
  "tddy-credentials",
  "tddy-daemon-extensions",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-daemon-livekit",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -12988,6 +12988,7 @@ dependencies = [
  "tddy-accounts",
  "tddy-core",
  "tddy-daemon-extensions",
+ "tddy-daemon-kernel-config",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -13001,11 +13002,27 @@ dependencies = [
  "tddy-stdio-testing",
  "tddy-task-idle",
  "tddy-testing-commons",
- "tddy-users-file",
  "tempfile",
  "tokio",
  "toml 0.9.12+spec-1.1.0",
  "tonic 0.12.3",
+]
+
+[[package]]
+name = "tddy-daemon-kernel-config"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "log",
+ "rstest 0.24.0",
+ "serde",
+ "serde_yaml",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-log-config",
+ "tddy-users-file",
+ "tempfile",
 ]
 
 [[package]]
@@ -13253,7 +13270,7 @@ dependencies = [
  "async-trait",
  "log",
  "tddy-core",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-rpc",
  "tddy-service-interface",
@@ -13887,7 +13904,16 @@ dependencies = [
  "serde_yaml",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-log-config",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-log-config"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
 ]
 
 [[package]]
@@ -13989,7 +14015,7 @@ dependencies = [
  "serde_yaml",
  "sqlx",
  "tddy-acp",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -14492,7 +14518,7 @@ dependencies = [
  "tddy-credential-sync",
  "tddy-credentials",
  "tddy-daemon-extensions",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-host-service",
@@ -15270,7 +15296,7 @@ dependencies = [
  "sha2 0.10.9",
  "subtle",
  "tddy-daemon-extensions",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-github-session-token",
@@ -15290,6 +15316,7 @@ dependencies = [
  "chrono",
  "log",
  "pretty_assertions",
+ "rstest 0.24.0",
  "serde",
  "serde_json",
  "serde_yaml",
@@ -15396,7 +15423,6 @@ dependencies = [
  "tddy-changeset",
  "tddy-coding-agent-specs",
  "tddy-core",
- "tddy-daemon-kernel",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",

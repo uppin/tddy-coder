@@ -209,6 +209,11 @@
       "class": "deep_module",
       "note": "Types and helpers every tddy-daemon subsystem crate reaches for, extracted from connection_service so a subsystem can leave the daemon without depending on it"
     },
+    "tddy-daemon-kernel-config": {
+      "path": "packages/tddy-daemon-kernel/config",
+      "class": "library",
+      "note": "The daemon's configuration as a value library: DaemonConfig and every section under it, loaded through the filesystem port with the mapping file handed in as an argument"
+    },
     "tddy-daemon-livekit": {
       "path": "packages/tddy-daemon-livekit",
       "class": "deep_module",
@@ -418,6 +423,11 @@
       "path": "packages/tddy-log",
       "class": "deep_module",
       "note": "The tddy log sink: global LOG_FS state defaulting to DiskFs, writes log files to disk (reclassified from library: holds global state and does disk I/O)"
+    },
+    "tddy-log-config": {
+      "path": "packages/tddy-log/config",
+      "class": "library",
+      "note": "The log sink's YAML configuration values: LogConfig and the selectors, policies, outputs and rotation settings it names"
     },
     "tddy-lsp": {
       "path": "packages/tddy-lsp",

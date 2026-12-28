@@ -41,8 +41,7 @@
 //!   Every subsystem that carries handlers out would otherwise copy it again, once per crate.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex as StdMutex};
+use std::sync::Mutex as StdMutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub(crate) use tddy_metrics_api::api as metrics_api;
 
@@ -56,22 +55,23 @@ pub(crate) use tddy_metrics_api::api as metrics_api;
 // module re-exports every name in each case, so no caller in `tddy-daemon` changed and there is
 // exactly one definition of each.
 //
-// [`config`] is the deliberate exception and the only whole-module move here: `DaemonConfig` is a
+// [`config`] was the deliberate exception and the only whole-module move here: `DaemonConfig` is a
 // single ~100-field struct that four moving modules and every handler in both new services take by
 // reference and read disjointly, so the symbol *is* the file. See the changeset's
-// `## Decisions & Trade-offs`.
+// `## Decisions & Trade-offs`. The values now live in the `tddy-daemon-kernel-config` library
+// (`#flat-ports` p2), re-exported through [`config`]; the environment reads and the
+// config-to-crate mappings stayed in this crate, in [`config`].
 pub mod agent_list_mapping;
-pub mod agent_notification_limits;
 pub mod agent_tool_socket;
 pub mod agent_tool_sockets;
 pub mod config;
 pub mod conversation_frames;
 pub mod daemon_hook_urls;
 pub mod daemon_identity;
-pub mod first_login_enrolment;
+/// The `users.yaml` loader and the first-login enrolment moved with the config into
+/// `tddy-daemon-kernel-config`; the modules keep their paths here.
+pub use tddy_daemon_kernel_config::{first_login_enrolment, live_users};
 pub mod live_sessions;
-pub mod live_users;
-pub mod notification_markdown;
 pub mod open_vault_idle_ttl;
 pub mod operator_channel;
 pub mod os_user_resolution;
@@ -90,49 +90,32 @@ pub mod relay_idle;
 pub mod tool_turns;
 pub mod toolchain;
 pub mod user_paths;
-pub mod users_file;
+/// Where this daemon reads its `users.yaml` from. The file's reading lives in the config
+/// library; which source this deployment reads — the supervisor's hand-over named in the
+/// environment, else the file beside the config — is decided here, where the environment is read.
+pub mod users_file {
+    pub use tddy_daemon_kernel_config::users_file::{
+        load_users_file_on, UsersFileSource, USERS_FILE_ENV, USERS_FILE_NAME,
+    };
+
+    /// The source for a daemon started from `config_path`, given the value of
+    /// [`USERS_FILE_ENV`] it inherited (`None` when it was not supervised).
+    pub fn from_environment(config_path: &std::path::Path) -> UsersFileSource {
+        UsersFileSource::resolve(config_path, std::env::var_os(USERS_FILE_ENV).as_deref())
+    }
+}
 pub mod worktree_snapshot;
 
-/// Resolve a session token to the OS user that owns it.
-///
-/// The daemon builds exactly one of these — `auth::build_auth_entries` returns it — and every
-/// service authenticates with a clone. It is an alias rather than a trait because the daemon's
-/// wiring layer supplies a closure over the configured user mapping, and a trait would need a type
-/// per closure.
-pub type SessionUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
-
-/// Who holds a session token: the login it acts for, and whether it is the operator's own, an
-/// agent's or a daemon's relay credential (`#key-unlock` 3/7).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionCaller {
-    /// The GitHub login the token acts for. An agent's token acts for its operator's login.
-    pub login: String,
-    pub principal: CallerPrincipal,
-}
-
-/// The kind of credential a session token is, from its verified claims.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CallerPrincipal {
-    /// The operator's own sign-in.
-    Operator,
-    /// Minted for a session's agent, under the operator it acts for.
-    Agent,
-    /// Minted by a daemon for its own call to a peer.
-    Relay,
-}
-
-/// Resolve a session token to its [`SessionCaller`], or `None` for a token that does not verify.
-/// An alias for the same reason [`SessionUserResolver`] is one.
-pub type SessionCallerResolver = Arc<dyn Fn(&str) -> Option<SessionCaller> + Send + Sync>;
-
-/// Resolve a session token to the base directory that user's sessions live under.
-pub type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
-
-/// Frame size for streamed host documents.
-///
-/// A `ReadHostDocument` response and a `StreamReadHostDocument` chunk are framed identically, so a
-/// consumer that switches between them sees the same boundaries.
-pub const HOST_DOCUMENT_FRAME_BYTES: usize = 48 * 1024;
+// The interface (`tddy-daemon-kernel/api`): the values, resolver aliases and port traits a daemon
+// subsystem holds without depending on this implementation. Every name is re-exported here, so a
+// caller that already depends on the kernel changes no path.
+pub use api::{agent_notification_limits, notification_markdown};
+pub use api::{
+    escape_html, to_plain_text, to_telegram_html, trim_to_option, validate_agent_notification,
+    CallerPrincipal, HeldSessions, LiveSessions, RpcActivity, SessionCaller, SessionCallerResolver,
+    SessionUserResolver, SessionsBaseResolver, UserScopedService, HOST_DOCUMENT_FRAME_BYTES,
+};
+pub use tddy_daemon_kernel_api::api;
 
 /// Milliseconds since the Unix epoch, saturating rather than wrapping.
 ///
@@ -163,19 +146,6 @@ pub fn now_unix_ms() -> u64 {
 /// `Duration` counts seconds in a `u64`, so its millisecond count genuinely does not fit in one.
 fn unix_ms_of(since_epoch: Duration) -> u64 {
     u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX)
-}
-
-/// A trimmed string, or `None` when it was blank.
-///
-/// Duplicated inside `connection_service` and recorded in `docs/dev/todo/`. Every subsystem that
-/// carries handlers out of that file needs it, so it lands here once instead of once per crate.
-#[must_use]
-pub fn trim_to_option(value: &str) -> Option<String> {
-    let trimmed = value.trim();
-    match trimmed.is_empty() {
-        true => None,
-        false => Some(trimmed.to_string()),
-    }
 }
 
 /// Per-session live broadcast of agent activity, plus the stack of in-flight tool calls awaiting

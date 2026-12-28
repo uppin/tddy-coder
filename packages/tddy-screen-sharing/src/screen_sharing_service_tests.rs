@@ -14,7 +14,7 @@ use tddy_testing_commons::stub_scripts::{make_executable, read_recorded_argv};
 use tddy_testing_commons::wait::eventually;
 
 use crate::bridge_config::build_bridge_spawn_config;
-use tddy_daemon_kernel::config::{LiveKitConfig, ScreenSharingConfig};
+use tddy_daemon_kernel_config::{LiveKitConfig, ScreenSharingConfig};
 use tddy_host_service::host_desktop_targets::FileHostDesktopTargetStore;
 use tddy_host_service::host_keypair::{FileHostKeypair, PublishedKey};
 use tddy_host_service::host_prompts::{

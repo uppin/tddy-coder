@@ -103,7 +103,11 @@ pub fn session_room_name(session_id: &str) -> String {
 /// forever — the operator sees an action that neither completes nor fails. Generous enough for a
 /// forward carrying a whole attachment's bytes over chunked data frames, short enough that a dead
 /// peer surfaces as an error rather than a hang.
-pub const PEER_FORWARD_TIMEOUT: Duration = Duration::from_secs(30);
+///
+/// Derived from the config library's default (`default_peer_forward_timeout_secs`), so the YAML
+/// default and this constant cannot drift apart.
+pub const PEER_FORWARD_TIMEOUT: Duration =
+    Duration::from_secs(tddy_daemon_kernel_config::default_peer_forward_timeout_secs());
 
 /// How long a forwarded server stream may go without a frame before it is terminated as an error.
 ///
@@ -364,5 +368,26 @@ mod common_room_tests {
         let room = CommonRoom::new(Arc::new(tddy_daemon_extensions::NoPeerForwarding), &config);
 
         assert_eq!(room.forward_timeout(), Duration::from_secs(7));
+    }
+}
+
+#[cfg(test)]
+mod daemon_rpc_identity_tests {
+    use super::*;
+
+    #[test]
+    fn addresses_a_daemons_rpc_participant_with_the_prefix_the_mint_refuses() {
+        // Given the identity a daemon actually serves RPC on
+        let identity = daemon_rpc_identity("udoo");
+
+        // When compared against the prefix `token.TokenService` refuses to mint
+
+        // Then they are the same convention — if this drifts, the mint starts refusing the wrong
+        // names and admitting the right ones
+        assert!(
+            identity.starts_with(tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX),
+            "expected {identity} to carry {}",
+            tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX
+        );
     }
 }

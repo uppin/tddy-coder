@@ -19,7 +19,7 @@ use crate::bridge_config::prepare_bridge;
 
 use super::BridgeTarget;
 
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 use super::target_error_to_status;
 use crate::host_desktop_sign_in::{

@@ -8,7 +8,7 @@
 
 use tddy_daemon_auth::auth::build_auth_entries;
 use tddy_daemon_auth::{load_signing_key, DaemonSigningKey, SIGNING_KEY_FILE};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{MultiRpcService, RequestMetadata, RpcBridge, RpcMessage, ServiceEntry, Status};
 use tddy_service::proto::auth::{
     ExchangeCodeRequest, ExchangeCodeResponse, GetAuthStatusRequest, GetAuthStatusResponse,

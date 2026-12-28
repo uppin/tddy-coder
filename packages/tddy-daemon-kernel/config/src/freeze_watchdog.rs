@@ -57,7 +57,7 @@ mod tests {
     #[test]
     fn a_daemon_config_without_freeze_watchdog_watches_for_fifty_quiet_minutes() {
         // Given a daemon YAML that says nothing about the watchdog
-        let config: crate::config::DaemonConfig = serde_yaml::from_str("{}\n").expect("yaml");
+        let config: crate::DaemonConfig = serde_yaml::from_str("{}\n").expect("yaml");
 
         // Then the watchdog runs, and flags fifty quiet minutes
         assert!(config.freeze_watchdog.enabled);
@@ -67,7 +67,7 @@ mod tests {
     #[test]
     fn the_watchdog_can_be_turned_off() {
         // Given a daemon YAML that turns it off
-        let config: crate::config::DaemonConfig =
+        let config: crate::DaemonConfig =
             serde_yaml::from_str("freeze_watchdog:\n  enabled: false\n").expect("yaml");
 
         // Then it is off

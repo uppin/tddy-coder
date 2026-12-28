@@ -12,7 +12,7 @@ impl BuildContext {
     pub(super) fn mount_local_socket(&mut self, m: &Mounted) {
         if self.options.host == RuntimeHost::Binary {
             self.tasks.local_socket = Some(LocalSocketTransport {
-                socket_path: m.mount.config_arc.local_socket_path(),
+                socket_path: tddy_daemon_kernel::config::local_socket_path(&m.mount.config_arc),
                 metrics: self.metrics.clone(),
                 services: local_socket_services(m),
             });

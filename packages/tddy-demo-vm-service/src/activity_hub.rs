@@ -30,9 +30,9 @@ pub struct DemoVmState {
     pub demo_vm_state:
         std::sync::Arc<tokio::sync::Mutex<std::collections::HashMap<String, DemoVmHandle>>>,
     pub tddy_data_dir: std::path::PathBuf,
-    pub user_resolver: tddy_daemon_kernel::SessionUserResolver,
-    pub rpc_activity: tddy_daemon_kernel::relay_idle::RpcActivity,
-    pub config: tddy_daemon_kernel::config::DaemonConfig,
+    pub user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
+    pub rpc_activity: tddy_daemon_kernel_api::api::RpcActivity,
+    pub config: tddy_daemon_kernel_config::DaemonConfig,
     /// The filesystem port the session's `demo-plan.md` is read through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }

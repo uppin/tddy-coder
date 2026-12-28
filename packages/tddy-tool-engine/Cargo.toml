@@ -37,7 +37,6 @@ tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `agent_notification_limits`: `NotifyOperator` refuses what `tddy-tools notify` refuses
 # (`#home-inbox` 11/11). Already in this crate's tree (through `tddy-task`), so no crate is added.
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 futures-util = "0.3"
 

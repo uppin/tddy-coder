@@ -21,7 +21,7 @@
 
 use std::sync::Arc;
 
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_task::TaskRegistry;
 
 pub mod acp_service;
