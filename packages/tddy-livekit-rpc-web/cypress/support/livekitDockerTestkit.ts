@@ -4,9 +4,24 @@
 // uses LIVEKIT_TESTKIT_WS_URL when set, otherwise starts an ephemeral Docker container.
 
 import { execSync } from "child_process";
+import { readFileSync } from "fs";
 import createDebug from "debug";
 
-const LIVEKIT_IMAGE = "livekit/livekit-server:master";
+/**
+ * The image every check runs, pinned in one place: `.config/livekit-server.image`. Read only when the
+ * testkit starts a container itself, which is a developer's run: a Bazel run is given a server.
+ */
+function pinnedImage(): string {
+  const file = new URL("../../../../.config/livekit-server.image", import.meta.url);
+  try {
+    return readFileSync(file, "utf8").trim();
+  } catch (error) {
+    throw new Error(
+      `cannot read the pinned LiveKit image (${String(error)}). A Bazel test is given a server: ` +
+        "run it through scripts/bazel-livekit.sh, or set LIVEKIT_TESTKIT_WS_URL",
+    );
+  }
+}
 const LIVEKIT_PORT = 7880;
 
 /**
@@ -63,13 +78,14 @@ export class LivekitDockerTestkit {
       return envUrl;
     }
 
+    const image = pinnedImage();
     const name = `tddy-livekit-cypress-${process.pid}-${Date.now()}`;
     log(`docker run ${name} (blocking execSync)`);
     const ranAt = Date.now();
     execSync(
       `docker run -d --name ${name}` +
         ` -p 0:${LIVEKIT_PORT} -p 0:7881 -p 0:7882/udp` +
-        ` ${LIVEKIT_IMAGE} --dev --bind 0.0.0.0 --node-ip 127.0.0.1`,
+        ` ${image} --dev --bind 0.0.0.0 --node-ip 127.0.0.1`,
       // With diagnostics on, docker's own output (a pull, a daemon error) is part of the evidence.
       { stdio: log.enabled ? "inherit" : "ignore" },
     );
@@ -115,7 +131,8 @@ export class LivekitDockerTestkit {
       // A probe that logs this line and never one of the lines below never returned.
       log(`ready probe ${attempt} -> ${httpUrl}/ started`);
       try {
-        const r = await fetch(`${httpUrl}/`);
+        // A probe that connects and is never answered must not outlast the readiness deadline.
+        const r = await fetch(`${httpUrl}/`, { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
         log(`ready probe ${attempt} answered ${r.status} after ${Date.now() - probeAt} ms`);
         if (r.ok) return;
       } catch (e) {

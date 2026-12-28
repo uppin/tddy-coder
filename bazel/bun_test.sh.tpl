@@ -11,6 +11,9 @@ set -euo pipefail
 root="$PWD"
 cd "{PACKAGE}"
 
+# What the test finds by name (tddy_web_package `unit_paths`).
+{PATHS}
+
 # The bun Bazel downloaded (a path relative to this tree's root, from the rule).
 bun="$root/{BUN}"
 
@@ -42,7 +45,7 @@ await Bun.write(process.env.MERGED_BUNFIG, lines.join("\n") + "\n");
 # One test file of the package that did not run is a failed run: a file bun did not match, or one
 # whose import failed before its suite was reported, would otherwise pass as a green run of nothing.
 # The JUnit report holds a suite per file that ran.
-"$bun" --config="$merged" test src --reporter=junit --reporter-outfile="$XML_OUTPUT_FILE"
+"$bun" --config="$merged" test {TEST_ROOTS} --reporter=junit --reporter-outfile="$XML_OUTPUT_FILE"
 
 expected=({TEST_FILES})
 for file in "${expected[@]}"; do

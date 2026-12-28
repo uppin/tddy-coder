@@ -25,6 +25,7 @@ function dedupeLogs(logs: string[]): string[] {
 describe("ServerReflection over LiveKit", () => {
   let serverUrl: string;
   let clientToken: string;
+  let serverIdentity: string;
 
   before(() => {
     // startEchoServerWithReflection: starts an echo server that ALSO registers
@@ -32,9 +33,10 @@ describe("ServerReflection over LiveKit", () => {
     // This task does not exist until the green phase.
     return cy
       .task("startEchoServerWithReflection")
-      .then((result: { url: string; clientToken: string }) => {
+      .then((result: { url: string; clientToken: string; serverIdentity: string }) => {
         serverUrl = result.url;
         clientToken = result.clientToken;
+        serverIdentity = result.serverIdentity;
       });
   });
 
@@ -47,6 +49,7 @@ describe("ServerReflection over LiveKit", () => {
       <ReflectionTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="list-services"
       />
     );
@@ -66,6 +69,7 @@ describe("ServerReflection over LiveKit", () => {
       <ReflectionTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="dynamic-invoke-echo"
         message="playground-test"
       />
@@ -84,6 +88,7 @@ describe("ServerReflection over LiveKit", () => {
       <ReflectionTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="dynamic-invoke-server-stream"
         message="streaming"
       />
@@ -104,6 +109,7 @@ describe("ServerReflection over LiveKit", () => {
       <ReflectionTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="dynamic-invoke-bidi-stream"
         message="a b c"
       />

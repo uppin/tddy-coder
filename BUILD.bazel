@@ -384,6 +384,7 @@ WEB_PACKAGES = [
     "tddy-react-commons",
     "tddy-rpc-playground-web",
     "tddy-rpc-web",
+    "tddy-rust-typescript-tests",
     "tddy-session-create-web",
     "tddy-session-web",
     "tddy-storybook",

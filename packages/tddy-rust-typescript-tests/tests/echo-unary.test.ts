@@ -9,31 +9,24 @@ import { createConnectTransport } from "@connectrpc/connect-node";
 import { createClient } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
 import { EchoService, EchoRequestSchema } from "../gen/test/echo_service_pb";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn, type ChildProcess } from "child_process";
 import * as fs from "fs";
 import * as net from "net";
 import * as os from "os";
 import * as path from "path";
-import { fileURLToPath } from "url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "../../..");
-
-function findBinary(): string {
-  // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
-  // checkout's debug output (what a bare `cargo build` produces).
-  const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${repoRoot}/target/debug`;
-  const coder = path.join(binDir, "tddy-coder");
-  if (!fs.existsSync(coder)) {
-    throw new Error("tddy-coder binary not found. Run: cargo build -p tddy-coder-cli");
+/**
+ * A program or folder of the same build, named by an environment variable: the Bazel target `:unit`
+ * sets both.
+ */
+function named(variable: string, what: string): string {
+  const at = process.env[variable];
+  if (!at) {
+    throw new Error(`${variable} names no ${what}. Run the test as its Bazel target (scripts/bazel-web-rust.sh), or set it`);
   }
-  return coder;
-}
-
-function findWebBundle(): string {
-  const dist = path.join(repoRoot, "packages/tddy-web/dist");
-  if (fs.existsSync(dist)) return dist;
-  throw new Error("Web bundle not found. Run: bun run build");
+  if (!fs.existsSync(at)) throw new Error(`${what} not found at ${at} (${variable})`);
+  return path.resolve(at);
 }
 
 /** Ask the OS for a free TCP port (bind :0, read it, release). Avoids hardcoded-port collisions. */
@@ -94,8 +87,8 @@ async function waitForServer(url: string, timeoutMs = 10000): Promise<void> {
 beforeAll(async () => {
   if (externalServer) return;
 
-  const binaryPath = findBinary();
-  const webBundlePath = findWebBundle();
+  const binaryPath = named("TDDY_CODER_BIN", "tddy-coder");
+  const webBundlePath = named("TDDY_WEB_BUNDLE", "web bundle");
 
   serverProcess = spawn(binaryPath, [
     "--daemon",
@@ -110,8 +103,9 @@ beforeAll(async () => {
     "--agent", "stub",
   ], {
     stdio: ["ignore", "pipe", "pipe"],
-    cwd: repoRoot,
-    env: { ...process.env, RUST_LOG: "warn" },
+    // Its own directory to work in and its own home: the run reads and writes nothing of the host's.
+    cwd: dataDir,
+    env: { ...process.env, HOME: dataDir, RUST_LOG: "warn" },
   });
 
   const record = (chunk: Buffer) => {

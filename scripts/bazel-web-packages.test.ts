@@ -13,7 +13,6 @@ const text = (path: string) => readFileSync(join(ROOT, path), "utf8");
 /** Packages with a `package.json` that `library-packages` leaves out, and why. */
 const WITHOUT_TARGETS: Record<string, string> = {
   "tddy-desktop": "holds no TypeScript of its own",
-  "tddy-rust-typescript-tests": "starts Rust programs; it follows with the other tests that do",
 };
 
 const webPackages = () =>
