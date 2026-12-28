@@ -33,6 +33,14 @@ for name in ${BAZEL_RUN_PASS:-}; do
   [[ -n "${!name:-}" ]] && passed+=("$name=${!name}")
 done
 
+# The host's own Bazel settings (a private npm registry, scripts/bazel-host-registry.sh's). With
+# --nohome_rc the user rc is skipped, and this names it in its place, read last so it wins over the
+# workspace's.
+rc_options=(--nohome_rc)
+if [[ -f "$HOME/.config/bazel/tddy.bazelrc" ]]; then
+  rc_options+=("--bazelrc=$HOME/.config/bazel/tddy.bazelrc")
+fi
+
 cd "$ROOT"
 exec env -i \
   HOME="$HOME" \
@@ -43,4 +51,4 @@ exec env -i \
   PATH="$CLEAN_PATH" \
   USE_BAZEL_VERSION="$(tr -d '[:space:]' <"$ROOT/.bazelversion")" \
   ${passed[@]+"${passed[@]}"} \
-  "$launcher" --nohome_rc "$@"
+  "$launcher" ${rc_options[@]+"${rc_options[@]}"} "$@"

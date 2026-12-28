@@ -229,15 +229,36 @@ run_script_tests() {
   [ "$failed" -eq 0 ]
 }
 
+# --- generated-code: the checks of the CI job, after its script tests ---
+
+# The run lines of the `generated-code` job's steps that follow its `CI script tests` step. The job
+# is the one list: a check added there runs here, without a second list to drift. The steps before
+# the script tests are the run's setup (the checkout, the nix shell, `bun install`); the checks
+# themselves come after it.
+list_generated_code_checks() {
+  awk '
+    /^  [A-Za-z][^ :]*:/ { in_job = ($0 == "  generated-code:"); in_scripts = 0; next }
+    !in_job { next }
+    /^      - / { in_scripts = ($0 ~ /name: .*CI script tests/); next }
+    !in_scripts && /^        run: / { sub(/^        run: */, ""); print }
+  ' "$ROOT/.github/workflows/ci.yml"
+}
+
 run_generated_code() {
-  # Both run even when the first fails; the half fails if either does.
+  # The drift gate proves itself first, as its step does before the script tests. Then the checks of
+  # the job, each on its own, and the half fails if any of them does.
   ran=0
   if ! bun test ./scripts/generated-code.test.ts; then
     ran=1
   fi
-  if ! bash "$ROOT/scripts/generated-code.sh" check; then
-    ran=1
-  fi
+  while IFS= read -r check; do
+    [ -n "$check" ] || continue
+    # The job runs its checks under ./dev, the nix shell; this half runs without nix, on the bun above.
+    check="${check#./dev }"
+    if ! bash -c "$check"; then
+      ran=1
+    fi
+  done < <(list_generated_code_checks)
   return $ran
 }
 

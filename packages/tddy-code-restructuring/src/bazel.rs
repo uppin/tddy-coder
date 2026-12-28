@@ -33,8 +33,18 @@ pub const HOST_SETTINGS: &str = ".config/bazel/tddy.bazelrc";
 
 /// The startup options every invocation carries for a user whose home directory is `home`:
 /// [`STARTUP_OPTION`], and [`HOST_SETTINGS`] as a `--bazelrc` when that file exists.
-pub fn startup_options(_fs: &dyn tddy_fs_contract::Fs, _home: Option<&Path>) -> Vec<OsString> {
-    todo!("TODO(npm-rules): implement, and use it in `Bazel::command`")
+pub fn startup_options(fs: &dyn tddy_fs_contract::Fs, home: Option<&Path>) -> Vec<OsString> {
+    let mut options = vec![OsString::from(STARTUP_OPTION)];
+    if let Some(home) = home {
+        let settings = home.join(HOST_SETTINGS);
+        if fs
+            .metadata_follow(&settings)
+            .is_ok_and(|metadata| metadata.kind == tddy_fs_contract::FsKind::File)
+        {
+            options.push(OsString::from(format!("--bazelrc={}", settings.display())));
+        }
+    }
+    options
 }
 
 /// The Bazel a run invokes.
@@ -82,8 +92,9 @@ impl Bazel {
             })
     }
 
-    /// `bazel --nohome_rc <arguments>` in the workspace at `root`, in the environment the
-    /// repository's scripts give Bazel.
+    /// `bazel <startup options> <arguments>` in the workspace at `root`, in the environment the
+    /// repository's scripts give Bazel. The home directory comes from the environment, as the kept
+    /// variables do: the host's settings live below it.
     ///
     /// # Errors
     ///
@@ -95,10 +106,11 @@ impl Bazel {
         root: &Path,
         arguments: &[String],
     ) -> Result<Command> {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
         let mut command = spawns.command(self.program(fs)?);
         command
             .current_dir(root)
-            .arg(STARTUP_OPTION)
+            .args(startup_options(fs, home.as_deref()))
             .args(arguments)
             .env_clear()
             .envs(environment(fs, root));

@@ -1,0 +1,26 @@
+# The JavaScript workspace as pnpm sees it, for Bazel's npm lock (`scripts/web-lockfile.ts write`):
+# the same packages the root `package.json`'s `workspaces` list names, with no package allowed to
+# run an install script (`rules_js` reads this list for its lifecycle hooks; `bun install` stays
+# what development runs, and it keeps its own behaviour).
+packages:
+  - packages/tddy-react-commons
+  - packages/tddy-ui-web
+  - packages/tddy-client-web
+  - packages/tddy-livekit-web
+  - packages/tddy-session-create-web
+  - packages/tddy-terminal-web
+  - packages/tddy-rpc-playground-web
+  - packages/tddy-chat-web
+  - packages/tddy-hosts-web
+  - packages/tddy-workspace-web
+  - packages/tddy-workqueue-web
+  - packages/tddy-session-web
+  - packages/tddy-storybook
+  - packages/tddy-web
+  - packages/tddy-livekit-rpc-web
+  - packages/tddy-rpc-web
+  - packages/tddy-tauri-web
+  - packages/tddy-desktop
+  - packages/tddy-rust-typescript-tests
+  - packages/tddy-connectrpc-testkit
+onlyBuiltDependencies: []

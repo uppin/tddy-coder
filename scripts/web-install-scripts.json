@@ -1,0 +1,9 @@
+{
+  "@bufbuild/buf": "not needed: it ran without its script; the generated-code check stays on `bun install`",
+  "cypress": "a Bazel download with a checksum per platform (component-tests)",
+  "edgedriver": "not used by a Bazel target; the desktop WebdriverIO suite stays on `bun install`",
+  "esbuild": "not needed: it ran without its script, from the platform package in the lock",
+  "geckodriver": "not used by a Bazel target; the desktop WebdriverIO suite stays on `bun install`",
+  "msw": "not needed: no package names a worker folder in its package.json",
+  "tesseract.js": "not needed: its script only prints a donation request"
+}
