@@ -1,4 +1,4 @@
-# Run the Cypress component tests with Bazel on runners of their own - PRD
+# Run the Cypress component tests with Bazel in the web workflow - PRD
 
 **Date**: 2026-12-28
 **PRD Type**: Technical Improvement
@@ -42,7 +42,7 @@ About 450 component specs exist and no check runs them.
 
 - [ ] every component spec belongs to exactly one test target
 - [ ] a spec that needs a Rust binary is not in the plain cluster
-- [ ] web shards run on runners of their own
+- [ ] web shards run in the web workflow
 - [ ] a shard reuses master's results and its own earlier ones
 - [ ] a failed shard still saves the results it has
 - [ ] every component suite passes 20 runs in a row

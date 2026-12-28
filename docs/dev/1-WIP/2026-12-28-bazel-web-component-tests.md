@@ -1,4 +1,4 @@
-# Changeset: Run the Cypress component tests with Bazel on runners of their own
+# Changeset: Run the Cypress component tests with Bazel in the web workflow
 
 **Date**: 2026-12-28
 **Status**: 🚧 In Progress
@@ -6,7 +6,7 @@
 **Complexity**: 5 — about 450 spec files, browser and Vite in a sandbox, a sharded job with caches
 **Snapshot mode:** full
 **Streak:** `#bazel-web` 4/7
-**PR:** [#1525](https://github.com/uppin/tddy-coder/pull/1525), `test(web): run the Cypress component tests with Bazel on runners of their own (#bazel-web 4/7)`
+**PR:** [#1525](https://github.com/uppin/tddy-coder/pull/1525), `test(web): run the Cypress component tests with Bazel in the web workflow (#bazel-web 4/7)`
 
 ## Initial Discovery
 
@@ -151,7 +151,7 @@ See *Responsibility*.
 
 - every component spec belongs to exactly one test target
 - a spec that needs a Rust binary is not in the plain cluster
-- web shards run on runners of their own
+- web shards run in the web workflow
 - a shard reuses master's results and its own earlier ones
 - a failed shard still saves the results it has
 
