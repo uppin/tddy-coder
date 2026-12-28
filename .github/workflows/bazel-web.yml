@@ -1,0 +1,123 @@
+name: Bazel web
+
+# The check `Web tests`: the web packages' Bazel targets, built and tested the way the Rust ones are.
+# A cluster of its own: it shares no job, cache key or queue with the Rust checks
+# (.github/workflows/bazel.yml), and GitHub gives every job a machine of its own, so a web job never
+# takes a Rust shard's runner. All the jobs of the account still share one limit of twenty at a time;
+# this workflow holds one.
+#
+#   gate          build-gate.yml: a draft skips the work, as every other check does; a docs-only
+#                 change reaches no web target and the check passes without running tests
+#   Web tests     bazel test over the targets tagged `web`: the type-checked declarations and the bun
+#                 unit tests (bazel/web.bzl), with the pinned npm packages and bun, fetched by
+#                 checksum. No Rust target is built: the Rust checks leave the tag out, and this job
+#                 selects nothing else.
+#
+# The cache holds Bazel's results and downloads (the disk cache and the repository cache), never
+# node_modules: Bazel unpacks the npm packages itself. `master` saves an entry and drops the
+# superseded ones; a pull request only restores — master's newest entry first, through the restore
+# keys, then any entry of its own inputs.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# One run per branch: a new push to a pull request cancels the run in flight — the older result is
+# worthless once the branch moves. A master run in progress is never cancelled: its cache entry is
+# what the later runs start from.
+concurrency:
+  group: web-bazel-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+  checks: write # action-junit-report publishes the test check runs
+  pull-requests: read # the build gate reads a draft's comments for #forcebuild
+
+jobs:
+  gate:
+    uses: ./.github/workflows/build-gate.yml
+
+  web-tests:
+    name: Web tests
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
+    # Ubuntu 24.04 x86_64, pinned as the Bazel check pins it; Bazel brings its own C/C++ toolchain,
+    # npm packages and bun, so the job installs nothing.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bazel is the image's bazelisk
+        run: |
+          set -euo pipefail
+          clean_path=/usr/local/bin:/usr/bin
+          bazel_bin="$(PATH="$clean_path" command -v bazel || PATH="$clean_path" command -v bazelisk || true)"
+          if [ -z "$bazel_bin" ]; then
+            echo "::error::neither bazel nor bazelisk is on $clean_path — the runner image no longer ships bazelisk"
+            exit 1
+          fi
+          USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
+
+      - name: Restore the web cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/bazel-disk-cache
+            ~/.cache/bazel-repository-cache
+          key: bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-${{ github.event_name == 'push' && 'master' || github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-master-
+            bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-
+
+      # The tests of the targets tagged `web`, and what they need built beside them. The tag keeps
+      # every Rust target out, and --build_tests_only keeps the packages' other targets out: the job
+      # builds no Rust.
+      - name: Test the web packages
+        run: scripts/bazel-run.sh test --keep_going --test_tag_filters=web --build_tests_only //...
+
+      - name: Publish the test report
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: bazel-out/**/testlogs/**/test.xml
+          annotate_only: true
+          detailed_summary: true
+
+      # Only `master` saves, so a pull request holds no entry of its own: its next run starts from
+      # master's. After a failure too: what the run got done is what the next one starts from.
+      - name: Save the web cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/bazel-disk-cache
+            ~/.cache/bazel-repository-cache
+          key: bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-master-${{ github.run_id }}
+
+  # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. This keeps
+  # the newest `master` entry of the web cache, as the Bazel check keeps its own
+  # (scripts/bazel-cache.ts retention).
+  web-cache-retention:
+    name: Drop superseded results
+    needs: [gate, web-tests]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.web-tests.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # gh cache delete
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Delete superseded web cache entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bun scripts/bazel-cache.ts retention --prefix "bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-"

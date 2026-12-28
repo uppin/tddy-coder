@@ -53,6 +53,11 @@ request it runs when the rig build does: when the change reaches a rig or the pr
 change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
 required checks.
 
+**The check `Web tests`** (`.github/workflows/bazel-web.yml`) runs beside them on every ready pull request and
+every push to `master`: the web packages' Bazel targets, built and tested the way the Rust ones are
+([Web tests](#web-tests)). It is a cluster of its own, it builds no Rust, and a docs-only change passes without
+running tests.
+
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
 compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
@@ -411,6 +416,22 @@ The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `
 `scripts/bazel-lint.test.ts`; the splitter and the report by `scripts/bazel-shards.test.ts` and
 `scripts/bazel-junit.test.ts`. All run in *CI script tests*.
 
+## Web tests
+
+`Web tests` (`.github/workflows/bazel-web.yml`) builds and tests the web packages' Bazel targets —
+`bazel test --keep_going --test_tag_filters=web --build_tests_only //...`: the type-checked
+declarations and the bun unit tests of `bazel/web.bzl` (docs/dev/guides/bazel.md). It runs on every
+ready pull request and every push to `master`, after the build gate; a docs-only change reaches no
+web target and the check passes without running tests.
+
+It is a cluster of its own: it shares no job, cache key or concurrency group with the Rust checks,
+and it builds no Rust — the tag filter keeps every Rust target out, and the Rust checks leave `web`
+out of theirs (`scripts/bazel-changed.ts`, `scripts/bazel-test.sh`). The cache holds Bazel's disk
+cache and repository cache (the results and the downloads), never `node_modules`: Bazel unpacks the
+npm packages itself. `master` saves an entry and drops the superseded ones
+(`scripts/bazel-cache.ts retention`); a pull request only restores — master's newest entry first,
+through the restore keys.
+
 ## Generated code
 
 `Generated code` regenerates every committed `*_pb.ts` and fails if the result
@@ -455,6 +476,9 @@ scripts/generated-code.sh check --show-diff     # + the full diff of each stale 
 scripts/generated-code.sh write packages/tddy-web   # regenerate one package in place
 bun run --filter tddy-web generate              # the same thing, from the package
 ```
+
+The job also runs `bun scripts/web-lockfile.ts check`: Bazel's `pnpm-lock.yaml` against
+`bun.lock`, the versions it is derived from (docs/dev/guides/bazel.md § The web packages).
 
 On a host without nix, both halves of `Generated code` that need no build — the
 CI script tests and this check — run with the same tool versions:
