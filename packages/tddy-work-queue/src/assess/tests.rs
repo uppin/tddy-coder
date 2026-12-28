@@ -116,10 +116,7 @@ impl tddy_github_api::api::pr_api::GithubPrApi for AlwaysOpenMockGh {
     fn get_open_pr(
         &self,
         _head: &str,
-    ) -> Result<
-        Option<tddy_github_api::api::pr_api::PrRef>,
-        tddy_session_store_api::api::error::WorkflowError,
-    > {
+    ) -> Result<Option<tddy_github_api::api::pr_api::PrRef>, WorkflowError> {
         Ok(Some(tddy_github_api::api::pr_api::PrRef {
             number: self.pr_number,
             head_sha: "sha".into(),
@@ -134,17 +131,10 @@ impl tddy_github_api::api::pr_api::GithubPrApi for AlwaysOpenMockGh {
             state: tddy_github_api::api::pr_api::PrState::Open,
         })
     }
-    fn merge_pr(
-        &self,
-        _number: u64,
-    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
+    fn merge_pr(&self, _number: u64) -> Result<String, WorkflowError> {
         Ok("sha".into())
     }
-    fn patch_pr_base(
-        &self,
-        _number: u64,
-        _new_base: &str,
-    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
+    fn patch_pr_base(&self, _number: u64, _new_base: &str) -> Result<(), WorkflowError> {
         Ok(())
     }
     fn create_pr(
@@ -153,19 +143,13 @@ impl tddy_github_api::api::pr_api::GithubPrApi for AlwaysOpenMockGh {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
+    ) -> Result<u64, WorkflowError> {
         Ok(99)
     }
-    fn disable_auto_merge(
-        &self,
-        _number: u64,
-    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
+    fn disable_auto_merge(&self, _number: u64) -> Result<(), WorkflowError> {
         Ok(())
     }
-    fn close_pr(
-        &self,
-        _number: u64,
-    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
+    fn close_pr(&self, _number: u64) -> Result<(), WorkflowError> {
         Ok(())
     }
 }
@@ -175,26 +159,16 @@ impl tddy_github_api::api::pr_api::GithubPrApi for NoneOpenMockGh {
     fn get_open_pr(
         &self,
         _head: &str,
-    ) -> Result<
-        Option<tddy_github_api::api::pr_api::PrRef>,
-        tddy_session_store_api::api::error::WorkflowError,
-    > {
+    ) -> Result<Option<tddy_github_api::api::pr_api::PrRef>, WorkflowError> {
         Ok(None)
     }
     fn get_pr_by_head(&self, _head: &str) -> tddy_github_api::api::pr_api::PrLookupOutcome {
         tddy_github_api::api::pr_api::PrLookupOutcome::NotFound
     }
-    fn merge_pr(
-        &self,
-        _number: u64,
-    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
+    fn merge_pr(&self, _number: u64) -> Result<String, WorkflowError> {
         Ok("sha".into())
     }
-    fn patch_pr_base(
-        &self,
-        _number: u64,
-        _new_base: &str,
-    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
+    fn patch_pr_base(&self, _number: u64, _new_base: &str) -> Result<(), WorkflowError> {
         Ok(())
     }
     fn create_pr(
@@ -203,19 +177,13 @@ impl tddy_github_api::api::pr_api::GithubPrApi for NoneOpenMockGh {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
+    ) -> Result<u64, WorkflowError> {
         Ok(99)
     }
-    fn disable_auto_merge(
-        &self,
-        _number: u64,
-    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
+    fn disable_auto_merge(&self, _number: u64) -> Result<(), WorkflowError> {
         Ok(())
     }
-    fn close_pr(
-        &self,
-        _number: u64,
-    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
+    fn close_pr(&self, _number: u64) -> Result<(), WorkflowError> {
         Ok(())
     }
 }

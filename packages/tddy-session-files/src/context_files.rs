@@ -103,8 +103,8 @@ pub fn context_globs(spec_globs: Option<&[String]>) -> Vec<String> {
 /// 1. **A paired agent means the split path.** The codebase half of a split placement is
 ///    persisted as a `workspace` session — it runs no agent of its own — while the agent it
 ///    stands in for lives on another daemon. What is recorded here is the back-pointer to
-///    that agent ([`tddy_changeset_api::api::session_metadata::paired_agent`], written with the session precisely so it
-///    cannot be stamped on later). The caller resolves [`SessionContextAgent::Paired`] to
+///    that agent ([`paired_agent`](tddy_changeset_api::api::session_metadata::paired_agent),
+///    written with the session precisely so it cannot be stamped on later). The caller resolves [`SessionContextAgent::Paired`] to
 ///    the split agent its registry offers; deriving it from the pairing rather than from
 ///    `req.agent` keeps the answer a property of what this daemon wrote down.
 /// 2. **Otherwise the session's own type**, which the caller resolves to the agent that declares

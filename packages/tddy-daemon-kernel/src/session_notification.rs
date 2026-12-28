@@ -275,8 +275,9 @@ pub struct SessionNotification {
     /// client — the safe answer to an unresolvable owner is to deliver it to no one, never to
     /// everyone.
     pub os_user: String,
-    /// The session's display label — [`tddy_changeset_api::api::session_label::session_display_label`], so a
-    /// chat message and a drawer row name the same session identically.
+    /// The session's display label —
+    /// [`session_display_label`](tddy_changeset_api::api::session_label::session_display_label),
+    /// so a chat message and a drawer row name the same session identically.
     pub label: String,
     pub kind: SessionNotificationKind,
     pub source: SessionNotificationSource,
