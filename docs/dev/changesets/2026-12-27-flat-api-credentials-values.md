@@ -17,8 +17,7 @@
 - Three allowlist rows are cut (`P99` `tddy-credential-sync → tddy-credentials`, `P224`
   `tddy-remote-shell → tddy-credentials`, `T18` `tddy-host-service → tddy-credentials`) and their
   `MAY_STAY` lines with them; the flat-dependency guard is green with the rows deleted. Allowlist
-  total: 540 → 537 rows (487 → 485 `P`, 53 → 52 `T` on the changeset baseline; the guide's
-  chronology records 491 → 489 `P`, 53 → 52 `T` on the branch's base).
+  total on master after #1457: 536 → 533 rows (483 → 481 `P`, 53 → 52 `T`).
 - No behaviour change: every existing test kept its assertions; a test changed only its `use`
   paths and the targets it depends on. The key-material wipe proof moved from `secret.rs`'s tests
   to `vault.rs`'s (the ciphers it names are the implementation's).
