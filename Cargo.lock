@@ -12382,7 +12382,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
- "tddy-sandbox",
  "tddy-service-interface",
  "tddy-session-catalog",
  "tddy-task",
