@@ -1,0 +1,23 @@
+[package]
+name = "tddy-sandbox-darwin-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-sandbox-darwin that drive tddy-session-tool-client's implementation over the jail's socket: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+futures-util = "0.3"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-sandbox-darwin = { path = "../.." }
+tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
