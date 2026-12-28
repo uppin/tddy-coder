@@ -20,8 +20,8 @@ use tddy_service::proto::token::{
 };
 use tddy_service::AuthServiceServer;
 
-use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig, LiveKitConfig};
 use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig, LiveKitConfig};
 
 use crate::auth::entry_parts::probed_credential_vaults_on;
 use crate::auth::entry_parts::provider_auth_entry;
@@ -1198,10 +1198,7 @@ mod tests {
         // `peer_forwarding::daemon_rpc_identity` builds
         let (config, _dir) = a_daemon_serving_a_common_room();
         let request = GenerateTokenRequest {
-            identity: format!(
-                "{}udoo",
-                tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX
-            ),
+            identity: format!("{}udoo", tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX),
             ..a_generate_request(&an_access_token_for(&config, "operator"))
         };
 

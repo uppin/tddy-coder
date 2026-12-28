@@ -24,7 +24,6 @@ pub use tddy_log_config::{
     LogRotation, LogSelector, LoggerDefinition,
 };
 
-
 /// Returns true if the record matches the selector.
 pub fn matches_selector(record: &Record, selector: &LogSelector) -> bool {
     match selector {

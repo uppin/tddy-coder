@@ -44,7 +44,7 @@ pub fn resolve_tddy_tools_path(config: &DaemonConfig) -> Result<PathBuf, Status>
     tddy_daemon_kernel::config::toolchain(&config)
         .binary("tddy-tools")
         .map_err(|e| {
-        log::error!("resolve_tddy_tools_path: {e}");
-        Status::failed_precondition(e.to_string())
-    })
+            log::error!("resolve_tddy_tools_path: {e}");
+            Status::failed_precondition(e.to_string())
+        })
 }

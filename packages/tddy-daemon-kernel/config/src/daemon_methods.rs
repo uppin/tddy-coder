@@ -68,7 +68,11 @@ impl DaemonConfig {
     /// mapping by the supervisor loads through [`Self::load_with_users_on`] with the source its
     /// environment names (see the kernel's `users_file::from_environment`).
     pub fn load_on(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path) -> anyhow::Result<Self> {
-        Self::load_with_users_on(fs, path, &UsersFileSource::BesideConfig(path.with_file_name(USERS_FILE_NAME)))
+        Self::load_with_users_on(
+            fs,
+            path,
+            &UsersFileSource::BesideConfig(path.with_file_name(USERS_FILE_NAME)),
+        )
     }
 
     /// Load config from a YAML file, filling `users:` from `users` — the source this deployment

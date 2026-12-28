@@ -11,10 +11,10 @@
 use std::sync::Arc;
 
 use tddy_daemon_extensions::{IntegrationState, RoomTokenMinter};
-use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_kernel_api::api::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
 };
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::ServiceEntry;
 
 use crate::auth::entry_parts::livekit_token_service_entry;

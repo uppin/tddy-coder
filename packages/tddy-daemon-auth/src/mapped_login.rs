@@ -10,9 +10,9 @@
 
 use std::sync::Arc;
 
-use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_daemon_kernel_config::live_users::LiveUsers;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_config::live_users::LiveUsers;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// The gate every daemon applies to an RPC that acts for a user: the token resolves to a login
 /// **and** that login is mapped in `users`.

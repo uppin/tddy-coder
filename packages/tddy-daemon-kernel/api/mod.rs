@@ -6,13 +6,13 @@
 //! socket, or maps a config value onto a consuming crate's type. The kernel re-exports every name
 //! here, so a caller that already depends on the kernel changes no path.
 
-mod agent_tool_sockets;
 pub mod agent_notification_limits;
+mod agent_tool_sockets;
 pub mod live_sessions;
 pub mod notification_markdown;
 mod rpc_activity;
 
-pub use agent_notification_limits::{MAX_BODY_CHARS, MAX_TITLE_CHARS, validate_agent_notification};
+pub use agent_notification_limits::{validate_agent_notification, MAX_BODY_CHARS, MAX_TITLE_CHARS};
 pub use agent_tool_sockets::UserScopedService;
 pub use live_sessions::{HeldSessions, LiveSessions};
 pub use notification_markdown::{escape_html, to_plain_text, to_telegram_html};

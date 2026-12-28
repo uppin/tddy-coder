@@ -110,14 +110,13 @@ pub mod worktree_snapshot;
 // The interface (`tddy-daemon-kernel/api`): the values, resolver aliases and port traits a daemon
 // subsystem holds without depending on this implementation. Every name is re-exported here, so a
 // caller that already depends on the kernel changes no path.
-pub use tddy_daemon_kernel_api::api;
-pub use api::{
-    escape_html, to_plain_text, to_telegram_html, validate_agent_notification, CallerPrincipal,
-    HeldSessions, LiveSessions, RpcActivity, SessionCaller, SessionCallerResolver,
-    SessionUserResolver, SessionsBaseResolver, UserScopedService, HOST_DOCUMENT_FRAME_BYTES,
-    trim_to_option,
-};
 pub use api::{agent_notification_limits, notification_markdown};
+pub use api::{
+    escape_html, to_plain_text, to_telegram_html, trim_to_option, validate_agent_notification,
+    CallerPrincipal, HeldSessions, LiveSessions, RpcActivity, SessionCaller, SessionCallerResolver,
+    SessionUserResolver, SessionsBaseResolver, UserScopedService, HOST_DOCUMENT_FRAME_BYTES,
+};
+pub use tddy_daemon_kernel_api::api;
 
 /// Milliseconds since the Unix epoch, saturating rather than wrapping.
 ///
