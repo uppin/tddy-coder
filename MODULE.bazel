@@ -4,6 +4,15 @@ module(name = "tddy_coder")
 
 bazel_dep(name = "rules_rust", version = "0.75.0")
 
+# The C and C++ files a crate's build script compiles would otherwise record the directory they were compiled in (debug
+# info, `__FILE__`), a sandbox with another number in every run. Then two jobs that build the same crate get different bytes,
+# and whoever uses the results of both has to compile again everything that depends on it.
+single_version_override(
+    module_name = "rules_rust",
+    patch_strip = 1,
+    patches = ["//bazel:rules-rust-c-prefix-map.patch"],
+)
+
 # protoc comes from the Bazel Central Registry, not nix: prebuilt binaries, selected for the execution
 # platform by toolchain resolution (`bazel/rust.bzl` `build_script`). `toolchains_protoc` registers its own
 # toolchains from its MODULE.bazel; the version is pinned here, so a registry update cannot change protoc.
@@ -324,16 +333,8 @@ crate.annotation(
     },
 )
 
-# The next two would otherwise record the directory they were built in, a sandbox with another number in every run. Then
-# two jobs that build the same thing get different bytes, and whoever uses the results of both has to compile again
-# everything that depends on them. `ring`'s build script always compiles with `-g3`; rules_rust appends this `CFLAGS` to the
-# toolchain's, and `$${pwd}` is the action's execroot.
-crate.annotation(
-    crate = "ring",
-    build_script_env = {"CFLAGS": "-ffile-prefix-map=$${pwd}=."},
-)
-
-# `scratch` compiles its own `OUT_DIR` in; the patch reads the one of the build script that calls it.
+# `scratch` compiles its own `OUT_DIR` in, the sandbox directory it was built in, which has another number in every run (see
+# `rules-rust-c-prefix-map.patch` at the top); the patch reads the one of the build script that calls it.
 crate.annotation(
     crate = "scratch",
     patch_args = ["-p1"],

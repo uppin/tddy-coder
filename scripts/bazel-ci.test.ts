@@ -689,16 +689,21 @@ esac
     }
   });
 
-  test("ring's objects do not name the directory they were compiled in, so two builds of them are the same bytes", () => {
+  test("what build scripts compile does not name the sandbox it was compiled in, so two builds of it are the same bytes", () => {
     // Given
     const module = readFileSync(join(ROOT, "MODULE.bazel"), "utf8");
-    const annotations = module.split(/^crate\.annotation\(/m).slice(1);
+    const build = readFileSync(join(ROOT, "bazel", "BUILD.bazel"), "utf8");
 
     // When
-    const ring = annotations.find((block) => block.includes('crate = "ring"'));
+    const override = module.match(/^single_version_override\(\n {4}module_name = "rules_rust",[\s\S]*?^\)/m)?.[0];
+    const patch = readFileSync(join(ROOT, "bazel", "rules-rust-c-prefix-map.patch"), "utf8");
+    const added = patch.split("\n").filter((line) => /^\+ *env\[/.test(line));
 
-    // Then: its build script always adds `-g3`, and the sandbox directory is another one in every run
-    expect(ring).toContain('"CFLAGS": "-ffile-prefix-map=$${pwd}=."');
+    // Then: the sandbox directory is another one in every run
+    expect(override).toContain('patches = ["//bazel:rules-rust-c-prefix-map.patch"]');
+    expect(build).toContain('"rules-rust-c-prefix-map.patch"');
+    expect(added).toHaveLength(2);
+    for (const line of added) expect(line).toContain('"-ffile-prefix-map=${pwd}=."');
   });
 
   test("every bindgen build script runs with include-path detection off, so no host clang's headers leak in", () => {
