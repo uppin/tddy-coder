@@ -8,7 +8,9 @@
     "interface",
     "deep_module",
     "wiring",
-    "wiring_tests_only"
+    "wiring_tests_only",
+    "wire_protocol",
+    "e2e_rig"
   ],
   "crates": {
     "tddy-accounts": {
@@ -235,6 +237,16 @@
       "path": "packages/tddy-e2e",
       "class": "wiring_tests_only",
       "note": "End-to-end test suite and harness for tddy-coder TUI"
+    },
+    "tddy-e2e-coder": {
+      "path": "packages/tddy-e2e/coder",
+      "class": "e2e_rig",
+      "note": "Starts the tddy-coder program and drives it over gRPC and stdio"
+    },
+    "tddy-e2e-wire": {
+      "path": "packages/tddy-e2e/wire",
+      "class": "wire_protocol",
+      "note": "Client types of the protocols the e2e rigs speak, generated from the .proto files"
     },
     "tddy-e2e-install-config": {
       "path": "packages/tddy-e2e/install-config",

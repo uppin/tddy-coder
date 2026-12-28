@@ -13637,7 +13637,6 @@ name = "tddy-e2e"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "clap",
  "crossterm",
  "env_logger",
@@ -13650,9 +13649,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-livekit",
- "tddy-rpc",
  "tddy-service",
- "tddy-stdio",
  "tddy-tui",
  "tddy-tui-testkit",
  "tddy-workflow-recipes",
@@ -13662,6 +13659,19 @@ dependencies = [
  "tokio-stream",
  "tonic 0.12.3",
  "uuid",
+]
+
+[[package]]
+name = "tddy-e2e-coder"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "prost 0.13.5",
+ "tddy-e2e-wire",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+ "tonic 0.12.3",
 ]
 
 [[package]]
@@ -13691,6 +13701,15 @@ dependencies = [
  "serial_test",
  "tddy-vm-testkit",
  "tokio",
+]
+
+[[package]]
+name = "tddy-e2e-wire"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
+ "tonic 0.12.3",
+ "tonic-build",
 ]
 
 [[package]]

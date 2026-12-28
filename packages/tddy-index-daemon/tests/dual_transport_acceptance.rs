@@ -2,7 +2,7 @@
 //!
 //! These spawn the real binary rather than calling into the library, because what is under test is
 //! what a process does: which transports it serves, what it writes to which stream, and what it
-//! exits with. Modelled on `packages/tddy-e2e/tests/stdio_remote_control_acceptance.rs`, which
+//! exits with. Modelled on `packages/tddy-e2e/coder/tests/stdio_remote_control_acceptance.rs`, which
 //! pins the same concurrency claim for `tddy-coder`.
 
 use std::io::{BufRead, BufReader, Write};

@@ -1,0 +1,18 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# `e2e_rig`: a client of the `tddy-coder` program. The program is a runfile (`CARGO_BIN_EXE_tddy-coder`), never a dependency,
+# and the only crate of ours it links is the wire protocol (docs/dev/guides/flat-dependencies.md).
+_SUITES = [
+    "grpc_clarification",
+    "grpc_full_workflow",
+    "stdio_remote_control_acceptance",
+]
+
+tddy_rust_crate(
+    name = "tddy-e2e-coder",
+    testonly = True,
+    # End-to-end tests: CI builds and lints them and does not run them (scripts/bazel-changed.ts).
+    per_test_attrs = {"tests/%s.rs" % suite: {"tags": ["e2e"]} for suite in _SUITES},
+    deps = ["//packages/tddy-e2e/wire:tddy-e2e-wire"],
+    test_bins = {"tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder"},
+)

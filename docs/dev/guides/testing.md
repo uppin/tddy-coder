@@ -457,4 +457,4 @@ running them (tag `e2e`, see [ci.md](./ci.md)), and the `vm` suites are `externa
 
 ## LiveKit and gRPC terminal RPC E2E
 
-End-to-end tests for `StreamTerminalIO`, `VirtualTui`, and Ghostty live in `packages/tddy-e2e`. For protocol behavior, assertion strategies, flaky-test notes, and source references, see [livekit-terminal-rpc-e2e.md](./livekit-terminal-rpc-e2e.md).
+End-to-end tests for `StreamTerminalIO`, `VirtualTui`, and Ghostty live in `packages/tddy-e2e`. The suites that start `tddy-coder` and drive it over gRPC and stdio live in `packages/tddy-e2e/coder`, the e2e rig `tddy-e2e-coder`, which links only the wire protocol in `packages/tddy-e2e/wire` (see [flat-dependencies.md](./flat-dependencies.md#the-classes)). For protocol behavior, assertion strategies, flaky-test notes, and source references, see [livekit-terminal-rpc-e2e.md](./livekit-terminal-rpc-e2e.md).

@@ -14,7 +14,7 @@ HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 
 import guard  # noqa: E402
-from guard import DEEP, FOR_TESTS, INTERFACE, LEAF, PRODUCTION, TEST_ONLY, WIRING, Allowed  # noqa: E402
+from guard import DEEP, FOR_TESTS, INTERFACE, LEAF, PRODUCTION, RIG, TEST_ONLY, WIRE, WIRING, Allowed  # noqa: E402
 
 # The lock of the allowlist: the rows of tools/flat-dependencies/allowlist.json, each with its number. A change that
 # cuts an edge deletes its line here and its row there, in the same commit. Nobody adds a line: a pull request that
@@ -929,6 +929,72 @@ class Rule(unittest.TestCase):
             edge("tddy-memory", "tddy-one", TEST_ONLY),
             "tddy-memory (library for tests) depends on tddy-one (deep module), in its tests only.",
             classes=self.WITH_MEMORY,
+        )
+
+    # An e2e rig is a client of programs: it links their wire protocol, and the programs are its runfiles.
+    WITH_RIG = [
+        *CLASSES.items(),
+        ("tddy-e2e/wire", WIRE),
+        ("tddy-e2e/coder", RIG),
+        ("tddy-e2e/screen", RIG),
+        ("tddy-e2e/memory", FOR_TESTS),
+    ]
+    A_RIG = "//packages/tddy-e2e/coder:tddy-e2e-coder"
+    THE_WIRE = "//packages/tddy-e2e/wire:tddy-e2e-wire"
+
+    def test_an_e2e_rig_may_use_a_wire_protocol_and_another_rig(self):
+        self.assert_problems(
+            to(self.A_RIG, self.THE_WIRE, TEST_ONLY)
+            | to(self.A_RIG, "//packages/tddy-e2e/screen:tddy-e2e-screen", TEST_ONLY)
+            | to("//packages/tddy-e2e/coder:test-flow", self.THE_WIRE, TEST_ONLY),
+            classes=self.WITH_RIG,
+        )
+
+    def test_an_e2e_rig_on_anything_else_is_a_problem(self):
+        for other in (
+            "//packages/tddy-one:tddy-one",
+            "//packages/tddy-one/api:api",
+            "//packages/tddy-lib:tddy-lib",
+            "//packages/tddy-top:tddy-top",
+            "//packages/tddy-e2e/memory:tddy-e2e-memory",
+        ):
+            with self.subTest(other):
+                self.assert_problems(
+                    to(self.A_RIG, other, TEST_ONLY),
+                    "An e2e rig depends on wire-protocol targets and other rigs only. A test that needs a crate "
+                    "is an integration test",
+                    classes=self.WITH_RIG,
+                )
+
+    def test_a_wire_protocol_on_anything_of_ours_is_a_problem(self):
+        for other in ("//packages/tddy-lib:tddy-lib", "//packages/tddy-one/api:api", self.A_RIG):
+            with self.subTest(other):
+                self.assert_problems(
+                    to(self.THE_WIRE, other, TEST_ONLY),
+                    "A wire-protocol target depends on no crate of this repository",
+                    classes=self.WITH_RIG,
+                )
+
+    def test_only_a_rig_may_use_a_rig_or_its_wire_protocol(self):
+        for other in (self.A_RIG, self.THE_WIRE):
+            with self.subTest(other):
+                self.assert_problems(
+                    to("//packages/tddy-one:test-a", other, TEST_ONLY),
+                    "Only an e2e rig may depend on an e2e rig or its wire protocol",
+                    classes=self.WITH_RIG,
+                )
+
+    def test_a_rig_that_is_not_testonly_is_a_problem(self):
+        self.assert_problems(to(self.A_RIG, self.THE_WIRE), "Set `testonly = True`", classes=self.WITH_RIG)
+
+    def test_no_row_permits_an_edge_of_a_rig(self):
+        row = Allowed("T1", TEST_ONLY, ("tddy-e2e/coder", "tddy-lib"))
+        self.assert_problems(
+            to(self.A_RIG, "//packages/tddy-lib:tddy-lib", TEST_ONLY),
+            "An e2e rig depends on wire-protocol targets and other rigs only",
+            "T1 of the allowlist cannot permit the edge",
+            allowed=[row],
+            classes=self.WITH_RIG,
         )
 
     def test_the_text_names_every_target(self):

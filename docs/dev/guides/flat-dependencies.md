@@ -30,9 +30,17 @@ named `api` is an _Interface_, whatever the class of the package it is in.
 | **Deep module** (`deep_module`; a _behaviour crate_) | A crate that holds domain behaviour behind a small interface: it takes decisions, keeps state, does I/O or turns one kind of data into another. | Libraries, contracts and interfaces. **Never what implements another deep module.** |
 | **Wiring node** (`wiring`; a _composition root_) | A program or adapter host that builds the modules, fills each port with an adapter, attaches listeners and chooses which implementation is used. It holds composition and translation, and takes no domain decision. | Anything |
 | **Wiring node (tests only)** (`wiring_tests_only`) | A package that holds only tests which need several real modules together, or the `testonly` library that several such test programs share. | Anything; nothing but tests may depend on it |
+| **Wire-protocol target** (`wire_protocol`) | The client types of a program's wire protocol, generated from the `.proto` files of the program, which are data here. Every target is `testonly`. | Nothing of this repository |
+| **E2E rig** (`e2e_rig`) | A client of a program under test: it starts the program Bazel built and speaks its protocols, the way a remote client does. Every target is `testonly`. | Wire-protocol targets and other e2e rigs only. The program it drives is a runfile (`test_bins`), never an edge |
 
 Only a wiring node may depend on a wiring node. A library or contract never depends on an interface, a deep module or a
 wiring node: a type that a library needs belongs to a library.
+
+**The rule for e2e rigs (operator decision, 2026-12-27).** A rig links the wire protocol of the program it drives and
+other rigs, and no other crate of this repository. The program is a runfile, so a change in it rebuilds the program and
+relinks no rig. A test that needs a crate's `:api` is not an e2e rig: it is an **integration test**, and it is named and
+placed as one (`*_acceptance` next to the crates it joins). The guard refuses any other edge of a rig, and any edge of a
+wire-protocol target to a crate of this repository.
 
 A library that starts to hold a domain decision, or a wiring node that starts to hold behaviour, moves to the class that
 fits it. **Changing a package's class to make a violation disappear is itself a violation.** A class that is wrong may be

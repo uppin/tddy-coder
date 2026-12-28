@@ -57,6 +57,8 @@ members = [
     "packages/tddy-session-tool-client",
     "packages/tddy-tui-testkit",
     "packages/tddy-e2e",
+    "packages/tddy-e2e/coder",
+    "packages/tddy-e2e/wire",
     "packages/tddy-e2e/install-config",
     "packages/tddy-e2e/scripts",
     "packages/tddy-e2e/vm",

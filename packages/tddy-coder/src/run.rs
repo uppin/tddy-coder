@@ -3226,11 +3226,8 @@ fn run_full_workflow_tui(
         });
 
     if let Some(port) = args.grpc {
-        let handle = tddy_core::PresenterHandle {
-            event_tx: event_tx.clone(),
-            intent_tx: intent_tx.clone(),
-        };
-        let service = tddy_service::TddyRemoteService::new(handle);
+        // From the view factory, as on every other transport: a client that connects after a question was asked is told it.
+        let service = tddy_service::TddyRemoteService::with_view_factory(view_factory.clone());
         let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(
             fs.clone(),
             view_factory.clone(),
