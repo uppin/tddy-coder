@@ -130,6 +130,7 @@ fn make_service(
     ));
 
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_daemon_config(),
         sessions_base_resolver,
         tddy_data_dir,

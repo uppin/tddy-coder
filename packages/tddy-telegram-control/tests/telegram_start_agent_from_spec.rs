@@ -344,6 +344,7 @@ impl AWorldBuilder {
         let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
         let host_base = sessions_base.clone();
         let host = DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             Arc::new(move |_| Some(host_base.clone())),
             sessions_base.clone(),

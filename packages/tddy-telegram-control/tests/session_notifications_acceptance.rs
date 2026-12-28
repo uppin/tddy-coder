@@ -154,6 +154,7 @@ fn a_service_with_both_subscribers(
         .with_subscriber(indicators);
 
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         a_daemon_config(),
         sessions_base_resolver,
         tddy_data_dir,
