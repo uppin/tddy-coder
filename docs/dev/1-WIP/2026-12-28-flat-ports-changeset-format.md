@@ -117,10 +117,10 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class (`api/` takes no row: the guard classes a target named `api`; `format` and `fixtures` have theirs)
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated
 
 ## Technical Changes
@@ -157,6 +157,11 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **`WorkflowError` stays in the session-store `:api`** (flat-api n4), not moved into `tddy-workflow`: n7 already depends on it there.
 - **On flat-api n7 (#1462)**: the stack session-store-api continues with this node; its api names session-store errors.
 - **The `tddy-graph` context merge stays** in the implementation.
+- **Green (this stage)**: the record values, their codecs and the on-disk work-queue store live in the `format` library, and the `:api` re-exports them — as planned (api holds the models, format is no-I/O codecs) the guard cannot pass: the fixtures part is a library for tests, and a library for tests may depend on libraries and contracts only, never the interface, while every fixture takes `Changeset`, `WorkQueue`, `SessionMetadata` or the work-queue store. The api keeps the guide's interface surface — the `.session.yaml` port I/O that reports the store interface's `WorkflowError`. The store's I/O in a `library` is the one guide-row deviation, named in the `crates.json` note. Alternatives: fixtures on the `:api` (no row may hold that edge), fixtures re-writing the layouts (duplicate serializers), the models as implementation methods (fixtures could not name them).
+- **Green**: `WorkQueue::topo_order` and `base_ref_for_spawn` become the implementation's `WorkQueueGraph` trait — they return the store interface's `WorkflowError`, which the format library may not name, and a library type's inherent methods are only its own crate's. Callers add one `use` line; `display_order` (pure) stays a method over the error-free Kahn sort the trait shares.
+- **Green**: the fixtures' layout writes go through the port directly — `seed_session_stack`/`stack_on_disk`/`queue_id_of` over the format library's `SessionWorkQueues`, the initial `.session.yaml`/`changeset.yaml` writes through the shared `SessionMetadata::initial_tool` constructor and the same `serde_yaml` + `fs.write_atomic` calls the store's writers make. Identical bytes for the same inputs; the error mapping the implementation's wrappers do is dropped inside fixtures (they `.expect()`); test assertions unchanged.
+- **Green**: `repo_root_for_session` stays in the implementation (it reads `changeset.yaml` through the implementation's `read_changeset_on`); the other five `.session.yaml` I/O functions moved to the `:api` as the record's codec half.
+- **Green**: the `test-support` feature is gone from `tddy-changeset`'s manifest — the fixtures crate replaces it; every crate that turned the feature on dev-deps `tddy-changeset-fixtures`.
 
 ## TODO
 
@@ -165,6 +170,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
