@@ -21,7 +21,10 @@
 //!
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Remote daemon: tool execution
 
-use tddy_task::TaskRegistry;
+use std::sync::Arc;
+
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::{execute_tool, EDITED_REGION_CONTEXT_LINES};
 use tempfile::TempDir;
 
@@ -54,7 +57,7 @@ async fn replace(worktree: &TempDir, old: &str, new: &str) -> serde_json::Value 
         worktree.path(),
         "StrReplace",
         &serde_json::json!({ "path": A_FILE, "old_string": old, "new_string": new }).to_string(),
-        &TaskRegistry::new(),
+        &MemTasks::new(),
         "str-replace-region-test",
     )
     .await;

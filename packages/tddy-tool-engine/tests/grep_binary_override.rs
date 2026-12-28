@@ -9,7 +9,10 @@
 
 use std::path::Path;
 
-use tddy_task::TaskRegistry;
+use std::sync::Arc;
+
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_tool_engine::execute_tool;
 
@@ -41,7 +44,7 @@ async fn the_match_a_grep_reports() -> String {
         worktree.path(),
         "Grep",
         &serde_json::json!({ "pattern": "anything" }).to_string(),
-        &TaskRegistry::default(),
+        &MemTasks::new(),
         "grep-binary-test",
     )
     .await;

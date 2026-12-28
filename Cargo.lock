@@ -15590,6 +15590,8 @@ dependencies = [
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-terminal",
  "tddy-testing-commons",
  "tempfile",
  "tokio",
@@ -15651,11 +15653,25 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-lifecycle",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-terminal",
  "tddy-testing-commons",
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-tool-engine-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tddy-fs-testing",
+ "tddy-task",
+ "tddy-tool-engine",
  "tempfile",
  "tokio",
 ]

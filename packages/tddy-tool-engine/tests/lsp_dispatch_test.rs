@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tddy_core::toolcall::lsp::{register_lsp_executor, LspExecutor, LspQuery};
-use tddy_task::TaskRegistry;
+
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 
 struct EchoExecutor;
@@ -46,7 +48,7 @@ impl LspExecutor for EchoExecutor {
 async fn dispatches_the_lsp_definition_tool_to_the_registered_executor() {
     // Given a registered LSP executor
     register_lsp_executor(Arc::new(EchoExecutor));
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When an agent invokes the LspDefinition tool
     let outcome = execute_tool(
@@ -82,7 +84,7 @@ async fn dispatches_the_lsp_definition_tool_to_the_registered_executor() {
 async fn read_lints_routes_to_the_registered_executors_workspace_diagnostics() {
     // Given a registered LSP executor available for the repo
     register_lsp_executor(Arc::new(EchoExecutor));
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When ReadLints is invoked
     let outcome = execute_tool(

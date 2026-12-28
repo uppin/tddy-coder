@@ -28,8 +28,11 @@
 
 use std::io::Write;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::time::Duration;
-use tddy_task::TaskRegistry;
+
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 use tempfile::TempDir;
 
@@ -81,7 +84,7 @@ const BACKGROUND_AWAIT_MS: u64 = 2_000;
 /// job could reach the parent's standard input.
 fn run_as_spawn_host(command: &str, block_until_ms: u64) -> ! {
     let worktree = TempDir::new().expect("a worktree to run in");
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -167,7 +170,7 @@ fn run_as_grep_spawn_host(pattern: &str) -> ! {
         ),
     );
 
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -432,7 +435,7 @@ async fn a_shell_command_that_outlives_its_budget_leaves_no_descendant_running()
             "block_until_ms": IMPATIENT_BUDGET_MS,
         })
         .to_string(),
-        &TaskRegistry::new(),
+        &MemTasks::new(),
         "shell-containment-test",
     )
     .await;

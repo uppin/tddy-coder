@@ -5,7 +5,7 @@
 //! touching the daemon's own process or filesystem.
 
 use tddy_core::{contain_remote_path, shell_single_quote};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 use super::Shell;
 use crate::ToolOutcome;
@@ -15,7 +15,7 @@ pub(super) async fn execute_tool_on_remote_shell(
     shell: &dyn Shell,
     tool_name: &str,
     args_json: &str,
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
 ) -> ToolOutcome {
     let args: serde_json::Value = match serde_json::from_str(args_json) {
@@ -31,8 +31,8 @@ pub(super) async fn execute_tool_on_remote_shell(
         "Delete" => remote_tool_delete(shell, &args).await,
         "Grep" => remote_tool_grep(shell, &args).await,
         "Glob" => remote_tool_glob(shell, &args).await,
-        "Shell" => remote_tool_shell(shell, &args, registry, session_id, &kind).await,
-        "Await" => crate::shell_tool::tool_await(&args, registry).await,
+        "Shell" => remote_tool_shell(shell, &args, tasks, session_id, &kind).await,
+        "Await" => crate::shell_tool::tool_await(&args, tasks).await,
         "ReadLints" => ToolOutcome::err("ReadLints: not available over RemoteShell"),
         "LspDiagnostics" | "LspDefinition" | "LspReferences" | "LspHover" | "LspSymbols" => {
             ToolOutcome::err(format!("{tool_name}: not available over RemoteShell"))
@@ -48,8 +48,7 @@ pub(super) async fn execute_tool_on_remote_shell(
         return outcome;
     }
 
-    let task_id =
-        crate::shell_tool::register_sync_task(registry, session_id, &kind, &outcome).await;
+    let task_id = crate::shell_tool::register_sync_task(tasks, session_id, &kind, &outcome).await;
     ToolOutcome {
         result_json: outcome.result_json,
         is_error: outcome.is_error,
@@ -232,7 +231,7 @@ async fn remote_tool_glob(shell: &dyn Shell, args: &serde_json::Value) -> ToolOu
 async fn remote_tool_shell(
     shell: &dyn Shell,
     args: &serde_json::Value,
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
     kind: &str,
 ) -> ToolOutcome {
@@ -263,7 +262,7 @@ async fn remote_tool_shell(
                 .to_string(),
             );
             let task_id =
-                crate::shell_tool::register_sync_task(registry, session_id, kind, &outcome).await;
+                crate::shell_tool::register_sync_task(tasks, session_id, kind, &outcome).await;
             ToolOutcome {
                 job_id: task_id,
                 ..outcome

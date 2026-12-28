@@ -19,7 +19,10 @@
 //!
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Remote daemon: tool execution
 
-use tddy_task::TaskRegistry;
+use std::sync::Arc;
+
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::{execute_tool, tool_catalog};
 use tempfile::TempDir;
 
@@ -55,7 +58,7 @@ async fn run(worktree: &TempDir, tool: &str, args: serde_json::Value) -> SearchR
         worktree.path(),
         tool,
         &args.to_string(),
-        &TaskRegistry::new(),
+        &MemTasks::new(),
         "search-window-test",
     )
     .await;

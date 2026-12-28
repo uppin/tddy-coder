@@ -13,7 +13,10 @@
 //!
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Remote daemon: tool execution
 
-use tddy_task::TaskRegistry;
+use std::sync::Arc;
+
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 use tempfile::TempDir;
 
@@ -69,7 +72,7 @@ impl AReadCall {
             self.worktree.path(),
             "Read",
             &args.to_string(),
-            &TaskRegistry::new(),
+            &MemTasks::new(),
             "read-window-test",
         )
         .await;
@@ -175,7 +178,7 @@ async fn reading_without_a_window_returns_the_whole_file_unchanged() {
         worktree.path(),
         "Read",
         &serde_json::json!({ "path": A_FILE }).to_string(),
-        &TaskRegistry::new(),
+        &MemTasks::new(),
         "read-window-test",
     )
     .await;
