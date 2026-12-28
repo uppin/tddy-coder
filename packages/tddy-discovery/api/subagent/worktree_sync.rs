@@ -1,19 +1,19 @@
 //! Bringing a conversation's worktree up to the caller's current files before a turn.
 //!
 //! The usual hand-off — the subagent finishes, the caller takes some of the work and edits files
-//! itself, then prompts or resumes the conversation — would otherwise send the subagent back into a
-//! tree the caller no longer has. Before every turn the conversation asks the host that owns its
-//! worktree, through this port, to merge the caller's current files in
-//! (`tddy_subagent_worktree::ConversationWorktree::sync_with_caller`). A merge is announced to the
-//! model with [`sync_notice`]; a conflict refuses the turn before any model call.
+//! itself, then prompts or resumes the conversation — would otherwise send the subagent back into
+//! a tree the caller no longer has. Before every turn the conversation asks the host that owns its
+//! worktree, through this port, to merge the caller's current files in. A merge is announced to
+//! the model with [`sync_notice`]; a conflict refuses the turn before any model call.
 
 use std::borrow::Cow;
 
 use async_trait::async_trait;
 
-pub use tddy_subagent_worktree::{WorktreeSync, SYNC_NOTICE_PATHS};
+pub use tddy_subagent_worktree_api::api::sync::{WorktreeSync, SYNC_NOTICE_PATHS};
 
-use super::{SubagentError, TurnRequest};
+use super::turn_request::TurnRequest;
+use super::SubagentError;
 
 /// What the host answered a sync with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,7 +116,7 @@ fn shown_path(path: &str) -> Cow<'_, str> {
 /// Ask `port` to take the caller's current files in, when this turn syncs and there is a port: what
 /// was merged, `None` when nothing was, or the refusal (naming `rewind`, what the turn already did)
 /// when the merge conflicts.
-pub(super) async fn take_in_callers_files(
+pub async fn take_in_callers_files(
     port: Option<&dyn WorktreeSyncPort>,
     request: &TurnRequest,
     rewind: Option<RewindApplied>,
@@ -136,7 +136,7 @@ pub(super) async fn take_in_callers_files(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_subagent_worktree::{FileCounts, LineCounts};
+    use tddy_subagent_worktree_api::api::change_facts::{FileCounts, LineCounts};
 
     fn a_sync_of(paths: &[&str], more_paths: usize) -> WorktreeSync {
         WorktreeSync {

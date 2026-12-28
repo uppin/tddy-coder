@@ -1,8 +1,14 @@
 //! What a caller asks a conversation to do next: ask a new question, carry on where it stopped, or
 //! go back to a named message and try again — each optionally within a turn budget of the caller's
 //! choosing.
+//!
+//! The turn budget a request actually runs under is the implementation's clamp (`budget_within`),
+//! applied where the def's own budget is known.
 
+use super::permission::PermissionAnswer;
+use super::replacement::Replacement;
 use super::transcript::MessageId;
+use super::yield_condition::YieldCondition;
 
 /// The most turns one call may spend, whatever it asks for.
 ///
@@ -32,13 +38,13 @@ pub struct TurnRequest {
     correction: Option<String>,
     max_turns: Option<u32>,
     /// The conditions on a tool call that stop this turn at that call and hand control back to
-    /// the caller ([`crate::subagent::yield_condition`]). For **this** turn only, never the
+    /// the caller ([`super::yield_condition`]). For **this** turn only, never the
     /// conversation.
-    yield_conditions: Vec<super::yield_condition::YieldCondition>,
+    yield_conditions: Vec<YieldCondition>,
     /// A caller-provided tool call and its result, appended after the original (yielded) call —
-    /// the keep-original + append replacement
-    /// ([`crate::subagent::replacement::Replacement`]). Never dispatched; recorded as history.
-    replacement: Option<super::replacement::Replacement>,
+    /// the keep-original + append replacement ([`super::replacement::Replacement`]). Never
+    /// dispatched; recorded as history.
+    replacement: Option<Replacement>,
     /// The caller asked that a rewind leave the conversation's worktree as it is
     /// (`resetWorktree: false`).
     keep_worktree: bool,
@@ -47,7 +53,7 @@ pub struct TurnRequest {
     skip_sync: bool,
     /// The answer to the conversation's pending permission request — a coding agent's turn
     /// continues with it. Refused by a model-loop session, which never asks.
-    permission_answer: Option<super::permission::PermissionAnswer>,
+    permission_answer: Option<PermissionAnswer>,
     /// The pending permission request the caller handed to the user: the turn waits for the user's
     /// answer (or the caller's own, whichever comes first) instead of answering it.
     permission_deferred_to_user: Option<String>,
@@ -81,7 +87,7 @@ impl TurnRequest {
     }
 
     /// Answer the conversation's pending permission request, continuing the turn it paused.
-    pub fn with_permission_answer(mut self, answer: super::permission::PermissionAnswer) -> Self {
+    pub fn with_permission_answer(mut self, answer: PermissionAnswer) -> Self {
         self.permission_answer = Some(answer);
         self
     }
@@ -99,7 +105,7 @@ impl TurnRequest {
     }
 
     /// The permission answer this turn carries, if any.
-    pub fn permission_answer(&self) -> Option<&super::permission::PermissionAnswer> {
+    pub fn permission_answer(&self) -> Option<&PermissionAnswer> {
         self.permission_answer.as_ref()
     }
 
@@ -154,29 +160,26 @@ impl TurnRequest {
 
     /// Yield this turn back to the caller the moment one of `conditions` fires on a tool call —
     /// for this call only, never the conversation.
-    pub fn with_yield_conditions(
-        mut self,
-        conditions: Vec<super::yield_condition::YieldCondition>,
-    ) -> Self {
+    pub fn with_yield_conditions(mut self, conditions: Vec<YieldCondition>) -> Self {
         self.yield_conditions = conditions;
         self
     }
 
     /// The conditions this turn watches tool calls for; empty when the caller set none.
-    pub fn yield_conditions(&self) -> &[super::yield_condition::YieldCondition] {
+    pub fn yield_conditions(&self) -> &[YieldCondition] {
         &self.yield_conditions
     }
 
     /// Append `replacement`'s call and result after the conversation's last message — resume-only
     /// (a fresh prompt has nothing to replace), and after any rewind and correction, in that
     /// order.
-    pub fn with_replacement(mut self, replacement: super::replacement::Replacement) -> Self {
+    pub fn with_replacement(mut self, replacement: Replacement) -> Self {
         self.replacement = Some(replacement);
         self
     }
 
     /// The replacement this resume appends, when it carries one.
-    pub fn replacement(&self) -> Option<&super::replacement::Replacement> {
+    pub fn replacement(&self) -> Option<&Replacement> {
         self.replacement.as_ref()
     }
 
@@ -198,127 +201,5 @@ impl TurnRequest {
     /// The turn budget the caller asked for, before the ceiling is applied.
     pub fn requested_max_turns(&self) -> Option<u32> {
         self.max_turns
-    }
-
-    /// The budget this call actually runs under, given the agent definition's own.
-    ///
-    /// The caller's choice wins where it made one, because it is choosing how long *this* search
-    /// may take rather than what the agent runs against — the endpoint, model and credential stay
-    /// the operator's alone. Only the caller's figure meets the bounds: the definition's budget is
-    /// the operator's own configuration, and clamping it here would quietly override a deliberate
-    /// setting nobody in this call asked to change.
-    ///
-    /// **The floor matters as much as the ceiling, and for a sharper reason.** The turn loop runs
-    /// `0..turns`, so a budget of zero runs no turns: nothing is read, no tool call fails, and the
-    /// total-outage guard — which fires on a failure having *happened* — has nothing to fire on.
-    /// Control then reaches the synthesis turn, which asks a model to cite file:line locations
-    /// against a history holding only the prompt. That is the 2026-09-26 fabrication reached
-    /// through a caller-controlled field with no tool outage anywhere, so zero is clamped up to
-    /// one rather than passed through.
-    pub(crate) fn budget_within(&self, definitions_budget: u32) -> TurnBudget {
-        match self.max_turns {
-            None => TurnBudget {
-                turns: definitions_budget,
-                clamped_to: None,
-            },
-            Some(asked) if asked > SUBAGENT_MAX_TURNS_CEILING => TurnBudget {
-                turns: SUBAGENT_MAX_TURNS_CEILING,
-                clamped_to: Some(SUBAGENT_MAX_TURNS_CEILING),
-            },
-            Some(asked) if asked < SUBAGENT_MIN_TURNS => TurnBudget {
-                turns: SUBAGENT_MIN_TURNS,
-                clamped_to: Some(SUBAGENT_MIN_TURNS),
-            },
-            Some(asked) => TurnBudget {
-                turns: asked,
-                clamped_to: None,
-            },
-        }
-    }
-}
-
-/// How many turns one call may spend, and whether the ceiling cut the caller's request down.
-pub(crate) struct TurnBudget {
-    pub(crate) turns: u32,
-    /// The budget actually applied, when it is smaller than the one asked for; `None` when the
-    /// caller got what it asked for, so the field means something whenever it is set.
-    pub(crate) clamped_to: Option<u32>,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const THE_DEFINITIONS_BUDGET: u32 = 10;
-
-    #[test]
-    fn a_request_with_no_budget_of_its_own_runs_on_the_definitions() {
-        // Given / When
-        let budget = TurnRequest::prompting("find it").budget_within(THE_DEFINITIONS_BUDGET);
-
-        // Then
-        assert_eq!(budget.turns, THE_DEFINITIONS_BUDGET);
-        assert_eq!(budget.clamped_to, None);
-    }
-
-    #[test]
-    fn a_callers_budget_replaces_the_definitions() {
-        // Given / When
-        let budget = TurnRequest::prompting("find it")
-            .within_turns(7)
-            .budget_within(THE_DEFINITIONS_BUDGET);
-
-        // Then
-        assert_eq!(budget.turns, 7);
-        assert_eq!(budget.clamped_to, None);
-    }
-
-    #[test]
-    fn a_budget_above_the_ceiling_is_cut_to_it_and_says_so() {
-        // Given / When
-        let budget = TurnRequest::prompting("find it")
-            .within_turns(SUBAGENT_MAX_TURNS_CEILING * 10)
-            .budget_within(THE_DEFINITIONS_BUDGET);
-
-        // Then
-        assert_eq!(budget.turns, SUBAGENT_MAX_TURNS_CEILING);
-        assert_eq!(budget.clamped_to, Some(SUBAGENT_MAX_TURNS_CEILING));
-    }
-
-    #[test]
-    fn a_definitions_budget_above_the_ceiling_is_the_operators_choice_and_stands() {
-        // Given a definition an operator wrote a large budget into, and a caller that asks for
-        // nothing
-        // When
-        let budget = TurnRequest::resuming().budget_within(SUBAGENT_MAX_TURNS_CEILING * 2);
-
-        // Then
-        assert_eq!(budget.turns, SUBAGENT_MAX_TURNS_CEILING * 2);
-        assert_eq!(budget.clamped_to, None);
-    }
-
-    #[test]
-    fn a_rewind_takes_the_worktree_back_by_default() {
-        assert!(TurnRequest::resuming()
-            .from_message(MessageId::from("m3".to_string()))
-            .resets_worktree());
-    }
-
-    #[test]
-    fn keeping_the_worktree_opts_a_rewind_out_of_the_reset() {
-        assert!(!TurnRequest::resuming()
-            .from_message(MessageId::from("m3".to_string()))
-            .keeping_worktree()
-            .resets_worktree());
-    }
-
-    #[test]
-    fn a_turn_takes_in_the_callers_files_by_default() {
-        assert!(TurnRequest::prompting("go on").syncs_worktree());
-    }
-
-    #[test]
-    fn without_sync_turns_the_sync_off() {
-        assert!(!TurnRequest::resuming().without_sync().syncs_worktree());
     }
 }

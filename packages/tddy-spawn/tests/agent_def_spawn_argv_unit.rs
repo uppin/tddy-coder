@@ -13,7 +13,7 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
+use tddy_discovery_api::api::agent_def::{SpecializedAgentDef, SubagentTool};
 use tddy_spawn::spawner::{self, LiveKitCreds, SpawnOptions};
 
 // ---------------------------------------------------------------------------

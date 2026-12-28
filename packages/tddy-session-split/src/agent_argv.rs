@@ -31,7 +31,7 @@ pub fn wire_roster_withdrawals(
         .map(|agent| {
             (
                 agent.name.clone(),
-                tddy_discovery::subagent::normalize_replaced_tools(&agent.replaces),
+                tddy_discovery_api::api::subagent::normalize_replaced_tools(&agent.replaces),
             )
         })
         .collect()
@@ -51,13 +51,13 @@ pub fn roster_seed_env_pairs(
     if roster.agents.is_empty() {
         return Vec::new();
     }
-    vec![tddy_discovery::roster::roster_seed_env(roster)]
+    vec![tddy_discovery_roster_seed::roster_seed_env(roster)]
 }
 
 /// Every tool the roster withdraws from the main agent, once each: the union across its agents,
 /// which is the rule (PRD § Tool replacement, AC19).
 fn withdrawn_tools(withdrawals: &[(String, Vec<String>)]) -> Vec<String> {
-    tddy_discovery::subagent::normalize_replaced_tools(
+    tddy_discovery_api::api::subagent::normalize_replaced_tools(
         &withdrawals
             .iter()
             .flat_map(|(_, tools)| tools.clone())

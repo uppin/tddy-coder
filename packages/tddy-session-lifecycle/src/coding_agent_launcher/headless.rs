@@ -27,7 +27,7 @@ use tddy_core::HeadlessCommand;
 use tddy_core::McpServerSpec;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
-use tddy_discovery::subagent::SubagentError;
+use tddy_discovery_api::api::subagent::SubagentError;
 use tddy_fs::Fs as _;
 use tddy_subagent_worktree::ConversationId;
 

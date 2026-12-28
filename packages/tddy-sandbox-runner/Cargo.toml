@@ -17,7 +17,6 @@ path = "src/main.rs"
 tddy-fs = { path = "../tddy-fs" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-core = { path = "../tddy-core" }
-tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-service-interface = { path = "../tddy-service-interface" }

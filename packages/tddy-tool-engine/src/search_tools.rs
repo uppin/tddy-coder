@@ -13,7 +13,7 @@ const GREP_BUDGET: Duration = Duration::from_secs(30);
 const RG_BINARY_ENV: &str = "TDDY_RG_BINARY";
 
 /// The greatest number of context lines one side of a `Grep` may ask for. Mirrored by
-/// `tddy_discovery::subagent::GREP_CONTEXT_LINE_CEILING` (the crates cannot import each other),
+/// `tddy_discovery_api::api::subagent::GREP_CONTEXT_LINE_CEILING` (the crates cannot import each other),
 /// which rejects a count past it before the codebase is asked; no compile-time assert ties the
 /// two — the mirror is by comment alone, as with `REMOTE_ENGINE_DEFAULT_BLOCK_MS`. The engine
 /// clamps rather than rejects because its own callers are the host, not the model.
@@ -153,7 +153,7 @@ fn fold_context_events(stdout: &str, matches: &mut Vec<serde_json::Value>) {
 }
 
 /// One folded context line as its match entry carries it — `camelCase`, the shape
-/// `tddy_discovery::subagent::ContextLine` serializes on the Local path, so both paths answer
+/// `tddy_discovery_api::api::subagent::ContextLine` serializes on the Local path, so both paths answer
 /// alike.
 fn context_line(line_number: u64, text: &str, relation: &str) -> serde_json::Value {
     serde_json::json!({ "lineNumber": line_number, "text": text, "relation": relation })

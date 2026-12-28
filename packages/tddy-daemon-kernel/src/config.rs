@@ -109,8 +109,10 @@ pub fn sandbox_cgroup_config(config: &DaemonConfig) -> tddy_sandbox_api::api::Cg
 ///
 /// On a default config this is exactly `WarmupOptions::default()` — the config path is a way
 /// to say something different, not a change of production behaviour.
-pub fn agent_warmup_options(config: &DaemonConfig) -> tddy_discovery::warmup::WarmupOptions {
-    tddy_discovery::warmup::WarmupOptions {
+pub fn agent_warmup_options(
+    config: &DaemonConfig,
+) -> tddy_discovery_api::api::warmup::WarmupOptions {
+    tddy_discovery_api::api::warmup::WarmupOptions {
         timeout: Duration::from_secs(config.agent_warmup.timeout_secs.max(1)),
         retry_interval: Duration::from_millis(config.agent_warmup.retry_interval_ms.max(1)),
         request_timeout: Duration::from_secs(config.agent_warmup.request_timeout_secs.max(1)),
@@ -130,7 +132,7 @@ mod startup_and_warmup_timing_tests {
     use super::*;
 
     use crate::config::env_overrides::merge_timing_env;
-    use tddy_discovery::warmup::WarmupOptions;
+    use tddy_discovery_api::api::warmup::WarmupOptions;
 
     fn a_daemon_configured_by(yaml: &str) -> DaemonConfig {
         serde_yaml::from_str(yaml).expect("parse daemon config")

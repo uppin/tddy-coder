@@ -9,7 +9,9 @@
 use std::sync::{Arc, Mutex};
 
 use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
-use tddy_discovery::subagent::{CodebaseAccess, SubagentConfig, SubagentRegistry};
+use tddy_discovery::subagent::{
+    CodebaseAccess, CodebaseAccessExt, SubagentConfig, SubagentRegistry,
+};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

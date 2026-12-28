@@ -24,7 +24,7 @@ use serde_json::Value;
 /// would silently truncate for all of them.
 ///
 /// The 200-line cap that bounds a *subagent's* context lives one layer up, in
-/// `tddy_discovery::subagent` — `window_content` applies it after a Local read, and the managed
+/// `tddy_discovery_api::api::subagent` — `window_content` applies it after a Local read, and the managed
 /// path puts it in the request before the file crosses the wire. So the two are **not** the same
 /// defaults, and should not be made so: this decides what a tool call returns, that decides how
 /// much of it an agent may pull into a model context.

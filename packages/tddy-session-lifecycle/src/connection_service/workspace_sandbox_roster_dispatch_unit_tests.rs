@@ -173,12 +173,32 @@ impl SeededWorkspace {
     }
 
     /// How a roster agent this daemon serves locally reaches the session's files.
-    fn agent_codebase_access(&self) -> tddy_discovery::subagent::CodebaseAccess {
+    fn agent_codebase_access(&self) -> tddy_discovery_api::api::subagent::CodebaseAccess {
         self.service.agent_roster().local_agent_codebase_access(
             &self.session_id,
             &self.session_dir,
             AGENT_ID,
             TEST_TOKEN,
+        )
+    }
+
+    /// One tool call as the agent's loop drives it: the tool name and args handed to the
+    /// managed dispatch [`Self::agent_codebase_access`] holds, answered through the
+    /// interface's own result parser. The same call the discovery crate's loop methods run
+    /// on the `Managed` variant, driven here through the interface crate so this test names
+    /// no implementation.
+    async fn agent_tool_call(
+        &self,
+        tool_name: &str,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, tddy_discovery_api::api::subagent::SubagentError> {
+        let tddy_discovery_api::api::subagent::CodebaseAccess::Managed(dispatch) =
+            self.agent_codebase_access()
+        else {
+            panic!("a roster agent this daemon serves locally holds managed access");
+        };
+        tddy_discovery_api::api::subagent::CodebaseAccess::parse_dispatch_result(
+            &dispatch(tool_name.to_string(), args).await,
         )
     }
 }
@@ -193,8 +213,10 @@ async fn a_roster_agents_mutation_on_a_sandboxed_workspace_session_goes_through_
 
     // When
     let result = workspace
-        .agent_codebase_access()
-        .write("agent-wrote.txt", "from the agent")
+        .agent_tool_call(
+            "Write",
+            serde_json::json!({ "path": "agent-wrote.txt", "contents": "from the agent" }),
+        )
         .await
         .expect("the agent's write must be answered");
 
@@ -219,8 +241,10 @@ async fn a_roster_agents_shell_on_a_sandboxed_workspace_session_goes_through_the
 
     // When
     let result = workspace
-        .agent_codebase_access()
-        .shell("echo hi", Some(5_000))
+        .agent_tool_call(
+            "Shell",
+            serde_json::json!({ "command": "echo hi", "block_until_ms": 5_000 }),
+        )
         .await
         .expect("the agent's shell must be answered");
 
@@ -241,8 +265,10 @@ async fn a_roster_agents_mutation_on_an_unsandboxed_workspace_session_reaches_th
 
     // When
     workspace
-        .agent_codebase_access()
-        .write("agent-wrote.txt", "from the agent")
+        .agent_tool_call(
+            "Write",
+            serde_json::json!({ "path": "agent-wrote.txt", "contents": "from the agent" }),
+        )
         .await
         .expect("the agent's write must be answered");
 

@@ -14,26 +14,15 @@
 //! It is its own type rather than a field on [`crate::agent_def::SpecializedAgentDef`]: that def is
 //! an endpoint (`base_url` is required), and a profile is a harness pointed at an account. A profile
 //! carrying `base_url` or `api_key` is refused at load.
+//!
+//! The profile values and the parsing of text already read live in the crate's interface
+//! ([`crate::api::harness_profile`]), re-exported here; the directory reading is this module's.
 
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-
-/// One harness profile.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct HarnessProfile {
-    pub name: String,
-    #[serde(default)]
-    pub label: Option<String>,
-    /// A tool-session agent id or a CLI session type.
-    pub harness: String,
-    /// The provider account, by id or label, in the starting person's vault. Absent (empty) runs
-    /// the harness on its own vendor.
-    #[serde(default)]
-    pub provider_account: String,
-    pub model: String,
-}
+pub use crate::api::harness_profile::{
+    harness_profile_rows, names_a_harness, parse_harness_profile, HarnessProfile,
+};
 
 /// Every harness profile in `dir`, by file; a file that is not a profile (no `harness:` key) is
 /// skipped silently, and a malformed profile is skipped with a warning naming it.
@@ -74,31 +63,4 @@ pub fn load_harness_profiles_on(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Ve
         }
     }
     profiles
-}
-
-/// Parse one profile, refusing a document that is not one, or one that also names an endpoint.
-pub fn parse_harness_profile(yaml: &str) -> Result<HarnessProfile, String> {
-    if !names_a_harness(yaml)? {
-        return Err("not a harness profile: it has no `harness:` key".to_string());
-    }
-    serde_yaml::from_str(yaml).map_err(|e| e.to_string())
-}
-
-/// Whether `yaml` carries a `harness:` key. A document that is not YAML at all is an error, not a
-/// `false`: a profile with a syntax error must not be taken for an OpenAI-loop definition.
-pub fn names_a_harness(yaml: &str) -> Result<bool, String> {
-    let document: serde_yaml::Value = serde_yaml::from_str(yaml).map_err(|e| e.to_string())?;
-    Ok(document.get("harness").is_some())
-}
-
-/// The agent-list rows (`id`, `label`) profiles add: the profile's name, and its label or name.
-#[must_use]
-pub fn harness_profile_rows(profiles: &[HarnessProfile]) -> Vec<(String, String)> {
-    profiles
-        .iter()
-        .map(|profile| {
-            let label = profile.label.as_deref().unwrap_or(&profile.name);
-            (profile.name.clone(), label.to_string())
-        })
-        .collect()
 }

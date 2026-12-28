@@ -41,14 +41,14 @@ pub struct Replacement {
 /// the model could have made.
 ///
 /// Not `yield_condition`'s nine: that list is the vocabulary
-/// [`result_summary::summarize`](crate::subagent::result_summary::summarize) can name, and a
+/// [`result_summary::summarize`](super::result_summary::summarize) can name, and a
 /// replacement's result is the caller's own text — no dispatch ran, so no summary ever reads it.
 /// `SEMANTIC_SEARCH` is recordable without being summarizable, and a replacement of one is legal.
 fn known_tools() -> Vec<String> {
-    crate::openai::discovery_tool_definitions()
+    crate::api::openai::discovery_tool_definitions()
         .into_iter()
-        .chain(crate::openai::mutation_tool_definitions())
-        .chain(crate::openai::engine_tool_definitions())
+        .chain(crate::api::openai::mutation_tool_definitions())
+        .chain(crate::api::openai::engine_tool_definitions())
         .map(|definition| definition.function.name)
         .collect()
 }

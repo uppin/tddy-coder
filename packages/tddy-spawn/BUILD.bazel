@@ -14,7 +14,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-coder",
-        "//packages/tddy-discovery",
+        "//packages/tddy-discovery/api:api",
         "//packages/tddy-fs-testing",
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-testing-commons",
