@@ -121,7 +121,7 @@ tddy_rust_crate(
         "tests/sandboxed_session_lifecycle_acceptance.rs": "seatbelt",
     },
     per_test_data = {
-        "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs:specs"],
+        "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs/files:specs"],
         "tests/no_agent_name_gates.rs": ["//:workspace-cargo-files"],
     },
     # The suites find `tddy-acp-stub`, `tddy-demo-tui` and `tddy-tools` through `TDDY_WORKSPACE_BIN_DIR`, and a sandboxed

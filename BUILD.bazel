@@ -233,6 +233,7 @@ filegroup(
         ":cargo-files-off-bazel",
         "Cargo.lock",
         "Cargo.toml",
+        "//packages/tddy-coding-agent-specs/files:tddy-coding-agent-specs-files-cargo-files",
         "//packages/tddy-daemon-rpc/whole/wiring-tests:tddy-daemon-rpc-whole-wiring-tests-cargo-files",
         # Nested below `packages/tddy-desktop` and named unlike its path, so not one of `_ON_BAZEL`'s.
         "//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files",
@@ -273,6 +274,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-actions/contract",
     "tddy-actions/testing",
     "tddy-automations/api",
+    "tddy-coding-agent-specs/files",
     "tddy-credential-sync/api",
     "tddy-credentials/api",
     "tddy-daemon-livekit/api",
