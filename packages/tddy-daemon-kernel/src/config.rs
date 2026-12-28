@@ -109,7 +109,9 @@ pub fn sandbox_cgroup_config(config: &DaemonConfig) -> tddy_sandbox_api::api::Cg
 ///
 /// On a default config this is exactly `WarmupOptions::default()` — the config path is a way
 /// to say something different, not a change of production behaviour.
-pub fn agent_warmup_options(config: &DaemonConfig) -> tddy_discovery_api::api::warmup::WarmupOptions {
+pub fn agent_warmup_options(
+    config: &DaemonConfig,
+) -> tddy_discovery_api::api::warmup::WarmupOptions {
     tddy_discovery_api::api::warmup::WarmupOptions {
         timeout: Duration::from_secs(config.agent_warmup.timeout_secs.max(1)),
         retry_interval: Duration::from_millis(config.agent_warmup.retry_interval_ms.max(1)),
