@@ -463,10 +463,15 @@ CI script tests and this check — run with the same tool versions:
 scripts/run-ci-script-checks.sh            # both halves; `script-tests` or `generated-code` for one
 ```
 
-The script installs `bun` and the tools `bun.lock` names from the private npm
-registry into `${XDG_CACHE_HOME:-$HOME/.cache}/tddy/ci-script-tools/<key>`, so a
-run needs no repository `node_modules` (`vite-prebundle.test.ts` is reported as
-not run without one) and a second run installs nothing.
+The script downloads `bun` from the private npm registry, checks it against a
+pinned hash, and lets it install the tools `bun.lock` names into
+`${XDG_CACHE_HOME:-$HOME/.cache}/tddy/ci-script-tools/<key>`, so a run needs no
+repository `node_modules` (`vite-prebundle.test.ts` is reported as not run
+without one) and a second run installs nothing.
+
+bun is the only package manager here: `scripts/no-npm-no-yarn.test.ts` fails when
+a script, a workflow, a `package.json`, a Bazel file or a Rust program calls
+`npm`, `npx`, `yarn` or `corepack`. Run a package's program with `bunx`.
 
 `buf` and `protoc-gen-es` come from `node_modules/.bin`, pinned by `bun.lock`.
 The nix shell also carries a `buf`, deliberately not used: a second version would
