@@ -353,9 +353,16 @@ jobs:
           ./scripts/run-ci-script-checks.test.ts
           ./scripts/no-npm-no-yarn.test.ts
           ./scripts/cursor-agent-ensure.test.ts
+          ./scripts/web-lockfile.test.ts
+          ./scripts/bazel-host-registry.test.ts
+          ./scripts/bazel-web.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
+
+      # Bazel's npm lock against bun.lock, the versions it is derived from.
+      - name: Check the web lock
+        run: ./dev bun scripts/web-lockfile.ts check
 
   # The check the ruleset requires, red unless the job above succeeded. No other job may carry its name: a skipped
   # check satisfies the ruleset, and the job above is skipped on a draft. In a cancelled run it takes another name, so

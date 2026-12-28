@@ -894,9 +894,11 @@ jobs:
 
       - name: Fetch what every target needs
         # With the lint's aspects and its rustfmt wrapper, whose toolchains `//...` alone does not name.
+        # Without the npm packages, which only the web packages use: `Web tests` keeps those. The root package
+        # links them in targets that carry no tag, and has none that needs another download.
         run: >-
-          scripts/bazel-run.sh build --nobuild --keep_going --config=lint --config=format --
-          //... @rules_rust//tools/upstream_wrapper:rustfmt
+          scripts/bazel-run.sh build --nobuild --keep_going --config=lint --config=format --build_tag_filters=-web --
+          //... -//:all @rules_rust//tools/upstream_wrapper:rustfmt
 
       # Trim the repository cache (downloads, keyed by checksum) to this run's working set and check the
       # ceiling; `save=false` above it. Bazel touches a download on every cache hit, so what this run
