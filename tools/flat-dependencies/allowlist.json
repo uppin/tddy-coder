@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "description": "The allowlist of today's violations of the flat-dependency rule (docs/dev/guides/flat-dependencies.md § Allowlist). Only deep module -> deep module edges may stand here: P rows are edges of a program or library, T rows edges that only tests have. The list may only shrink: the change that cuts an edge deletes its row here and its line in MAY_STAY of tools/flat-dependencies/guard_test.py in the same commit. A new row is forbidden, and the number of a deleted row is never used again. `waits_for` names the pull request that brings a crate of the row onto Bazel; until then the guard cannot see the edge.",
+  "description": "The allowlist of today's violations of the flat-dependency rule (docs/dev/guides/flat-dependencies.md \u00a7 Allowlist). Only deep module -> deep module edges may stand here: P rows are edges of a program or library, T rows edges that only tests have. The list may only shrink: the change that cuts an edge deletes its row here and its line in MAY_STAY of tools/flat-dependencies/guard_test.py in the same commit. A new row is forbidden, and the number of a deleted row is never used again. `waits_for` names the pull request that brings a crate of the row onto Bazel; until then the guard cannot see the edge.",
   "rows": [
     {
       "row": "P1",
