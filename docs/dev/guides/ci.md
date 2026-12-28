@@ -31,6 +31,15 @@ jobs never start and all three checks are red. A test that does not compile turn
 longer compiles, unless it is part of a program whose rigs run, and a link error in a program no test starts. **Linted but neither linked nor run:** tests that need
 something of the host (tag `external`), the LiveKit suite of the e2e rigs among them.
 
+**A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
+commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
+required names, in red, and they block nothing: the other run decides. A commit that has only a cancelled run cannot
+merge, because its required checks are missing. Start its run again (`gh run rerun <id>`). A job that ran into its time limit
+may count as cancelled too.
+
+On a draft that is not built, these three jobs are skipped, and GitHub shows the name of a skipped job unevaluated: the
+checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
+
 ### The test shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
