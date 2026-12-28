@@ -19,7 +19,7 @@ use std::sync::{Arc, Weak};
 
 use bytes::Bytes;
 use tddy_rpc::Status;
-use tddy_task::{CaptureChunk, ScreenSnapshot};
+use tddy_task_terminal::{CaptureChunk, ScreenSnapshot};
 use tokio::sync::{mpsc, Notify};
 use tokio_stream::Stream;
 
@@ -799,7 +799,7 @@ pub async fn serve_get_terminal_history_with(
             };
             cap.replay_from(from_offset, req.until_offset, max_bytes)
         })
-        .unwrap_or_else(|_| tddy_task::CaptureChunk {
+        .unwrap_or_else(|_| tddy_task_terminal::CaptureChunk {
             data: Vec::new(),
             start_offset: 0,
             end_offset: 0,

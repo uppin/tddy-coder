@@ -33,6 +33,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use tddy_room_client::RoomConnector;
+use tddy_task_api::api::TasksFactory;
 
 use crate::pty_relay::daemon_http::connectrpc_post;
 use crate::pty_relay::daemon_http::exchange_stub_session_token;
@@ -96,6 +97,7 @@ const SERVER_PARTICIPANT_WAIT: std::time::Duration = std::time::Duration::from_s
 pub async fn run_pty_relay(
     config: PtyRelayConfig,
     connector: Arc<dyn RoomConnector>,
+    tasks: Arc<dyn TasksFactory>,
 ) -> Result<()> {
     if config.session_id.is_some() && config.project_id.is_some() {
         anyhow::bail!("use either --session-id (connect) or --project-id (start), not both");
@@ -118,16 +120,16 @@ pub async fn run_pty_relay(
               LiveKit session:        pty-relay --daemon-identity ID --project-id ID [--livekit-url ws://...]"
         );
     }
-    run_local_pty(config).await
+    run_local_pty(config, tasks).await
 }
 
 // ---------------------------------------------------------------------------
 // Local PTY mode  (delegates to tddy-terminal-rpc's shared PTY runtime)
 // ---------------------------------------------------------------------------
 
-async fn run_local_pty(config: PtyRelayConfig) -> Result<()> {
+async fn run_local_pty(config: PtyRelayConfig, tasks: Arc<dyn TasksFactory>) -> Result<()> {
     let cwd = config.dir.canonicalize().unwrap_or(config.dir);
-    crate::local_pty_relay::run(config.cmd, cwd, Vec::new()).await
+    crate::local_pty_relay::run(config.cmd, cwd, Vec::new(), tasks).await
 }
 
 // ---------------------------------------------------------------------------

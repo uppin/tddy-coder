@@ -17,7 +17,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use bytes::Bytes;
 use prost::Message;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tddy_terminal_rpc::proto::terminal_session::{
     SessionTerminalInput, SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest,
 };
@@ -424,11 +424,11 @@ impl tddy_terminal_rpc::TerminalRoster for InMemoryRoster {
 
 /// A host's recording of its session's `main` terminal, as [`OS_USER`] reads it.
 pub struct RecordedMain {
-    recording: tddy_task::CaptureRecording,
+    recording: tddy_task_terminal::CaptureRecording,
 }
 
 impl RecordedMain {
-    pub fn holding(recording: tddy_task::CaptureRecording) -> Self {
+    pub fn holding(recording: tddy_task_terminal::CaptureRecording) -> Self {
         RecordedMain { recording }
     }
 }
@@ -440,7 +440,7 @@ impl tddy_terminal_rpc::RecordedTerminalHistory for RecordedMain {
         os_user: &str,
         session_id: &str,
         terminal_id: &str,
-    ) -> Option<tddy_task::CaptureRecording> {
+    ) -> Option<tddy_task_terminal::CaptureRecording> {
         (os_user == OS_USER && session_id == SESSION_ID && terminal_id == "main")
             .then(|| self.recording.clone())
     }
@@ -520,7 +520,9 @@ impl TerminalServiceHost {
 
     /// A host whose session's `main` terminal is not running and whose recording of it holds
     /// `recording` — a stopped session's agent terminal.
-    pub fn serving_a_recorded_main_terminal(recording: tddy_task::CaptureRecording) -> Self {
+    pub fn serving_a_recorded_main_terminal(
+        recording: tddy_task_terminal::CaptureRecording,
+    ) -> Self {
         Self::over_recording(
             StubStore::empty(),
             None,
@@ -533,7 +535,7 @@ impl TerminalServiceHost {
     /// an older `recording` of it — the recording must never be read while the terminal runs.
     pub fn serving_main_terminal_with_a_stale_recording(
         output: &[u8],
-        recording: tddy_task::CaptureRecording,
+        recording: tddy_task_terminal::CaptureRecording,
     ) -> Self {
         let terminal = StubTerminal::new();
         terminal.write(output);

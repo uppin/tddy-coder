@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use tddy_task::{ScreenSnapshot, TerminalCapture};
+use tddy_task_terminal::{ScreenSnapshot, TerminalCapture};
 use tokio::sync::{broadcast, watch};
 
 /// Why a `SNAPSHOT` open is refused while the terminal's screen model does not know the PTY's size.

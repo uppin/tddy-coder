@@ -23,7 +23,11 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # The client room transport port: pty-relay joins through it; the binary wires LiveKit.
 tddy-room-client = { path = "../tddy-room-client" }
+# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
+# re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
+# The terminal capture behind the bridge's snapshots and the recordings it pages, a library part.
+tddy-task-terminal = { path = "../tddy-task/terminal" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "signal"] }
 tokio-stream = "0.1"
 tonic = "0.12"
@@ -46,6 +50,8 @@ tonic-build = "0.12"
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# The in-memory fake of the `Tasks` port the local relay test spawns through.
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-room-client = { path = "../tddy-room-client", features = ["test-support"] }
 # `stub_http_routed`: a daemon stand-in that records which RPC path a call reached.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
