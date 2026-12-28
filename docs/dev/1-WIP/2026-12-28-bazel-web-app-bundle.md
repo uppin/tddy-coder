@@ -111,7 +111,6 @@ The app depends on the bundle target, so a web change rebuilds and checks it.
 - [ ] Compare the bundle with the one bun builds: same files, same size within 1%
 - [ ] Make it the same in two builds, so jobs can share it
 - [ ] Point `src-tauri` at the target and delete the filegroup's compatibility switch
-- [ ] Give the Bazel runs that do not go through `bazel-run.sh` the host's registry setting (`tddy-code-restructuring`, `flat-dependencies-check.sh`): from here on a Rust target can need npm packages
 - [ ] Take `bun install` and the artifact out of the release run where nothing else needs them
 - [ ] Every acceptance test passes
 - [ ] Guides and feature docs describe the new state
@@ -136,7 +135,6 @@ See *Responsibility*.
 2. [ ] Compare the bundle with the one bun builds: same files, same size within 1%
 3. [ ] Make it the same in two builds, so jobs can share it
 4. [ ] Point `src-tauri` at the target and delete the filegroup's compatibility switch
-5. [ ] Give the Bazel runs that do not go through `bazel-run.sh` the host's registry setting (`tddy-code-restructuring`, `flat-dependencies-check.sh`): from here on a Rust target can need npm packages
 6. [ ] Take `bun install` and the artifact out of the release run where nothing else needs them
 
 ## Testing Plan
