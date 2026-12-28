@@ -13,8 +13,7 @@ use tddy_service_interface::proto::activity::{
 };
 use tddy_session_activity_rules::hook_status::{
     activity_status_from_hook_with_tool, hook_event_asks_a_question, hook_event_fields,
-    parse_hook_event, HookEvent, SessionActivityStatus, ASK_USER_QUESTION_TOOL,
-    REQUEST_USER_INPUT_TOOL,
+    parse_hook_event, SessionActivityStatus, ASK_USER_QUESTION_TOOL, REQUEST_USER_INPUT_TOOL,
 };
 
 /// The `ReportSessionStatus` request the hook event in `stdin_json` becomes, or `None` for an
@@ -106,7 +105,9 @@ struct AntigravityToolCall {
 
 /// Tool-payload subset of a hook's stdin JSON.
 ///
-/// Parsed separately from the rules' [`HookEvent`] on purpose: `HookEvent` derives `Eq`, which
+/// Parsed separately from the rules'
+/// [`HookEvent`](tddy_session_activity_rules::hook_status::HookEvent) on purpose: `HookEvent`
+/// derives `Eq`, which
 /// `serde_json::Value` does not implement, so these dynamic fields cannot live there. Every field
 /// is optional — the event type determines which are present (`tool_response` only on
 /// `PostToolUse`, Cursor's `tool_output` string and `tool_use_id` only on its tool hooks,
