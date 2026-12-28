@@ -18,13 +18,13 @@ test  //packages/tddy-accounts:test-provider_accounts_acceptance
 test  //packages/tddy-accounts:test-provider_routes_acceptance
 build //packages/tddy-build-docker:tddy-build-docker
 test  //packages/tddy-build-docker:tddy-build-docker-unit
-test  //packages/tddy-build-docker:test-example_images
+test  //packages/tddy-build/whole:test-example_images
 build //packages/tddy-build-rust:tddy-build-rust
 test  //packages/tddy-build-rust:tddy-build-rust-unit
-test  //packages/tddy-build-rust:test-example_workspace
+test  //packages/tddy-build/whole:test-example_workspace
 build //packages/tddy-build-typescript:tddy-build-typescript
 test  //packages/tddy-build-typescript:tddy-build-typescript-unit
-test  //packages/tddy-build-typescript:test-example_monorepo
+test  //packages/tddy-build/whole:test-example_monorepo
 build //packages/tddy-github:tddy-github
 test  //packages/tddy-github:tddy-github-unit
 test  //packages/tddy-github:test-conditional_read_over_http
