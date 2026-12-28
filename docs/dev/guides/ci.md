@@ -28,13 +28,14 @@ first step. A rig that runs for this reason alone is not linted.
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust tests` is green only when every shard is. With no Rust change they pass. When the compile job fails, the other
 jobs never start and all three checks are red. A test that does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no
-longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** tests that need
+longer compiles, unless it is part of a program whose rigs run, and a link error in a program no test starts. **Linted but neither linked nor run:** tests that need
 something of the host (tag `external`), the LiveKit suite of the e2e rigs among them.
 
 ### The test shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
-`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests among them. It then deals the tests to six
+`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests that run: those among them,
+and the e2e rigs of a changed program. It then deals the tests to six
 shards (`scripts/bazel-test-shards.ts`) and starts a job for each shard that got one.
 
 - **The shard of a test follows from its label alone** (its SHA-256 modulo 6). So a test stays in its shard in every

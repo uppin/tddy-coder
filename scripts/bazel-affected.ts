@@ -279,8 +279,11 @@ const isCanary = (rule: Rule) => /^\/\/tools\/(lint|release)-canary:/.test(rule.
 /** A test of a package with the class `e2e_rig`: a client of the programs among its data. */
 const isRig = (rule: Rule) => isTest(rule) && rule.tags.includes("e2e");
 
-/** A file of a package that is in none of its programs, although every target of the package holds it as data. */
-const isInNoProgram = (path: string, pkg: string) => path.endsWith(".md") || /^(tests|docs|examples|benches)\//.test(pkg === "" ? path : path.slice(pkg.length + 1));
+/** A file that is in no program of its package, although every target of the package holds it as data. Code in `src/` compiles texts in. */
+const isInNoProgram = (path: string, pkg: string) => {
+  const file = pkg === "" ? path : path.slice(pkg.length + 1);
+  return /^(tests|docs|examples|benches)\//.test(file) || (file.endsWith(".md") && !file.startsWith("src/"));
+};
 
 /** The e2e rigs that start a program a change is part of, whatever the changed file is: a `.proto` is no Rust source. */
 function rigsOf(changes: Change[], graph: Graph): Rule[] {

@@ -74,7 +74,7 @@ const directives = (list: string) =>
 
 describe("the changed Rust code", () => {
   /** Every target of a package holds all its files as data, as the `tddy_rust_crate` macro gives them. */
-  const CORE_FILES = ["Cargo.toml", "build.rs", "src/lib.rs", "tests/shape.rs", "tests/size.rs", "tests/support/mod.rs", "docs/core.md"].map((file) => `//packages/core:${file}`);
+  const CORE_FILES = ["Cargo.toml", "build.rs", "src/lib.rs", "src/prompt.md", "tests/shape.rs", "tests/size.rs", "tests/support/mod.rs", "docs/core.md", "README.md"].map((file) => `//packages/core:${file}`);
   const core = (name: string, kind: string, sources: string[], tags: string[] = []): Rule => ({
     ...rule(`//packages/core:${name}`, kind, CORE_FILES, tags),
     sources: sources.map((file) => `//packages/core:${file}`),
@@ -176,6 +176,28 @@ describe("the changed Rust code", () => {
 
     test.each(["packages/core/tests/shape.rs", "packages/core/docs/core.md", "packages/core/README.md"])("a change to %s, which is in no program, runs no rig", (path) => {
       expect(scopeOf(modified(path)).tests).not.toContain(RIG);
+    });
+
+    test("a text compiled into a program is part of it, although it is Markdown", () => {
+      expect(scopeOf(modified("packages/core/src/prompt.md"))).toMatchObject({ scope: "changed", check: [], tests: [RIG] });
+    });
+
+    test.each([deleted("packages/core/src/gone.rs"), modified("packages/core/BUILD.bazel"), modified("packages/core/Cargo.toml")])("$status $path runs the rig of the program that holds the crate", (change) => {
+      expect(scopeOf(change).tests).toContain(RIG);
+    });
+
+    test.each([deleted("packages/core/tests/gone.rs"), deleted("scripts/gone.ts")])("$status $path runs no rig", (change) => {
+      expect(scopeOf(change).tests).not.toContain(RIG);
+    });
+
+    test("a change to everything runs and lints the rigs too", () => {
+      // When
+      const { scope, check, tests } = scopeOf(modified("MODULE.bazel"));
+
+      // Then
+      expect(scope).toBe("everything");
+      expect(tests).toContain(RIG);
+      expect(check).toContain(RIG);
     });
 
     test("a changed suite of a rig runs, except where it needs the host", () => {
