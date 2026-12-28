@@ -161,13 +161,12 @@ sweep() {
   done
 }
 
-# Delete from <cache> every file of the named parts not used for <minutes>. `gc/` holds the lock of
-# Bazel's own collection and stays.
+# Delete from <cache> every file of `ac`, `cas` and `tmp` not used for <minutes>. `gc/` holds the
+# lock of Bazel's own collection and stays.
 delete_older_than() {
   cache=$1
   minutes=$2
-  shift 2
-  for part in "$@"; do
+  for part in ac cas tmp; do
     [ ! -d "$cache/$part" ] || find "$cache/$part" -type f -mmin "+$minutes" -delete 2>/dev/null
   done
 }
@@ -199,7 +198,7 @@ trim_to_size() {
       say "the disk cache is over its $limit MB size limit: deleting entries by age down to $step minutes"
       said=1
     fi
-    delete_older_than "$cache" "$step" ac cas tmp
+    delete_older_than "$cache" "$step"
     applied=$step
   done
   if [ "$(cache_mb "$cache")" -gt "$limit" ]; then
@@ -216,7 +215,7 @@ trim() {
     say "$free_gb GB free, under the $floor_gb GB floor: keeping only what the last $IN_USE_MINUTES minutes used"
     minutes=$IN_USE_MINUTES
   fi
-  delete_older_than "$cache" "$minutes" ac cas
+  delete_older_than "$cache" "$minutes"
   trim_to_size "$cache" "$max_size_mb" "$minutes"
   return 0
 }
