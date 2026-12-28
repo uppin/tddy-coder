@@ -14243,6 +14243,8 @@ dependencies = [
  "log",
  "portable-pty",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-terminal",
  "tokio",
 ]
 

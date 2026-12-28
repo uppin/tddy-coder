@@ -3,7 +3,8 @@
 //! It sets process-wide variables, so it is the only test in this binary.
 
 use tddy_pty::{Bytes, PtyRegistry, PtyRuntime, PtySpawnSpec};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tokio::sync::oneshot;
 
 /// A PTY agent is started with none of the GitHub token variables the daemon inherited: `gh`
@@ -20,7 +21,7 @@ async fn a_pty_agent_inherits_none_of_the_daemons_github_tokens() {
     ] {
         std::env::set_var(variable, "from_the_daemons_environment");
     }
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let pty_registry = PtyRegistry::new();
     let spec = PtySpawnSpec {
         argv: vec![

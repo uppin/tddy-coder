@@ -9,7 +9,7 @@ use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::pin::Pin;
 
 use portable_pty::{MasterPty, PtySize};
-use tddy_task::TaskStatus;
+use tddy_task_api::api::TaskStatus;
 
 /// A PTY master descriptor adopted from an external broker (such as `tddy-supervisor::SpawnPty`),
 /// implementing [`portable_pty::MasterPty`] via `TIOCSWINSZ`/`TIOCGWINSZ` and duplicated file

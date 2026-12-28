@@ -2,7 +2,8 @@
 
 use std::sync::Mutex;
 
-use tddy_task::{TaskStatus, TerminalCapture};
+use tddy_task_api::api::TaskStatus;
+use tddy_task_terminal::TerminalCapture;
 
 /// How much of an ended child's last output a reported status is looked for in: far more than a
 /// client's closing error lines.

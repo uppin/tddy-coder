@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use portable_pty::{MasterPty, PtySize};
 use tddy_pty::{AdoptedPtyMaster, AdoptedPtySpec, PtyRegistry, PtyRuntime};
-use tddy_task::{TaskRegistry, TaskStatus};
+use tddy_task_api::api::TaskStatus;
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tokio::sync::oneshot;
 
 fn open_pty_pair() -> (OwnedFd, OwnedFd) {
@@ -58,7 +60,7 @@ async fn adopt_with_exit_hook_pumps_output_and_reports_terminal_status() {
     // Given an externally opened PTY pair whose slave writes a banner and closes
     let (master_fd, slave_fd) = open_pty_pair();
     let mut slave_file: std::fs::File = slave_fd.into();
-    let task_registry = TaskRegistry::new();
+    let task_registry = MemTasks::new();
     let pty_registry = PtyRegistry::new();
     let (ready_tx, ready_rx) = oneshot::channel();
     let (exit_tx, exit_rx) = oneshot::channel();

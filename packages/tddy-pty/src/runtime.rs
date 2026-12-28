@@ -1,5 +1,5 @@
-//! PTY spawn runtime — spawns a process inside a `portable_pty` master as a [`tddy_task::Task`]
-//! and pumps its I/O through the task's PTY channel.
+//! PTY spawn runtime — spawns a process inside a `portable_pty` master as a body on the [`Tasks`]
+//! port and pumps its I/O through the task's PTY channel.
 //!
 //! Host-specific concerns (OS-user impersonation, privilege drops, per-user `PATH`/`HOME`) are the
 //! caller's responsibility: this runtime receives the final `argv`/`env` via [`PtySpawnSpec`] and
@@ -17,7 +17,9 @@ use bytes::Bytes;
 use portable_pty::{native_pty_system, CommandBuilder, MasterPty, PtySize};
 
 use crate::terminal_variables::set_terminal_variables;
-use tddy_task::{TaskBody, TaskChannel, TaskContext, TaskHandle, TaskId, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{
+    TaskBody, TaskChannel, TaskContext, TaskHandle, TaskId, TaskSpec, TaskStatus, Tasks,
+};
 
 use crate::exit_status::ExitCodeInOutput;
 use tokio::sync::{mpsc, oneshot};
@@ -94,18 +96,18 @@ pub struct PtyRuntime;
 
 impl PtyRuntime {
     pub async fn spawn(
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         pty_registry: &PtyRegistry,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
     ) -> Arc<TaskHandle> {
-        Self::spawn_with_exit_hook(registry, pty_registry, spec, ready_tx, None).await
+        Self::spawn_with_exit_hook(tasks, pty_registry, spec, ready_tx, None).await
     }
 
     /// [`spawn`](Self::spawn), running `exit_hook` once the process has exited (or been cancelled)
     /// and before the terminal is removed from `pty_registry`.
     pub async fn spawn_with_exit_hook(
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         pty_registry: &PtyRegistry,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
@@ -119,17 +121,21 @@ impl PtyRuntime {
             ready_tx: Some(ready_tx),
             exit_hook,
         };
-        registry
-            .spawn(body, spec.kind, spec.session_id, vec![channel])
-            .await
+        let task_spec = TaskSpec {
+            kind: spec.kind,
+            session_id: spec.session_id,
+            channels: vec![channel],
+            ..TaskSpec::default()
+        };
+        tasks.spawn_with(Box::new(body), task_spec).await
     }
 
     /// Adopt an externally-spawned PTY (e.g., brokered by `tddy-supervisor::SpawnPty` over
-    /// `SCM_RIGHTS`) into the same [`TaskRegistry`], [`PtyRegistry`], and reader/writer pump as
+    /// `SCM_RIGHTS`) into the same [`Tasks`] source, [`PtyRegistry`], and reader/writer pump as
     /// [`Self::spawn_with_exit_hook`].
     #[cfg(unix)]
     pub async fn adopt_with_exit_hook(
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         pty_registry: &PtyRegistry,
         adopted: crate::adopted::AdoptedPtySpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
@@ -145,7 +151,13 @@ impl PtyRuntime {
             ready_tx: Some(ready_tx),
             exit_hook,
         };
-        registry.spawn(body, kind, session_id, vec![channel]).await
+        let spec = TaskSpec {
+            kind,
+            session_id,
+            channels: vec![channel],
+            ..TaskSpec::default()
+        };
+        tasks.spawn_with(Box::new(body), spec).await
     }
 }
 
@@ -684,12 +696,13 @@ fn spawn_pty_reader(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_task_contract::MemTasks;
 
     /// A spawned shell echoes stdin back on the output channel; the pump plumbs both directions.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn spawns_a_shell_and_pumps_io() {
         // Given a bash spawn spec in a tempdir
-        let registry = TaskRegistry::new();
+        let tasks = MemTasks::new();
         let pty_registry = PtyRegistry::new();
         let dir = std::env::temp_dir();
         let spec = PtySpawnSpec {
@@ -705,7 +718,7 @@ mod tests {
         let (ready_tx, ready_rx) = oneshot::channel();
 
         // When it is spawned and a command is written to stdin
-        let task = PtyRuntime::spawn(&registry, &pty_registry, spec, ready_tx).await;
+        let task = PtyRuntime::spawn(&tasks, &pty_registry, spec, ready_tx).await;
         let ready = ready_rx.await.expect("ready").expect("spawned");
         assert!(ready.pid > 0, "a spawned shell must have a pid");
 
@@ -735,7 +748,7 @@ mod tests {
             }
         }
 
-        registry.cancel_task(&task.id).await;
+        tasks.cancel_task(&task.id).await;
     }
 
     /// Weak view of a PTY master handle — lets a test observe whether every strong owner
@@ -757,13 +770,15 @@ mod tests {
     }
 
     /// Bounded wait for the task to reach a terminal status. Returns false if it never does.
+    ///
+    /// Polls the status on a deadline rather than awaiting one watch wake: under the parallel
+    /// load of a full test binary the single wake of a watch send was observed to be delivered
+    /// seconds late, long after the body had finished. The budget, not the mechanism, is the
+    /// assertion.
     async fn reaches_terminal_within(task: &Arc<TaskHandle>, budget: std::time::Duration) -> bool {
-        let mut status = task.status_watch();
         tokio::time::timeout(budget, async {
-            while !status.borrow().is_terminal() {
-                if status.changed().await.is_err() {
-                    break;
-                }
+            while !task.status().is_terminal() {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
             }
         })
         .await
@@ -791,11 +806,11 @@ mod tests {
     async fn releases_the_pty_master_when_the_child_exits_even_while_stdin_stays_open() {
         // Given — a PTY whose child exits immediately, with the session handle (and thus its
         // stdin sender) kept alive for the whole test.
-        let registry = TaskRegistry::new();
+        let tasks = MemTasks::new();
         let pty_registry = PtyRegistry::new();
         let (ready_tx, ready_rx) = oneshot::channel();
         let task = PtyRuntime::spawn(
-            &registry,
+            &tasks,
             &pty_registry,
             a_pty_spec_running(&["/bin/sh", "-c", "exit 0"]),
             ready_tx,
@@ -821,11 +836,11 @@ mod tests {
 
     /// A spawned `/bin/sh -c script`, once it has signalled ready.
     async fn a_running_shell(script: &str) -> Arc<TaskHandle> {
-        let registry = TaskRegistry::new();
+        let tasks = MemTasks::new();
         let pty_registry = PtyRegistry::new();
         let (ready_tx, ready_rx) = oneshot::channel();
         let task = PtyRuntime::spawn(
-            &registry,
+            &tasks,
             &pty_registry,
             a_pty_spec_running(&["/bin/sh", "-c", script]),
             ready_tx,
