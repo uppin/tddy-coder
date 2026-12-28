@@ -13310,12 +13310,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde_json",
- "tddy-daemon-sandbox-whole-wiring-tests"
+name = "tddy-daemon-sandbox-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "prost 0.13.5",
+ "serde_json",
  "tddy-daemon-kernel",
  "tddy-daemon-sandbox",
  "tddy-rpc",
@@ -14559,11 +14559,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde_json",
- "tddy-sandbox-darwin-whole-wiring-tests"
+name = "tddy-sandbox-darwin-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "serde_json",
  "tddy-fs-testing",
  "tddy-sandbox",
  "tddy-sandbox-darwin",
