@@ -660,3 +660,6 @@ Newest last. Each: what happened, the fix, the PR.
 102. **`cquery --output=files` prints a path; a Starlark list prints brackets and quotes.** `[f.path for f in …]` came out as
     `["bazel-out/…/dist"]` and was used as a path. The fake Bazel of the script's test answered with a plain path whatever it was
     asked, so the test passed: assert the arguments a fake receives, and run the script once for real. (#1524)
+103. **A Rust target that takes a file from a web package is an edge the flat-dependency guard judges.** The production desktop
+    app embeds `//packages/tddy-web:dist`, and `//tools/flat-dependencies:guard_test` did not know the package. Only a wiring
+    node may have that edge. Run the guard before the push whenever a BUILD file gains an edge: it takes seconds. (#1524)
