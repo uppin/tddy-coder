@@ -20,7 +20,7 @@ tddy_web_package(
         "react",
     ],
     # The theme's test reads every other web package's sources, and the boundary test reads the rule
-    # they share (scripts/web-package-boundary.ts).
+    # they share (scripts/web-package-boundary).
     test_data = [
         "//scripts:web-package-boundary",
         "//packages/tddy-chat-web:code_for_tests",

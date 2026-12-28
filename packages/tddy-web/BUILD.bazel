@@ -65,6 +65,7 @@ tddy_web_package(
     # The dashboard's own code is not type-clean (5 errors under these options, of the ~1300 the
     # package's tsconfig holds with the specs): docs/dev/todo/2026-11-07-tddy-web-does-not-typecheck.md.
     types_not_checked = "docs/dev/todo/2026-11-07-tddy-web-does-not-typecheck.md",
-    # The Cypress specs and support moved from tddy-web carry their type errors with them.
+    # The Cypress specs and support moved from tddy-web carry their type errors with them, and
+    # with no `:types` there is no `:types_tests` to leave the tests out of.
     tests_not_type_checked = "docs/dev/todo/2026-11-07-tddy-web-does-not-typecheck.md",
 )

@@ -32,6 +32,6 @@ tddy_web_package(
     # The Cypress specs moved from tddy-web carry their type errors with them
     # (docs/dev/todo/2026-11-07-session-create-web-specs-do-not-typecheck.md); the production code is clean.
     tests_not_type_checked = "docs/dev/todo/2026-11-07-session-create-web-specs-do-not-typecheck.md",
-    # The boundary test reads the rule the packages share (scripts/web-package-boundary.ts).
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary).
     test_data = ["//scripts:web-package-boundary"],
 )

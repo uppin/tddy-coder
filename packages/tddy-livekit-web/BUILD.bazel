@@ -23,7 +23,7 @@ tddy_web_package(
         "react",
     ],
     test_deps = ["//packages/tddy-connectrpc-testkit"],
-    # The boundary test reads the rule the packages share (scripts/web-package-boundary.ts).
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary).
     test_data = ["//scripts:web-package-boundary"],
     test_types = [
         "bun",

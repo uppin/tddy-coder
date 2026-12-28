@@ -33,7 +33,7 @@ tddy_web_package(
         "@types/bun",
     ],
     # The Storybook config reads the pre-bundle list it shares with every package's Vite config
-    # (scripts/vite-prebundle.ts).
+    # (scripts/vite-prebundle).
     test_data = ["//scripts:vite-prebundle"],
     test_types = ["bun"],
 )
