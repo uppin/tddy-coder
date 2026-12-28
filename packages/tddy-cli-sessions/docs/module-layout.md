@@ -38,7 +38,7 @@ environment (`env`) on the child.
 ## Which sessions are live
 
 `live_agent_sessions()` (`terminals.rs`) returns the sessions this manager holds a live **agent** for
-as a `tddy_daemon_kernel::live_sessions::LiveSessions` snapshot: every session with a terminal that
+as a `tddy_daemon_kernel_api::api::live_sessions::LiveSessions` snapshot: every session with a terminal that
 still resolves and is either the `main` terminal or of an agent's kind — not `"bash"`, not `"tmux"` —
 plus every session a detach watcher holds. A terminal resolves only while its PTY is registered, so an
 agent that exited, or a tab stopped, leaves the set. `CliSessionManager` implements `HeldSessions`

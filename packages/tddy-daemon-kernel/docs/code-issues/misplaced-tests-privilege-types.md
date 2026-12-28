@@ -1,9 +1,10 @@
-# misplaced-tests: privilege_drop
+# misplaced-tests: privilege_types
 
-**Location:** `packages/tddy-daemon-kernel/src/privilege_drop.rs` — the whole module
+**Location:** `packages/tddy-daemon-kernel/privilege/src/privilege_types.rs` — the whole module
+**Moved:** 2026-12-28 — the module moved from `packages/tddy-daemon-kernel/src/privilege_drop.rs` to the `tddy-daemon-kernel-privilege` library (`privilege/src/privilege_types.rs`) in #1481 (`#flat-ports` 10/16); the finding is elsewhere, not gone, and the record is renamed for the file that now holds it
 **Category:** misplaced-tests
 **Detected:** 2026-09-19 by structural audit
-**Metrics:** **5 of 5 tests live in another crate** (`tddy-terminal-rpc/src/pty_runtime.rs` since #526; `tddy-session-lifecycle/src/pty_runtime.rs` at detection) · 0 `#[cfg(test)]` blocks in the module · 104 production lines · the crate's own 82 tests enter none of it
+**Metrics:** **5 of 5 re-export tests live in another crate** (`tddy-terminal-rpc/src/pty_runtime.rs` since #526; `tddy-session-lifecycle/src/pty_runtime.rs` at detection) · 0 `#[cfg(test)]` blocks in the module · 285 production lines (the library's own acceptance tests, in `privilege/tests/`, enter its other symbols, not these five)
 **Restructure:** not required — ordinary work (move the tests)
 **Status:** Open — **unclaimed**
 **Verified:** ✅ hand-verified 2026-09-19 — see *Verified by hand*
@@ -15,6 +16,7 @@
 | 2026-09-19 | 0 | 5 | first detection |
 | 2026-09-26 | 0 | 5 | #526 (`#carve` 15/21) moved `pty_runtime` whole to `tddy-terminal-rpc`, the five tests with it (`:175`, `:193`, `:215`, `:225`, `:236`). Still in a consumer crate, still reached through `pty_runtime`'s re-export; `privilege_drop.rs` still has no `#[cfg(test)]` |
 | 2026-10-24 | 0 | 5 | touched by #734 (`#start-progress` 1/8), **unchanged**: `privilege_drop.rs` gained `TargetAccount`, `resolve_target_account`, `EffectiveIdentity`, `plan_privilege_change(_from)`; their tests are in this crate (`tests/privilege_change_acceptance.rs`). The five original tests were not moved; `privilege_drop.rs` still has no `#[cfg(test)]` |
+| 2026-12-28 | 0 | 5 | #1481 (`#flat-ports` 10/16) moved the module to the privilege library (`privilege/src/privilege_types.rs`), the acceptance tests with it (`privilege/tests/privilege_change_acceptance.rs`); the record is renamed for the new file. The five re-export tests are still in the consumer crate, now `tddy-terminal-rpc/src/pty_runtime.rs:224-285` (its `#[cfg(test)]` at `:215`); `privilege_types.rs` still has no `#[cfg(test)]`. The privilege library's own `lib.rs` gained `find_program_on_path_tests` (`:267`) — a different module's tests, they do not enter this one |
 
 ## What the tool found
 
@@ -56,7 +58,8 @@ of the module, and the consumer crate tests four fifths of it.
 
 ## What would close it
 
-Move the five tests into a `#[cfg(test)]` block in `privilege_drop.rs` and rename them for the
+Move the five tests into a `#[cfg(test)]` block in `privilege_types.rs` (the module `#1481` moved
+into the privilege library) and rename them for the
 symbols they pin rather than for the caller's scenario. `tddy-session-lifecycle` keeps whatever tests
 are genuinely about `PtyRuntime`'s own wiring — the point is not to strip that crate, it is that the
 helpers' contract belongs beside the helpers.

@@ -130,6 +130,17 @@ as `NoHeldSessions` until the host exists and the real holder is bound once (`bi
 wins) — what Telegram and the remote-git service, both built before the session host, are given.
 `tddy-daemon` binds it in `install_session_host` to the host's terminal-session store.
 
+### `user_dirs` — where a user's things live under the tddy data root
+
+`UserDirs` (`api/user_dirs.rs`, `#flat-ports` p10) is the port for a surface that needs a user's
+sessions base, projects directory or repos base without reaching into the kernel's user-path
+implementation: `sessions_base_for_user`, `projects_path_for_user` and `repos_base_for_user`, each
+resolved per OS user with the daemon's config dir as the single source of truth and the profile
+default, then the user's home `~/.tddy`, behind it. The real resolver is the kernel's
+`user_paths::OsUserDirs`, built and injected by the daemon wiring; `tddy-app-debug` and
+`tddy-worktree-service` hold the port. The passwd lookup underneath (`home_dir_for_user`) lives in
+the `tddy-daemon-kernel-privilege` library, beside the other account lookups.
+
 ### `session_notification` — the types the port names
 
 `SessionNotification`, `SessionNotificationKind` (`Activity`, `AttentionRequired`),
@@ -465,11 +476,25 @@ when the GitHub user has no OS user in `config`. It is a free function so a fami
 crate authenticates a caller exactly as the session host does, without holding the host.
 `tddy-session-lifecycle` re-exports the module at its old path.
 
-## `privilege_drop` and `pre_exec_stages` — starting a child as another OS user
+## `privilege` and the run-as-user machinery — starting a child as another OS user
 
 Every daemon spawn as another OS user — `tddy-spawn`'s `clone_as_user_with_env` and `spawn_as_user`,
-and this crate's `spawn_as_user::as_user_command` (behind `run_capture_as_user`, `run_output_as_user`,
-`start_output_as_user`) — goes through one path:
+and the run entry points `run_capture_as_user`, `run_output_as_user`, `start_output_as_user` — goes
+through one path. Since `#flat-ports` p10 (#1481) its two halves live apart, each in its owner:
+
+- **The account resolution, privilege planning and child environment** are the
+  `tddy-daemon-kernel-privilege` **library** (`privilege/`), re-exported at
+  `tddy_daemon_kernel::privilege_drop` and reaching the callers that no longer hold a kernel edge
+  (`tddy-cli-sessions`, `tddy-terminal-rpc`, `tddy-worktree-service`, `tddy-app-debug`) directly.
+  Beside the passwd lookups below it also holds `home_dir_for_user` and the per-user
+  `~/.tddy/config.yaml` read (`TddyUserHomeConfig`, `load_tddy_user_config_on`,
+  `spawn_path_extra_for_home`, re-exported from `user_paths`).
+- **The fork-and-stage machinery and the run entry points** are `tddy-spawn`'s
+  (`tddy_spawn::pre_exec_stages`, `tddy_spawn::spawn_as_user`, `tddy_spawn::toolchain`), the spawn
+  subsystem being their owner; `tddy-daemon-rpc` and the rest resolve them through
+  `tddy_spawn::spawner::…` as before.
+
+The path itself:
 
 1. **`resolve_target_account(os_user) -> TargetAccount`**, in the parent: the passwd entry (`name`, `uid`,
    `gid`, `home`) and the supplementary group list from `getgrouplist(3)` — the NSS walk `initgroups(3)`
@@ -509,8 +534,9 @@ Things a reader of the code would otherwise rediscover:
 - On macOS the pipe is made close-on-exec with `fcntl` after `pipe(2)` (there is no `pipe2`), as std's
   own pipes are there.
 
-Tests: `tests/privilege_change_acceptance.rs` (plan and refusal, account resolution) and
-`tests/pre_exec_stages_acceptance.rs` (stage order of a real same-user child, the heartbeat on a
+Tests: `tddy-daemon-kernel-privilege`'s `tests/privilege_change_acceptance.rs` (plan and refusal,
+account resolution) and `tddy-spawn`'s `tests/pre_exec_stages_acceptance.rs` (stage order of a real
+same-user child, the heartbeat on a
 test-owned pipe, record encoding). `tddy-spawn/tests/pre_exec_safety.rs` scans the spawn paths for
 `set_var` / `initgroups`.
 

@@ -20,6 +20,7 @@
 | 2026-12-26 | 557 | **worse** by 2 (555 → 557): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 539 | **better** by 18 (557 → 539): `#flat-deps` 14/15 (#1384) passes the `Fs` port here (+6) and moves the two wire mappers to `session_entry_wire.rs`. Still over budget |
 | 2026-12-26 | 541 | **worse** by 2 (539 → 541): `#flat-deps` 15/15 (#1385), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-28 | 541 → 544 | **worse** by 3: #1481 (`#flat-ports` 10/16) — the handlers hold the injected `UserDirs` port beside the config dir (field + constructor parameter + the `sessions_base_for_user` call replacing the kernel free function). Not split: stacked #1488 (kernel-peers) shares the file; deferred to the stack sweep |
 
 ## What would close it
 
