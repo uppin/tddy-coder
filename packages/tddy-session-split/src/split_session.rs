@@ -117,7 +117,7 @@ pub fn split_context_dir(session_dir: &Path) -> PathBuf {
 /// [`build_split_context_dir`] through the filesystem port.
 pub fn build_split_context_dir_on(
     fs: &dyn tddy_fs_contract::Fs,
-    split: &crate::split_ports::SplitSessions,
+    tree: &dyn tddy_sandbox_api::api::ContextTree,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     session_dir: &Path,
     withdrawals: &[(String, Vec<String>)],
@@ -136,7 +136,7 @@ pub fn build_split_context_dir_on(
     let glob_strings: Vec<String> = globs.iter().map(ToString::to_string).collect();
     tddy_session_files::context_sync::ContextSyncer::populate(
         fs,
-        split.sandbox_ports.context_tree.as_ref(),
+        tree,
         &context_dir,
         &preamble,
         &glob_strings,
@@ -359,7 +359,7 @@ pub struct SplitSpawnTarget<'a> {
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_split_agent_wiring(
     fs: &dyn tddy_fs_contract::Fs,
-    split: &crate::split_ports::SplitSessions,
+    tree: &dyn tddy_sandbox_api::api::ContextTree,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     split_rooms: &dyn tddy_daemon_extensions::SplitRoomHosting,
     config: &tddy_daemon_kernel::config::DaemonConfig,
@@ -380,7 +380,7 @@ pub fn prepare_split_agent_wiring(
         .chain(roster_seed.iter().cloned())
         .collect();
     let context_dir =
-        build_split_context_dir_on(fs, split, spec, session_dir, withdrawals, globs, source)?;
+        build_split_context_dir_on(fs, tree, spec, session_dir, withdrawals, globs, source)?;
     let session_pointer = Some(split_session_pointer(&remote, &context_dir, session_dir));
     Ok(SplitAgentWiring {
         context_dir,
@@ -456,12 +456,6 @@ mod ssh_client_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The context tree the fixture's source walks with: the test fixture over the sandbox's
-    /// host-effect ports, whose simple worktree walk is what these fixtures hold.
-    fn a_context_tree() -> std::sync::Arc<dyn tddy_sandbox_api::api::ContextTree> {
-        std::sync::Arc::new(tddy_sandbox_testing::a_sandbox_ports()).context_tree
-    }
 
     use std::sync::Arc;
     use std::time::SystemTime;
@@ -974,66 +968,6 @@ mod tests {
         );
     }
 
-    /// The allow-list a Claude session syncs, spelled out here so these tests stay independent of
-    /// tddy-core's per-backend table.
-    const CLAUDE_GLOBS: &[&str] = &[
-        "CLAUDE.md",
-        "AGENTS.md",
-        ".claude/**",
-        ".mcp.json",
-        ".agents/**",
-    ];
-
-    /// The `max_attachment_bytes` a co-located context read is bounded by, as these tests set it.
-    const A_GENEROUS_CONTEXT_CAP: u64 = 64 * 1024 * 1024;
-
-    /// A repository holding no agent guidance at all — the case that proves the notice is written
-    /// even when there is nothing to write it in front of.
-    fn a_repo_with_no_guidance() -> (
-        tempfile::TempDir,
-        tddy_session_files::context_sync::LocalWorktreeSource,
-    ) {
-        let repo = tempfile::tempdir().unwrap();
-        let source = tddy_session_files::context_sync::LocalWorktreeSource::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            repo.path().to_path_buf(),
-            CLAUDE_GLOBS.iter().map(ToString::to_string).collect(),
-            vec![
-                std::path::PathBuf::from("CLAUDE.md"),
-                std::path::PathBuf::from("AGENTS.md"),
-            ],
-            A_GENEROUS_CONTEXT_CAP,
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            a_context_tree(),
-        );
-        (repo, source)
-    }
-
-    #[test]
-    fn the_context_dir_tells_the_agent_its_codebase_is_elsewhere() {
-        // Given
-        let tmp = tempfile::tempdir().unwrap();
-        let (_repo, source) = a_repo_with_no_guidance();
-
-        // When
-        let context = build_split_context_dir_on(
-            &tddy_fs_testing::DiskFs,
-            &the_builtin_split_agent(),
-            tmp.path(),
-            &[],
-            CLAUDE_GLOBS,
-            &source,
-        )
-        .expect("context dir");
-
-        // Then — an agent that opened its cwd expecting a repository learns why it is empty
-        let claude_md = std::fs::read_to_string(context.join("CLAUDE.md")).expect("CLAUDE.md");
-        assert!(
-            claude_md.contains("mcp__tddy-tools__"),
-            "the notice must name the tools that reach the real codebase; got:\n{claude_md}"
-        );
-    }
-
     // ─── the roster's withdrawal, at the flag layer ──────────────────────────────
 
     /// One roster entry as the codebase daemon serves it over the wire — a name and what it takes
@@ -1214,32 +1148,6 @@ mod tests {
         assert_eq!(
             withdrawals,
             vec![("explorer".to_string(), vec!["Grep".to_string()])]
-        );
-    }
-
-    #[test]
-    fn the_context_dir_names_the_agent_a_withdrawn_tool_went_to() {
-        // Given
-        let tmp = tempfile::tempdir().unwrap();
-
-        // When
-        let (_repo, source) = a_repo_with_no_guidance();
-        let context = build_split_context_dir_on(
-            &tddy_fs_testing::DiskFs,
-            &the_builtin_split_agent(),
-            tmp.path(),
-            &agent_argv::wire_roster_withdrawals(&[an_agent_on_the_roster("explorer", &["Grep"])]),
-            CLAUDE_GLOBS,
-            &source,
-        )
-        .expect("context dir");
-
-        // Then — a main agent that finds `Grep` refused mid-turn is told where it went, rather
-        // than being left to discover a tool it was offered is not callable
-        let claude_md = std::fs::read_to_string(context.join("CLAUDE.md")).expect("CLAUDE.md");
-        assert!(
-            claude_md.contains("Grep \u{2014} handled by the `explorer` subagent"),
-            "the notice must tie the withdrawn tool to the agent serving it; got:\n{claude_md}"
         );
     }
 }

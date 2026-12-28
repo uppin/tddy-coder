@@ -322,6 +322,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
     let split = SplitSessions {
         git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         fs: tddy_fs_testing::disk_fs(),
+        sandbox_ports: tddy_sandbox_testing::a_sandbox_ports(),
         config: config.clone(),
         tddy_data_dir: data_dir.path().to_path_buf(),
         staging_base_dir: staging.path().to_path_buf(),
@@ -332,6 +333,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         workspace_sandbox_provisioner: Arc::new(JailedWorkspaceSandboxProvisioner::for_tddy_home(
             tddy_fs_testing::disk_fs(),
             data_dir.path(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )),
         cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         agent_binary: Arc::new(|_| Ok("/bin/cat".to_string())),
