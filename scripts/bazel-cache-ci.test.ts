@@ -194,12 +194,12 @@ describe("the Bazel cache", () => {
     expect(after).toBe(acceptance + 1);
   });
 
-  test("a master push is never cancelled by the next one, so a busy master still saves", () => {
+  test("a master push is never cancelled while it compiles, so a busy master still saves", () => {
     // When
-    const { concurrency } = bazel() as Workflow & { concurrency?: { "cancel-in-progress": unknown } };
+    const compile = bazel().jobs["bazel-changed"] as { concurrency?: { "cancel-in-progress": unknown } };
 
     // Then
-    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
+    expect(compile.concurrency?.["cancel-in-progress"]).toBe(false);
   });
 });
 

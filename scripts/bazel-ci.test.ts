@@ -518,15 +518,6 @@ describe("the Bazel workflow", () => {
     expect(select?.run).toContain("--master origin/master");
   });
 
-  test("keeps one run per branch: a new push to a pull request cancels the run in flight, a master push queues", () => {
-    // When
-    const { concurrency } = bazel();
-
-    // Then
-    expect(concurrency?.group).toContain("github.head_ref || github.ref_name");
-    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
-  });
-
   test("asks for no more than read access, and for actions write in the retention jobs alone", () => {
     // When
     const { permissions, jobs } = bazel();
