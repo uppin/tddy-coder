@@ -28,7 +28,12 @@ tddy-core = { path = "../tddy-core" }
 tddy-github-inbox = { path = "../tddy-github-inbox" }
 # The PR, check-run and state types the inbox's rows are made of.
 tddy-github = { path = "../tddy-github" }
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The kernel's interface values (`SessionUserResolver`, `HeldSessions`, the frame constant, the
+# `UserDirs` port — Bazel-only target, no manifest), the config values, and the account/privilege
+# layer the git relay impersonates through (`#flat-ports` p10). All library material, so this
+# subsystem crate names no deep module's implementation.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
+tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-fs-mem = { path = "../tddy-fs/mem" }

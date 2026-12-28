@@ -93,6 +93,7 @@ impl ADaemonWithOneProject {
             ..Default::default()
         };
         let workflow_spawn = Arc::new(TelegramWorkflowSpawn {
+            daemon_instance_id: "test-daemon".to_string(),
             config: Arc::new(config),
             spawn_client: None,
             spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,

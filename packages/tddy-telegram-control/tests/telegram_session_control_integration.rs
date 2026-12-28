@@ -58,6 +58,7 @@ fn harness_with_workflow_projects(
 ) {
     let sender = Arc::new(InMemoryTelegramSender::new());
     let workflow_spawn = Arc::new(TelegramWorkflowSpawn {
+        daemon_instance_id: "test-daemon".to_string(),
         config: Arc::new(DaemonConfig::default()),
         spawn_client: None,
         spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
@@ -1379,6 +1380,7 @@ fn harness_with_workflow_projects_and_agents(
         ..Default::default()
     };
     let workflow_spawn = Arc::new(TelegramWorkflowSpawn {
+        daemon_instance_id: "test-daemon".to_string(),
         config: Arc::new(config),
         spawn_client: None,
         spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,

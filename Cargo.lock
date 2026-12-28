@@ -12327,7 +12327,7 @@ dependencies = [
  "sha2 0.10.9",
  "tddy-core",
  "tddy-daemon-auth",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-github-session-token",
@@ -12558,7 +12558,7 @@ dependencies = [
  "sysinfo",
  "tddy-core",
  "tddy-daemon-extensions",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-privilege",
  "tddy-daemon-sandbox",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -13023,6 +13023,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel-config",
+ "tddy-daemon-kernel-privilege",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -13055,6 +13056,19 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-log-config",
  "tddy-users-file",
+ "tempfile",
+]
+
+[[package]]
+name = "tddy-daemon-kernel-privilege"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "log",
+ "serde",
+ "serde_yaml",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
  "tempfile",
 ]
 
@@ -15244,7 +15258,8 @@ dependencies = [
  "serial_test",
  "tddy-coder",
  "tddy-core",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
+ "tddy-daemon-kernel-privilege",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -15523,7 +15538,7 @@ dependencies = [
  "reqwest 0.12.28",
  "rstest 0.24.0",
  "tddy-codegen",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-privilege",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-pty",
@@ -16024,7 +16039,8 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-auth",
  "tddy-daemon-extensions",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
+ "tddy-daemon-kernel-privilege",
  "tddy-daemon-livekit",
  "tddy-fs-contract",
  "tddy-fs-mem",

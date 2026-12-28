@@ -14,11 +14,11 @@ use std::time::Duration;
 
 use futures_util::{Stream, StreamExt};
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::worktree::*;
 use tddy_worktree_service::project_storage::{self, ProjectData};
+use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
 use tddy_worktree_service::WorktreeServiceImpl;
@@ -70,6 +70,8 @@ fn test_service(sessions_base: PathBuf, os_user: &str, calc_root: PathBuf) -> Wo
         tddy_data_dir,
         user_resolver,
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(TestDataDir),
+        "test-daemon".to_string(),
     )
     .with_worktree_size_calculator(calculator)
 }
@@ -114,8 +116,9 @@ fn a_project_with_a_secondary_worktree() -> Fixture {
         &os_user,
         calc_dir.path().to_path_buf(),
     );
-    let projects_dir =
-        projects_path_for_user(&os_user, Some(data_dir.path())).expect("projects dir");
+    let projects_dir = TestDataDir
+        .projects_path_for_user(&os_user, Some(data_dir.path()))
+        .expect("projects dir");
 
     let repo_tmp = tempfile::tempdir().unwrap();
     let repo = repo_tmp.path().join("main");

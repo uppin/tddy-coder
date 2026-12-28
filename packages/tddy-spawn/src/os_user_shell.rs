@@ -46,7 +46,7 @@ mod relay_socket;
 use relay_socket::bind_private_relay_socket;
 
 #[cfg(unix)]
-use tddy_daemon_kernel::privilege_drop::resolve_target_account;
+use tddy_daemon_kernel_privilege::resolve_target_account;
 
 /// The shell of the daemon host, and the program the supervisor is asked to run.
 const SH: &str = "/bin/sh";
@@ -100,7 +100,7 @@ impl OsUserShell {
     /// as `pre_exec` steps, the way the spawn worker starts every session child.
     #[cfg(unix)]
     fn forked_command(&self, command: &str) -> Result<tokio::process::Command, RemoteShellError> {
-        use tddy_daemon_kernel::privilege_drop::{
+        use tddy_daemon_kernel_privilege::{
             plan_privilege_change, resolve_target_account, PrivilegeChange,
         };
 
@@ -157,7 +157,7 @@ impl OsUserShell {
     #[cfg(unix)]
     pub fn relayed_path_for_home(fs: &dyn tddy_fs_contract::Fs, home: &Path) -> String {
         let mut entries = vec![home.join(".local/bin").display().to_string()];
-        if let Some(extra) = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(fs, home)
+        if let Some(extra) = tddy_daemon_kernel_privilege::spawn_path_extra_for_home(fs, home)
             .map(|extra| extra.trim().to_string())
             .filter(|extra| !extra.is_empty())
         {

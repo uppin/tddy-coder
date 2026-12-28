@@ -10,7 +10,7 @@
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::worktree::{WorktreeFileChunk, WorktreeStatsEvent};
 use tokio::sync::mpsc::UnboundedReceiver;

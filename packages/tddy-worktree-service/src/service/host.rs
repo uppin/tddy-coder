@@ -2,16 +2,12 @@ use std::time::Duration;
 use tddy_daemon_extensions::SessionRooms as WorktreeRoomCloser;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-
 use super::project_main_repo_on_host;
 
 use crate::{
     target_worktrees::TargetSession,
     worktrees::{self, WorktreeStatsCache, DAEMON_SIZE_WALK_PERMITS},
 };
-
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 
 use tddy_rpc::Status;
 
@@ -25,11 +21,12 @@ use crate::worktrees::WorktreeSizeCalculator;
 
 use std::sync::Arc;
 
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 
 use std::path::PathBuf;
 
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_api::api::UserDirs;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 use super::WorktreeServiceImpl;
 
@@ -41,6 +38,8 @@ impl WorktreeServiceImpl {
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        user_dirs: Arc<dyn UserDirs>,
+        daemon_instance_id: String,
     ) -> Self {
         let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
         Self {
@@ -64,6 +63,8 @@ impl WorktreeServiceImpl {
             tddy_data_dir,
             user_resolver,
             config,
+            user_dirs,
+            daemon_instance_id,
         }
     }
 
@@ -153,7 +154,9 @@ impl WorktreeServiceImpl {
     ) -> Result<PathBuf, Status> {
         tddy_core::session_lifecycle::validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions base"))?;
         Ok(sessions_base
             .join(tddy_core::output::SESSIONS_SUBDIR)
@@ -180,7 +183,8 @@ impl WorktreeServiceImpl {
 
     /// The caller's sessions directory: `<sessions base>/sessions`.
     pub(crate) fn sessions_dir_of(&self, os_user: &str) -> Option<PathBuf> {
-        sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        self.user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .map(|base| base.join(tddy_core::output::SESSIONS_SUBDIR))
     }
 
@@ -229,9 +233,10 @@ impl WorktreeServiceImpl {
     ) -> Result<PathBuf, Status> {
         project_main_repo_on_host(
             self.fs.as_ref(),
+            self.user_dirs.as_ref(),
             &self.tddy_data_dir,
             os_user,
-            &local_instance_id_for_config(&self.config),
+            &self.daemon_instance_id,
             project_id,
         )
     }

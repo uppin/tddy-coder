@@ -12,7 +12,7 @@ use tddy_app_debug::{
     AppDebug, AppDebugNativeEvaluator, AppDebugParts, AuditLog, Caller, CallerResolver, Principal,
     ProjectRef, ProjectSource, SessionFacts, SessionSource,
 };
-use tddy_daemon_kernel::config::AppDebugToolsConfig;
+use tddy_daemon_kernel_config::AppDebugToolsConfig;
 
 pub const OPERATOR: &str = "operator";
 pub const OPERATOR_OS_USER: &str = "testdev";

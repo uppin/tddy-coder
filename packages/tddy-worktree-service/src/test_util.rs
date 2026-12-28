@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_api::api::UserDirs;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_fs_contract::Fs as _;
 
 use crate::service::WorktreeServiceImpl;
@@ -52,6 +53,36 @@ pub fn test_user_resolver() -> SessionUserResolver {
     })
 }
 
+/// The user-dir layout the tests hand the service: the config dir is the single source of truth,
+/// exactly as the kernel's real resolver answers (`#flat-ports` p10); the per-user fallbacks the
+/// tests never exercise come back empty.
+pub struct TestDataDir;
+
+impl TestDataDir {
+    /// The projects dir the service resolves for `os_user`: `config_dir/projects`.
+    pub fn projects_path_for_user(
+        &self,
+        _os_user: &str,
+        config_dir: Option<&Path>,
+    ) -> Option<PathBuf> {
+        config_dir.map(|d| d.join("projects"))
+    }
+}
+
+impl UserDirs for TestDataDir {
+    fn sessions_base_for_user(&self, _os_user: &str, config_dir: Option<&Path>) -> Option<PathBuf> {
+        config_dir.map(|d| d.to_path_buf())
+    }
+
+    fn projects_path_for_user(&self, _os_user: &str, config_dir: Option<&Path>) -> Option<PathBuf> {
+        config_dir.map(|d| d.join("projects"))
+    }
+
+    fn repos_base_for_user(&self, _os_user: &str, _repos_base_path: &str) -> Option<PathBuf> {
+        None
+    }
+}
+
 /// A [`WorktreeServiceImpl`] rooted at `tddy_data_dir`, serving `os_user`.
 pub fn test_service(
     git: GitProgram,
@@ -65,6 +96,8 @@ pub fn test_service(
         tddy_data_dir,
         test_user_resolver(),
         fs,
+        Arc::new(TestDataDir),
+        "test-daemon".to_string(),
     )
 }
 

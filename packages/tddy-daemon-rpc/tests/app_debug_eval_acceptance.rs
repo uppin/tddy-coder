@@ -72,10 +72,12 @@ async fn a_daemon_with_an_attached_page(operator: TheOperator, runtime: ThePageR
             tddy_fs_testing::disk_fs(),
             Some(data_dir.clone()),
             users.clone(),
+            Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         )),
         sessions: Arc::new(SessionsDirSource::new(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             Some(data_dir.clone()),
+            Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         )),
         callers: Arc::new(TokenCallerResolver::new(
             host.session_tokens()

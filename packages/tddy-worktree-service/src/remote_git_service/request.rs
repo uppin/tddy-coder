@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use tddy_core::shell_single_quote;
-use tddy_daemon_kernel::privilege_drop::ResolvedPtyUser;
+use tddy_daemon_kernel_privilege::ResolvedPtyUser;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen};
 
@@ -100,7 +100,7 @@ pub fn pack_execution_for_session(
 
 /// The argv the child is spawned with, front-loaded with a `setpriv` privilege drop when the
 /// target OS user differs from the daemon's own identity (reusing
-/// [`tddy_daemon_kernel::privilege_drop::wrap_argv_for_privilege_drop`], so the PTY and pipe paths cannot diverge).
+/// [`tddy_daemon_kernel_privilege::wrap_argv_for_privilege_drop`], so the PTY and pipe paths cannot diverge).
 pub fn git_argv(
     verb: GitVerb,
     repo_path: &Path,
@@ -139,7 +139,7 @@ pub fn git_child_command(
 }
 
 fn git_target_user(os_user: &str) -> Result<ResolvedPtyUser, Status> {
-    tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)
+    tddy_daemon_kernel_privilege::resolve_pty_os_user(os_user)
         .map_err(|e| Status::internal(format!("cannot resolve os_user '{os_user}': {e}")))
 }
 
@@ -163,15 +163,13 @@ pub fn git_argv_as_user(
     current_gid: u32,
 ) -> Vec<String> {
     let argv = git_child_argv(verb, repo_path);
-    if tddy_daemon_kernel::privilege_drop::pty_requires_privilege_drop(
+    if tddy_daemon_kernel_privilege::pty_requires_privilege_drop(
         target.uid,
         target.gid,
         current_uid,
         current_gid,
     ) {
-        tddy_daemon_kernel::privilege_drop::wrap_argv_for_privilege_drop(
-            &argv, target.uid, target.gid,
-        )
+        tddy_daemon_kernel_privilege::wrap_argv_for_privilege_drop(&argv, target.uid, target.gid)
     } else {
         argv
     }
@@ -189,9 +187,9 @@ pub fn git_argv_as_user(
 /// of the project owner's.
 fn git_child_env(fs: &dyn tddy_fs_contract::Fs, target: &ResolvedPtyUser) -> Vec<(String, String)> {
     let home = PathBuf::from(&target.home_dir);
-    let path_extra = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(fs, &home);
+    let path_extra = tddy_daemon_kernel_privilege::spawn_path_extra_for_home(fs, &home);
     let mut env =
-        tddy_daemon_kernel::privilege_drop::pty_user_env_overrides(&home, path_extra.as_deref());
+        tddy_daemon_kernel_privilege::pty_user_env_overrides(&home, path_extra.as_deref());
     // The `TDDY_GIT_BIN` seam (`tddy-git-exec`) the daemon resolves its own program
     // through: the child resolves its program through it (see `resolve_local_git_program`), and
     // anything the child re-execs — the fixture `git` shim on its `PATH`, which refuses without

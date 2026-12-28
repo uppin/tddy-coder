@@ -74,7 +74,7 @@ fn a_workflow_spawn_records_its_agent_and_the_os_users_home() {
         (context.spec_id, context.agent_home, context.model),
         (
             "acme".to_string(),
-            tddy_daemon_kernel::user_paths::home_dir_for_user(&current_username()),
+            tddy_daemon_kernel_privilege::home_dir_for_user(&current_username()),
             Some("acme-model".to_string())
         )
     );

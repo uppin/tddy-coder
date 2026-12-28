@@ -79,16 +79,13 @@ pub mod owner_socket;
 pub mod peer_calls;
 pub mod peer_forwarding;
 pub mod pending_login_ttl;
-pub mod pre_exec_stages;
-pub mod privilege_drop;
+pub use tddy_daemon_kernel_privilege as privilege_drop;
 pub mod session_notification;
-pub mod spawn_as_user;
 mod stream_relay;
 pub use agent_tool_socket::next_embedded_socket_path;
 pub mod local_token_tonic_adapter;
 pub mod relay_idle;
 pub mod tool_turns;
-pub mod toolchain;
 pub mod user_paths;
 /// Where this daemon reads its `users.yaml` from. The file's reading lives in the config
 /// library; which source this deployment reads — the supervisor's hand-over named in the
@@ -113,7 +110,8 @@ pub use api::{agent_notification_limits, notification_markdown};
 pub use api::{
     escape_html, to_plain_text, to_telegram_html, trim_to_option, validate_agent_notification,
     CallerPrincipal, HeldSessions, LiveSessions, RpcActivity, SessionCaller, SessionCallerResolver,
-    SessionUserResolver, SessionsBaseResolver, UserScopedService, HOST_DOCUMENT_FRAME_BYTES,
+    SessionUserResolver, SessionsBaseResolver, UserDirs, UserScopedService,
+    HOST_DOCUMENT_FRAME_BYTES,
 };
 pub use tddy_daemon_kernel_api::api;
 

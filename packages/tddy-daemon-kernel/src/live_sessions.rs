@@ -1,23 +1,9 @@
-//! The kernel's holders of the [`HeldSessions`] port: a daemon that holds no processes, and one
-//! whose holder does not exist yet. The port and the [`LiveSessions`] value it answers live in the
-//! kernel's interface (`tddy-daemon-kernel/api`); the implementations stay here, beside the
+//! The kernel's holders of the [`HeldSessions`] port: one whose holder does not exist yet. The
+//! port, the [`LiveSessions`] value it answers and the null holder ([`NoHeldSessions`]) live in the
+//! kernel's interface (`tddy-daemon-kernel/api`); the late-bound holder stays here, beside the
 //! managers that produce the snapshots.
 
-pub use tddy_daemon_kernel_api::api::{HeldSessions, LiveSessions};
-
-/// A daemon that holds no processes: nothing is live and there is nothing to stop. What a surface
-/// built without the daemon's managers (every test fixture) is given.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoHeldSessions;
-
-#[async_trait::async_trait]
-impl HeldSessions for NoHeldSessions {
-    async fn live_sessions(&self) -> LiveSessions {
-        LiveSessions::none()
-    }
-
-    async fn stop_session(&self, _session_id: &str) {}
-}
+pub use tddy_daemon_kernel_api::api::{HeldSessions, LiveSessions, NoHeldSessions};
 
 /// A [`HeldSessions`] whose holder does not exist yet: a surface built before the daemon's session
 /// host (Telegram, the remote-git service) is handed this, and the host is bound once it is built.

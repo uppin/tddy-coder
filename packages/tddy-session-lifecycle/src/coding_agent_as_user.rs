@@ -19,7 +19,7 @@ use tddy_daemon_kernel::privilege_drop::{
     wrap_argv_for_privilege_drop, ResolvedPtyUser,
 };
 /// The GitHub token variables a daemon may have exported; a child run as a user must not inherit one.
-use tddy_daemon_kernel::spawn_as_user::GITHUB_TOKEN_VARIABLES;
+use tddy_spawn::spawn_as_user::GITHUB_TOKEN_VARIABLES;
 
 /// Why a command could not be made to run as the session's user.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,7 +63,7 @@ impl DropContext {
                 uid,
                 gid,
                 privileged: uid == 0,
-                setpriv: tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+                setpriv: tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(
                     &*fs, "setpriv",
                 ),
             }

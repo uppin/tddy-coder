@@ -206,7 +206,10 @@ impl LaunchSessions {
         let livekit_room = metadata
             .livekit_room
             .ok_or_else(|| Status::failed_precondition("session has no LiveKit room"))?;
-        let instance = spawner::livekit_spawn_daemon_instance_id(&self.config);
+        let instance = spawner::livekit_spawn_daemon_instance_id(
+            &self.config,
+            &local_instance_id_for_config(&self.config),
+        );
         let livekit_server_identity =
             spawner::livekit_server_identity_for_session(instance.as_deref(), &req.session_id);
         log::debug!(

@@ -28,6 +28,10 @@ pulldown-cmark = { version = "0.13", default-features = false }
 # `DaemonConfig` and the config value types: a value library of their own, so a caller that needs
 # only the config needs no edge into this kernel.
 tddy-daemon-kernel-config = { path = "config" }
+# Becoming another OS user: account resolution, privilege-drop planning and the child's
+# environment (`#flat-ports` p10). A library of its own, so a caller that needs only it needs no
+# edge into this kernel; re-exported through `privilege_drop` and `user_paths`.
+tddy-daemon-kernel-privilege = { path = "privilege" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"

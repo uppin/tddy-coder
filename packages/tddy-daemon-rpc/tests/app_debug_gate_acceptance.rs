@@ -79,10 +79,12 @@ fn the_app_debug_tools_of(
             tddy_fs_testing::disk_fs(),
             Some(data_dir.to_path_buf()),
             users.clone(),
+            Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         )),
         sessions: Arc::new(SessionsDirSource::new(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             Some(data_dir.to_path_buf()),
+            Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         )),
         callers: Arc::new(TokenCallerResolver::new(
             host.session_tokens()

@@ -29,7 +29,10 @@ pub struct RegistryProjectSource {
     /// The filesystem the registries are read through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: Option<PathBuf>,
-    users: tddy_daemon_kernel::config::LiveUsers,
+    users: tddy_daemon_kernel_config::LiveUsers,
+    /// The per-user path layout (`#flat-ports` p10): the kernel's real resolver, built and
+    /// injected by the wiring crate.
+    user_dirs: std::sync::Arc<dyn tddy_daemon_kernel_api::api::UserDirs>,
 }
 
 impl RegistryProjectSource {
@@ -37,12 +40,14 @@ impl RegistryProjectSource {
     pub fn new(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         tddy_data_dir: Option<PathBuf>,
-        users: tddy_daemon_kernel::config::LiveUsers,
+        users: tddy_daemon_kernel_config::LiveUsers,
+        user_dirs: std::sync::Arc<dyn tddy_daemon_kernel_api::api::UserDirs>,
     ) -> Self {
         Self {
             fs,
             tddy_data_dir,
             users,
+            user_dirs,
         }
     }
 }
@@ -52,10 +57,10 @@ impl ProjectSource for RegistryProjectSource {
         let mut projects = Vec::new();
         let mut read_dirs: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
         for mapping in self.users.snapshot() {
-            let Some(base) = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-                &mapping.os_user,
-                self.tddy_data_dir.as_deref(),
-            ) else {
+            let Some(base) = self
+                .user_dirs
+                .sessions_base_for_user(&mapping.os_user, self.tddy_data_dir.as_deref())
+            else {
                 continue;
             };
             let projects_dir = base.join("projects");
@@ -171,6 +176,36 @@ impl Eligibility {
 mod tests {
     use super::*;
 
+    /// The user-dir layout the tests hand the sources: the config dir is the single source of
+    /// truth, exactly as the kernel's real resolver answers, and the per-user fallbacks the tests
+    /// never exercise come back empty.
+    struct TestDataDir(PathBuf);
+
+    impl tddy_daemon_kernel_api::api::UserDirs for TestDataDir {
+        fn sessions_base_for_user(
+            &self,
+            _os_user: &str,
+            config_dir: Option<&std::path::Path>,
+        ) -> Option<PathBuf> {
+            config_dir
+                .map(|d| d.to_path_buf())
+                .or_else(|| Some(self.0.clone()))
+        }
+
+        fn projects_path_for_user(
+            &self,
+            os_user: &str,
+            config_dir: Option<&std::path::Path>,
+        ) -> Option<PathBuf> {
+            self.sessions_base_for_user(os_user, config_dir)
+                .map(|base| base.join("projects"))
+        }
+
+        fn repos_base_for_user(&self, _os_user: &str, _repos_base_path: &str) -> Option<PathBuf> {
+            None
+        }
+    }
+
     /// A fixed set of projects, as one daemon's registries would hold them.
     struct Projects(Vec<ProjectRef>);
 
@@ -191,7 +226,7 @@ mod tests {
     }
 
     fn the_canonical_list() -> Vec<String> {
-        tddy_daemon_kernel::config::CANONICAL_TDDY_CODER_REMOTES
+        tddy_daemon_kernel_config::CANONICAL_TDDY_CODER_REMOTES
             .iter()
             .map(|url| (*url).to_string())
             .collect()
@@ -251,12 +286,13 @@ mod tests {
         let source = RegistryProjectSource::new(
             tddy_fs_testing::disk_fs(),
             Some(this_daemon.path().to_path_buf()),
-            tddy_daemon_kernel::config::LiveUsers::new(vec![
-                tddy_daemon_kernel::config::UserMapping {
+            tddy_daemon_kernel_config::LiveUsers::new(vec![
+                tddy_daemon_kernel_config::UserMapping {
                     github_user: "operator".to_string(),
                     os_user: "testdev".to_string(),
                 },
             ]),
+            std::sync::Arc::new(TestDataDir(this_daemon.path().to_path_buf())),
         );
 
         // When this daemon's eligibility is computed against the canonical list

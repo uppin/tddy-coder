@@ -123,11 +123,8 @@ fn resolve_program(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, program: &Path
     if program.is_absolute() {
         return program.to_path_buf();
     }
-    tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-        &**fs,
-        &program.to_string_lossy(),
-    )
-    .unwrap_or_else(|| program.to_path_buf())
+    tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(&**fs, &program.to_string_lossy())
+        .unwrap_or_else(|| program.to_path_buf())
 }
 
 struct PrivateSocket {

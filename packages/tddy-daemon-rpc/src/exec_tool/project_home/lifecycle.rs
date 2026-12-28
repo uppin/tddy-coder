@@ -225,6 +225,7 @@ impl DaemonProjectHome {
     fn main_repo(&self, project_id: &str) -> Result<PathBuf, String> {
         project_main_repo_on_host(
             self.fs.as_ref(),
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &self.os_user,
             &self.daemon_instance_id,

@@ -115,10 +115,12 @@ impl ADaemon {
                 tddy_fs_testing::disk_fs(),
                 Some(data_dir.clone()),
                 users,
+                Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             )),
             sessions: Arc::new(SessionsDirSource::new(
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 Some(data_dir),
+                Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             )),
             callers: Arc::new(OperatorAndAgent),
             audit: AuditLog::at(audit_dir.clone()),

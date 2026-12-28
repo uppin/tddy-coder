@@ -215,10 +215,10 @@ fn run_into(
     on_started: impl FnOnce(CloneHandle),
     on_progress: impl FnMut(GitProgress),
 ) -> anyhow::Result<()> {
+    use crate::pre_exec_stages::StagedCommand;
     use std::os::unix::process::CommandExt;
     use std::process::Stdio;
-    use tddy_daemon_kernel::pre_exec_stages::StagedCommand;
-    use tddy_daemon_kernel::privilege_drop::{plan_privilege_change, resolve_target_account};
+    use tddy_daemon_kernel_privilege::{plan_privilege_change, resolve_target_account};
 
     let target = resolve_target_account(os_user).map_err(anyhow::Error::msg)?;
     let home = target.home.clone();

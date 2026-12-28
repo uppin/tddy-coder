@@ -147,7 +147,7 @@ async fn an_other_user_shell_under_a_supervisor_backend_dials_the_supervisor_soc
 fn a_relayed_os_user_shell_sets_path_for_the_target_user() {
     // Given a shell targeting the current user under a supervisor backend
     let user = current_os_user();
-    let home = tddy_daemon_kernel::user_paths::home_dir_for_user(&user)
+    let home = tddy_daemon_kernel_privilege::home_dir_for_user(&user)
         .expect("current user has a home directory");
     let shell = OsUserShell::new(
         &user,

@@ -20,13 +20,13 @@
 /// reach them — `tddy-host-service`'s `ssh_agent` and `tddy-worktree-service`'s
 /// `remote_git_service` — have left this one. Re-exported so every caller here keeps its
 /// `crate::pty_runtime::…` path.
-pub use tddy_daemon_kernel::privilege_drop::{
+pub use tddy_daemon_kernel_privilege::{
     pty_requires_privilege_drop, pty_user_env_overrides, resolve_pty_os_user,
     wrap_argv_for_privilege_drop, ResolvedPtyUser,
 };
 
 #[cfg(unix)]
-use tddy_daemon_kernel::privilege_drop::{
+use tddy_daemon_kernel_privilege::{
     plan_privilege_change_from, resolve_target_account, EffectiveIdentity, PrivilegeChange,
 };
 
@@ -354,8 +354,8 @@ mod tests {
         uid: u32,
         gid: u32,
         name: &str,
-    ) -> tddy_daemon_kernel::privilege_drop::EffectiveIdentity {
-        tddy_daemon_kernel::privilege_drop::EffectiveIdentity {
+    ) -> tddy_daemon_kernel_privilege::EffectiveIdentity {
+        tddy_daemon_kernel_privilege::EffectiveIdentity {
             uid,
             gid,
             name: name.to_string(),
@@ -377,7 +377,7 @@ mod tests {
             resolve_final_argv_env_as(&tddy_fs_testing::DiskFs, &spec, &daemon).unwrap_err();
 
         // Then it is the kernel's refusal, naming both users
-        let expected = tddy_daemon_kernel::privilege_drop::CannotBecomeUser {
+        let expected = tddy_daemon_kernel_privilege::CannotBecomeUser {
             running_as: "tddy".to_string(),
             requested: "root".to_string(),
         }

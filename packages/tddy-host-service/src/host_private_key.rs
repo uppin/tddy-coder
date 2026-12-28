@@ -1,7 +1,7 @@
 //! Reading the private key an operator names — as that operator, and only from their own home.
 //!
 //! `AddHostKeyRequest.subject` is free text from a browser. Everything else in this flow already
-//! runs per user: node 4's probes shell out through [`tddy_daemon_kernel::spawn_as_user::start_output_as_user`] because
+//! runs per user: node 4's probes shell out through [`tddy_spawn::spawn_as_user::start_output_as_user`] because
 //! `git config` and `gh auth status` read `$HOME`, and node 5 resolves an agent socket per user. A
 //! read done as the *daemon* diverges from its own stack in the one place it matters most — on a
 //! multi-user host it lets a session mapped to `alice` name `/home/bob/.ssh/id_rsa` and have the
@@ -134,7 +134,7 @@ impl SpawnedHostUserFiles {
             Some(runner) if runner.is_supervised() => runner
                 .run_blocking(os_user, program, args)
                 .and_then(|output| format_brokered_capture_output(program, output)),
-            _ => tddy_daemon_kernel::spawn_as_user::run_capture_as_user(os_user, program, args)
+            _ => tddy_spawn::spawn_as_user::run_capture_as_user(os_user, program, args)
                 .map_err(|e| e.to_string()),
         }
     }
@@ -146,7 +146,7 @@ impl HostUserFiles for SpawnedHostUserFiles {
             .ok_or_else(|| format!("{os_user} has no home directory on this host"))
     }
 
-    /// Reads through `cat` run as `os_user`, which is how [`tddy_daemon_kernel::spawn_as_user`] drops privileges for
+    /// Reads through `cat` run as `os_user`, which is how [`tddy_spawn::spawn_as_user`] drops privileges for
     /// every other per-user read in this daemon.
     ///
     /// A child process rather than `seteuid` around a `read_to_string`: the daemon is
@@ -156,11 +156,9 @@ impl HostUserFiles for SpawnedHostUserFiles {
         // Resolved before spawning, exactly as node 4's probes resolve `git` and `gh`:
         // `run_capture_as_user` anchors a relative program to the daemon's own toolchain root and
         // never consults `PATH`, so a bare "cat" would try to exec `<daemon-cwd>/cat`.
-        let cat = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-            self.fs.as_ref(),
-            "cat",
-        )
-        .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
+        let cat =
+            tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(self.fs.as_ref(), "cat")
+                .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
         // An OpenSSH private key is ASCII armour, so a lossy decode cannot alter one. A file that
         // is not one fails the parse, which is the same refusal a missing file gets.
         self.capture(os_user, &cat, &[path.display().to_string()])
@@ -182,11 +180,9 @@ impl HostUserFiles for SpawnedHostUserFiles {
     /// their own.
     #[cfg(unix)]
     fn list_files_as_user(&self, os_user: &str, dir: &Path) -> Result<Vec<PathBuf>, String> {
-        let find = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-            self.fs.as_ref(),
-            "find",
-        )
-        .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
+        let find =
+            tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(self.fs.as_ref(), "find")
+                .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
         let listed = self.capture(
             os_user,
             &find,

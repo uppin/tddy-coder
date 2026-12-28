@@ -224,6 +224,11 @@
       "class": "library",
       "note": "The daemon's configuration as a value library: DaemonConfig and every section under it, loaded through the filesystem port with the mapping file handed in as an argument"
     },
+    "tddy-daemon-kernel-privilege": {
+      "path": "packages/tddy-daemon-kernel/privilege",
+      "class": "library",
+      "note": "Becoming another OS user: account resolution (passwd lookups), privilege-drop planning, and the environment and PATH a child impersonating them runs with (per-user spawn_path_extra read, program lookup, tool-path anchoring). Stateless: pure functions of their arguments or libc value reads"
+    },
     "tddy-daemon-livekit": {
       "path": "packages/tddy-daemon-livekit",
       "class": "deep_module",

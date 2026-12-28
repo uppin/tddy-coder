@@ -93,7 +93,7 @@ fn start_running(
     program: &std::path::Path,
     args: &[String],
 ) -> anyhow::Result<RunningProbe> {
-    let spawned = tddy_daemon_kernel::spawn_as_user::start_output_as_user(os_user, program, args)?;
+    let spawned = tddy_spawn::spawn_as_user::start_output_as_user(os_user, program, args)?;
     Ok(RunningProbe {
         written: read_both_pipes(spawned.stdout, spawned.stderr),
         child: Some(spawned.child),
