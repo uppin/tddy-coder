@@ -8,6 +8,8 @@
 //!
 //! PRD: docs/dev/1-WIP/2026-12-09-key-unlock-daemon-git-key-prd.md
 
+mod in_memory_projects;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -121,6 +123,7 @@ fn a_session_with(gate: Arc<dyn GitKeyGate>, remote_url: Option<&str>) -> ASessi
         data_dir,
         Arc::new(|token: &str| (token == TEST_TOKEN).then(|| "testuser".to_string())),
         tddy_fs_testing::disk_fs(),
+        in_memory_projects::shared(),
         std::sync::Arc::new(TestDataDir),
         "test-daemon".to_string(),
     )

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::live_sessions::LiveSessions;
-use tddy_projects::project_storage;
+use tddy_projects_api::api::ProjectStore;
 use tddy_worktree_service::remote_git_service::{
     pack_execution_for_session, PackExecution, PackExecutionResolver, ProjectsDirResolver,
     SessionsBaseResolver,
@@ -15,12 +15,14 @@ use crate::session_reader::{list_sessions_in_dir_on, SessionEntry};
 /// Production resolver: when a project has an SSH-backed session, pack verbs run on that target.
 pub fn pack_execution_resolver_from_sessions(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    projects: Arc<dyn ProjectStore>,
     sessions_base_resolver: SessionsBaseResolver,
     projects_dir_resolver: ProjectsDirResolver,
 ) -> PackExecutionResolver {
     Arc::new(move |ctx| {
         resolve_pack_execution(
             &*fs,
+            &*projects,
             &sessions_base_resolver,
             &projects_dir_resolver,
             &ctx.os_user,
@@ -33,6 +35,7 @@ pub fn pack_execution_resolver_from_sessions(
 
 fn resolve_pack_execution(
     fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn ProjectStore,
     sessions_base_resolver: &SessionsBaseResolver,
     projects_dir_resolver: &ProjectsDirResolver,
     os_user: &str,
@@ -46,7 +49,7 @@ fn resolve_pack_execution(
     let Some(projects_dir) = projects_dir_resolver(os_user) else {
         return pack_execution_for_session(local_repo_path, "", "");
     };
-    let project = match project_storage::find_project_by_ref_on(fs, &projects_dir, project_ref) {
+    let project = match projects.find_project_by_ref(&projects_dir, project_ref) {
         Ok(Some(p)) => p,
         _ => return pack_execution_for_session(local_repo_path, "", ""),
     };
@@ -95,10 +98,70 @@ mod tests {
     use std::path::Path;
 
     use tddy_core::{write_session_metadata_on, SessionMetadata};
-    use tddy_projects::project_storage::{write_projects_on, ProjectData};
+    use tddy_projects_api::api::ProjectData;
     use tddy_worktree_service::remote_git_service::{PackExecution, PackExecutionContext};
 
     use super::*;
+
+    /// The one registry these tests resolve against, held in memory.
+    struct OneRegistry {
+        projects_dir: PathBuf,
+        rows: Vec<ProjectData>,
+    }
+
+    impl OneRegistry {
+        fn of(projects_dir: &Path, rows: Vec<ProjectData>) -> Self {
+            Self {
+                projects_dir: projects_dir.to_path_buf(),
+                rows,
+            }
+        }
+    }
+
+    impl ProjectStore for OneRegistry {
+        fn find_project(
+            &self,
+            _projects_dir: &Path,
+            _project_id: &str,
+        ) -> anyhow::Result<Option<ProjectData>> {
+            unimplemented!("pack execution resolves by ref")
+        }
+
+        fn find_project_by_ref(
+            &self,
+            projects_dir: &Path,
+            project_ref: &str,
+        ) -> anyhow::Result<Option<ProjectData>> {
+            let rows = self.read_projects(projects_dir)?;
+            Ok(rows
+                .into_iter()
+                .find(|p| p.project_id == project_ref || p.name == project_ref))
+        }
+
+        fn read_projects(&self, projects_dir: &Path) -> anyhow::Result<Vec<ProjectData>> {
+            assert_eq!(projects_dir, self.projects_dir);
+            Ok(self.rows.clone())
+        }
+
+        fn main_repo_path_for_host(
+            &self,
+            _projects_dir: &Path,
+            _project_id: &str,
+            _host_key: &str,
+        ) -> anyhow::Result<Option<String>> {
+            unimplemented!("pack execution reads no per-host path")
+        }
+
+        fn effective_remote_name_for_project(
+            &self,
+            _git: &tddy_projects_api::api::GitProgram,
+            _projects_dir: &Path,
+            _project_id: &str,
+            _repo_root: &Path,
+        ) -> anyhow::Result<String> {
+            unimplemented!("pack execution runs no git")
+        }
+    }
 
     fn write_session(
         sessions_base: &Path,
@@ -164,10 +227,9 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects_on(
-            &tddy_fs_testing::DiskFs,
+        let registry = OneRegistry::of(
             &projects_dir,
-            &[ProjectData {
+            vec![ProjectData {
                 project_id: "proj-1".to_string(),
                 name: "my-app".to_string(),
                 git_url: "https://github.com/example/my-app.git".to_string(),
@@ -181,8 +243,7 @@ mod tests {
                 orchestrator_defaults: None,
                 lifecycle: Default::default(),
             }],
-        )
-        .expect("projects");
+        );
 
         let sessions_base_owned = sessions_base.clone();
         let projects_dir_owned = projects_dir.clone();
@@ -192,6 +253,7 @@ mod tests {
             Arc::new(move |_| Some(projects_dir_owned.clone()));
         let resolver = pack_execution_resolver_from_sessions(
             tddy_fs_testing::disk_fs(),
+            Arc::new(registry),
             sessions_base_resolver,
             projects_dir_resolver,
         );
@@ -221,10 +283,9 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects_on(
-            &tddy_fs_testing::DiskFs,
+        let registry = OneRegistry::of(
             &projects_dir,
-            &[ProjectData {
+            vec![ProjectData {
                 project_id: "proj-1".to_string(),
                 name: "my-app".to_string(),
                 git_url: "https://github.com/example/my-app.git".to_string(),
@@ -238,8 +299,7 @@ mod tests {
                 orchestrator_defaults: None,
                 lifecycle: Default::default(),
             }],
-        )
-        .expect("projects");
+        );
         write_session(
             &sessions_base,
             "sess-a",
@@ -265,6 +325,7 @@ mod tests {
             Arc::new(move |_| Some(projects_dir_owned.clone()));
         let resolver = pack_execution_resolver_from_sessions(
             tddy_fs_testing::disk_fs(),
+            Arc::new(registry),
             sessions_base_resolver,
             projects_dir_resolver,
         );
@@ -296,10 +357,9 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects_on(
-            &tddy_fs_testing::DiskFs,
+        let registry = OneRegistry::of(
             &projects_dir,
-            &[ProjectData {
+            vec![ProjectData {
                 project_id: "proj-1".to_string(),
                 name: "my-app".to_string(),
                 git_url: "https://github.com/example/my-app.git".to_string(),
@@ -313,8 +373,7 @@ mod tests {
                 orchestrator_defaults: None,
                 lifecycle: Default::default(),
             }],
-        )
-        .expect("projects");
+        );
         write_session(
             &sessions_base,
             "sess-a",
@@ -340,6 +399,7 @@ mod tests {
             Arc::new(move |_| Some(projects_dir_owned.clone()));
         let resolver = pack_execution_resolver_from_sessions(
             tddy_fs_testing::disk_fs(),
+            Arc::new(registry),
             sessions_base_resolver,
             projects_dir_resolver,
         );
@@ -372,10 +432,9 @@ mod tests {
         let projects_dir = sessions_base.join("projects");
         let local_repo = home.path().join("repos").join("app");
         std::fs::create_dir_all(&local_repo).expect("repo");
-        write_projects_on(
-            &tddy_fs_testing::DiskFs,
+        let registry = OneRegistry::of(
             &projects_dir,
-            &[ProjectData {
+            vec![ProjectData {
                 project_id: "proj-1".to_string(),
                 name: "my-app".to_string(),
                 git_url: "https://github.com/example/my-app.git".to_string(),
@@ -389,8 +448,7 @@ mod tests {
                 orchestrator_defaults: None,
                 lifecycle: Default::default(),
             }],
-        )
-        .expect("projects");
+        );
         write_session(
             &sessions_base,
             "sess-a",
@@ -408,6 +466,7 @@ mod tests {
             Arc::new(move |_| Some(projects_dir_owned.clone()));
         let resolver = pack_execution_resolver_from_sessions(
             tddy_fs_testing::disk_fs(),
+            Arc::new(registry),
             sessions_base_resolver,
             projects_dir_resolver,
         );

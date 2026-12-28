@@ -147,7 +147,7 @@ impl SplitSessions {
                     os_user,
                     sessions_base,
                     checkout_session_id,
-                    projects_dir.as_deref(),
+                    projects_dir.as_deref().map(|dir| (&*self.projects, dir)),
                     // The checkout is a `workspace` session: it owns its worktree whatever agents
                     // the host has.
                     None,

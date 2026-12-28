@@ -71,11 +71,11 @@ serde_json = "1"
 tokio = { version = "1", features = ["sync", "time", "process"] }
 # `project_storage::find_project`: a hosted clone fetches its WIP ref from the project repository
 # the owning daemon registered.
-tddy-projects = { path = "../tddy-projects" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract", features = ["tokio"] }
 
 [dev-dependencies]
+anyhow = "1"
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

@@ -10,6 +10,8 @@
 //! chunk frame wedges the call with no error at all — so a handler that returned a whole file in
 //! one oversized frame would round-trip perfectly in a test and fail silently in production.
 
+mod in_memory_projects;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,9 +20,9 @@ use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_projects_api::api::ProjectData;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::worktree::*;
-use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;
@@ -78,29 +80,28 @@ fn a_served_worktree_capped_at(cap: u64) -> ServedWorktree {
         .projects_path_for_user(&os_user, Some(data_dir.path()))
         .expect("projects");
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project_on(
-        &tddy_fs_testing::DiskFs,
-        &projects_dir,
-        ProjectData {
-            project_id: project_id.clone(),
-            name: "stream-read-worktree-file".to_string(),
-            git_url: "https://example.com/r.git".to_string(),
-            main_repo_path: repo
-                .canonicalize()
-                .expect("canonical repo")
-                .display()
-                .to_string(),
-            main_branch_ref: None,
-            remote_name: None,
-            host_repo_paths: HashMap::new(),
-            accounts: Vec::new(),
-            local_gh: false,
-            home_session_id: None,
-            orchestrator_defaults: None,
-            lifecycle: Default::default(),
-        },
-    )
-    .expect("register project");
+    in_memory_projects::shared()
+        .add(
+            &projects_dir,
+            ProjectData {
+                project_id: project_id.clone(),
+                name: "stream-read-worktree-file".to_string(),
+                git_url: "https://example.com/r.git".to_string(),
+                main_repo_path: repo
+                    .canonicalize()
+                    .expect("canonical repo")
+                    .display()
+                    .to_string(),
+                main_branch_ref: None,
+                remote_name: None,
+                host_repo_paths: HashMap::new(),
+                accounts: Vec::new(),
+                local_gh: false,
+                home_session_id: None,
+                orchestrator_defaults: None,
+                lifecycle: Default::default(),
+            },
+        );
 
     let canonical = worktree.canonicalize().expect("canonical worktree");
     ServedWorktree {
@@ -135,6 +136,7 @@ fn a_service(data_dir: PathBuf, os_user: &str, max_attachment_bytes: u64) -> Wor
         data_dir,
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string())),
         tddy_fs_testing::disk_fs(),
+        in_memory_projects::shared(),
         std::sync::Arc::new(TestDataDir),
         "test-daemon".to_string(),
     )

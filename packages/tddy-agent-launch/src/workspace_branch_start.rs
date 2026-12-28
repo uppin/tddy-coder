@@ -100,6 +100,7 @@ impl LaunchSessions {
             paired_agent.as_ref(),
             req.sandbox,
             &self.tddy_data_dir,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             self.orchestrator_link_of(req).as_ref(),
         )
         .await?;
@@ -131,6 +132,7 @@ impl LaunchSessions {
             .unwind_seeded_roster(session_id, &codebase, &req.session_token, seeded)
             .await;
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
+        let projects = tddy_projects::project_storage::FileProjectStore::new(self.fs.clone());
         let deleted = match self.git_program() {
             Ok(git) => {
                 tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
@@ -139,7 +141,12 @@ impl LaunchSessions {
                     os_user,
                     sessions_base,
                     session_id,
-                    projects_dir.as_deref(),
+                    projects_dir.as_deref().map(|dir| {
+                        (
+                            &projects as &dyn tddy_projects::project_storage::ProjectStore,
+                            dir,
+                        )
+                    }),
                     // A `workspace` session owns its worktree whatever agents the host has.
                     None,
                 )
@@ -172,6 +179,7 @@ impl LaunchSessions {
             sessions_base.clone(),
             req.project_id.trim(),
             &self.tddy_data_dir,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
         )
         .await?;
         self.agent_roster

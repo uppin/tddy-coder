@@ -497,7 +497,7 @@ pub(super) async fn first_free_suffixed_branch_name_off_reactor(
 mod local_gh_tests {
     use std::collections::HashMap;
 
-    use tddy_projects::project_storage::{AccountAssignment, ProjectData};
+    use tddy_projects_api::api::{AccountAssignment, ProjectData};
 
     use super::{account_identity_unavailable_notice, telegram_git_environment};
 

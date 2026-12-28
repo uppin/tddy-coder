@@ -12329,6 +12329,7 @@ dependencies = [
 name = "tddy-app-debug"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "log",
  "serde",
@@ -12339,7 +12340,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-github-session-token",
- "tddy-projects",
  "tddy-rpc",
  "tddy-service-interface",
  "tempfile",
@@ -15018,7 +15018,6 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-github",
- "tddy-projects",
  "tddy-rpc",
  "tddy-service",
  "tddy-session-activity-rules",
@@ -15047,6 +15046,7 @@ dependencies = [
 name = "tddy-session-agents"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "log",
  "pretty_assertions",
@@ -15066,7 +15066,6 @@ dependencies = [
  "tddy-github-session-token",
  "tddy-host-service",
  "tddy-model-registry",
- "tddy-projects",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-service",
@@ -15152,6 +15151,7 @@ dependencies = [
 name = "tddy-session-files"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "log",
  "pretty_assertions",
@@ -15414,7 +15414,6 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-github-session-token",
  "tddy-host-service",
- "tddy-projects",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-sandbox",
@@ -15837,7 +15836,6 @@ dependencies = [
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-service",
- "tddy-projects",
  "tddy-rpc",
  "tddy-sandbox-testing",
  "tddy-service-interface",
@@ -16402,7 +16400,7 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-github",
  "tddy-github-inbox",
- "tddy-projects",
+
  "tddy-remote-shell",
  "tddy-remote-shell-testing",
  "tddy-rpc",
@@ -16420,6 +16418,7 @@ dependencies = [
 name = "tddy-worktree-service-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "axum 0.8.9",
  "futures-util",

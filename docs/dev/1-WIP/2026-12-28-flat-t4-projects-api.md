@@ -96,5 +96,14 @@ rustfmt check.
 
 ## Decisions
 
-- Pass 2 only; [G] waits for the orchestrator's check of these signatures.
-- The trait omits add, write and base ref, which the brief listed: no production caller in scope.
+- Signatures checked by the orchestrator against master before [G]: all match.
+- The trait holds only what production code of the callers uses: no add, write or base ref.
+- The `tddy_projects` re-export in `tddy-worktree-service` is gone; `tddy-session-files` takes the store too.
+- The telegram integration suites seed through `tddy_session_lifecycle::project_storage` (row P358 exists).
+- `FileProjectStore` is the file-backed implementor, in `project_storage`. Wave-2 crates construct it from their
+  own `fs` where they call a signature that now takes the store, and change nothing else.
+- The `tddy-remote-git-repo` path is resolved by the wiring and carried as a value (`remote_git_repo_path`).
+- `tddy-projects/api` re-exports `GitProgram`, so implementors need no dependency of their own on git-exec.
+- Tests of the cut crates use in-memory registries; `anyhow` became a dev-dependency where a fake needs it.
+- `the_primary_checkout_via_shell` lost its `fs` parameter, which only read the registry.
+- `tddy-telegram-control` passes no registry to `delete_session_directory_on`, so its production code is unchanged.

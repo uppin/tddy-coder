@@ -2,13 +2,14 @@
 //!
 //! Extracted from `tddy-daemon` by `#unbundle` node 9, serving `project.ProjectService` — family D.
 
+pub use tddy_projects_api::api;
+
 pub mod project_provision;
 pub mod project_storage;
 
-mod handler;
 mod service;
 
-pub use handler::ProjectHandler;
+pub use api::ProjectHandler;
 pub use service::{build_project_entry, ProjectServiceImpl};
 
 #[cfg(test)]

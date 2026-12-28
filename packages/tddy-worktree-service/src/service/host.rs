@@ -3,6 +3,7 @@ use tddy_daemon_extensions::SessionRooms as WorktreeRoomCloser;
 use tddy_git_exec_contract::GitProgram;
 
 use super::project_main_repo_on_host;
+use tddy_projects_api::api::ProjectStore;
 
 use crate::{
     target_worktrees::TargetSession,
@@ -38,6 +39,7 @@ impl WorktreeServiceImpl {
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        projects: Arc<dyn ProjectStore>,
         user_dirs: Arc<dyn UserDirs>,
         daemon_instance_id: String,
     ) -> Self {
@@ -45,6 +47,7 @@ impl WorktreeServiceImpl {
         Self {
             git,
             fs: Arc::clone(&fs),
+            projects,
             worktree_stats_cache: Arc::new(WorktreeStatsCache::new(
                 cache_root.clone(),
                 Arc::clone(&fs),
@@ -232,7 +235,7 @@ impl WorktreeServiceImpl {
         project_id: &str,
     ) -> Result<PathBuf, Status> {
         project_main_repo_on_host(
-            self.fs.as_ref(),
+            self.projects.as_ref(),
             self.user_dirs.as_ref(),
             &self.tddy_data_dir,
             os_user,

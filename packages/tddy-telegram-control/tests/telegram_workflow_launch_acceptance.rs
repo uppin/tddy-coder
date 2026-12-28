@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
-use tddy_projects::project_storage::{self, ProjectData};
+use tddy_session_lifecycle::project_storage::{self, ProjectData};
 use tddy_telegram_control::telegram_session_control::{
     TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };

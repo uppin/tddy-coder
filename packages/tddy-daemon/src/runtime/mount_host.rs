@@ -202,6 +202,9 @@ impl BuildContext {
                 tddy_data_dir.clone(),
                 Arc::clone(user_resolver),
                 std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )),
                 Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
                 tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
             )

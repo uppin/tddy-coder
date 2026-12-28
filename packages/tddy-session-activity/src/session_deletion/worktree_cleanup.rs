@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_projects::project_storage;
+use tddy_projects_api::api::ProjectStore;
 use tddy_worktree_service::worktrees;
 
 use super::is_daemon_managed_worktree;
@@ -61,7 +61,7 @@ pub(crate) fn remove_managed_worktree_dir(
 pub(super) fn remove_session_worktree(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
-    projects_dir: Option<&Path>,
+    projects: Option<(&dyn ProjectStore, &Path)>,
     session_id: &str,
     metadata: &Option<tddy_core::SessionMetadata>,
     session_worktree: &Option<String>,
@@ -69,11 +69,10 @@ pub(super) fn remove_session_worktree(
     if let Some(ref worktree_str) = *session_worktree {
         let worktree = PathBuf::from(worktree_str);
         // Attempt git-aware removal when we have a projects_dir and a project_id.
-        let removed_git_aware = if let (Some(pd), Some(ref project_id)) = (
-            projects_dir,
-            metadata.as_ref().map(|m| m.project_id.as_str()),
-        ) {
-            match project_storage::find_project_on(fs, pd, project_id) {
+        let removed_git_aware = if let (Some((store, pd)), Some(ref project_id)) =
+            (projects, metadata.as_ref().map(|m| m.project_id.as_str()))
+        {
+            match store.find_project(pd, project_id) {
                 Ok(Some(ref project)) => {
                     let repo_root = PathBuf::from(&project.main_repo_path);
                     match worktrees::remove_worktree_under_repo(git, &repo_root, &worktree) {
@@ -123,8 +122,7 @@ pub(super) fn remove_session_worktree(
                         tddy_worktree_service::bazel_cache::release_on_this_host(&worktree);
                         prune_worktree_registration(
                             git,
-                            fs,
-                            projects_dir,
+                            projects,
                             metadata.as_ref(),
                             &worktree,
                             session_id,
@@ -148,18 +146,17 @@ pub(super) fn remove_session_worktree(
 /// Drop the project repository's registration of a checkout that no longer exists.
 pub(super) fn prune_worktree_registration(
     git: &GitProgram,
-    fs: &dyn tddy_fs_contract::Fs,
-    projects_dir: Option<&Path>,
+    projects: Option<(&dyn ProjectStore, &Path)>,
     metadata: Option<&tddy_core::SessionMetadata>,
     worktree: &Path,
     session_id: &str,
 ) {
-    let (Some(projects_dir), Some(project_id)) =
-        (projects_dir, metadata.map(|m| m.project_id.as_str()))
+    let (Some((store, projects_dir)), Some(project_id)) =
+        (projects, metadata.map(|m| m.project_id.as_str()))
     else {
         return;
     };
-    let Ok(Some(project)) = project_storage::find_project_on(fs, projects_dir, project_id) else {
+    let Ok(Some(project)) = store.find_project(projects_dir, project_id) else {
         return;
     };
     match git

@@ -137,7 +137,10 @@ async fn delete_session_directory_via_shell_removes_owned_worktree_via_shell_and
         &shell,
         &sessions_base,
         "sess-a3",
-        Some(&projects_dir),
+        Some((
+            &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
+            &projects_dir,
+        )),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
     )
     .await
@@ -180,7 +183,10 @@ async fn delete_session_directory_via_shell_leaves_non_owned_checkout_untouched(
         &shell,
         &sessions_base,
         "sess-client",
-        Some(&projects_dir),
+        Some((
+            &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
+            &projects_dir,
+        )),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
     )
     .await
@@ -220,7 +226,10 @@ async fn delete_session_directory_via_shell_prunes_registration_when_checkout_li
         &shell,
         &sessions_base,
         "sess-inside",
-        Some(&projects_dir),
+        Some((
+            &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
+            &projects_dir,
+        )),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
     )
     .await

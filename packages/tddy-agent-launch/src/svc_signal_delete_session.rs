@@ -393,13 +393,19 @@ impl LaunchSessions {
         // daemon — counts as removed.
         self.remove_the_target_worktree(session_token, session_dir)
             .await?;
+        let projects = tddy_projects::project_storage::FileProjectStore::new(self.fs.clone());
         tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
             &self.git_program()?,
             &self.fs,
             os_user,
             &sessions_base,
             session_id,
-            projects_dir_opt.as_deref(),
+            projects_dir_opt.as_deref().map(|dir| {
+                (
+                    &projects as &dyn tddy_projects::project_storage::ProjectStore,
+                    dir,
+                )
+            }),
             Some(self.coding_agents.agents()),
         )
         .await?;

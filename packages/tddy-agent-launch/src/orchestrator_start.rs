@@ -86,7 +86,7 @@ impl LaunchSessions {
         refuse_a_type_main_cannot_run(Some(&*self.coding_agents), &req)?;
         let os_user = self.os_user_of(&req.session_token)?;
         let (_, project) = tddy_session_split::service_util::find_registered_project(
-            &*self.fs,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             &self.tddy_data_dir,
             &os_user,
             req.project_id.trim(),
@@ -114,7 +114,7 @@ impl LaunchSessions {
             return Ok(());
         }
         let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
-            &*self.fs,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             &self.tddy_data_dir,
             os_user,
             &metadata.project_id,

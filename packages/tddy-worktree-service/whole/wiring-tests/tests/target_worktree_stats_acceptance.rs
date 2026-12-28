@@ -11,6 +11,8 @@
 
 mod target_session_support;
 
+mod in_memory_projects;
+
 use std::path::Path;
 
 use futures_util::StreamExt;

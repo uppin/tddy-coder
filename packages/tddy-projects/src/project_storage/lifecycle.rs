@@ -1,5 +1,6 @@
 use crate::project_storage::find_project_on;
 use crate::project_storage::read_projects_on;
+use crate::project_storage::refuse_if_deleted;
 use crate::project_storage::write_projects_on;
 use crate::project_storage::ProjectData;
 use crate::project_storage::ProjectLifecycle;
@@ -162,18 +163,6 @@ pub fn find_deleted_project_matching(
             && ((!git_url.is_empty() && p.git_url.trim() == git_url)
                 || (!main_repo_path.is_empty() && p.main_repo_path == main_repo_path))
     }))
-}
-
-/// Refuse new work — a session start, a resume, a project-home tool — on a deleted project,
-/// naming it and saying how to bring it back.
-pub fn refuse_if_deleted(project: &ProjectData) -> Result<(), tddy_rpc::Status> {
-    if !project.is_deleted() {
-        return Ok(());
-    }
-    Err(tddy_rpc::Status::failed_precondition(format!(
-        "project {} ({}) is deleted; restore it to use it again",
-        project.name, project.project_id
-    )))
 }
 
 /// [`refuse_if_deleted`] for `project_id` as this host's registry holds it. A project this host

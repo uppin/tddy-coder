@@ -16,6 +16,8 @@
 #[allow(dead_code)]
 mod remote_git_livekit_support;
 
+mod in_memory_projects;
+
 use pretty_assertions::assert_eq;
 use remote_git_livekit_support::*;
 use serial_test::serial;

@@ -9,7 +9,7 @@ use tddy_daemon_auth::SessionTokens;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_livekit_testkit::LiveKitTestkit;
-use tddy_projects::project_storage::{write_projects_on, ProjectData};
+use tddy_projects_api::api::ProjectData;
 use tddy_service_interface::RemoteGitServiceServer;
 use tddy_worktree_service::remote_git_service::{
     PackSpawner, ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
@@ -206,10 +206,9 @@ async fn a_served_project_inner(
     seed_repository(&repo_path);
 
     let projects_dir = home.path().join(".tddy").join("projects");
-    write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    crate::in_memory_projects::shared().add(
         &projects_dir,
-        &[ProjectData {
+        ProjectData {
             project_id: PROJECT_ID.to_string(),
             name: PROJECT_NAME.to_string(),
             git_url: "https://github.com/example/my-app.git".to_string(),
@@ -222,9 +221,8 @@ async fn a_served_project_inner(
             home_session_id: None,
             orchestrator_defaults: None,
             lifecycle: Default::default(),
-        }],
-    )
-    .expect("write projects.yaml");
+        },
+    );
 
     // The same config the daemon would load: one mapped user, stub GitHub, an `auth_storage` its
     // signing key lives in, and a LiveKit block for the room.
@@ -300,6 +298,7 @@ async fn a_served_project_inner(
         projects_dir_resolver,
         Arc::new(config),
         tddy_fs_testing::disk_fs(),
+        crate::in_memory_projects::shared(),
     );
     if let Some(spawner) = pack_spawner {
         remote_git = remote_git.with_pack_spawner(spawner);

@@ -29,7 +29,6 @@ tddy-git = { path = "../tddy-git" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
 # `PeerRouting` — which daemon serves an addressed request, and the common room a forward travels.
 tddy-host-service = { path = "../tddy-host-service" }
-tddy-projects = { path = "../tddy-projects" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The sandbox `:api`'s pure rules — the context values, the preamble and `sha256_hex`
 # (`//packages/tddy-sandbox/api` in BUILD.bazel); this stands in for cargo, where the `:api` has

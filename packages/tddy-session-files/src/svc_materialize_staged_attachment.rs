@@ -36,6 +36,8 @@ pub struct AttachmentState<'a> {
     pub fs: &'a dyn tddy_fs_contract::Fs,
     /// The git that lists a session worktree's files, for a document read out of one.
     pub git: &'a GitResolver,
+    /// This host's project registry, for a document read out of a project's repository.
+    pub projects: &'a dyn tddy_projects_api::api::ProjectStore,
 }
 
 impl AttachmentState<'_> {
@@ -216,6 +218,7 @@ impl AttachmentState<'_> {
                     os_user,
                     tddy_data_dir: self.tddy_data_dir,
                     staging_base_dir: self.staging_base_dir,
+                    projects: self.projects,
                 },
                 scope,
                 &host_doc.session_id,
@@ -232,6 +235,7 @@ impl AttachmentState<'_> {
                         os_user,
                         tddy_data_dir: self.tddy_data_dir,
                         staging_base_dir: self.staging_base_dir,
+                        projects: self.projects,
                     },
                     scope,
                     &host_doc.session_id,

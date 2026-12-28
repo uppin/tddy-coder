@@ -59,7 +59,6 @@ serde = { version = "1", features = ["derive"] }
 # `ReportAgentActivity` mints the `call_id` a PreToolUse row is paired to its PostToolUse row by.
 uuid = { version = "1", features = ["v4", "v7"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-tddy-projects = { path = "../tddy-projects" }
 # `#coagents`' answering vocabulary — `PermissionRequestView`, `PermissionAnswer`,
 # `PermissionAnswering`, `AnsweredBy` — which `PendingAnswers` implements for a claude-cli child's
 # permission prompt (`#home-inbox` 6/8).

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use tddy_projects::project_storage::ProjectData;
+use tddy_projects_api::api::ProjectData;
 use tddy_remote_shell_api::api::{
     ExecOutput, ExecRequest, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
 };

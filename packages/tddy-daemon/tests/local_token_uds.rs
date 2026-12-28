@@ -34,6 +34,7 @@ use tddy_daemon_auth::{DaemonSigningKey, SIGNING_KEY_FILE};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_daemon_livekit::{build_livekit_service, RoomRoster, RosterError};
 use tddy_github::{SessionTokenSigner, SessionTokenVerifier, TokenKind};
+use tddy_projects::project_storage::{self, ProjectData};
 use tddy_service::proto::activity::{ActivityServiceTonicAdapter, ReportSessionStatusRequest};
 use tddy_service::proto::catalog::CatalogServiceTonicAdapter;
 use tddy_service::proto::demo_vm::DemoVmServiceTonicAdapter;
@@ -64,7 +65,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
     ClaimTerminalControlRequest, SessionTerminalInput, TerminalSessionServiceTonicAdapter,
 };
 use tddy_terminal_rpc::proto::tonic_terminal_session::terminal_session_service_client::TerminalSessionServiceClient;
-use tddy_worktree_service::project_storage::{self, ProjectData};
 use tonic::transport::{Channel, Endpoint};
 
 /// How long a stream is given to produce its first frame before the test fails rather than hangs.
@@ -151,6 +151,9 @@ fn start_local_socket_server(
             dir.path().to_path_buf(),
             &current_username(),
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                tddy_fs_testing::disk_fs(),
+            )),
         )));
 
     // Node 7's two coordinates, likewise built from the same `DaemonSessionHost`: five of the

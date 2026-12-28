@@ -15,7 +15,7 @@ tddy_rust_crate(
         "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-host-service",
         "//packages/tddy-model-registry",
-        "//packages/tddy-projects",
+        "//packages/tddy-projects/api:api",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
         "//packages/tddy-service",

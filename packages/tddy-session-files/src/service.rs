@@ -119,6 +119,8 @@ pub struct SessionFilesPorts {
     pub git: GitResolver,
     /// The context tree a context read and its manifest are walked with, injected by the wiring.
     pub context_tree: std::sync::Arc<dyn tddy_sandbox_api::api::ContextTree>,
+    /// This host's project registry.
+    pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
 }
 
 /// The `session_files.SessionFilesService` implementation.
@@ -208,6 +210,7 @@ impl SessionFilesServiceImpl {
                 os_user: &os_user,
                 tddy_data_dir: &self.ports.tddy_data_dir,
                 staging_base_dir: &self.ports.staging_base_dir,
+                projects: self.ports.projects.as_ref(),
             },
             scope,
             &req.session_id,
@@ -568,6 +571,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
                 os_user: &os_user,
                 tddy_data_dir: &self.ports.tddy_data_dir,
                 staging_base_dir: &self.ports.staging_base_dir,
+                projects: self.ports.projects.as_ref(),
             },
             scope,
             &req.session_id,

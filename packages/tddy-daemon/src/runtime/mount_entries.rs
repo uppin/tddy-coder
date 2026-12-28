@@ -211,6 +211,9 @@ impl BuildContext {
         let pack_execution_resolver =
         tddy_session_lifecycle::remote_git_pack_execution::pack_execution_resolver_from_sessions(
             std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             sessions_base_resolver.clone(),
             projects_dir_resolver.clone(),
         );
@@ -223,6 +226,9 @@ impl BuildContext {
             pack_execution_resolver,
             std::sync::Arc::new(tddy_remote_shell::OpenSshShells),
             std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
         )
         .with_held_sessions(self.registries.held_sessions.clone()),
     );

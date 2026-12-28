@@ -488,6 +488,7 @@ impl ProjectRpcHandler {
             &self.fs,
             os_user,
             timeout,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             &projects_dir,
             &project,
             BRANCH_LIST_LIMIT,

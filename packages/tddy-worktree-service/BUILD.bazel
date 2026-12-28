@@ -13,7 +13,7 @@ tddy_rust_crate(
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github/api:api",
         "//packages/tddy-github-inbox",
-        "//packages/tddy-projects",
+        "//packages/tddy-projects/api:api",
         "//packages/tddy-remote-shell/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",

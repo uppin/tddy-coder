@@ -78,7 +78,6 @@ tddy-actions = { path = "../tddy-actions" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 serial_test = "3"
 tddy-github = { path = "../tddy-github" }
-tddy-projects = { path = "../tddy-projects" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
