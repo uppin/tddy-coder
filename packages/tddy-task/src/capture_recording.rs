@@ -12,7 +12,9 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::terminal_capture::{forward_chunk, window_start_offset, CaptureChunk, TerminalCapture};
+use tddy_task_handle::terminal_capture::{
+    forward_chunk, window_start_offset, CaptureChunk, TerminalCapture,
+};
 
 /// The first bytes of every recording file.
 const MAGIC: [u8; 8] = *b"TDDYCAP\0";

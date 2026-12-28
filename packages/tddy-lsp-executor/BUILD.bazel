@@ -8,12 +8,13 @@ tddy_rust_crate(
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-index-daemon",
         "//packages/tddy-lsp",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
     ],
     dev_deps = [
         "//packages/tddy-code-restructuring",
         "//packages/tddy-fs-testing",
         "//packages/tddy-rpc",
+        "//packages/tddy-task/contract:tddy-task-contract",
     ],
     test_bins = {"fake_lsp": ":bin-fake_lsp"},
 )

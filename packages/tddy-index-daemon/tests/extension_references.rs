@@ -122,7 +122,7 @@ fn the_supports_installed_under(data: &Path) -> SupportRegistry {
 fn a_host_over(supports: SupportRegistry) -> tddy_rpc::ServiceEntry {
     let servers = LspRegistry::new(
         supports.allow_list(),
-        TaskRegistry::new(),
+        Arc::new(TaskRegistry::new()),
         Duration::from_secs(60),
     );
     build_code_index_entry_with_supports(

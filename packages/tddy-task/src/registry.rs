@@ -6,13 +6,14 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, watch, RwLock};
 
+use tddy_task_contract::{TaskBody, TaskFilter, TaskRegistryEvent, TaskState};
+use tddy_task_handle::{
+    ChannelKind, Retention, TaskChannel, TaskContext, TaskHandle, TaskId, TaskLog, TaskLogError,
+    TaskSpec, TaskStatus, DEFAULT_LOG_CAP_BYTES,
+};
+
 use crate::registry_monitor::escalation_safety_net;
 use crate::registry_monitor::exit_monitor;
-use crate::task::{
-    ChannelKind, Retention, TaskBody, TaskContext, TaskHandle, TaskId, TaskSpec, TaskStatus,
-};
-use crate::task_channel::TaskChannel;
-use crate::task_log::{TaskLog, TaskLogError, DEFAULT_LOG_CAP_BYTES};
 use crate::task_store::{kept_task_record, TaskStore};
 
 /// Maximum number of terminal tasks retained before evicting oldest-first.
@@ -22,44 +23,6 @@ pub(crate) const TERMINAL_TASK_TTL: Duration = Duration::from_secs(5 * 60);
 
 /// The channel id of a task's line log.
 pub(crate) const LOG_CHANNEL_ID: &str = "log";
-
-/// A task's lifecycle state, without its payload — what `TaskFilter::states` matches on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TaskState {
-    Pending,
-    Running,
-    Completed,
-    Failed,
-    Cancelled,
-}
-
-/// Which tasks `TaskRegistry::list_matching` answers; an empty or `None` field matches every task.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TaskFilter {
-    pub kind_prefix: Option<String>,
-    /// The task's `host` label.
-    pub host: Option<String>,
-    pub session_id: Option<String>,
-    pub states: Vec<TaskState>,
-}
-
-/// Event broadcast on task lifecycle changes in the registry.
-#[derive(Clone)]
-pub enum TaskRegistryEvent {
-    Added(Arc<TaskHandle>),
-    Updated(Arc<TaskHandle>),
-    Removed(TaskId),
-}
-
-impl std::fmt::Debug for TaskRegistryEvent {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            TaskRegistryEvent::Added(h) => write!(f, "Added({:?})", h.id),
-            TaskRegistryEvent::Updated(h) => write!(f, "Updated({:?})", h.id),
-            TaskRegistryEvent::Removed(id) => write!(f, "Removed({:?})", id),
-        }
-    }
-}
 
 /// Thread-safe registry of background tasks.
 ///
@@ -103,6 +66,12 @@ impl TaskRegistry {
     /// A kept task's record is written to the store right away — one still running at a restart
     /// must be restorable — and rewritten just before its terminal status is published.
     pub async fn spawn_with<B: TaskBody>(&self, body: B, spec: TaskSpec) -> Arc<TaskHandle> {
+        self.spawn_boxed(Box::new(body), spec).await
+    }
+
+    /// [`Self::spawn_with`] over an already-boxed body — the `Tasks` port's form, and the one
+    /// its callers reach it through.
+    pub async fn spawn_boxed(&self, body: Box<dyn TaskBody>, spec: TaskSpec) -> Arc<TaskHandle> {
         let id = TaskId::new();
         let log = match self.build_log(&id, &spec) {
             Ok(log) => log,
@@ -232,7 +201,10 @@ impl TaskRegistry {
 
     /// Remove a task from the registry and, for a kept task, its stored record and log, so a
     /// restart does not restore it (`#start-tab` 3/8: a dismissed session start).
-    pub async fn forget(&self, id: &TaskId) -> Result<(), crate::task_log::TaskLogError> {
+    pub async fn forget(
+        &self,
+        id: &TaskId,
+    ) -> Result<(), tddy_task_handle::task_log::TaskLogError> {
         self.remove(id).await;
         match &self.store {
             Some(store) => store.drop_task(id),
@@ -257,20 +229,21 @@ impl TaskRegistry {
         body: B,
         kind: impl Into<String>,
         session_id: impl Into<String>,
-        channels: Vec<Arc<crate::task_channel::TaskChannel>>,
+        channels: Vec<Arc<TaskChannel>>,
     ) -> Arc<TaskHandle> {
         let id = TaskId::new();
         let (handle, status_rx) = TaskHandle::new(id, session_id.into(), kind.into(), channels);
-        self.register_and_launch(handle, status_rx, body).await
+        self.register_and_launch(handle, status_rx, Box::new(body))
+            .await
     }
 
     /// Insert `handle`, run `body`, and monitor the exit for retention. The handle is inserted
     /// **before** the body starts, so a racing `WatchTask` never misses the registration.
-    async fn register_and_launch<B: TaskBody>(
+    async fn register_and_launch(
         &self,
         handle: Arc<TaskHandle>,
         status_rx: watch::Receiver<TaskStatus>,
-        body: B,
+        body: Box<dyn TaskBody>,
     ) -> Arc<TaskHandle> {
         self.tasks
             .write()
@@ -292,7 +265,7 @@ impl TaskRegistry {
 
         tokio::spawn(async move {
             let ctx = TaskContext::new(Arc::clone(&handle_for_body));
-            let terminal = Box::new(body).run(ctx).await;
+            let terminal = body.run(ctx).await;
             // The record is written before the terminal status is published, so a reader that
             // observes the task terminal can restore it from the store.
             if handle_for_body.retention() == Retention::Kept {
@@ -436,6 +409,10 @@ impl TaskRegistry {
     }
 }
 
+/// The registry behind the `Tasks` port lives in [`crate::registry_port`]; its factory is
+/// re-exported here so `TaskRegistryFactory` stays reachable beside `TaskRegistry`.
+pub use crate::registry_port::TaskRegistryFactory;
+
 /// Which tasks `filter` accepts.
 fn filter_matches(filter: &TaskFilter, handle: &TaskHandle) -> bool {
     if let Some(kind_prefix) = &filter.kind_prefix {
@@ -444,7 +421,7 @@ fn filter_matches(filter: &TaskFilter, handle: &TaskHandle) -> bool {
         }
     }
     if let Some(host) = &filter.host {
-        if handle.labels().get(crate::task::LABEL_HOST) != Some(host.as_str()) {
+        if handle.labels().get(tddy_task_handle::LABEL_HOST) != Some(host.as_str()) {
             return false;
         }
     }
@@ -454,7 +431,7 @@ fn filter_matches(filter: &TaskFilter, handle: &TaskHandle) -> bool {
         }
     }
     if !filter.states.is_empty() {
-        let state = task_state_of(&handle.status());
+        let state = TaskState::of_status(&handle.status());
         if !filter.states.contains(&state) {
             return false;
         }
@@ -462,22 +439,9 @@ fn filter_matches(filter: &TaskFilter, handle: &TaskHandle) -> bool {
     true
 }
 
-/// The lifecycle state of a status, what `TaskFilter::states` matches on.
-fn task_state_of(status: &TaskStatus) -> TaskState {
-    match status {
-        TaskStatus::Pending => TaskState::Pending,
-        TaskStatus::Running => TaskState::Running,
-        TaskStatus::Completed { .. } => TaskState::Completed,
-        TaskStatus::Failed { .. } => TaskState::Failed,
-        TaskStatus::Cancelled => TaskState::Cancelled,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::task::{ChannelKind, TaskStatus};
-    use crate::task_channel::TaskChannel;
     use async_trait::async_trait;
 
     // ── Test bodies ──────────────────────────────────────────────────────────

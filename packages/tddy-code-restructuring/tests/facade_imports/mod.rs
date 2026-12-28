@@ -22,7 +22,7 @@ use tddy_code_restructuring::{
     client_capabilities, server_settings, Overlay, RefactorOp, Resolution,
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;
 
 use crate::harness::{a_workspace_holding_files, AFixtureWorkspace};
@@ -183,7 +183,7 @@ async fn a_server_nobody_asks(root: &std::path::Path) -> Arc<tddy_lsp::client::L
         .with_capabilities(client_capabilities())
         .with_initialization_options(server_settings()),
     );
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),

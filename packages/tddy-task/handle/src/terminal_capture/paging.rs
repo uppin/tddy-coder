@@ -12,7 +12,7 @@ use super::{CaptureChunk, EscapeParser};
 /// end), over `window` — the bytes at absolute offsets `window_start..window_end`.
 ///
 /// `from_offset` is clamped up to `window_start` when older bytes are no longer retained.
-pub(crate) fn forward_chunk(
+pub fn forward_chunk(
     window: &[u8],
     window_start: u64,
     window_end: u64,
@@ -56,7 +56,7 @@ pub(crate) fn forward_chunk(
 /// a sequence's payload is that payload's byte, not a line break, so the answer never lands inside
 /// an escape sequence. One bounded pass over the window; only the last `max_lines` line starts are
 /// kept.
-pub(crate) fn window_start_offset(window: &[u8], window_start: u64, max_lines: u32) -> u64 {
+pub fn window_start_offset(window: &[u8], window_start: u64, max_lines: u32) -> u64 {
     let max_lines = max_lines as usize;
     if max_lines == 0 {
         return window_start;

@@ -179,7 +179,7 @@ fn wired(
     let tasks = TaskRegistry::new();
     let registry = LspRegistry::new(
         supports.allow_list(),
-        tasks.clone(),
+        Arc::new(tasks.clone()),
         A_SERVER_MAY_SIT_UNUSED_FOR,
     );
     let servers = match spawn_observer {

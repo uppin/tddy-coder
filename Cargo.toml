@@ -124,6 +124,8 @@ members = [
     "packages/tddy-actions/contract",
     "packages/tddy-actions/testing",
     "packages/tddy-task",
+    "packages/tddy-task/contract",
+    "packages/tddy-task/handle",
     "packages/tddy-task/idle",
     "packages/tddy-lsp",
     "packages/tddy-code-analysis",

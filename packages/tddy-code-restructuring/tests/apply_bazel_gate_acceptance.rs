@@ -26,7 +26,7 @@ use tddy_code_restructuring::{
     client_capabilities, server_settings, Anchor, Position, RefactorKind, RefactorOp,
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, RootSettings};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 const THE_MOVED_TEST_BINARY: &str = "crates/destination/tests/golden.rs";
 
@@ -358,7 +358,7 @@ async fn a_server_told_what_bazel_builds(
     ];
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, launch);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: workspace.path().to_path_buf(),

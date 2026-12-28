@@ -31,6 +31,9 @@ tddy-discovery = { path = "../tddy-discovery" }
 # library.
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-room-client = { path = "../tddy-room-client" }
+# The task registry, built here and handed to a cold restructure run behind its `Tasks` port.
+tddy-task = { path = "../tddy-task" }
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-tools = { path = "../tddy-tools" }
 # The binary is the composition root for the coding-agent specs: it reads the registry and
 # injects plain catalogues into the library (list-models), which names no agent.

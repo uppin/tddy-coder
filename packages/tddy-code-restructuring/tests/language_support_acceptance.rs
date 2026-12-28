@@ -18,7 +18,7 @@ use tddy_code_restructuring::{
 };
 use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, RootSettings};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;
 
 /// The rust-analyzer launch `restructure_cli.rs` built by hand before the registry existed, and since
@@ -106,7 +106,7 @@ async fn the_fake_server_for(root: &Path) -> Arc<LspClient> {
         .with_capabilities(client_capabilities())
         .with_initialization_options(server_settings()),
     );
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),

@@ -1,14 +1,10 @@
 use crate::registry::TaskRegistry;
 use crate::registry::LOG_CHANNEL_ID;
-use crate::task::ChannelKind;
-use crate::task::Retention;
-use crate::task::TaskHandle;
-use crate::task::TaskStatus;
-use crate::task_channel::TaskChannel;
-use crate::task_log::{TaskLog, TaskLogError, DEFAULT_LOG_CAP_BYTES};
 use crate::task_store::DAEMON_RESTARTED;
 use crate::task_store::KEPT_TASK_TTL;
 use std::sync::Arc;
+use tddy_task_handle::task_log::{TaskLog, TaskLogError, DEFAULT_LOG_CAP_BYTES};
+use tddy_task_handle::{ChannelKind, Retention, TaskChannel, TaskHandle, TaskStatus};
 
 /// The status a restored task registers with: what the store recorded, or `daemon restarted` when
 /// its registry stopped before the task finished.
@@ -28,7 +24,7 @@ impl TaskRegistry {
             .store
             .clone()
             .ok_or_else(|| TaskLogError::Io("the registry has no task store".to_string()))?;
-        let now_ms = crate::task_log::now_unix_ms();
+        let now_ms = tddy_task_handle::task_log::now_unix_ms();
         let mut restored = 0usize;
         for record in store.list_tasks()? {
             let finished_ms = record.finished_unix_ms.unwrap_or(now_ms);

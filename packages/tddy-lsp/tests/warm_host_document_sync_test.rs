@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspClient, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 const A_SOURCE_FILE: &str = "file:///workspace/src/lib.rs";
 const ANOTHER_SOURCE_FILE: &str = "file:///workspace/src/main.rs";
@@ -29,7 +29,7 @@ fn fake_allow_list() -> LspAllowList {
 async fn a_warm_shared_client() -> Arc<LspClient> {
     let registry = LspRegistry::new(
         fake_allow_list(),
-        TaskRegistry::new(),
+        Arc::new(MemTasks::new()),
         Duration::from_secs(60),
     );
     let service = registry

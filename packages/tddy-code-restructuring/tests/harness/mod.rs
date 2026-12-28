@@ -35,7 +35,7 @@ use tddy_lsp::{
     LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, NotificationEvent, ProcessOutcome,
     ProcessStart, ProcessToken, SpawnObserver,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;
 
 pub mod known_references;
@@ -695,7 +695,7 @@ async fn a_rust_analyzer_rooted_at(root: &Path) -> Arc<tddy_lsp::client::LspClie
             .with_initialization_options(server_settings()),
     );
 
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), A_WAIT_A_TEST_CAN_OUTLAST);
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), A_WAIT_A_TEST_CAN_OUTLAST);
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),
@@ -1879,7 +1879,7 @@ async fn a_server_no_operation_asks(root: &Path) -> Arc<tddy_lsp::client::LspCli
         .with_capabilities(client_capabilities())
         .with_initialization_options(server_settings()),
     );
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), A_WAIT_A_TEST_CAN_OUTLAST);
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), A_WAIT_A_TEST_CAN_OUTLAST);
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),

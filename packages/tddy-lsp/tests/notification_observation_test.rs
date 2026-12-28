@@ -15,7 +15,7 @@ use tddy_lsp::{
     LanguageId, LaunchSpec, LspAllowList, LspClient, LspKey, LspRegistry, NotificationEvent,
     NotificationStream, Position,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 const A_SOURCE_FILE: &str = "file:///workspace/src/lib.rs";
 
@@ -30,7 +30,7 @@ async fn a_client_on_a_loading_server(cold_hovers: u32) -> Arc<LspClient> {
     spec.args = vec!["--cold-hovers".to_string(), cold_hovers.to_string()];
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: PathBuf::from("/workspace"),

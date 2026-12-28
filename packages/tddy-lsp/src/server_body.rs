@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use tddy_task::{TaskBody, TaskContext, TaskStatus};
+use tddy_task_api::api::{TaskBody, TaskContext, TaskStatus};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot};

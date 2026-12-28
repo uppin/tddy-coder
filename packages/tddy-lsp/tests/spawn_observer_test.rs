@@ -12,7 +12,8 @@ use tddy_lsp::{
     LanguageId, LaunchSpec, LspAllowList, LspError, LspKey, LspRegistry, ProcessOutcome,
     ProcessStart, ProcessToken, SpawnObserver,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 
 /// How long a test waits for an end it expects to be reported.
 const LONG_ENOUGH_FOR_AN_END: Duration = Duration::from_secs(5);
@@ -65,7 +66,7 @@ fn a_registry_over_the_fake(args: &[&str], observer: &Collected) -> LspRegistry 
     spec.args = args.iter().map(|arg| arg.to_string()).collect();
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
         .with_spawn_observer(Arc::new(observer.clone()))
 }
 
@@ -85,7 +86,7 @@ fn the_key_of(root: &Path) -> LspKey {
 async fn a_language_server_launch_is_reported_with_its_program_args_cwd_and_pid() {
     // Given a registry that reports to an observer, over a workspace root that exists
     let observer = Collected::default();
-    let tasks = TaskRegistry::new();
+    let tasks: Arc<dyn Tasks> = Arc::new(MemTasks::new());
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
@@ -184,7 +185,7 @@ async fn a_server_program_that_does_not_exist_is_refused_as_not_found_naming_the
     let missing = std::env::temp_dir().join("tddy-lsp-test-no-such-language-server");
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, LaunchSpec::new(missing.to_string_lossy()));
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
         .with_spawn_observer(Arc::new(observer.clone()));
 
     // When a server is requested

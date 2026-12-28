@@ -1,7 +1,7 @@
 //! Reusable language-server (LSP) support.
 //!
 //! Runs a language server (rust-analyzer first, any LSP thereafter) as a long-running
-//! [`tddy_task`] task, reused across build targets and keyed by
+//! a [`Tasks`] task, reused across build targets and keyed by
 //! [`LspKey`](registry::LspKey) = (workspace root, language). The server for a target is
 //! chosen from the target's type via [`language_for_target_type`](allowlist::language_for_target_type),
 //! gated by an [`LspAllowList`](allowlist::LspAllowList). This crate holds only the LSP

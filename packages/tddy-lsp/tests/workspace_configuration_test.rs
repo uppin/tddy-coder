@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, LspService};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// A language an extension brings, as the allow-list keys it.
 fn an_extension_language() -> LanguageId {
@@ -27,7 +27,7 @@ fn a_launch_asking_for(section: &str, settings: Value) -> LaunchSpec {
 async fn a_server_started_from(spec: LaunchSpec) -> Arc<LspService> {
     let mut allow = LspAllowList::new();
     allow.allow(an_extension_language(), spec);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     registry
         .get_or_spawn(LspKey {
             root: PathBuf::from("/workspace"),

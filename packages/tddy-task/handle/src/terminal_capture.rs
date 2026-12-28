@@ -19,7 +19,7 @@ mod grid;
 mod paging;
 mod styles;
 
-pub(crate) use paging::{forward_chunk, window_start_offset};
+pub use paging::{forward_chunk, window_start_offset};
 
 pub use crop::{crop, CroppedCursor, CroppedGrid, GridRegion};
 pub use grid::{GridCursor, TextGrid};

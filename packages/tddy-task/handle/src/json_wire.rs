@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 /// A decoded JSON value — only what the store and the line log ever need. There is no `Null`:
 /// optional fields are simply absent, which the readers treat through [`Json::get`].
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Json {
+pub enum Json {
     Str(String),
     Num(i64),
     Bool(bool),
@@ -16,7 +16,7 @@ pub(crate) enum Json {
 
 impl Json {
     /// The value of `key` in an object; `None` for other kinds or an absent key.
-    pub(crate) fn get(&self, key: &str) -> Option<&Json> {
+    pub fn get(&self, key: &str) -> Option<&Json> {
         match self {
             Json::Obj(fields) => fields.iter().find(|(name, _)| name == key).map(|(_, v)| v),
             _ => None,
@@ -24,7 +24,7 @@ impl Json {
     }
 
     /// The string this value holds.
-    pub(crate) fn as_str(&self) -> Option<&str> {
+    pub fn as_str(&self) -> Option<&str> {
         match self {
             Json::Str(text) => Some(text),
             _ => None,
@@ -32,7 +32,7 @@ impl Json {
     }
 
     /// The integer this value holds.
-    pub(crate) fn as_i64(&self) -> Option<i64> {
+    pub fn as_i64(&self) -> Option<i64> {
         match self {
             Json::Num(value) => Some(*value),
             _ => None,
@@ -41,7 +41,7 @@ impl Json {
 }
 
 /// A string-to-string map as a JSON object, keys in map order.
-pub(crate) fn object_from_map(map: &BTreeMap<String, String>) -> String {
+pub fn object_from_map(map: &BTreeMap<String, String>) -> String {
     let fields: Vec<String> = map
         .iter()
         .map(|(key, value)| format!("{}:{}", quoted(key), quoted(value)))
@@ -50,7 +50,7 @@ pub(crate) fn object_from_map(map: &BTreeMap<String, String>) -> String {
 }
 
 /// `text` as a quoted, escaped JSON string.
-pub(crate) fn quoted(text: &str) -> String {
+pub fn quoted(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len() + 2);
     escaped.push('"');
     for character in text.chars() {
@@ -74,7 +74,7 @@ pub(crate) fn quoted(text: &str) -> String {
 
 /// Parse `text` as one JSON value. Only the shapes this crate writes are accepted: an object
 /// whose fields are strings, integers or booleans, possibly nested one level deep.
-pub(crate) fn parse(text: &str) -> Result<Json, String> {
+pub fn parse(text: &str) -> Result<Json, String> {
     let mut parser = Parser {
         bytes: text.as_bytes(),
         pos: 0,
