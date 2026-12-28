@@ -19,7 +19,7 @@ use crate::host_desktop_sign_in::RememberedDesktopCredentials;
 use crate::screen_sharing_records::{ScreenSharingTargetStore, TargetError};
 use crate::session_vault_target_store::SessionVaultTargetStore;
 use tddy_credentials::SessionVaults;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::host_desktop_targets::HostDesktopTargetStore;
 use tddy_host_service::host_keypair::HostKeypair;
 use tddy_host_service::host_prompts::HostPromptRegistry;

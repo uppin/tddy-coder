@@ -46,12 +46,21 @@ builds only when the change reaches a rig or the program the rigs start — the 
 being an ordinary dependent of the program — or one of the check's own files. It is not one of the ruleset's
 required checks.
 
+**The check `E2E tests`** waits for both builds and runs the e2e tests with what they built
+(`scripts/bazel-e2e.sh test --prebuilt`): it restores exactly the two cache entries the build jobs saved and
+compiles nothing — Bazel naming work it had to do itself fails the check. On `master` it always runs. On a pull
+request it runs when the rig build does: when the change reaches a rig or the program the rigs start. Such a
+change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
+required checks.
+
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
 compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
 `Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Never run:** tests that need
 something of the host (tag `external`), the LiveKit suite of the e2e rigs among them. Changed ones are linted. Those that
 depend on a change are linked in the test jobs, and so are programs, because nothing else shows that they still compile.
+The e2e tests run here as well as in `E2E tests`, until that check is a required one. The LiveKit one runs only there, because
+the check `Rust LiveKit e2e tests` is off.
 
 **A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
 commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
@@ -100,8 +109,8 @@ two of them, and compiles only what neither holds:
 - **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
   missing.
 - **Size.** The whole workspace is 6.3 GB, 1.6 GB in the Actions cache. Above 8 GB a pull request's entry drops what was
-  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request. If
-  the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
+  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
+  to 8.5 GB in all ([below](#superseded-entries)).
 
 **The lint and the tests keep their results too** (one entry for each shard, such as
 `bazel-changed-v2-…-lint-3of6-…` and `-tests-3of6-…`), added up over the runs
@@ -132,9 +141,13 @@ build — and drops the oldest results above 8 GB. Nothing reads these entries b
 job of the check starts from `master`'s and its branch's newest entry, saves what it used or built, and drops the
 oldest results above 8 GB. Nothing reads these entries but the rig build.
 
-**Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one
-(`scripts/bazel-cache.ts results-retention`): the newest entry of each kind stays for `master`, for every open pull
-request and for every branch, and a closed pull request or a deleted branch keeps none.
+<a id="superseded-entries"></a>
+**Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one, and when
+a pull request closes (`closed-pull-request.yml`), by `scripts/bazel-cache.ts results-retention`. The newest entry of
+each kind stays for `master`, for every open pull request and for every branch. A closed pull request or a deleted
+branch keeps none. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
+that rebuild everything come to more. So above 8.5 GB the oldest entries of pull requests and branches go too, never
+one of `master` or of a run that is not finished. The next run of such a pull request starts from `master`'s entry.
 
 **The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
@@ -166,6 +179,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust tests (all shards)` | off: the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`; see [Bazel check](#bazel-check) | |
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
+| `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); not required | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
@@ -453,10 +467,15 @@ CI script tests and this check — run with the same tool versions:
 scripts/run-ci-script-checks.sh            # both halves; `script-tests` or `generated-code` for one
 ```
 
-The script installs `bun` and the tools `bun.lock` names from the private npm
-registry into `${XDG_CACHE_HOME:-$HOME/.cache}/tddy/ci-script-tools/<key>`, so a
-run needs no repository `node_modules` (`vite-prebundle.test.ts` is reported as
-not run without one) and a second run installs nothing.
+The script downloads `bun` from the private npm registry, checks it against a
+pinned hash, and lets it install the tools `bun.lock` names into
+`${XDG_CACHE_HOME:-$HOME/.cache}/tddy/ci-script-tools/<key>`, so a run needs no
+repository `node_modules` (`vite-prebundle.test.ts` is reported as not run
+without one) and a second run installs nothing.
+
+bun is the only package manager here: `scripts/no-npm-no-yarn.test.ts` fails when
+a script, a workflow, a `package.json`, a Bazel file or a Rust program calls
+`npm`, `npx`, `yarn` or `corepack`. Run a package's program with `bun x`.
 
 `buf` and `protoc-gen-es` come from `node_modules/.bin`, pinned by `bun.lock`.
 The nix shell also carries a `buf`, deliberately not used: a second version would

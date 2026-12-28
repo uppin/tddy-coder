@@ -8,6 +8,9 @@ tddy_rust_crate(
     testonly = True,
     lib = False,
     dev_deps = [
+        "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-fs-testing",
         "//packages/tddy-coding-subagent",
         "//packages/tddy-connectrpc",
@@ -26,5 +29,16 @@ tddy_rust_crate(
         "//packages/tddy-tool-engine",
         "//packages/tddy-workspace-bins",
     ],
-    test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
+    test_bins = {
+        "tddy-acp-stub": "//packages/tddy-acp-stub",
+        # The jailed runner the in-jail conversation suite starts in its Seatbelt jail.
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
+    },
+    stage_test_bins = True,
+    # The jailed runner is found in its toolchain directory, the sibling of the daemon binary under
+    # cargo; a Bazel test binary has no such sibling, so the staged directory is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/whole/wiring-tests/tddy-daemon-rpc-whole-wiring-tests-test-bin-dir"},
+    # The suite applies a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox
+    # (lesson 51): `--config=seatbelt`.
+    nonhermetic_tests = {"tests/in_jail_conversation_acceptance.rs": "seatbelt"},
 )

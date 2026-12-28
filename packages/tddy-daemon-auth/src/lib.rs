@@ -124,7 +124,7 @@ mod tests {
     /// A daemon whose `daemon.yaml` carries no `github:` block at all — the state a fresh install
     /// starts in.
     fn a_daemon_with_no_github_block(
-    ) -> (tddy_daemon_kernel::config::DaemonConfig, tempfile::TempDir) {
+    ) -> (tddy_daemon_kernel_config::DaemonConfig, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.yaml");
         std::fs::write(
@@ -134,7 +134,7 @@ mod tests {
         .unwrap();
         std::fs::write(dir.path().join("users.yaml"), "[]\n").unwrap();
         (
-            tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+            tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
                 .unwrap(),
             dir,
         )

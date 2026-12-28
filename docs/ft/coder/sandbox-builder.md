@@ -111,7 +111,7 @@ needs" set lives in one reviewable recipe; and a non-leaking secret channel deli
 
 | Test | File | Asserts |
 |------|------|---------|
-| `builds_a_plan_with_only_the_reads_the_caller_declared` | `packages/tddy-sandbox/src/builder.rs` | No implicit reads/copies added by `build()`. |
+| `builds_a_plan_with_only_the_reads_the_caller_declared` | `packages/tddy-sandbox/api/builder.rs` | No implicit reads/copies added by `build()`. |
 | `deduplicates_reads_with_the_same_host_and_kind` | same | Dedup by `(host, kind)`. |
 | `drops_a_read_shadowed_by_an_enclosing_subpath` | same | Shadowed subpath removed. |
 | `rejects_a_copy_whose_destination_is_outside_the_writable_jail_tree` | same | Validation error. |

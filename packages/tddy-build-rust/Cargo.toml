@@ -9,17 +9,9 @@ name = "tddy_build_rust"
 path = "src/lib.rs"
 
 [dependencies]
+# The plugin's vocabulary is the build's :api (Bazel: //packages/tddy-build/api:api);
+# the interface has no manifest of its own, so the implementation crate carries the
+# path for `cargo metadata`, as in every caller of an :api.
 tddy-build = { path = "../tddy-build" }
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
-
-[dev-dependencies]
-# `#fs-port`: the disk adapter the tests hand to the build.
-tddy-fs-testing = { path = "../tddy-fs-testing" }
-# The in-memory fake of the `Tasks` port the example build runs its actions through.
-tddy-task-contract = { path = "../tddy-task/contract" }
-tempfile = "3"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
-rstest = { workspace = true }
-pretty_assertions = { workspace = true }
-tddy-testing-commons = { path = "../tddy-testing-commons" }

@@ -13,7 +13,7 @@
 //! contributes — that the rule travels.
 
 use tddy_daemon_auth::auth::{build_auth_entries, build_token_service_entry};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{
     Code, MultiRpcService, RequestMetadata, RpcBridge, RpcMessage, ServiceEntry, Status,
 };

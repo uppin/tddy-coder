@@ -50,7 +50,15 @@ fn main() -> anyhow::Result<()> {
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("--config is required"))?;
 
-    let config = tddy_daemon::config::DaemonConfig::load_on(&tddy_fs::DiskFs, config_path)?;
+    // Which users.yaml this deployment reads is the environment's to say (the supervisor names
+    // its hand-over at exec); the config library reads none of it, so the source is resolved
+    // here and handed in.
+    let users_file_source = tddy_daemon_kernel::users_file::from_environment(config_path);
+    let config = tddy_daemon::config::DaemonConfig::load_with_users_on(
+        &tddy_fs::DiskFs,
+        config_path,
+        &users_file_source,
+    )?;
 
     let log_config = config
         .log

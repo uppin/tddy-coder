@@ -2,38 +2,32 @@
 //! an orchestrator session carries, the unified session directory, and each session's agents,
 //! activity and labels.
 //!
-//! Extracted from `tddy-core`, which re-exports every module and root item at its old path.
+//! The records and their codecs are the format library (`tddy-changeset-format`) and the
+//! interface beside this crate (`api/`); both are re-exported here, at every old module path.
 
-pub mod activity_notice;
-pub mod agent_activity;
-pub mod agent_conversation;
+pub use tddy_changeset_api::api;
+pub use tddy_changeset_format::{
+    activity_notice, agent_activity, agent_conversation, orchestration_mark, pending_question,
+    session_agent, session_label, session_participant_metadata, session_target, session_work_queue,
+    tab_roster, work_queue_store,
+};
+
 pub mod agent_run_record;
 pub mod branch_worktree_intent;
 pub mod changeset;
 pub mod elapsed_format;
-pub mod orchestration_mark;
-pub mod pending_question;
 pub mod session_activity;
-pub mod session_agent;
 pub mod session_context;
 pub mod session_dir;
 pub mod session_display_name;
 pub mod session_github_source;
-pub mod session_label;
 pub mod session_lifecycle;
 pub mod session_metadata;
-pub mod session_participant_metadata;
 pub mod session_provider_account;
-pub mod session_target;
-pub mod session_work_queue;
 pub mod session_work_queue_files;
 pub mod source_path;
-pub mod tab_roster;
 #[cfg(feature = "testing")]
 pub mod testing;
-#[cfg(any(test, feature = "test-support"))]
-pub mod work_queue_fixtures;
-pub mod work_queue_store;
 
 // The storage layer's interface these modules are built on, named at the `crate::` paths they
 // used inside `tddy-core`; the session-directory creators are this crate's own now.
@@ -47,6 +41,7 @@ pub use session_dir::{
 pub use agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
 };
+pub use changeset::WorkQueueGraph;
 pub use changeset::{
     append_session_and_update_state, get_session_for_tag, merge_persisted_workflow_into_context,
     read_changeset_on, resolve_agent_from_changeset, resolve_model, update_state,

@@ -24,7 +24,7 @@ use tddy_core::session_metadata::{
 use tddy_credentials::{AccountId, CredentialRecord, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_extensions::bridge_readiness::{BridgeReadiness, FailureKind};
 use tddy_daemon_extensions::desktop_inspect::{AdvertisedMethod, InspectReport};
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig, ScreenSharingConfig};
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig, ScreenSharingConfig};
 use tddy_host_service::host_desktop_targets::FileHostDesktopTargetStore;
 use tddy_host_service::host_keypair::{FileHostKeypair, HostKeypair, PublishedKey};
 use tddy_host_service::host_prompts::{

@@ -13,7 +13,7 @@ use futures_util::StreamExt;
 use serial_test::serial;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_sandbox::SANDBOX_SPAWN_MANIFEST;
+use tddy_sandbox_api::api::SANDBOX_SPAWN_MANIFEST;
 use tddy_sandbox_fixtures::{
     process_is_alive, write_egress_probe_claude_script, EGRESS_PROBE_DIRECT_DENIED,
     EGRESS_PROBE_SESSION_CHANNEL_OK,

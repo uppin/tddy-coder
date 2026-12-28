@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Change, Graph, Rule } from "./bazel-affected";
-import { OWN_FILES, RIG_FILES, e2eScope, releasePrograms, releaseScope } from "./release-scope";
+import { OWN_FILES, RIG_FILES, e2eScope, releasePrograms, releaseScope, selection } from "./release-scope";
 
 /** Which pull requests build the release binaries: those whose change reaches one of them, or the check itself. */
 
@@ -107,8 +107,21 @@ describe("the pull requests that build the e2e rigs", () => {
     expect(e2eScope([modified(path)], GRAPH)).toBe(false);
   });
 
-  test("a changed rig alone does not build the release binaries", () => {
-    expect(releaseScope([modified("packages/e2e/tests/terminal.rs")], GRAPH, PROGRAMS)).toBe(false);
+  test("a changed rig alone does not reach the release binaries, but they are built for it to run against", () => {
+    const changes = [modified("packages/e2e/tests/terminal.rs")];
+
+    expect(releaseScope(changes, GRAPH, PROGRAMS)).toBe(false);
+    expect(selection(changes, GRAPH, PROGRAMS)).toMatchObject({ release: true, e2e: true });
+  });
+
+  test("a change that reaches a release binary no rig starts builds no rig", () => {
+    expect(selection([modified("scripts/stage-release-set.sh")], GRAPH, PROGRAMS)).toMatchObject({ release: true, e2e: false });
+  });
+
+  test("a change to what starts the LiveKit server of the e2e tests runs them", () => {
+    const files = ["scripts/bazel-livekit.sh", "scripts/livekit-ci-server.sh", "scripts/dev-livekit.sh", ".config/livekit-server.image"];
+
+    expect(files.filter((path) => !e2eScope([modified(path)], GRAPH))).toEqual([]);
   });
 });
 

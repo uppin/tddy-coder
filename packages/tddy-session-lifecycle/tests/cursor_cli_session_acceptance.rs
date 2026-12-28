@@ -773,7 +773,7 @@ async fn a_cursor_cli_child_records_its_branch_on_the_planned_node_it_materializ
     .expect("a started session writes a changeset")
     .branch
     .expect("a started session records the branch it created");
-    let orchestrator_stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
+    let orchestrator_stack = tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
         std::sync::Arc::new(tddy_fs::DiskFs),
         &sessions
             .path()
@@ -799,7 +799,7 @@ fn write_stacked_changeset(
         Option<tddy_core::changeset::WorkQueue>,
     ),
 ) {
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs::DiskFs),
         dir,
         changeset,

@@ -78,7 +78,7 @@ fn sync_stack_node_reflects_child_state_and_pr_status() {
         }],
         ..Default::default()
     });
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
         orch_cs,
@@ -95,7 +95,7 @@ fn sync_stack_node_reflects_child_state_and_pr_status() {
     .expect("sync_stack_node_from_child must succeed");
 
     // Then
-    let stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
+    let stack = tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
     );
@@ -156,7 +156,7 @@ fn update_stack_atomic_applies_mutation_and_writes_back() {
         }],
         ..Default::default()
     });
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
         cs,
@@ -177,7 +177,7 @@ fn update_stack_atomic_applies_mutation_and_writes_back() {
     .expect("update_stack_atomic must succeed");
 
     // Then
-    let stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
+    let stack = tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
     );

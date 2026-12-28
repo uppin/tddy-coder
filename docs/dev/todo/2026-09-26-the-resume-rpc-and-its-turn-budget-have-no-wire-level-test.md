@@ -29,7 +29,8 @@ tddy-discovery tests ──✅── SpecializedSubagentSession::take_turn
 ## Why it is not covered
 
 The suite that would drive it is
-`packages/tddy-daemon-rpc/tests/in_jail_conversation_acceptance.rs`, which
+`packages/tddy-daemon-rpc/whole/wiring-tests/tests/in_jail_conversation_acceptance.rs` (moved there
+from `packages/tddy-daemon-rpc/tests/` by #1473), which
 [runs on no machine anyone has](2026-09-12-the-in-jail-conversation-suite-runs-nowhere.md) —
 macOS-gated while every CI job is Linux. That entry now blocks two security-relevant edits to the
 allowlist rather than one.

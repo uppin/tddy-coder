@@ -90,7 +90,7 @@ pub struct JailedSession<'a> {
 /// The AF_UNIX socket the session's in-jail `tddy-tools` dials. It must fit `SUN_LEN`, so it is a
 /// short out-of-tree path the jail's profile grants explicitly.
 pub(crate) fn tool_ipc_socket(fs: &dyn tddy_fs_contract::Fs, session_id: &str) -> PathBuf {
-    tddy_sandbox::SandboxSpec::short_ipc_socket_path(fs, session_id)
+    tddy_sandbox::short_ipc_socket_path_on(fs, session_id)
 }
 
 /// The `env` block of the `tddy-tools --mcp` server a jailed agent registers: what it needs to reach
@@ -239,7 +239,7 @@ impl LaunchSessions {
             mounts: grants.mounts.clone(),
             // The home is seeded by its definition's `files`, not copied per session.
             host_home: None,
-            cgroup: self.config.sandbox_cgroup_config(),
+            cgroup: tddy_daemon_kernel::config::sandbox_cgroup_config(&self.config),
             route: session.route,
             context_dir: Some(session.dirs.context_dir.clone()),
             stdio: true,

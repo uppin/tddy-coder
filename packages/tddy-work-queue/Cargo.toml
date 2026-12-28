@@ -34,7 +34,7 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
-tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
+tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 # `write_executable_script`: the upload-pack stub bounded_queue_fetch writes is exec'd once, warm, before the timed fetch.
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 tempfile = "3"

@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
 use tddy_core::pending_question::{read_pending_question_on, PendingQuestion};
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_discovery::subagent::AnsweredBy;
+use tddy_discovery_api::api::subagent::AnsweredBy;
 
 use super::{
     clear_answered_pending_question, require_orchestrator, AnswerContext, AnswerRefusal,

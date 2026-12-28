@@ -99,7 +99,7 @@ fn spawn_chain_child_sets_orchestrator_session_id() {
         }],
         ..Default::default()
     });
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs::DiskFs),
         &orch_dir,
         orch_cs,
@@ -162,7 +162,7 @@ fn link_work_item_sets_session_id_and_branch() {
         }],
         ..Default::default()
     });
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         std::sync::Arc::new(tddy_fs::DiskFs),
         &orch_dir,
         cs,
@@ -180,7 +180,7 @@ fn link_work_item_sets_session_id_and_branch() {
     .expect("link_work_item_to_session must succeed");
 
     // Then
-    let stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
+    let stack = tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
         std::sync::Arc::new(tddy_fs::DiskFs),
         &orch_dir,
     );

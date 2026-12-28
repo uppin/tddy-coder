@@ -25,9 +25,13 @@ when spawned with a line log — a `TaskLog` of stdout/stderr/info lines that `L
 into live. All file I/O goes through the `tddy-fs` port.
 
 The values a caller can use without the registry — `TaskStatus` and the child-exit channel
-(`ChildExit`, `ExitSender`/`ExitReceiver`, `exit_channel`) — live in the crate's `:api`
-(`api/`, crate `tddy_task_api`), and the idle tracker in the library part `idle/`
-(`tddy-task-idle`); both are re-exported here at their old paths. `tddy-spawn` and
+(`ChildExit`, `ExitSender`/`ExitReceiver`, `exit_channel`) — and the `Tasks` port over the registry
+(`Tasks`, `TasksFactory`, `TaskBody`) live in the crate's `:api` (`api/`, crate `tddy_task_api`),
+which re-exports them at their old paths. The stateful types the port deals in are the library part
+`handle/` (`tddy-task-handle`), the port's traits and the in-memory `MemTasks` fake are the
+contract part `contract/` (`tddy-task-contract`), and the idle tracker the library part `idle/`
+(`tddy-task-idle`). `TaskRegistry` implements the port; the wiring crates build it and hand it to
+the callers (`tddy-lsp` and its chain) as `Arc<dyn Tasks>`. `tddy-spawn` and
 `tddy-session-actions` depend on the `:api`, `tddy-daemon-kernel` and `tddy-worktree-service` on
 `tddy-task-idle`.
 
@@ -37,6 +41,7 @@ The values a caller can use without the registry — `TaskStatus` and the child-
 - [Long-running background tasks](../../docs/ft/daemon/background-tasks.md) - the task model and its RPC surface
 
 ### Technical Implementation (How)
+- [The Tasks port](./docs/tasks-port.md) - the port, its parts, and how the wiring injects the registry
 - [The task line log, labels and the kept-task store](./docs/task-log.md) - the log, logged processes, labels, retention and the store
 - [Terminal capture](./docs/terminal-capture.md) - the PTY channels' capture/replay machinery
 - [Changesets](./docs/changesets/) - Applied changeset history

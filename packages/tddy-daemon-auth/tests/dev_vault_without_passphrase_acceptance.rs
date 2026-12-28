@@ -17,7 +17,7 @@
 mod support;
 
 use support::{a_demo_daemon_configured_with, call, state, the_auth_service, THE_PASSPHRASE};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::ServiceEntry;
 use tddy_service::proto::auth::{
     ExchangeCodeRequest, ExchangeCodeResponse, GetAuthUrlRequest, GetAuthUrlResponse,

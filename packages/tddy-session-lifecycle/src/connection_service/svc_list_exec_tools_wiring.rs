@@ -132,7 +132,7 @@ pub(crate) fn list_exec_tools_from_jail(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_changeset::work_queue_fixtures::a_stack_host;
+    use tddy_changeset_fixtures::work_queue_fixtures::a_stack_host;
     use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
     use tddy_core::session_metadata::PROJECT_HOME_ROLE;
 

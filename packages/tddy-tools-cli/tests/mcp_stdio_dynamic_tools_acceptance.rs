@@ -86,8 +86,7 @@ async fn initialize_mcp_session(stdin: &mut ChildStdin, stdout: &mut BufReader<C
 #[tokio::test]
 async fn mcp_tools_list_over_stdio_includes_dynamic_tools_when_sandbox_ipc_configured() {
     // Given — a host on the socket that offers the session the daemon-wide catalog
-    let socket_path =
-        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, "mcplistred");
+    let socket_path = tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, "mcplistred");
     let host = exec_catalog::a_host_offering_the_catalog_at(&socket_path);
     let mut child = spawn_mcp_server(&[(
         "TDDY_SANDBOX_TOOL_IPC",
@@ -167,8 +166,7 @@ impl RpcService for FakeToolExecService {
 async fn mcp_tools_call_over_stdio_forwards_dynamic_tool_through_sandbox_ipc() {
     // Given — a fake in-jail tool-IPC listener standing in for tddy-sandbox-runner, speaking the
     // same tddy-rpc-framed protocol the real ToolExecService hosts.
-    let socket_path =
-        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, "mcpcallred");
+    let socket_path = tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, "mcpcallred");
     let listener = tokio::net::UnixListener::bind(&socket_path).expect("bind fake tool ipc socket");
     // Every connection, not one: the jail dispatches each tool call on a connection of its own and
     // holds a separate one for the roster subscription, so a listener that accepted once would

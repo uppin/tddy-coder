@@ -16,10 +16,12 @@ log = "0.4"
 serde_json = "1"
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-core = { path = "../tddy-core" }
+# `roster_seed_env_pairs`: the codec that hands the session-agent roster to the spawned agent
+# through one env var — the library part beside tddy-discovery, generic over prost::Message.
+tddy-discovery-roster-seed = { path = "../tddy-discovery/roster-seed" }
 tddy-daemon-auth = { path = "../tddy-daemon-auth" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
-tddy-discovery = { path = "../tddy-discovery" }
 # `#fs-port`: registrations, context dirs and session dirs go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-git = { path = "../tddy-git" }
@@ -28,6 +30,9 @@ tddy-github-session-token = { path = "../tddy-github/session-token" }
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-projects = { path = "../tddy-projects" }
 tddy-rpc = { path = "../tddy-rpc" }
+# The sandbox `:api`'s pure rules — the context values, the preamble and `sha256_hex`
+# (`//packages/tddy-sandbox/api` in BUILD.bazel); this stands in for cargo, where the `:api` has
+# no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }

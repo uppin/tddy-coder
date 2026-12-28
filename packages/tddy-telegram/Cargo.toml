@@ -32,7 +32,9 @@ tddy-rpc = { path = "../tddy-rpc" }
 # `tddy-service`'s generated types.
 tddy-service-interface = { path = "../tddy-service-interface" }
 # `config::DaemonConfig` — the `telegram:` block that says whether to send and to which chats.
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The daemon config values the transport reads (`DaemonConfig`, `TelegramConfig`): a value
+# library, so no edge into the kernel.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 # `status` reports Telegram's state on the daemon's `IntegrationStatusBoard`, as LiveKit does.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 

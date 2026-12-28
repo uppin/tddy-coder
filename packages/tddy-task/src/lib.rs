@@ -11,6 +11,7 @@ pub mod capture_recording;
 pub mod logged_process;
 pub mod registry;
 mod registry_monitor;
+mod registry_port;
 mod registry_restore;
 pub mod task_store;
 

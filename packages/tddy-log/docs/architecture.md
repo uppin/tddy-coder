@@ -8,9 +8,9 @@ workspace dependencies.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_log::*;`), so every `tddy_core::{log_backend, stdio_safety}::…` path consumers name resolves unchanged. New code should name `tddy_log` directly.
 
-## Log (`log_backend.rs`)
+## Log (`log_backend.rs`, config in [`tddy-log-config`](../../config/README.md))
 
-- **LogConfig**: YAML `log:` section. **Loggers** define output targets (stderr, stdout, file, buffer, mute) and optional format. **Policies** reference loggers by name and map selectors (target, module_path, heuristic) to level filters. First-match-wins ordering.
+- **LogConfig** (since `#flat-ports` p2 #1472 in the `tddy-log-config` library part, re-exported here at the old path): YAML `log:` section. **Loggers** define output targets (stderr, stdout, file, buffer, mute) and optional format. **Policies** reference loggers by name and map selectors (target, module_path, heuristic) to level filters. First-match-wins ordering.
 - **TddyLogger**: Implements `log::Log`. Routes records to the logger chosen by the first matching policy. Format templating: `{timestamp}`, `{level}`, `{target}`, `{module}`, `{message}`.
 - **Log rotation**: On startup, existing file outputs are renamed to `{stem}.{ISO-8601}.{ext}`; rotated files beyond `max_rotated` are pruned. `TDDY_QUIET` switches default output to buffer for TUI display.
 

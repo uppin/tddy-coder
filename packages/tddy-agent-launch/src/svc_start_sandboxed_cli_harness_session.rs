@@ -133,7 +133,7 @@ impl LaunchSessions {
             .await?;
         tddy_discovery::warmup::warm_up_agents(
             &specialized_defs,
-            &self.config.agent_warmup_options(),
+            &tddy_daemon_kernel::config::agent_warmup_options(&self.config),
         )
         .await
         .map_err(|e| Status::failed_precondition(e.to_string()))?;

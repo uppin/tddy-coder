@@ -4,6 +4,15 @@ module(name = "tddy_coder")
 
 bazel_dep(name = "rules_rust", version = "0.75.0")
 
+# The C and C++ files a crate's build script compiles would otherwise record the directory they were compiled in (debug
+# info, `__FILE__`), a sandbox with another number in every run. Then two jobs that build the same crate get different bytes,
+# and whoever uses the results of both has to compile again everything that depends on it.
+single_version_override(
+    module_name = "rules_rust",
+    patch_strip = 1,
+    patches = ["//bazel:rules-rust-c-prefix-map.patch"],
+)
+
 # protoc comes from the Bazel Central Registry, not nix: prebuilt binaries, selected for the execution
 # platform by toolchain resolution (`bazel/rust.bzl` `build_script`). `toolchains_protoc` registers its own
 # toolchains from its MODULE.bazel; the version is pinned here, so a registry update cannot change protoc.
@@ -177,7 +186,8 @@ crate.annotation(
 # `cxx-build` also leaves two symlinks in OUT_DIR that point outside it (`cxxbridge/crate/webrtc-sys` into the manifest directory
 # rules_rust empties afterwards, `cxxbridge/include/rust/cxx.h` into a scratch directory of another action), and Bazel rejects an
 # output tree with a dangling link: `bazel/webrtc-sys-out-dir.patch` keeps cxx-build's target dir inside OUT_DIR (so linux-sandbox's
-# read-only scratch input never fails with os error 30) and deletes the symlinks and target dir at the end of the script. rules_rust
+# read-only scratch input never fails with os error 30) and deletes the symlinks and target dir at the end of the script. It also keeps
+# the sandbox's path, another one in every run, out of the names of the objects `cc` makes from the generated C++. rules_rust
 # 0.75 has no per-crate way to keep the manifest directory (its retain list is a global build setting), so the patch is the narrowest answer.
 # On Linux the script also compiles a second copy of `cxx`'s runtime (`src/cxx.cc`) against libwebrtc's hermetic libc++, and finds
 # it through `DEP_CXXBRIDGE1_HEADER` (`<cxx root>/include/cxx.h`), which cargo sets from `cxx`'s `links = "cxxbridge1"` build script.
@@ -322,6 +332,14 @@ crate.annotation(
         "LIBZ_SYS_STATIC": "1",
         "PKG_CONFIG": "/nonexistent",
     },
+)
+
+# `scratch` compiles its own `OUT_DIR` in, the sandbox directory it was built in, which has another number in every run (see
+# `rules-rust-c-prefix-map.patch` at the top); the patch reads the one of the build script that calls it.
+crate.annotation(
+    crate = "scratch",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:scratch-out-dir-at-run-time.patch"],
 )
 
 # The GTK and WebKit crates, which only `tddy-desktop` depends on (on Linux). Their build scripts resolve libraries

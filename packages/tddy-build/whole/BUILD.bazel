@@ -1,0 +1,24 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring-level acceptance tests of the build plugins: they drive the real engine
+# (`tddy-build`) over real builds. A deep module may not depend on another deep
+# module's implementation even in tests; a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-build-whole",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-build",
+        "//packages/tddy-build-buildroot",
+        "//packages/tddy-build-docker",
+        "//packages/tddy-build-qemu",
+        "//packages/tddy-build-rust",
+        "//packages/tddy-build-typescript",
+        "//packages/tddy-fs-testing",
+        # The in-memory fake of the `Tasks` port the example build runs its actions through.
+        "//packages/tddy-task/contract:tddy-task-contract",
+    ],
+    # `example_qemu_image` lowers a target through the plugin, which spawns the host's
+    # `qemu-img convert`: a non-hermetic target, never a hermetic `test-` one.
+    nonhermetic_tests = ["tests/example_qemu_image.rs"],
+)

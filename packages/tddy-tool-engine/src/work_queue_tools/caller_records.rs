@@ -190,7 +190,7 @@ pub fn with_work_and_group_session_tools_offered_to(
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use tddy_changeset::work_queue_fixtures::{a_stack_host, AStackHost, A_PROJECT};
+    use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, AStackHost, A_PROJECT};
     use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 
     use super::*;

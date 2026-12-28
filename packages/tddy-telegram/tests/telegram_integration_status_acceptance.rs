@@ -10,7 +10,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_daemon_extensions::{IntegrationReporter, IntegrationState, IntegrationStatusBoard};
-use tddy_daemon_kernel::config::TelegramConfig;
+use tddy_daemon_kernel_config::TelegramConfig;
 use tddy_telegram::status::{
     configured_state, redact_bot_token, report_bot_identity, BotIdentity, ReportingSender,
     TELEGRAM_INTEGRATION_ID,

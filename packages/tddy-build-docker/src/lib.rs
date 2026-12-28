@@ -4,9 +4,9 @@
 
 use serde::Deserialize;
 
-use tddy_build::plugin::{BuildPlugin, LowerContext};
-use tddy_build::proto::{ActionType, BuildAction};
-use tddy_build::BuildError;
+use tddy_build_api::api::plugin::{BuildPlugin, LowerContext};
+use tddy_build_api::api::proto::{ActionType, BuildAction};
+use tddy_build_api::api::BuildError;
 
 /// Lowers Docker image build targets via `docker`.
 pub struct DockerPlugin;
@@ -19,7 +19,7 @@ struct DockerImage {
     tag: String,
     build_args: Vec<String>,
     srcs: Vec<String>,
-    outputs: Vec<tddy_build::OutputSpec>,
+    outputs: Vec<tddy_build_api::api::OutputSpec>,
 }
 
 impl BuildPlugin for DockerPlugin {
@@ -45,7 +45,7 @@ impl BuildPlugin for DockerPlugin {
             command.push("--build-arg".to_string());
             command.push(arg);
         }
-        let outputs = tddy_build::outputs_to_decls(&d.outputs)?;
+        let outputs = tddy_build_api::api::outputs_to_decls(&d.outputs)?;
         if let Some(first) = outputs.first() {
             command.push("--iidfile".to_string());
             command.push(first.path.clone());
@@ -61,7 +61,7 @@ impl BuildPlugin for DockerPlugin {
             description,
             r#type: ActionType::Command as i32,
             command,
-            inputs: tddy_build::srcs_to_inputs(&d.srcs, ""),
+            inputs: tddy_build_api::api::srcs_to_inputs(&d.srcs, ""),
             outputs,
             ..Default::default()
         }])

@@ -1,0 +1,22 @@
+[package]
+name = "tddy-build-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring-level acceptance tests of the tddy-build plugins: they drive the real engine (tddy-build) over real builds — buildroot, docker, qemu, cargo and bun; no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
+tddy-build = { path = ".." }
+tddy-build-buildroot = { path = "../../tddy-build-buildroot" }
+tddy-build-docker = { path = "../../tddy-build-docker" }
+tddy-build-qemu = { path = "../../tddy-build-qemu" }
+tddy-build-rust = { path = "../../tddy-build-rust" }
+tddy-build-typescript = { path = "../../tddy-build-typescript" }
+# `#fs-port`: the disk adapter the tests hand to the build.
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+# The in-memory fake of the `Tasks` port the example build runs its actions through.
+tddy-task-contract = { path = "../../tddy-task/contract" }

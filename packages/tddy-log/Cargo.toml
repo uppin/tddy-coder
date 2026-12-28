@@ -9,6 +9,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 log = { version = "0.4", features = ["serde"] }
 once_cell = "1"
 serde = { version = "1", features = ["derive"] }
+# The `log:` configuration values (`LogConfig` and the types it names): a library of its own, so a
+# config that names a log section needs no dependency on this sink.
+tddy-log-config = { path = "config" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 

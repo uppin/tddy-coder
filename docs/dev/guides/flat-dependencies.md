@@ -269,24 +269,33 @@ break the rule. **The list may only shrink. A new row is forbidden.**
   another edge fails too.
 - `waits_for` names the pull request that brings a crate of the row onto Bazel. Until both crates are in the query, the
   guard cannot see the edge, and the row stands. When the crate arrives, the row is checked like any other. The rows of
-  the 18 crates still off Bazel wait for `#1340`–`#1348`.
+  the crates still off Bazel wait for `#1340`–`#1348`.
 - **No row can permit** an edge from a library, a contract, a library for tests or an interface to an implementation, an
   edge from a deep module to a wiring node, or an edge of a program or library to a library for tests. Those are cut
   before the guard can pass.
 
 **The rows themselves are the record.** `allowlist.json` and `MAY_STAY` are the only place the current rows, and so their
-number, are kept; this guide does not copy counts. Which rows a change deleted is in its PR and its changeset entry under
-[`docs/dev/changesets/`](../changesets/), and the starting point is the [Metrics](#metrics) baseline. To count them now:
+number, are kept; neither this guide nor a PR body copies counts (operator rule, 2026-12-28: a change names the rows it
+cut by id, never a row total, a before/after count or a fan-in number). Which rows a change deleted is in its PR and its
+changeset entry under [`docs/dev/changesets/`](../changesets/). To count them now:
 
 ```sh
 python3 -c "import json; r = json.load(open('tools/flat-dependencies/allowlist.json'))['rows']; \
   print(len(r), 'rows:', sum(x['row'][0] == 'P' for x in r), 'P,', sum(x['row'][0] == 'T' for x in r), 'T')"
 ```
 
+`#flat-ports 3/16` (`#1473`) deleted the rows `T62`, `P455`, `P501`, `P535`, `P530`, `P542` — every edge into
+`tddy-sandbox` whose caller needs only its values and pure rules. It gave `tddy-sandbox` the `:api`
+`tddy-sandbox/api` and the library part `tddy-sandbox-rules`, which the deep module re-exports;
+`tddy-daemon-kernel`, `tddy-sandbox-qemu`, `tddy-session-split`, `tddy-session-tool-client` and
+`tddy-session-lifecycle` now depend on the `:api` alone, and `tddy-daemon-rpc`'s in-jail conversation suite moved
+to `tddy-daemon-rpc/whole/wiring-tests` with the implementation dep. `tddy-sandbox`'s remaining rows (`P422`,
+`P466`, `P497`, `P499`, `P504`, `P507`, `P525`) are p11's, `#flat-ports` sandbox-ports.
+
 ### Edges no row may hold
 
-Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
-before `#1357` (`#1359` cut its 3, `#1358` its 12; then `#1357` → wave-3 rebase). The table is the record:
+Edges no row may hold, all cut before `#1357` (`#1359`, then `#1358`; then `#1357` → wave-3 rebase). The table is the
+record:
 
 | Split PR | Edge | Kind | Why no row may hold it |
 | --- | --- | --- | --- |
@@ -368,23 +377,24 @@ only.
 
 ## Metrics
 
-Baseline measured on 2026-12-25 (master `23d90ad3d`, after the operator's reclassifications; production edges between
-packages). **Record these numbers in the PR body of any PR that changes the graph, before and after.**
+The graph's numbers are measured, not stored: `allowlist.json` and `MAY_STAY` are the only record of the rows
+(§ Allowlist), and the queries in this section count the rest on demand. A PR that changes the graph names the rows it
+cut by id — never a row total, a before/after count or a fan-in number (operator rule, 2026-12-28).
 
-| Metric | Baseline | Target |
-| --- | --- | --- |
-| Deep → deep production edges (`P` rows) | 597 (110 waiting for `#1340`–`#1348`) | 0 |
-| Deep → deep test-only edges (`T` rows) | 70 (25 waiting for `#1340`–`#1348`; 4 deleted by split PR 2; split PR 1 deleted none) | 0 |
-| Edges no row may hold | **0** (12 cut in `#1358`, 3 in `#1359`) | 0 |
-| Library, contract or interface → deep or wiring edges (production) | 2 (`tddy-workflow` → `tddy-fs`, `tddy-rpc` → `tddy-metrics`; cut in `#1359`) | 0 |
-| Deep module implementations on the longest chain | 28 | 1 |
-| Longest chain in in-repo hops (production) | 29 | 5 |
-| Longest library-to-library chain | 2 (`tddy-tauri-rpc` → `tddy-rpc` → `tddy-limits`) | 2 |
-| Fan-in of the top 5 packages, direct dependents | `tddy-fs` 79, `tddy-rpc` 56, `tddy-service` 47, `tddy-core` 47, `tddy-task` 33 | libraries, contracts and interfaces may stay high but must stay small and stable; no implementation of a deep module has a deep dependent |
-| Fan-in of a deep module from other deep modules | `tddy-fs` 68, `tddy-service` 40, `tddy-core` 39, `tddy-task` 29, `tddy-daemon-kernel` 23, `tddy-git-exec` 20 | 0 |
-| Share of deep modules with no deep dependency | 5 of 98 (5%) | all |
-| Largest direct dependency count of one package | `tddy-session-lifecycle` 51 | 10 or fewer |
-| Packages over 10,000 lines (production or tests) | 11 | 0 |
+| Metric | Target |
+| --- | --- |
+| Deep → deep production edges (`P` rows) | 0 |
+| Deep → deep test-only edges (`T` rows) | 0 |
+| Edges no row may hold | 0 |
+| Library, contract or interface → deep or wiring edges (production) | 0 |
+| Deep module implementations on the longest chain | 1 |
+| Longest chain in in-repo hops (production) | 5 |
+| Longest library-to-library chain | 2 |
+| Fan-in of the top 5 packages, direct dependents | libraries, contracts and interfaces may stay high but must stay small and stable; no implementation of a deep module has a deep dependent |
+| Fan-in of a deep module from other deep modules | 0 |
+| Share of deep modules with no deep dependency | all |
+| Largest direct dependency count of one package | 10 or fewer |
+| Packages over 10,000 lines (production or tests) | 0 |
 
 An interface split changes the numbers so: the edge between the modules goes, the fan-in of the module goes to its
 interface, the number of packages does not grow (an `:api` is a target, not a package), and the number of hops stays or

@@ -30,7 +30,7 @@ use tddy_core::pending_question::{
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{read_changeset_on, WorkflowError};
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::subagent::{
     answered_output, permission_tool_call_id, request_input_json, AnsweredBy, PermissionAnswer,
     PermissionAnswering, PermissionChoice, PermissionRequestView, PermissionToolCall,
 };

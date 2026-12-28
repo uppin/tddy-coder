@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use crate::changeset::read_changeset_on;
+use crate::changeset::WorkQueueGraph;
 use crate::session_lifecycle::unified_session_dir_path;
 use crate::worktree::{detect_default_remote_name, validate_chain_pr_integration_base_ref};
 use crate::WorkflowError;

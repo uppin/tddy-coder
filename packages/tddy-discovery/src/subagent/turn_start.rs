@@ -9,8 +9,8 @@
 
 use crate::openai::ChatMessage;
 
-use super::worktree_sync::{self, sync_notice, RewindApplied};
 use super::{SpecializedSubagentSession, SubagentError, TurnRequest, WorktreeReset, WorktreeSync};
+use crate::api::subagent::worktree_sync::{self, sync_notice, RewindApplied};
 
 /// What a turn did to the conversation's worktree before it ran — reported on its outcome.
 pub(super) struct WorktreeAtTurnStart {

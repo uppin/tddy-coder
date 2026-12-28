@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_core::changeset::{WorkItem, WorkQueue, WorkQueueGraph};
 use tddy_core::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
 use tddy_core::WorkflowError;
 use tddy_fs_contract::Fs;
@@ -228,7 +228,7 @@ mod test_support {
         }
     }
 
-    pub(super) use tddy_changeset::work_queue_fixtures::a_stack_session_dir;
+    pub(super) use tddy_changeset_fixtures::work_queue_fixtures::a_stack_session_dir;
 
     pub(super) fn a_node(node_id: &str, title: &str, parents: Vec<&str>) -> WorkItem {
         WorkItem {
@@ -285,7 +285,7 @@ mod test_support {
             },
         )
         .unwrap();
-        tddy_changeset::work_queue_fixtures::seed_session_stack(
+        tddy_changeset_fixtures::work_queue_fixtures::seed_session_stack(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             dir,
             WorkQueue {
@@ -297,7 +297,7 @@ mod test_support {
     }
 
     pub(super) fn stack_on_disk(dir: &Path) -> WorkQueue {
-        tddy_changeset::work_queue_fixtures::stack_on_disk(
+        tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             dir,
         )

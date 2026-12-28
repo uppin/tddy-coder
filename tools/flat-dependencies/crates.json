@@ -83,6 +83,17 @@
       "class": "deep_module",
       "note": "Bazel-inspired, content-addressed build engine + plugin wiring point (open BUILD.yaml config \u2192 BuildPlugin). Depends only on tddy-actions and tddy-task \u2014 no sandbox crates (hermetic actions go through the ActionSandbox port), no target-type knowledge."
     },
+    "tddy-build-proto": {
+      "path": "packages/tddy-build/proto",
+      "class": "contract",
+      "note": "The build protocol of tddy-build: the generated proto types (BuildAction, FileSet, OutputDecl and the cache types) and their serde converters \u2014 the contract part that owns the build script, which an :api cannot have."
+    },
+    "tddy-build-whole": {
+      "path": "packages/tddy-build/whole",
+      "class": "wiring_tests_only",
+      "note": "The build plugins' example_* acceptance tests, which execute real builds: they drive the real tddy-build engine (graph, executor, action cache) with each plugin registered, over the fixtures under examples/."
+    },
+
     "tddy-build-buildroot": {
       "path": "packages/tddy-build-buildroot",
       "class": "deep_module",
@@ -112,6 +123,16 @@
       "path": "packages/tddy-changeset",
       "class": "deep_module",
       "note": "The changeset manifest, the PR-stack model, the unified session directory and per-session metadata"
+    },
+    "tddy-changeset-fixtures": {
+      "path": "packages/tddy-changeset/fixtures",
+      "class": "library_for_tests",
+      "note": "The sessions layout a PR stack lives in, for the tests of the crates that read or write one, written through the Fs port over tddy-changeset-format's records"
+    },
+    "tddy-changeset-format": {
+      "path": "packages/tddy-changeset/format",
+      "class": "library",
+      "note": "The changeset record values and their file codecs (changeset.yaml and its work queue, the work-queue records and their on-disk store, .session.yaml's record, the agent-activity records, the tab roster, the participant metadata), every disk reach through the Fs port. Corrected from the planned no-I/O codec scope: the fixtures part may depend on libraries only, so the on-disk stores the fixtures lay out live here \u2014 see the PR's Decisions"
     },
     "tddy-cli-sessions": {
       "path": "packages/tddy-cli-sessions",
@@ -147,6 +168,11 @@
       "path": "packages/tddy-coding-agent-specs",
       "class": "deep_module",
       "note": "Coding agents as declared tools: the embedded agent specs, the coding_agent extension and its slot renderers"
+    },
+    "tddy-coding-agent-specs-files": {
+      "path": "packages/tddy-coding-agent-specs/files",
+      "class": "library",
+      "note": "The coding-agent spec YAML files, embedded, and the exec tool-name lists: text only, no I/O; the spec crate re-exports it"
     },
     "tddy-coding-subagent": {
       "path": "packages/tddy-coding-subagent",
@@ -192,6 +218,11 @@
       "path": "packages/tddy-daemon-kernel",
       "class": "deep_module",
       "note": "Types and helpers every tddy-daemon subsystem crate reaches for, extracted from connection_service so a subsystem can leave the daemon without depending on it"
+    },
+    "tddy-daemon-kernel-config": {
+      "path": "packages/tddy-daemon-kernel/config",
+      "class": "library",
+      "note": "The daemon's configuration as a value library: DaemonConfig and every section under it, loaded through the filesystem port with the mapping file handed in as an argument"
     },
     "tddy-daemon-livekit": {
       "path": "packages/tddy-daemon-livekit",
@@ -242,6 +273,11 @@
       "path": "packages/tddy-discovery",
       "class": "deep_module",
       "note": "Deep module implementation"
+    },
+    "tddy-discovery-roster-seed": {
+      "path": "packages/tddy-discovery/roster-seed",
+      "class": "library",
+      "note": "The roster seed codec: a session-agent roster handed to a spawned agent through one env var, hex of its protobuf encoding, generic over prost::Message — no proto of its own, no I/O beyond the encoding."
     },
     "tddy-e2e-coder": {
       "path": "packages/tddy-e2e/coder",
@@ -403,6 +439,11 @@
       "class": "deep_module",
       "note": "The tddy log sink: global LOG_FS state defaulting to DiskFs, writes log files to disk (reclassified from library: holds global state and does disk I/O)"
     },
+    "tddy-log-config": {
+      "path": "packages/tddy-log/config",
+      "class": "library",
+      "note": "The log sink's YAML configuration values: LogConfig and the selectors, policies, outputs and rotation settings it names"
+    },
     "tddy-lsp": {
       "path": "packages/tddy-lsp",
       "class": "deep_module",
@@ -517,6 +558,11 @@
       "path": "packages/tddy-sandbox",
       "class": "deep_module",
       "note": "Cross-platform sandbox port abstraction and plan builders. Corrected from library: it decides what a jail may reach and launches the platform runner, see \u00a7 Corrections"
+    },
+    "tddy-sandbox-rules": {
+      "path": "packages/tddy-sandbox/rules",
+      "class": "library",
+      "note": "The sandbox's pure rules: context matching, manifests and links, the managed-codebase preamble, the read baseline, the egress-log path, the session id, and the child-process handle. No I/O of its own and no jail decision."
     },
     "tddy-sandbox-app": {
       "path": "packages/tddy-sandbox-app",

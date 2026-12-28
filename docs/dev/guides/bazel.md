@@ -779,7 +779,10 @@ runfiles-relative value dangles. Production code that finds its toolchain beside
 `tddy-coder` from outside and link none of its code, so `scripts/bazel-e2e.sh build` builds them apart from it, with `-c opt`
 (the check `E2E rig build`). A rig that starts the program is built without its runfiles, because they hold the program, which
 `Release build` builds. The other rigs are built whole. Their runfiles also bring what Bazel runs every test with, such as
-`//bazel/test_runner`, so running the rigs later compiles nothing.
+`//bazel/test_runner`, so running the rigs later compiles nothing. `scripts/bazel-e2e.sh test [--prebuilt]` runs the tests: the
+hermetic ones with one `bazel test`, the ones that need a LiveKit server through `scripts/bazel-livekit.sh`. With `--prebuilt` it
+first builds everything whole out of the cache and refuses to run when Bazel had to do work itself, so the check `E2E tests` can
+never build.
 
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`

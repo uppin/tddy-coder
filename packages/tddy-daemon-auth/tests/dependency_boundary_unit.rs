@@ -50,15 +50,18 @@ fn has_no_path_from_itself_to_the_daemon_through_any_workspace_crate() {
 }
 
 #[test]
-fn reaches_the_kernel_it_takes_its_session_resolver_from() {
+fn reaches_the_config_library_it_takes_its_daemon_config_from() {
     // Given the same closure
     let reachable = WorkspaceGraph::load().reaches(THIS_CRATE);
 
-    // When the crate publishing `SessionUserResolver` is looked for
-    // Then it is there — otherwise the walk above proves nothing, because it walked nothing
+    // When the crate publishing `DaemonConfig` is looked for
+    // Then it is there — otherwise the walk above proves nothing, because it walked nothing.
+    // (`#flat-ports` p2 re-pointed the kernel edges: the config values come from the
+    // `tddy-daemon-kernel-config` library, the resolver aliases from the kernel's api, which is a
+    // Bazel target and so invisible to this Cargo walk — the library is the probe cargo sees.)
     assert!(
-        reachable.contains("tddy-daemon-kernel"),
-        "{THIS_CRATE} resolves a session token's login through tddy-daemon-kernel, so the \
+        reachable.contains("tddy-daemon-kernel-config"),
+        "{THIS_CRATE} loads its daemon config through tddy-daemon-kernel-config, so the \
          dependency walk must find it; it found {reachable:?}"
     );
 }

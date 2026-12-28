@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan};
+use tddy_sandbox_api::api::{SandboxError, SandboxHandle, SandboxPlan};
 
 use crate::argv::{self, overlay_create_argv, plan_config_dir, qemu_sandbox_argv};
 

@@ -22,6 +22,9 @@ serde_yaml = "0.9"
 # deadlines a deferred turn and a roster reconnect are bounded by.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
 tddy-core = { path = "../tddy-core" }
+# roster/seed: the codec that hands the session-agent roster to a spawned agent through one env
+# var — the library part beside this crate, generic over prost::Message.
+tddy-discovery-roster-seed = { path = "roster-seed" }
 # `AcpUpdate`: the stream a coding-agent session exposes through `SubagentSession::updates`.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
 # roster: `connection.SessionAgentService`'s messages — the roster frames this crate follows and

@@ -18,7 +18,7 @@ use teloxide::prelude::*;
 use teloxide::requests::Requester;
 use teloxide::types::{ChatId, InlineKeyboardButton, InlineKeyboardMarkup, ParseMode};
 
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 pub use crate::api::{InlineKeyboardRows, RecordedHtmlMessage, TelegramSender};
 

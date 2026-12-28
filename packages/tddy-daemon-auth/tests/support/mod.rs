@@ -19,7 +19,7 @@ use tddy_daemon_auth::github_pr_credentials::{
     pr_lookup_for_caller, retained_github_token, PrLookup,
 };
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github::provider::{DeviceLoginPoll, DeviceLoginStart, GitHubOAuthProvider, GitHubUser};
 use tddy_github::{AuthServiceImpl, SessionTokenAuthority};
 use tddy_rpc::{

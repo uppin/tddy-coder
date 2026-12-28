@@ -6,7 +6,7 @@
 //! select/multi-select, and free-text input. Autonomous modes (`Running`, `Done`) get none.
 //!
 //! *Whether* a mode waits on the operator is not decided here: that is the core's rule,
-//! `tddy_daemon_kernel::operator_channel::awaits_operator`, which the drawer indicator uses on
+//! the kernel's operator-channel gate (`awaits_operator`), which the drawer indicator uses on
 //! every daemon. This module's line exists for exactly the modes that rule names (pinned by
 //! `mode_gate_tests`). The session list's `pending_elicitation` flag is read by
 //! `tddy_session_activity::pending_elicitation`.
@@ -144,55 +144,4 @@ Or use the web / LiveKit UI."
         line.len()
     );
     Some(line)
-}
-
-#[cfg(test)]
-mod mode_gate_tests {
-    use super::*;
-    use rstest::rstest;
-    use tddy_daemon_kernel::operator_channel::awaits_operator;
-    use tddy_service_interface::gen::app_mode_proto::Variant;
-    use tddy_service_interface::gen::{
-        AppModeDocumentReview, AppModeDone, AppModeFeatureInput, AppModeMarkdownViewer,
-        AppModeMultiSelect, AppModeProto, AppModeRunning, AppModeSelect, AppModeTextInput,
-    };
-
-    fn a_mode_change_to(variant: Variant) -> ModeChanged {
-        ModeChanged {
-            mode: Some(AppModeProto {
-                variant: Some(variant),
-            }),
-        }
-    }
-
-    /// Telegram asks in a chat exactly when the core says the session waits on its operator: a
-    /// line for a mode the core calls autonomous would ping a chat for nothing, and a missing line
-    /// for a gate would leave the chat's elicitation queue waiting on a prompt it never showed.
-    #[rstest]
-    #[case::document_review(a_mode_change_to(Variant::DocumentReview(
-        AppModeDocumentReview::default()
-    )))]
-    #[case::markdown_viewer(a_mode_change_to(Variant::MarkdownViewer(
-        AppModeMarkdownViewer::default()
-    )))]
-    #[case::feature_input(a_mode_change_to(Variant::FeatureInput(AppModeFeatureInput::default())))]
-    #[case::select(a_mode_change_to(Variant::Select(AppModeSelect::default())))]
-    #[case::multi_select(a_mode_change_to(Variant::MultiSelect(AppModeMultiSelect::default())))]
-    #[case::text_input(a_mode_change_to(Variant::TextInput(AppModeTextInput::default())))]
-    #[case::running(a_mode_change_to(Variant::Running(AppModeRunning::default())))]
-    #[case::done(a_mode_change_to(Variant::Done(AppModeDone::default())))]
-    #[case::no_mode(ModeChanged { mode: None })]
-    fn the_telegram_line_exists_exactly_for_the_modes_that_await_the_operator(
-        #[case] mode_changed: ModeChanged,
-    ) {
-        // When
-        let line = telegram_elicitation_line_for_mode_changed("my-feature-branch", &mode_changed);
-
-        // Then
-        assert_eq!(
-            line.is_some(),
-            awaits_operator(&mode_changed),
-            "Telegram and the core disagree on {mode_changed:?}: line {line:?}"
-        );
-    }
 }

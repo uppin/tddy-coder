@@ -20,7 +20,7 @@ use tddy_daemon_auth::{
     build_auth_entries_with, DaemonSigningKey, SessionTokens, StandaloneKeyDirectory,
     AUTH_LOG_TARGET, SIGNING_KEY_FILE,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 #[test]
 fn warns_exactly_once_at_startup_when_auth_storage_is_looser_than_owner_only() {

@@ -11,10 +11,10 @@
 use std::sync::Arc;
 
 use tddy_daemon_extensions::{IntegrationState, RoomTokenMinter};
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::{
+use tddy_daemon_kernel_api::api::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
 };
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::ServiceEntry;
 
 use crate::auth::entry_parts::livekit_token_service_entry;
@@ -135,7 +135,7 @@ pub fn github_sign_in_state(config: &DaemonConfig) -> IntegrationState {
 mod tests {
     use super::*;
     use crate::signing_key::signing_key_path;
-    use tddy_daemon_kernel::config::GitHubConfig;
+    use tddy_daemon_kernel_config::GitHubConfig;
 
     /// A daemon with no `github:` block, keeping its state in `dir`.
     fn a_daemon_with_no_github_block(dir: &std::path::Path) -> DaemonConfig {

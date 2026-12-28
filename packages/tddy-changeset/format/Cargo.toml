@@ -1,0 +1,27 @@
+[package]
+name = "tddy-changeset-format"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The changeset record values and their file codecs: changeset.yaml and its work queue, the work-queue records and their on-disk store, .session.yaml's record, the agent-activity records, the tab roster and the participant metadata, every disk reach through the Fs port."
+
+[dependencies]
+# The changeset record's error type is the store interface's `WorkflowError` — the crate names
+# none of it; the `:api` and the implementation map their own errors onto it.
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+thiserror = "2"
+# The workflow-state ids the manifest's `ChangesetState` records.
+tddy-workflow = { path = "../../tddy-workflow" }
+# The filesystem port every disk read and write goes through (#fs-port).
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+
+[dev-dependencies]
+# `#fs-port`: the direct-disk-io guard and `DiskFs` for this crate's tests.
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+pretty_assertions = { workspace = true }
+tempfile = "3"

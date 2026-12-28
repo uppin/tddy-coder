@@ -2,58 +2,58 @@
 //!
 //! Platform-specific spawn is provided by `tddy-sandbox-darwin` on macOS.
 //! Product-specific read/copy/policy recipes live in `tddy-sandbox-recipes`.
+//!
+//! The plan and spec values, the egress policy, the error and the log names are the interface
+//! (`tddy-sandbox/api`, the `tddy_sandbox_api` crate beside this file); the pure rules and the
+//! child-process handle are the library `tddy-sandbox-rules`. Both are re-exported here, so every
+//! `tddy_sandbox::…` path a caller had keeps working.
 
-pub mod builder;
+// The interface: the `tddy_sandbox_api` crate, built from the `api/` directory beside this
+// file; the implementation depends on it and re-exports it.
+pub use tddy_sandbox_api::api;
+
 mod context_dir;
 mod context_manifest;
-mod error;
 pub mod exec_reads;
 mod log;
 pub mod materialize;
-pub mod network;
 pub mod runner_env;
 mod spec;
-pub mod tool_ipc;
+mod tool_ipc;
 
-pub use crate::context_manifest::links::allow_listed_link;
-pub use crate::context_manifest::links::create_context_link_on;
-pub use crate::context_manifest::links::is_reached_through_link;
-pub use crate::context_manifest::links::is_withheld_through_a_link;
-pub use crate::context_manifest::links::prepare_context_write_on;
-pub use crate::context_manifest::links::ContextLink;
-pub use crate::context_manifest::links::CONTEXT_SECRET_GLOBS;
-pub use crate::context_manifest::walk::context_reach_on;
-pub use crate::context_manifest::walk::root_relative;
-pub use crate::context_manifest::walk::ContextReach;
-pub use builder::{
-    CgroupConfig, CopySpec, EnvSpec, MachPolicy, MountSpec, NetworkSpec, PolicySpec, ReadKind,
-    ReadReason, ReadSpec, ResourceLimits, SandboxBuilder, SandboxPlan, SecretSource, SecretSpec,
-    SymlinkSpec,
-};
-pub use context_dir::{
+// The interface's values and pure rules, at the crate root where callers always found them.
+pub use crate::context_dir::{
     clear_context_stale_on, copy_context_from_repo_on, copy_tree_on, copy_tree_within_root_on,
-    managed_codebase_preamble, mark_context_stale_on, prepend_preamble, with_stale_marker,
-    without_stale_marker, SandboxContextDir, SubagentReplacement, MANAGED_CODEBASE_PREAMBLE,
+    mark_context_stale_on, SandboxContextDir,
 };
-pub use context_manifest::{
-    diff_manifests, matches_context_globs, normalized_context_path, sha256_hex, ContextEntry,
-    ContextManifest, ManifestDiff, CONTEXT_EXCLUDE_GLOBS,
-};
-pub use error::SandboxError;
-pub use exec_reads::{
+pub use crate::context_manifest::context_manifest_of_worktree_on;
+pub use crate::context_manifest::links::{create_context_link_on, prepare_context_write_on};
+pub use crate::context_manifest::walk::{context_reach_on, root_relative};
+pub use crate::exec_reads::{
     binary_exec_reads, detect_toolchain_reads, path_traversal_reads_on, process_exec_reads,
-    system_baseline_reads,
 };
-pub use log::{
-    append_line_on, egress_log_path, format_egress_logs_on, format_sandbox_diagnostics_on,
-    SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
-    SANDBOX_SPAWN_MANIFEST,
+pub use crate::log::{append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on};
+pub use crate::materialize::{
+    materialize_copies_on, materialize_secrets_on, materialize_symlinks_on,
 };
-pub use materialize::{materialize_copies_on, materialize_secrets_on, materialize_symlinks_on};
-pub use network::{EgressPolicy, EgressPolicyArgError, HostPattern};
-pub use runner_env::{process_jail_env, scratch_runner_env};
-pub use spec::{SandboxHandle, SandboxSpec};
-pub use tool_ipc::session_id_from_env;
+pub use crate::runner_env::{process_jail_env, scratch_runner_env};
+pub use crate::spec::short_ipc_socket_path_on;
+pub use crate::tool_ipc::session_id_from_env;
+pub use api::{
+    allow_listed_link, builder, could_contain_matches, diff_manifests, egress_log_path,
+    followed_preamble_target, is_excluded, is_preamble_path, is_reached_through_link,
+    is_withheld_from_links, is_withheld_through_a_link, managed_codebase_preamble,
+    matches_any_exclusion, matches_context_globs, names_a_link, network, normalize_context_path,
+    normalized_context_path, prepend_preamble, relative_link_target, session_id_from, sha256_hex,
+    system_baseline_reads, with_compiled_pattern, with_stale_marker, without_stale_marker,
+    CgroupConfig, ContextEntry, ContextLink, ContextManifest, ContextReach, CopySpec, EgressPolicy,
+    EgressPolicyArgError, EnvSpec, HostPattern, MachPolicy, ManifestDiff, MountSpec, NetworkSpec,
+    PolicySpec, ReadKind, ReadReason, ReadSpec, ResourceLimits, SandboxBuilder, SandboxError,
+    SandboxHandle, SandboxPlan, SandboxSpec, SecretSource, SecretSpec, SubagentReplacement,
+    SymlinkSpec, ALLOW_MATCH_OPTIONS, CONTEXT_EXCLUDE_GLOBS, CONTEXT_SECRET_GLOBS,
+    MANAGED_CODEBASE_PREAMBLE, SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG,
+    SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG, SANDBOX_SPAWN_MANIFEST,
+};
 
 /// Exec tool names served by the daemon `ExecuteTool` RPC for workspace/sandbox sessions.
 ///

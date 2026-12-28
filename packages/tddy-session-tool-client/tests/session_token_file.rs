@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serial_test::serial;
 use tddy_rpc::{Request, Response, Status, Streaming};
+use tddy_sandbox_api::api::SandboxSpec;
 use tddy_service_interface::proto::exec_tools::{
     ApprovalRequest, ApprovalResponse, ConversationWorktreeRequest, ConversationWorktreeResponse,
     ExecToolService, ExecToolServiceServer, ExecuteToolChunk, ExecuteToolRequest,
@@ -16,9 +17,18 @@ use tddy_service_interface::proto::exec_tools::{
     ListSessionToolCallsResponse,
 };
 use tddy_session_tool_client::dispatch_session_tool;
+
 use tddy_session_tool_client::session_token::{
     resolve_current_session_token, SESSION_TOKEN_FILE_ENV,
 };
+
+/// The per-user temp directory the tool-IPC socket lives under, canonicalized through the
+/// filesystem port — [`SandboxSpec::short_ipc_socket_path`]'s lookup.
+fn temp_dir_lookup() -> std::path::PathBuf {
+    use tddy_fs_testing::Fs as _;
+    let tmp = std::env::temp_dir();
+    tddy_fs_testing::DiskFs.canonicalize(&tmp).unwrap_or(tmp)
+}
 
 const SESSION_ID: &str = "01a2783d-worker";
 const EXPIRED_SPAWN_TOKEN: &str = "agent-token-spawn-expired";
@@ -139,8 +149,7 @@ impl ExecToolService for OneValidTokenDaemon {
 }
 
 fn a_daemon_socket(tag: &str, daemon: Arc<OneValidTokenDaemon>) -> PathBuf {
-    let socket_path =
-        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, tag);
+    let socket_path = SandboxSpec::short_ipc_socket_path(temp_dir_lookup, tag);
     let _ = std::fs::remove_file(&socket_path);
     let listener = tokio::net::UnixListener::bind(&socket_path).expect("bind the daemon socket");
     tokio::spawn(async move {

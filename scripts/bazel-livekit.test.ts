@@ -60,6 +60,21 @@ describe("bazel-livekit.sh", () => {
     expect(host.dockerCalls()).toEqual([]);
   });
 
+  test("hands options on to Bazel, before the tests it names", () => {
+    // Given
+    const bazel = aFakeBazel();
+    const { status } = spawnSync("bash", [SCRIPT, "--compilation_mode=opt", SUITE], {
+      cwd: ROOT,
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, ...bazel.env, LIVEKIT_TESTKIT_WS_URL: RUNNING_SERVER },
+    });
+
+    // Then
+    const [call] = bazel.callsOf("test");
+    expect(status).toBe(0);
+    expect(call.slice(call.indexOf("--"))).toEqual(["--", SUITE]);
+    expect(call.slice(0, call.indexOf("--"))).toContain("--compilation_mode=opt");
+  });
+
   test("starts a server when none is named, and stops it afterwards", () => {
     // Given
     const bazel = aFakeBazel();

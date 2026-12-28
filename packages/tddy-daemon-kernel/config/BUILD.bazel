@@ -1,0 +1,11 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-daemon-kernel-config",
+    deps = [
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-log/config:tddy-log-config",
+        "//packages/tddy-users-file",
+    ],
+    dev_deps = ["//packages/tddy-fs-testing"],
+)

@@ -366,7 +366,7 @@ impl DaemonSessionHost {
         tracker: Arc<crate::relay_idle::IdleTimeoutTracker>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_idle_tracker");
-        self.registries.rpc_activity = crate::relay_idle::RpcActivity::on(tracker);
+        self.registries.rpc_activity = crate::relay_idle::rpc_activity_on(tracker);
         self
     }
 

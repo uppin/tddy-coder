@@ -21,7 +21,7 @@ fn workspace_exec_tool_names_match_tool_catalog() {
 
     // When the sandbox's own allowlist is read
     let sandbox: HashSet<String> =
-        tddy_coding_agent_specs::claude_tools::workspace_exec_tool_names()
+        tddy_coding_agent_specs_files::claude_tools::workspace_exec_tool_names()
             .iter()
             .map(|name| String::from(*name))
             .collect();

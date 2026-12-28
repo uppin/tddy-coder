@@ -1,6 +1,6 @@
 //! The bus's view of a session's pending question (`#home-inbox` 3/8).
 //!
-//! `tddy_changeset::pending_question::PendingQuestion` is the record on disk;
+//! `tddy_changeset_format::pending_question::PendingQuestion` is the record on disk;
 //! [`tddy_daemon_kernel::session_notification::QuestionNotice`] is what a notification carries,
 //! because the kernel does not depend on `tddy-changeset`. Neither type is this crate's, so the
 //! conversion is a function: a `From` impl between two foreign types is refused by the orphan rule.

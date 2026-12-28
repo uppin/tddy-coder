@@ -22,7 +22,7 @@ fn repo_root() -> PathBuf {
 
 /// Every word an agent's spec file name is made of (`claude-acp` → `claude`, `acp`).
 fn coding_agent_names() -> BTreeSet<String> {
-    let specs = repo_root().join("packages/tddy-coding-agent-specs/specs");
+    let specs = repo_root().join("packages/tddy-coding-agent-specs/files/specs");
     let names: BTreeSet<String> = std::fs::read_dir(&specs)
         .unwrap_or_else(|error| panic!("read {}: {error}", specs.display()))
         .map(|entry| entry.expect("a spec directory entry").path())
