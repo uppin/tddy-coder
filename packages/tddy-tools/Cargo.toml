@@ -68,8 +68,9 @@ tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `github_credential`'s test-only client: the GitHub REST client a token is asked for on behalf of.
 tddy-github = { path = "../tddy-github" }
-# `workspace_exec_tool_names`: the exec vocabulary the router tests walk.
-tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
+# `workspace_exec_tool_names`: the exec vocabulary the router tests walk — the files library, all
+# the tests need of the spec crate.
+tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }
 serde_json = "1"
 serial_test = "3"
 tempfile = "3"
