@@ -189,7 +189,7 @@ Every check on this page but the changed-code steps, the CI script tests, `Relea
 they are when switched on. To run them on a branch, start the workflow by hand:
 
 ```bash
-gh workflow run ci.yml --ref <branch> -f disabled_checks=true    # also bazel.yml, web.yml
+gh workflow run ci.yml --ref <branch> -f disabled_checks=true    # also bazel.yml
 ```
 
 `#forcebuild` on a draft starts what a ready pull request gets.
@@ -220,8 +220,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Web test shard 1/4`…`4/4` | the component groups of the affected packages, dealt across four shards (`bazel-web.yml`); see [Web tests](#web-tests) | |
 
 **`Rust build (shipped)` builds the deployment set the VM chain leg installs**; the shipped binaries the snapshot
-packaging and desktop jobs collect come from the check `Release build`, and a web-only PR's suites that need Rust stage
-binaries from the snapshot that check feeds. The suites
+packaging and desktop jobs collect come from the check `Release build`. The suites
 that exec a workspace binary by path reach it through
 [`tddy-workspace-bins`](../../../packages/tddy-workspace-bins/src/lib.rs)
 (`workspace_bin` / `workspace_example` / `built_workspace_bin`), which resolves the profile
@@ -274,7 +273,7 @@ bundles with Bazel, in the checks `Web lint`, `Web build` and `Web tests` of
 the static Storybook too. The two suites that start Rust programs, the Cypress component
 specs of tddy-livekit-rpc-web and the test of tddy-rust-typescript-tests, are Bazel targets tagged
 `web-rust`, which the checks of `bazel-web.yml` leave out and `Web tests with Rust programs` runs
-([What runs today](#what-runs-today)). `.github/workflows/web.yml` holds no suite of its own.
+([What runs today](#what-runs-today)). Bazel is the only thing that builds and tests the web packages on CI.
 
 | Check | What it runs |
 |-------|--------------|
@@ -292,9 +291,9 @@ All sit behind `build-gate.yml`, as every other check does: a draft skips them u
 Bazel test: a Cypress process that starts Vite and the browser once and runs up to ten specs. A
 group never mixes packages, so a change of one spec reruns one group.
 
-**What a package declares.** Its targets, in its `BUILD.bazel`. `web.yml`, which is switched off, reads `test:ci`, `cypress:component:ci` and `tddyCi.needs` of the two packages whose tests start Rust programs (`scripts/web-ci.ts`).
+**What a package declares.** Its targets, in its `BUILD.bazel`. To run one here: `scripts/bazel-run.sh test //packages/tddy-ui-web:unit`.
 
-**Affected packages.** The plan job asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`. The component shards also count what only the component tests are built from (`COMPONENT_TEST_INPUTS`): `MODULE.bazel`, `.bazelrc`, `.bazelversion`, `pnpm-lock.yaml`, `bazel/web.bzl`, the two drivers in `bazel/` and `bazel/web-component-port.mjs`, `bazel-web.yml` and `scripts/web-component-groups.ts`.
+**Affected packages.** The plan job takes the packages the PR's diff affects from `scripts/web-workspace.ts`; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `build-gate.yml`, `scripts/web-workspace.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`. The component shards also count what only the component tests are built from (`COMPONENT_TEST_INPUTS`): `MODULE.bazel`, `.bazelrc`, `.bazelversion`, `pnpm-lock.yaml`, `bazel/web.bzl`, the two drivers in `bazel/` and `bazel/web-component-port.mjs`, `bazel-web.yml` and `scripts/web-component-groups.ts`.
 
 **Pre-bundled dependencies.** Every package's `vite.config.ts` takes its `optimizeDeps` from `scripts/vite-prebundle.ts`: the specs, support files and sources as scan entries, and the heavy dependencies the package can resolve as `include`. Without it, Vite under Cypress could meet a dependency mid-run, re-optimise and reload, and the spec in flight failed with "Failed to fetch dynamically imported module …/cypress/support/component.ts".
 
@@ -311,7 +310,7 @@ a spec imports and its component target does not declare: `scripts/bazel-web-clu
 host shared with other work, a container that starts or stops while a page loads: the browser drops its requests when
 a network interface changes. The component shards start no container.
 
-`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with its one job, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards.
+`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards.
 
 ## Web-only and docs-only PRs
 
@@ -319,20 +318,20 @@ The build gate classifies every `pull_request` run into one of three **CI modes*
 **cumulative** changed-file list — every file changed between the merge-base with `master` and the
 PR head (`scripts/ci-web-only.ts --master origin/master --head <sha>`, printed beside `build` and
 `profile` as `needs.gate.outputs.mode`). The whole stack decides the mode: a frontend-only PR
-stacked on an unmerged Rust-changing PR classifies `full` — the master snapshot its web suites
-would use lacks the parent's Rust changes — while a stack that is web-only all the way down keeps
+stacked on an unmerged Rust-changing PR classifies `full`, while a stack that is web-only all the way down keeps
 the fast path. A push to `master` or a manual dispatch is always `full` — the
 classifier is consulted only for PRs.
 
 | Mode | When | What runs |
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
-| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped and the web shards staging their Rust binaries from the `snapshot` release |
-| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the component shards and the rust-backed suites of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip. `Web lint` runs: it builds no Rust |
+| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the component shards and the Bazel check [`Web tests`](#web-tests) all skip. `Web lint` runs: it builds no Rust |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
-CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`,
-`scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts`,
+CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `pnpm-lock.yaml`,
+`pnpm-workspace.yaml`, `scripts/web-install-scripts.json`, `scripts/web-lockfile.ts`, `bazel-web.yml`,
+`scripts/web-workspace.ts`, `scripts/web-package-boundary.ts`,
 `scripts/vite-prebundle.ts`) and the web rule tests the `CI script tests` step runs — and **nothing else**.
 Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/`build-gate.yml`/`snapshot.yml`,
 `scripts/ci-*`, `scripts/snapshot-*`, `install`, an unknown top-level path, or an empty diff is
@@ -353,24 +352,6 @@ Some paths inside a web package belong to Rust, so a change to one (edit, deleti
 A web package that hands a new file to a Rust test exports it from its `BUILD.bazel` with `exports_files` and adds it
 to the list. `scripts/ci-web-only.test.ts` fails when an exported file is not listed, when a listed file is missing, and
 when such a `BUILD.bazel` declares anything but `exports_files`.
-
-**Where a web-only PR's binaries come from.** The suites a web shard runs exec workspace binaries
-(`tddy-coder`, `examples/echo_server`). On a `web-only` PR those cannot have changed — any path
-that could reach them is `full` — so the shard stages them from the rolling `snapshot` release:
-it downloads `tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz`, verifies it against that release's
-`SHA256SUMS`, and unpacks `tddy-coder` and `examples/echo_server` into
-`TDDY_WORKSPACE_BIN_DIR`. There is **no cargo-build fallback**: a missing, unreadable or
-incomplete snapshot fails the shard naming the release. A `full` run builds the same binaries
-from its own commit, exactly as it always did. The snapshot tarball carries `examples/echo_server`
-for this — staged beside the shipped set from the same release build (`ci.yml`'s
-"Stage the release set" step), so the asset the web side consumes is complete.
-
-**Version skew, and why it is safe.** A web-only PR tests its TypeScript against snapshot
-binaries that may be newer than the PR's base. That is safe by construction of the allowlist: a
-web PR cannot change a proto, a Rust RPC or the generated contract a binary serves (all force
-`full`), so the only skew left is a snapshot newer than the PR expects — the same direction
-master itself tests after merge. The rolling release is deliberate; no base-pinned snapshot is
-fetched.
 
 **Reading a web-only PR's checks.** `Rust tests`, `Rust lint` and `Rust build` do not follow the mode. Their compile
 job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The jobs that do
@@ -583,7 +564,7 @@ scripts/ci-status.sh 396          # a specific PR
 
 On a **draft** PR, check first that it is being built at all — see [Draft PRs](#draft-prs).
 
-The counts and the failing test names of `CI` and `Web` come from check runs published by
+The counts and the failing test names of `CI` and the web checks come from check runs published by
 `mikepenz/action-junit-report`, so they are available over the API — no artifact
 download, no log scraping. The Bazel shards publish none ([Bazel check](#bazel-check)): the script
 downloads their `bazel-report-*` artifacts from the `bazel.yml` run on the head,
@@ -597,9 +578,8 @@ gh api repos/{owner}/{repo}/check-runs/$ID/annotations  # one annotation per fai
 gh run view $RUN_ID --log-failed                 # raw log of failing steps only
 ```
 
-Raw JUnit XML is also uploaded as the `junit-rust-shard-i` (one Bazel shard, one artifact) and
-`junit-<package>` artifacts (one per web package check) (14-day retention) for anything the API
-does not cover:
+Raw JUnit XML of the Bazel shards is also uploaded as the `junit-rust-shard-i` artifacts (one per shard, 14-day
+retention) for anything the API does not cover:
 
 ```bash
 gh run download $RUN_ID --pattern 'junit-rust-shard-*'
@@ -615,7 +595,7 @@ deliberately, and each exclusion is coverage you still have to get locally:
 | The QEMU suites of `./vm-tests` not in the CI legs | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Four of the ten suites run, in part or whole, in the separate VM workflow below and in the Bazel shards' `qemu` capability |
 | macOS-only paths | `seatbelt` targets are built in the Bazel check, never run — the runner is Linux |
 | Cypress **e2e** specs | Storybook build plus a real xterm.js WebGL context; not yet verified on a runner |
-| `tddy-desktop` tests | It has none that run without Tauri; its check only installs the workspace. Its front end is tddy-web's bundle, `//packages/tddy-web:dist`, which `Web build` builds and checks on a web change, and which the release run compiles into the app |
+| `tddy-desktop` tests | It has none that run without Tauri. Its front end is tddy-web's bundle, `//packages/tddy-web:dist`, which `Web build` builds and checks on a web change, and which the release run compiles into the app |
 
 The Rust suite has no skip list of its own: the acceptance lists under `bazel/acceptance/` name
 every test that runs, and an `excluded` line there fails the `Generated code` job
@@ -890,9 +870,8 @@ gh workflow run release-e2e.yml --ref <branch> -f profile=release
 
 The desktop and packaging jobs take the web bundle from the same run's `Web
 bundle for the snapshot` job, so one dispatch is enough. The run publishes
-nothing: `snapshot.yml` publishes pushes to `master` only. `ci.yml` and
-`web.yml` take the same input; there it decides only the profile the fixtures
-build in.
+nothing: `snapshot.yml` publishes pushes to `master` only. `ci.yml` takes the
+same input; there it decides only the profile the fixtures build in.
 
 A dispatch builds the branch head, not the merge with `master`: whatever the
 release build needs from `master` has to be in the branch.
@@ -914,8 +893,8 @@ https://github.com/uppin/tddy-coder/releases/download/snapshot/<asset>
 Assets: `tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz` and
 `tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz` (every binary `./install`
 ships plus `tddy-supervisor`, `install` itself, the two config templates, the
-AppArmor profile, and `examples/echo_server` — the example the web-side suites
-exec, which a web-only PR's shards stage from this tarball), `tddy-snapshot-amd64.deb` and `tddy-snapshot-arm64.deb`
+AppArmor profile, and `examples/echo_server`, the example the web-side suites
+exec), `tddy-snapshot-amd64.deb` and `tddy-snapshot-arm64.deb`
 (built by `scripts/package-deb.sh`, the same script `publish.sh` calls),
 `tddy-desktop-snapshot-amd64.deb`, `tddy-desktop-snapshot-x86_64.AppImage`,
 `tddy-desktop-snapshot-arm64.deb` and `tddy-desktop-snapshot-aarch64.AppImage`
@@ -999,7 +978,7 @@ frontend-only work never compiles Rust
 
 - **`on`** fetches the newest green-master snapshot (the § Snapshot release
   above), verifies its `SHA256SUMS`, and stages it into the per-host cache
-  `~/.cache/tddy/snapshots/<sha>/` — the same layout those web suites stage, so
+  `~/.cache/tddy/snapshots/<sha>/`, so
   the cache dir serves as `TDDY_WORKSPACE_BIN_DIR` and as the daemon's sibling
   directory without copying anything into `target/`. It then records the SHA in
   the gitignored `.tddy/snapshot-mode` and writes the cargo and Bazel wrappers in
@@ -1105,8 +1084,7 @@ CI reports status but does not block merges until a ruleset says so. The
 - `Rust build`
 - `Generated code`
 
-It requires none of the web checks. `Web build`, `Web lint` and the `Web tests` shards ([Web
-checks](#web-checks)) go back in when the web checks come back on. The check `Release build` is
+It requires none of the web checks ([Web checks](#web-checks)). The check `Release build` is
 new, and not required until it has proven stable.
 
 `Storybook build` is not required. `Rust lint` and `Rust tests` come from the Bazel workflow

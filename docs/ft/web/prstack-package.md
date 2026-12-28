@@ -48,7 +48,7 @@ the web app or on LiveKit.
 ## Acceptance criteria
 
 - [x] PR-stack lives in `tddy-workqueue-web` and imports nothing from `tddy-web` or LiveKit (rule test).
-- [x] Its specs pass from the package (`web.yml` runs them; `Web lint` typechecks it).
+- [x] Its specs pass from the package (Bazel runs them; `Web lint` typechecks it).
 - [x] The drawer renders PR-stack sessions as before (`tddy-web`'s drawer-driven PR-stack specs pass).
 
 Technical reference: [packages/tddy-workqueue-web/docs/README.md](../../../packages/tddy-workqueue-web/docs/README.md).

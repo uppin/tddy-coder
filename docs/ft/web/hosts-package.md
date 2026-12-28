@@ -23,7 +23,7 @@ reaches daemons through `tddy-client-web` (media through the media port) and ren
 ## Acceptance criteria
 
 - [x] Hosts live in `tddy-hosts-web` and import nothing from `tddy-web` or LiveKit (rule test).
-- [x] Its specs pass from the package (`web.yml` runs them).
+- [x] Its specs pass from the package (Bazel runs them).
 - [x] Sessions render the host indicators and overlays unchanged (`tddy-web`'s session and wiring specs pass).
 
 Technical reference: [packages/tddy-hosts-web/docs/README.md](../../../packages/tddy-hosts-web/docs/README.md).

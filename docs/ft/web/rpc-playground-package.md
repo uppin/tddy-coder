@@ -20,7 +20,7 @@ stays in the web app.
 ## Acceptance criteria
 
 - [x] The playground screen lives in `tddy-rpc-playground-web` and imports nothing from `tddy-web` or LiveKit (rule test).
-- [x] Its unit suites and Cypress specs pass from the package (`web.yml` runs them).
+- [x] Its unit suites and Cypress specs pass from the package (Bazel runs them).
 - [x] The playground page works as before (`tddy-web` builds and its menu-entry spec passes).
 
 Technical reference: [packages/tddy-rpc-playground-web/docs/README.md](../../../packages/tddy-rpc-playground-web/docs/README.md).

@@ -307,6 +307,10 @@ repository's `.bazelrc` alone. Run by hand, use `bazel --nohome_rc …` for the 
 Rust checks leave out and the check [`Web tests`](ci.md#web-tests) selects. The Rust checks also leave out the links
 of npm packages below `node_modules`, which carry no tag.
 
+Bazel is the only thing that builds and tests the web packages on CI. Run one package's unit tests with
+`scripts/bazel-run.sh test //packages/tddy-ui-web:unit`. The dev servers and a single Cypress spec in a window
+run with bun, after `bun install`.
+
 - **`:types`** type-checks the sources and holds only `.d.ts` files. A type error fails the build. A package compiles
   against the `:types` of the packages in its `deps`, never against their code.
 - **`:types_tests`** type-checks the tests, stories and Cypress specs. `tests_not_type_checked` names the backlog entry of
