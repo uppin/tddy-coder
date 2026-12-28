@@ -110,11 +110,11 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated
 
 ## Technical Changes
 
@@ -149,6 +149,13 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **`SandboxHandle` stays in the implementation** (it wraps `std::process::Child`).
 - **Standalone of everything else**: sandbox depends only on the fs and git-exec contracts.
+- **`SandboxHandle` went down into `tddy-sandbox-rules`, not up into the `:api`** (green, this PR): the changeset's note said it stays in the implementation, but the P501 cut needs the type *and* its `new` reachable from `tddy-sandbox-qemu` without the implementation — qemu constructs the handle around the child it spawns itself. An interface holding a live child handle is not the repo's shape (the `tddy-task` plan puts handles in a handle library, the interface re-exporting), and a `rules → api` edge is forbidden, so the type went down into the library below the interface, which re-exports it: callers reach it as `tddy_sandbox::api::SandboxHandle`, the implementation and every other caller keep `tddy_sandbox::SandboxHandle`. Alternatives: leaving it in `src/` (the row stays — no cut), or a `tddy-sandbox` `handle` part (an unplanned part for one type).
+- **The context value types (`ContextEntry`, `ContextManifest`, `ContextLink`, `ContextReach`) live in `tddy-sandbox-rules` and the `:api` re-exports them** (green, this PR): § Responsibility put them in the api, but `diff_manifests`, `allow_listed_link` and the matching rule — the api's planned neighbours — need them, and a library may not depend on an interface (the guard's rule). `api → rules` is the allowed direction, so the types went down and the interface re-exports; `ContextReach` gains the `of` constructor the implementation's walk assembles it with. `ReadSpec`/`ReadKind`/`ReadReason` went down with them for the same reason (`system_baseline_reads` constructs them); `tddy_sandbox::builder::ReadSpec` keeps resolving through the builder module's re-export.
+- **The egress-log reading stayed in the implementation** (green, this PR): the Delta line "tddy-daemon-rpc's four tests read the egress log through the rules library" is taken as the Responsibility list reads — `egress_log_path` is the rule; `format_egress_logs_on`/`append_line_on` read files and a library reads no files (`tddy-users-file`'s note is the precedent), and the diagnostics are host effects p11's `SandboxLog` port takes. The one suite that reads them (`in_jail_conversation_acceptance`) moved to `tddy-daemon-rpc/whole/wiring-tests` with the implementation dep, the seatbelt capability and the staged runner — the M-kind move the changeset plans; the other three suites stay on the `:api`.
+- **`SandboxSpec::short_ipc_socket_path` takes the temp dir as a lookup** (per the Delta): the pure function in the `:api` derives the FNV-64 name; `short_ipc_socket_path_on` in the implementation is the lookup resolved through the filesystem port (canonicalize, falling back to the raw temp dir as before). The non-row callers (`tddy-agent-launch`, `tddy-daemon-sandbox`, `tddy-sandbox-app`, `tddy-tools-cli`'s tests) got the mechanical rename; `tddy-session-lifecycle`'s and `tddy-session-tool-client`'s tests pass a named `temp_dir_lookup` helper.
+- **`session_id_from(lookup)` replaces `session_id_from_env`** on the `:api`; the env lookup stays as the implementation's `session_id_from_env` (`tddy-sandbox-runner`'s rows are p11's), and `tddy-session-tool-client` re-exports the pure function — `tddy-discovery`'s roster seed passes the env lookup at its call site.
+- **`tddy-sandbox/api` joined `FLAT_DEPENDENCY_PACKAGES`**: the guard cannot see behind an api subpackage it is not told about, and the api's `api-cargo-files` filegroup is an input of the deep module's own target.
+- **Verification run notes** (host-only, recorded not re-run to green): `orchestrator_reach_acceptance` needs `BAZEL_RUN_PASS=PATH --config=host-tools` on this host — `rg` is not in `bazel-run.sh`'s clean PATH; `session_room_acceptance` needed `--test_env=LIVEKIT_TESTKIT_WS_URL` after a testkit port collision (the orchestrator's shared server); `run-ci-script-checks.sh` (master #1504) is not on this branch's base, so the manual equivalent ran: the CI script tests pass except `vite-prebundle.test.ts` (its 2 host-only tests), and `generated-code.sh check` exits 0.
 
 ## TODO
 
@@ -157,6 +164,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
