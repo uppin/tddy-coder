@@ -1,6 +1,6 @@
 # tddy-session-actions
 
-Session actions run against one session: listing and invoking them from a session directory, the background jobs that run them, and the pipeline that validates and chains their results. Sits above `tddy-changeset` because each reads the session's `changeset.yaml`; the action store itself is `tddy-session-store`'s.
+Session actions run against one session: listing and invoking them from a session directory, the background jobs that run them, and the pipeline that validates and chains their results. Sits above the changeset store's `:api` because each reads the session's `changeset.yaml`; the action store itself is `tddy-session-store`'s.
 
 ## Quick Start
 
@@ -13,7 +13,7 @@ scripts/bazel-run.sh build //packages/tddy-session-actions:all
 
 | Crate | Why |
 |---|---|
-| `tddy-changeset` | `read_changeset_on`, for the session's repo root |
+| the changeset store's `:api` | `read_changeset_on`, for the session's repo root |
 | `tddy-session-store` | the action store and its runtime |
 | `tddy-task`'s `:api` | `TaskStatus`, the lifecycle value a job reports |
 

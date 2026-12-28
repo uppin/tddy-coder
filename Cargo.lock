@@ -12509,6 +12509,7 @@ dependencies = [
  "tddy-graph",
  "tddy-session-activity-rules",
  "tddy-session-store",
+ "tddy-testing-commons",
  "tddy-workflow",
  "tempfile",
  "thiserror 2.0.18",

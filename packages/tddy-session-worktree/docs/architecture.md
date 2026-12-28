@@ -7,7 +7,7 @@ base a stacked child inherits from its parent, and base sync. This is the **sess
 it reads and writes a session's `changeset.yaml`. The git plumbing underneath is
 [`tddy-git`](../../tddy-git/docs/architecture.md)'s.
 
-Workspace dependencies: `tddy-changeset`, `tddy-session-store`, `tddy-git`.
+Workspace dependencies: the changeset store's `:api`, `tddy-session-store`, `tddy-git`.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_session_worktree::*;`), so every `tddy_core::{worktree, base_sync, session_chain, git_head}::…` path consumers name resolves unchanged. New code should name `tddy_session_worktree` directly.
 

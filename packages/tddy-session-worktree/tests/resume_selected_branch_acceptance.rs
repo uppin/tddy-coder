@@ -18,10 +18,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
-use tddy_changeset::changeset::BranchWorktreeIntent;
-use tddy_changeset::changeset::{
-    read_changeset_on, write_changeset_on, Changeset, ChangesetWorkflow,
-};
+use tddy_changeset_api::api::changeset::BranchWorktreeIntent;
+use tddy_changeset_api::api::changeset::{Changeset, ChangesetWorkflow};
+use tddy_changeset_api::api::store::{read_changeset_on, write_changeset_on};
 use tddy_session_worktree::worktree::setup_worktree_for_session_with_integration_base;
 
 fn scratch(label: &str) -> PathBuf {

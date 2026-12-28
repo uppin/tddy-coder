@@ -13,7 +13,7 @@ pub mod worktree;
 
 // The changeset and session layout a worktree is recorded in, named at the `crate::` paths these
 // modules used inside `tddy-core`.
-use tddy_changeset::{branch_worktree_intent, changeset, session_lifecycle};
+use tddy_changeset_api::api::{branch_worktree_intent, changeset, session_lifecycle, store};
 use tddy_session_store_api::api::error::WorkflowError;
 
 pub use session_chain::{

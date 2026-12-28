@@ -2,86 +2,19 @@
 //!
 //! Every write is atomic: a half-written manifest is unreadable to every later goal in the
 //! session, and no call site wants the truncating variant.
+//!
+//! The functions are the `:api`'s store (`tddy_changeset_api::api::store`) — the reads and
+//! writes through the filesystem port are the store's surface, which the four deep callers name
+//! through the interface. This module re-exports them at the old path and keeps their tests.
 
-use super::model::Changeset;
-use crate::error::WorkflowError;
-use log::info;
-use std::path::Path;
-
-/// Read changeset from plan directory.
-pub fn read_changeset_on(
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-) -> Result<Changeset, WorkflowError> {
-    let path = session_dir.join("changeset.yaml");
-    let content = fs.read_to_string(&path).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            WorkflowError::ChangesetMissing(format!(
-                "changeset.yaml not found in {} — run the plan goal first",
-                session_dir.display()
-            ))
-        } else {
-            WorkflowError::ChangesetInvalid(e.to_string())
-        }
-    })?;
-    serde_yaml::from_str(&content).map_err(|e| WorkflowError::ChangesetInvalid(e.to_string()))
-}
-
-/// Write changeset to plan directory.
-///
-/// Atomic, like [`write_changeset_atomic_on`] — both names now mean the same guarantee, because a
-/// half-written `changeset.yaml` is unreadable to every later goal in the session and there is no
-/// call site that wants the truncating variant.
-pub fn write_changeset_on(
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-    changeset: &Changeset,
-) -> Result<(), WorkflowError> {
-    write_changeset_atomic_on(fs, session_dir, changeset)
-}
-
-/// Ensures the session's changeset carries `recipe_name` — creates changeset.yaml with this
-/// recipe if none exists yet, fills in `recipe` if the existing changeset has it unset, and
-/// leaves an already-set (possibly different) recipe untouched.
-pub fn ensure_changeset_recipe_on(
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-    recipe_name: &str,
-) -> Result<(), WorkflowError> {
-    let mut cs = match read_changeset_on(fs, session_dir) {
-        Ok(cs) => cs,
-        Err(WorkflowError::ChangesetMissing(_)) => Changeset::default(),
-        Err(e) => return Err(e),
-    };
-    if cs.recipe.is_some() {
-        return Ok(());
-    }
-    cs.recipe = Some(recipe_name.to_string());
-    write_changeset_on(fs, session_dir, &cs)
-}
-
-/// Atomically replace `changeset.yaml` (write swap file + rename) so readers never see a partial
-/// file, and a write that runs out of disk leaves the previous changeset standing.
-pub fn write_changeset_atomic_on(
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-    changeset: &Changeset,
-) -> Result<(), WorkflowError> {
-    info!(
-        target: "tddy_core::changeset",
-        "write_changeset_atomic: session_dir={}",
-        session_dir.display()
-    );
-    let path = session_dir.join("changeset.yaml");
-    let content =
-        serde_yaml::to_string(changeset).map_err(|e| WorkflowError::WriteFailed(e.to_string()))?;
-    fs.write_atomic(&path, content.as_bytes(), None)
-        .map_err(|e| WorkflowError::WriteFailed(e.to_string()))
-}
+pub use tddy_changeset_api::api::store::{
+    ensure_changeset_recipe_on, read_changeset_on, write_changeset_atomic_on, write_changeset_on,
+};
 
 #[cfg(test)]
 mod ensure_changeset_recipe_tests {
     use super::*;
+    use crate::changeset::Changeset;
     use tempfile::tempdir;
 
     #[test]

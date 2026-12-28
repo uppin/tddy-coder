@@ -4,7 +4,7 @@ use std::path::Path;
 use tddy_git::{resolve_default_integration_base_ref_with_ssh_env, GitRemoteSshEnv};
 use tddy_git_exec_contract::GitProgram;
 
-use crate::changeset::read_changeset_on;
+use crate::store::read_changeset_on;
 
 /// Resolves which integration base ref resume / follow-up worktree operations must use for this session.
 ///

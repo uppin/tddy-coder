@@ -399,7 +399,7 @@ fn run_start_goal_without_output_dir(
             "[workflow_runner] run_start_goal_without_output_dir: wrote changeset.yaml recipe={}",
             recipe_name
         );
-        if let Err(e) = crate::changeset::write_changeset_on(&**fs, dir, &init_cs) {
+        if let Err(e) = crate::write_changeset_on(&**fs, dir, &init_cs) {
             log::warn!("write_changeset (run_start_goal_without_output_dir): {}", e);
         }
         if let Err(e) = crate::session_metadata::write_initial_tool_session_metadata_on(
@@ -814,8 +814,7 @@ pub fn run_workflow(
     // Record the recipe now that the resume-vs-fresh-start decisions above have already read
     // `cs` — done here (not earlier) so an eagerly-created changeset.yaml never masquerades as
     // pre-existing session state to the `start_goal`/`feature_input_for_workflow` resolution above.
-    if let Err(e) = crate::changeset::ensure_changeset_recipe_on(&**fs, &session_dir, recipe.name())
-    {
+    if let Err(e) = crate::ensure_changeset_recipe_on(&**fs, &session_dir, recipe.name()) {
         log::warn!("ensure_changeset_recipe (run_workflow): {}", e);
     }
 

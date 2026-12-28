@@ -13,7 +13,7 @@ scripts/bazel-run.sh build //packages/tddy-session-worktree:all
 
 | Crate | Why |
 |---|---|
-| `tddy-changeset` | the changeset a session's worktree is recorded in |
+| the changeset store's `:api` | the changeset a session's worktree is recorded in |
 | `tddy-session-store` | `WorkflowError` |
 | `tddy-git` | every git operation |
 

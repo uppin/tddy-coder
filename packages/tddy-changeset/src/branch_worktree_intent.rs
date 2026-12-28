@@ -1,9 +1,16 @@
 //! Branch vs worktree intent: persisted under `changeset.yaml` → `workflow` (PRD).
+//!
+//! The intent's field validation is the format library's
+//! (`tddy_changeset_format::branch_worktree_intent`), re-exported here where the module has
+//! always lived; the plan resolution and the graph-context merge — they name the graph — are
+//! this crate's.
 
 use log::{debug, info};
 
 use crate::changeset::{BranchWorktreeIntent, Changeset, ChangesetWorkflow};
 use tddy_graph::context::Context;
+
+pub use tddy_changeset_format::branch_worktree_intent::validate_workflow_branch_intent;
 
 /// Resolved naming/checkout plan from persisted workflow + changeset fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,46 +19,6 @@ pub struct WorktreeBranchPlan {
     pub worktree_directory_basename: String,
     /// Integration or chain-PR remote-tracking ref to create a new branch from (`new_branch_from_base` only).
     pub integration_start_ref: Option<String>,
-}
-
-/// Validates required workflow fields when `branch_worktree_intent` is set.
-pub fn validate_workflow_branch_intent(cs: &Changeset) -> Result<(), String> {
-    let Some(ref wf) = cs.workflow else {
-        return Ok(());
-    };
-    let Some(intent) = wf.branch_worktree_intent else {
-        return Ok(());
-    };
-    match intent {
-        BranchWorktreeIntent::NewBranchFromBase => {
-            if wf
-                .new_branch_name
-                .as_ref()
-                .map(|s| s.trim().is_empty())
-                .unwrap_or(true)
-            {
-                return Err(
-                    "workflow.new_branch_name is required when branch_worktree_intent is new_branch_from_base"
-                        .to_string(),
-                );
-            }
-            Ok(())
-        }
-        BranchWorktreeIntent::WorkOnSelectedBranch => {
-            if wf
-                .selected_branch_to_work_on
-                .as_ref()
-                .map(|s| s.trim().is_empty())
-                .unwrap_or(true)
-            {
-                return Err(
-                    "workflow.selected_branch_to_work_on is required when branch_worktree_intent is work_on_selected_branch"
-                        .to_string(),
-                );
-            }
-            Ok(())
-        }
-    }
 }
 
 /// Resolve branch name, worktree folder basename, and start ref from changeset + workflow intent.
