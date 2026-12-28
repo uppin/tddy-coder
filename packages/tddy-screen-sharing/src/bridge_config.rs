@@ -1,7 +1,7 @@
 use crate::screen_sharing_service::BridgeTarget;
 use crate::screen_sharing_service::DEFAULT_STREAM_FPS;
 use std::time::Duration;
-use tddy_daemon_kernel::config::{
+use tddy_daemon_kernel_config::{
     resolve_ios_simulator_binary_path, resolve_rdp_binary_path, resolve_vnc_binary_path,
     DaemonConfig,
 };

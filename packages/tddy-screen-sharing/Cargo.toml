@@ -25,7 +25,8 @@ tddy-core = { path = "../tddy-core" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # `config::{DaemonConfig, resolve_vnc_binary_path, resolve_rdp_binary_path}` — the bridge binary
 # paths and the LiveKit settings a stream is published under.
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The daemon config values the bridge reads: a value library, so no edge into the kernel.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 # `#hosts-screen`'s host-scoped desktops: the target store, the keypair a browser encrypts a
 # password to, and the prompt channel that password is asked for on. Reused rather than
 # reimplemented — one key per host, and one decryption path for everything the browser encrypts.
