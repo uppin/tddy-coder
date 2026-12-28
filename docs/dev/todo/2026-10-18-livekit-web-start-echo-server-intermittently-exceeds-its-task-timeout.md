@@ -34,15 +34,31 @@ The `Web tests` job goes red with two failures and a lower test count:
   Two constructs in the testkit can do that; see
   [the testkit entry](2026-10-18-livekit-docker-testkit-can-stall-the-event-loop-with-no-deadline.md).
 
+## The specs as Bazel tests
+
+The specs run as Bazel tests (`scripts/bazel-web-rust.sh`) against one server that runs before the test starts, so the
+`cy.task` makes no docker call: no image pull, no `docker run`, no port lookup. The readiness probe has a deadline.
+
+20 runs, 2 at a time, on a shared 16-core host (load about 25 to 30), all passed; 40 task starts:
+
+| Part of `startEchoServer` | min | median | max |
+|---|---|---|---|
+| readiness probe of the running server | 0 ms | 7 ms | 24 ms |
+| server token | 0 ms | 3 ms | 30 ms |
+| spawn to `READY` | 54 ms | 72 ms | 160 ms |
+| the whole task | 54 ms | 80 ms | 207 ms |
+
+A run takes 61 to 70 s. The server's own start (`scripts/livekit-ci-server.sh`) is outside every task.
+
+## What is open
+
+**The cause is not proven.** The failure did not happen here, and no failing sample exists with the testkit's phases.
+What the task holds is bounded: the probe, and the 10 s wait for `READY`, each fail by name. So a bare task timeout
+would mean the plugin process or the Cypress task channel stalled, which the docker calls explain and nothing else
+measured does. The docker calls remain in a developer's run without `LIVEKIT_TESTKIT_WS_URL`
+([the testkit entry](2026-10-18-livekit-docker-testkit-can-stall-the-event-loop-with-no-deadline.md)).
+
 ## What would close it
 
-A failing sample with the testkit's phases in its log. `DEBUG=tddy:livekit-web:*` prints them (the repo's `debug` convention; `tddy:livekit-web:testkit` for the container,
-`tddy:livekit-web:echo-server` for the task around it) (a timestamped line per
-phase, each readiness probe at its start and at its answer, docker's own output); a `docker run` line with no
-`returned` line is a hung docker, a `ready probe N … started` line with no answer is a hung `fetch`. It is enabled on
-the `Web tests` component step by #651 and marked `FIXME(livekit-web-echo-server-hang)`. Until that lands on `master`
-the next natural failure leaves no evidence, because the step discards docker's output and logs nothing.
-
-**Why this is filed, not fixed:** the cause is a hypothesis between two candidates, and a fix chosen without the log
-would leave a hang inside docker itself unexplained. History: the same symptom was once attributed to a slow image
-pull, and the job gained a pre-pull step ("Pull the LiveKit image for tddy-livekit-rpc-web"); the failure outlived it.
+The check `Web tests with Rust programs` running without this timeout on CI's runners over time, or a failing sample:
+`--test_env=DEBUG=tddy:livekit-web:*` on the Bazel test prints a timestamped line per phase.

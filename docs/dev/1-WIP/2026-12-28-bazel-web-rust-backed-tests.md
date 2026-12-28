@@ -31,7 +31,7 @@
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] Implement production code making tests pass
+- [x] Implement production code making tests pass
 - [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
 - [ ] Wrap documentation
@@ -119,12 +119,12 @@ These specs run again; the cause must be known before they may gate a PR.
 
 ## Scope
 
-- [ ] Decide where they run: they need Rust results, so they read the Rust cache and never compile Rust themselves
-- [ ] Pin LiveKit by reading `.config/livekit-server.image`
+- [x] Decide where they run: they need Rust results, so they read the Rust cache and never compile Rust themselves
+- [x] Pin LiveKit by reading `.config/livekit-server.image`
 - [ ] Explain the 60 s start timeout with 20 runs; fix it or narrow the entry
-- [ ] Take the exclusion out of the type check
+- [x] Take the exclusion out of the type check
 - [ ] Every acceptance test passes
-- [ ] Guides and feature docs describe the new state
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -142,10 +142,10 @@ See *Responsibility*.
 
 ## Implementation Milestones
 
-1. [ ] Decide where they run: they need Rust results, so they read the Rust cache and never compile Rust themselves
-2. [ ] Pin LiveKit by reading `.config/livekit-server.image`
+1. [x] Decide where they run: they need Rust results, so they read the Rust cache and never compile Rust themselves
+2. [x] Pin LiveKit by reading `.config/livekit-server.image`
 3. [ ] Explain the 60 s start timeout with 20 runs; fix it or narrow the entry
-4. [ ] Take the exclusion out of the type check
+4. [x] Take the exclusion out of the type check
 
 ## Testing Plan
 
@@ -163,3 +163,16 @@ See *Responsibility*.
 ## Decisions & Trade-offs
 
 - **No new Rust build.** If the results are missing, the job says so; it does not compile.
+- **The job is in `release-e2e.yml`, beside `e2e`, not in `bazel-web.yml`.** The `build` job of the same run keeps
+  `tddy-coder` and `echo_server` (`-c opt`), while the Rust checks keep only libraries, so a job in the web workflow
+  would link Rust itself or depend on the timing of master's run. `scripts/release-scope.ts` answers `web_rust`, and
+  builds the release binaries when it is true. The result is the check `Web tests with Rust programs`, not required.
+- **"Compiles no Rust" is decided per action.** `scripts/bazel-prebuilt.sh` reads Bazel's execution log: a program that
+  ran and is not a cache hit fails unless its mnemonic is one of the web ones `scripts/bazel-web-rust.sh` lists. An
+  unknown mnemonic fails. `E2E tests` uses the same script and allows none.
+- **The web guard is unchanged.** `:unit` is a test, which the guard lets use the bundle.
+- **A run takes its own room and identities**, so the harnesses take the server's identity as a property.
+- **`web.yml` holds no suite of its own.** Its job stays, switched off, with the variables the two suites read;
+  #1528 deletes the workflow.
+- **The start timeout is not explained.** 20 runs, 2 at a time, passed with the task at 207 ms at most; the entry is
+  narrowed.

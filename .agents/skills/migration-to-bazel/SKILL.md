@@ -683,3 +683,9 @@ Newest last. Each: what happened, the fix, the PR.
     load to "Failed to fetch dynamically imported module", and no server had seen an error. Both times a container joined or left
     docker's bridge during the run, in the logged one in the same second (Chromium's `ERR_NETWORK_CHANGED`). Start and stop
     containers before and after browser tests, never beside them, and look at `docker events` before calling it a race. (#1525)
+110. **A Vite config needs `server.fs.allow` for the folder above its package.** In a test's runfiles the sources are links to
+    files outside the package's folder, and Vite hands a file it may not serve to the browser untransformed: the run fails with
+    a `SyntaxError` on a type, or an unresolved bare import, and names no file. (#1526)
+111. **Say which Rust a web job may compile by action, not by Bazel's summary line.** The line counts programs by where they ran;
+    the execution log (`--execution_log_json_file`) gives each one its mnemonic and `cacheHit` (`scripts/bazel-prebuilt.sh`).
+    (#1526)

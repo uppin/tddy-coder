@@ -17,6 +17,9 @@ of its constructs can defeat them:
 Either explains a bare `cy.task … timed out after waiting 60000ms` where an ordinary slow start would have thrown a
 named error. Neither is proven to be the cause, which is why this is not part of the diagnosis entry.
 
+The readiness `fetch` has an `AbortSignal.timeout` for what is left of its 20 s. What is open is `execSync`, which
+only a developer's run without `LIVEKIT_TESTKIT_WS_URL` reaches.
+
 ## What would close it
 
 Run `docker run` asynchronously (`spawn`, with its own timeout and the container removed on expiry), and give the
