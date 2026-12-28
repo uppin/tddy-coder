@@ -130,8 +130,8 @@ describe("the LiveKit suites", () => {
     ).toEqual([]);
   });
 
-  test("are all 37 of them `livekit` tests", () => {
-    expect(livekitSuites()).toHaveLength(37);
+  test("are all 36 of them `livekit` tests", () => {
+    expect(livekitSuites()).toHaveLength(36);
   });
 
   test("and no other suite are selected by the check's default, so every suite runs in one place", () => {
@@ -147,7 +147,7 @@ describe("the LiveKit suites", () => {
       { cwd: ROOT, encoding: "utf8" },
     ).stdout.trim().split("\n");
 
-    // Then it names exactly the 37 suites — no guard suite that needs no server, and no suite of
+    // Then it names exactly the 36 suites — no guard suite that needs no server, and no suite of
     // another package that a bare name would sweep in.
     expect(selected.sort()).toEqual(livekitSuites().sort());
   });

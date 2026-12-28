@@ -42,8 +42,11 @@ tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
 uuid = { version = "1", features = ["v4"] }
 tddy-host-service = { path = "../tddy-host-service" }
-strip-ansi-escapes = "0.2"
-tddy-e2e = { path = "../tddy-e2e", features = ["livekit"] }
+# The `rpc_demo` example.
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-tui = { path = "../tddy-tui" }
 tddy-tui-testkit = { path = "../tddy-tui-testkit" }
 tddy-coder = { path = "../tddy-coder" }
 tddy-coder-cli = { path = "../tddy-coder-cli" }

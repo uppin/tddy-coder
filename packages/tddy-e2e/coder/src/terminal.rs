@@ -44,7 +44,7 @@ pub struct Frame {
 /// detaches it.
 pub struct Terminal {
     input: mpsc::Sender<TerminalInput>,
-    output: mpsc::UnboundedReceiver<Result<TerminalOutput, tonic::Status>>,
+    output: mpsc::UnboundedReceiver<Result<TerminalOutput, String>>,
     screen: ScreenParser,
     opened: bool,
 }
@@ -60,7 +60,11 @@ impl Terminal {
         tokio::spawn(async move {
             while let Some(item) = stream.message().await.transpose() {
                 let failed = item.is_err();
-                if sink.send(item).is_err() || failed {
+                if sink
+                    .send(item.map_err(|status| status.to_string()))
+                    .is_err()
+                    || failed
+                {
                     return;
                 }
             }
@@ -68,9 +72,20 @@ impl Terminal {
         Self::new(input, output)
     }
 
+    /// A terminal over a `terminal.TerminalService/StreamTerminalIO` call that another rig has made on its own transport.
+    /// The call starts with its first message, so an empty one is sent.
+    pub async fn attached(
+        input: mpsc::Sender<TerminalInput>,
+        output: mpsc::UnboundedReceiver<Result<TerminalOutput, String>>,
+    ) -> Self {
+        let mut terminal = Self::new(input, output);
+        terminal.send(&[]).await;
+        terminal
+    }
+
     pub(crate) fn new(
         input: mpsc::Sender<TerminalInput>,
-        output: mpsc::UnboundedReceiver<Result<TerminalOutput, tonic::Status>>,
+        output: mpsc::UnboundedReceiver<Result<TerminalOutput, String>>,
     ) -> Self {
         Self {
             input,
@@ -163,12 +178,12 @@ impl Terminal {
         self.draw(item)
     }
 
-    fn draw(&mut self, item: Option<Result<TerminalOutput, tonic::Status>>) -> TerminalOutput {
+    fn draw(&mut self, item: Option<Result<TerminalOutput, String>>) -> TerminalOutput {
         let output = match item {
             Some(Ok(output)) => output,
             None => panic!("the program ended the call; the screen:\n{}", self.screen()),
-            Some(Err(status)) => {
-                panic!("the call failed: {status}; the screen:\n{}", self.screen())
+            Some(Err(error)) => {
+                panic!("the call failed: {error}; the screen:\n{}", self.screen())
             }
         };
         self.screen.feed(&output.data);

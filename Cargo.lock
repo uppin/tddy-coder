@@ -11467,15 +11467,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "strip-ansi-escapes"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a8f8038e7e7969abb3f1b7c2a811225e9296da208539e0f79c5251d6cac0025"
-dependencies = [
- "vte 0.14.1",
-]
-
-[[package]]
 name = "strsim"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13313,29 +13304,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tddy-e2e"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "crossterm",
- "env_logger",
- "livekit",
- "log",
- "prost 0.13.5",
- "tddy-core",
- "tddy-fs-testing",
- "tddy-git-exec",
- "tddy-livekit",
- "tddy-service",
- "tddy-tui",
- "tddy-tui-testkit",
- "tddy-workflow-recipes",
- "tokio",
- "uuid",
-]
-
-[[package]]
 name = "tddy-e2e-coder"
 version = "0.1.0"
 dependencies = [
@@ -13362,11 +13330,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-e2e-livekit"
+version = "0.1.0"
+dependencies = [
+ "livekit",
+ "livekit-api",
+ "pretty_assertions",
+ "prost 0.13.5",
+ "tddy-e2e-coder",
+ "tddy-e2e-wire",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-e2e-screen"
 version = "0.1.0"
 dependencies = [
  "crossterm",
- "tokio",
  "vt100",
 ]
 
@@ -13778,6 +13758,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "clap",
+ "crossterm",
  "env_logger",
  "futures-util",
  "livekit",
@@ -13789,15 +13771,14 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "strip-ansi-escapes",
  "tddy-coder",
  "tddy-coder-cli",
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-daemon-livekit",
- "tddy-e2e",
  "tddy-fs-testing",
+ "tddy-git-exec",
  "tddy-host-service",
  "tddy-livekit",
  "tddy-livekit-testkit",
@@ -13808,6 +13789,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tui",
  "tddy-tui-testkit",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
@@ -17081,7 +17063,7 @@ dependencies = [
  "itoa",
  "log",
  "unicode-width 0.1.14",
- "vte 0.11.1",
+ "vte",
 ]
 
 [[package]]
@@ -17093,15 +17075,6 @@ dependencies = [
  "arrayvec",
  "utf8parse",
  "vte_generate_state_changes",
-]
-
-[[package]]
-name = "vte"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "231fdcd7ef3037e8330d8e17e61011a2c244126acc0a982f4040ac3f9f0bc077"
-dependencies = [
- "memchr",
 ]
 
 [[package]]

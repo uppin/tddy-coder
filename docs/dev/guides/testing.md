@@ -457,4 +457,4 @@ running them (tag `e2e`, see [ci.md](./ci.md)), and the `vm` suites are `externa
 
 ## LiveKit and gRPC terminal RPC E2E
 
-The suites that start `tddy-coder` and drive it over gRPC, over stdio and through its terminal (`StreamTerminalIO`) live in `packages/tddy-e2e/coder`, the e2e rig `tddy-e2e-coder`, and its LiveKit terminal suites in `packages/tddy-livekit-compat-tests`. The rig links only the wire protocol in `packages/tddy-e2e/wire` and the screen reader in `packages/tddy-e2e/screen` (see [flat-dependencies.md](./flat-dependencies.md#the-classes)).
+The suites that start `tddy-coder` and drive it over gRPC, over stdio and through its terminal (`StreamTerminalIO`) live in `packages/tddy-e2e/coder`, the e2e rig `tddy-e2e-coder`, and those that drive it from another participant of a LiveKit room in `packages/tddy-e2e/livekit`. The rigs link only the wire protocol in `packages/tddy-e2e/wire`, the screen reader in `packages/tddy-e2e/screen` and each other (see [flat-dependencies.md](./flat-dependencies.md#the-classes)). The LiveKit suite is a `livekit` target: run it with `scripts/bazel-livekit.sh //packages/tddy-e2e/livekit:all`.

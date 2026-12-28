@@ -5,8 +5,8 @@
 //!   - LiveKit: VirtualTui served via LiveKit RPC, client connects over WebRTC data channel
 //!
 //! Usage:
-//!   scripts/bazel-run.sh run //packages/tddy-e2e:example-rpc_demo
-//!   scripts/bazel-run.sh run //packages/tddy-e2e:example-rpc_demo -- \
+//!   scripts/bazel-run.sh run //packages/tddy-livekit-compat-tests:example-rpc_demo
+//!   scripts/bazel-run.sh run //packages/tddy-livekit-compat-tests:example-rpc_demo -- \
 //!     --livekit-url ws://127.0.0.1:7880 \
 //!     --livekit-api-key devkey --livekit-api-secret secret \
 //!     --livekit-room demo --livekit-identity client
@@ -24,11 +24,10 @@ use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen};
 
 use tddy_core::backend::SharedBackend;
 use tddy_core::Presenter;
-use tddy_e2e::rpc_frontend::{encode_resize, event_to_bytes};
-#[cfg(feature = "livekit")]
 use tddy_service::TerminalServiceVirtualTui;
 use tddy_service::{start_virtual_tui_session, VirtualTuiSession};
 use tddy_tui::raw::{disable_raw_mode, enable_raw_mode_keep_sig};
+use tddy_tui_testkit::input_encoding::{encode_resize, event_to_bytes};
 use tddy_workflow_recipes::TddRecipe;
 
 #[derive(Parser)]
@@ -191,7 +190,6 @@ fn connect_in_process(
 /// LiveKit mode: server participant serves TerminalService, client connects via RpcClient bidi.
 /// Uses a dedicated async runtime. The RpcClient and BidiStreamSender live in a spawned task
 /// that bridges between sync send/recv channels and the LiveKit async API.
-#[cfg(feature = "livekit")]
 fn connect_livekit(
     factory: Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync>,
     args: &Args,
@@ -381,21 +379,11 @@ fn main() -> anyhow::Result<()> {
     let use_livekit = args.livekit_url.is_some();
     let mouse = args.mouse;
     let mut io = if use_livekit {
-        #[cfg(feature = "livekit")]
-        {
-            eprintln!(
-                "[rpc_demo] Connecting via LiveKit: {}",
-                args.livekit_url.as_ref().unwrap()
-            );
-            connect_livekit(factory, &args, &shutdown, mouse)?
-        }
-        #[cfg(not(feature = "livekit"))]
-        {
-            anyhow::bail!(
-                "LiveKit support requires the 'livekit' feature. \
-                 Run the Bazel target //packages/tddy-e2e:example-rpc_demo, which builds it in"
-            );
-        }
+        eprintln!(
+            "[rpc_demo] Connecting via LiveKit: {}",
+            args.livekit_url.as_ref().unwrap()
+        );
+        connect_livekit(factory, &args, &shutdown, mouse)?
     } else {
         eprintln!("[rpc_demo] In-process mode (no --livekit-url)");
         connect_in_process(&*factory, mouse)?

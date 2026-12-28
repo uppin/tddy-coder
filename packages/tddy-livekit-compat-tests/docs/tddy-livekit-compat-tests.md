@@ -14,12 +14,16 @@ transport, so it runs in the default unit run without Docker.
 - The suites stay named for what they prove and keep their original seeds and assertions; the
   move changed only which crate compiles them and which check runs them.
 - `tddy-livekit-testkit`'s own suites run in this check too.
+- `examples/rpc_demo.rs` shows a virtual terminal in-process or through a LiveKit room.
+
+The suites that drive the `tddy-coder` program from a room are not here but in
+[`packages/tddy-e2e/livekit`](../../tddy-e2e/livekit/README.md): they test the program and link no LiveKit adapter.
 
 ## The placement contract (executable)
 
 Two tests state where suites belong; update them in the same commit as any move:
 
-- `tests/livekit_test_placement.rs` here: `MOVED_HERE` pins that the 24 contract suites live in
+- `tests/livekit_test_placement.rs` here: `MOVED_HERE` pins that the 22 contract suites live in
   this package and nowhere else; `REMAINING_LOGIC_SUITES` names the logic suites still running
   over a real room in the crate that owns them (converting one deletes its line here); and the
   only crates allowed a `tddy-livekit-testkit` dev-dependency are this package and those
@@ -41,5 +45,5 @@ The suites are `livekit` targets: `Rust tests` leaves them out, and the `Rust Li
 
 The crate is on the host-only Bazel build (`//packages/tddy-livekit-compat-tests`, `testonly`): the
 library, its unit target and `livekit_test_placement` (which reads every crate's `tests/` and manifest
-through `//:workspace-cargo-files`) run there. The 25 suites that start a LiveKit server container are `nonhermetic` targets
+through `//:workspace-cargo-files`) run there. The 23 suites that join a LiveKit server are `nonhermetic` targets
 (`--config=livekit`, [bazel.md § Non-hermetic tests](../../../docs/dev/guides/bazel.md#non-hermetic-tests)).
