@@ -263,6 +263,9 @@ filegroup(
 # the `api/` subpackages and the parts of crates (docs/dev/guides/flat-dependencies.md § Parts of a crate). A package
 # missing here is one the guard cannot see behind; it names an edge into one.
 FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
+    "tddy-actions/api",
+    "tddy-actions/contract",
+    "tddy-actions/testing",
     "tddy-automations/api",
     "tddy-credential-sync/api",
     "tddy-credentials/api",

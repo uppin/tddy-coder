@@ -148,7 +148,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::tool::{ArgvItem, Transport};
+    use crate::api::tool::Transport;
 
     fn lit(s: &str) -> ArgvItem {
         ArgvItem::Lit(s.to_string())

@@ -1,0 +1,9 @@
+[package]
+name = "tddy-actions-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The tool-host port: the ToolHost trait a tool's binary resolution is answered from, and the TargetBinary value its target question names, with no resolution of its own."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

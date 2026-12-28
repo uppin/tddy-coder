@@ -1,6 +1,6 @@
 //! Known action kinds and their metadata.
 
-use crate::spec::ActionSpec;
+use super::spec::ActionSpec;
 
 /// Registry of built-in action kinds.
 #[derive(Debug, Default)]

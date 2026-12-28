@@ -3,13 +3,13 @@
 //! Every suite that resolves a coding agent or a declared tool needs a host whose answers it
 //! controls — so nothing of the developer's own `PATH`, `$HOME` or `TDDY_*_BINARY` variables reaches
 //! resolution — while the binaries it resolves are real files the test wrote. That host was written
-//! out once per suite (`AFixtureHost`, `APathHost`, `AHostOfStubs`, `AHostOfBinaries`, …); this module
-//! is the one copy (`#tab-hardening` 2/4; moved here from the `tddy-test-hosts` crate by the flat-dependency
-//! split, behind the `testing` feature,
+//! out once per suite (`AFixtureHost`, `APathHost`, `AHostOfStubs`, `AHostOfBinaries`, …); this
+//! library is the one copy (`#tab-hardening` 2/4; moved here from the `tddy-test-hosts` crate by
+//! the flat-dependency split, now out of `tddy-actions` as a library for tests of its own,
 //! `docs/dev/todo/2026-11-21-tool-host-fixtures-repeat-across-the-tab-jail-tests.md`).
 //!
 //! ```ignore
-//! let host = tddy_actions::testing::a_tool_host(tddy_fs_testing::disk_fs())
+//! let host = tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
 //!     .with_env("TDDY_CLAUDE_BINARY", stub.display().to_string())
 //!     .with_path([bin_dir])
 //!     .build();
@@ -19,9 +19,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_fs_contract::Fs;
-
-use crate::tool::{ProcessToolHost, ToolHost};
+use tddy_actions_contract::ToolHost;
+use tddy_fs_contract::{Fs, FsKind};
 
 /// A [`ToolHost`] builder, empty until told otherwise: no environment variable is set and `PATH`
 /// is empty, so a test names every input resolution reads.
@@ -90,7 +89,7 @@ impl AToolHostBuilder {
         AToolHost {
             env: self.env,
             path: self.path,
-            files: ProcessToolHost::new(self.fs),
+            fs: self.fs,
         }
     }
 }
@@ -102,7 +101,7 @@ impl AToolHostBuilder {
 pub struct AToolHost {
     env: BTreeMap<String, String>,
     path: Vec<PathBuf>,
-    files: ProcessToolHost,
+    fs: Arc<dyn Fs>,
 }
 
 impl ToolHost for AToolHost {
@@ -119,11 +118,15 @@ impl ToolHost for AToolHost {
 
     // The given port, read the way the daemon's own host reads it.
     fn is_executable_file(&self, path: &Path) -> bool {
-        self.files.is_executable_file(path)
+        // `metadata_follow`, as before: the question stays about the file itself. Off Unix the
+        // port reports no mode, and the old answer there was simply that the file exists.
+        self.fs.metadata_follow(path).is_ok_and(|meta| {
+            meta.kind == FsKind::File && meta.mode.is_none_or(|mode| mode & 0o111 != 0)
+        })
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        self.files.canonicalize(path)
+        self.fs.canonicalize(path)
     }
 }
 

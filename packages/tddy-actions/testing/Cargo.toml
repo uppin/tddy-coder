@@ -1,0 +1,18 @@
+[package]
+name = "tddy-actions-testing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Test-only support for crates on the tool-host port: the one a_tool_host fixture builder, over the filesystem port the test names."
+
+[dependencies]
+# The port the fixture implements.
+tddy-actions-contract = { path = "../contract" }
+# The filesystem port the fixture's file questions go through.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+
+[dev-dependencies]
+# The disk adapter this library's own tests resolve real files through.
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tempfile = "3"
+pretty_assertions = { workspace = true }

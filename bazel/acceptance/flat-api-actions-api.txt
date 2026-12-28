@@ -4,6 +4,8 @@
 test //tools/flat-dependencies:guard_test
 test //tools/flat-dependencies:lines_test
 test //packages/tddy-actions:tddy-actions-unit
+test //packages/tddy-actions/api:api-unit
+test //packages/tddy-actions/testing:tddy-actions-testing-unit
 test //packages/tddy-actions:test-fs_port
 test //packages/tddy-actions:test-pipeline_runtime_unit
 test //packages/tddy-actions:test-spec_unit

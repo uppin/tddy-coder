@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     FileItem, HomeSection, NetworkSection, PolicySection, RunSection, SecretItem, ToolError,
 };
+use tddy_actions_contract::TargetBinary;
 
 /// The only schema version this build reads. A file naming another is refused at load.
 pub const TOOL_SCHEMA_VERSION: u32 = 1;
@@ -37,7 +38,7 @@ pub struct ToolDef {
     #[serde(default)]
     pub run: Option<RunSection>,
     /// Owner-validated sections, keyed by owner name (`coding_agent`). `tddy-actions` never reads
-    /// one: [`super::ToolRegistry::load_with_owners_on`] hands each section to the
+    /// one: the implementation's `ToolRegistry::load_with_owners_on` hands each section to the
     /// [`super::ExtensionOwner`] of that name, and refuses a section no owner claims.
     #[serde(default)]
     pub extensions: BTreeMap<String, serde_yaml::Value>,
@@ -81,16 +82,6 @@ pub struct ToolBinary {
     /// `PATH` is not searched. The id must be one of the tool's `deps`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sibling_of: Option<String>,
-}
-
-/// A binary that another build target produces: `target`'s declared output at `path`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TargetBinary {
-    /// The producing build target's id (`tools:stamp-build`).
-    pub target: String,
-    /// The output path, relative to the repository root, as that target declares it.
-    pub path: String,
 }
 
 impl ToolDef {

@@ -3,29 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tddy_actions_contract::{TargetBinary, ToolHost};
 use tddy_fs_contract::Fs;
 
-use super::{NetworkSection, TargetBinary, ToolBinary, ToolDef, ToolError};
-
-/// The environment a tool resolves against. Production uses the daemon's own process
-/// ([`ProcessToolHost`]); tests inject a fixture so resolution is host-independent.
-pub trait ToolHost: Send + Sync {
-    /// The value of an environment variable, if set and non-empty.
-    fn env_var(&self, name: &str) -> Option<String>;
-    /// The directories of `PATH`, in search order.
-    fn path_dirs(&self) -> Vec<PathBuf>;
-    /// Whether `path` is an existing regular file with an execute bit set.
-    fn is_executable_file(&self, path: &Path) -> bool;
-    /// `path` with every symlink resolved.
-    fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf>;
-    /// Where `binary`'s producing target put its output on this host, once that target has built
-    /// (`#agent-tools 4/12`). Only a host that knows a build graph — `tddy-build`'s executor —
-    /// answers; every other host has no targets, and a tool naming one is unresolvable there.
-    fn target_output(&self, binary: &TargetBinary) -> Option<PathBuf> {
-        let _ = binary;
-        None
-    }
-}
+use super::{ResolvedTool, ToolBinary, ToolDef, ToolError};
 
 /// The daemon process as a [`ToolHost`]: its environment, its `PATH`, and the filesystem its
 /// caller hands it.
@@ -76,21 +57,6 @@ fn is_executable(fs: &dyn Fs, path: &Path) -> bool {
         meta.kind == tddy_fs_contract::FsKind::File
             && meta.mode.is_none_or(|mode| mode & 0o111 != 0)
     })
-}
-
-/// A tool as this host satisfies it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolvedTool {
-    pub id: String,
-    /// The name the binary is reachable by on a jail's `PATH` (the definition's `binary.command`).
-    pub command: String,
-    /// The binary file, canonical — never a symlink, never a directory.
-    pub binary: PathBuf,
-    /// The definition's extra `reads`.
-    pub reads: Vec<PathBuf>,
-    /// The definition's `network:` section, carried so a tool set's egress can be lowered from its
-    /// resolution alone (`#agent-tools 3/12`).
-    pub network: NetworkSection,
 }
 
 /// Resolve one definition against `host`: the canonical binary it names, and its declared reads.
