@@ -20,7 +20,7 @@
 //! ([`DirectoryHarnessProfiles`], the [`HarnessProfileSource`] every caller resolves through),
 //! which the free function below is the old path of.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub use crate::api::harness_profile::{
     harness_profile_rows, names_a_harness, parse_harness_profile, DirectoryHarnessProfiles,

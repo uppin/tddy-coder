@@ -2675,20 +2675,14 @@ mod agent_def_handover_tests {
     //!
     //! PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (AC9).
 
-    use super::{
-        create_workflow_backend, resolve_specialized_agent_defs, Args, BackendPorts,
-        BinaryPathFlags,
-    };
+    use super::{resolve_specialized_agent_defs, Args};
 
     /// The def source the tests resolve against: the api's canonical directory reader over the
     /// test's own fs — the same read production is wired with.
     fn the_agent_defs() -> std::sync::Arc<dyn tddy_discovery_api::api::agent_def::AgentDefSource> {
         std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs)
     }
-    use std::path::{Path, PathBuf};
-    use tddy_core::backend::CodingBackend;
     use tddy_discovery_api::api::agent_def::{SpecializedAgentDef, SubagentTool};
-    use tddy_workspace_bins::git_stub::git_program;
 
     /// The def a registry assistant projects onto, carrying its provider's credential.
     fn a_repo_explorer_def() -> SpecializedAgentDef {
