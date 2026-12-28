@@ -2,8 +2,8 @@
 
 **Status:** Complete on Linux: every crate of the workspace has a `BUILD.bazel`, no test is left out, and
 Bazel is the only thing that builds the workspace's Rust. Every web package type-checks and runs its unit
-tests and its Cypress component specs with Bazel too, and the dashboard bundle is built by it; the Storybook
-bundle and the suites that start Rust programs are not on it yet. The macOS build of `tddy-desktop` has not been run.
+tests and its Cypress component specs with Bazel too, and the dashboard bundle and the static Storybook are built
+by it; the Storybook's end-to-end specs and the suites that start Rust programs are not on it yet. The macOS build of `tddy-desktop` has not been run.
 
 A build of the Rust workspace **without nix**. Bazel is the only thing that builds this repository's
 Rust: the shipped command-line binaries, what the developer commands run, and CI's tests and lint
@@ -122,8 +122,8 @@ own, so two runs of one test can be alive at once.
 ## The web packages
 
 All 19 web packages are on Bazel, with Aspect Build's JavaScript and TypeScript rules
-([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The Storybook bundle is
-not. The component specs of `tddy-livekit-rpc-web` and the tests of `tddy-rust-typescript-tests` start Rust
+([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The Storybook's end-to-end
+specs are not. The component specs of `tddy-livekit-rpc-web` and the tests of `tddy-rust-typescript-tests` start Rust
 programs, which are inputs of their targets: a change on either side runs them, in the check
 **`Web tests with Rust programs`**, against the LiveKit server every other check uses
 ([ci.md § What runs today](../../dev/guides/ci.md#what-runs-today)). `bun install` stays what
@@ -155,6 +155,10 @@ run take it from Bazel and need no bun. The same sources give the same files on 
 package fails the build
 ([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)).
 
+**The static Storybook is one target, `//packages/tddy-storybook:static`.** A story that does not build fails it, and
+`//packages/tddy-storybook:every_story_is_in_it` names a story file that is not in it. Its build reports nothing to the
+vendor, and the same sources give the same files.
+
 The npm packages are downloaded from the public registry, every archive held to the checksum the lock
 names. Bazel runs no npm package's install script, and the lock cannot be derived while an npm package
 with an unlisted one exists
@@ -165,7 +169,7 @@ registry then answers every npm download, and when it does not answer, the downl
 falls back to the public registry
 ([guide § The npm registry of a host](../../dev/guides/bazel.md#the-npm-registry-of-a-host)).
 
-CI runs the same targets in the checks **`Web lint`** (the type checks and the guard), **`Web build`** (the dashboard bundle) **`Web tests`** (the unit tests)
+CI runs the same targets in the checks **`Web lint`** (the type checks and the guard), **`Web build`** (the dashboard bundle and the Storybook) **`Web tests`** (the unit tests)
 and **`Web test shard`** 1 to 4 (the component specs), on the same GitHub-hosted runners as every other check, in a workflow of its own
 ([ci.md § Web tests](../../dev/guides/ci.md#web-tests)). They are not required checks, and they
 share no job, cache entry or queue with the Rust checks.

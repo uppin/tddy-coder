@@ -690,3 +690,10 @@ Newest last. Each: what happened, the fix, the PR.
     the execution log (`--execution_log_json_file`) gives each one its mnemonic and `cacheHit` (`scripts/bazel-prebuilt.sh`).
     Pass `--noexecution_log_sort` with it: Bazel sorts the log in memory after the build, and with 3,400 entries it died of
     `OutOfMemoryError` on a runner, right after "Build completed successfully". (#1526)
+112. **A tool that writes a wrapper with an absolute import changes its output with the sandbox.** Storybook's manager
+    bundle differed only in minified names between two builds: the minifier counts the characters of its sources, the
+    wrapper's path among them. Compare the whole output of two compilation modes byte for byte, and write such an
+    import as a relative one. (#1527)
+113. **A program that loads plugins by name from its own place in the store does not find them.** Storybook's package
+    does not depend on the framework it loads. `NODE_PATH` on the bundling package's `node_modules` gives it the
+    hoisting it expects. (#1527)

@@ -30,8 +30,8 @@
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] Implement production code making tests pass
-- [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
+- [x] Implement production code making tests pass
+- [x] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
 - [ ] Wrap documentation
 
@@ -96,11 +96,11 @@ The streak's dependency edges (all behaviour needs):
 
 ## Scope
 
-- [ ] Declare stories as inputs of the wiring package only
-- [ ] Turn Storybook's own usage reporting off in the action
-- [ ] Check that every story file is in the bundle's index
-- [ ] Every acceptance test passes
-- [ ] Guides and feature docs describe the new state
+- [x] Declare stories as inputs of the wiring package only
+- [x] Turn Storybook's own usage reporting off in the action
+- [x] Check that every story file is in the bundle's index
+- [x] Every acceptance test passes
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -118,9 +118,9 @@ See *Responsibility*.
 
 ## Implementation Milestones
 
-1. [ ] Declare stories as inputs of the wiring package only
-2. [ ] Turn Storybook's own usage reporting off in the action
-3. [ ] Check that every story file is in the bundle's index
+1. [x] Declare stories as inputs of the wiring package only
+2. [x] Turn Storybook's own usage reporting off in the action
+3. [x] Check that every story file is in the bundle's index
 
 ## Testing Plan
 
@@ -137,3 +137,10 @@ See *Responsibility*.
 ## Decisions & Trade-offs
 
 - **No check of its own:** one job builds both bundles, which costs one runner.
+- **Storybook's own `build` command**, run by a driver beside the Vite one: its builder is not Vite alone.
+- **`project.json` is deleted from the output:** it holds the time of the run; the site does not read it.
+- **A preload makes Storybook's manager imports relative**, rather than leave the manager unminified.
+
+## At wrap
+
+`packages/tddy-storybook/docs/README.md` names `storybook.yml`; the Storybook is built by `Web build`.

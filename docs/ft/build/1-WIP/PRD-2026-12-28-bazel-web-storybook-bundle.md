@@ -34,9 +34,9 @@
 
 ## Acceptance Criteria
 
-- [ ] every story file is in the static Storybook
-- [ ] building it reports nothing to the vendor
-- [ ] a story change rebuilds only the Storybook
+- [x] every story file is in the static Storybook
+- [x] building it reports nothing to the vendor
+- [x] a story change rebuilds only the Storybook
 
 ## Success
 
