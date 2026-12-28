@@ -12,7 +12,7 @@
 
 use x25519_dalek::{PublicKey, StaticSecret};
 
-use tddy_credentials::SecretBytes;
+use tddy_credentials_api::api::SecretBytes;
 
 /// Domain separation for the sealing key an agreement is expanded into — see
 /// [`VaultTransportKey::shared_secret`].

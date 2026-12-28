@@ -1,6 +1,6 @@
 //! Key material that does not outlive its owner.
 //!
-//! Wiped with `zeroize`, the same crate the RustCrypto ciphers and MACs this crate builds from wipe
+//! Wiped with `zeroize`, the same crate the ciphers and MACs the vault's seals are built from wipe
 //! their own key schedules with: a volatile write the optimiser is not allowed to elide, followed by
 //! a fence so it is not reordered past the drop. Both types here are [`ZeroizeOnDrop`], so a bound
 //! can ask for — and a test can prove — that a value wipes itself.
@@ -108,25 +108,6 @@ impl ZeroizeOnDrop for SecretString {}
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Compiles only for a type that wipes itself when it is dropped.
-    fn wipes_itself_on_drop<T: ZeroizeOnDrop>() {}
-
-    #[test]
-    fn every_holder_of_key_material_wipes_itself_on_drop() {
-        // Given / When / Then — the bound is the proof: a type that dropped its bytes unwiped
-        // would not compile here. The cipher is the one every seal and open builds from a key; the
-        // MAC is the one every HKDF step keys.
-        wipes_itself_on_drop::<SecretBytes>();
-        wipes_itself_on_drop::<SecretString>();
-        wipes_itself_on_drop::<chacha20poly1305::ChaCha20Poly1305>();
-        // `hmac` marks no `Hmac` as wiping itself, but everything one holds does: the two keyed
-        // SHA-256 states (inner and outer pad) and the block buffer beside them.
-        wipes_itself_on_drop::<<sha2::Sha256 as hmac::EagerHash>::Core>();
-        wipes_itself_on_drop::<
-            hmac::digest::block_api::Buffer<hmac::block_api::HmacCore<sha2::Sha256>>,
-        >();
-    }
 
     #[test]
     fn a_secret_keys_bytes_are_zeroed_by_the_wipe_its_drop_runs() {

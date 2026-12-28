@@ -16,10 +16,8 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::{Semaphore, SemaphorePermit};
 
+use crate::api::{ThrottleStopped, Throttled, FREE_WRONG_PASSPHRASES};
 use crate::vault::VaultError;
-
-/// How many wrong passphrases a user may type before the first wait is imposed.
-pub const FREE_WRONG_PASSPHRASES: u32 = 3;
 
 /// How many passphrase key derivations run at once, whoever asked for them.
 ///
@@ -27,25 +25,6 @@ pub const FREE_WRONG_PASSPHRASES: u32 = 3;
 /// pool rather than on an RPC worker, and no more than this many at a time, so a flood of unlock
 /// attempts — from one user or many — queues behind them instead of starving every other RPC.
 const CONCURRENT_KEY_DERIVATIONS: usize = 2;
-
-/// A user still owes a wait for wrong passphrases.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Throttled {
-    /// How long until the next attempt is taken.
-    pub retry_after: Duration,
-}
-
-impl Throttled {
-    /// The wait rounded up to whole seconds, so a retry after the stated time is never refused.
-    #[must_use]
-    pub fn whole_seconds(&self) -> u64 {
-        self.retry_after.as_secs() + u64::from(self.retry_after.subsec_nanos() > 0)
-    }
-}
-
-/// The daemon's key derivations have stopped (it is shutting down).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ThrottleStopped;
 
 /// The daemon's one throttle over vault passphrases.
 pub struct UnlockThrottle {

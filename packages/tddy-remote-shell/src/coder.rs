@@ -12,7 +12,7 @@ pub(crate) mod unreachable;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 
 use crate::coder::one_shot::strip_start_marker;
 #[cfg(test)]

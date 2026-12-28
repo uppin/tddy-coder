@@ -29,11 +29,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use crate::record::CredentialRecord;
-use crate::secret::SecretString;
+use crate::api::{Clock, CredentialRecord, Reset, Retained, SecretString, VaultState};
 use crate::vault::{CredentialStore, SessionVault, UnlockKey, VaultError};
 use open::OpenVaults;
-pub use pending::{Clock, PENDING_LOGIN_LIFETIME};
 use pending::{Pending, PendingSignIns, LOG_TARGET};
 
 /// How long the key a refresh just rotated away from still answers, with the key it was rotated to.
@@ -45,34 +43,6 @@ use pending::{Pending, PendingSignIns, LOG_TARGET};
 /// alternative, and was not taken: the Web Locks API exists only in secure contexts, and the
 /// dashboard is served over plain-http LAN origins.
 pub const ROTATION_GRACE: Duration = Duration::from_secs(30);
-
-/// Where one user's vault stands on this daemon, as a login or a refresh reports it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VaultState {
-    /// Open in memory: credentials are readable and a new lineage is handed an unlock slot.
-    Open,
-    /// A vault file exists and nothing has opened it since this daemon started. Its passphrase, or
-    /// a refresh presenting an unlock key, opens it.
-    Locked,
-    /// No vault file exists. Choosing a passphrase creates one.
-    Uninitialized,
-}
-
-/// What a login's credential met: the vault's state, and — when it was open — the unlock key
-/// handed to the signing-in lineage.
-#[derive(Debug)]
-pub struct Retained {
-    pub state: VaultState,
-    pub unlock_key: Option<UnlockKey>,
-}
-
-/// What a reset did: where the old vault was set aside (`None` when there was none), and the
-/// unlock key to the fresh one.
-#[derive(Debug)]
-pub struct Reset {
-    pub set_aside: Option<PathBuf>,
-    pub unlock_key: UnlockKey,
-}
 
 /// Every user's open [`SessionVault`], keyed by subject, over one `auth_storage` directory — and
 /// the credentials that arrived while a vault was closed, waiting for it to open.
@@ -138,7 +108,7 @@ impl SessionVaults {
     }
 
     /// Let a pending credential wait `lifetime` for its vault rather than
-    /// [`PENDING_LOGIN_LIFETIME`] — `None` for as long as the daemon runs (builder).
+    /// [`crate::PENDING_LOGIN_LIFETIME`] — `None` for as long as the daemon runs (builder).
     #[must_use]
     pub fn with_pending_lifetime(mut self, lifetime: Option<Duration>) -> Self {
         self.pending.lifetime = lifetime;
@@ -531,8 +501,7 @@ impl SessionVaults {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::{AccountId, ProviderId};
-    use crate::record::FIRST_VERSION;
+    use crate::api::{AccountId, ProviderId, FIRST_VERSION};
     use crate::vault::MAX_SET_ASIDE_VAULTS;
 
     const THE_OPERATOR: &str = "operator";

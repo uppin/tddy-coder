@@ -14,7 +14,7 @@ use hmac::{Hmac, KeyInit as HmacKeyInit, Mac};
 use sha2::Sha256;
 use zeroize::Zeroize;
 
-use tddy_credentials::SecretBytes;
+use tddy_credentials_api::api::SecretBytes;
 
 type HmacSha256 = Hmac<Sha256>;
 
