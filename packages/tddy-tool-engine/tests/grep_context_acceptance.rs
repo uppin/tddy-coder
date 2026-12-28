@@ -9,9 +9,6 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § Tool set (Grep context)
 
-use std::sync::Arc;
-
-use tddy_task_api::api::Tasks;
 use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 use tempfile::TempDir;

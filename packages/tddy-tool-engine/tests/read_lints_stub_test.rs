@@ -4,9 +4,7 @@
 use std::path::Path;
 
 use serde_json::Value;
-use std::sync::Arc;
 
-use tddy_task_api::api::Tasks;
 use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 

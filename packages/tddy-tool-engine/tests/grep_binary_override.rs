@@ -9,9 +9,6 @@
 
 use std::path::Path;
 
-use std::sync::Arc;
-
-use tddy_task_api::api::Tasks;
 use tddy_task_contract::MemTasks;
 use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_tool_engine::execute_tool;

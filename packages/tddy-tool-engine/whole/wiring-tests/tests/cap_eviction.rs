@@ -3,7 +3,6 @@
 //! Moved out of `tddy-tool-engine`'s own tests, which run on the `Tasks` port's in-memory fake —
 //! the cap and its eviction live behind the port, so this test needs the real registry.
 
-use tddy_task::TaskStatus;
 use tddy_tool_engine::execute_tool;
 use tempfile::tempdir;
 

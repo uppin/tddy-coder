@@ -1,6 +1,5 @@
 use crate::CliSessionManager;
 use std::sync::Arc;
-use tddy_task::TaskRegistry;
 
 pub(super) fn default_agent_tool_sockets(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -51,7 +50,7 @@ pub(super) struct HostStores {
 pub(super) fn build_host_stores(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &std::path::Path,
-    cli_manager: &Arc<CliSessionManager>,
+    _cli_manager: &Arc<CliSessionManager>,
 ) -> HostStores {
     let workspace_sandbox_provisioner =
         tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::for_tddy_home(

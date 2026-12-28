@@ -12,7 +12,6 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Status;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util::OrchestratorLink;
-use tddy_task::Tasks;
 
 /// Everything one CLI harness start reads.
 pub(crate) struct CliSessionStart<'a> {

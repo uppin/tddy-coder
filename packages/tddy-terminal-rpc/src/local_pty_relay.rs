@@ -14,7 +14,7 @@ use anyhow::Result;
 use bytes::Bytes;
 use std::sync::Arc;
 use tddy_pty::{PtyRegistry, PtyRuntime, PtySpawnSpec};
-use tddy_task_api::api::{TaskHandle, TaskStatus, Tasks, TasksFactory};
+use tddy_task_api::api::{TaskHandle, TaskStatus, TasksFactory};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Spawn `argv` in a PTY inside `cwd` (with extra `env`) and relay its I/O to the local

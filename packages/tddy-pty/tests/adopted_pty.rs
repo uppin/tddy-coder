@@ -11,7 +11,6 @@ use std::time::Duration;
 use portable_pty::{MasterPty, PtySize};
 use tddy_pty::{AdoptedPtyMaster, AdoptedPtySpec, PtyRegistry, PtyRuntime};
 use tddy_task_api::api::TaskStatus;
-use tddy_task_api::api::Tasks;
 use tddy_task_contract::MemTasks;
 use tokio::sync::oneshot;
 

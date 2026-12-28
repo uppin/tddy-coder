@@ -20,9 +20,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_service_interface::proto::session::StopOutcome;
-use tddy_task::{
-    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus, Tasks,
-};
+use tddy_task::{Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus};
 
 use crate::stop_target::{ProcessRole, StopTarget};
 use crate::terminate_capture::CaptureStep;
