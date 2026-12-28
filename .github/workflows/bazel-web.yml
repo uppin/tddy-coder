@@ -13,8 +13,9 @@ name: Bazel web
 #   Web test plan       which shards a pull request starts (scripts/web-component-groups.ts); a few seconds,
 #                       no Bazel
 #   Web tests           every target tagged `web` except the component groups. No Rust is compiled
-#   Web test shard i/4  the component groups of one shard (bazel/web.bzl `tddy_component_tests`), the
-#                       groups of an affected package only
+#   Web test shard i/4  the component groups of one shard (bazel/web.bzl `tddy_component_tests`). A shard
+#                       starts when it holds a group of an affected package; its other groups come
+#                       from the cache
 #   Drop superseded results
 #                       deletes the cache entries that a newer one replaces (scripts/bazel-cache.ts)
 #
@@ -286,6 +287,10 @@ jobs:
           key: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-shard-${{ matrix.shard }}-master-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-shard-${{ matrix.shard }}-master-
 
+      - name: Note what this shard's entry of master holds too
+        if: steps.cache.outputs.branch != 'master'
+        run: find ~/.cache/bazel-disk-cache ~/.cache/bazel-repository-cache -type f -print0 > "$RUNNER_TEMP/of-master"
+
       - name: Take the results of this shard on this branch
         if: steps.cache.outputs.branch != 'master'
         uses: actions/cache/restore@v6
@@ -301,8 +306,11 @@ jobs:
         id: work
         run: |
           set -euo pipefail
-          mapfile -t targets < <(bun scripts/web-component-groups.ts targets --shard "${{ matrix.shard }}")
-          if [ "${#targets[@]}" -eq 0 ]; then echo "no groups in this shard" >&2; exit 0; fi
+          # An assignment, because the exit code of a process substitution is lost. The plan starts only
+          # shards that hold a group, so an empty list is an error too.
+          listed="$(bun scripts/web-component-groups.ts targets --shard "${{ matrix.shard }}")"
+          if [ -z "$listed" ]; then echo "shard ${{ matrix.shard }} has no component group" >&2; exit 1; fi
+          mapfile -t targets <<< "$listed"
           scripts/bazel-run.sh test --keep_going --run_under=/usr/bin/env --repo_contents_cache= \
             --local_test_jobs=2 "${targets[@]}"
 
@@ -323,8 +331,8 @@ jobs:
           annotate_only: true
           detailed_summary: true
 
-      # The shard's own entry holds what master's entry of `Web tests` does not: every run restores
-      # that one first.
+      # Every run restores master's entries first, so a copy of them would only take up room. On master
+      # that is the one of `Web tests`; in a pull request also the one of this shard.
       - name: Leave out what master's entry holds
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
         run: xargs -0 rm -f < "$RUNNER_TEMP/of-master"

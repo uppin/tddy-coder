@@ -775,7 +775,6 @@ use_repo(cypress, "cypress_toolchains")
 
 register_toolchains("@cypress_toolchains//:all")
 
-
 # The bun the unit tests run with: its own runtime, needs no Node, and the tests start no network.
 # One archive per platform, pinned by the SHA-256 that the release's SHASUMS256.txt names; the rule
 # in bazel/web.bzl selects the archive of the execution platform.

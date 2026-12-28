@@ -470,9 +470,10 @@ workflow may hold ten of them at most (`scripts/bazel-web.test.ts`).
 `Web tests` starts from the newest cache entry of `master` and the newest one of its own branch, and saves its
 results as the next entry, also when a test failed; a pull request's entry leaves out what master's holds. A
 shard starts from the entry of `Web tests` on master — the downloads and the code of every package — then from
-the newest entry of its shard on master, then from its own earlier one. It saves its results, without what the
-entry of `Web tests` holds, as the next entry of its shard, also when a test failed, never when the run was
-cancelled. `scripts/bazel-cache.ts results-retention` deletes the entries that a newer one of the same ref and
+the newest entry of its shard on master, then from its own earlier one. It saves its results as the next entry of its shard, also when a test failed,
+never when the run was cancelled. That entry leaves out what master's entry of `Web tests` holds, and in a pull
+request also what the shard's own entry on master holds. A shard whose list of groups cannot be made, or is
+empty, fails. `scripts/bazel-cache.ts results-retention` deletes the entries that a newer one of the same ref and
 shard replaces, the ones of closed pull requests, and the oldest when all caches together are too large.
 
 ## Generated code

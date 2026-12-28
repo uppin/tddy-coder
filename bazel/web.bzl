@@ -334,8 +334,8 @@ def tddy_web_package(
     )
 
 # How many specs one group runs: measured on tddy-hosts-web (25 specs) as groups of 5, 10 and 25
-# (docs/dev/1-WIP/2026-12-28-bazel-web-component-tests.md). scripts/web-component-groups.ts cuts
-# the groups with the same number.
+# (docs/dev/guides/bazel.md, "The web packages"). scripts/web-component-groups.ts cuts the groups with
+# the same number.
 COMPONENT_GROUP_SIZE = 10
 
 def _component_dep_name(dep):

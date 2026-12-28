@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { COMPONENT_SHARDS, componentTestGroups, dealToShards, GROUP_SIZE, shardsToRun } from "./web-component-groups";
 
@@ -9,7 +10,7 @@ import { COMPONENT_SHARDS, componentTestGroups, dealToShards, GROUP_SIZE, shards
  * `Web tests` that run the groups.
  */
 
-type Step = { uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
+type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
 type Job = { name?: string; if?: string; strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown[]> }; steps?: Step[] };
 
 const ROOT = join(import.meta.dir, "..");
@@ -100,6 +101,47 @@ describe("the shards of Web tests", () => {
     expect(String(restore?.with?.["restore-keys"])).toContain("master");
     expect(String(save?.with?.key)).toContain("matrix.shard");
     expect(save?.if).toContain("!cancelled()");
+  });
+
+  test("run what the script lists for them, and are red when it lists nothing or fails", () => {
+    const run = (shards()?.steps ?? []).find((step) => step.run?.includes("web-component-groups.ts targets"))?.run ?? "exit 0";
+    // The step runs against stand-ins: `bun` answers as `listing` says, Bazel writes down what it is given.
+    const outcome = (listing: string) => {
+      const dir = mkdtempSync(join(tmpdir(), "web-shard-"));
+      try {
+        mkdirSync(join(dir, "scripts"));
+        writeFileSync(join(dir, "bun"), `#!/bin/sh\n${listing}\n`);
+        writeFileSync(join(dir, "scripts", "bazel-run.sh"), '#!/bin/sh\nprintf "%s\\n" "$@" > asked\n');
+        for (const file of ["bun", "scripts/bazel-run.sh"]) chmodSync(join(dir, file), 0o755);
+        const script = run.replaceAll("${{ matrix.shard }}", "2");
+        const done = Bun.spawnSync(["bash", "-e", "-c", script], { cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
+        const asked = join(dir, "asked");
+        return { red: done.exitCode !== 0, asked: existsSync(asked) ? readFileSync(asked, "utf8").split("\n").filter((line) => line.startsWith("//")) : [] };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+
+    expect(outcome("echo //packages/a:component-1; echo //packages/b:component-2")).toEqual({ red: false, asked: ["//packages/a:component-1", "//packages/b:component-2"] });
+    expect(outcome("exit 0")).toEqual({ red: true, asked: [] });
+    expect(outcome("echo //packages/a:component-1; exit 3")).toEqual({ red: true, asked: [] });
+  });
+
+  test("of a pull request keep nothing that master's entries hold, those of the same shard included", () => {
+    const steps = shards()?.steps ?? [];
+    const restores = steps.flatMap((step, at) => (step.uses?.startsWith("actions/cache/restore") ? [at] : []));
+    const notes = steps.flatMap((step, at) => (/find .*of-master/.test(step.run ?? "") ? [at] : []));
+
+    // Restored in this order: `Web tests` on master, this shard on master, this shard on the branch.
+    expect(restores.length).toBe(3);
+    const [ofMaster, ofShard] = notes;
+    expect(ofMaster).toBeGreaterThan(restores[0]);
+    expect(ofMaster).toBeLessThan(restores[1]);
+    expect(ofShard).toBeGreaterThan(restores[1]);
+    expect(ofShard).toBeLessThan(restores[2]);
+    // On master the shard's own entry must keep them: it is the one the others leave out.
+    expect(steps[ofMaster].if).toBeUndefined();
+    expect(steps[ofShard].if).toBe("steps.cache.outputs.branch != 'master'");
   });
 
   test("replace the ones of the old workflow", () => {

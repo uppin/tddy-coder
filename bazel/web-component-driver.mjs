@@ -15,7 +15,6 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -55,6 +54,7 @@ if (typeof Bun === "undefined") {
       return false;
     }
   });
+  if (bun === undefined) throw new Error(`web-component-driver: no bun at ${expanded} in the runfiles`);
   const run = spawnSync(bun, [fileURLToPath(import.meta.url)], { stdio: "inherit" });
   if (run.error) process.stderr.write(`web-component-driver: cannot start ${bun}: ${run.error.message}\n`);
   process.exit(run.status ?? 1);
@@ -94,24 +94,13 @@ if (process.platform === "linux" && !process.env.DISPLAY) {
   process.env.DISPLAY = `:${display}`;
 }
 
-// The Vite dev server the specs load from: a port this run holds and nobody else has taken.
-const port = await new Promise((resolvePort, reject) => {
-  const server = createServer();
-  server.listen(0, "127.0.0.1", () => {
-    const { port: chosen } = server.address();
-    server.close(() => resolvePort(chosen));
-  });
-  server.on("error", reject);
-});
-
+// No port is chosen here: one that is found free and released can be taken before it is used. Cypress
+// lets the system give its server one, and Vite takes the next when its own is held by another run.
 const result = await cypress.run({
   testingType: "component",
   spec: specs.join(","),
   config: {
     video: false,
-    // The port of the Cypress server and of the Vite dev server the specs load from: one free
-    // port this run holds and nobody else has taken.
-    port,
     // A failure is a failure.
     retries: 0,
   },

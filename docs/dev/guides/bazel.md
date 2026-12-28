@@ -321,7 +321,7 @@ of npm packages below `node_modules`, which carry no tag.
 Cypress specs (`component-<n>`, [ci.md § Web checks](ci.md#web-checks)). One group is one Cypress
 process: it starts Vite and the browser once and runs up to ten specs, through the driver
 `bazel/web-component-driver.mjs`, which gives the run its own profile and cache folder below
-`TEST_TMPDIR`, its own free port, its own Xvfb display on Linux (when there is no display), no
+`TEST_TMPDIR`, its own Xvfb display on Linux (when there is no display), no
 retries, and one JUnit file with a suite per spec; it fails when a test failed, or a spec of the group
 did not run or ran zero tests. Every run has the environment the packages' `cypress:component` scripts
 set (`CYPRESS_DISABLE_REACT_COMPILER=1` and the Electron flags). A group's spec, support and config
