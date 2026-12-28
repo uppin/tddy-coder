@@ -1,37 +1,12 @@
-//! YAML manifest types for declarative session actions.
+//! Load and parse one action manifest file: the manifest type is the store's interface
+//! ([`tddy_session_store_api::api::session_actions::ActionManifest`]).
 
 use std::path::Path;
 
 use log::{debug, info};
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::error::SessionActionsError;
-
-/// Parsed action manifest (`actions/<name>.yaml`).
-///
-/// Unknown top-level YAML keys are rejected per PRD schema-evolution rules (`deny_unknown_fields`).
-/// `summary` and `architecture` default to empty when absent: discovery must still list a manifest
-/// that names only its `id`, `version` and `command`.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct ActionManifest {
-    pub version: u32,
-    pub id: String,
-    #[serde(default)]
-    pub summary: String,
-    #[serde(default)]
-    pub architecture: String,
-    pub command: Vec<String>,
-    #[serde(default)]
-    pub input_schema: Option<Value>,
-    #[serde(default)]
-    pub output_schema: Option<Value>,
-    #[serde(default)]
-    pub result_kind: Option<String>,
-    #[serde(default)]
-    pub output_path_arg: Option<String>,
-}
+pub use crate::api::session_actions::ActionManifest;
 
 /// Load and deserialize one manifest file.
 ///

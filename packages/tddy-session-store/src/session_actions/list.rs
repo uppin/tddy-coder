@@ -4,49 +4,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use log::{debug, info, warn};
-use serde::Serialize;
 
 use super::error::SessionActionsError;
 use super::manifest::parse_action_manifest_file_on;
 use super::paths::{derive_repo_key, repo_actions_root};
-
-/// Flat filter and pagination parameters for action discovery.
-#[derive(Debug, Clone, Default)]
-pub struct DiscoveryQuery {
-    /// Only return actions whose relative path starts with this prefix
-    /// (e.g. `"packages/foo"` to scope to one package).
-    pub path_prefix: Option<String>,
-    /// Case-insensitive substring filter applied to the action `id` or `summary`.
-    pub query: Option<String>,
-    /// Maximum number of actions to return (pagination window). `None` returns all matches.
-    pub limit: Option<usize>,
-    /// Zero-based offset into the sorted, filtered result set.
-    pub offset: usize,
-}
-
-/// Paginated result of an action discovery call.
-#[derive(Debug, Clone)]
-pub struct ActionListResult {
-    /// Actions in the current page (sorted ascending by `path`).
-    pub actions: Vec<ActionSummary>,
-    /// Total number of matching actions before pagination.
-    pub total: usize,
-}
-
-/// Summary of one discovered action manifest.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct ActionSummary {
-    /// Manifest-declared identifier (display / legacy invocation).
-    pub id: String,
-    /// One-line human description from the manifest `summary` field.
-    pub summary: String,
-    pub has_input_schema: bool,
-    pub has_output_schema: bool,
-    /// Relative path under the discovery root, without extension.
-    /// Use this as `--action <path>` for invocation.
-    /// Example: `packages/foo/build` (store root) or `run-tests` (session overlay).
-    pub path: String,
-}
+pub use crate::api::session_actions::{ActionListResult, ActionSummary, DiscoveryQuery};
 
 // ---------------------------------------------------------------------------
 // Discovery

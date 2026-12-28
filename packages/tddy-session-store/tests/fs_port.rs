@@ -4,17 +4,23 @@
 use std::path::Path;
 
 use tddy_fs_testing::{Fs, MemFs};
-use tddy_session_store::output::{
-    create_session_dir_with_id_on, read_session_file_on, write_session_file_on,
-};
+use tddy_session_store::output::{read_session_file_on, write_session_file_on, SESSIONS_SUBDIR};
 use tddy_session_store::session_actions::parse_action_manifest_file_on;
 
 const THE_SESSION: &str = "019a-session";
 
+/// The directory the store's session files live in: the unified layout
+/// `{base}/sessions/{id}/`, through the port.
+fn a_session_dir_on(fs: &dyn Fs, base: &Path, session_id: &str) -> std::path::PathBuf {
+    let dir = base.join(SESSIONS_SUBDIR).join(session_id);
+    fs.create_dir_all(&dir).unwrap();
+    dir
+}
+
 #[test]
 fn a_session_id_round_trips_through_the_port() {
     let fs = MemFs::new();
-    let dir = create_session_dir_with_id_on(&fs, Path::new("/data"), THE_SESSION).unwrap();
+    let dir = a_session_dir_on(&fs, Path::new("/data"), THE_SESSION);
 
     write_session_file_on(&fs, &dir, THE_SESSION).unwrap();
 
@@ -29,7 +35,7 @@ fn a_session_id_round_trips_through_the_port() {
 #[test]
 fn a_session_file_write_that_hits_a_full_disk_keeps_the_previous_id() {
     let fs = MemFs::new();
-    let dir = create_session_dir_with_id_on(&fs, Path::new("/data"), THE_SESSION).unwrap();
+    let dir = a_session_dir_on(&fs, Path::new("/data"), THE_SESSION);
     write_session_file_on(&fs, &dir, "previous").unwrap();
     fs.fail_next_write(std::io::ErrorKind::StorageFull);
 
