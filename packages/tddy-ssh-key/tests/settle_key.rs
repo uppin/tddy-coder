@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell::{AgentForwarding, InMemoryShell, ShellAddress};
+use tddy_remote_shell_testing::{AgentForwarding, InMemoryShell, ShellAddress};
 use tddy_rpc::Code;
 use tddy_ssh_key::{
     settle_git_key, GitKey, KeyLifetime, KeyLoading, KeyPrompting, KeyRefusal, KeySite, PromptWait,

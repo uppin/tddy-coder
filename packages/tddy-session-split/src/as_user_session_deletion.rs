@@ -9,7 +9,7 @@ use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_projects::project_storage;
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 use tddy_session_activity::session_deletion::{
     self, is_daemon_managed_worktree, records_its_own_worktree, worktree_removal_applies_to,

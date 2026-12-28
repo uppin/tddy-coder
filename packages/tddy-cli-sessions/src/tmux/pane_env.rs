@@ -133,7 +133,7 @@ fn is_shell_name(key: &str) -> bool {
 /// holding `<session_id>.env` at `0600` (`umask 077`), written from stdin, its path printed to
 /// stdout. A `session_id` outside `[A-Za-z0-9_-]` is refused rather than interpolated.
 pub async fn write_pane_env_file_via_shell(
-    shell: &dyn tddy_remote_shell::RemoteShell,
+    shell: &dyn tddy_remote_shell_api::api::RemoteShell,
     session_id: &str,
     env: &[(String, String)],
 ) -> Result<PathBuf, TmuxError> {
@@ -155,7 +155,7 @@ pub async fn write_pane_env_file_via_shell(
          cat > \"$f\"; printf '%s\\n' \"$f\""
     );
     let output = shell
-        .exec(tddy_remote_shell::ExecRequest::new(command).with_stdin(contents.into_bytes()))
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(command).with_stdin(contents.into_bytes()))
         .await
         .map_err(|error| {
             TmuxError::new(format!(

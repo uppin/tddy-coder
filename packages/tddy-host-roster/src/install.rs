@@ -1,7 +1,7 @@
 //! Installing a host's cached launch scripts on that host and probing them there
 //! (#host-launch 2/5). The probe is dry: it starts no agent and creates no worktree.
 
-use tddy_remote_shell::{ExecOutput, ExecRequest, RemoteShell};
+use tddy_remote_shell_api::api::{ExecOutput, ExecRequest, RemoteShell};
 
 use crate::model::{HostLaunchScriptSet, RosterError};
 

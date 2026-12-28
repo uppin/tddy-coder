@@ -10,7 +10,7 @@ use tddy_host_roster::{
     install_launch_scripts, probe_launch_scripts, HostLaunchScript, HostLaunchScriptSet,
     LaunchScriptStore,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell, ShellCall};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, ShellCall};
 
 fn a_script(name: &str, body: &str) -> HostLaunchScript {
     HostLaunchScript {

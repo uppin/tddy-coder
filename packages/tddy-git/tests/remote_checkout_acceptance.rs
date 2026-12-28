@@ -14,7 +14,7 @@ use tddy_git::{
     RemoteBranch, RemoteCheckout, RemoteCheckoutError, RemoteWorktreeRequest,
     REMOTE_GIT_TRANSFER_DEADLINE,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShellError, ShellCall};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, RemoteShellError, ShellCall};
 
 /// The project, as its registry names it.
 const QAPE_HQ: &str = "git@github.com:wix-private/qape-hq.git";
@@ -414,7 +414,7 @@ async fn a_clone_with_no_default_base_refuses_a_new_branch_naming_none() {
 }
 
 /// The request the target was sent for the first command containing `needle`.
-fn the_request_for(shell: &InMemoryShell, needle: &str) -> tddy_remote_shell::ExecRequest {
+fn the_request_for(shell: &InMemoryShell, needle: &str) -> tddy_remote_shell_testing::ExecRequest {
     shell
         .calls()
         .into_iter()

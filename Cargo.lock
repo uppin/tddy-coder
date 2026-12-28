@@ -12272,6 +12272,7 @@ dependencies = [
  "tddy-projects",
  "tddy-pty",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
@@ -12535,7 +12536,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-pty",
- "tddy-remote-shell",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-session-activity",
@@ -13103,7 +13103,7 @@ dependencies = [
  "tddy-model-registry",
  "tddy-process-capture",
  "tddy-projects",
- "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
@@ -13447,7 +13447,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
- "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-workspace-bins",
  "tokio",
 ]
@@ -13561,7 +13561,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-host-service",
- "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
@@ -13604,7 +13604,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-mem",
  "tddy-fs-testing",
- "tddy-remote-shell",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-spawn",
@@ -14149,9 +14148,38 @@ dependencies = [
  "base64 0.22.1",
  "log",
  "pretty_assertions",
- "tddy-remote-shell",
+ "tddy-remote-shell-contract",
+ "tddy-remote-shell-redact",
+ "tddy-remote-shell-testing",
  "tddy-sandbox-fixtures",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-remote-shell-contract"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "pretty_assertions",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-remote-shell-redact"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+]
+
+[[package]]
+name = "tddy-remote-shell-testing"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "pretty_assertions",
+ "tddy-remote-shell-contract",
+ "tddy-remote-shell-redact",
  "tokio",
 ]
 
@@ -14910,7 +14938,6 @@ dependencies = [
  "tddy-github",
  "tddy-host-service",
  "tddy-projects",
- "tddy-remote-shell",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-sandbox",
@@ -15052,6 +15079,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-supervisor",
  "tddy-task",
  "tddy-testing-commons",
@@ -15070,7 +15098,7 @@ dependencies = [
  "log",
  "pretty_assertions",
  "tddy-core",
- "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tokio",
 ]
@@ -15350,6 +15378,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-session-lifecycle",
@@ -15792,6 +15821,7 @@ dependencies = [
  "tddy-livekit-testkit",
  "tddy-projects",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-session-lifecycle",

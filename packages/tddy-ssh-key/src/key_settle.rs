@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::outcome::Passphrase;
 use tddy_core::ssh_exec::shell_single_quote;
-use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell, ShellOutput, StreamedExec};
+use tddy_remote_shell_api::api::{ExecRequest, FileMode, RemoteShell, ShellOutput, StreamedExec};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// How many passphrases the operator is asked for before the start is refused.

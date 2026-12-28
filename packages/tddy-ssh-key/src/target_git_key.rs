@@ -17,7 +17,7 @@
 //! - `$HOME/.ssh/agent.sock`.
 //!
 //! The first one `ssh-add -l` reaches is used, and the check points
-//! [`tddy_remote_shell::TDDY_AGENT_LINK`] at it, so every command the session runs there finds it
+//! [`tddy_remote_shell_api::api::TDDY_AGENT_LINK`] at it, so every command the session runs there finds it
 //! at one stable path.
 //!
 //! The check itself starts no agent, loads no key and asks for no passphrase. A key that cannot
@@ -30,7 +30,7 @@
 //! [`crate::settle_key_for_ssh_host`](crate::settle::settle_key_for_ssh_host) that asks nobody).
 
 use tddy_core::ssh_exec::shell_single_quote;
-use tddy_remote_shell::{ExecRequest, RemoteShell, RemoteShellError, TDDY_AGENT_LINK};
+use tddy_remote_shell_api::api::{ExecRequest, RemoteShell, RemoteShellError, TDDY_AGENT_LINK};
 
 use crate::key::{GitKey, KeyRefusal, KeySite, SshDestination};
 
@@ -243,7 +243,7 @@ pub(crate) async fn the_given_agent(
         .map(|stdout| probe::the_agent(&stdout))
 }
 
-/// Point [`tddy_remote_shell::TDDY_AGENT_LINK`] at the target's agent `agent`, so every command
+/// Point [`tddy_remote_shell_api::api::TDDY_AGENT_LINK`] at the target's agent `agent`, so every command
 /// the session runs there finds that agent at one stable path whatever its real socket is.
 pub(crate) async fn pin_the_target_agent(
     shell: &dyn RemoteShell,

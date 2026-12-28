@@ -10,7 +10,7 @@ use tddy_git::as_user_worktree::{
     check_repo_dir_exists, create_worktree_via_shell, find_existing_worktree_for_branch_via_shell,
     read_worktree_head_and_branch_via_shell, resolve_default_base_ref_via_shell,
 };
-use tddy_remote_shell::{
+use tddy_remote_shell_testing::{
     ExecOutput, ExecRequest, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
 };
 
@@ -40,15 +40,15 @@ impl RemoteShell for LocalPosixShell {
         Err(RemoteShellError::Spawn("unused".to_string()))
     }
 
-    fn interactive(&self, command: &str) -> tddy_remote_shell::InteractiveCommand {
-        tddy_remote_shell::InteractiveCommand {
+    fn interactive(&self, command: &str) -> tddy_remote_shell_testing::InteractiveCommand {
+        tddy_remote_shell_testing::InteractiveCommand {
             argv: vec![
                 std::ffi::OsString::from("/bin/sh"),
                 std::ffi::OsString::from("-c"),
                 std::ffi::OsString::from(command),
             ],
             env: Vec::new(),
-            exit: tddy_remote_shell::InteractiveExit::ClientStatus,
+            exit: tddy_remote_shell_testing::InteractiveExit::ClientStatus,
         }
     }
 }
