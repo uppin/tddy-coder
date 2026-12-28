@@ -13305,7 +13305,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-rpc",
  "tddy-service-interface",
- "tddy-session-activity",
  "tddy-vm",
  "tddy-workflow-recipes",
  "tokio",
@@ -13647,6 +13646,7 @@ name = "tddy-host-roster-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "tddy-core",
  "tddy-daemon-kernel",
  "tddy-fs-testing",
  "tddy-host-roster",
@@ -15586,7 +15586,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox-runner",
  "tddy-service-interface",
- "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-tool-client",
  "tddy-ssh-key",
  "tddy-stdio-testing",

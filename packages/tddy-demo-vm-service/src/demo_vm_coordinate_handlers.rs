@@ -23,7 +23,7 @@ impl activity_hub::DemoVmState {
             .config
             .os_user_for_github(&github_user)
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
-        let sessions_base = tddy_session_activity::user_sessions_path::sessions_base_for_user(
+        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
             os_user,
             Some(&self.tddy_data_dir),
         )

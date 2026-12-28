@@ -608,7 +608,10 @@ pub fn wire_host_roster(
     // The publisher rides the same runtime context the poller's tick does: it subscribes to the
     // roster's updates and to the lifecycle-task endings, and publishes each as a `host` activity
     // on the bus, addressed to the roster's owner — the first configured OS user whose sessions
-    // dir holds the session, resolved live from the users map and the sessions bases.
+    // dir holds the session, resolved live from the users map and the sessions bases. The bus is
+    // linked behind the interface's NotificationPublisher port, and the shared label rule behind
+    // its SessionLabels port, exactly as the owner resolution read labels before this port: from
+    // the disk, with no coding agents asked.
     HostActivityPublisher::new(
         Arc::clone(&roster),
         task_registry,
@@ -617,6 +620,12 @@ pub fn wire_host_roster(
             std::sync::Arc::new(tddy_fs::DiskFs),
             os_users_of(config.users.clone()),
             sessions_base_resolver,
+            Arc::new(
+                tddy_session_activity::session_notification_publishing::SessionLabelRule::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    None,
+                ),
+            ),
         )),
     )
     .spawn();

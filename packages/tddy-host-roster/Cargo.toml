@@ -13,7 +13,8 @@ sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 # `tddy_core::*` re-exports tddy-changeset's session metadata, changeset and work-queue readers.
 tddy-core = { path = "../tddy-core" }
-# `host` activities (#host-roster 8/10): the notification type and the bus they are published on.
+# `host` activities (#host-roster 8/10): the notification type and the ports they are raised
+# through — the interface's, which Bazel wires (`api:api`), no Cargo package of its own.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }

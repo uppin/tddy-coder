@@ -16,7 +16,7 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_host_service::host_lifecycle::{HostPower, HOST_START_TASK_KIND, HOST_STOP_TASK_KIND};
-use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
 use tddy_task::{TaskRegistry, TaskRegistryEvent, TaskStatus, LABEL_HOST};
 
 use crate::model::{Reachability, RosterHostKind, RosterHostView, RosterUpdate};
@@ -423,7 +423,9 @@ enum TaskEnding {
 pub struct HostActivityPublisher {
     roster: Arc<HostRoster>,
     tasks: TaskRegistry,
-    bus: Arc<SessionNotificationBus>,
+    /// The sink the activities are raised onto, generic over the notification it delivers — the
+    /// daemon's notification bus, linked behind the interface's port by the wiring.
+    publisher: Arc<dyn NotificationPublisher<SessionNotification>>,
     owners: Arc<dyn SessionOwners>,
 }
 
@@ -431,13 +433,13 @@ impl HostActivityPublisher {
     pub fn new(
         roster: Arc<HostRoster>,
         tasks: TaskRegistry,
-        bus: Arc<SessionNotificationBus>,
+        publisher: Arc<dyn NotificationPublisher<SessionNotification>>,
         owners: Arc<dyn SessionOwners>,
     ) -> Self {
         Self {
             roster,
             tasks,
-            bus,
+            publisher,
             owners,
         }
     }
@@ -517,7 +519,7 @@ impl HostActivityPublisher {
             return;
         };
         for event in &events {
-            self.bus
+            self.publisher
                 .publish(host_activity(
                     &update.session_id,
                     &os_user,
@@ -597,7 +599,7 @@ impl HostActivityPublisher {
             },
         };
         let now_unix_ms = self.roster.deps.clock.now_unix_ms();
-        self.bus
+        self.publisher
             .publish(host_activity(
                 &handle.session_id,
                 &os_user,

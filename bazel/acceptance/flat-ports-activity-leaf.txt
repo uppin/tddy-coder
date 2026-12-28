@@ -22,7 +22,7 @@ test //packages/tddy-cli-sessions:test-tmux_exit_hook
 test //packages/tddy-demo-vm-service:tddy-demo-vm-service-unit
 test //packages/tddy-host-roster:tddy-host-roster-unit
 test //packages/tddy-host-roster:test-host_activity_diff_acceptance
-test //packages/tddy-host-roster:test-host_activity_publisher_acceptance
+test //packages/tddy-host-roster/whole/wiring-tests:test-host_activity_publisher_acceptance
 test //packages/tddy-host-roster:test-host_launch_install_acceptance
 test //packages/tddy-host-roster:test-host_launch_install_roster_acceptance
 test //packages/tddy-host-roster:test-host_launch_scripts_acceptance
@@ -31,7 +31,7 @@ test //packages/tddy-host-roster:test-host_launch_worktree_scripts_acceptance
 test //packages/tddy-host-roster:test-roster_entries_acceptance
 test //packages/tddy-host-roster:test-roster_live_view_acceptance
 test //packages/tddy-host-roster:test-session_dir_roster_source_acceptance
-test //packages/tddy-host-roster:test-session_owners
+test //packages/tddy-host-roster/whole/wiring-tests:test-session_owners
 test //packages/tddy-session-activity:tddy-session-activity-unit
 test //packages/tddy-session-activity:test-activity_watch_unit
 test //packages/tddy-session-activity:test-answer_refusal_messages
@@ -50,6 +50,8 @@ test //packages/tddy-session-activity:test-follow_unreachable_record
 test //packages/tddy-session-activity:test-fs_port
 test //packages/tddy-session-activity:test-group_stack_changed_activity
 test //packages/tddy-session-activity:test-hook_decision_question_permission
+test //packages/tddy-session-activity:test-hook_decision_unit
+test //packages/tddy-session-activity:test-hook_request_unit
 test //packages/tddy-session-activity:test-idle_transition_events_acceptance
 test //packages/tddy-session-activity:test-idle_transition_watch_kinds_acceptance
 test //packages/tddy-session-activity:test-idle_transitions_unit
@@ -62,6 +64,7 @@ test //packages/tddy-session-activity:test-own_session_ssh_key_acceptance
 test //packages/tddy-session-activity:test-pending_answers_unit
 test //packages/tddy-session-activity:test-pending_question_capture_acceptance
 test //packages/tddy-session-activity:test-pending_question_notice
+test //packages/tddy-session-activity/rules:tddy-session-activity-rules-unit
 test //packages/tddy-session-activity:test-permission_answer_acceptance
 test //packages/tddy-session-activity:test-permission_request_view
 test //packages/tddy-session-activity:test-pr_activity_acceptance

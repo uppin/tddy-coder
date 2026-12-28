@@ -118,12 +118,12 @@ pub struct SessionHookArgs {
 pub const DEFAULT_AWAIT_TIMEOUT_SECS: u64 = 125;
 
 /// Claude Code's `PermissionRequest` decision for an orchestrator's answer — what this hook prints.
-/// It lives in `tddy-session-activity`, which a target session's hook-log follower shares.
-pub use tddy_session_activity::hook_decision::permission_decision_json;
+/// It lives in `tddy-session-activity`'s interface, which a target session's hook-log follower shares.
+pub use tddy_session_activity_api::api::hook_decision::permission_decision_json;
 
 /// The `ReportSessionStatus` request the hook event in `stdin_json` becomes, or `None` for an
 /// event that maps to no status. The mapping itself lives in
-/// [`tddy_session_activity::hook_request`], beside the daemon handling it serves, so a target
+/// [`tddy_session_activity_api::api::hook_request`], beside the daemon handling it serves, so a target
 /// session's hook-log follower delivers with the same one.
 ///
 /// A `PreToolUse` that does not wait for an answer is the catch-all reporting hook: it maps to no
@@ -140,7 +140,7 @@ pub fn session_status_request(
     if hook_event_name == "PreToolUse" && !args.await_answer {
         return None;
     }
-    tddy_session_activity::hook_request::session_status_request(
+    tddy_session_activity_api::api::hook_request::session_status_request(
         &args.session,
         &args.hook_token,
         &args.os_user,
@@ -171,16 +171,16 @@ pub fn antigravity_guard_response_json(
             std::path::PathBuf::from(home).join(".gemini/antigravity-cli/mcp/tddy-tools")
         })
     });
-    match tddy_session_activity::antigravity_guard::evaluate_antigravity_orchestrator_guard(
+    match tddy_session_activity_rules::antigravity_guard::evaluate_antigravity_orchestrator_guard(
         stdin_json,
         cache.as_deref(),
     ) {
-        tddy_session_activity::antigravity_guard::AntigravityGuardDecision::Allow => {
+        tddy_session_activity_rules::antigravity_guard::AntigravityGuardDecision::Allow => {
             r#"{"decision":"allow"}"#.to_string()
         }
-        tddy_session_activity::antigravity_guard::AntigravityGuardDecision::Deny { reason } => {
-            serde_json::json!({"decision": "deny", "reason": reason}).to_string()
-        }
+        tddy_session_activity_rules::antigravity_guard::AntigravityGuardDecision::Deny {
+            reason,
+        } => serde_json::json!({"decision": "deny", "reason": reason}).to_string(),
     }
 }
 
@@ -362,7 +362,7 @@ mod transport;
 pub use transport::*;
 
 /// Pure mapping: Claude Code tool-use hook stdin JSON → a [`ReportAgentActivityRequest`], by
-/// [`tddy_session_activity::hook_request::agent_activity_request`] — the one mapping, shared
+/// [`tddy_session_activity_api::api::hook_request::agent_activity_request`] — the one mapping, shared
 /// with a target session's hook-log follower.
 fn agent_activity_request(
     hook_event_name: &str,
@@ -371,7 +371,7 @@ fn agent_activity_request(
     hook_token: &str,
     os_user: &str,
 ) -> Option<ReportAgentActivityRequest> {
-    tddy_session_activity::hook_request::agent_activity_request(
+    tddy_session_activity_api::api::hook_request::agent_activity_request(
         hook_event_name,
         stdin_json,
         session_id,
