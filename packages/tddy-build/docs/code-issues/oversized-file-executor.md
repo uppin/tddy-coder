@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-26 | 517 | first record; 507 before #1376, +10 (the filesystem port) |
+| 2026-12-28 | 517 | re-measured at the wrap of #1474 (`#flat-ports 4/16`): the PR restructured this package's parts (proto contract, api, whole wiring tests) but did not touch `executor.rs` |
 
 ## What the tool found
 

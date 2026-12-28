@@ -1,6 +1,14 @@
 # tddy-build architecture
 
-Standalone, Bazel-inspired, content-addressed build **engine** plus a wiring point for build plugins. Its only `tddy-*` dependencies are `tddy-actions` (tool definitions, `ActionSpec`) and `tddy-task` (the process runtime); it has **no sandbox dependency** — hermetic actions run through the `ActionSandbox` port, implemented in `tddy-daemon-sandbox` — and **no knowledge of any specific ecosystem target type** — `tddy-tools` and `tddy-coder` depend on it; `tddy-core` only exposes an extension point. The recipe crates (`tddy-build-rust`, `tddy-build-typescript`, `tddy-build-docker`, `tddy-build-buildroot`, `tddy-build-qemu`) depend on it and implement its plugin trait.
+Standalone, Bazel-inspired, content-addressed build **engine** plus a wiring point for build plugins. Its only `tddy-*` dependencies are `tddy-actions` (tool definitions, `ActionSpec`) and `tddy-task` (the process runtime); it has **no sandbox dependency** — hermetic actions run through the `ActionSandbox` port, implemented in `tddy-daemon-sandbox` — and **no knowledge of any specific ecosystem target type** — `tddy-tools` and `tddy-coder` depend on it; `tddy-core` only exposes an extension point. The recipe crates (`tddy-build-rust`, `tddy-build-typescript`, `tddy-build-docker`, `tddy-build-buildroot`, `tddy-build-qemu`) depend on the build's interface (`tddy-build/api`, the `tddy_build_api` crate) and implement its plugin trait; the engine itself they never name.
+
+## Parts of the crate
+
+`packages/tddy-build` is one cargo crate plus three flat-dependency parts:
+
+- **`proto/`** — the contract part `tddy-build-proto`: the build protocol — the generated proto types (`BuildAction`, `FileSet`, `OutputDecl`, the cache types) and their serde converters — and the build script that compiles them. A contract part because an `:api` cannot have a build script; it depends on no workspace crate.
+- **`api/`** — the interface, `//packages/tddy-build/api:api` (crate `tddy_build_api`): the plugin vocabulary every build plugin knows without the engine — `BuildPlugin`, `LowerContext`, `PluginRegistry`, `BuildError`, `BuildMode`, `OutputKind`, the manifest types, `resolve_target_metadata`, and the io helpers (`OutputSpec`, `srcs_to_inputs`, `outputs_to_decls`) — re-exporting the protocol from the contract part. The implementation depends on it and re-exports it (`pub use tddy_build_api::api`), so `tddy_build::api::Type` is the same type for every caller; the engine's own `pub use` keeps the old paths (`tddy_build::plugin::BuildPlugin`, …) working.
+- **`whole/`** — the wiring-tests-only part `tddy-build-whole`: the recipe plugins' `example_*` acceptance tests, which execute real builds. They drive the real engine with every plugin registered, over the fixtures under `whole/examples/` — a deep module may not depend on another deep module's implementation even in tests, so these live in a wiring part of their own.
 
 ## Manifests → open serde schema
 
@@ -8,8 +16,8 @@ Standalone, Bazel-inspired, content-addressed build **engine** plus a wiring poi
 
 - `manifest::load_build_manifest(yaml) -> BuildManifest` is the entry point; `BuildManifest`/`BuildTarget` carry `default` + `deny_unknown_fields`.
 - `TargetConfig` = `{ r#type: String, #[serde(flatten)] fields }`; the `type` key is extracted into `r#type`, so `fields` holds only the handler's keys.
-- Only `BuildAction` (the engine↔plugin contract + cache-key input) and the cache types stay proto, compiled by `build.rs`.
-- `serde_helpers`: string↔`i32` converters for `ActionType` (`command`/`copy`/`tool`) and `OutputKind` (`file`/`directory`, `dir` alias), wired onto the proto `BuildAction`/`OutputDecl` fields.
+- Only `BuildAction` (the engine↔plugin contract + cache-key input) and the cache types stay proto, compiled by the build script of the contract part `tddy-build-proto`.
+- `serde_helpers` (in the contract part): string↔`i32` converters for `ActionType` (`command`/`copy`/`tool`) and `OutputKind` (`file`/`directory`, `dir` alias), wired onto the proto `BuildAction`/`OutputDecl` fields.
 
 ### Proto schema (`proto/tddy/build/v1/`)
 - `actions.proto`: `BuildAction` (including `bool sandbox` — run this action hermetically), `FileSet`, `OutputDecl`, `ActionType`, `OutputKind`.
@@ -62,7 +70,7 @@ The engine instruments each seam with `log::` calls (discovery, lowering, cycle 
 | `tddy-build-buildroot` | `buildroot_image` | `make O=<out> <defconfig>` then `make O=<out>` in `buildroot_dir` |
 | `tddy-build-qemu` | `qemu_disk_image` | `qemu-img convert -f raw -O qcow2 <input> <output>` |
 
-Each crate ships an example `BUILD.yaml` under `examples/` and integration tests in `tests/` that exercise the plugin against real tooling.
+Each crate lowers its target types through the build's interface (`tddy-build/api`). The example `BUILD.yaml` fixtures and the `example_*` integration tests that exercise the plugins against real tooling live in the wiring part `tddy-build/whole`.
 
 ## Consumers
 
