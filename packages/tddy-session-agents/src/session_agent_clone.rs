@@ -870,8 +870,13 @@ impl CloneMirror {
                     spec.worktree_path.display()
                 ))
             })?;
-        let mirror = Mirror::open_or_create(&*spec.fs, &spec.worktree_path, marker)
-            .map_err(|e| Status::internal(e.to_string()))?;
+        let mirror = Mirror::open_or_create(
+            &*spec.fs,
+            spec.git.clone(),
+            &spec.worktree_path,
+            marker,
+        )
+        .map_err(|e| Status::internal(e.to_string()))?;
         // The transport-shim env var, only when this checkout was provisioned from the facilitating
         // daemon. `tddy-remote-git-repo` takes its daemon URL and session token as `--long` flags on
         // the `GIT_SSH_COMMAND` string, so a single env var carries both.

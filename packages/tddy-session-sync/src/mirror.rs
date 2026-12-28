@@ -91,6 +91,9 @@ impl std::error::Error for MirrorError {}
 pub struct Mirror {
     dest: PathBuf,
     marker: MirrorMarker,
+    /// The git every command in the mirror runs: resolved once by the wiring that started
+    /// the sync, not re-resolved from the environment per command.
+    git: tddy_git_exec_contract::GitProgram,
 }
 
 impl Mirror {
@@ -105,6 +108,7 @@ impl Mirror {
     /// session from its first tick.
     pub fn open_or_create(
         fs: &dyn tddy_fs_contract::Fs,
+        git: tddy_git_exec_contract::GitProgram,
         dest: &Path,
         marker: MirrorMarker,
     ) -> Result<Self, MirrorError> {
@@ -119,6 +123,7 @@ impl Mirror {
             return Ok(Self {
                 dest: dest.to_path_buf(),
                 marker: persisted,
+                git,
             });
         }
 
@@ -135,6 +140,7 @@ impl Mirror {
         let mirror = Self {
             dest: dest.to_path_buf(),
             marker,
+            git,
         };
         mirror.write_marker(fs)?;
         Ok(mirror)
@@ -259,16 +265,16 @@ impl Mirror {
     /// `Result` of the stdout, because a non-zero git is a refusal to some callers and an error to
     /// others — `git apply` failing is a reconcile, `git rev-parse` failing is not.
     fn git(&self, args: &[&str], stdin: &[u8]) -> Result<Output, MirrorError> {
-        let mut child = tddy_git_exec::git_command()
+        let mut child = self
+            .git
+            .command()
+            .args(args)
+            .current_dir(&self.dest)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .map_err(std::io::Error::from)
-            .and_then(|mut git| {
-                git.args(args)
-                    .current_dir(&self.dest)
-                    .stdin(Stdio::piped())
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::piped())
-                    .spawn()
-            })
             .map_err(|e| MirrorError::Io {
                 path: self.dest.clone(),
                 reason: format!("failed to run git {}: {e}", args.join(" ")),

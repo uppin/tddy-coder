@@ -130,7 +130,17 @@ async fn main() {
         }
     };
 
-    if let Err(failure) = run(&credentials, attached, std::sync::Arc::new(tddy_fs::DiskFs)).await {
+    // The git every command of the sync runs: resolved once here, at the program's entry point.
+    let git = match tddy_git_exec::resolved_git_program() {
+        Ok(git) => git,
+        Err(e) => {
+            eprintln!("tddy-session-sync: cannot resolve git: {e}");
+            std::process::exit(RUN_FAILURE_EXIT_CODE);
+        }
+    };
+    if let Err(failure) =
+        run(&credentials, attached, std::sync::Arc::new(tddy_fs::DiskFs), git).await
+    {
         eprintln!("tddy-session-sync: {failure}");
     }
     // Non-zero either way. A session being mirrored has no completion, so returning from `run` at

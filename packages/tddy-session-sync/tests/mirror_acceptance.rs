@@ -91,7 +91,7 @@ fn a_delta_at(seq: u64, base_commit: &str, patch: Vec<u8>) -> Delta {
 
 /// The error an operation produced, for a test that is about the refusal rather than the result.
 fn refused(dest: &Path, marker: MirrorMarker) -> MirrorError {
-    match Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest, marker) {
+    match Mirror::open_or_create(&tddy_fs_testing::DiskFs, tddy_workspace_bins::git_stub::git_program(), dest, marker) {
         Err(e) => e,
         Ok(_) => panic!("expected {} to be refused", dest.display()),
     }
@@ -107,7 +107,12 @@ fn adopts_an_empty_destination() {
     let dest = tempfile::tempdir().expect("tempdir");
 
     // When
-    let mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must adopt");
 
     // Then
@@ -141,7 +146,12 @@ fn refuses_a_destination_marked_for_another_session() {
         session_id: "1780828020298-zzz".to_string(),
         ..a_marker()
     };
-    Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), other)
+    Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            other,
+        )
         .expect("must adopt for the other session");
 
     // When it is opened for ours
@@ -167,10 +177,21 @@ fn reopens_a_destination_it_already_owns() {
         last_head_commit: "c0ffee".to_string(),
         ..a_marker()
     };
-    Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), marker).expect("must adopt");
+    Mirror::open_or_create(
+        &tddy_fs_testing::DiskFs,
+        tddy_workspace_bins::git_stub::git_program(),
+        dest.path(),
+        marker,
+    )
+    .expect("must adopt");
 
     // When it is opened again
-    let mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must reopen");
 
     // Then the persisted progress is what it resumes from, not the freshly built marker —
@@ -188,7 +209,12 @@ fn applies_a_delta_that_follows_the_last_one() {
     // Given a mirror at seq 0
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
-    let mut mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mut mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must open");
 
     // When
@@ -215,7 +241,12 @@ fn applies_one_delta_once_when_several_calls_share_a_tick() {
     // Given a mirror that has applied tick 1
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
-    let mut mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mut mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must open");
     let delta = a_delta_at(1, &head, a_patch_adding("new.txt", "hello\n"));
     mirror
@@ -244,7 +275,12 @@ fn reconciles_when_a_sequence_number_is_missing() {
             ..a_marker()
         },
     );
-    let mut mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mut mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must open");
 
     // When tick 3 arrives, so tick 2 was lost in transit
@@ -271,7 +307,12 @@ fn reconciles_when_a_delta_was_cut_from_another_commit() {
     // Given a mirror on one commit
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
-    let mut mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mut mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must open");
 
     // When a delta cut from a different commit arrives
@@ -302,7 +343,12 @@ fn reconciles_when_a_patch_does_not_apply() {
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
     std::fs::write(dest.path().join("new.txt"), "something else entirely\n").expect("drift");
-    let mut mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mut mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must open");
 
     // When a patch that creates that same file arrives
@@ -329,7 +375,12 @@ fn leaves_the_mirror_untouched_when_a_patch_is_rejected() {
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
     std::fs::write(dest.path().join("new.txt"), "something else entirely\n").expect("drift");
-    let mut mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mut mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must open");
 
     // When the patch is rejected
@@ -392,7 +443,12 @@ fn records_progress_in_the_marker_so_a_restart_resumes_rather_than_replays() {
     // Given a mirror that has applied a delta
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
-    let mut mirror = Mirror::open_or_create(&tddy_fs_testing::DiskFs, dest.path(), a_marker())
+    let mut mirror = Mirror::open_or_create(
+            &tddy_fs_testing::DiskFs,
+            tddy_workspace_bins::git_stub::git_program(),
+            dest.path(),
+            a_marker(),
+        )
         .expect("must open");
     mirror
         .apply(

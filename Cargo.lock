@@ -15292,6 +15292,7 @@ dependencies = [
  "env_logger",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec",
  "tddy-livekit",
  "tddy-session-sync",
  "tokio",

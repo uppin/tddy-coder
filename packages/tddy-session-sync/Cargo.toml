@@ -32,7 +32,7 @@ serde_json = "1"
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tokio = { version = "1", features = ["full"] }
-tddy-git-exec = { path = "../tddy-git-exec", features = ["tokio"] }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract", features = ["tokio"] }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

@@ -399,6 +399,7 @@ impl AMirroredSession {
                 attached,
                 Arc::new(LocalRepoRemote(repo_path)),
                 tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
             )
             .await
             {
