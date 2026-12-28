@@ -51,28 +51,20 @@ async fn send<I: Message>(
     mut messages: mpsc::Receiver<I>,
 ) {
     let guest = room.local_participant();
-    // Named in every request: the program may get the first one before it has seen this participant join.
-    let sender_identity = Some(guest.identity().to_string());
-    let publish = |request: RpcRequest| {
-        guest.publish_data(DataPacket {
-            payload: RpcRequest {
-                request_id: REQUEST_ID,
-                client_epoch: CLIENT_EPOCH,
-                sender_identity: sender_identity.clone(),
-                ..request
-            }
-            .encode_to_vec(),
-            topic: Some(TOPIC.to_string()),
-            reliable: true,
-            destination_identities: vec![program.clone()],
-        })
+    let blank = RpcRequest {
+        request_id: REQUEST_ID,
+        client_epoch: CLIENT_EPOCH,
+        // Named in every request: the program may get the first one before it has seen this participant join.
+        sender_identity: Some(guest.identity().to_string()),
+        ..Default::default()
     };
+    let publish = |request: RpcRequest| guest.publish_data(packet(&request, &program));
     let mut opening = Some(opening);
     while let Some(message) = messages.recv().await {
         let request = RpcRequest {
             request_message: message.encode_to_vec(),
             call_metadata: opening.take(),
-            ..Default::default()
+            ..blank.clone()
         };
         // A failure closes the channel, which the next message sent by the test reports.
         if publish(request).await.is_err() {
@@ -81,10 +73,19 @@ async fn send<I: Message>(
     }
     let _ = publish(RpcRequest {
         end_of_stream: true,
-        ..Default::default()
+        ..blank
     })
     .await;
     let _ = room.close().await;
+}
+
+fn packet(request: &RpcRequest, program: &ParticipantIdentity) -> DataPacket {
+    DataPacket {
+        payload: request.encode_to_vec(),
+        topic: Some(TOPIC.to_string()),
+        reliable: true,
+        destination_identities: vec![program.clone()],
+    }
 }
 
 async fn receive<O: Message + Default>(
@@ -94,44 +95,43 @@ async fn receive<O: Message + Default>(
 ) {
     let mut packets = Reassembler::default();
     while let Some(event) = events.recv().await {
-        let payload = match event {
+        let answer = match event {
             RoomEvent::DataReceived {
                 payload,
                 topic,
                 participant: Some(sender),
                 ..
-            } if topic.as_deref() == Some(TOPIC) && sender.identity() == program => payload,
+            } if topic.as_deref() == Some(TOPIC) && sender.identity() == program => packets
+                .accept(Arc::unwrap_or_clone(payload))
+                .and_then(|message| message.map_or(Ok(Answer::Part), |bytes| answer_in(&bytes))),
             RoomEvent::ParticipantDisconnected(gone) if gone.identity() == program => {
-                let _ = incoming.send(Err("the program left the room".to_string()));
-                return;
+                Err("the program left the room".to_string())
             }
             _ => continue,
         };
-        let message = match packets.accept(Arc::unwrap_or_clone(payload)) {
-            Ok(Some(message)) => message,
-            Ok(None) => continue,
-            Err(error) => {
-                let _ = incoming.send(Err(error));
-                return;
-            }
+        let item = match answer {
+            Ok(Answer::Part) => continue,
+            Ok(Answer::End) => return,
+            Ok(Answer::Message(message)) => Ok(message),
+            Err(error) => Err(error),
         };
-        match response_message(&message) {
-            Ok(Some(response)) => {
-                if incoming.send(Ok(response)).is_err() {
-                    return;
-                }
-            }
-            Ok(None) => return,
-            Err(error) => {
-                let _ = incoming.send(Err(error));
-                return;
-            }
+        let failed = item.is_err();
+        if incoming.send(item).is_err() || failed {
+            return;
         }
     }
 }
 
-/// The message of a response, or `None` when the program ended the call.
-fn response_message<O: Message + Default>(bytes: &[u8]) -> Result<Option<O>, String> {
+/// What a packet of the program brings.
+enum Answer<O> {
+    /// A part of a message that is not whole yet.
+    Part,
+    Message(O),
+    /// The program ended the call.
+    End,
+}
+
+fn answer_in<O: Message + Default>(bytes: &[u8]) -> Result<Answer<O>, String> {
     let undecodable =
         |error: prost::DecodeError| format!("a response that is no protobuf: {error}");
     let response = RpcResponse::decode(bytes).map_err(undecodable)?;
@@ -139,9 +139,9 @@ fn response_message<O: Message + Default>(bytes: &[u8]) -> Result<Option<O>, Str
         return Err(format!("{}: {}", error.code, error.message));
     }
     if response.end_of_stream && response.response_message.is_empty() {
-        return Ok(None);
+        return Ok(Answer::End);
     }
     O::decode(response.response_message.as_slice())
-        .map(Some)
+        .map(Answer::Message)
         .map_err(undecodable)
 }

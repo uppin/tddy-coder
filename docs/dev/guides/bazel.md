@@ -418,8 +418,8 @@ nonhermetic_tests = {
 Such a target is listed once per capability (`nonhermetic-test <tag> <label>`), in the acceptance lists
 and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` config:
 
-- **`--config=livekit`** (`nonhermetic_tag = "livekit"`): the 37 suites that join a LiveKit server
-  (`tddy-livekit-compat-tests`, the testkit's own, and the daemon, session-lifecycle and
+- **`--config=livekit`** (`nonhermetic_tag = "livekit"`): the 36 suites that join a LiveKit server
+  (`tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own, and the daemon, session-lifecycle and
   worktree-service ones). The server is `LIVEKIT_TESTKIT_WS_URL`'s to name;
   `scripts/bazel-livekit.sh [<label>…]` starts or reuses one, runs the set (`--config=livekit`, four
   tests at a time against the server) and stops what it started — a failed run included. Run by hand

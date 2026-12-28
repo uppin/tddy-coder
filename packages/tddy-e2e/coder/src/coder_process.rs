@@ -1,6 +1,7 @@
 //! The `tddy-coder` program, started with the stub agent in a git repository of its own.
 
 use std::fs::File;
+use std::future::Future;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -23,6 +24,8 @@ use crate::terminal::Terminal;
 
 /// How long a start or a connect may take before it fails.
 const WAIT: Duration = Duration::from_secs(10);
+/// How often the program and its log are looked at.
+const POLL: Duration = Duration::from_millis(20);
 const ANNOUNCEMENT: &str = "gRPC server listening on ";
 /// The variable Bazel sets to the program under test.
 const PROGRAM_ENV: &str = "CARGO_BIN_EXE_tddy-coder";
@@ -129,11 +132,12 @@ impl CoderLaunch {
         };
 
         CoderProcess {
-            _program: program,
+            program,
             stdin,
             stdout,
             grpc_port,
-            _dir: place.dir,
+            seat: self.seat,
+            place,
         }
     }
 
@@ -153,11 +157,12 @@ impl CoderLaunch {
         let mut program = Program::InATerminal(child);
         let grpc_port = announced_grpc_port(&mut program, &place).await;
         let coder = CoderProcess {
-            _program: program,
+            program,
             stdin: None,
             stdout: None,
             grpc_port: Some(grpc_port),
-            _dir: place.dir,
+            seat: self.seat,
+            place,
         };
         (coder, terminal)
     }
@@ -209,6 +214,7 @@ impl CoderLaunch {
 }
 
 /// The programs and directories of one start.
+#[derive(Debug)]
 struct Workplace {
     program: PathBuf,
     git: PathBuf,
@@ -273,22 +279,72 @@ impl Program {
             Program::InATerminal(child) => child.ended(),
         }
     }
+
+    /// Waits for `ready`. Panics with what the program wrote to stderr when the program ends first, or when `ready` takes
+    /// longer than `limit`; `what` names it in the message.
+    async fn runs_until<T>(
+        &mut self,
+        place: &Workplace,
+        what: &str,
+        limit: Duration,
+        ready: impl Future<Output = T>,
+    ) -> T {
+        let end = async {
+            loop {
+                if let Some(status) = self.ended() {
+                    return status;
+                }
+                tokio::time::sleep(POLL).await;
+            }
+        };
+        tokio::select! {
+            outcome = tokio::time::timeout(limit, ready) => outcome.unwrap_or_else(|_| {
+                panic!("tddy-coder did not {what} within {limit:?}:\n{}", place.last_words())
+            }),
+            status = end => {
+                panic!("tddy-coder ended ({status}) and did not {what}:\n{}", place.last_words())
+            }
+        }
+    }
 }
 
 /// A running `tddy-coder`. Dropping it stops the program and deletes its repository, data and session.
 ///
-/// The fields `_program` and `_dir` are held for their drop: the program is killed before the directory it writes to is
-/// deleted, because the fields drop in declaration order.
+/// `program` comes before `place`, as fields drop in declaration order: the program is killed before the directory it writes
+/// to is deleted.
 #[derive(Debug)]
 pub struct CoderProcess {
-    _program: Program,
+    program: Program,
     stdin: Option<ChildStdin>,
     stdout: Option<ChildStdout>,
     grpc_port: Option<u16>,
-    _dir: tempfile::TempDir,
+    seat: Option<Seat>,
+    place: Workplace,
 }
 
 impl CoderProcess {
+    /// Its place in the LiveKit room it was started for.
+    ///
+    /// Panics when it was started for none.
+    pub fn seat(&self) -> &Seat {
+        self.seat
+            .as_ref()
+            .expect("a coder started without in_room has no place in a room")
+    }
+
+    /// Waits for `ready`, which another rig sees from outside the program. Panics with what the program wrote to stderr when
+    /// it ends first, or when `ready` takes longer than `limit`; `what` completes "tddy-coder did not …".
+    pub async fn runs_until<T>(
+        &mut self,
+        what: &str,
+        limit: Duration,
+        ready: impl Future<Output = T>,
+    ) -> T {
+        self.program
+            .runs_until(&self.place, what, limit, ready)
+            .await
+    }
+
     /// A `TddyRemote/Stream` call over gRPC. The program has subscribed it to its events when this returns.
     pub async fn remote_over_grpc(&self) -> RemoteStream {
         let mut client = TddyRemoteClient::new(self.connect().await);
@@ -392,32 +448,21 @@ fn create_repository(git: &Path, repo: &Path) {
 }
 
 /// The port the program announces once its gRPC listener is bound: a readiness signal, so the connect that follows needs
-/// no retry. Fails at once, with the program's stderr, when the program exits first.
+/// no retry.
 async fn announced_grpc_port(program: &mut Program, place: &Workplace) -> u16 {
-    let log = &place.session.join("logs").join("debug.log");
-    let found = tokio::time::timeout(WAIT, async {
+    let log = place.session.join("logs").join("debug.log");
+    let announced = async {
         loop {
-            if let Some(status) = program.ended() {
-                panic!(
-                    "tddy-coder exited with {status} before it announced its gRPC port:\n{}",
-                    place.last_words()
-                );
-            }
-            let contents = tokio::fs::read_to_string(log).await.unwrap_or_default();
+            let contents = tokio::fs::read_to_string(&log).await.unwrap_or_default();
             if let Some(port) = announced_port_in(&contents) {
                 return port;
             }
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            tokio::time::sleep(POLL).await;
         }
-    })
-    .await;
-    found.unwrap_or_else(|_| {
-        panic!(
-            "no `{ANNOUNCEMENT}` line in {} within {WAIT:?}:\n{}",
-            log.display(),
-            place.last_words()
-        )
-    })
+    };
+    program
+        .runs_until(place, "announce its gRPC port", WAIT, announced)
+        .await
 }
 
 /// The port in the first complete line that announces one. A line still being written is left for the next look, as half

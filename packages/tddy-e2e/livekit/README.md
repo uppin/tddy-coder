@@ -6,7 +6,9 @@ participant, as the web client does. It links the `tddy-e2e-coder` rig, the wire
 
 - `a_room()` is a room of its own on the server `LIVEKIT_TESTKIT_WS_URL` names. `.seat(identity)` is what a program needs to
   join it (`CoderLaunch::in_room`), `.join(identity)` joins it from the test.
-- `Guest::terminal_of(identity)` is the `Terminal` of the `tddy-e2e-coder` rig, over the room's data channel.
-- A message larger than one packet travels in several frames. The rig splits and joins them itself (`src/chunks.rs`).
+- `Guest::terminal_of(&mut coder)` is the `Terminal` of the `tddy-e2e-coder` rig, over the room's data channel. It waits until
+  the program is in the room, and fails with the program's stderr when the program ends first.
+- A message of the program larger than one packet arrives in parts, which the rig joins itself (`src/chunks.rs`). The rig
+  sends keys and sizes only, so it splits nothing.
 
 Run: `scripts/bazel-livekit.sh //packages/tddy-e2e/livekit:all`.

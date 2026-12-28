@@ -6,9 +6,8 @@ use std::time::Duration;
 use livekit::prelude::{ParticipantIdentity, RoomEvent, RoomOptions};
 use livekit_api::access_token::{AccessToken, VideoGrants};
 use tokio::sync::mpsc;
-use tokio::time::timeout;
 
-use tddy_e2e_coder::{Seat, Terminal};
+use tddy_e2e_coder::{CoderProcess, Seat, Terminal};
 
 use crate::call;
 
@@ -86,11 +85,12 @@ pub struct Guest {
 }
 
 impl Guest {
-    /// A terminal of the program that joins, or has joined, the room as `identity`. It has 24 rows of 80 columns until it
-    /// is resized.
-    pub async fn terminal_of(mut self, identity: &str) -> Terminal {
-        let program = ParticipantIdentity::from(identity.to_string());
-        self.wait_for(&program).await;
+    /// A terminal of the program, once it has joined the room. It has 24 rows of 80 columns until it is resized.
+    pub async fn terminal_of(mut self, coder: &mut CoderProcess) -> Terminal {
+        let program = ParticipantIdentity::from(coder.seat().identity.clone());
+        coder
+            .runs_until("join the room", JOIN_WAIT, self.sees(&program))
+            .await;
         let (input, output) = call::open(
             self.room,
             program,
@@ -100,14 +100,10 @@ impl Guest {
         Terminal::attached(input, output).await
     }
 
-    async fn wait_for(&mut self, identity: &ParticipantIdentity) {
-        let joined = timeout(JOIN_WAIT, async {
-            while !self.room.remote_participants().contains_key(identity) {
-                assert!(self.events.recv().await.is_some(), "the room was closed");
-            }
-        });
-        if joined.await.is_err() {
-            panic!("{identity} did not join the room within {JOIN_WAIT:?}");
+    /// Returns once `identity` is in the room.
+    async fn sees(&mut self, identity: &ParticipantIdentity) {
+        while !self.room.remote_participants().contains_key(identity) {
+            assert!(self.events.recv().await.is_some(), "the room was closed");
         }
     }
 }
