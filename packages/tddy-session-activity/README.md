@@ -46,6 +46,12 @@ A session's first activity delta is tick **1**, not 0, so it is distinguishable 
 the proto, because the consumer is `tddy-session-sync` — a standalone binary that must not acquire
 this crate's dependency tree for three symbols.
 
+The crate's reusable surface is split into two parts beside the implementation, both re-exported so
+every old path keeps resolving: `api/` (`tddy_session_activity_api`) — the hook request / decision
+codecs, the host's process-table probes and the `NotificationPublisher` / `SessionLabels` ports a
+leaf crate consumes — and `rules/` (`tddy_session_activity_rules`) — the pure hook-status
+vocabulary, the active/idle transitions and the Antigravity guard.
+
 `tddy-coder`'s session participant is the **second server** of four of these methods, for
 LiveKit-routed sessions, at the same coordinate.
 
