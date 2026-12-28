@@ -2,6 +2,10 @@
 //! sessions dirs, so the `host` activities reach their owner without any roster call having
 //! happened — including a lifecycle task's ending delivered after a restart.
 //!
+//! A wiring test, not a `tddy-host-roster` test of its own: the label comes from the shared rule
+//! (the `SessionLabels` port the daemon wires), whose implementation is the activity handling's —
+//! a deep module's implementation this crate's own tests may not name.
+//!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-activities.md
 
 use std::path::PathBuf;
@@ -10,6 +14,7 @@ use std::sync::Arc;
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_host_roster::activity::SessionOwners;
 use tddy_host_roster::ConfiguredSessionOwners;
+use tddy_session_activity::session_notification_publishing::SessionLabelRule;
 
 const ORCHESTRATOR: &str = "orchestrator-1";
 
@@ -66,6 +71,7 @@ impl TheOwners {
     fn owners(&self) -> ConfiguredSessionOwners {
         let users = self.users.clone();
         let bases = self.bases.clone();
+        let fs = tddy_fs_testing::disk_fs();
         ConfiguredSessionOwners::new(
             tddy_fs_testing::disk_fs(),
             Arc::new(move || users.clone()),
@@ -75,6 +81,8 @@ impl TheOwners {
                     .find(|(user, _)| *user == os_user)
                     .map(|(_, base)| base.clone())
             }),
+            // The shared label rule as the daemon wires it: from the disk, no coding agents asked.
+            Arc::new(SessionLabelRule::new(fs, None)),
         )
     }
 }
@@ -199,9 +207,10 @@ fn a_session_held_only_by_the_filesystem_port_is_owned() {
     fs.create_dir_all(&std::path::Path::new("/in-memory/ada/sessions").join(ORCHESTRATOR))
         .expect("the session dir");
     let owners = ConfiguredSessionOwners::new(
-        fs,
+        fs.clone(),
         Arc::new(|| vec!["ada".to_string()]),
         Arc::new(|os_user: &str| Some(PathBuf::from("/in-memory").join(os_user))),
+        Arc::new(SessionLabelRule::new(fs, None)),
     );
 
     // When

@@ -5,6 +5,10 @@ use std::sync::Arc;
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::Status;
 
+// The label port lives in the crate's interface (`api::session_labels`); `lib.rs` re-exports it
+// at the crate root, so every implementor keeps its path.
+use crate::SessionLabels;
+
 /// Resolves a session token to the OS user that owns it, or to the refusal.
 ///
 /// A `Result` rather than the kernel's `Option`-returning
@@ -19,19 +23,6 @@ pub type OsUserResolver = Arc<dyn Fn(&str) -> Result<String, Status> + Send + Sy
 /// The `usage:` binding of a coding agent spec, by spec id — the daemon's registry, handed over as
 /// data so this crate never learns one agent from another. `None` for a spec that declares none.
 pub type UsageBindings = Arc<dyn Fn(&str) -> Option<tddy_usage::UsageSection> + Send + Sync>;
-
-/// A session's display label, as every surface on this host names it.
-///
-/// A port rather than a rule this crate applies, because the label falls back to the workflow goal
-/// out of `session_list_enrichment` — the module that serves `ListSessions`, family C, which stays
-/// in `tddy-daemon`. Re-deriving it here from a different source would name sessions correctly
-/// right up until the two disagreed, and the whole point of the shared rule is that the chat, the
-/// drawer and this notification cannot disagree.
-pub trait SessionLabels: Send + Sync {
-    /// The label `session_id` is shown under, read from `sessions_base`. Never fails: a label is
-    /// display text, and a session directory that cannot be read still has a short id.
-    fn label_for(&self, sessions_base: &std::path::Path, session_id: &str) -> String;
-}
 
 /// Which slice of a tick's diff a delta lookup asks for.
 ///

@@ -12504,6 +12504,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-graph",
+ "tddy-session-activity-rules",
  "tddy-session-store",
  "tddy-workflow",
  "tempfile",
@@ -13304,7 +13305,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-rpc",
  "tddy-service-interface",
- "tddy-session-activity",
  "tddy-vm",
  "tddy-workflow-recipes",
  "tokio",
@@ -13637,6 +13637,23 @@ dependencies = [
  "tddy-session-activity",
  "tddy-task",
  "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-host-roster-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "tddy-core",
+ "tddy-daemon-kernel",
+ "tddy-fs-testing",
+ "tddy-host-roster",
+ "tddy-host-service",
+ "tddy-remote-shell-testing",
+ "tddy-session-activity",
+ "tddy-task",
  "tempfile",
  "tokio",
 ]
@@ -14723,6 +14740,7 @@ dependencies = [
  "tddy-projects",
  "tddy-rpc",
  "tddy-service",
+ "tddy-session-activity-rules",
  "tddy-session-files",
  "tddy-tool-engine",
  "tddy-usage",
@@ -14733,6 +14751,15 @@ dependencies = [
  "tokio",
  "tonic 0.12.3",
  "uuid",
+]
+
+[[package]]
+name = "tddy-session-activity-rules"
+version = "0.1.0"
+dependencies = [
+ "rstest 0.24.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -15559,7 +15586,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox-runner",
  "tddy-service-interface",
- "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-tool-client",
  "tddy-ssh-key",
  "tddy-stdio-testing",

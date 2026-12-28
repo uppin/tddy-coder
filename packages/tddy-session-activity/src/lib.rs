@@ -17,6 +17,10 @@
 //! [`tddy_service::session_activity::next_tick`] for why — and is re-exported here because this is
 //! the crate that stamps the ticks.
 
+// The interface: the `tddy_session_activity_api` crate, built from the `api/` directory beside this
+// file. The implementation depends on it and re-exports it.
+pub use tddy_session_activity_api::api;
+
 pub mod answer_wait;
 pub mod answers;
 pub mod antigravity_guard;
@@ -55,6 +59,7 @@ pub mod trunk_watch;
 pub mod user_sessions_path;
 pub mod work_queue_activity;
 
+pub use crate::api::session_labels::SessionLabels;
 pub use crate::service::ports::ActivityPorts;
 pub use crate::service::ports::DeltaLookup;
 pub use crate::service::ports::DeltaScope;
@@ -62,7 +67,6 @@ pub use crate::service::ports::MeasuredDelta;
 pub use crate::service::ports::NoSessionDeltaStores;
 pub use crate::service::ports::OsUserResolver;
 pub use crate::service::ports::SessionDeltaStores;
-pub use crate::service::ports::SessionLabels;
 pub use service::{
     ActivityServiceImpl, AnswerWaitPorts, TranscriptLine, SESSION_NOT_REGISTERED_YET,
 };

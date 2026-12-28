@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use tddy_session_activity::session_notification_publishing::resolve_session_label;
+use tddy_session_activity_api::api::session_labels::SessionLabels;
 
 use crate::activity::SessionOwners;
 use crate::roster::SessionsBaseOf;
@@ -19,12 +19,14 @@ pub type OsUsersOf = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 /// working with no roster call having happened — in particular for a lifecycle task's ending
 /// delivered after a restart, where no roster memory exists to read.
 ///
-/// The label comes from [`resolve_session_label`], the shared rule: a session whose metadata is
-/// unreadable is still owned (its directory proves it) and is named by the short session id, the
-/// same grace a notification raised on a hook outracing session creation gets.
+/// The label comes from the injected [`SessionLabels`] port, the shared rule: a session whose
+/// metadata is unreadable is still owned (its directory proves it) and is named by the short
+/// session id, the same grace a notification raised on a hook outracing session creation gets.
 pub struct ConfiguredSessionOwners {
     os_users_of: OsUsersOf,
     sessions_base_of: SessionsBaseOf,
+    /// Where a session's label is read from — the same rule the drawer names sessions by.
+    labels: Arc<dyn SessionLabels>,
     /// Where the session dirs are looked up and a session's label is read from.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -34,11 +36,13 @@ impl ConfiguredSessionOwners {
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         os_users_of: OsUsersOf,
         sessions_base_of: SessionsBaseOf,
+        labels: Arc<dyn SessionLabels>,
     ) -> Self {
         Self {
             fs,
             os_users_of,
             sessions_base_of,
+            labels,
         }
     }
 }
@@ -53,10 +57,7 @@ impl SessionOwners for ConfiguredSessionOwners {
             if !crate::is_dir(&*self.fs, &dir) {
                 continue;
             }
-            return Some((
-                os_user,
-                resolve_session_label(&self.fs, None, &base, session_id),
-            ));
+            return Some((os_user, self.labels.label_for(&base, session_id)));
         }
         None
     }

@@ -7,6 +7,8 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-activities.md
 
+/// The fixture `tddy-host-roster`'s own suites build on.
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

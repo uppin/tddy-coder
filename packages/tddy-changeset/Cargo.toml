@@ -30,6 +30,9 @@ tddy-graph = { path = "../tddy-graph" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The changeset record values and their file codecs this crate stores; its `:api` re-exports them.
 tddy-changeset-format = { path = "format" }
+# The hook-status vocabulary this crate re-exports at its old `session_activity` path — the crate's
+# pure rules, a library part so this edge stays a shallow one.
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
