@@ -7,32 +7,13 @@
 
 use std::sync::Arc;
 
+pub use tddy_daemon_kernel_api::api::RpcActivity;
 pub use tddy_task_idle::IdleTimeoutTracker;
 
-/// What every RPC handler bumps so a relay daemon does not shut itself down mid-session: the
-/// daemon's idle tracker, when it has one.
-///
-/// Shared, not copied: `Clone` hands out the same tracker, so the session host and every family
-/// handler built from it (`tddy-daemon-rpc`) record onto the one clock the relay's idle monitor
-/// reads.
-#[derive(Clone, Default)]
-pub struct RpcActivity {
-    idle_tracker: Option<Arc<IdleTimeoutTracker>>,
-}
-
-impl RpcActivity {
-    /// Activity recorded onto `tracker`.
-    #[must_use]
-    pub fn on(tracker: Arc<IdleTimeoutTracker>) -> Self {
-        Self {
-            idle_tracker: Some(tracker),
-        }
-    }
-
-    /// Record one RPC call, if a tracker is attached.
-    pub fn record(&self) {
-        if let Some(ref tracker) = self.idle_tracker {
-            tracker.record_activity();
-        }
-    }
+/// Activity recorded onto `tracker`: the [`RpcActivity`] every RPC handler bumps so a relay
+/// daemon does not shut itself down mid-session. The bump and the clock are separate values —
+/// the clock is this crate's, the bump the interface's — so a service that only records needs
+/// no dependency on the tracker.
+pub fn rpc_activity_on(tracker: Arc<IdleTimeoutTracker>) -> RpcActivity {
+    RpcActivity::recording(move || tracker.record_activity())
 }
