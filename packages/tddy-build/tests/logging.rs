@@ -7,6 +7,7 @@ use tddy_build::discovery::discover_build_manifests_on;
 use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
+use tddy_task_contract::MemTasks;
 
 static LOG_BUFFER: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 
@@ -97,7 +98,10 @@ async fn engine_logs_discovery_lowering_cache_and_cycles() {
 
     // When — first run: lowering + cache miss + execution
     let graph = BuildGraph::from_manifests(manifests).expect("graph");
-    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
+    let opts = ExecuteOptions::on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let registry = PluginRegistry::new();
     let first = execute_target(
         root,

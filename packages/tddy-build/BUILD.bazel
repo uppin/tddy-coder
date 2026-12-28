@@ -5,10 +5,14 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-actions",
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
     ],
     # build.rs compiles the action and cache protos with prost-build.
     build_script = True,
     protoc = True,
-    dev_deps = ["//packages/tddy-fs-testing"],
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        # The in-memory fake of the `Tasks` port the engine's tests spawn actions through.
+        "//packages/tddy-task/contract:tddy-task-contract",
+    ],
 )

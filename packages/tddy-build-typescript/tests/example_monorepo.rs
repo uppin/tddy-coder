@@ -10,6 +10,7 @@ use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
 use tddy_build_typescript::TypeScriptPlugin;
+use tddy_task_contract::MemTasks;
 
 fn example_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/monorepo")
@@ -107,7 +108,10 @@ async fn ts_monorepo_builds_with_real_bun() {
         dir.path(),
         &graph,
         "web:build",
-        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &ExecuteOptions::on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            std::sync::Arc::new(MemTasks::new()),
+        ),
         tddy_build::BuildMode::Compile,
         &registry(),
     )
@@ -132,7 +136,10 @@ async fn ts_cache_hits_then_misses_after_source_edit() {
 
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
+    let opts = ExecuteOptions::on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let reg = registry();
     let graph = load(dir.path());
 

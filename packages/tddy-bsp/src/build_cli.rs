@@ -99,7 +99,11 @@ pub async fn run_build_list(fs: Arc<dyn Fs>, args: BuildListArgs) -> Result<()> 
     Ok(())
 }
 
-pub async fn run_build(fs: Arc<dyn Fs>, args: BuildArgs) -> Result<()> {
+pub async fn run_build(
+    fs: Arc<dyn Fs>,
+    tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    args: BuildArgs,
+) -> Result<()> {
     let repo_dir = resolve_repo_dir(&args.repo_dir)?;
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
         // The relayed build runs in the session's process, which does not take this flag: running
@@ -117,7 +121,7 @@ pub async fn run_build(fs: Arc<dyn Fs>, args: BuildArgs) -> Result<()> {
         no_cache: args.no_cache,
         dry_run: args.dry_run,
         hermetic: args.hermetic,
-        ..ExecuteOptions::on(fs)
+        ..ExecuteOptions::on(fs, tasks)
     };
     let value = build_json_with_tools(
         &repo_dir,

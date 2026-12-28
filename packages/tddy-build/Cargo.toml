@@ -25,11 +25,15 @@ uuid = { version = "1", features = ["v7"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process", "fs", "sync", "time", "io-util"] }
 futures = "0.3"
 tddy-actions = { path = "../tddy-actions" }
+# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
+# re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# The in-memory fake of the `Tasks` port the engine's tests spawn actions through.
+tddy-task-contract = { path = "../tddy-task/contract" }
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tddy-testing-commons = { path = "../tddy-testing-commons" }

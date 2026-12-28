@@ -343,7 +343,13 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
             tddy_bsp::build_cli::run_build_list(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
         }
         Some(Subcommand::Build(s)) => {
-            tddy_bsp::build_cli::run_build(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+            tddy_bsp::build_cli::run_build(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                    as std::sync::Arc<dyn tddy_task::TasksFactory>,
+                s,
+            )
+            .await?
         }
         Some(Subcommand::PtyRelay(s)) => pty_relay::run_pty_relay(*s, connector).await?,
         Some(Subcommand::Remote(s)) => remote_cli::run_remote(&tddy_fs::DiskFs, s).await?,

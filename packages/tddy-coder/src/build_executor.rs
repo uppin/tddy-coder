@@ -13,6 +13,9 @@ use tddy_core::toolcall::{register_build_executor, BuildExecutor, BuildListQuery
 
 struct TddyBuildExecutor {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The source of the task registry each action's build run spawns on, handed in by the
+    /// session owner's wiring.
+    tasks: std::sync::Arc<dyn tddy_task::api::TasksFactory>,
 }
 
 impl BuildExecutor for TddyBuildExecutor {
@@ -47,12 +50,19 @@ impl BuildExecutor for TddyBuildExecutor {
                 opts.dry_run,
                 tddy_build::BuildMode::Compile,
                 &registry,
+                std::sync::Arc::clone(&self.tasks),
             ))
             .map_err(|e| e.to_string())
     }
 }
 
 /// Register the build executor (idempotent — first registration wins).
-pub fn register(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) {
-    register_build_executor(Arc::new(TddyBuildExecutor { fs: fs.clone() }));
+pub fn register(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tasks: std::sync::Arc<dyn tddy_task::api::TasksFactory>,
+) {
+    register_build_executor(Arc::new(TddyBuildExecutor {
+        fs: fs.clone(),
+        tasks,
+    }));
 }
