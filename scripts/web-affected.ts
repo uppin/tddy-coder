@@ -51,6 +51,24 @@ export const GLOBAL_INPUTS: readonly string[] = [
   "scripts/web-package-boundary.ts",
 ];
 
+/**
+ * What the component tests are built from under Bazel, beside the global inputs. The Storybook is
+ * built without it, so it is a list of its own.
+ */
+export const COMPONENT_TEST_INPUTS: readonly string[] = [
+  "MODULE.bazel",
+  ".bazelrc",
+  ".bazelversion",
+  "pnpm-lock.yaml",
+  "bazel/web.bzl",
+  "bazel/web-bundle-driver.mjs",
+  "bazel/web-component-driver.mjs",
+  "bazel/web-component-port.mjs",
+  ".github/workflows/bazel-web.yml",
+  // It deals the specs to groups and shards.
+  "scripts/web-component-groups.ts",
+];
+
 /** The subset of a `package.json` this script reads. */
 interface PackageManifest {
   readonly name?: unknown;
@@ -73,8 +91,9 @@ export function readWorkspace(root: string): Workspace {
 export function affectedPackages(
   changedFiles: readonly string[],
   workspace: Workspace,
+  globalInputs: readonly string[] = GLOBAL_INPUTS,
 ): Set<string> {
-  if (changedFiles.some((file) => GLOBAL_INPUTS.includes(file))) {
+  if (changedFiles.some((file) => globalInputs.includes(file))) {
     return new Set(workspace.packages.map((pkg) => pkg.name));
   }
 

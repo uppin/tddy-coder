@@ -100,14 +100,14 @@ describe("master CI builds and tests release", () => {
     expect(caching).toEqual([]);
   });
 
-  test("the web shards build their Rust fixtures in the gate's profile and point the tests at them", () => {
+  test("the rust-backed web suites build their Rust fixtures in the gate's profile and point the tests at them", () => {
     // Given
-    const shards = workflow("web.yml").jobs.tests;
+    const suites = workflow("web.yml").jobs["rust-backed"];
 
     // When
-    const coder = stepNamed(shards, "Build tddy-coder")?.run ?? "";
-    const echo = stepNamed(shards, "Build the echo_server fixture")?.run ?? "";
-    const binDir = shards.env?.TDDY_WORKSPACE_BIN_DIR ?? "";
+    const coder = stepNamed(suites, "Build tddy-coder")?.run ?? "";
+    const echo = stepNamed(suites, "Build the echo_server fixture")?.run ?? "";
+    const binDir = suites.env?.TDDY_WORKSPACE_BIN_DIR ?? "";
 
     // Then
     expect(coder).toContain(PROFILE);

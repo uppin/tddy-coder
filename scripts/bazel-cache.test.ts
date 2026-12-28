@@ -85,6 +85,22 @@ describe("the retention of compiled results", () => {
     expect(resultsToDelete(caches, { openPullRequests: [], branches: [MASTER, "refs/heads/ci/kept"] }).map((c) => c.id).sort()).toEqual([1, 3]);
   });
 
+  test("keeps the newest entry of each shard of a ref, and of the entry without a shard", () => {
+    // Given — the component tests save one entry per shard (`Web test shard i of 4`) beside the
+    // one entry the `Web tests` job saves, so a replaced one goes and the others stay.
+    const caches = [
+      entry(1, `${RESULTS}master-10-1`, MASTER, "2026-12-27T10:00:00Z"),
+      entry(2, `${RESULTS}shard-1-master-20-1`, MASTER, "2026-12-27T10:30:00Z"),
+      entry(3, `${RESULTS}shard-1-master-30-1`, MASTER, "2026-12-27T11:30:00Z"),
+      entry(4, `${RESULTS}shard-2-master-40-1`, MASTER, "2026-12-27T11:00:00Z"),
+      entry(5, `${RESULTS}shard-1-pr-7-50-1`, pull(7), "2026-12-27T12:00:00Z"),
+      entry(6, `${RESULTS}shard-1-pr-7-60-1`, pull(7), "2026-12-27T13:00:00Z"),
+    ];
+
+    // Then
+    expect(resultsToDelete(caches, { openPullRequests: [7], branches: [MASTER] }).map((c) => c.id).sort()).toEqual([2, 5]);
+  });
+
   test("the retention of the downloads leaves them alone", () => {
     expect(cachesToDelete([entry(1, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-27T10:00:00Z")], { prefix: PREFIX })).toEqual([]);
   });

@@ -1,4 +1,5 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_package")
+load("@aspect_rules_js//js:defs.bzl", "js_library")
 
 tddy_web_package(
     name = "tddy-terminal-web",
@@ -28,4 +29,37 @@ tddy_web_package(
     # The Cypress specs moved from tddy-web carry their type errors with them
     # (docs/dev/todo/2026-11-07-terminal-web-does-not-typecheck.md); the production code is clean.
     tests_not_type_checked = "docs/dev/todo/2026-11-07-terminal-web-does-not-typecheck.md",
+)
+
+# The Cypress drivers the session-web specs take from here, by a relative path. The drivers run
+# inside the tests of the packages that import them, so they carry their own local imports: the
+# other drivers, the test ids, and the two scripts the drivers simulate a terminal with. The
+# sources the drivers import from `src` come with `:code_for_tests`.
+js_library(
+    name = "cypress_drivers",
+    testonly = True,
+    srcs = glob(
+        ["cypress/support/**", "scripts/live-terminal-sim/**", "scripts/wheel-tui/**"],
+        allow_empty = True,
+    ),
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+    deps = [":code_for_tests", ":node_modules/tddy-client-web"],
+)
+
+# The Vite config's plugins and the testkit the support mounts, beside what `:code_for_tests`
+# carries (react, react-dom and the connectrpc packages of `deps`).
+tddy_component_tests(
+    name = "tddy-terminal-web",
+    deps = ["//packages/tddy-connectrpc-testkit"],
+    extra_npm = [
+        # The theme of tddy-ui-web imports it from ui-web's own node_modules.
+        "//packages/tddy-ui-web:node_modules/shadcn",
+    ],
+    npm_deps = [
+        "@tailwindcss/vite",
+        "@vitejs/plugin-react",
+        "react-dom",
+        "vite",
+    ],
 )

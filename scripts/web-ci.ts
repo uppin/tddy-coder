@@ -1,19 +1,20 @@
 /**
- * The work behind `.github/workflows/web.yml`, discovered from the root `workspaces` list so a package
- * added later needs no CI edit.
+ * The work behind `.github/workflows/web.yml`: the web suites that no Bazel target runs, the
+ * Cypress component specs of tddy-livekit-rpc-web (they start Rust programs) and the bun test of
+ * tddy-rust-typescript-tests (it reads the dashboard bundle and `tddy-coder`). Everything else of
+ * the web packages runs in the Bazel checks (bazel-web.yml).
  *
  * A package takes part through its own `package.json`:
  *
- *   scripts.build:ci              built by `Web build`
- *   scripts.test:ci               its unit suites, run by one `Web tests` shard
- *   scripts.cypress:component:ci  its Cypress component specs, split across the shards
- *   tddyCi.needs                  what a shard must prepare before running its tests:
+ *   scripts.test:ci               its unit suites, run by the job
+ *   scripts.cypress:component:ci  its Cypress component specs
+ *   tddyCi.needs                  what the job must prepare before running its tests:
  *                                 "web-bundle", "tddy-coder", "echo-server", "livekit-image"
  *
  * CLI:
  *
  *   bun scripts/web-ci.ts plan --shard <i> --of <n> (--all | --base <sha> --head <sha>) --out <file>
- *       writes the shard's plan as JSON and prints `key=value` lines for $GITHUB_OUTPUT:
+ *       writes the plan as JSON and prints `key=value` lines for $GITHUB_OUTPUT:
  *       `affected`, `cypress`, and one `needs-<need>` per known need
  *   bun scripts/web-ci.ts run --plan <file>      runs the plan's suites, every one even after a failure
  *   bun scripts/web-ci.ts build                  runs every package's build:ci
@@ -27,6 +28,9 @@ import { affectedPackages, readWorkspace, type WorkspacePackage } from "./web-af
 
 export const KNOWN_NEEDS = ["web-bundle", "tddy-coder", "echo-server", "livekit-image"] as const;
 export type Need = (typeof KNOWN_NEEDS)[number];
+
+/** The packages whose suites still run here, until the rust-backed-tests change moves them to Bazel. */
+export const RUST_BACKED = ["tddy-livekit-rpc-web", "tddy-rust-typescript-tests"] as const;
 
 /** A workspace package with the CI facts its `package.json` declares. */
 export interface CiPackage {
@@ -89,11 +93,10 @@ function findSpecs(packageDir: string, sub: string): string[] {
   return found.sort();
 }
 
-/**
- * The share of `affected` packages' suites that shard `shard` (1-based) of `of` runs. Unit suites go
+/** The share of `affected` packages' suites that shard `shard` (1-based) of `of` runs. Unit suites go
  * whole, by the package's index in the sorted affected list; component specs are pooled across every
  * affected package, sorted, and dealt by index — so the split is deterministic and roughly even.
- */
+ * Only the packages of `RUST_BACKED` take part: every other package's suites are Bazel targets. */
 export function planShard(
   packages: readonly CiPackage[],
   affected: ReadonlySet<string>,
@@ -104,7 +107,9 @@ export function planShard(
     throw new Error(`web-ci: shard ${shard} of ${of} is not a valid shard`);
   }
   const mine = (index: number) => index % of === shard - 1;
-  const chosen = packages.filter((p) => affected.has(p.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const chosen = packages
+    .filter((p) => affected.has(p.name) && (RUST_BACKED as readonly string[]).includes(p.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const unit = chosen.filter((p) => p.scripts.has("test:ci")).map((p) => p.name).filter((_, i) => mine(i));
 
