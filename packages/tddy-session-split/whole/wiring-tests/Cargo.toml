@@ -8,6 +8,12 @@ description = "Wiring tests of tddy-session-split that build the split context d
 [dependencies]
 
 [dev-dependencies]
+tddy-core = { path = "../../../tddy-core" }
+tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
+tddy-rpc = { path = "../../../tddy-rpc" }
 pretty_assertions = { workspace = true }
 tempfile = "3"
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }

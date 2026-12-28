@@ -18,6 +18,11 @@ tddy_rust_crate(
         "//packages/tddy-session-split",
     ],
     dev_deps = [
+        "//packages/tddy-github/session-token:tddy-github-session-token",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-core",
         "//packages/tddy-fs",
         "//packages/tddy-fs-testing",
         "//packages/tddy-rpc",

@@ -258,7 +258,8 @@ impl AFacilitatingDaemon {
                 });
         prepare_split_agent_wiring(
             &tddy_fs_testing::DiskFs,
-            tddy_sandbox_testing::a_sandbox_ports()
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+                .ports()
                 .context_tree
                 .as_ref(),
             &spec,
