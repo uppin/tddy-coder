@@ -26,11 +26,11 @@ Full codebase exploration that grounded this plan: [initial-discovery.md](./2026
 
 ## Summary
 
-Gives `tddy-remote-shell` an `:api` with its port and values, a library for its redaction helpers and one for its in-memory shell, and moves the seven callers that need only those onto them. The transports stay. Cuts 7 allowlist row(s) ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour.
+Gives `tddy-remote-shell` an `:api` with its port and values, a library for its redaction helpers and one for its in-memory shell, and moves the seven callers that need only those onto them. The transports stay. Cuts the allowlist rows named in § Responsibility ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour.
 
 ## Background
 
-The allowlist only shrinks (§ Allowlist). Baseline 2026-12-27 (master with #1385): 540 rows (487 `P`, 53 `T`). This node is part of tranche 2 of the flat-dependency migration, `#flat-api`: each node gives one deep module an `:api` (or interface crate) of its values and existing traits, and cuts the rows whose callers, tests included, need nothing more. Rows that need an injected port and moved tests are tranche 3.
+The allowlist only shrinks (§ Allowlist); row counts live in `tools/flat-dependencies/allowlist.json`, not in docs. This node is part of tranche 2 of the flat-dependency migration, `#flat-api`: each node gives one deep module an `:api` (or interface crate) of its values and existing traits, and cuts the rows whose callers, tests included, need nothing more. Rows that need an injected port and moved tests are tranche 3.
 
 ## Prerequisites
 
@@ -38,9 +38,10 @@ The allowlist only shrinks (§ Allowlist). Baseline 2026-12-27 (master with #138
 
 ## Responsibility
 
-- `packages/tddy-remote-shell/api` — `:api`: the `RemoteShell` trait, `ExecObserver`, `ShellAddress`, `ExecRequest`, `ExecOutput`, `InteractiveCommand`, `InteractiveExit`, `FileMode`, `StreamedExec`, `StreamedExit`, `ShellStdin`, `ShellOutput`, `RemoteShellError`, `UnreachableKind`, `AgentForwarding`, `RemoteCallSink`, `InteractiveCall`, `RemoteCallId` / `Start` / `Report` / `Outcome`, `CoderCredentials`, `CoderWorkspaceRef`, `TDDY_AGENT_LINK`
+- `packages/tddy-remote-shell/api` — `:api`: the `RemoteShell` trait, `ExecObserver`, `ShellAddress`, `ExecRequest`, `ExecOutput`, `InteractiveCommand`, `InteractiveExit`, `FileMode`, `StreamedExec`, `StreamedExit`, `ShellStdin`, `ShellOutput`, `RemoteShellError`, `UnreachableKind`, `AgentForwarding`, `RemoteCallSink`, `InteractiveCall`, `RemoteCallId` / `Start` / `Report` / `Outcome`, `CoderCredentials`, `CoderWorkspaceRef`, `TDDY_AGENT_LINK` — the port and its values re-exported from the contract part, plus the Coder values
+- `packages/tddy-remote-shell/contract` — **contract part** `tddy-remote-shell-contract`: the port trait and the values its signature names, so the testing part may implement it
 - `packages/tddy-remote-shell/redact` — **new library part** `tddy-remote-shell-redact`: `command_head`, `scrub_credentials`, `tail`, `STDERR_TAIL_CHARS`
-- `packages/tddy-remote-shell/testing` — **new library for tests** `tddy-remote-shell-testing` (`testonly`): `InMemoryShell` and the contract suite, over the `:api`... **only if the guard allows it**; otherwise `InMemoryShell` stays the crate's own in-memory adapter and T12 is kept (decided in pass 2)
+- `packages/tddy-remote-shell/testing` — **new library for tests** `tddy-remote-shell-testing` (`testonly`): `InMemoryShell` and the contract suite, over the contract part (a library for tests may depend on a contract, not on an `:api`)
 - Deleting the rows P62, P176, P184, P328, P347, T12, P191 from `tools/flat-dependencies/allowlist.json` **and** their `MAY_STAY` lines in `tools/flat-dependencies/guard_test.py` (numbers never reused), and making the guard pass without them by cutting the edges.
 
 ## Boundaries
@@ -108,10 +109,10 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
-- [ ] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
+- [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist — not updated: row counts live in `tools/flat-dependencies/allowlist.json`, not in docs (orchestrator decision, 2026-12-28; recorded in the PR's `## Decisions`)
 
 ## Technical Changes
 
@@ -145,7 +146,8 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Policy** (operator, via the orchestrator, 2026-12-27): a shared library is the `library` / `contract` class only; every other target is reached through an `:api` or interface.
 - **On n3**: `CoderCredentials` holds `SecretString`, which n3 moves into the credentials api.
-- **The in-memory shell**: a library for tests may depend on libraries and contracts only (guard), so an `InMemoryShell` that implements the `:api` trait cannot be one. Pass 2 settles it: either the port moves to a contract part (`tddy-remote-shell/contract`, as `tddy-fs-contract`) so the testing part may implement it, or T12 and the test-only uses stay. Recorded in the PR.
+- **The in-memory shell** (settled): a library for tests may depend on libraries and contracts only (guard), so an `InMemoryShell` that implements an `:api` trait cannot be one. The port trait and the values its signature names moved into a **contract part** (`tddy-remote-shell/contract`, class `contract`, as `tddy-fs-contract`), re-exported through the `:api`; the testing part (`tddy-remote-shell-testing`, `testonly`) implements the contract and holds `InMemoryShell` and the contract suite. The recorded-call values (`RemoteCallSink`, `InteractiveCall`, `RemoteCallId`/`Start`/`Report`/`Outcome`) are the contract's too — the trait's `interactive_call` names them — and the recording shell stays in the implementation.
+- **Row counts live in `allowlist.json`, not in docs** (orchestrator decision, 2026-12-28): no row-count text is added to the guide, the changeset, package docs or the PR body; the rows this PR cuts are named by id (`P62`, `P176`, `P184`, `P328`, `P347`, `T12`, `P191`), and the allowlist and `guard_test.py`'s `MAY_STAY` are the source of truth.
 - **Kept**: P21 (`ShellFactory`), P368, P407, P344 (`ChildRunner`), P299 (tests move to a wiring package) — tranche 3.
 
 ## TODO
@@ -155,6 +157,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
