@@ -70,6 +70,7 @@ esac
 
 TOOLS="@bufbuild/buf @bufbuild/protobuf @bufbuild/protoc-gen-es @bufbuild/protoplugin @typescript/vfs debug ms typescript"
 SPECS="@oven/$BUN_PKG@$BUN_VERSION"
+DEPENDENCIES=""
 for name in $TOOLS; do
   version="$(awk -v name="$name" '
     BEGIN { prefix = "    \"" name "\": [\"" name "@" }
@@ -84,6 +85,7 @@ for name in $TOOLS; do
     die "bun.lock does not have $name at its top level"
   fi
   SPECS="$SPECS $name@$version"
+  DEPENDENCIES="$DEPENDENCIES${DEPENDENCIES:+, }\"$name\": \"$version\""
 done
 
 CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/tddy/ci-script-tools"
@@ -91,20 +93,34 @@ KEY="$BUN_PKG-$BUN_VERSION-$(printf '%s' "$SPECS" | cksum | cut -d' ' -f1)"
 TOOLS_DIR="$CACHE_ROOT/$KEY"
 
 if [ ! -d "$TOOLS_DIR" ]; then
-  if ! command -v npm >/dev/null 2>&1; then
-    die "npm is needed to install the tools"
-  fi
   mkdir -p "$CACHE_ROOT"
   TMP_INSTALL="$(mktemp -d "$CACHE_ROOT/.install.XXXXXX")"
-  # shellcheck disable=SC2086
-  npm install --prefix "$TMP_INSTALL" --ignore-scripts --no-audit --no-fund --save-exact \
-    --registry="$REGISTRY" --@bufbuild:registry="$REGISTRY" --@oven:registry="$REGISTRY" --@typescript:registry="$REGISTRY" \
-    $SPECS || die "npm install of $SPECS failed"
 
-  # Every package must have come from the private registry, with an integrity bun.lock
-  # (or the pinned bun hash) names -- checked before the installed bun runs once, with
-  # the awk a host with npm has anyway.
-  awk -v reg="$REGISTRY" -v pinned="$BUN_HASH" -v lock="$ROOT/bun.lock" '
+  # bun itself, held to the pinned hash before it runs once.
+  curl -fsSL -o "$TMP_INSTALL/bun.tgz" "$REGISTRY/@oven/$BUN_PKG/-/$BUN_PKG-$BUN_VERSION.tgz" ||
+    die "$REGISTRY did not give @oven/$BUN_PKG $BUN_VERSION"
+  if [ "sha512-$(openssl dgst -sha512 -binary "$TMP_INSTALL/bun.tgz" | openssl base64 -A)" != "$BUN_HASH" ]; then
+    die "refused: @oven/$BUN_PKG has another hash than the pinned one"
+  fi
+  mkdir "$TMP_INSTALL/bun"
+  tar -xzf "$TMP_INSTALL/bun.tgz" -C "$TMP_INSTALL/bun" --strip-components=1
+  rm "$TMP_INSTALL/bun.tgz"
+
+  # The other tools, in two steps: bun resolves them into a lock, and installs them once the lock is checked.
+  printf '{ "private": true, "dependencies": { %s } }\n' "$DEPENDENCIES" >"$TMP_INSTALL/package.json"
+  cat >"$TMP_INSTALL/bunfig.toml" <<EOF
+[install]
+registry = "$REGISTRY"
+
+[install.scopes]
+"@bufbuild" = "$REGISTRY"
+"@typescript" = "$REGISTRY"
+EOF
+  (cd "$TMP_INSTALL" && ./bun/bin/bun install --lockfile-only --ignore-scripts) || die "bun could not resolve $SPECS"
+
+  # Every package must come from the private registry, with an integrity the repository's bun.lock names.
+  # A package from the public registry has an empty address in the lock.
+  awk -v reg="$REGISTRY" -v lock="$ROOT/bun.lock" '
     BEGIN {
       while ((getline line < lock) > 0) {
         while (match(line, /"sha512-[A-Za-z0-9+\/=]+"/)) {
@@ -112,54 +128,40 @@ if [ ! -d "$TOOLS_DIR" ]; then
           line = substr(line, RSTART + RLENGTH)
         }
       }
-      allowed[pinned] = 1
       bad = 0
       npkg = 0
     }
-    function missing() {
-      print "refused: " pkg " has no " (saw_resolved == 1 ? "integrity" : "resolved")
-      bad = 1
-    }
-    match($0, /"node_modules\/[^"]+": \{/) {
-      if (npkg > 0 && (saw_resolved != 1 || saw_integrity != 1)) missing()
-      pkg = substr($0, RSTART + 14, RLENGTH - 18)
-      saw_resolved = 0
-      saw_integrity = 0
+    /^    "[^"]+": \["/ {
       npkg++
-    }
-    /"resolved":/ {
-      saw_resolved = 1
-      v = $0
-      sub(/.*"resolved": "/, "", v)
-      sub(/".*/, "", v)
-      if (index(v, reg "/") != 1) {
-        print "refused: " pkg " resolved from " v
+      split($0, quoted, "\"")
+      pkg = quoted[2]
+      if (index(quoted[6], reg "/") != 1) {
+        print "refused: " pkg " resolved from " (quoted[6] == "" ? "the public registry" : quoted[6])
         bad = 1
       }
-    }
-    /"integrity":/ {
-      saw_integrity = 1
-      v = $0
-      sub(/.*"integrity": "/, "", v)
-      sub(/".*/, "", v)
-      if (!(v in allowed)) {
-        print "refused: " pkg " has an integrity bun.lock does not name"
+      if (!match($0, /"sha512-[A-Za-z0-9+\/=]+"\],?$/)) {
+        print "refused: " pkg " has no integrity"
         bad = 1
+      } else {
+        integrity = substr($0, RSTART + 1)
+        sub(/".*/, "", integrity)
+        if (!(integrity in allowed)) {
+          print "refused: " pkg " has an integrity bun.lock does not name"
+          bad = 1
+        }
       }
     }
     END {
       if (npkg == 0) {
         print "refused: the lock names no packages"
         bad = 1
-      } else if (saw_resolved != 1 || saw_integrity != 1) {
-        missing()
       }
       exit bad
     }
-  ' "$TMP_INSTALL/package-lock.json" || die "the tools did not come from $REGISTRY alone with the locked integrity"
+  ' "$TMP_INSTALL/bun.lock" || die "the tools did not come from $REGISTRY alone with the locked integrity"
 
-  mkdir -p "$TMP_INSTALL/node_modules/.bin"
-  ln -s "../@oven/$BUN_PKG/bin/bun" "$TMP_INSTALL/node_modules/.bin/bun"
+  (cd "$TMP_INSTALL" && ./bun/bin/bun install --frozen-lockfile --ignore-scripts) || die "bun could not install $SPECS"
+  ln -s ../../bun/bin/bun "$TMP_INSTALL/node_modules/.bin/bun"
   mv "$TMP_INSTALL" "$TOOLS_DIR"
   TMP_INSTALL=""
 fi

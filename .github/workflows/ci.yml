@@ -351,6 +351,7 @@ jobs:
           ./scripts/bazel-release-check.test.ts
           ./scripts/bazel-coverage-check.test.ts
           ./scripts/run-ci-script-checks.test.ts
+          ./scripts/no-npm-no-yarn.test.ts
           ./scripts/cursor-agent-ensure.test.ts
 
       - name: Check committed generated code
