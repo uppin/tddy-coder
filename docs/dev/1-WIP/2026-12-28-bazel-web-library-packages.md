@@ -30,8 +30,8 @@
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] Implement production code making tests pass
-- [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
+- [x] Implement production code making tests pass
+- [x] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
 - [ ] Wrap documentation
 
@@ -121,15 +121,15 @@ The same.
 
 ## Scope
 
-- [ ] Give `livekit-web` the type of `import.meta.env`
-- [ ] Move `terminalEngineAttachContract.ts` out of terminal-web's production sources
-- [ ] Declare what tests read outside their package: the boundary rule, `real-git.ts`, the builders
-- [ ] Write the guard over the edges Bazel reports (`genquery`, as `//:flat_dependency_rules` does); it fails when a non-test target of one web package reaches another's code instead of its `.d.ts` target
-- [ ] Name `tddy-web` and `tddy-storybook` as the only exceptions, in the guard itself; there is no allowlist
-- [ ] Carry `web-lint-exclusions.json` over as an attribute that names its backlog entry
-- [ ] Drop the 12 `packageBoundary.test.ts` only where the graph now says the same; keep the rest
-- [ ] Every acceptance test passes
-- [ ] Guides and feature docs describe the new state
+- [x] Give `livekit-web` the type of `import.meta.env`
+- [x] Move `terminalEngineAttachContract.ts` out of terminal-web's production sources
+- [x] Declare what tests read outside their package: the boundary rule, `real-git.ts`, the builders
+- [x] Write the guard over the edges Bazel reports (`genquery`, as `//:flat_dependency_rules` does); it fails when a non-test target of one web package reaches another's code instead of its `.d.ts` target
+- [x] Name `tddy-web` and `tddy-storybook` as the only exceptions, in the guard itself; there is no allowlist
+- [x] Carry `web-lint-exclusions.json` over as an attribute that names its backlog entry
+- [x] Keep every `packageBoundary.test.ts`: the graph now says what they do (decision 7 keeps them all)
+- [x] Every acceptance test passes
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -147,13 +147,13 @@ See *Responsibility*.
 
 ## Implementation Milestones
 
-1. [ ] Give `livekit-web` the type of `import.meta.env`
-2. [ ] Move `terminalEngineAttachContract.ts` out of terminal-web's production sources
-3. [ ] Declare what tests read outside their package: the boundary rule, `real-git.ts`, the builders
-4. [ ] Write the guard over the edges Bazel reports (`genquery`, as `//:flat_dependency_rules` does); it fails when a non-test target of one web package reaches another's code instead of its `.d.ts` target
-5. [ ] Name `tddy-web` and `tddy-storybook` as the only exceptions, in the guard itself; there is no allowlist
-6. [ ] Carry `web-lint-exclusions.json` over as an attribute that names its backlog entry
-7. [ ] Drop the 12 `packageBoundary.test.ts` only where the graph now says the same; keep the rest
+1. [x] Give `livekit-web` the type of `import.meta.env`
+2. [x] Move `terminalEngineAttachContract.ts` out of terminal-web's production sources
+3. [x] Declare what tests read outside their package: the boundary rule, `real-git.ts`, the builders
+4. [x] Write the guard over the edges Bazel reports (`genquery`, as `//:flat_dependency_rules` does); it fails when a non-test target of one web package reaches another's code instead of its `.d.ts` target
+5. [x] Name `tddy-web` and `tddy-storybook` as the only exceptions, in the guard itself; there is no allowlist
+6. [x] Carry `web-lint-exclusions.json` over as an attribute that names its backlog entry
+7. [x] Keep every `packageBoundary.test.ts` (decision 7 keeps them all)
 
 ## Testing Plan
 
@@ -163,22 +163,22 @@ See *Responsibility*.
 
 `scripts/bazel-web-packages.test.ts`
 
-- every web package has Bazel targets
-- a type-check exclusion names its backlog entry
-- the list of exclusions only shrinks
+- [x] every web package has Bazel targets
+- [x] a type-check exclusion names its backlog entry
+- [x] the list of exclusions only shrinks
 
 `tools/web-dependencies/guard_test.py`
 
-- no package that ships depends on another package's code
-- a test may depend on another package's code
-- only tddy-web and tddy-storybook may bundle other packages' code
-- a hand-written target that breaks the rule is found and named
-- the guard has read every web package
+- [x] no package that ships depends on another package's code
+- [x] a test may depend on another package's code
+- [x] only tddy-web and tddy-storybook may bundle other packages' code
+- [x] a hand-written target that breaks the rule is found and named
+- [x] the guard has read every web package
 
 `Bazel`
 
-- `Web lint` builds every `:types`
-- every `:unit` passes
+- [x] `Web lint` builds every `:types`
+- [x] every `:unit` passes
 
 ## Decisions & Trade-offs
 
