@@ -173,13 +173,13 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("installs no zsh: the target back-channel test brings its own from Bazel", () => {
+  test("installs no zsh in any job: the one test that starts it gets it from Bazel (//bazel:zsh)", () => {
     // When
-    const run = stepRunning(shardJob(), /apt-get install/)?.run ?? "";
+    const installs = allSteps().map((step) => step.run ?? "").filter((run) => run.includes("apt-get install"));
 
-    // Then: target_back_channel_shell_acceptance runs a report from a zsh login shell, and //bazel:zsh
-    // names the pinned zsh Bazel downloads — the runner installs none
-    expect(run.split(/\s+/)).not.toContain("zsh");
+    // Then
+    expect(installs.length).toBeGreaterThan(1);
+    expect(installs.filter((run) => run.split(/\s+/).includes("zsh"))).toEqual([]);
   });
 
   // A shard of the changed tests links about 12 GB of programs and deletes each after its test, so it has the room.

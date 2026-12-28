@@ -229,8 +229,7 @@ jobs:
       # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host; tmux,
       # OpenSSH and ripgrep, which the host-tools tests run, and xorriso, which the qemu tests start to
       # make the seed ISOs (the QEMU itself is //bazel:qemu, which Bazel builds —
-      # scripts/bazel-capabilities.sh names what each capability needs). The zsh the target back-channel
-      # test starts comes from Bazel, so nothing installs it.
+      # scripts/bazel-capabilities.sh names what each capability needs).
       - &host-packages
         name: Install pkg-config, tmux, OpenSSH, ripgrep and xorriso
         run: |
@@ -449,8 +448,7 @@ jobs:
           overwrite: true # a re-run of this job replaces its own lists
           retention-days: 14
 
-      # pkg-config for the build scripts that probe the host. The zsh the target back-channel test
-      # starts comes from Bazel, so nothing installs it.
+      # pkg-config for the build scripts that probe the host.
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses.
       # The same in all of these jobs, so that each finds what the first one compiled.
       - &prepare-host
