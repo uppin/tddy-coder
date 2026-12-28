@@ -6,4 +6,7 @@ tddy_rust_crate(
     bins = {"tddy-git-stub": "src/main.rs"},
     # The stub's own tests drive it in-process; it cannot be its own test data.
     git_stub = False,
+    # `tests/real_git_interop.rs` asks the host git what a stat-trusting reader of the stub's
+    # index sees — the one thing the stub cannot say about its own writing.
+    dev_deps = ["//packages/tddy-workspace-bins"],
 )

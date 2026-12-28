@@ -1,14 +1,29 @@
 //! The stat an index entry carries: what a reader that trusts stat — real git, and libgit2
 //! through cargo — sees when it reads a repository the stub wrote. An index never says a file
-//! it does not hold still carries the stat of what is on disk in its place.
+//! it does not hold still carries the stat of what is on disk in its place. The first two tests
+//! read the index bytes; the third asks real git itself, the one witness the stub cannot be.
 
 mod support;
 
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 use support::{stub_git, FIXED_IDENTITY};
+use tddy_workspace_bins::git_stub::{real_git_interop, GIT_BIN_ENV};
+
+/// The moment the work file's content was hashed, pinned in the past: no wall clock and no
+/// second boundary decides whether a reader trusts the entry's stat.
+const HASHED_AT: u64 = 1_700_000_000;
+/// The moment the work file's content was changed to the same size, pinned later than
+/// [`HASHED_AT`] and still far in every index file's own past.
+const CHANGED_AT: u64 = 1_700_000_060;
+
+fn pinned(unix_seconds: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(unix_seconds)
+}
 
 /// A repository with two committed, clean tracked files: `src/lib.rs` and `README.md`.
 struct ACommittedWorktree {
@@ -30,6 +45,7 @@ fn a_committed_worktree() -> ACommittedWorktree {
     fs::write(root.join("README.md"), "# the repo\n").unwrap();
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(root.join("src/lib.rs"), "pub fn answer() -> u8 { 42 }\n").unwrap();
+    pin_mtime(&root.join("src/lib.rs"), pinned(HASHED_AT));
     git(&root, &env, &["add", "."]);
     git(&root, &env, &["commit", "-m", "start the work"]);
     ACommittedWorktree {
@@ -37,6 +53,17 @@ fn a_committed_worktree() -> ACommittedWorktree {
         root,
         env,
     }
+}
+
+/// Pins `path`'s mtime, so a change of content is told apart from the entry's stat by the
+/// pinned moments alone, never by the wall clock the test runs against.
+fn pin_mtime(path: &Path, when: SystemTime) {
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .expect("the file opens")
+        .set_modified(when)
+        .expect("the mtime is pinned");
 }
 
 impl ACommittedWorktree {
@@ -135,4 +162,52 @@ fn an_entry_whose_content_is_restaged_carries_the_stat_of_what_it_now_hashes() {
         the_recorded_stat(&worktree.index_bytes(), "src/lib.rs"),
         on_disk
     );
+}
+
+#[test]
+fn real_git_still_sees_a_file_whose_content_changed_after_an_index_save_kept_its_entry() {
+    // Given a committed tracked file whose content was changed to the same size at a pinned
+    // later moment, so its size still matches what the entry hashes and only the pinned mtime
+    // tells the two apart
+    let worktree = a_committed_worktree();
+    fs::write(
+        worktree.root.join("src/lib.rs"),
+        "pub fn answer() -> u8 { 00 }\n",
+    )
+    .unwrap();
+    pin_mtime(&worktree.root.join("src/lib.rs"), pinned(CHANGED_AT));
+
+    // When an index save keeps the entry: another tracked file is renamed
+    worktree.git(&["mv", "README.md", "GUIDE.md"]);
+
+    // Then real git — the reader that trusts stat — still reports the change, though the
+    // entry's stat matches the file to the byte
+    let _host_git = real_git_interop(
+        "real_git_still_sees_a_file_whose_content_changed_after_an_index_save_kept_its_entry",
+    );
+    assert_eq!(
+        real_git_status(&worktree.root),
+        "R  README.md -> GUIDE.md\n M src/lib.rs\n"
+    );
+}
+
+/// What real git — the host's, a reader that trusts stat — reports as the work tree's changes.
+fn real_git_status(root: &Path) -> String {
+    let program = std::env::var_os(GIT_BIN_ENV)
+        .expect("the interop guard names the host git; without one the test cannot run");
+    let no_config = std::ffi::OsStr::new("/dev/null");
+    let outcome = Command::new(&program)
+        .args(["status", "--porcelain"])
+        .current_dir(root)
+        // The host's git config must not decide what status compares.
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", no_config)
+        .output()
+        .expect("real git runs");
+    assert!(
+        outcome.status.success(),
+        "git status failed: {}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    String::from_utf8_lossy(&outcome.stdout).into_owned()
 }
