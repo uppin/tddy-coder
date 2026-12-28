@@ -299,8 +299,11 @@ function rigsOf(changes: Change[], graph: Graph): Rule[] {
  *
  * A target is changed when a changed file is one of its `srcs`. A changed test is selected alone. When production
  * code changed, its whole package is, because the package's tests are that code's tests. So is a package whose
- * BUILD.bazel or Cargo.toml changed or that lost a file. The inputs do not decide: every target of a package holds
- * all the package's files as data.
+ * BUILD.bazel or Cargo.toml changed or that lost a file.
+ *
+ * A changed file that no Rust target compiles, whatever it is called, changes every target that reads it: a prompt
+ * compiled in with `include_str!`, a `.proto`, a fixture, the `install` script. For a Rust source the inputs do not
+ * decide, because every target of a package holds all the package's files as data.
  */
 export function changedScope(changes: Change[], graph: Graph, options: { all?: boolean } = {}): ChangedScope {
   const trigger = options.all ? "every target was asked for (--all)" : changes.find(({ path }) => changesEverything(path))?.path;
@@ -314,10 +317,22 @@ export function changedScope(changes: Change[], graph: Graph, options: { all?: b
     else files.add(fileLabel(path, pkg));
   }
   const rust = graph.rules.filter((r) => RUST_RULE.test(r.kind));
-  const changed = new Set(rust.filter((r) => r.sources?.some((source) => files.has(source))));
+  const read = readFilesOf(files, rust, graph);
+  const changed = new Set(rust.filter((r) => r.sources?.some((source) => files.has(source)) || r.inputs.some((input) => read.has(input))));
   for (const r of changed) if (!isTest(r)) packages.add(packageOfLabel(r.label));
   const selected = rust.filter((r) => changed.has(r) || packages.has(packageOfLabel(r.label)));
   return scopeOf("changed", `the change is in ${[...new Set(selected.map((r) => packageOfLabel(r.label)))].length} package(s)`, selected, graph, rigsOf(changes, graph));
+}
+
+/**
+ * Those of `files` that no Rust target compiles, and the groups that hold them. Not the `-cargo-files` groups: each
+ * holds a whole crate, so its readers are what depends on that crate.
+ */
+function readFilesOf(files: ReadonlySet<string>, rust: Rule[], graph: Graph): Set<string> {
+  const compiled = new Set(rust.flatMap((r) => r.sources ?? []));
+  const read = new Set([...files].filter((file) => !compiled.has(file)));
+  const groups = graph.rules.filter((r) => r.kind === "filegroup" && !r.label.endsWith("-cargo-files"));
+  return new Set([...read, ...groups.filter((r) => r.inputs.some((input) => read.has(input))).map((r) => r.label)]);
 }
 
 /** The scope of the changed `rules`; `rigs` run too, and are not linted. */

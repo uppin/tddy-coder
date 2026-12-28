@@ -92,6 +92,8 @@ describe("the changed Rust code", () => {
       core("build-script_", "rust_binary", ["build.rs"], ["manual"]),
       rule("//packages/core:core-cargo-files", "filegroup", CORE_FILES),
       { ...rule("//packages/app:app", "rust_library", ["//packages/app:src/lib.rs", "//packages/core:core"]), sources: ["//packages/app:src/lib.rs"] },
+      { ...rule("//packages/app:test-installer", "rust_test", ["//packages/app:tests/installer.rs", "//packages/app:app", "//:install", "//:root-files", "//packages/core:core-cargo-files"]), sources: ["//packages/app:tests/installer.rs"] },
+      rule("//:root-files", "filegroup", ["//:desktop.yaml.production"]),
       { ...rule("//tools/lint-canary:library", "rust_library", [], ["manual"]), sources: ["//tools/lint-canary:library.rs"] },
     ],
   };
@@ -108,6 +110,7 @@ describe("the changed Rust code", () => {
   test.each([
     modified("packages/core/src/lib.rs"),
     modified("packages/core/build.rs"),
+    modified("packages/core/src/prompt.md"), // compiled in with `include_str!`, or read by a test
     modified("packages/core/BUILD.bazel"),
     modified("packages/core/Cargo.toml"),
     deleted("packages/core/src/old.rs"),
@@ -178,8 +181,8 @@ describe("the changed Rust code", () => {
       expect(scopeOf(modified(path)).tests).not.toContain(RIG);
     });
 
-    test("a text compiled into a program is part of it, although it is Markdown", () => {
-      expect(scopeOf(modified("packages/core/src/prompt.md"))).toMatchObject({ scope: "changed", check: [], tests: [RIG] });
+    test("a text compiled into a program is part of it, although it is Markdown: its crate and the rig run", () => {
+      expect(scopeOf(modified("packages/core/src/prompt.md"))).toMatchObject({ scope: "changed", check: ALL_OF_CORE.check, tests: [...ALL_OF_CORE.tests, RIG] });
     });
 
     test.each([deleted("packages/core/src/gone.rs"), modified("packages/core/BUILD.bazel"), modified("packages/core/Cargo.toml")])("$status $path runs the rig of the program that holds the crate", (change) => {
@@ -213,8 +216,12 @@ describe("the changed Rust code", () => {
     expect(scopeOf(modified("packages/core/tests/support/mod.rs")).check).toEqual(inCore("nonhermetic-test-size", "test-shape"));
   });
 
-  test("a change that is no Rust source selects nothing", () => {
-    expect(scopeOf(modified("docs/dev/guides/ci.md"), modified("packages/core/docs/core.md"), deleted("docs/old.md"))).toMatchObject({ scope: "none", build: [], check: [], tests: [] });
+  test.each(["install", "desktop.yaml.production"])("%s, outside its package, selects the test that reads it, by name or in a group, alone", (path) => {
+    expect(scopeOf(modified(path)).check).toEqual(["//packages/app:test-installer"]);
+  });
+
+  test("a change to files no Rust target reads selects nothing", () => {
+    expect(scopeOf(modified("docs/dev/guides/ci.md"), modified("packages/web/README.md"), deleted("docs/old.md"))).toMatchObject({ scope: "none", build: [], check: [], tests: [] });
   });
 
   test.each(["MODULE.bazel", ".bazelrc", "bazel/rust.bzl", "Cargo.lock", "Cargo.toml", "scripts/bazel-lint.sh", "tools/lint-canary/canaries.txt"])(

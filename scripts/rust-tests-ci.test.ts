@@ -60,24 +60,23 @@ describe("the required Rust checks run on Bazel", () => {
   });
 
   /** What the step of a required check does with what the other jobs reported. */
-  const checkWith = (env: { MODE: string; BUILD: string; SCOPE: string; OUTCOME: string }) => {
+  const checkWith = (env: { BUILD: string; SCOPE: string; OUTCOME: string }) => {
     const [step] = stepsOf(theOnlyJobNamed("Rust tests")[1]);
     return spawnSync("bash", ["-e", "-c", step.run ?? ""], { env: { PATH: process.env.PATH, ...env } }).status;
   };
 
   test.each([
-    ["the part succeeded", { MODE: "full", BUILD: "success", SCOPE: "changed", OUTCOME: "success" }],
-    ["no Rust code changed", { MODE: "full", BUILD: "success", SCOPE: "none", OUTCOME: "skipped" }],
-    ["the change is documentation only", { MODE: "docs-only", BUILD: "skipped", SCOPE: "", OUTCOME: "skipped" }],
+    ["the part succeeded", { BUILD: "success", SCOPE: "changed", OUTCOME: "success" }],
+    ["no Rust code changed", { BUILD: "success", SCOPE: "none", OUTCOME: "skipped" }],
   ])("a required check passes when %s", (_, env) => {
     expect(checkWith(env)).toBe(0);
   });
 
   test.each([
-    ["the part failed", { MODE: "full", BUILD: "success", SCOPE: "changed", OUTCOME: "failure" }],
-    ["the build failed, so the part never ran", { MODE: "full", BUILD: "failure", SCOPE: "changed", OUTCOME: "skipped" }],
-    ["the build was cancelled", { MODE: "full", BUILD: "cancelled", SCOPE: "none", OUTCOME: "skipped" }],
-    ["the gate failed", { MODE: "", BUILD: "skipped", SCOPE: "", OUTCOME: "skipped" }],
+    ["the part failed", { BUILD: "success", SCOPE: "changed", OUTCOME: "failure" }],
+    ["the build failed, so the part never ran", { BUILD: "failure", SCOPE: "changed", OUTCOME: "skipped" }],
+    ["the build was cancelled", { BUILD: "cancelled", SCOPE: "none", OUTCOME: "skipped" }],
+    ["the gate failed", { BUILD: "skipped", SCOPE: "", OUTCOME: "skipped" }],
   ])("a required check fails when %s", (_, env) => {
     expect(checkWith(env)).toBe(1);
   });
