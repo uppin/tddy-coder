@@ -107,11 +107,11 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] The targets of § Responsibility — the four ports joined the existing `:api` (no new part, so no new `crates.json` row and no new README)
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; the callers' tests green against the port seam
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist — nothing to update: the guide keeps no counts (§ Allowlist: "The rows themselves are the record"), and the no-row-counts rule forbids writing totals into it
 
 ## Technical Changes
 
@@ -144,6 +144,11 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator via the orchestrator, 2026-12-27): shared libraries are the `library` / `contract` classes only; `tddy-fs-contract` is the one shared Fs port.
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **Kept for tranche 4**: P133 (the catalog service moves into `tddy-daemon-rpc`, which is over its size limit) and P89, P262, P374 (live subagent sessions and the roster).
+- **The canonical directory readers live in the `:api`** (green stage): `AgentDefSource` and `HarnessProfileSource` ship their read as the port's provided implementation ([`DirectoryAgentDefs`], [`DirectoryHarnessProfiles`]) — pure over the filesystem port — because the model-registry name-guard tests pin the guard against real YAML files, so the real source has to be constructible without the implementation crate. The implementation's `load_agent_defs_on` / `load_harness_profiles_on` remain as the old delegating paths. Alternatives: moving those two guard tests to a wiring package (no such package for the registry, and the guard is the store's own behaviour) or duplicating the read in the tests.
+- **The launch ports ride the host's `HostPorts`** (green stage): `harness_profiles` and `agent_warmup` join the session host's port set with the api's `NoHarnessProfiles` / `NoAgentWarmup` as the unwired defaults, wired by the composition root with `with_harness_profiles` / `with_agent_warmup` — the host's established port convention, and the only one that leaves the dozens of `DaemonSessionHost::new` test call sites untouched. Production always wires them.
+- **Test adaptations at the port seam** (green stage; no assertion intent lost): the tddy-acp acceptance suite scripts the chat and records what the factory was built from — the bearer-header and hung-provider wire assertions moved to the OpenAI client's own tests in `tddy-discovery`, which own them; the tddy-coder backend tests use a recording factory handing out a def-echoing backend — the credential-header assertion moved to the backend's own tests; the model-chat acceptance stands an OpenAI-compatible POST at the port seam, keeping its end-to-end assertions against the same stub endpoints.
+- **`run_main` gained a `SpecializedAgentPorts` parameter** (green stage): the def source and the backend factory a run reaches its specialized agents through, wired by both binaries (`tddy-coder-cli`, `tddy-demo`).
+- **Callers' `Cargo.toml` keep the `tddy-discovery` path dep** (green stage): the `:api` has no Cargo.toml of its own, so the implementation crate stands in for `tddy_discovery_api` in the cargo graph; Bazel is the build of record and carries the real `:api` edge.
 
 ## TODO
 
@@ -152,6 +157,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
