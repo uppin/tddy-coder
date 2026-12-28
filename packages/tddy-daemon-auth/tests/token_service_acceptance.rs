@@ -14,7 +14,7 @@ use prost::Message as _;
 use tddy_daemon_auth::auth::{
     build_auth_entries, build_token_service_entry, LiveKitTokenServiceImpl,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{
     Code, MultiRpcService, Request, RequestMetadata, RpcBridge, RpcMessage, ServiceEntry,
 };
@@ -164,7 +164,7 @@ fn the_web_mint(config: &DaemonConfig) -> ServiceEntry {
     .expect("a daemon holding livekit credentials registers the mint")
 }
 
-fn the_identity_function(config: &DaemonConfig) -> tddy_daemon_kernel::SessionUserResolver {
+fn the_identity_function(config: &DaemonConfig) -> tddy_daemon_kernel_api::api::SessionUserResolver {
     build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
         .expect("a configured daemon builds its auth entries")
         .user_resolver

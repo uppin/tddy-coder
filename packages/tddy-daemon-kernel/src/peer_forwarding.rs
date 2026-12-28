@@ -370,3 +370,24 @@ mod common_room_tests {
         assert_eq!(room.forward_timeout(), Duration::from_secs(7));
     }
 }
+
+#[cfg(test)]
+mod daemon_rpc_identity_tests {
+    use super::*;
+
+    #[test]
+    fn addresses_a_daemons_rpc_participant_with_the_prefix_the_mint_refuses() {
+        // Given the identity a daemon actually serves RPC on
+        let identity = daemon_rpc_identity("udoo");
+
+        // When compared against the prefix `token.TokenService` refuses to mint
+
+        // Then they are the same convention — if this drifts, the mint starts refusing the wrong
+        // names and admitting the right ones
+        assert!(
+            identity.starts_with(tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX),
+            "expected {identity} to carry {}",
+            tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX
+        );
+    }
+}

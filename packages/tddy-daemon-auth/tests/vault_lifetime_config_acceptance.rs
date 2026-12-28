@@ -14,7 +14,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use tddy_daemon_auth::build_auth_entries;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github::REFRESH_TOKEN_TTL;
 
 const SEVEN_DAYS_AND_A_SECOND: u64 = 7 * 24 * 60 * 60 + 1;

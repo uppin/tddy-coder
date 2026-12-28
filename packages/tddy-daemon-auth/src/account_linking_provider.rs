@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github::{GitHubOAuthProvider, RealGitHubProvider};
 
 use crate::auth::{github_provider_kind, GitHubProviderKind};

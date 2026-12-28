@@ -12947,7 +12947,7 @@ dependencies = [
  "tddy-accounts",
  "tddy-credentials",
  "tddy-daemon-extensions",
- "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-daemon-livekit",
  "tddy-fs-contract",
  "tddy-fs-testing",

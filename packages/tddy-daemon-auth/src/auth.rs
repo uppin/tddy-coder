@@ -20,8 +20,8 @@ use tddy_service::proto::token::{
 };
 use tddy_service::AuthServiceServer;
 
-use tddy_daemon_kernel::config::{DaemonConfig, GitHubConfig, LiveKitConfig};
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig, LiveKitConfig};
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 
 use crate::auth::entry_parts::probed_credential_vaults_on;
 use crate::auth::entry_parts::provider_auth_entry;
@@ -1194,10 +1194,14 @@ mod tests {
     #[tokio::test]
     async fn refuses_to_mint_a_daemon_rpc_identity_for_an_authenticated_operator() {
         // Given an operator who authenticates, asking for the identity this very daemon serves
-        // its RPC on
+        // its RPC on - the reserved prefix composed with the daemon's instance id, the shape
+        // `peer_forwarding::daemon_rpc_identity` builds
         let (config, _dir) = a_daemon_serving_a_common_room();
         let request = GenerateTokenRequest {
-            identity: tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity("udoo"),
+            identity: format!(
+                "{}udoo",
+                tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX
+            ),
             ..a_generate_request(&an_access_token_for(&config, "operator"))
         };
 
@@ -1256,22 +1260,6 @@ mod tests {
         assert!(
             entry.is_none(),
             "a daemon with no api_key must serve no mint"
-        );
-    }
-
-    #[test]
-    fn addresses_a_daemons_rpc_participant_with_the_prefix_the_mint_refuses() {
-        // Given the identity a daemon actually serves RPC on
-        let identity = tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity("udoo");
-
-        // When compared against the prefix `token.TokenService` refuses to mint
-
-        // Then they are the same convention — if this drifts, the mint starts refusing the wrong
-        // names and admitting the right ones
-        assert!(
-            identity.starts_with(tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX),
-            "expected {identity} to carry {}",
-            tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX
         );
     }
 
