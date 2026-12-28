@@ -31,6 +31,7 @@ Every target carries the tag `web`, which the Rust checks leave out and the `Web
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@aspect_rules_js//js:libs.bzl", "js_binary_lib", "js_lib_helpers")
 load("@aspect_rules_js//js:providers.bzl", "JsInfo")
+load("@aspect_rules_cypress//cypress:defs.bzl", "cypress_module_test")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 
@@ -318,6 +319,54 @@ def tddy_web_package(
         tags = ["web"],
         tests = tests,
     )
+
+# How many specs one group runs: measured on tddy-hosts-web (25 specs) as groups of 5, 10 and 25
+# (docs/dev/1-WIP/2026-12-28-bazel-web-component-tests.md). scripts/web-component-groups.ts cuts
+# the groups with the same number.
+COMPONENT_GROUP_SIZE = 10
+
+def tddy_component_tests(name, deps = [], npm_deps = [], scripts = ["//scripts:vite-prebundle"], env = {}, group_size = COMPONENT_GROUP_SIZE):
+    """Declares one component test per group of the package's Cypress specs (`component-<n>`).
+
+    One group is one Cypress process: it starts Vite and the browser once and runs the group's
+    specs, each group through the driver bazel/web-component-driver.mjs. A group never mixes
+    packages, so a change of one spec reruns one group. Every target carries the tags `web` and
+    `component`; the check `Web tests` leaves them out (`--test_tag_filters=web,-component`).
+
+    Args:
+      name: the package's name, for documentation only; the targets are `component-<n>`.
+      deps: the web packages whose code the specs reach, by label of their package.
+      npm_deps: the npm packages the specs, the support files and the Vite config resolve.
+      scripts: the targets of `scripts/` that `vite.config.ts` imports; every Vite config imports
+        scripts/vite-prebundle.
+      env: environment variables of the run, as the package's `package.json` scripts set them.
+      group_size: how many specs one group runs; the same number cuts them in
+        scripts/web-component-groups.ts.
+    """
+    specs = sorted(native.glob(["cypress/component/**/*.cy.ts", "cypress/component/**/*.cy.tsx"], allow_empty = True))
+    support = native.glob(["cypress/support/**"], allow_empty = True)
+    configs = ["cypress.config.ts", "vite.config.ts", "tsconfig.json"]
+    code = [":code_for_tests"] + [dep + ":code_for_tests" for dep in deps]
+
+    for index in range(0, len(specs), group_size):
+        group = specs[index:index + group_size]
+        cypress_module_test(
+            name = "component-%d" % (index // group_size + 1),
+            runner = "//bazel:web-component-driver",
+            cypress = ":node_modules/cypress",
+            chdir = native.package_name(),
+            # `cypress` is in `data` twice when the package names it in `npm_deps`: once as the
+            # link, once as the program the test rule brings. A label list refuses duplicates.
+            data = _without_duplicates(group + support + configs + scripts + code + npm_links(npm_deps)),
+            disable_sandbox = False,
+            env = dict(
+                env,
+                COMPONENT_SPECS = " ".join([file.removeprefix(native.package_name() + "/") for file in group]),
+            ),
+            tags = ["web", "component"],
+            # A group runs Vite, the browser and its specs; ten of them take minutes.
+            timeout = "long",
+        )
 
 def _web_bundle_impl(ctx):
     dist = ctx.actions.declare_directory(ctx.label.name)

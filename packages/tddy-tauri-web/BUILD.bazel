@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_package")
 
 tddy_web_package(
     name = "tddy-tauri-web",

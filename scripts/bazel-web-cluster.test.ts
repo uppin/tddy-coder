@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMPONENT_SHARDS, componentTestGroups, dealToShards, shardsToRun } from "./web-component-groups";
+import { COMPONENT_SHARDS, componentTestGroups, dealToShards, GROUP_SIZE, shardsToRun } from "./web-component-groups";
 
 /**
  * The Cypress component tests as Bazel tests: which group runs which spec, and the shards of
@@ -27,8 +27,14 @@ const shards = () => {
 };
 
 describe("the groups of component specs", () => {
-  test("hold every spec exactly once", () => {
-    const plain = specs().filter((spec) => !NEEDS_RUST.includes(packageOf(spec)));
+  test("cut with the same size in Starlark and here, so both deals agree", () => {
+    const starlark = /^COMPONENT_GROUP_SIZE = (\d+)$/m.exec(text("bazel/web.bzl"));
+
+    expect(starlark).not.toBeNull();
+    expect(Number(starlark![1])).toBe(GROUP_SIZE);
+  });
+
+  test("hold every spec exactly once", () => {    const plain = specs().filter((spec) => !NEEDS_RUST.includes(packageOf(spec)));
 
     expect(plain.length).toBeGreaterThan(400);
     expect(componentTestGroups(plain).flatMap((group) => group.specs).sort()).toEqual(plain);

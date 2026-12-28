@@ -1,5 +1,5 @@
 # Starlark for the Rust build: tddy_rust_crate in rust.bzl. See docs/dev/guides/bazel.md.
-load("@aspect_rules_js//js:defs.bzl", "js_binary")
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library")
 load(":cmake.bzl", "cmake")
 load(":libclang.bzl", "libclang_dir")
 load(":libwebrtc.bzl", "libwebrtc_dir")
@@ -24,6 +24,7 @@ exports_files([
     "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",
     "web-bundle-driver.mjs",
+    "web-component-driver.mjs",
 ])
 
 # The driver tddy_web_bundle (bazel/web.bzl) runs the bundle action with: Vite, imported from the
@@ -33,6 +34,16 @@ js_binary(
     name = "web-bundle-driver",
     data = ["web-bundle-driver.mjs"],
     entry_point = "web-bundle-driver.mjs",
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+)
+
+# The driver of one component test (bazel/web.bzl `tddy_component_tests`): one Cypress process for
+# the group's specs. As a `js_library`, the file lands in the output tree from its own package,
+# which the test targets of the web packages require.
+js_library(
+    name = "web-component-driver",
+    srcs = ["web-component-driver.mjs"],
     tags = ["web"],
     visibility = ["//visibility:public"],
 )

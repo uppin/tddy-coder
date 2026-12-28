@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_package")
 
 # The start-session form's fields, which `tddy-tool-engine`'s `start_session_args_parity` reads.
 exports_files(
