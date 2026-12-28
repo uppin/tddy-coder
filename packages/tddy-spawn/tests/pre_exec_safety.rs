@@ -3,7 +3,7 @@
 //! across the fork (the 2026-10-24 incident); `initgroups(3)` enters NSS after the fork.
 //!
 //! The spawn paths are read as source: both calls are a defect wherever they appear in these
-//! files, since every privilege drop now goes through `tddy_daemon_kernel::pre_exec_stages`.
+//! files, since every privilege drop now goes through `tddy_spawn::pre_exec_stages`.
 //!
 //! Feature docs: docs/ft/daemon/project-concept.md (Cloning at session start)
 
@@ -13,8 +13,8 @@ const SPAWN_PATHS: [(&str, &str); 2] = [
         include_str!("../src/spawner.rs"),
     ),
     (
-        "tddy-daemon-kernel/src/spawn_as_user.rs",
-        include_str!("../../tddy-daemon-kernel/src/spawn_as_user.rs"),
+        "tddy-spawn/src/spawn_as_user.rs",
+        include_str!("../src/spawn_as_user.rs"),
     ),
 ];
 

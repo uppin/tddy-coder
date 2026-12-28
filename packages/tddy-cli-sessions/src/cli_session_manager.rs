@@ -221,7 +221,7 @@ impl CliSessionManager {
         let backend = self.spawn_backend.read().ok()?;
         match &*backend {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
-                let current = tddy_daemon_kernel::privilege_drop::EffectiveIdentity::current();
+                let current = tddy_daemon_kernel_privilege::EffectiveIdentity::current();
                 (user != current.name).then(|| socket_path.clone())
             }
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker => None,

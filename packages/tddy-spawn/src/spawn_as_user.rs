@@ -1,19 +1,18 @@
-//! Running a program as another OS user.
+//! Running a program as another OS user, returned to the spawn subsystem that owns it.
 //!
-//! `#unbundle` node 1 lifted exactly these entry points out of `tddy-spawn`'s `spawner.rs` rather
-//! than the whole file, which is 2,539 lines of session-spawn machinery — supervisor brokering,
-//! LiveKit credentials, log config, startup watches — that no moving subsystem touches. What was
-//! here is what `host_tooling`, `ssh_agent`, `host_private_key` and `remote_git_service` actually
-//! call: three entry points ([`find_program_on_spawn_child_path`], [`run_capture_as_user`],
-//! [`start_output_as_user`]) and the transitive closure that makes them work.
+//! `#unbundle` node 1 lifted these entry points out of `spawner.rs` — whose 2,539 remaining lines
+//! are session-spawn machinery: supervisor brokering, LiveKit credentials, log config, startup
+//! watches — because `host_tooling`, `ssh_agent`, `host_private_key` and `remote_git_service` call
+//! exactly them: three entry points ([`find_program_on_spawn_child_path`], [`run_capture_as_user`],
+//! [`start_output_as_user`]) and the transitive closure that makes them work. `#flat-ports` p10
+//! first moved their pure half — the `PATH` a child runs with, the program lookup on it, the
+//! tool-path anchoring, the token variables and the whole account/privilege layer — into the
+//! `tddy-daemon-kernel-privilege` library, then moved this module itself back here, so the spawn
+//! machinery lives in the spawn crate and `spawner.rs` re-exports every name again from a
+//! crate-local module.
 //!
-//! `#flat-ports` p10 moved the pure half — the `PATH` a child runs with, the program lookup on it,
-//! the tool-path anchoring, the token variables and the whole account/privilege layer — into the
-//! `tddy-daemon-kernel-privilege` library. They are re-exported here, so every
-//! `tddy_daemon_kernel::spawn_as_user::…` path keeps resolving.
-//!
-//! `spawner.rs` re-exports every name, so no caller in `tddy-daemon` changed and there is exactly
-//! one definition of "drop privileges and exec".
+//! `spawner.rs` re-exports every name, so no caller changed and there stays exactly one
+//! definition of "drop privileges and exec".
 //!
 //! Everything that actually drops privileges is `#[cfg(unix)]`: `setgroups`/`setgid`/`setuid` have
 //! no meaning elsewhere, and a non-unix build must fail to find the function rather than silently
@@ -145,7 +144,7 @@ pub struct SpawnedAsUser {
     pub resolved_program: PathBuf,
     /// The live child, for the caller to own. Owning it is the whole point: it is the only handle
     /// that can end a command which overruns a deadline, and the only one that can `wait()` it
-    /// afterwards so the kernel does not keep it as a zombie.
+    /// afterwards so the spawn layer does not keep it as a zombie.
     pub child: std::process::Child,
     /// Detached here instead of being left on `child`, so a caller can hand the pipes to a reader
     /// thread while keeping the kill handle for itself. The two are not separable afterwards.

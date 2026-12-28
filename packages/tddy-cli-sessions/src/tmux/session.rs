@@ -16,7 +16,7 @@ use crate::tmux::show_set_clipboard_args;
 use crate::tmux::stderr_of;
 use crate::tmux::TmuxError;
 use std::path::Path;
-use tddy_daemon_kernel::privilege_drop::{resolve_pty_os_user, EffectiveIdentity};
+use tddy_daemon_kernel_privilege::{resolve_pty_os_user, EffectiveIdentity};
 
 /// Start `argv` in a new detached tmux session `name` in `worktree`, as `os_user`, with `env` on the
 /// pane, and return the pane process's pid. The session is made with tddy's options

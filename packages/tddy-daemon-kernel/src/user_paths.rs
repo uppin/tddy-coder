@@ -15,10 +15,8 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_daemon_kernel_privilege::home_dir_for_user;
-
 pub use tddy_daemon_kernel_privilege::{
-    load_tddy_user_config_on, spawn_path_extra_for_home, TddyUserHomeConfig,
+    home_dir_for_user, load_tddy_user_config_on, spawn_path_extra_for_home, TddyUserHomeConfig,
 };
 
 /// The real [`UserDirs`]: the path layout above, as the daemon that owns its configuration

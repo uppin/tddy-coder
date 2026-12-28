@@ -29,6 +29,7 @@ use tddy_service_interface::proto::session::ResumeSessionRequest;
 
 use crate::launch_ports::LaunchSessions;
 use crate::tool_session_route::resumed_tool_session_route_json;
+use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Request;
 use tddy_spawn::spawner;
 
@@ -227,8 +228,11 @@ impl LaunchSessions {
             .tool
             .clone()
             .ok_or_else(|| Status::failed_precondition("session has no recorded tool path"))?;
-        let livekit = spawner::livekit_creds_from_config(&self.config)
-            .ok_or_else(|| Status::failed_precondition("LiveKit not configured"))?;
+        let livekit = spawner::livekit_creds_from_config(
+            &self.config,
+            &local_instance_id_for_config(&self.config),
+        )
+        .ok_or_else(|| Status::failed_precondition("LiveKit not configured"))?;
         let os_user = os_user.to_string();
         // The spawn closure below takes ownership; the presenter observer started afterwards needs
         // the same user to resolve the session's label from its sessions directory.

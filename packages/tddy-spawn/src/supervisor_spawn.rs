@@ -243,7 +243,7 @@ pub async fn clone_repo_via_supervisor(
 /// refusal naming where it looked: a bare name could never pass the supervisor's exec gate, which
 /// takes only an absolute path under `exec_roots`.
 fn clone_helper_path() -> anyhow::Result<PathBuf> {
-    tddy_daemon_kernel::toolchain::TddyToolchain::resolve(None)
+    crate::toolchain::TddyToolchain::resolve(None)
         .binary(CLONE_HELPER)
         .map_err(|missing| {
             anyhow::anyhow!(
@@ -264,7 +264,7 @@ pub fn git_for_supervised_clone(on_spawn_child_path: Option<PathBuf>) -> anyhow:
         anyhow::anyhow!(
             "failed precondition: a supervised clone needs `git`, and none is on the spawn-child \
              PATH ({}); install git on this host",
-            tddy_daemon_kernel::spawn_as_user::merge_spawn_child_path(None)
+            crate::spawner::merge_spawn_child_path(None)
         )
     })
 }
@@ -329,9 +329,8 @@ fn supervised_clone_request(
     destination: &Path,
     env: BTreeMap<String, String>,
 ) -> anyhow::Result<SpawnStreamedRequest> {
-    let git = git_for_supervised_clone(
-        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(fs, "git"),
-    )?;
+    let git =
+        git_for_supervised_clone(crate::spawner::find_program_on_spawn_child_path(fs, "git"))?;
     plan_supervised_clone(
         os_user,
         &clone_helper_path()?,

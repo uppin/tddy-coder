@@ -1,5 +1,5 @@
 //! Every log line a test binary emits, at every level — the same once-per-binary logger
-//! `tddy-daemon-auth/tests/support/captured_log.rs` installs, for this crate's binaries.
+//! `tddy-daemon-auth/tests/support/captured_log.rs` installs, for tddy-spawn's test binaries.
 
 use std::sync::Mutex;
 

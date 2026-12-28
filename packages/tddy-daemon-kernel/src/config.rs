@@ -7,12 +7,12 @@
 //!   [`apply_timing_env_overrides`] — the `TDDY_*` layer over a loaded config (the pure merge
 //!   rules are the library's; reading the environment is the kernel's).
 //! - [`local_socket_path`] — the `XDG_RUNTIME_DIR` fallback the socket binds at.
-//! - [`sandbox_cgroup_config`], [`agent_warmup_options`] and [`toolchain`] — the config-to-crate
-//!   mappings, so the config library names no sandbox, discovery or toolchain type.
+//! - [`sandbox_cgroup_config`] and [`agent_warmup_options`] — the config-to-crate
+//!   mappings, so the config library names no sandbox or discovery type. (`toolchain` moved to
+//!   `tddy-spawn` with the `TddyToolchain` type it answers, `#flat-ports` p10.)
 
 pub use tddy_daemon_kernel_config::*;
 
-use crate::toolchain::TddyToolchain;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -117,14 +117,6 @@ pub fn agent_warmup_options(
         retry_interval: Duration::from_millis(config.agent_warmup.retry_interval_ms.max(1)),
         request_timeout: Duration::from_secs(config.agent_warmup.request_timeout_secs.max(1)),
     }
-}
-
-/// This deployment's tddy toolchain — where its binaries are, resolved absolutely.
-///
-/// Never derived from `allowed_tools`: that list is the operator's menu of `tddy-coder`
-/// builds, not a statement about where the toolchain lives.
-pub fn toolchain(config: &DaemonConfig) -> TddyToolchain {
-    TddyToolchain::resolve(config.toolchain_dir.as_deref())
 }
 
 #[cfg(test)]

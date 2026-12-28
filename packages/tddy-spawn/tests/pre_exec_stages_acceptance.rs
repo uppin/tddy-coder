@@ -17,10 +17,10 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use support::captured_log::{captured_log, everything, logged};
-use tddy_daemon_kernel::pre_exec_stages::{
+use tddy_daemon_kernel_privilege::PrivilegeChange;
+use tddy_spawn::pre_exec_stages::{
     stage_record, watch_stages, PreExecStage, StageOutcome, StagedCommand, STAGE_RECORD_LEN,
 };
-use tddy_daemon_kernel::privilege_drop::PrivilegeChange;
 
 fn a_pipe() -> (OwnedFd, std::fs::File) {
     let mut fds = [0; 2];

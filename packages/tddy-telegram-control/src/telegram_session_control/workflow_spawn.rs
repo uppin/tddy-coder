@@ -144,6 +144,10 @@ pub(super) fn read_recipe_from_changeset_on(
 #[derive(Clone)]
 pub struct TelegramWorkflowSpawn {
     pub config: Arc<DaemonConfig>,
+    /// The daemon's own routing id, resolved once by the wiring that builds this struct
+    /// (`tddy_daemon_kernel::daemon_identity::local_instance_id_for_config`) — the LiveKit
+    /// identities a spawned coder takes must match the daemon's (`#flat-ports` p10).
+    pub daemon_instance_id: String,
     pub spawn_client: Option<Arc<spawn_worker::SpawnClient>>,
     /// Chosen once at startup, beside `spawn_client`. Never re-derived from config.
     pub spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice,
@@ -191,7 +195,7 @@ impl TelegramWorkflowSpawn {
         agent: Option<&str>,
         recipe: Option<&str>,
     ) -> anyhow::Result<TelegramSpawnInputs> {
-        let livekit = spawner::livekit_creds_from_config(&self.config)
+        let livekit = spawner::livekit_creds_from_config(&self.config, &self.daemon_instance_id)
             .ok_or_else(|| anyhow::anyhow!("LiveKit not configured"))?;
         let projects_dir = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| anyhow::anyhow!("could not resolve projects path"))?;

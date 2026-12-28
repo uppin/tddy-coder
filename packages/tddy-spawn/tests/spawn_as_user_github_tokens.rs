@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use tddy_daemon_kernel::spawn_as_user::run_output_as_user;
+use tddy_spawn::spawn_as_user::run_output_as_user;
 
 #[cfg(unix)]
 #[test]
