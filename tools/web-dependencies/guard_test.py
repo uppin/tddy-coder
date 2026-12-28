@@ -70,6 +70,15 @@ class Rule(unittest.TestCase):
 
                 self.assertEqual(len(guard.problems(lines)), 1)
 
+    def test_the_link_that_puts_a_package_in_node_modules_may_only_hold_its_declarations(self):
+        """Every package reaches another one through such a link of the root package, so it is judged for all of them."""
+        link = "//:.aspect_rules_js/node_modules/tddy-ui-web@0.0.0"
+        for target, problems in (("//packages/tddy-ui-web:declarations", 0), ("//packages/tddy-ui-web:code", 1)):
+            with self.subTest(target):
+                lines = a_web_package("tddy-ui-web") + [rule(link, "npm_package_store_internal", target)]
+
+                self.assertEqual(len(guard.problems(lines)), problems)
+
     def test_a_test_may_use_the_code_of_another_package(self):
         lines = a_web_package("tddy-ui-web") + a_web_package("tddy-chat-web") + [
             rule("//packages/tddy-chat-web:unit", "bun_test", "//packages/tddy-ui-web:code"),

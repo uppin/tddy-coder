@@ -739,6 +739,8 @@ npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
 npm.npm_translate_lock(
     name = "npm",
     pnpm_lock = "//:pnpm-lock.yaml",
+    # What a package finds in node_modules under the name of another web package: its declarations.
+    npm_package_target_name = "declarations",
     data = [
         "//:package.json",
         "//:pnpm-workspace.yaml",

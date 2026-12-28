@@ -4,6 +4,8 @@
 
 - `:types` type-checks the production sources into `.d.ts` and nothing else: a type error fails the
   build, and the declarations are what a package that imports this one compiles against.
+- `:declarations` adds the `package.json` to them. It is what a package that uses this one finds in
+  its `node_modules`: Bazel links it there, so the compiler gets no other file of this package.
 - `:code` holds the sources, the styles and a `package.json` whose exports carry a `types` entry per
   TypeScript file, the way a consumer of the compiled package sees it.
 - `:unit` runs the package's tests with the pinned bun and without Node. It writes JUnit XML to
@@ -144,10 +146,14 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
     web_package_json(name = "package_json", src = "package.json", bun = _BUN, tags = ["web"])
 
     npm = [":node_modules/" + dep for dep in npm_deps]
+    # The link of another web package is its build directory. It holds the declarations, and the code
+    # only where a target depends on `:code` as well.
+    links = [":node_modules/" + native.package_relative_label(dep).package.removeprefix("packages/") for dep in deps]
     only_tests = ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-utils/**"]
     sources = native.glob(
         ["src/**/*.ts", "src/**/*.tsx"],
         exclude = only_tests + ["src/**/*.stories.ts", "src/**/*.stories.tsx"],
+        allow_empty = True,
     )
 
     ts_project(
@@ -159,7 +165,15 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
         tags = ["web"],
         tsconfig = _TYPESCRIPT,
         visibility = ["//visibility:public"],
-        deps = [dep + ":types" for dep in deps] + npm,
+        deps = links + npm,
+    )
+
+    js_library(
+        name = "declarations",
+        srcs = [":package_json"],
+        tags = ["web"],
+        visibility = ["//visibility:public"],
+        deps = [":types"],
     )
 
     js_library(
@@ -167,7 +181,7 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
         srcs = sources + native.glob(["src/**/*.css"], allow_empty = True) + [":package_json"],
         tags = ["web"],
         visibility = ["//visibility:public"],
-        deps = [dep + ":code" for dep in deps] + npm,
+        deps = [dep + ":code" for dep in deps] + links + npm,
     )
 
     # The tests, and what only they need, so that `:code` does not hand it to the packages that use this
@@ -177,7 +191,7 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
     js_library(
         name = "unit_code",
         testonly = True,
-        srcs = tests + ["bunfig.toml"],
+        srcs = tests + native.glob(["bunfig.toml"], allow_empty = True),
         data = test_data,
         tags = ["web"],
         deps = [dep + ":code" for dep in test_deps] + [":node_modules/" + dep for dep in npm_test_deps],
