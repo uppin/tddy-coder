@@ -13781,7 +13781,6 @@ dependencies = [
  "hex",
  "pretty_assertions",
  "sha1 0.10.6",
- "tddy-workspace-bins",
  "tempfile",
 ]
 

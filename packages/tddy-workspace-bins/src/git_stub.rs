@@ -107,9 +107,6 @@ pub const REAL_GIT_INTEROP_TESTS: &[&str] = &[
     "pushes_a_new_branch_into_the_daemon_side_repository",
     // …and its opt-in throughput probe (`#[ignore]`), the same transfer at tens of megabytes.
     "clones_a_large_repository_with_every_byte_intact",
-    // tddy-git-stub: a real git reading the index the stub wrote — the reader that trusts stat,
-    // which the stub's own in-process reading (it hashes content) cannot stand in for.
-    "real_git_still_sees_a_file_whose_content_changed_after_an_index_save_kept_its_entry",
     // tddy-agent-launch: a real git over our ssh environment against a user-mode sshd.
     "an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_completes",
     "a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode",

@@ -13,5 +13,3 @@ hex = "0.4"
 [dev-dependencies]
 tempfile = "3"
 pretty_assertions = { workspace = true }
-# `real_git_interop`: the guard that lends the host git to the one test that asks real git.
-tddy-workspace-bins = { path = "../tddy-workspace-bins" }

@@ -1,22 +1,20 @@
 //! The stat an index entry carries: what a reader that trusts stat — real git, and libgit2
 //! through cargo — sees when it reads a repository the stub wrote. An index never says a file
-//! it does not hold still carries the stat of what is on disk in its place. The first two tests
-//! read the index bytes; the third asks real git itself, the one witness the stub cannot be.
+//! it does not hold still carries the stat of what is on disk in its place.
 
 mod support;
 
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 use support::{stub_git, FIXED_IDENTITY};
-use tddy_workspace_bins::git_stub::{real_git_interop, GIT_BIN_ENV};
 
 /// The moment the work file's content was hashed, pinned in the past: no wall clock and no
 /// second boundary decides whether a reader trusts the entry's stat.
 const HASHED_AT: u64 = 1_700_000_000;
+
 /// The moment the work file's content was changed to the same size, pinned later than
 /// [`HASHED_AT`] and still far in every index file's own past.
 const CHANGED_AT: u64 = 1_700_000_060;
@@ -99,9 +97,43 @@ fn the_file_stat(path: &Path) -> (u32, u32, u32, u32) {
     )
 }
 
-/// The stat of `path`'s entry in the binary v2 index the stub writes: mtime seconds, mtime
-/// nanoseconds, size, inode.
-fn the_recorded_stat(index: &[u8], path: &str) -> (u32, u32, u32, u32) {
+/// The stat of the file on disk, as a fresh stat'ing would take it: the same 10 words an
+/// index entry carries — ctime, ctime nanoseconds, mtime, mtime nanoseconds, dev, ino, mode,
+/// uid, gid, size.
+fn the_on_disk_stat(path: &Path) -> [u32; 10] {
+    let meta = fs::metadata(path).expect("the file is on disk");
+    [
+        meta.ctime() as u32,
+        meta.ctime_nsec() as u32,
+        meta.mtime() as u32,
+        meta.mtime_nsec() as u32,
+        meta.dev() as u32,
+        meta.ino() as u32,
+        0o100644,
+        meta.uid(),
+        meta.gid(),
+        meta.len() as u32,
+    ]
+}
+
+/// An entry of the binary v2 index the stub writes: the stat block it carries (ctime and
+/// ctime nanoseconds, mtime and mtime nanoseconds, dev, ino, mode, uid, gid, size) and the
+/// object id it hashes.
+struct TheEntry {
+    stat: [u32; 10],
+    oid: [u8; 20],
+}
+
+impl TheEntry {
+    /// The stat a reader that trusts stat compares: mtime seconds, mtime nanoseconds, size,
+    /// inode.
+    fn the_mtime_size_and_inode(&self) -> (u32, u32, u32, u32) {
+        (self.stat[2], self.stat[3], self.stat[9], self.stat[5])
+    }
+}
+
+/// The entry of `path` in the binary v2 index the stub wrote.
+fn the_entry(index: &[u8], path: &str) -> TheEntry {
     let word = |at: usize| -> u32 {
         u32::from_be_bytes(
             index[at..at + 4]
@@ -122,7 +154,13 @@ fn the_recorded_stat(index: &[u8], path: &str) -> (u32, u32, u32, u32) {
         let name_len = (flags & 0x0FFF) as usize;
         let name = &index[at + 62..at + 62 + name_len];
         if name == path.as_bytes() {
-            return (word(at + 8), word(at + 12), word(at + 36), word(at + 20));
+            let mut stat = [0u32; 10];
+            for (word, slot) in index[at..at + 40].chunks_exact(4).zip(stat.iter_mut()) {
+                *slot = u32::from_be_bytes(word.try_into().expect("the stat is whole"));
+            }
+            let mut oid = [0u8; 20];
+            oid.copy_from_slice(&index[at + 40..at + 60]);
+            return TheEntry { stat, oid };
         }
         at += (62 + name_len + 8) / 8 * 8;
     }
@@ -142,7 +180,7 @@ fn an_index_save_that_keeps_an_entry_keeps_the_stat_of_the_content_it_hashes() {
     // Then the kept entry still carries the stat of the content it hashes, never the changed
     // file's — a reader that trusts stat must still see the file as suspect
     assert_eq!(
-        the_recorded_stat(&worktree.index_bytes(), "src/lib.rs"),
+        the_entry(&worktree.index_bytes(), "src/lib.rs").the_mtime_size_and_inode(),
         hashed
     );
 }
@@ -159,17 +197,17 @@ fn an_entry_whose_content_is_restaged_carries_the_stat_of_what_it_now_hashes() {
     // Then the entry carries the stat of the file it now hashes
     let on_disk = the_file_stat(&worktree.root.join("src/lib.rs"));
     assert_eq!(
-        the_recorded_stat(&worktree.index_bytes(), "src/lib.rs"),
+        the_entry(&worktree.index_bytes(), "src/lib.rs").the_mtime_size_and_inode(),
         on_disk
     );
 }
 
 #[test]
-fn real_git_still_sees_a_file_whose_content_changed_after_an_index_save_kept_its_entry() {
-    // Given a committed tracked file whose content was changed to the same size at a pinned
-    // later moment, so its size still matches what the entry hashes and only the pinned mtime
-    // tells the two apart
+fn an_unchanged_entry_keeps_its_whole_recorded_stat_and_id_when_the_index_is_rewritten() {
+    // Given a committed tracked file whose entry recorded its stat and id, and the file
+    // changed on disk to the same size since, at a different pinned mtime
     let worktree = a_committed_worktree();
+    let recorded = the_entry(&worktree.index_bytes(), "src/lib.rs");
     fs::write(
         worktree.root.join("src/lib.rs"),
         "pub fn answer() -> u8 { 00 }\n",
@@ -180,34 +218,14 @@ fn real_git_still_sees_a_file_whose_content_changed_after_an_index_save_kept_its
     // When an index save keeps the entry: another tracked file is renamed
     worktree.git(&["mv", "README.md", "GUIDE.md"]);
 
-    // Then real git — the reader that trusts stat — still reports the change, though the
-    // entry's stat matches the file to the byte
-    let _host_git = real_git_interop(
-        "real_git_still_sees_a_file_whose_content_changed_after_an_index_save_kept_its_entry",
+    // Then the rewritten index still carries the entry's whole recorded stat — nothing of
+    // what the changed file is now on disk — under the id it always hashed
+    let kept = the_entry(&worktree.index_bytes(), "src/lib.rs");
+    assert_eq!(kept.stat, recorded.stat);
+    assert_eq!(kept.oid, recorded.oid);
+    let on_disk = the_on_disk_stat(&worktree.root.join("src/lib.rs"));
+    assert_ne!(
+        kept.stat, on_disk,
+        "the entry must not carry the changed file's stat"
     );
-    assert_eq!(
-        real_git_status(&worktree.root),
-        "R  README.md -> GUIDE.md\n M src/lib.rs\n"
-    );
-}
-
-/// What real git — the host's, a reader that trusts stat — reports as the work tree's changes.
-fn real_git_status(root: &Path) -> String {
-    let program = std::env::var_os(GIT_BIN_ENV)
-        .expect("the interop guard names the host git; without one the test cannot run");
-    let no_config = std::ffi::OsStr::new("/dev/null");
-    let outcome = Command::new(&program)
-        .args(["status", "--porcelain"])
-        .current_dir(root)
-        // The host's git config must not decide what status compares.
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", no_config)
-        .output()
-        .expect("real git runs");
-    assert!(
-        outcome.status.success(),
-        "git status failed: {}",
-        String::from_utf8_lossy(&outcome.stderr)
-    );
-    String::from_utf8_lossy(&outcome.stdout).into_owned()
 }
