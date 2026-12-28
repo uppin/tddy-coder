@@ -111,11 +111,11 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class (`tddy-build-proto` and `tddy-build/whole` carry rows and READMEs; the `:api` needs no row, per the guide)
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package (p4 creates no port — that is p12; the moved tests are green in `tddy-build/whole`)
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [ ] Guide § Metrics / § Allowlist numbers updated (skipped: the orchestrator's no-row-counts rule, 2026-12-28 — the guide itself states it does not copy counts; see the PR's `## Decisions`)
 
 ## Technical Changes
 
@@ -158,6 +158,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
