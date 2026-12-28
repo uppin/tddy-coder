@@ -7,7 +7,7 @@
 # or, named as a capability, scripts/bazel-acceptance.sh --capabilities qemu <list>
 build //packages/tddy-build-qemu:tddy-build-qemu
 test  //packages/tddy-build-qemu:tddy-build-qemu-unit
-qemu-test //packages/tddy-build-qemu:nonhermetic-test-example_qemu_image
+qemu-test //packages/tddy-build/whole:nonhermetic-test-example_qemu_image
 build //packages/tddy-build-buildroot:tddy-build-buildroot
 test  //packages/tddy-build-buildroot:tddy-build-buildroot-unit
 test  //packages/tddy-build-buildroot:test-example_os_image
