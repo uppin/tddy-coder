@@ -8,17 +8,28 @@ tddy_rust_crate(
     testonly = True,
     lib = False,
     dev_deps = [
+        "//packages/tddy-actions",
         "//packages/tddy-build",
         "//packages/tddy-build-buildroot",
         "//packages/tddy-build-docker",
         "//packages/tddy-build-qemu",
         "//packages/tddy-build-rust",
         "//packages/tddy-build-typescript",
+        # The hermetic-action suite jails every action through the daemon sandbox's
+        # `DaemonActionSandbox` — the wiring a real hermetic build runs with.
+        "//packages/tddy-daemon-sandbox",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-sandbox-cgroups",
         # The in-memory fake of the `Tasks` port the example build runs its actions through.
         "//packages/tddy-task/contract:tddy-task-contract",
     ],
     # `example_qemu_image` lowers a target through the plugin, which spawns the host's
-    # `qemu-img convert`: a non-hermetic target, never a hermetic `test-` one.
-    nonhermetic_tests = ["tests/example_qemu_image.rs"],
+    # `qemu-img convert`: a non-hermetic target, never a hermetic `test-` one. The hermetic
+    # action suite starts a real jail: the cgroups jail needs a delegated cgroup v2 subtree
+    # and user namespaces on Linux (`--config=cgroups`), and macOS refuses a seatbelt profile
+    # inside its own (`--config=seatbelt`).
+    nonhermetic_tests = {
+        "tests/example_qemu_image.rs": "qemu",
+        "tests/hermetic_build_action_acceptance.rs": ["cgroups", "seatbelt"],
+    },
 )

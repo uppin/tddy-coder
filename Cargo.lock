@@ -12478,13 +12478,17 @@ dependencies = [
 name = "tddy-build-whole"
 version = "0.1.0"
 dependencies = [
+ "pretty_assertions",
+ "tddy-actions",
  "tddy-build",
  "tddy-build-buildroot",
  "tddy-build-docker",
  "tddy-build-qemu",
  "tddy-build-rust",
  "tddy-build-typescript",
+ "tddy-daemon-sandbox",
  "tddy-fs-testing",
+ "tddy-sandbox-cgroups",
  "tddy-task-contract",
  "tempfile",
  "tokio",
