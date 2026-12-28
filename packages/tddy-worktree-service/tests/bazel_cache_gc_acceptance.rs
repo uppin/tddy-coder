@@ -282,6 +282,65 @@ fn an_age_that_is_no_whole_number_is_refused_before_anything_is_deleted() {
     );
 }
 
+// --- trim: the shared disk cache, by size ---
+
+#[test]
+fn a_trim_over_the_size_limit_deletes_the_least_recently_used_entries_first() {
+    // Given 6 MB in a cache limited to 5 MB, none of it past the maximum age
+    let host = ABazelHost::new().with_env("TDDY_BAZEL_DISK_CACHE_MAX_SIZE_MB", "5");
+    let oldest = host.a_disk_cache_entry_of("cas/aa/oldest", 2, 40 * HOUR);
+    let older = host.a_disk_cache_entry_of("cas/bb/older", 2, 20 * HOUR);
+    let recent = host.a_disk_cache_entry_of("cas/cc/recent", 2, HOUR);
+
+    // When
+    host.gc(&["trim"]).succeeded();
+
+    // Then
+    assert_eq!(
+        (oldest.exists(), older.exists(), recent.exists()),
+        (false, true, true)
+    );
+}
+
+#[test]
+fn a_trim_within_the_size_limit_goes_by_age_alone() {
+    let host = ABazelHost::new().with_env("TDDY_BAZEL_DISK_CACHE_MAX_SIZE_MB", "5");
+    let older = host.a_disk_cache_entry_of("cas/aa/older", 2, 40 * HOUR);
+    let recent = host.a_disk_cache_entry_of("cas/bb/recent", 2, HOUR);
+
+    host.gc(&["trim"]).succeeded();
+
+    assert_eq!((older.exists(), recent.exists()), (true, true));
+}
+
+#[test]
+fn a_trim_over_the_size_limit_keeps_what_is_in_current_use() {
+    // Given entries a running build just used, larger than the limit on their own
+    let host = ABazelHost::new().with_env("TDDY_BAZEL_DISK_CACHE_MAX_SIZE_MB", "1");
+    let idle = host.a_disk_cache_entry_of("cas/aa/idle", 2, 20 * MINUTE);
+    let in_use = host.a_disk_cache_entry_of("cas/bb/in-use", 2, Duration::ZERO);
+
+    // When
+    host.gc(&["trim"]).succeeded();
+
+    // Then
+    assert_eq!((idle.exists(), in_use.exists()), (false, true));
+}
+
+#[test]
+fn a_size_limit_that_is_no_whole_number_is_refused_before_anything_is_deleted() {
+    let host = ABazelHost::new().with_env("TDDY_BAZEL_DISK_CACHE_MAX_SIZE_MB", "20G");
+    let entry = host.a_disk_cache_entry("cas/aa/old", 900 * HOUR);
+
+    let refusal = host.gc(&["trim"]).failed();
+
+    assert!(entry.exists());
+    assert!(
+        refusal.contains("TDDY_BAZEL_DISK_CACHE_MAX_SIZE_MB"),
+        "names the setting: {refusal}"
+    );
+}
+
 // --- watch ---
 
 #[test]
