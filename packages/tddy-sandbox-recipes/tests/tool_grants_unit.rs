@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ResolvedTool;
+use tddy_actions_api::api::tool::ResolvedTool;
 use tddy_sandbox::{ReadReason, ReadSpec, SymlinkSpec};
 use tddy_sandbox_recipes::{lower_tools, BinaryLibraries};
 

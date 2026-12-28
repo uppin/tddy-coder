@@ -19,7 +19,7 @@ tddy_rust_crate(
         "//packages/tddy-telegram",
     ],
     dev_deps = [
-        "//packages/tddy-actions",
+        "//packages/tddy-actions/api:api",
         "//packages/tddy-agent-launch",
         "//packages/tddy-fs-testing",
         "//packages/tddy-github",

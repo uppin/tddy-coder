@@ -273,7 +273,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
                 ),
             ),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-                tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+                tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(
                     tddy_fs::DiskFs,
                 )),
                 &[("claude", agent_binary.as_path())],

@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tddy_actions::tool::{
+use tddy_actions_api::api::tool::{
     Egress, FileItem, HomeSection, PolicySection, ResolvedTool, RouteGuard, SecretItem,
     SecretItemSource, ToolHost,
 };
