@@ -694,6 +694,11 @@
       "class": "deep_module",
       "note": "Session file I/O \u2014 workflow files, agent context sync, uploads, staged attachments and host documents. Extracted from tddy-daemon"
     },
+    "tddy-session-files-whole-wiring-tests": {
+      "path": "packages/tddy-session-files/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-session-files that exercise the real context walk over tddy-sandbox's SandboxEffects: no product code"
+    },
     "tddy-session-lifecycle": {
       "path": "packages/tddy-session-lifecycle",
       "class": "deep_module",
@@ -708,6 +713,11 @@
       "path": "packages/tddy-session-split",
       "class": "deep_module",
       "note": "Split and sandboxed-codebase sessions: the paired agent/codebase start, resume and teardown"
+    },
+    "tddy-session-split-whole-wiring-tests": {
+      "path": "packages/tddy-session-split/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-session-split that build the split context dir over the real context walk (tddy-sandbox's SandboxEffects): no product code"
     },
     "tddy-session-store": {
       "path": "packages/tddy-session-store",
