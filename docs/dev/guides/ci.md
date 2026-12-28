@@ -188,8 +188,8 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
+| `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests_typecheck`), and the guard over the whole graph | |
 | `Web build` | every web workspace package's `build:ci` (`web.yml`); see [Web checks](#web-checks) | |
-| `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
 
@@ -242,21 +242,22 @@ the only thing keeping two tests apart. The guard test `livekit_tests_use_unique
 
 ## Web checks
 
-Every JS workspace package in the root `package.json` `workspaces` is built, linted and tested by one
-workflow, `.github/workflows/web.yml`, and the Storybook by `.github/workflows/storybook.yml`. Neither
-names a package: `scripts/web-ci.ts` discovers them from `workspaces` and each package's own
-`package.json`, so adding a package needs no CI edit.
+Every JS workspace package in the root `package.json` `workspaces` is built and tested by one
+workflow, `.github/workflows/web.yml`, type-checked by the Bazel check `Web lint`
+(`bazel-web.yml`, [Web tests](#web-tests)), and the Storybook is built by
+`.github/workflows/storybook.yml`. None names a package: `scripts/web-ci.ts` discovers them from
+`workspaces` and each package's own `package.json`, so adding a package needs no CI edit.
 
 | Check | What it runs |
 |-------|--------------|
+| `Web lint` | the Bazel web check beside `Web tests`: every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
 | `Web build` | `bun scripts/web-ci.ts build`: every package's `build:ci` script |
-| `Web lint` | `bun scripts/web-ci.ts lint`: every package's `typecheck` script; then the web rule tests (`web-ci`, `web-workflows`, `web-package-boundary`, `livekit-import-boundary`, `livekit-rpc-package-name`) |
 | `Web tests shard i/3` | this shard's share of the affected packages' suites |
 | `Storybook build` | `build-storybook` of the package named by `STORYBOOK_PACKAGE` in `storybook.yml`, when that package is affected |
 
 All four sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
 
-**What a package declares.** `build:ci` (built by `Web build`; the shards that need the bundle run the same command), `typecheck` (a package without one, or whose typecheck fails today, is listed in `scripts/web-lint-exclusions.json` with its reason and the `docs/dev/todo/` record that removes it; a listed package is skipped. `lint` fails on a package that has no `typecheck` and is not listed, and on an entry naming a package that no longer exists), `test:ci` (its unit suites, writing JUnit XML under `reports/junit/`), `cypress:component:ci` (its specs under `cypress/component/` are discovered and dealt to the shards), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
+**What a package declares.** `build:ci` (built by `Web build`; the shards that need the bundle run the same command), `test:ci` (its unit suites, writing JUnit XML under `reports/junit/`), `cypress:component:ci` (its specs under `cypress/component/` are discovered and dealt to the shards), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
 
 **Affected packages.** Each shard runs `scripts/web-ci.ts plan`, which asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `storybook.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`.
 
@@ -266,7 +267,7 @@ All four sit behind `build-gate.yml`, as every other check does: a draft skips t
 
 **Sharding.** The affected packages are sorted by name; unit suites go whole to shard `index mod 3`, and every affected package's component specs are pooled, sorted and dealt one by one the same way. A shard installs Cypress, builds Rust fixtures or pulls the LiveKit image only when its own share needs them. A shard with nothing to run passes without running anything. Each shard publishes its JUnit XML as a `web shard i report` check (not the job's name) and uploads it as `junit-web-shard-i`.
 
-`scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the build, lint and three shard checks, `storybook.yml` with `Storybook build`.
+`scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the build and three shard checks and no lint of its own, `bazel-web.yml` with `Web lint` beside `Web tests`, `storybook.yml` with `Storybook build`.
 
 ## Web-only and docs-only PRs
 
@@ -283,12 +284,12 @@ classifier is consulted only for PRs.
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
 | `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped and the web shards staging their Rust binaries from the `snapshot` release |
-| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip. `Web lint` runs: it builds no Rust |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
 CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
 `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts`,
-`scripts/vite-prebundle.ts`) and the script tests the `Web lint` job runs — and **nothing else**.
+`scripts/vite-prebundle.ts`) and the web rule tests the `CI script tests` step runs — and **nothing else**.
 Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/`build-gate.yml`/`snapshot.yml`,
 `scripts/ci-*`, `scripts/snapshot-*`, `install`, an unknown top-level path, or an empty diff is
 `full`. `ci.yml` and `build-gate.yml` are deliberately excluded: the machinery that decides the
@@ -1041,8 +1042,8 @@ CI reports status but does not block merges until a ruleset says so. The
 - `Generated code`
 
 It requires none of the web checks. `Web build`, `Web lint` and the `Web tests` shards ([Web
-checks](#web-checks)) go back in when the web checks come back on. The check `Release build` is new, and not
-required until it has proven stable.
+checks](#web-checks)) go back in when the web checks come back on. The check `Release build` is
+new, and not required until it has proven stable.
 
 `Storybook build` is not required. `Rust lint` and `Rust tests` come from the Bazel workflow
 ([Bazel check](#bazel-check)).

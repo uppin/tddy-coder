@@ -1,21 +1,20 @@
 name: Web
 
-# Every JS workspace package's build, lint and tests in one workflow, discovered from the root
+# Every JS workspace package's build and test shards in one workflow, discovered from the root
 # `workspaces` list by scripts/web-ci.ts — a package added later needs no edit here. See
 # docs/dev/guides/ci.md § Web checks.
 #
 #   gate                 → build-gate.yml: a draft skips the work, as every other check does
 #   Web build            → every package's `build:ci`
-#   Web lint             → every package's `typecheck` (minus scripts/web-lint-exclusions.json) and the
-#                          web rule tests
 #   Web tests shard i/3  → the affected packages (scripts/web-affected.ts; all of them on push and
 #                          dispatch): unit suites dealt whole by package, Cypress component specs dealt
 #                          one by one. A shard with nothing to run passes without running anything.
 #
 # Two CI modes skip work here (docs/dev/guides/ci.md § Web-only and docs-only PRs): on a
 # `web-only` PR the shards stage their Rust binaries from the rolling `snapshot` release instead
-# of building them, and on a `docs-only` PR `Web build` and the shards are skipped while
-# `Web lint` still runs.
+# of building them, and on a `docs-only` PR `Web build` and the shards are skipped. The type
+# checks and the web rule tests run in the Bazel check `Web lint` (.github/workflows/bazel-web.yml),
+# not here.
 #
 # A package declares what its tests need in its package.json `tddyCi.needs`; a shard prepares only
 # what its own share needs.
@@ -87,54 +86,6 @@ jobs:
 
       - name: Build every package
         run: ./dev bun scripts/web-ci.ts build
-
-  lint:
-    name: Web lint
-    needs: gate
-    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' # TODO(re-enable)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: false
-
-      - name: bun install
-        env:
-          CYPRESS_INSTALL_BINARY: "0"
-        run: ./dev bun install --frozen-lockfile
-
-      - name: Typecheck every package
-        id: typecheck
-        continue-on-error: true
-        run: ./dev bun scripts/web-ci.ts lint
-
-      - name: Web rule tests
-        id: rules
-        continue-on-error: true
-        run: >-
-          ./dev bun test
-          ./scripts/web-ci.test.ts
-          ./scripts/web-workflows.test.ts
-          ./scripts/web-package-boundary.test.ts
-          ./scripts/livekit-import-boundary.test.ts
-          ./scripts/livekit-rpc-package-name.test.ts
-          ./scripts/no-ghostty.test.ts
-
-      - name: Fail when a lint step failed
-        if: always() && (steps.typecheck.outcome == 'failure' || steps.rules.outcome == 'failure')
-        run: |
-          echo "::error::A lint step failed; see the steps above."
-          exit 1
 
   tests:
     name: Web tests shard ${{ matrix.shard }}/3

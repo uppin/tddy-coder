@@ -29,6 +29,16 @@ describe("the web packages under Bazel", () => {
     expect(webPackages().filter((name) => !buildFile(name).includes("tddy_web_package("))).toEqual([]);
   });
 
+  test("each one is in the list the guard reads", () => {
+    // Given — one list in the root BUILD.bazel feeds both the guard's genquery and its JSON, so a
+    // package cannot be missing from one of them.
+    const listed = text("BUILD.bazel").match(/^WEB_PACKAGES = \[\n((?:    "[^"]+",\n)+)/m)?.[1]
+      ?.match(/"([^"]+)"/g)?.map((name) => name.slice(1, -1)) ?? [];
+
+    // Then
+    expect(listed.sort()).toEqual(webPackages().sort());
+  });
+
   test("the packages whose tests are not type-checked are the known ones", () => {
     expect(webPackages().filter((name) => exclusionOf(name) !== undefined).sort()).toEqual(TESTS_NOT_TYPE_CHECKED);
   });
