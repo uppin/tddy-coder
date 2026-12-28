@@ -80,28 +80,27 @@ fn a_served_worktree_capped_at(cap: u64) -> ServedWorktree {
         .projects_path_for_user(&os_user, Some(data_dir.path()))
         .expect("projects");
     let project_id = uuid::Uuid::new_v4().to_string();
-    in_memory_projects::shared()
-        .add(
-            &projects_dir,
-            ProjectData {
-                project_id: project_id.clone(),
-                name: "stream-read-worktree-file".to_string(),
-                git_url: "https://example.com/r.git".to_string(),
-                main_repo_path: repo
-                    .canonicalize()
-                    .expect("canonical repo")
-                    .display()
-                    .to_string(),
-                main_branch_ref: None,
-                remote_name: None,
-                host_repo_paths: HashMap::new(),
-                accounts: Vec::new(),
-                local_gh: false,
-                home_session_id: None,
-                orchestrator_defaults: None,
-                lifecycle: Default::default(),
-            },
-        );
+    in_memory_projects::shared().add(
+        &projects_dir,
+        ProjectData {
+            project_id: project_id.clone(),
+            name: "stream-read-worktree-file".to_string(),
+            git_url: "https://example.com/r.git".to_string(),
+            main_repo_path: repo
+                .canonicalize()
+                .expect("canonical repo")
+                .display()
+                .to_string(),
+            main_branch_ref: None,
+            remote_name: None,
+            host_repo_paths: HashMap::new(),
+            accounts: Vec::new(),
+            local_gh: false,
+            home_session_id: None,
+            orchestrator_defaults: None,
+            lifecycle: Default::default(),
+        },
+    );
 
     let canonical = worktree.canonicalize().expect("canonical worktree");
     ServedWorktree {
