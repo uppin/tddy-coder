@@ -4,14 +4,14 @@
 added back one per PR.
 
 Until then a merge is not checked beyond the crates it changes. A caller in another crate that no longer compiles, a
-break that only a release build, an end-to-end test or a web test shows, all reach `master` unseen.
+break that only a release build, a test on the host or a web test shows, all reach `master` unseen.
 
 ## What is off, in the order to bring it back
 
 | # | Check | Where | To switch it on |
 |---|---|---|---|
 | 1 | What depends on a changed crate (its reverse dependencies) | `changedScope` in `scripts/bazel-affected.ts` | add the reverse closure `selectTargets` already uses |
-| 2 | End-to-end tests (tag `e2e`) and tests that need something of the host (tag `external`) | `--test_tag_filters` in `scripts/bazel-changed.ts` | drop the filter. The host tests also need the tools and the cgroup unit of the `Bazel shard` job |
+| 2 | Tests that need something of the host (tag `external`). The end-to-end tests (tag `e2e`) are back: they run when a program they start changed | `--test_tag_filters` in `scripts/bazel-changed.ts` | drop the filter. These tests also need the tools and the cgroup unit of the `Bazel shard` job |
 | 3 | `Bazel cache` (the downloads every Bazel job restores) and its retention | `bazel.yml` | delete the prefix from `bazel-cache` |
 | 4 | The release build (`-c opt`) | `bazel-release-check` in `bazel.yml` | let it follow the selection of the changed code |
 | 5 | `Bazel selection`, the four shards and their sum `Rust tests (all shards)` | `bazel.yml` | only if one runner no longer holds a change to everything; otherwise delete them |

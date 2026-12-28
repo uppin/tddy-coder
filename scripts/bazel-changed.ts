@@ -8,8 +8,7 @@
  * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. In CI each command is a job, and the last two
  * start from what the first compiled. `test` also links the programs, which the lint needs none of.
  *
- * Not run: tests that need something of the host (tagged `external`) and end-to-end tests (tagged `e2e`). They are
- * only linted.
+ * Not run: tests that need something of the host (tagged `external`). They are only linted.
  *
  * `--shard 3of6` runs the tests `scripts/bazel-test-shards.ts` gives to the third of six shards, and no other.
  *
@@ -155,7 +154,7 @@ async function eventsOfTesting(tests: string[], discardsTested: boolean): Promis
   const timer = setInterval(discard.poll, 500);
   const bazel = spawn(
     join(root, "scripts/bazel-run.sh"),
-    ["test", ...COMMON, "--test_tag_filters=-external,-e2e", `--build_event_json_file=${events}`, `--target_pattern_file=${targets}`],
+    ["test", ...COMMON, "--test_tag_filters=-external", `--build_event_json_file=${events}`, `--target_pattern_file=${targets}`],
     { cwd: root, stdio: ["ignore", 2, 2] },
   );
   await new Promise((done) => bazel.on("close", done).on("error", done));
@@ -192,7 +191,8 @@ function lint(selection: string): boolean {
   // The lint must first show that it can fail.
   const canaries = run("bazel-lint.sh", "--canaries") === 0;
   if (!canaries) console.error("bazel-changed: the lint did not reject its canaries, so its result means nothing");
-  const clean = run("bazel-run.sh", "build", ...COMMON, "--config=lint", "--config=format", `--target_pattern_file=${targets}`) === 0;
+  // A change can run an e2e rig and hold nothing to lint, such as a changed `.proto`.
+  const clean = labelsOf(targets).length === 0 || run("bazel-run.sh", "build", ...COMMON, "--config=lint", "--config=format", `--target_pattern_file=${targets}`) === 0;
   console.error(`bazel-changed: lint ${canaries && clean ? "clean" : "failed"}`);
   return canaries && clean;
 }

@@ -43,6 +43,10 @@ placed as one (`*_acceptance` next to the crates it joins). The guard refuses an
 wire-protocol target to a crate of this repository. In the other direction only the tests of a wiring node may use a rig,
 for a part of it that needs no program: `tddy-tui-testkit` reads its screens with the rig's `tddy-e2e-screen`.
 
+**The tests of a rig have the tag `e2e`, and no other test has.** `e2e_rig = True` on its `tddy_rust_crate` sets it, and
+the guard compares it with the class (`e2e_tag.py`). By the tag CI knows which tests to run when a program changed
+([ci.md](./ci.md#what-runs-today)).
+
 A library that starts to hold a domain decision, or a wiring node that starts to hold behaviour, moves to the class that
 fits it. **Changing a package's class to make a violation disappear is itself a violation.** A class that is wrong may be
 corrected in the open: the change gives the reason, which the code must support, under [_Corrections_](#corrections), and

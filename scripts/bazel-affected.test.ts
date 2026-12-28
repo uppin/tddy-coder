@@ -365,6 +365,17 @@ describe("selection: touched targets and their dependents", () => {
     ]);
   });
 
+  test("a suite of an e2e rig is listed with what it needs of the host alone", () => {
+    // Given
+    const suite = rule("//packages/e2e/room:nonhermetic-test-room", "rust_test", [], [...NONHERMETIC, "livekit", "e2e"]);
+
+    // When
+    const { nonhermetic } = selectTargets([], { packages: ["packages/e2e/room"], rules: [suite] }, { all: true });
+
+    // Then
+    expect(nonhermetic).toEqual([{ tag: "livekit", label: suite.label }]);
+  });
+
   test("a non-hermetic test that carries two capabilities is listed once for each", () => {
     // Given a jail test that is a cgroups test on Linux and a seatbelt test on macOS
     const graph: Graph = {

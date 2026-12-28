@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — CI workflow, its selection scripts and the Bazel macro together
 **Snapshot mode:** full
-**PR title**: `ci: build the programs under test once and run the e2e rigs against them (#e2e-rigs 6/6)`
+**PR title**: `ci: run the e2e rigs when a program they start changed (#e2e-rigs 6/6)`
 
 ## Initial Discovery
 
@@ -91,8 +91,8 @@ A change to a program under test or to a rig runs the rigs that use it.
 
 ## Scope
 
-- [ ] **Implementation**: the responsibilities above
-- [ ] **Testing**: every suite named above passes
+- [x] **Implementation**: the responsibilities above
+- [x] **Testing**: every suite named above passes
 - [ ] **Measured**: how many crates are part of a rig's program, and what the rigs add to a CI run
 - [ ] **Package Documentation**: `docs/dev/guides/testing.md` and the package's `README.md`
 
@@ -110,8 +110,8 @@ _Recorded in the PR under `## Decisions`._
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
