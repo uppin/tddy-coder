@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type CheckRun,
@@ -29,7 +28,7 @@ type Workflow = { jobs: Record<string, Job> };
 const WORKFLOWS = join(import.meta.dir, "..", ".github", "workflows");
 const workflow = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
 const text = (value: unknown) => JSON.stringify(value ?? "");
-const desktopJob = (triple: string) => Object.values(workflow("ci.yml").jobs).find((job) => job.name === `Snapshot desktop (${triple})`);
+const desktopJob = (triple: string) => Object.values(workflow("release-e2e.yml").jobs).find((job) => job.name === `Snapshot desktop (${triple})`);
 
 const SHA = "833f543a1c0ffee0000000000000000000000000";
 const succeeded = (name: string): CheckRun => ({ name, status: "completed", conclusion: "success" });
@@ -114,35 +113,6 @@ describe("desktop snapshot workflows", () => {
       expect(text(job)).toContain("pkg-config");
       expect(text(job)).not.toMatch(/dtolnay\/rust-toolchain|webrtc-prebuilt/);
       expect(text(job)).not.toMatch(/clang-21|protobuf|cmake|libxdo|libssl-dev|patchelf/);
-    }
-  });
-
-  // A commit can have two Web runs: a pull request's own (debug, no bundle) and a dispatched release
-  // run. Only the one started the way this CI run was started carries this run's bundle.
-  test("a dispatched release run embeds the dispatched Web run's bundle, not the pull request's", () => {
-    for (const { triple } of PLATFORMS) {
-      // Given
-      const dir = mkdtempSync(join(tmpdir(), "web-run-"));
-      try {
-        writeFileSync(
-          join(dir, "gh"),
-          `#!/bin/bash\ncase "$*" in *"run list"*"--event workflow_dispatch"*) echo 111 ;; *"run list"*) echo 222 ;; esac\n`,
-          { mode: 0o755 },
-        );
-        const output = join(dir, "output");
-        const step = desktopJob(triple)?.steps?.find((candidate) => candidate.id === "web-dist");
-
-        // When
-        const run = Bun.spawnSync(["bash", "-c", step?.run ?? "exit 1"], {
-          env: { PATH: `${dir}:${process.env.PATH}`, GITHUB_SHA: SHA, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_OUTPUT: output },
-        });
-
-        // Then
-        expect(run.exitCode).toBe(0);
-        expect(readFileSync(output, "utf8")).toBe("run_id=111\n");
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
     }
   });
 

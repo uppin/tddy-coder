@@ -71,17 +71,13 @@ describe("the checks that are switched off", () => {
     expect(scriptTests.if).toBe("needs.gate.outputs.build == 'true'");
   });
 
-  test("a push to master publishes no snapshot", () => {
-    expect(workflow("snapshot.yml").jobs.publish.if).toMatch(/\(\s*false &&\s*github\.event\.workflow_run\.conclusion == 'success'/);
-  });
-
   test("each workflow with something off names the plan to bring it back, and the plan names each workflow", () => {
     // Given
     expect(existsSync(join(ROOT, PLAN))).toBe(true);
     const plan = read(PLAN);
 
     // Then
-    for (const file of [...Object.keys(SWITCHED_OFF), "snapshot.yml"]) {
+    for (const file of Object.keys(SWITCHED_OFF)) {
       expect(read(`.github/workflows/${file}`)).toContain(PLAN);
       expect(plan).toContain(file);
     }

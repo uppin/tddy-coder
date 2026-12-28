@@ -1,0 +1,242 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PLATFORMS } from "./snapshot-release";
+
+/**
+ * `Release build`: the binaries that ship, built the way they ship (`-c opt`). On `master` its binaries are the ones
+ * the `snapshot` pre-release publishes, so there is one release build per commit.
+ */
+
+type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown> };
+type Job = {
+  name?: string;
+  if?: string;
+  needs?: string | string[];
+  "runs-on"?: string;
+  env?: Record<string, string>;
+  outputs?: Record<string, string>;
+  strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
+  steps?: Step[];
+};
+type Workflow = { name: string; on: Record<string, { types?: string[]; branches?: string[] }>; concurrency: Record<string, string>; permissions: Record<string, string>; jobs: Record<string, Job> };
+
+const WORKFLOWS = join(import.meta.dir, "..", ".github", "workflows");
+const FILE = "release-e2e.yml";
+const workflow = (file = FILE) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
+const job = (key: string): Job => workflow().jobs[key] ?? {};
+const stepsOf = (of: Job) => of.steps ?? [];
+const needsOf = (of: Job) => [of.needs ?? []].flat();
+const usesOf = (of: Job, action: string) => stepsOf(of).filter((step) => step.uses?.startsWith(action));
+const commandsOf = (of: Job) => stepsOf(of).map((step) => step.run ?? "").join("\n");
+
+/** Runs a step's script with `env`, and gives its exit status and what it wrote to $GITHUB_OUTPUT. */
+function runStep(step: Step | undefined, env: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), "release-step-"));
+  try {
+    const output = join(dir, "output");
+    writeFileSync(output, "");
+    const { status } = spawnSync("bash", ["-e", "-c", step?.run ?? "exit 99"], {
+      env: { PATH: "/usr/bin:/bin", GITHUB_OUTPUT: output, RUNNER_TEMP: dir, ...env },
+    });
+    return { status, output: readFileSync(output, "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** What a `${{ … }}` expression of the workflow gives for this context. */
+function evaluate(expression: string | undefined, context: Record<string, unknown>) {
+  const source = (expression ?? "").replace(/^\$\{\{ ?| ?\}\}$/g, "").replaceAll("needs.*.result", "results");
+  return new Function("contains", ...Object.keys(context), `return ${source};`)((list: string[], item: string) => list.includes(item), ...Object.values(context));
+}
+
+describe("the check `Release build`", () => {
+  const check = () => job("release-build");
+
+  test("runs on every ready pull request and every push to master", () => {
+    expect(workflow().on.pull_request.types).toEqual(["opened", "synchronize", "reopened", "ready_for_review"]);
+    expect(workflow().on.push.branches).toEqual(["master"]);
+    expect(Object.keys(workflow().on)).toContain("workflow_dispatch");
+  });
+
+  test("takes its result from the job that does the work, and no other job has its name", () => {
+    // When: under the check's name, the skipped job of a draft would pass for it once it is required
+    const named = readdirSync(WORKFLOWS)
+      .filter((file) => file.endsWith(".yml"))
+      .flatMap((file) => Object.entries(workflow(file).jobs).map(([key, of]) => [`${file}:${key}`, of.name ?? ""]))
+      .filter(([, name]) => name === "Release build" || name.includes("'Release build'"));
+
+    // Then
+    expect(named.map(([id]) => id)).toEqual([`${FILE}:release-build`]);
+    expect(needsOf(check())).toEqual(["gate", "select", "build"]);
+    expect(check().if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(stepsOf(check())).toHaveLength(1);
+    expect(check().env).toEqual({
+      SELECTED: "${{ needs.select.result }}",
+      RELEASE: "${{ needs.select.outputs.release }}",
+      OUTCOME: "${{ needs.build.result }}",
+    });
+  });
+
+  test.each([
+    ["the binaries were built", "success", "true", "success", 0],
+    ["the change reaches no shipped binary", "success", "false", "skipped", 0],
+    ["the build failed", "success", "true", "failure", 1],
+    ["the build was skipped although it was needed", "success", "true", "skipped", 1],
+    ["the selection failed", "failure", "", "skipped", 1],
+    ["the selection gave no answer", "success", "", "skipped", 1],
+  ])("%s: exit status as expected", (_, SELECTED, RELEASE, OUTCOME, status) => {
+    expect(runStep(stepsOf(check())[0], { SELECTED, RELEASE, OUTCOME }).status).toBe(status);
+  });
+
+  test("a cancelled run leaves the check to the other run of the commit", () => {
+    expect(evaluate(check().name, { results: ["success", "success", "cancelled"] })).toBe("Release build (cancelled run)");
+    expect(evaluate(check().name, { results: ["success", "success", "success"] })).toBe("Release build");
+  });
+});
+
+describe("what is built, and when", () => {
+  const decide = () => stepsOf(job("select")).find((step) => step.id === "scope");
+
+  test("on master always, with nothing to ask Bazel first", () => {
+    // `bun` and Bazel are not on this PATH, so the step fails if it asks either
+    expect(runStep(decide(), { REF: "refs/heads/master" })).toEqual({ status: 0, output: "release=true\n" });
+    for (const step of stepsOf(job("select")).filter((step) => /bazel-run\.sh/.test(step.run ?? ""))) {
+      expect(step.if).toContain("github.ref != 'refs/heads/master'");
+    }
+  });
+
+  test("on a pull request only when the change reaches a shipped binary", () => {
+    expect(decide()?.run).toContain("scripts/release-scope.ts --master origin/master --head");
+    expect(job("select").outputs?.release).toBe("${{ steps.scope.outputs.release }}");
+    expect(job("select").if).toBe("needs.gate.outputs.build == 'true'");
+    expect(job("build").if).toBe("needs.select.outputs.release == 'true'");
+  });
+
+  test("x86_64 on a pull request, and both platforms on master, each on its own kind of runner", () => {
+    // Given
+    const platforms = job("build").strategy?.matrix?.platform as string;
+    const built = (profile: string) => evaluate(platforms, { fromJSON: JSON.parse, needs: { gate: { outputs: { profile } } } });
+
+    // Then
+    expect(built("debug")).toEqual([{ triple: "x86_64-unknown-linux-gnu", runner: "ubuntu-24.04" }]);
+    expect(built("release")).toEqual([
+      { triple: "x86_64-unknown-linux-gnu", runner: "ubuntu-24.04" },
+      { triple: "aarch64-unknown-linux-gnu", runner: "ubuntu-24.04-arm" },
+    ]);
+    expect(job("build")["runs-on"]).toBe("${{ matrix.platform.runner }}");
+    expect(job("build").strategy?.["fail-fast"]).toBe(false);
+  });
+
+  test("everything the snapshot packs is built once, with -c opt, whatever the gate's profile", () => {
+    expect(commandsOf(job("build"))).toMatch(/scripts\/bazel-bins\.sh --profile release\s+--set release --set dist --bin examples\/echo_server\s+--out target\/release/);
+    const builds = Object.values(workflow().jobs).filter((of) => /bazel-bins\.sh[^|]*--set (release|dist)/.test(commandsOf(of)));
+    expect(builds).toHaveLength(1);
+  });
+
+  test("a new push to a pull request cancels its older run, and a push to master waits for the one before it", () => {
+    const { group, "cancel-in-progress": cancel } = workflow().concurrency;
+
+    expect(group).toBe("release-e2e-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}");
+    expect(cancel).toBe("${{ github.event_name != 'push' }}");
+  });
+});
+
+describe("the cache of the release build", () => {
+  const cacheSteps = (action: string) => usesOf(job("build"), action).filter((step) => step.with?.path === "~/.cache/bazel-changed");
+  const names = (event: Record<string, string>) =>
+    Object.fromEntries(
+      runStep(stepsOf(job("build")).find((step) => step.id === "entries"), {
+        RUNNER_OS: "Linux", RUNNER_ARCH: "X64", ImageOS: "ubuntu24", GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "1", ON_MASTER: "false", PULL_REQUEST: "", GITHUB_REF_NAME: "", ...event,
+      }).output.trim().split("\n").map((line) => line.split("=")),
+    );
+
+  test.each([
+    ["a push to master", { ON_MASTER: "true" }, "master"],
+    ["a pull request", { PULL_REQUEST: "42" }, "pr-42"],
+    ["a dispatch on a branch", { GITHUB_REF_NAME: "ci/some-branch" }, "branch-ci-some-branch"],
+  ])("%s saves an entry of its own, apart from the entries of the Rust jobs", (_, event, of) => {
+    const id = "bazel-changed-v2-Linux-X64-ubuntu24-release";
+
+    expect(names(event as Record<string, string>)).toEqual({ master: `${id}-master-`, own: `${id}-${of}-`, key: `${id}-${of}-7-1` });
+  });
+
+  test("a run starts from master's newest entry and its own, serves both to Bazel, and saves what it used or built", () => {
+    // When
+    const [master, own] = cacheSteps("actions/cache/restore").map((step) => step.with?.["restore-keys"]);
+
+    // Then
+    expect(master).toBe("${{ steps.entries.outputs.master }}");
+    expect(own).toBe("${{ steps.entries.outputs.own }}");
+    expect(commandsOf(job("build"))).toMatch(/scripts\/bazel-results-cache\.ts --dir ~\/\.cache\/bazel-changed --port 8917\s+\\?\s*--from ~\/\.cache\/bazel-changed-of-master/);
+    expect(commandsOf(job("build"))).toContain("common --remote_download_outputs=all");
+    expect(cacheSteps("actions/cache/save").map((step) => step.with?.key)).toEqual(["${{ steps.entries.outputs.key }}"]);
+  });
+
+  test("a failed or cancelled pull request run saves too; master saves only a whole build", () => {
+    const [save] = cacheSteps("actions/cache/save");
+    const saves = (ON_MASTER: string, outcome: string) => evaluate(save.if, { always: () => true, env: { ON_MASTER }, steps: { build: { outcome } } });
+
+    expect(["success", "failure", "cancelled", "skipped"].map((outcome) => saves("false", outcome))).toEqual([true, true, true, false]);
+    expect(["success", "failure", "cancelled", "skipped"].map((outcome) => saves("true", outcome))).toEqual([true, false, false, false]);
+  });
+});
+
+describe("what master hands to the snapshot", () => {
+  test("the binaries of the check, one artifact per platform, on a release run only", () => {
+    const uploads = usesOf(job("build"), "actions/upload-artifact");
+
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0].with).toEqual({ name: "tddy-release-${{ matrix.platform.triple }}", path: "release-set", "if-no-files-found": "error", "retention-days": 1 });
+    expect(uploads[0].if).toBe("needs.gate.outputs.profile == 'release'");
+    expect(commandsOf(job("build"))).toContain("bash scripts/stage-release-set.sh target/release release-set");
+    expect(commandsOf(job("build"))).toContain("release-set/examples/echo_server");
+  });
+
+  test("the packages take them from the same run, and build no binary", () => {
+    for (const { triple } of PLATFORMS) {
+      // When
+      const packages = Object.values(workflow().jobs).filter((of) => of.name === `Snapshot package (${triple})`);
+
+      // Then
+      expect(packages).toHaveLength(1);
+      expect(needsOf(packages[0])).toEqual(["gate", "build", "web-bundle"]);
+      expect(usesOf(packages[0], "actions/download-artifact").map((step) => step.with?.name)).toEqual([`tddy-release-${triple}`, "tddy-web-dist"]);
+      expect(commandsOf(packages[0])).not.toMatch(/bazel-bins|bun run build/);
+    }
+  });
+
+  test("one web bundle of the commit goes into the packages, the desktop app and the release", () => {
+    // Given
+    const bundle = job("web-bundle");
+
+    // Then
+    expect(needsOf(bundle)).toEqual(["gate"]);
+    expect(bundle.if).toBe("needs.gate.outputs.profile == 'release'");
+    expect(usesOf(bundle, "actions/upload-artifact").map((step) => step.with)).toEqual([
+      { name: "tddy-web-dist", path: "packages/tddy-web/dist", "if-no-files-found": "error", "retention-days": 1 },
+    ]);
+    for (const { triple } of PLATFORMS) {
+      const desktop = Object.values(workflow().jobs).find((of) => of.name === `Snapshot desktop (${triple})`) ?? {};
+      expect(needsOf(desktop)).toEqual(["gate", "web-bundle"]);
+      expect(usesOf(desktop, "actions/download-artifact").map((step) => step.with)).toEqual([{ name: "tddy-web-dist", path: "packages/tddy-web/dist" }]);
+    }
+  });
+
+  test("no other workflow builds release binaries or a bundle for the snapshot", () => {
+    const others = ["ci.yml", "web.yml"].flatMap((file) => Object.values(workflow(file).jobs));
+
+    expect(others.map((of) => of.name).filter((name) => /^(Snapshot|Rust build \(arm64\))/.test(name ?? ""))).toEqual([]);
+    expect(JSON.stringify(others)).not.toMatch(/tddy-release-|tddy-web-dist/);
+  });
+});
+
+test("CI runs the tests of the release build with the other script tests", () => {
+  const scriptTests = commandsOf(workflow("ci.yml").jobs["generated-code"]);
+
+  expect(scriptTests).toContain("./scripts/release-scope.test.ts");
+  expect(scriptTests).toContain("./scripts/release-e2e-ci.test.ts");
+});
