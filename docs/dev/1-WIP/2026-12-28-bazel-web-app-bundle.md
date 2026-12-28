@@ -31,7 +31,7 @@
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] Implement production code making tests pass
+- [x] Implement production code making tests pass
 - [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
 - [ ] Wrap documentation
@@ -107,13 +107,13 @@ The app depends on the bundle target, so a web change rebuilds and checks it.
 
 ## Scope
 
-- [ ] Run `vite build` as one action with declared inputs, the React compiler on as today
-- [ ] Compare the bundle with the one bun builds: same files, same size within 1%
-- [ ] Make it the same in two builds, so jobs can share it
-- [ ] Point `src-tauri` at the target and delete the filegroup's compatibility switch
-- [ ] Take `bun install` and the artifact out of the release run where nothing else needs them
-- [ ] Every acceptance test passes
-- [ ] Guides and feature docs describe the new state
+- [x] Run `vite build` as one action with declared inputs, the React compiler on as today
+- [x] Compare the bundle with the one bun builds: same files, same size within 1%
+- [x] Make it the same in two builds, so jobs can share it
+- [x] Point `src-tauri` at the target and delete the filegroup's compatibility switch
+- [x] Take `bun install` and the artifact out of the release run where nothing else needs them
+- [x] Every acceptance test passes
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -131,11 +131,11 @@ See *Responsibility*.
 
 ## Implementation Milestones
 
-1. [ ] Run `vite build` as one action with declared inputs, the React compiler on as today
-2. [ ] Compare the bundle with the one bun builds: same files, same size within 1%
-3. [ ] Make it the same in two builds, so jobs can share it
-4. [ ] Point `src-tauri` at the target and delete the filegroup's compatibility switch
-6. [ ] Take `bun install` and the artifact out of the release run where nothing else needs them
+1. [x] Run `vite build` as one action with declared inputs, the React compiler on as today
+2. [x] Compare the bundle with the one bun builds: same files, same size within 1%
+3. [x] Make it the same in two builds, so jobs can share it
+4. [x] Point `src-tauri` at the target and delete the filegroup's compatibility switch
+6. [x] Take `bun install` and the artifact out of the release run where nothing else needs them
 
 ## Testing Plan
 
@@ -159,3 +159,14 @@ See *Responsibility*.
 
 - **Vite stays the bundler.** Changing it would change what ships.
 - **One bundle action, not one per package.** Vite reads the whole graph; splitting it saves nothing.
+- **The build id plugin is passed by the driver, not added to vite.config.ts.** The dev servers and
+  Cypress keep the config they have; a `bun run build` keeps its timestamp build id
+  (`buildId.ts` and `gen-build-id.mjs` stay), and the Bazel build serves the hashed one.
+- **Vite works in the staged tree, and the driver dedupes what the links share.** The bundle action's
+  sandbox holds only its declared inputs, so Tailwind's scan of the stylesheet sees exactly the
+  sources the action declares — never whatever else the output tree holds. A package two web packages
+  both link resolves once: the driver reads the links, keeps the names with one target, and hands
+  them to Vite's `resolve.dedupe`; a name with two targets stays alone, because the two packages want
+  two versions of it.
+- **`Web build` moved from web.yml to the Bazel web check.** One bundle, one builder; the shards that
+  need a bundle for their fixtures keep the checkout build (`bun scripts/web-ci.ts build`).

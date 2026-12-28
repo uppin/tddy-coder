@@ -13,7 +13,8 @@ too ([§ Lint](#lint)), and the required `Rust tests` and `Rust lint` checks are
 them). Bazel needs no nix shell.
 
 **The web packages are on it**: every one of them builds, type-checks and tests with Bazel
-([§ The web packages](#the-web-packages)); the bundles are still to come.
+([§ The web packages](#the-web-packages)), and the dashboard bundle is a Bazel target too
+([§ The web packages](#the-web-packages)).
 
 Writing a crate's `BUILD.bazel`, and every lesson learned doing it, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
@@ -175,7 +176,9 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | `REPO.bazel` | Directories Bazel never loads: `target`, `node_modules`, `.worktrees`, nix profiles, `tmp` |
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
-| `bazel/web.bzl` | The `tddy_web_package` macro ([§ The web packages](#the-web-packages)) |
+| `bazel/web.bzl` | The `tddy_web_package` macro and the `tddy_web_bundle` rule ([§ The web packages](#the-web-packages)) |
+| `bazel/web-bundle-driver.mjs`, `//bazel:web-bundle-driver` | The driver the bundle action runs: Vite, the build id from the sources ([§ The web packages](#the-web-packages)) |
+| `scripts/bazel-web-dist.sh` | Stages a writable copy of the built bundle where `./install` and the packaging read it |
 | `pnpm-lock.yaml`, `scripts/web-lockfile.ts` | The lock Bazel reads the npm packages from, and the script that derives it from `bun.lock` and checks the two |
 | `scripts/web-install-scripts.json` | The npm packages that have an install script, and how each is covered |
 | `scripts/bazel-host-registry.sh` | Writes the npm registry of a host ([§ The npm registry of a host](#the-npm-registry-of-a-host)) |
@@ -313,6 +316,32 @@ of npm packages below `node_modules`, which carry no tag.
 - **`:code_for_tests`** is the same code, `testonly`: how the code of one package reaches the tests of another.
 - **`:unit`** runs the tests with the bun that `MODULE.bazel` pins, and fails when a test file did not run. What only
   the tests need goes into `test_deps`, `npm_test_deps` and `test_data`, so that `:code` does not hand it on.
+
+`tddy_web_bundle` (also `bazel/web.bzl`) builds the dashboard bundle as one target,
+`//packages/tddy-web:dist`. It runs Vite once, as one action with declared inputs, under the Node that
+rules_js brings (the driver, `bazel/web-bundle-driver.mjs`), and gives one output directory. The target is
+public and tagged `web`: never `manual`, never incompatible, so it builds on every checkout.
+
+- **Its inputs are declared**: the `:code` of tddy-web and of every web package its sources reach, directly
+  or not — `:code` does not hand on the `:code` of others, so each is named, and a missing one fails the
+  build rather than shrink the bundle — the entry document, the Vite config and what it imports from
+  outside the packages, and the node_modules links the build tools need that the packages' `:code` does
+  not carry. The React compiler stays on, and `NODE_ENV` is production.
+- **Its build id is a hash of the sources.** The driver serves `src/buildId.ts` itself: the first 12 hex
+  digits of a SHA-256 over the declared source files, in sorted order, by path and content. The same
+  sources give the same bundle, so two builds share their results; nothing in the bundle holds a time, a
+  random value or a path of the build host. `buildId.ts` and `gen-build-id.mjs` stay, for the build that
+  `bun run build` makes in the checkout.
+- **The production desktop app embeds it.** `tddy-desktop-production-lib` names `//packages/tddy-web:dist`
+  in its `compile_data`. The bundle is a generated directory, so rules_rust stages the whole compile under
+  bazel-out and `CARGO_MANIFEST_DIR` names that directory — where tauri.conf.json's `frontendDist`
+  (`../../tddy-web/dist`) finds the bundle. The production targets stay `manual`, and no Rust check builds
+  the bundle: `scripts/bazel-affected.ts` leaves every target that reaches a `web`-tagged target out of
+  what the Rust checks select.
+- **The releases take it from the same build.** `./release --desktop` and `publish.sh --build` stage it
+  with `scripts/bazel-web-dist.sh --out packages/tddy-web/dist`, and the release run's build job builds
+  `//packages/tddy-web:dist` beside the binaries and uploads it as the `tddy-web-dist` artifact the
+  packaging jobs and the publisher read.
 
 `node_modules/<web package>` holds that package's `:declarations`, so an import resolves to its `.d.ts` files. A new web
 package calls the macro and joins `WEB_PACKAGES` in the root `BUILD.bazel`, which `//tools/web-dependencies:guard_test`
