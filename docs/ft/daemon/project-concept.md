@@ -1187,7 +1187,8 @@ interrupts it unless it opts into the idle wake.
   what was acknowledged, stopping before the first record it still owes, and an acknowledged record
   is never handed again, across restarts. While a stream keeps calling, it holds its watches under
   a lease (15 s past its last call): their events ride on no tool answer and wake nobody. When the
-  lease lapses, what was never acknowledged returns to both. A new stream on the owner's own watch
+  lease lapses, what was never acknowledged returns to both — handed once, by whichever of the
+  wake or a tool answer acts first, and the other finds nothing. A new stream on the owner's own watch
   takes it over at once, resuming from the last acknowledged position; the superseded stream's wait
   ends `replaced` and its held call answers `stopped` with that cause. A watch nobody resumes ends
   at its TTL.

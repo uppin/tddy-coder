@@ -12,7 +12,10 @@
 //! are published on the host's bus as the daemon's publish sites publish them; the orchestrator's
 //! calls are the real exec-tool calls its tddy-tools makes.
 //!
-//! Feature: docs/ft/daemon/1-WIP/PRD-2026-11-17-session-watch-monitor.md
+//! Feature: docs/ft/daemon/project-concept.md § Watching sessions — the delivery, waiting and
+//! wake sections; docs/ft/daemon/changelog/2026-11-17-watch-monitor.md — the stream lease and
+//! what the lapse returns (an unacknowledged event is handed once, by whichever of the wake or
+//! a tool answer acts first).
 
 mod support;
 
@@ -461,10 +464,10 @@ async fn a_streamed_watch_does_not_wake_its_idle_orchestrator() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn events_after_the_last_acknowledgement_return_to_answers_and_the_wake_once_the_lease_lapses(
 ) {
-    // Given an idle orchestrator whose stream printed and acknowledged the child's first prompt
+    // Given an orchestrator whose stream printed and acknowledged the child's first prompt —
+    // mid-turn, so no wake competes for what the lapse hands back
     let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
-    world.the_orchestrator_reports("Done").await;
     let stream = world.starts_a_stream(&watch_id).await;
     world.the_child_asks_permission("req-1").await;
     let printed = world.streamed_batch(&watch_id, &stream).await;
@@ -483,13 +486,49 @@ async fn events_after_the_last_acknowledgement_return_to_answers_and_the_wake_on
         vec!["req-2".to_string()]
     );
 
-    // — and the child's next prompt wakes the orchestrator again, naming only itself
+    // — and once the turn ends, the child's next prompt wakes the orchestrator again, naming
+    // only itself
+    world.the_orchestrator_reports("Done").await;
     world.the_child_asks_permission("req-3").await;
     let typed = world.agent.after_wakes(1).await;
     assert_eq!(
         ["req-1", "req-2", "req-3"].map(|id| typed.contains(id)),
         [false, false, true],
         "typed: {typed:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wake_that_fires_once_the_lease_has_lapsed_takes_the_unacknowledged_prompt_and_the_answer_carries_nothing(
+) {
+    // Given an idle orchestrator whose stream printed and acknowledged the child's first prompt,
+    // then stopped calling
+    let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
+    let watch_id = world.a_watch_of_the_childs_prompts().await;
+    world.the_orchestrator_reports("Done").await;
+    let stream = world.starts_a_stream(&watch_id).await;
+    world.the_child_asks_permission("req-1").await;
+    let printed = world.streamed_batch(&watch_id, &stream).await;
+    world
+        .streamed_batch(&watch_id, &stream.acknowledging(&printed))
+        .await;
+
+    // When the child asks again, the stream stops calling, its lease lapses, and a cue — the
+    // orchestrator's hooks reporting again — reaches the waker only once the lease has lapsed
+    world.the_child_asks_permission("req-2").await;
+    tokio::time::sleep(PAST_THE_SHORT_LEASE).await;
+    world.the_orchestrator_reports("WaitingForInput").await;
+
+    // Then the wake pastes the unacknowledged prompt — the interleaving that loses it to the
+    // next answer —
+    let typed = world.agent.after_wakes(1).await;
+    assert!(typed.contains("req-2"), "typed: {typed:?}");
+
+    // — and it rides no answer
+    assert_eq!(
+        world.next_answers_watch_events().await,
+        Value::Null,
+        "the prompt the wake pasted rode on an answer too"
     );
 }
 
