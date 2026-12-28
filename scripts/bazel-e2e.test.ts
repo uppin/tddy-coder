@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
 
-/** The e2e rigs, built apart from the program they start: `scripts/bazel-e2e.sh build`. */
+/** The e2e rigs, built apart from the program they start and later run against it: `scripts/bazel-e2e.sh build` and `test`. */
 
 const ROOT = join(import.meta.dir, "..");
 const PROGRAM = "//packages/tddy-coder-cli:bin-tddy-coder";
@@ -89,7 +89,7 @@ describe("bazel-e2e.sh build", () => {
     expect(statuses).toEqual([1, 1]);
   });
 
-  test.each([[[]], [["test-everything"]], [["build", "//packages/x:y"]]])("refuses the arguments %p", (args) => {
+  test.each([[[]], [["test-everything"]], [["build", "//packages/x:y"]], [["build", "--prebuilt"]], [["test", "//packages/x:y"]]])("refuses the arguments %p", (args) => {
     // Given
     const bazel = aFakeBazel();
 
@@ -99,6 +99,108 @@ describe("bazel-e2e.sh build", () => {
     // Then
     expect(status).toBe(2);
     expect(stderr).toContain("usage: scripts/bazel-e2e.sh build");
+    expect(stderr).toContain("scripts/bazel-e2e.sh test [--prebuilt]");
     expect(bazel.calls()).toEqual([]);
+  });
+});
+
+const LIVEKIT = "//packages/tddy-e2e/livekit:nonhermetic-test-livekit_terminal_rpc";
+const ALL_KINDS = { [STARTERS]: `${STARTS_IT}\n${LIVEKIT}`, [OTHERS]: STARTS_NOTHING };
+const optimized = (call: string[]) => call.includes("--compilation_mode=opt") || call.join(" ").includes("-c opt ");
+
+describe("bazel-e2e.sh test", () => {
+  /** A server that runs already, so no test starts a container. */
+  const withServer = (bazel: FakeBazel) => ({ ...bazel, env: { ...bazel.env, LIVEKIT_TESTKIT_WS_URL: "ws://127.0.0.1:17880" } });
+  const runTests = (bazel: FakeBazel, ...args: string[]) => run(withServer(bazel), "test", ...args);
+
+  test("runs every test tagged `e2e` against the release-mode program, those that need LiveKit with a server", () => {
+    // Given
+    const bazel = aFakeBazel({ says: ALL_KINDS });
+
+    // When
+    const { status } = runTests(bazel);
+
+    // Then
+    const [hermetic, livekit, ...others] = bazel.callsOf("test");
+    expect(status).toBe(0);
+    expect(others).toEqual([]);
+    expect([optimized(hermetic), optimized(livekit)]).toEqual([true, true]);
+    expect(hermetic).toEqual(expect.arrayContaining([STARTS_IT, STARTS_NOTHING]));
+    expect(hermetic).not.toContain(LIVEKIT);
+    expect(livekit).toEqual(expect.arrayContaining(["--config=livekit", LIVEKIT]));
+    expect(livekit).not.toContain(STARTS_IT);
+  });
+
+  test.each([
+    ["one that needs no server", STARTS_IT],
+    ["one that needs LiveKit", LIVEKIT],
+  ])("a failed test fails the run, and the others run all the same: %s", (_, failing) => {
+    // Given
+    const bazel = aFakeBazel({ says: ALL_KINDS, failing: [failing] });
+
+    // When
+    const { status } = runTests(bazel);
+
+    // Then
+    expect(status).toBe(1);
+    expect(bazel.callsOf("test")).toHaveLength(2);
+    expect(bazel.callsOf("test")[0]).toContain("--keep_going");
+  });
+
+  test("builds nothing of its own accord", () => {
+    const bazel = aFakeBazel({ says: ALL_KINDS });
+
+    runTests(bazel);
+
+    expect(bazel.callsOf("build")).toEqual([]);
+  });
+
+  describe("--prebuilt", () => {
+    const summary = (text: string) => ({ says: ALL_KINDS, prints: { build: `${text}\n` } });
+
+    test.each([
+      ["everything came from the cache", "INFO: 812 processes: 700 remote cache hit, 112 internal."],
+      ["in colour, as on CI", "\u001b[32mINFO: \u001b[0m1812 processes: 1700 remote cache hit, 112 internal."],
+      ["everything was there already", "INFO: 1 process: 1 internal."],
+    ])("%s: builds all of it first, runfiles included, and runs the tests", (_, text) => {
+      // Given
+      const bazel = aFakeBazel(summary(text));
+
+      // When
+      const { status } = runTests(bazel, "--prebuilt");
+
+      // Then
+      const [build, ...others] = bazel.callsOf("build");
+      expect(status).toBe(0);
+      expect(others).toEqual([]);
+      expect(optimized(build)).toBe(true);
+      expect(build).toEqual(expect.arrayContaining([STARTS_IT, STARTS_NOTHING, LIVEKIT]));
+      expect(build).not.toContain(WITHOUT_RUNFILES);
+      expect(bazel.callsOf("test")).toHaveLength(2);
+    });
+
+    test.each([
+      ["something was built", "INFO: 812 processes: 700 remote cache hit, 100 internal, 12 processwrapper-sandbox.", "12 processwrapper-sandbox"],
+      ["everything was built", "INFO: 3 processes: 1 internal, 2 local.", "2 local"],
+      ["Bazel did not say", "INFO: Build completed successfully.", "did not say"],
+    ])("%s: fails, says what, and runs no test", (_, text, says) => {
+      // Given
+      const bazel = aFakeBazel(summary(text));
+
+      // When
+      const { status, stderr } = runTests(bazel, "--prebuilt");
+
+      // Then
+      expect(status).toBe(1);
+      expect(stderr).toContain(says);
+      expect(bazel.callsOf("test")).toEqual([]);
+    });
+
+    test("a failed build fails, and runs no test", () => {
+      const bazel = aFakeBazel({ ...summary("INFO: 2 processes: 2 internal."), exits: { build: 1 } });
+
+      expect(runTests(bazel, "--prebuilt").status).toBe(1);
+      expect(bazel.callsOf("test")).toEqual([]);
+    });
   });
 });

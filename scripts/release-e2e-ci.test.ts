@@ -10,6 +10,8 @@ import { PLATFORMS } from "./snapshot-release";
  * the `snapshot` pre-release publishes, so there is one release build per commit.
  *
  * `E2E rig build`: the programs of the e2e tests, which start those binaries, built the same way beside them.
+ *
+ * `E2E tests`: the e2e tests, run with what those two checks of the same run built. It compiles nothing.
  */
 
 type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown> };
@@ -272,6 +274,79 @@ describe.each([
 
     expect(["success", "failure", "cancelled", "skipped"].map((outcome) => saves("false", outcome))).toEqual([true, true, true, false]);
     expect(["success", "failure", "cancelled", "skipped"].map((outcome) => saves("true", outcome))).toEqual([true, false, false, false]);
+  });
+});
+
+describe("the check `E2E tests`", () => {
+  const check = () => job("e2e-tests");
+  const tests = () => job("e2e");
+  const restores = () => usesOf(tests(), "actions/cache/restore").filter((step) => step.with?.path === "~/.cache/bazel-changed");
+
+  test("waits for both builds of its run, and runs only when both succeeded", () => {
+    const starts = (build: string, rigs: string, e2e = "true") =>
+      evaluate(tests().if?.replace(/\s+/g, " ").replace("!cancelled()", "true"), { needs: { select: { outputs: { e2e } }, build: { result: build }, rigs: { result: rigs } } });
+
+    expect(needsOf(tests())).toEqual(["select", "build", "rigs"]);
+    // Without a status function GitHub adds `success()`, which a skipped web bundle further up makes false.
+    expect(tests().if).toContain("!cancelled()");
+    expect(starts("success", "success")).toBe(true);
+    expect([starts("failure", "success"), starts("success", "failure"), starts("success", "success", "false")]).toEqual([false, false, false]);
+  });
+
+  test("starts from exactly the two entries its run saved, whatever attempt saved them", () => {
+    // Then: a job that is run again alone keeps the outputs of the jobs before it
+    expect(restores().map((step) => step.with?.key)).toEqual(["${{ needs.build.outputs.x64 }}", "${{ needs.rigs.outputs.built }}"]);
+    expect(restores().map((step) => [step.with?.["fail-on-cache-miss"], step.with?.["restore-keys"]])).toEqual([[true, undefined], [true, undefined]]);
+    expect(job("rigs").outputs).toEqual({ built: "${{ steps.entries.outputs.key }}" });
+    expect(job("build").outputs).toEqual({ x64: "${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && steps.entries.outputs.key || '' }}" });
+  });
+
+  test("runs the tests with what is in them, and fails rather than build anything", () => {
+    // When
+    const steps = stepsOf(tests());
+    const serving = steps.findIndex((step) => step.run?.includes("--from ~/.cache/bazel-changed-of-release"));
+    const running = steps.findIndex((step) => step.run?.trim() === "scripts/bazel-e2e.sh test --prebuilt");
+
+    // Then
+    expect(tests()["runs-on"]).toBe("ubuntu-24.04");
+    expect(serving).toBeGreaterThan(-1);
+    expect(running).toBeGreaterThan(serving);
+    expect(usesOf(tests(), "actions/cache/save")).toEqual([]);
+    expect(usesOf(tests(), "actions/upload-artifact")).toEqual([]);
+  });
+
+  test("takes its result from the job that does the work, and no other job has its name", () => {
+    // When
+    const named = readdirSync(WORKFLOWS)
+      .filter((file) => file.endsWith(".yml"))
+      .flatMap((file) => Object.entries(workflow(file).jobs).map(([key, of]) => [`${file}:${key}`, of.name ?? ""]))
+      .filter(([, name]) => name === "E2E tests" || name.includes("'E2E tests'"));
+
+    // Then
+    expect(named.map(([id]) => id)).toEqual([`${FILE}:e2e-tests`]);
+    expect(needsOf(check())).toEqual(["gate", "select", "build", "rigs", "e2e"]);
+    expect(check().if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(check().env).toEqual({
+      SELECTED: "${{ needs.select.result }}",
+      E2E: "${{ needs.select.outputs.e2e }}",
+      OUTCOME: "${{ needs.e2e.result }}",
+    });
+  });
+
+  test.each([
+    ["the tests passed", "success", "true", "success", 0],
+    ["the change reaches no rig", "success", "false", "skipped", 0],
+    ["a test failed", "success", "true", "failure", 1],
+    ["a build failed, so no test ran", "success", "true", "skipped", 1],
+    ["the selection failed", "failure", "", "skipped", 1],
+    ["the selection gave no answer", "success", "", "skipped", 1],
+  ])("%s: exit status as expected", (_, SELECTED, E2E, OUTCOME, status) => {
+    expect(runStep(stepsOf(check())[0], { SELECTED, E2E, OUTCOME }).status).toBe(status);
+  });
+
+  test("a cancelled run leaves the check to the other run of the commit", () => {
+    expect(evaluate(check().name, { results: ["success", "success", "cancelled"] })).toBe("E2E tests (cancelled run)");
+    expect(evaluate(check().name, { results: ["success", "success", "success"] })).toBe("E2E tests");
   });
 });
 
