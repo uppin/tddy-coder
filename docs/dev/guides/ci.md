@@ -267,7 +267,7 @@ master itself tests after merge. The rolling release is deliberate; no base-pinn
 fetched.
 
 **Reading a web-only PR's checks.** `Rust tests`, `Rust lint` and `Rust build` do not follow the mode. Their compile
-job asks Bazel what changed, and with no Rust target among it the three pass after about a minute. The jobs that do
+job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The jobs that do
 follow the mode (the LiveKit leg, the arm64 build, the Bazel shards, the VM suites) report as **skipped**, and GitHub
 counts a skipped check as satisfied.
 
