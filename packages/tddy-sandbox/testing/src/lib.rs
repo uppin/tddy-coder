@@ -22,7 +22,7 @@ use tddy_sandbox_contract::ports::{
 use tddy_sandbox_rules::{
     managed_codebase_preamble, matches_context_globs, normalize_context_path, prepend_preamble,
     relative_link_target, system_baseline_reads, with_stale_marker, without_stale_marker,
-    ContextManifest, ContextReach, ReadReason, ReadSpec, SubagentReplacement,
+    ContextEntry, ContextManifest, ContextReach, ReadReason, ReadSpec, SubagentReplacement,
     CONTEXT_EXCLUDE_GLOBS, CONTEXT_SECRET_GLOBS,
 };
 
@@ -230,6 +230,43 @@ fn is_withheld(rel: &str) -> bool {
         .any(|g| matches_context_globs(rel, std::slice::from_ref(g)))
 }
 
+/// The fixture's simple walk: every non-hidden-by-withholding file under `root`, allow-listed or
+/// a guidance file, with its size. No travelling links and no git-ignore withholding — a worktree
+/// that has them is the real walk's, and the suites asserting those run over the real ports.
+fn simple_walk(
+    fs: &dyn Fs,
+    root: &Path,
+    globs: &[&str],
+    guidance_files: &[PathBuf],
+    max_bytes: u64,
+) -> anyhow::Result<Vec<(String, u64)>> {
+    let mut out = Vec::new();
+    for file in walk_files(fs, root)? {
+        let Ok(rel_path) = file.strip_prefix(root) else {
+            continue;
+        };
+        let slashed = rel_path.to_string_lossy().replace('\\', "/");
+        let Some(rel) = normalize_context_path(&slashed) else {
+            continue;
+        };
+        if is_withheld(&rel) {
+            continue;
+        }
+        let is_guidance = guidance_files
+            .iter()
+            .any(|g| normalize_context_path(&g.to_string_lossy()).as_deref() == Some(rel.as_str()));
+        if !matches_context_globs(&rel, globs) && !is_guidance {
+            continue;
+        }
+        let size = fs.metadata(&file).map(|m| m.len).unwrap_or(0);
+        if size > max_bytes {
+            continue;
+        }
+        out.push((rel, size));
+    }
+    Ok(out)
+}
+
 fn walk_files(fs: &dyn Fs, dir: &Path) -> anyhow::Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
@@ -258,24 +295,40 @@ impl ContextTree for Fixture {
     fn manifest(
         &self,
         _git: &GitProgram,
-        _fs: &dyn Fs,
-        _root: &Path,
-        _globs: &[&str],
-        _guidance_files: &[PathBuf],
-        _max_bytes: u64,
+        fs: &dyn Fs,
+        root: &Path,
+        globs: &[&str],
+        guidance_files: &[PathBuf],
+        max_bytes: u64,
     ) -> anyhow::Result<ContextManifest> {
-        unimplemented_context_walk("manifest")
+        Ok(ContextManifest::from_entries(
+            simple_walk(fs, root, globs, guidance_files, max_bytes)?
+                .into_iter()
+                .map(|(rel, size)| ContextEntry {
+                    rel_path: rel,
+                    sha256: tddy_sandbox_rules::sha256_hex(b""),
+                    size_bytes: size,
+                    symlink_target: None,
+                })
+                .collect(),
+        ))
     }
 
     fn reach(
         &self,
         _git: &GitProgram,
-        _fs: &dyn Fs,
-        _root: &Path,
-        _globs: &[&str],
-        _guidance_files: &[PathBuf],
+        fs: &dyn Fs,
+        root: &Path,
+        globs: &[&str],
+        guidance_files: &[PathBuf],
     ) -> anyhow::Result<ContextReach> {
-        unimplemented_context_walk("reach")
+        Ok(ContextReach::of(
+            Vec::new(),
+            simple_walk(fs, root, globs, guidance_files, u64::MAX)?
+                .into_iter()
+                .map(|(rel, _)| (rel, String::new()))
+                .collect(),
+        ))
     }
 
     fn link(
@@ -347,14 +400,6 @@ fn rewrite_preamble_files(
         }
     }
     Ok(())
-}
-
-fn unimplemented_context_walk(what: &str) -> ! {
-    panic!(
-        "the fixture answers no context {what}: it is the real git-aware walk's answer \
-         (travelling links, git-ignore withholding) — this suite asserts it and belongs in a \
-         wiring-tests package over the real `tddy_sandbox::SandboxEffects`"
-    )
 }
 
 fn copy_tree_inner(

@@ -6,8 +6,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use tddy_sandbox_api::api::{
-    egress_log_path, SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_FAILURE,
-    SANDBOX_RUNNER_LOG, SANDBOX_SPAWN_MANIFEST,
+    SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
+    SANDBOX_SPAWN_MANIFEST,
 };
 
 /// Read all known sandbox egress logs into one string for error messages / test output.
@@ -82,6 +82,7 @@ pub fn append_line_on(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_sandbox_api::api::egress_log_path;
 
     #[test]
     fn append_line_creates_log_under_egress_dir() {
