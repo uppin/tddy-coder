@@ -105,11 +105,11 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [ ] Guide § Metrics / § Allowlist numbers updated (superseded — see `## Decisions & Trade-offs`)
 
 ## Technical Changes
 
@@ -142,6 +142,9 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator via the orchestrator, 2026-12-27): shared libraries are the `library` / `contract` classes only; `tddy-fs-contract` is the one shared Fs port.
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **Kept for tranche 4**: P9, P76, P88, P126, P246, P258, P284, P318, P352, P364 — the spec codec embeds actions, agent-backend and usage types.
+- **The `:specs` filegroup moved with the YAML** (green run, 2026-12-28): its two consumers beyond the four rows — `tddy-e2e/install-config` and `tddy-session-lifecycle`'s `launcher_names_no_agent` — read the part's filegroup now, replacing their edges to the deep crate with legal deep/wiring → library edges. No allowlist row touched beyond the four.
+- **Reported spec paths unchanged** (green run): `builtin_specs`' origins and `AGENT_ENV_BASE_EMBEDDED_PATH` keep the literal `packages/tddy-coding-agent-specs/specs/…` strings, so every reported origin is byte-identical to before; `session-tools/tddy-coder.yaml` stays in the spec crate (it is not in the `:specs` filegroup and no cut row touches it).
+- **Guide § Metrics numbers left at the 2026-12-25 baseline** (green run): the orchestrator's no-row-counts rule (2026-12-28) forbids writing row totals into docs, so the Scope line above is superseded; cut rows are named by id only.
 
 ## TODO
 
@@ -150,6 +153,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
