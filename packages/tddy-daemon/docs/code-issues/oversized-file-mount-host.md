@@ -7,7 +7,7 @@ measured to the first `#[cfg(test)]`
 **Metrics:** **511 production lines** · budget 500 · 1.02× over
 **Restructure:** not designed — the runtime mount's per-subsystem `bind_*`/`build_*` helpers are the
 obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mechanical one
-**Status:** Open — regressed 2026-12-19 (539 → 543, still over budget); split deferred by the operator, 2026-12-19 (PR #1253 wrap); **unclaimed**
+**Status:** Open — regressed 2026-12-28 (553 → 556, still over budget); split deferred by the operator, 2026-12-19 (PR #1253 wrap), and again 2026-12-28 (PR #1463 wrap: open `#flat-api`/`#flat-ports` nodes share the file); **unclaimed**
 
 ## Measurement history
 
@@ -26,6 +26,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-26 | 558 | **worse** by 3 (555 → 558): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 553 | **better** by 5 (558 → 553): `#flat-deps` 13/15 (#1383) moved the user-scoped host readers to `runtime/mount_host/host_readers.rs`. Still over budget; stays open |
 | 2026-12-28 | 553 | **unchanged** (553): touched by #1471 (`#flat-ports` 1/16) — the LSP executor wiring line now hands the registry over as `Arc<dyn tddy_task::Tasks>` — not grown. Still over budget; stays open |
+| 2026-12-28 | 553 → 556 (+3) | #1463 (`#flat-api` 8/9): +3 — the `SettlingGitKeyGate` re-export (moved in from `tddy-daemon-rpc`) and the comment naming why it lives here. Not split: open `#flat-api`/`#flat-ports` nodes (`fs-entry-points`, `build-engine-port`, `discovery-ports`, `kernel-users`, `task-jobs`, `task-port`) also touch this file, so a rename here would cascade into every one of their diffs; the split stays deferred |
 
 ## What would close it
 

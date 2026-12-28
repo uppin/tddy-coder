@@ -12129,7 +12129,6 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-rpc",
  "tddy-service-interface",
- "tddy-ssh-key",
  "tempfile",
  "tokio",
 ]
@@ -12176,6 +12175,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-task",
+ "tddy-task-contract",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -12386,6 +12386,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-catalog",
  "tddy-task",
+ "tddy-task-contract",
  "tempfile",
  "tokio",
 ]
@@ -12409,6 +12410,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-task",
+ "tddy-task-contract",
  "tddy-testing-commons",
  "tempfile",
  "thiserror 2.0.18",
@@ -12482,6 +12484,7 @@ dependencies = [
  "tddy-build-rust",
  "tddy-build-typescript",
  "tddy-fs-testing",
+ "tddy-task-contract",
  "tempfile",
  "tokio",
 ]
@@ -12980,7 +12983,6 @@ dependencies = [
  "tddy-livekit",
  "tddy-rpc",
  "tddy-service",
- "tddy-ssh-key",
  "tddy-testing-commons",
  "tempfile",
  "thiserror 2.0.18",
@@ -13029,7 +13031,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-service-interface",
- "tddy-ssh-key",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
  "tddy-task-idle",
@@ -13159,7 +13160,6 @@ dependencies = [
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
  "tddy-spawn",
- "tddy-ssh-key",
  "tddy-stdio-testing",
  "tddy-task",
  "tddy-terminal-rpc",
@@ -13504,6 +13504,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-remote-shell-testing",
+ "tddy-ssh-key-login-run",
  "tddy-workspace-bins",
  "tokio",
 ]
@@ -13693,7 +13694,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-spawn",
- "tddy-ssh-key",
  "tddy-task",
  "tddy-testing-commons",
  "tddy-worktree-service",
@@ -14633,7 +14633,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
- "tddy-ssh-key",
  "tddy-testing-commons",
  "tempfile",
  "tokio",
@@ -14679,6 +14678,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-task",
+ "tddy-task-contract",
  "tempfile",
  "tokenizers",
  "tokio",
@@ -14754,6 +14754,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-session-store",
  "tddy-task",
+ "tddy-task-contract",
  "tddy-testing-commons",
  "tempfile",
  "thiserror 2.0.18",
@@ -14864,6 +14865,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-session-store",
  "tddy-task",
+ "tddy-task-contract",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -15002,7 +15004,6 @@ dependencies = [
  "tddy-session-split",
  "tddy-session-tool-client",
  "tddy-spawn",
- "tddy-ssh-key",
  "tddy-stdio",
  "tddy-subagent-worktree",
  "tddy-supervisor",
@@ -15267,11 +15268,15 @@ dependencies = [
  "async-trait",
  "log",
  "pretty_assertions",
- "tddy-core",
  "tddy-remote-shell-testing",
  "tddy-rpc",
+ "tddy-ssh-key-login-run",
  "tokio",
 ]
+
+[[package]]
+name = "tddy-ssh-key-login-run"
+version = "0.1.0"
 
 [[package]]
 name = "tddy-stdio"
@@ -15652,7 +15657,6 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-activity-rules",
  "tddy-session-tool-client",
- "tddy-ssh-key",
  "tddy-stdio-testing",
  "tddy-task-contract",
  "tddy-terminal-rpc",
@@ -16036,7 +16040,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-session-lifecycle",
- "tddy-ssh-key",
  "tddy-task-idle",
  "tddy-testing-commons",
  "tddy-workspace-bins",

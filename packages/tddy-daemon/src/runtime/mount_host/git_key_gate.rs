@@ -29,7 +29,7 @@ impl BuildContext {
             Arc::clone(host_prompts),
             host_service.host_keypair(),
         ));
-        let gate = Arc::new(tddy_daemon_rpc::git_key_gate::SettlingGitKeyGate {
+        let gate = Arc::new(super::SettlingGitKeyGate {
             fs: std::sync::Arc::new(tddy_fs::DiskFs),
             backend: self.options.spawn_backend.clone(),
             agent_socket_for: Arc::new(|os_user| {

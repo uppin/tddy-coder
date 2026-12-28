@@ -126,16 +126,16 @@ async fn a_prompt_issued_for_a_session_carries_its_session_and_operation() {
         .into_inner();
 
     // When the start clone of session s-1 asks for a key passphrase
-    let context = tddy_ssh_key::PromptContext {
+    let context = tddy_ssh_key_api::api::PromptContext {
         session_id: Some("s-1".to_string()),
-        operation: tddy_ssh_key::KeyOperation::Clone,
+        operation: tddy_ssh_key_api::api::KeyOperation::Clone,
     };
     let about = PromptAbout::from(&context);
     prompts.issue_with(PromptIssue {
         issued_for: TEST_USER,
         kind: PromptKind::SshKeyPassphrase,
         subject: "/home/testdev/.ssh/id_ed25519",
-        ttl: tddy_ssh_key::PromptWait::AtStart.ttl(),
+        ttl: tddy_ssh_key_api::api::PromptWait::AtStart.ttl(),
         context: Some(&about),
         now_unix_ms: now_unix_ms(),
     });

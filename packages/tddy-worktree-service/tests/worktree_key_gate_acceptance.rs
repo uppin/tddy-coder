@@ -16,7 +16,7 @@ use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::worktree::{SessionWorktreeRequest, WorktreeService};
-use tddy_ssh_key::{KeyOperation, PromptWait, SshDestination};
+use tddy_ssh_key_api::api::{KeyOperation, PromptWait, SshDestination};
 use tddy_worktree_service::git_key_gate::{GitKeyGate, KeyAsking};
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;

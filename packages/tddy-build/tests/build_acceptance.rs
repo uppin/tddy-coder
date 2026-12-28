@@ -19,6 +19,7 @@ use tddy_build::plugin::{BuildPlugin, LowerContext, PluginRegistry};
 use tddy_build::proto::{ActionType, BuildAction, FileFingerprint};
 use tddy_build::service::{build_list_json, BuildListQuery};
 use tddy_build::{load_build_manifest, BuildError};
+use tddy_task_contract::MemTasks;
 
 /// A test-only plugin handling `type: demo`. It lowers to a single command action
 /// `["demo-tool", <message>]`, reading `message` from the target's open config. This
@@ -288,7 +289,10 @@ targets:
         root,
         &graph,
         "uses:tool",
-        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &ExecuteOptions::on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            std::sync::Arc::new(MemTasks::new()),
+        ),
         tddy_build::BuildMode::Compile,
         &PluginRegistry::new(),
     )
@@ -411,7 +415,10 @@ async fn cache_hit_skips_execution() {
     std::fs::write(root.join("input.txt"), "seed").expect("seed input");
     let manifest = load_build_manifest(CACHE_DEMO_YAML).expect("parse manifest");
     let graph = BuildGraph::from_manifests(vec![manifest]).expect("build graph");
-    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
+    let opts = ExecuteOptions::on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let registry = PluginRegistry::new();
 
     // When
@@ -455,7 +462,10 @@ async fn cache_miss_on_input_mtime_change() {
     std::fs::write(root.join("input.txt"), "seed").expect("seed input");
     let manifest = load_build_manifest(CACHE_DEMO_YAML).expect("parse manifest");
     let graph = BuildGraph::from_manifests(vec![manifest]).expect("build graph");
-    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
+    let opts = ExecuteOptions::on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let registry = PluginRegistry::new();
 
     // When
@@ -522,7 +532,10 @@ targets:
         repo.path(),
         &graph,
         "hello:script",
-        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &ExecuteOptions::on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            std::sync::Arc::new(MemTasks::new()),
+        ),
         tddy_build::BuildMode::Compile,
         &PluginRegistry::new(),
     )

@@ -64,6 +64,8 @@ fn production(text: &str) -> String {
 /// (#bazel-rust-2 git-seam) is the third leaf: the one place a `git` process is started, with no workspace dependency.
 /// `tddy-workspace-bins` (#bazel-rust-2 git-stub-local) is the fourth, and a dev-dependency only: it
 /// names the stub git binary its tests run against, with no workspace dependency of its own.
+/// `tddy-ssh-key-login-run` (#flat-api 8/9) is the fifth: the POSIX shell quoting `ssh_exec`
+/// re-exports, a library part of `tddy-ssh-key` with no dependency at all.
 #[test]
 fn tddy_git_depends_on_no_workspace_crate_but_the_leaf_ports() {
     // Given the new crate's manifest
@@ -85,6 +87,7 @@ fn tddy_git_depends_on_no_workspace_crate_but_the_leaf_ports() {
                 && !line.starts_with("tddy-fs")
                 && !line.starts_with("tddy-git-exec")
                 && !line.starts_with("tddy-workspace-bins")
+                && !line.starts_with("tddy-ssh-key-login-run")
         })
         .collect();
     assert!(

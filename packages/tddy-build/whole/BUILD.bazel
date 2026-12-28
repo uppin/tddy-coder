@@ -15,6 +15,8 @@ tddy_rust_crate(
         "//packages/tddy-build-rust",
         "//packages/tddy-build-typescript",
         "//packages/tddy-fs-testing",
+        # The in-memory fake of the `Tasks` port the example build runs its actions through.
+        "//packages/tddy-task/contract:tddy-task-contract",
     ],
     # `example_qemu_image` lowers a target through the plugin, which spawns the host's
     # `qemu-img convert`: a non-hermetic target, never a hermetic `test-` one.

@@ -23,6 +23,7 @@ use tddy_build::executor::{
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
 use tddy_build::{load_build_manifest, ActionSandbox, BuildError, BuildMode};
+use tddy_task_contract::MemTasks;
 
 /// A host whose environment and `PATH` the test declares, over the real filesystem.
 #[derive(Default)]
@@ -107,7 +108,10 @@ impl ARepo {
         self.build_with(
             target,
             &tools,
-            &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+            &ExecuteOptions::on(
+                std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                std::sync::Arc::new(MemTasks::new()),
+            ),
         )
         .await
     }
@@ -400,7 +404,10 @@ targets:
     .with_sandbox(sandbox.clone());
     let hermetic = ExecuteOptions {
         hermetic: true,
-        ..ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+        ..ExecuteOptions::on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            std::sync::Arc::new(MemTasks::new()),
+        )
     };
 
     // When — the same target builds hermetically, twice

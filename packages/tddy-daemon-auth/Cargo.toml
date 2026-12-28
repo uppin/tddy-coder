@@ -62,4 +62,6 @@ tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The vault gate a session start passes, sharing the auth service's unlock throttle
 # (`vault_backoff_shared_acceptance`, #vault-prompt 3/5).
 tddy-accounts = { path = "../tddy-accounts" }
-tddy-ssh-key = { path = "../tddy-ssh-key" }
+# The prompt vocabulary the vault-backoff suite names — now the key crate's interface
+# (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest names no interface,
+# so none is listed here.

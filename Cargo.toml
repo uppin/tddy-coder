@@ -148,6 +148,7 @@ members = [
     "packages/tddy-remote-shell/redact",
     "packages/tddy-remote-shell/testing",
     "packages/tddy-ssh-key",
+    "packages/tddy-ssh-key/login-run",
     "packages/tddy-remote-git-repo",
     "packages/tddy-remote-git-repo-cli",
     "packages/tddy-session-sync",

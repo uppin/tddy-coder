@@ -355,6 +355,12 @@ fn symlink(target: &str, link: &Path) -> std::io::Result<()> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = Args::parse();
+
+    // The task source behind session actions: fresh registries from this process, one per
+    // session dir, so `wait` / `stop` reuse the one `start` spawned the job on.
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+        tddy_task::TaskRegistryFactory,
+    ));
     if args.verbose && std::env::var_os("RUST_LOG").is_none() {
         std::env::set_var("RUST_LOG", VERBOSE_RUST_LOG);
     }

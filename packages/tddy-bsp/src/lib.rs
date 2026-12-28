@@ -38,11 +38,13 @@ pub fn build_bsp_service_entry(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_paths: bsp_service::SessionPathsResolver,
     tddy_data_dir: std::path::PathBuf,
+    tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) -> tddy_rpc::ServiceEntry {
     let server = tddy_service_interface::BspServiceServer::new(bsp_service::DaemonBspService::new(
         fs,
         session_paths,
         tddy_data_dir,
+        tasks,
     ));
     tddy_rpc::ServiceEntry {
         name: "bsp.BspService",
@@ -70,6 +72,7 @@ mod unbundle_service_entry_tests {
             tddy_fs_testing::disk_fs(),
             an_unused_session_path_resolver(),
             std::path::PathBuf::from("/unused"),
+            std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
         );
 
         // Then

@@ -15,7 +15,7 @@ use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
 use async_trait::async_trait;
-use tddy_ssh_key::{KeyOperation, PromptWait, SshDestination};
+use tddy_ssh_key_api::api::{KeyOperation, PromptWait, SshDestination};
 
 use crate::worktree_sync::WorktreeSyncError;
 

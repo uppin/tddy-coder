@@ -413,8 +413,8 @@ the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been
    the check runs on request only: it takes the PR's **cumulative** diff (from the merge-base with `origin/master`, so
    a stacked PR builds the stack below it) and selects:
    - **everything**, when a changed path can change how every target builds: `MODULE.bazel`, `.bazelversion`,
-     `.bazelrc`, `.bazelignore`, `REPO.bazel`, the root `BUILD.bazel`, `bazel/` (not `bazel/acceptance/`), any
-     `*.bzl`, `Cargo.lock`, any `Cargo.toml`, or the check's own files — and on a dispatch;
+     `.bazelrc`, `.bazelignore`, `REPO.bazel`, the root `BUILD.bazel`, `bazel/` (not `bazel/acceptance/`, nor the
+     web packages' `bazel/web.bzl` and `bazel/web-*`), any other `*.bzl`, `Cargo.lock`, any `Cargo.toml`, or the check's own files — and on a dispatch;
    - otherwise the targets that read a changed file, every target of a package whose `BUILD.bazel` changed
      or that lost a file, and every target that depends on those, transitively;
    - **nothing**, when no changed path is an input of a target: the check passes with a notice.

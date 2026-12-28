@@ -7,8 +7,12 @@ tddy_rust_crate(
         # The build protocol: the contract part that owns the build script.
         "//packages/tddy-build/proto:tddy-build-proto",
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
     ],
-    dev_deps = ["//packages/tddy-fs-testing"],
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        # The in-memory fake of the `Tasks` port the engine's tests spawn actions through.
+        "//packages/tddy-task/contract:tddy-task-contract",
+    ],
     has_api = True,
 )

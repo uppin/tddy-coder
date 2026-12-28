@@ -16,9 +16,11 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-session-catalog",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
+        # The in-memory fake of the `Tasks` port the service tests populate through.
+        "//packages/tddy-task/contract:tddy-task-contract",
     ],
 )

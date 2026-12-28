@@ -93,6 +93,12 @@ const FULL_REBUILD_FILES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The rules of the web packages and the programs they run: `bazel/web.bzl`, `bazel/web-bundle-driver.mjs`. No Rust
+ * target uses them, which a test keeps true, and the web checks build every web target on every change.
+ */
+const isWebRule = (path: string) => /^bazel\/web([-_][^/]*)?\.(bzl|mjs)$/.test(path);
+
+/**
  * Why a changed path forces a full rebuild, or `null` when it does not. A path that can change how
  * every target builds — the module, the toolchain and macro files, the crate resolution, the
  * selection machinery itself — is a full rebuild.
@@ -100,6 +106,7 @@ const FULL_REBUILD_FILES: ReadonlyMap<string, string> = new Map([
 export function fullRebuildReason(path: string): string | null {
   const exact = FULL_REBUILD_FILES.get(path);
   if (exact) return `${path}: ${exact}`;
+  if (isWebRule(path)) return null;
   // bazel/acceptance/ holds the developers' acceptance lists, which no target reads.
   if (path.startsWith("bazel/") && !path.startsWith("bazel/acceptance/")) {
     return `${path}: the shared macros, toolchains and patches`;
@@ -276,10 +283,11 @@ const EVERYTHING_FILES: ReadonlySet<string> = new Set([
  * crate's own Cargo.toml is that crate's, and the workflow changes no result.
  */
 const changesEverything = (path: string) =>
-  EVERYTHING_FILES.has(path) ||
-  path.endsWith(".bzl") ||
-  path.startsWith("tools/lint-canary/") ||
-  (path.startsWith("bazel/") && !path.startsWith("bazel/acceptance/"));
+  !isWebRule(path) &&
+  (EVERYTHING_FILES.has(path) ||
+    path.endsWith(".bzl") ||
+    path.startsWith("tools/lint-canary/") ||
+    (path.startsWith("bazel/") && !path.startsWith("bazel/acceptance/")));
 
 const isRust = (rule: Rule) => RUST_RULE.test(rule.kind);
 

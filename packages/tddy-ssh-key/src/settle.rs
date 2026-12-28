@@ -2,16 +2,12 @@
 
 use tddy_remote_shell_api::api::RemoteShell;
 
-use crate::key::{GitKey, KeyLoading, KeyRefusal, KeySite, SshDestination};
-use crate::key_settle::{load_the_key, AskpassHelper, KeyAddFailure};
-use crate::outcome::AskpassOutcome;
-use crate::prompt::{
-    KeyPrompting, OperatorPassphrase, PassphraseRequest, PromptContext, PromptWait,
+use crate::api::{
+    AskpassOutcome, GitKey, KeyLoading, KeyPrompting, KeyRefusal, KeySite, OperatorPassphrase,
+    PassphraseRequest, PromptContext, PromptWait, SshDestination, MAX_PASSPHRASE_TRIES,
 };
+use crate::key_settle::{load_the_key, AskpassHelper, KeyAddFailure};
 use crate::target_git_key::{check_the_key, start_the_target_agent};
-
-/// How many passphrases the operator is asked for before the key is refused.
-pub use crate::key_settle::MAX_PASSPHRASE_TRIES;
 
 /// Make the key ssh would use for `destination` usable on the machine `shell` reaches, without
 /// any ssh process ever being given a passphrase:

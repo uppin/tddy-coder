@@ -9,8 +9,9 @@ name = "tddy_daemon_kernel"
 path = "src/lib.rs"
 
 [dependencies]
-# `PassphraseNotice.operation`: what a pending key passphrase is for (`#key-unlock` 2/7).
-tddy-ssh-key = { path = "../tddy-ssh-key" }
+# `PassphraseNotice.operation`: what a pending key passphrase is for (`#key-unlock` 2/7) — now
+# the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo
+# manifest names no interface, so none is listed here.
 # `PassphraseNotice.vault_operation`: what a mid-session vault prompt is for (`#vault-prompt` 5/5).
 tddy-accounts = { path = "../tddy-accounts" }
 # `#fs-port`: the filesystem port every disk read and write goes through.

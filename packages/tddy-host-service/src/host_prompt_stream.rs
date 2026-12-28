@@ -253,17 +253,25 @@ pub(crate) fn wire_operation(
     use crate::host_prompts::PromptOperation;
     use tddy_accounts::VaultOperation;
     match operation {
-        PromptOperation::Key(tddy_ssh_key::KeyOperation::Clone) => HostPromptOperation::Clone,
-        PromptOperation::Key(tddy_ssh_key::KeyOperation::Fetch) => HostPromptOperation::Fetch,
-        PromptOperation::Key(tddy_ssh_key::KeyOperation::Push) => HostPromptOperation::Push,
-        PromptOperation::Key(tddy_ssh_key::KeyOperation::WorktreeSync) => {
+        PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::Clone) => {
+            HostPromptOperation::Clone
+        }
+        PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::Fetch) => {
+            HostPromptOperation::Fetch
+        }
+        PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::Push) => {
+            HostPromptOperation::Push
+        }
+        PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::WorktreeSync) => {
             HostPromptOperation::WorktreeSync
         }
-        PromptOperation::Key(tddy_ssh_key::KeyOperation::AddProject) => {
+        PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::AddProject) => {
             HostPromptOperation::AddProject
         }
-        PromptOperation::Key(tddy_ssh_key::KeyOperation::AgentGit) => HostPromptOperation::AgentGit,
-        PromptOperation::Key(tddy_ssh_key::KeyOperation::TargetConnection) => {
+        PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::AgentGit) => {
+            HostPromptOperation::AgentGit
+        }
+        PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::TargetConnection) => {
             HostPromptOperation::TargetConnection
         }
         PromptOperation::Vault(VaultOperation::SessionStart) => {

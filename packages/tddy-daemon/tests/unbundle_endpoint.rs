@@ -80,7 +80,7 @@ fn the_self_handle_that_only_the_god_object_needed_is_gone() {
 /// set exact.
 #[test]
 fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
-    const ENDPOINT: [&str; 47] = [
+    const ENDPOINT: [&str; 48] = [
         "main.rs",
         "lib.rs",
         "server.rs",
@@ -215,6 +215,12 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // same criterion as the `mount*` files — no RPC method, no session state, called only by
         // `runtime::mount_host`.
         "runtime/mount_host/git_key_gate.rs",
+        // The daemon's settling `GitKeyGate` (`#flat-api` 8/9), moved here from `tddy-daemon-rpc`:
+        // it runs the key loader as the operation's OS user through `tddy-spawn`, which
+        // `tddy-worktree-service` (the port's owner) must stay below. Wiring by the same criterion
+        // as `git_key_gate.rs` — no RPC method, no session state, built once by
+        // `runtime::mount_host`.
+        "runtime/mount_host/settling_git_key_gate.rs",
         // `mount_host`'s as-user host readers — the host tooling probe and the user-file reader —
         // split out of `mount_host.rs` to keep that file under its size record. Wiring by the same
         // criterion as the `mount*` files — no RPC method, no session state, called only by

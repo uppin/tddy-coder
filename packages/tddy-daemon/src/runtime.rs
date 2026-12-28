@@ -27,6 +27,12 @@ mod mount_socket;
 mod tasks;
 mod telegram_wiring;
 
+// The key gate the daemon-run git settles its SSH key through (`#key-unlock` 5/7): built by
+// `mount_host` and reached, through this module, by its acceptance suite. It lives here because
+// `tddy-worktree-service`, the port's owner, must stay below `tddy-spawn`, whose OS-user shell
+// the gate settles keys over — and this crate already depends on both.
+pub use mount_host::{AgentSocketFor, SettlingGitKeyGate};
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;

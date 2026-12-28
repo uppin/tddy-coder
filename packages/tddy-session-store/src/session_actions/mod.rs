@@ -32,6 +32,7 @@ pub use paths::{
 };
 pub use runtime::action_manifest_to_spec;
 pub use runtime::run_manifest_blocking;
+pub use runtime::set_tasks_factory;
 pub use summary::{
     invocation_record_summary_value, parse_test_summary_from_process_output, TestSummary,
 };

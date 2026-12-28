@@ -14,7 +14,7 @@ pub enum PromptReply {
     /// The plaintext answer, typed on this machine and taken by the operator prompt store
     /// (`OperatorPromptService.AnswerOperatorPrompt`). Its bytes are a passphrase, or an encoded
     /// desktop credential, depending on the prompt's kind.
-    Plaintext(tddy_ssh_key::Passphrase),
+    Plaintext(tddy_ssh_key_api::api::Passphrase),
     /// The operator turned the prompt down: the operation stops waiting at once.
     Declined,
 }

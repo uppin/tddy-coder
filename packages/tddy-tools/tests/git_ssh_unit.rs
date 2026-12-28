@@ -6,7 +6,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_core::toolcall::SshKeyResponse;
-use tddy_ssh_key::SshDestination;
+use tddy_ssh_key_api::api::SshDestination;
 use tddy_tools::git_ssh::parse_ssh_destination;
 
 fn args(words: &[&str]) -> Vec<String> {

@@ -16,8 +16,9 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 async-trait = "0.1"
 tddy-core = { path = "../tddy-core" }
-# `SshDestination`: where `git-ssh` tells the session host git's ssh is going (`#key-unlock` 4/7).
-tddy-ssh-key = { path = "../tddy-ssh-key" }
+# `SshDestination`: where `git-ssh` tells the session host git's ssh is going (`#key-unlock` 4/7)
+# — now the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a
+# Cargo manifest names no interface, so none is listed here.
 # `NO_AGENT_SESSION_TYPE`: the session type `remote start-session` asks for. Dependency-free.
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-discovery = { path = "../tddy-discovery" }

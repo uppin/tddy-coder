@@ -115,8 +115,8 @@ impl DaemonStackGitTools {
             key_asking: tddy_worktree_service::git_key_gate::KeyAsking::Caller {
                 operator: self.github_user.clone(),
                 session_id: Some(caller.session_id.clone()),
-                operation: tddy_ssh_key::KeyOperation::Fetch,
-                wait: tddy_ssh_key::PromptWait::MidSession,
+                operation: tddy_ssh_key_api::api::KeyOperation::Fetch,
+                wait: tddy_ssh_key_api::api::PromptWait::MidSession,
             },
             configured_ssh: self.configured_ssh.clone(),
         };

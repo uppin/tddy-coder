@@ -14,7 +14,8 @@ use tddy_session_catalog::{
     BuildCatalogProvider, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind, SessionCatalog,
 };
 use tddy_session_store::session_actions::{ActionListResult, ActionSummary, DiscoveryQuery};
-use tddy_task::{TaskRegistry, TaskStatus};
+use tddy_task_api::api::TaskStatus;
+use tddy_task_contract::MemTasks;
 use tempfile::TempDir;
 use tokio::time::timeout;
 
@@ -190,13 +191,13 @@ async fn a_populated_session() -> PopulatedSession {
             a_build_target_dto("packages/foo:test", "Foo tests"),
         ],
     });
-    let registry = TaskRegistry::new();
+    let tasks = MemTasks::new();
     let catalog = SessionCatalog::open_and_populate_on(
         tddy_fs_testing::disk_fs(),
         &session_dir,
         Some(&repo_root),
         &data_dir,
-        &registry,
+        &tasks,
         "session-red",
         Some(provider),
     )

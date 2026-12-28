@@ -22,3 +22,9 @@ pub mod provider_route_support;
 pub mod runtime;
 pub mod server;
 pub mod startup;
+
+// The key gate the daemon-run git settles its SSH key through (`#key-unlock` 5/7): built by
+// `runtime::mount_host` and reached by its acceptance suite. It lives here because
+// `tddy-worktree-service`, the port's owner, must stay below `tddy-spawn`, whose OS-user shell
+// the gate settles keys over — and this crate already depends on both.
+pub use runtime::{AgentSocketFor, SettlingGitKeyGate};

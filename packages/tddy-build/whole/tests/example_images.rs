@@ -10,6 +10,7 @@ use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
 use tddy_build_docker::DockerPlugin;
+use tddy_task_contract::MemTasks;
 
 fn example_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/images")
@@ -112,7 +113,10 @@ async fn docker_images_build_and_cache_when_daemon_available() {
 
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
+    let opts = ExecuteOptions::on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let reg = registry();
     let graph = load(dir.path());
 

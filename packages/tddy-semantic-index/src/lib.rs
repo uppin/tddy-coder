@@ -4,7 +4,7 @@
 //! starts: files are chunked ([`chunk`]), each chunk is embedded by an [`Embedder`] ([`embed`]), and
 //! the vectors are persisted to a per-session `sqlite-vec` store ([`store`]) at
 //! `<session_dir>/semantic-index.db`. Indexing runs as a [`SemanticIndexTask`] ([`index_task`]) so
-//! the daemon can spawn it on a `tddy_task::TaskRegistry` and block on its terminal status before
+//! the daemon can spawn it through the `Tasks` port and block on its terminal status before
 //! launch. The `SemanticSearch` tool then queries the store via a [`SemanticSearchEngine`]
 //! ([`search`]).
 //!

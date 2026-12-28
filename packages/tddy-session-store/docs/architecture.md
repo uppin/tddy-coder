@@ -181,8 +181,13 @@ Library support for declarative **`actions/*.yaml`** manifests (see
 
 #### Runtime (`session_actions::runtime`) — `#[doc(hidden)]`, not API
 
-Every manifest runs as a task on `tddy-actions`' `ProcessRuntime`, tracked in a per-session
-`tddy_task::TaskRegistry`. The re-exported entry points are **`action_manifest_to_spec`** and
+Every manifest runs as a task on `tddy-actions`' `ProcessRuntime`, spawned through the `Tasks`
+port (#1471): the module holds one `TasksFactory` injected by the program's wiring
+(**`set_tasks_factory`** — the daemon, the coder CLI, the tools CLI and the sandbox app each call
+it at startup; the first registration wins) and one `Arc<dyn Tasks>` per canonical session
+directory, so `wait` / `stop` reuse the one `start` spawned the job on. Running without an
+injection is a structured **`SessionActionsError::TasksNotInjected`**, never a silent registry.
+The re-exported entry points are **`action_manifest_to_spec`** and
 **`run_manifest_blocking`**.
 
 The module itself is `#[doc(hidden)] pub mod runtime`. It is public only because
@@ -190,11 +195,12 @@ The module itself is `#[doc(hidden)] pub mod runtime`. It is public only because
 `runner` needs `read_changeset_on`, which is why it cannot live here. That exposes seven functions,
 also through the facade glob as `tddy_core::session_actions::runtime::…`:
 
-- `session_task_registry`
+- `set_tasks_factory`
+- `session_tasks`
 - `start_manifest_async`
 - `schedule_async_log_mirror`
 - `task_status_for_job`
-- `cancel_task_in_registry`
+- `cancel_task_on`
 - `block_on`
 - `write_channel_logs`
 

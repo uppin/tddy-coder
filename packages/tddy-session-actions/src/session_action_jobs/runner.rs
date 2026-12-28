@@ -12,8 +12,8 @@ use tddy_task_api::api::TaskStatus;
 use crate::error::WorkflowError;
 use crate::read_changeset_on;
 use crate::session_actions::runtime::{
-    cancel_task_in_registry, schedule_async_log_mirror, session_task_registry,
-    start_manifest_async, task_status_for_job, write_channel_logs,
+    cancel_task_on, schedule_async_log_mirror, session_tasks, start_manifest_async,
+    task_status_for_job, write_channel_logs,
 };
 use crate::session_actions::{
     ensure_action_architecture, finalize_invocation_record, parse_action_manifest_file_on,
@@ -176,7 +176,7 @@ fn start_async_job_on(
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| session_dir.to_path_buf());
 
-    let (handle, _registry) = start_manifest_async(session_dir, manifest, cwd)?;
+    let (handle, _tasks) = start_manifest_async(session_dir, manifest, cwd)?;
     let job_id = handle.id.0.clone();
     let job_dir = job_workspace(session_dir, &job_id);
     fs.create_dir_all(&job_dir)?;
@@ -236,10 +236,10 @@ fn try_advance_running_job(
     if job.phase != JobPhase::Running {
         return Ok(true);
     }
-    let registry = session_task_registry(session_dir);
-    let Some(status) = task_status_for_job(registry.as_ref(), &job.task_id)? else {
+    let tasks = session_tasks(session_dir)?;
+    let Some(status) = task_status_for_job(tasks.as_ref(), &job.task_id)? else {
         return Err(SessionActionJobsError::JobState(format!(
-            "task {} not found in registry",
+            "task {} not found in the session's task source",
             job.task_id
         )));
     };
@@ -249,7 +249,7 @@ fn try_advance_running_job(
     let stdout_path = job_dir.join("stdout.log");
     let stderr_path = job_dir.join("stderr.log");
     if let Some(handle) =
-        crate::session_actions::runtime::block_on(async { registry.get_by_str(&job.task_id).await })
+        crate::session_actions::runtime::block_on(async { tasks.get_by_str(&job.task_id).await })
     {
         let _ = write_channel_logs(fs, &handle, &stdout_path, &stderr_path);
     }
@@ -395,8 +395,8 @@ pub(crate) fn stop_session_action_job(
             if try_advance_running_job(fs, session_dir, &job_dir, &mut job)? {
                 return Ok(SessionActionStopOutcome::AlreadyFinished);
             }
-            let registry = session_task_registry(session_dir);
-            cancel_task_in_registry(registry.as_ref(), &job.task_id);
+            let tasks = session_tasks(session_dir)?;
+            cancel_task_on(tasks.as_ref(), &job.task_id);
             for _ in 0..500 {
                 if try_advance_running_job(fs, session_dir, &job_dir, &mut job)? {
                     return Ok(SessionActionStopOutcome::Stopped);

@@ -13,6 +13,8 @@
 
 use std::path::{Path, PathBuf};
 
+use tddy_task_api::api::{Retention, TaskLabels, TaskSpec, TaskStatus, Tasks};
+
 /// Environment variable the in-jail `SemanticSearch` tool reads to locate the session's index DB.
 const SEMANTIC_INDEX_DB_ENV: &str = "TDDY_SEMANTIC_INDEX_DB";
 
@@ -40,7 +42,7 @@ pub async fn run_semantic_index_blocking<E: crate::Embedder + 'static>(
     worktree_root: &Path,
     session_dir: &Path,
     embedder: E,
-    registry: &tddy_task::TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
 ) -> Result<PathBuf, String> {
     let db_path = semantic_index_db_path(session_dir);
@@ -52,20 +54,26 @@ pub async fn run_semantic_index_blocking<E: crate::Embedder + 'static>(
         fs,
     };
 
-    let handle = registry
-        .spawn(task, crate::SEMANTIC_INDEX_TASK_KIND, session_id, vec![])
-        .await;
+    let spec = TaskSpec {
+        kind: crate::SEMANTIC_INDEX_TASK_KIND.to_string(),
+        session_id: session_id.to_string(),
+        labels: TaskLabels::default(),
+        retention: Retention::Default,
+        channels: vec![],
+        with_log: false,
+    };
+    let handle = tasks.spawn_with(Box::new(task), spec).await;
 
     let mut status = handle.status_watch();
     let terminal = status
-        .wait_for(tddy_task::TaskStatus::is_terminal)
+        .wait_for(TaskStatus::is_terminal)
         .await
         .map_err(|e| format!("semantic index task status channel closed: {e}"))?;
 
     match &*terminal {
-        tddy_task::TaskStatus::Completed { .. } => Ok(db_path),
-        tddy_task::TaskStatus::Failed { message } => Err(message.clone()),
-        tddy_task::TaskStatus::Cancelled => Err("semantic index task was cancelled".into()),
+        TaskStatus::Completed { .. } => Ok(db_path),
+        TaskStatus::Failed { message } => Err(message.clone()),
+        TaskStatus::Cancelled => Err("semantic index task was cancelled".into()),
         // `wait_for` only returns once the predicate holds, i.e. on a terminal status.
         non_terminal => Err(format!(
             "semantic index task ended in non-terminal status: {non_terminal:?}"

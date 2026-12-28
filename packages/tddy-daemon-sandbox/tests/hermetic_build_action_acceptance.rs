@@ -153,7 +153,10 @@ impl ARepo {
             target,
             &ExecuteOptions {
                 no_cache: true,
-                ..ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+                ..ExecuteOptions::on(
+                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                    std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+                )
             },
             BuildMode::Compile,
             &PluginRegistry::new(),

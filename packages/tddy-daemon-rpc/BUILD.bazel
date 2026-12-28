@@ -44,7 +44,7 @@ tddy_rust_crate(
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-session-tool-client/api:api",
         "//packages/tddy-spawn",
-        "//packages/tddy-ssh-key",
+        "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-task",
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-tool-engine",
@@ -75,7 +75,6 @@ tddy_rust_crate(
     # (lesson 51): `--config=seatbelt`.
     nonhermetic_tests = {
         "tests/async_start_acceptance.rs": "host-tools",
-        "tests/settling_git_key_gate_acceptance.rs": "host-tools",
         "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
         "tests/workspace_tool_sandbox_seatbelt_acceptance.rs": "seatbelt",
     },
@@ -83,13 +82,12 @@ tddy_rust_crate(
     per_test_data = {
         "tests/rpc_handlers_shape.rs": ["//:workspace-cargo-files"],
     },
-    # Binaries the suites start: the stub agent, `tddy-tools` (the daemon's toolchain finds it, `async_start`),
-    # `tddy-askpass` (`settling_git_key_gate`) and `tddy-sandbox-runner` (the seatbelt suites). A binary is no edge the
-    # flat-dependency guard reads (`guard.py`), so the wiring `tddy-tools-cli` here adds none. Four packages' binaries, so
-    # one staged directory (lesson 72).
+    # Binaries the suites start: the stub agent, `tddy-tools` (the daemon's toolchain finds it, `async_start`)
+    # and `tddy-sandbox-runner` (the seatbelt suites). A binary is no edge the flat-dependency guard reads
+    # (`guard.py`), so the wiring `tddy-tools-cli` here adds none. Three packages' binaries, so one staged
+    # directory (lesson 72).
     test_bins = {
         "tddy-acp-stub": "//packages/tddy-acp-stub",
-        "tddy-askpass": "//packages/tddy-askpass:bin-tddy-askpass",
         "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },

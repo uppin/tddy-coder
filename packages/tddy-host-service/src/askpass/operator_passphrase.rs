@@ -1,7 +1,7 @@
 //! The daemon's host prompts as the loader's operator (`#key-unlock` 1/7).
 
 use async_trait::async_trait;
-use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest};
+use tddy_ssh_key_api::api::{AskpassOutcome, OperatorPassphrase, PassphraseRequest};
 
 use super::AskpassEndpoint;
 use crate::host_prompts::{PromptAbout, PromptIssue, PromptKind};

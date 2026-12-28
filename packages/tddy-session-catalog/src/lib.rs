@@ -6,7 +6,7 @@
 //!   [`provider::BuildCatalogProvider`] port (so this crate needs no dependency on `tddy-build`).
 //!
 //! Each entry is stored as a JSON blob; a projected `package` column serves the first index
-//! ("list targets per package"). Population runs as a [`tddy_task`] on worktree-open, and the first
+//! ("list targets per package"). Population runs as a task on worktree-open, and the first
 //! list query blocks until that populate task is terminal.
 //!
 //! Feature: `docs/ft/coder/session-catalog.md`.

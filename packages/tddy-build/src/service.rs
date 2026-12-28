@@ -65,6 +65,10 @@ pub fn build_list_json(
 }
 
 /// Build `target` in `mode` and return the build record as JSON (`status`, `target`, `actions`).
+///
+/// `tasks` is the source of the task registry each action's run spawns on — the wiring hands
+/// the factory in, and every action of the build gets a fresh registry.
+#[allow(clippy::too_many_arguments)]
 pub async fn build_json(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     repo_root: &Path,
@@ -73,6 +77,7 @@ pub async fn build_json(
     dry_run: bool,
     mode: BuildMode,
     registry: &PluginRegistry,
+    tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) -> Result<Value, BuildError> {
     let manifests = discover_build_manifests_on(fs.as_ref(), repo_root)?
         .into_iter()
@@ -82,7 +87,7 @@ pub async fn build_json(
     let opts = ExecuteOptions {
         no_cache,
         dry_run,
-        ..ExecuteOptions::on(fs)
+        ..ExecuteOptions::on(fs, tasks)
     };
     let record = execute_target(repo_root, &graph, target, &opts, mode, registry).await?;
 

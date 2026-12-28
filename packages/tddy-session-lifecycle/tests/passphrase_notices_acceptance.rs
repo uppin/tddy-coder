@@ -72,9 +72,9 @@ fn a_host_with_the_session(name: &str) -> AHost {
 impl AHost {
     /// The start clone of the session asks for its key's passphrase, waiting `ttl`.
     fn a_start_clone_asks(&self, ttl: Duration) -> String {
-        let context = tddy_ssh_key::PromptContext {
+        let context = tddy_ssh_key_api::api::PromptContext {
             session_id: Some(SESSION.to_string()),
-            operation: tddy_ssh_key::KeyOperation::Clone,
+            operation: tddy_ssh_key_api::api::KeyOperation::Clone,
         };
         let about = PromptAbout::from(&context);
         self.prompts
@@ -304,7 +304,7 @@ async fn a_vault_prompt_in_the_inbox_names_the_vault_and_the_daemon() {
     let asking = endpoint.ask(VaultPassphraseRequest {
         operator: ADA_ON_GITHUB,
         daemon_label: DAEMON_LABEL,
-        wait: tddy_ssh_key::PromptWait::AtStart,
+        wait: tddy_ssh_key_api::api::PromptWait::AtStart,
         about: VaultPromptAbout {
             session_id: Some(SESSION.to_string()),
             operation: VaultOperation::SessionStart,

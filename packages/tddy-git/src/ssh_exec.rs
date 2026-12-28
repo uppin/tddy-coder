@@ -5,10 +5,9 @@
 
 use std::path::Component;
 
-/// Escape a string for a single-quoted POSIX shell argument.
-pub fn shell_single_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "'\"'\"'"))
-}
+// The shell quoting is the `tddy-ssh-key` login-run library's (once `tddy-core`'s, through this
+// path); `tddy-core` re-exports it from here, so its callers keep their paths.
+pub use tddy_ssh_key_login_run::shell_single_quote;
 
 /// Contain `arg_path` against an absolute worktree root on the SSH target (string paths only).
 pub fn contain_remote_path(remote_root: &str, arg_path: &str) -> Result<String, String> {

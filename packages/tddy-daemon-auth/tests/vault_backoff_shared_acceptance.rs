@@ -22,7 +22,7 @@ use tddy_accounts::{
 };
 use tddy_credentials::{UnlockThrottle, FREE_WRONG_PASSPHRASES};
 use tddy_rpc::{Code, RequestMetadata};
-use tddy_ssh_key::{AskpassOutcome, Passphrase, PromptWait};
+use tddy_ssh_key_api::api::{AskpassOutcome, Passphrase, PromptWait};
 
 /// An operator at the dashboard on the daemon's own machine.
 fn from_loopback() -> RequestMetadata {

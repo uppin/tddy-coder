@@ -117,7 +117,7 @@ impl OperatorPromptService for HostServiceImpl {
         let answered = self.host_prompts().answer_plaintext(
             &req.prompt_id,
             &answered_by,
-            tddy_ssh_key::Passphrase::from_plaintext(req.answer),
+            tddy_ssh_key_api::api::Passphrase::from_plaintext(req.answer),
             crate::host_registry::now_unix_ms(),
         );
         Ok(Response::new(match answered {

@@ -277,6 +277,8 @@ impl BuildContext {
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 bsp_session_resolver,
                 tddy_data_dir.clone(),
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                    as std::sync::Arc<dyn tddy_task::TasksFactory>,
             ));
     }
 

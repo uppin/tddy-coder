@@ -115,8 +115,8 @@ impl GitEnvSource {
             Actor::User { login } => tddy_worktree_service::git_key_gate::KeyAsking::Caller {
                 operator: login.clone(),
                 session_id: None,
-                operation: tddy_ssh_key::KeyOperation::Fetch,
-                wait: tddy_ssh_key::PromptWait::MidSession,
+                operation: tddy_ssh_key_api::api::KeyOperation::Fetch,
+                wait: tddy_ssh_key_api::api::PromptWait::MidSession,
             },
             Actor::Schedule { .. } | Actor::StackFollower | Actor::Agent { .. } => {
                 tddy_worktree_service::git_key_gate::KeyAsking::Nobody

@@ -20,7 +20,7 @@ use tddy_service_interface::proto::bsp::{
     WorkspaceReloadRequest, WorkspaceReloadResponse,
 };
 use tddy_session_catalog::{BuildTargetSummary, SessionCatalog};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::TasksFactory;
 use tokio::sync::Mutex;
 
 use crate::plugins::plugin_registry;
@@ -57,8 +57,9 @@ pub struct BspServiceImpl {
     pub tddy_data_dir: PathBuf,
     /// The filesystem port the builds go through.
     fs: Arc<dyn Fs>,
-    /// The task registry the populate scan is spawned on.
-    task_registry: TaskRegistry,
+    /// The source of the task registry each catalog populate scan runs on: a fresh one per
+    /// opened session, as the wiring hands it in.
+    tasks: Arc<dyn TasksFactory>,
     /// The opened session catalog, populated lazily on first read and replaced on reload.
     catalog: Mutex<Option<Arc<SessionCatalog>>>,
 }
@@ -69,13 +70,14 @@ impl BspServiceImpl {
         session_dir: PathBuf,
         repo_root: PathBuf,
         tddy_data_dir: PathBuf,
+        tasks: Arc<dyn TasksFactory>,
     ) -> Self {
         Self {
             session_dir,
             repo_root,
             tddy_data_dir,
             fs,
-            task_registry: TaskRegistry::new(),
+            tasks,
             catalog: Mutex::new(None),
         }
     }
@@ -87,12 +89,13 @@ impl BspServiceImpl {
 
     /// Open + populate a fresh catalog handle (re-scans `BUILD.yaml`).
     async fn open_catalog(&self) -> Result<Arc<SessionCatalog>, Status> {
+        let tasks = self.tasks.new_tasks();
         SessionCatalog::open_and_populate_on(
             Arc::clone(&self.fs),
             &self.session_dir,
             Some(&self.repo_root),
             &self.tddy_data_dir,
-            &self.task_registry,
+            tasks.as_ref(),
             &self.session_id(),
             tddy_session_catalog::build_catalog_provider(),
         )
@@ -190,6 +193,7 @@ impl BspServiceImpl {
             request.dry_run,
             mode,
             registry,
+            Arc::clone(&self.tasks),
         )
         .await
         {
