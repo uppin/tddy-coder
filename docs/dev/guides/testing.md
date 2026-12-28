@@ -452,8 +452,9 @@ own. Beside the [e2e rigs](#livekit-and-grpc-terminal-rpc-e2e), `packages/tddy-e
 A new script test goes in `scripts`. A test that needs a crate of this repository is an integration test, not an e2e
 test, and goes in a package that declares that crate.
 
-CI runs the suites of `scripts` and `install-config`. It builds and lints those of the rigs without
-running them (tag `e2e`, see [ci.md](./ci.md)), and the `vm` suites are `external` targets that `./vm-tests` runs.
+CI runs the suites of `scripts` and `install-config` when they change, and those of the rigs also when a program they
+start changed (tag `e2e`, see [ci.md](./ci.md)). The LiveKit suite of the rigs and the `vm` suites are `external`
+targets, which CI only lints: run them with `scripts/bazel-livekit.sh` and `./vm-tests`.
 
 ## LiveKit and gRPC terminal RPC E2E
 

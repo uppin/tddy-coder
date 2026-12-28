@@ -424,8 +424,8 @@ jobs:
         if: steps.scope.outputs.scope == 'none'
         run: echo "::notice::no Rust code changed, so nothing was built, tested or linted"
 
-      # Of these lists the jobs below work: all changed targets are linted, the tests among them run. Each test has a
-      # fixed shard, and only the shards that have a test are started.
+      # Of these lists the jobs below work: all changed targets are linted, the tests among them run, and so do the
+      # e2e rigs of a changed program. Each test has a fixed shard, and only the shards that have a test are started.
       - name: List the changed targets, and deal their tests to 6 shards
         id: shards
         if: steps.scope.outputs.scope != 'none'

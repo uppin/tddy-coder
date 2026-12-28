@@ -159,8 +159,8 @@ function packageOf(path: string, packages: readonly string[]): string {
 const fileLabel = (path: string, pkg: string) => `//${pkg}:${pkg === "" ? path : path.slice(pkg.length + 1)}`;
 const isBuildFile = (path: string, pkg: string) => path === (pkg === "" ? "BUILD.bazel" : `${pkg}/BUILD.bazel`);
 
-/** Tags the `tddy_rust_crate` macro puts on every non-hermetic test beside its capability tag. */
-const NOT_A_CAPABILITY = new Set(["external", "no-sandbox", "nonhermetic", "manual"]);
+/** Tags the `tddy_rust_crate` macro puts on a non-hermetic test beside its capability tag. */
+const NOT_A_CAPABILITY = new Set(["external", "no-sandbox", "nonhermetic", "manual", "e2e"]);
 const isTest = (rule: Rule) => rule.kind.endsWith("_test");
 const isManual = (rule: Rule) => rule.tags.includes("manual");
 const isNonhermetic = (rule: Rule) => rule.tags.includes("nonhermetic");
@@ -242,11 +242,11 @@ const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_l
 export type ChangedScope = {
   scope: "everything" | "changed" | "none";
   reason: string;
-  /** what is prepared first: `check` and every library of this repository it uses, down to the programs its tests start */
+  /** what is prepared first: `check` and every library of this repository that it and `tests` use, down to the programs the tests start */
   build: string[];
   /** linted, and tested where it is a test; of the `manual` targets only the production code, which is linted */
   check: string[];
-  /** the tests that run: not the ones that need something of the host, nor the end-to-end ones */
+  /** the tests that run: those of `check` and the e2e rigs of a changed program, without the ones that need something of the host */
   tests: string[];
 };
 
@@ -276,9 +276,25 @@ const changesEverything = (path: string) =>
 /** Targets that fail on purpose. */
 const isCanary = (rule: Rule) => /^\/\/tools\/(lint|release)-canary:/.test(rule.label);
 
+/** A test of a package with the class `e2e_rig`: a client of the programs among its data. */
+const isRig = (rule: Rule) => isTest(rule) && rule.tags.includes("e2e");
+
+/** A file that is in no program of its package, although every target of the package holds it as data. Code in `src/` compiles texts in. */
+const isInNoProgram = (path: string, pkg: string) => {
+  const file = pkg === "" ? path : path.slice(pkg.length + 1);
+  return /^(tests|docs|examples|benches)\//.test(file) || (file.endsWith(".md") && !file.startsWith("src/"));
+};
+
+/** The e2e rigs that start a program a change is part of, whatever the changed file is: a `.proto` is no Rust source. */
+function rigsOf(changes: Change[], graph: Graph): Rule[] {
+  const inPrograms = changes.filter(({ path }) => !isInNoProgram(path, packageOf(path, graph.packages)));
+  return reverseClosure(seedsOf(inPrograms, graph), graph).filter(isRig);
+}
+
 /**
  * The Rust code a change is in, and nothing of another package that depends on it (operator, 2026-12-27), so a
- * caller elsewhere that no longer compiles is not seen. TODO(re-enable): select the reverse dependencies too, see
+ * caller elsewhere that no longer compiles is not seen. The e2e rigs are the exception: they run when a program they
+ * start changed. TODO(re-enable): select the reverse dependencies too, see
  * docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md.
  *
  * A target is changed when a changed file is one of its `srcs`. A changed test is selected alone. When production
@@ -301,21 +317,23 @@ export function changedScope(changes: Change[], graph: Graph, options: { all?: b
   const changed = new Set(rust.filter((r) => r.sources?.some((source) => files.has(source))));
   for (const r of changed) if (!isTest(r)) packages.add(packageOfLabel(r.label));
   const selected = rust.filter((r) => changed.has(r) || packages.has(packageOfLabel(r.label)));
-  return scopeOf("changed", `the change is in ${[...new Set(selected.map((r) => packageOfLabel(r.label)))].length} package(s)`, selected, graph);
+  return scopeOf("changed", `the change is in ${[...new Set(selected.map((r) => packageOfLabel(r.label)))].length} package(s)`, selected, graph, rigsOf(changes, graph));
 }
 
-function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph): ChangedScope {
+/** The scope of the changed `rules`; `rigs` run too, and are not linted. */
+function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph, rigs: Rule[] = []): ChangedScope {
   const real = rules.filter((r) => !isCanary(r));
   const built = real.filter((r) => !isManual(r));
   const linted = real.filter((r) => isManual(r) && !isTest(r) && RUST_RULE.test(r.kind));
   const checked = [...built, ...linted];
   const check = sorted(checked.map((r) => r.label));
+  const run = [...new Set([...built, ...rigs])].filter((r) => isTest(r) && !isManual(r) && !r.tags.includes("external"));
   return {
-    scope: check.length > 0 ? scope : "none",
+    scope: check.length + run.length > 0 ? scope : "none",
     reason,
-    build: sorted(new Set([...librariesOf(checked, graph).map((r) => r.label), ...check])),
+    build: sorted(new Set([...librariesOf([...checked, ...run], graph).map((r) => r.label), ...check])),
     check,
-    tests: sorted(built.filter((r) => isTest(r) && !r.tags.includes("external") && !r.tags.includes("e2e")).map((r) => r.label)),
+    tests: sorted(run.map((r) => r.label)),
   };
 }
 

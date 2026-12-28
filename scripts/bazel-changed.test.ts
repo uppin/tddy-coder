@@ -164,7 +164,7 @@ describe("bazel-changed.ts", () => {
   const targetsOf = (call: string[]) =>
     readFileSync((call.find((arg) => arg.startsWith("--target_pattern_file=")) ?? "").replace(/^[^=]*=/, ""), "utf8").split("\n").filter(Boolean);
 
-  test("runs the tests of the selection, without the lint, the end-to-end tests and those that need the host", () => {
+  test("runs the tests of the selection, without the lint and the tests that need the host", () => {
     // Given
     const bazel = aFakeBazel();
 
@@ -174,7 +174,7 @@ describe("bazel-changed.ts", () => {
     // Then
     const [call, ...others] = bazel.callsOf("test");
     expect(others).toEqual([]);
-    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external,-e2e"]));
+    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external"]));
     expect(targetsOf(call)).toEqual([TEST]);
     expect(call).not.toContain("--config=lint");
   });
@@ -251,18 +251,18 @@ describe("bazel-changed.ts", () => {
     expect(bazel.callsOf("build").at(-1)).toEqual(expect.arrayContaining(["--config=lint", "--config=format", "--keep_going", `--target_pattern_file=${join(selection, "check.txt")}`]));
   });
 
-  test("a missing selection is an error, not an empty one", () => {
-    expect(run("build", "/nonexistent", aFakeBazel().env).status).not.toBe(0);
-  });
-});
+  test("a change that only runs tests has nothing to lint, and Bazel is not asked to lint an empty list", () => {
+    // Given
+    const bazel = aFakeBazel();
 
-describe("the e2e tag", () => {
-  test("the macro gives it to the tests of tddy-e2e and to those whose file name says e2e", () => {
     // When
-    const macro = readFileSync(join(import.meta.dir, "..", "bazel/rust.bzl"), "utf8");
+    run("lint", aSelection({ build: [TEST], check: [], tests: [TEST] }), bazel.env);
 
     // Then
-    expect(macro).toContain('return ["e2e"] if native.package_name() == "packages/tddy-e2e" or "e2e" in stem.split("_") else []');
-    expect(macro).toContain("**_with_tags(per_test_attrs.get(test_src, {}), _e2e_tags(stem))");
+    expect(bazel.callsOf("build").flat().filter((arg) => arg.startsWith("--target_pattern_file="))).toEqual([]);
+  });
+
+  test("a missing selection is an error, not an empty one", () => {
+    expect(run("build", "/nonexistent", aFakeBazel().env).status).not.toBe(0);
   });
 });

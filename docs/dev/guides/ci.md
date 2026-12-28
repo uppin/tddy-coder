@@ -20,16 +20,22 @@ and a test alone when only it changed. Everything is selected when the module, t
 or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
 the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
 
+**An [e2e rig](./flat-dependencies.md#the-classes) also runs when a program it starts changed.** Its tests, the ones
+with the tag `e2e`, are the only ones selected by what they depend on. Any changed file of a crate in the program
+counts, a `.proto` too, except its documentation and tests. The libraries of the program are compiled once, in the
+first step. A rig that runs for this reason alone is not linted.
+
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust tests` is green only when every shard is. With no Rust change they pass. When the compile job fails, the other
 jobs never start and all three checks are red. A test that does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no
-longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests
-(tag `e2e`: the suites of the e2e rigs, and test files named so) and tests that need something of the host (tag `external`).
+longer compiles, unless it is part of a program whose rigs run, and a link error in a program no test starts. **Linted but neither linked nor run:** tests that need
+something of the host (tag `external`), the LiveKit suite of the e2e rigs among them.
 
 ### The test shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
-`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests among them. It then deals the tests to six
+`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests that run: those among them,
+and the e2e rigs of a changed program. It then deals the tests to six
 shards (`scripts/bazel-test-shards.ts`) and starts a job for each shard that got one.
 
 - **The shard of a test follows from its label alone** (its SHA-256 modulo 6). So a test stays in its shard in every
@@ -146,7 +152,7 @@ the list with its crate's next PR, and the shard that builds the crate runs it �
 no filterset, no skip list.
 
 **The LiveKit suites are the check `Rust LiveKit e2e tests`** of this workflow, one shared server
-for the leg ([The shared LiveKit server](#the-shared-livekit-server)). The check runs the 37
+for the leg ([The shared LiveKit server](#the-shared-livekit-server)). The check runs the 36
 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, the testkit's own
 suite, and the daemon, session-lifecycle and worktree-service suites — through
 `scripts/bazel-livekit.sh`, which selects its suites from those lists

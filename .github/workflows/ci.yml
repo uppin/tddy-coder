@@ -62,7 +62,7 @@ jobs:
     uses: ./.github/workflows/build-gate.yml
 
   # The LiveKit leg: its own check, on purpose. It runs only the suites whose job is
-  # to prove a LiveKit adapter connects and honours the RPC contract — the 37 `livekit` targets the
+  # to prove a LiveKit adapter connects and honours the RPC contract — the 36 `livekit` targets the
   # acceptance lists name — through scripts/bazel-livekit.sh: Bazel builds and runs them
   # against one shared LiveKit server the script starts and stops. No product logic is tested here:
   # the crates that own the logic run their suites over cheap transports in `Rust tests`, so a
@@ -104,7 +104,7 @@ jobs:
           echo "Bazel launcher: $bazel_bin"
           USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
 
-      # The 37 `livekit` targets, through the script the developers run: it starts one shared
+      # The 36 `livekit` targets, through the script the developers run: it starts one shared
       # pinned server, runs the set against it and stops what it started — a failed run included.
       # Keep going so the JUnit still publishes; the last step of this job fails it.
       - name: Run the LiveKit suites
