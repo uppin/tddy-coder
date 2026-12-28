@@ -291,6 +291,7 @@ jobs:
           ./scripts/bazel-web-cluster.test.ts
           ./scripts/rust-backed-web-tests.test.ts
           ./scripts/bazel-web-rust.test.ts
+          ./scripts/storybook-bundle.test.ts
           ./scripts/story-placement.test.ts
           ./scripts/web-package-boundary.test.ts
           ./scripts/livekit-import-boundary.test.ts

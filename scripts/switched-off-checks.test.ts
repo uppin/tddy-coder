@@ -20,7 +20,6 @@ const workflow = (file: string) => Bun.YAML.parse(read(`.github/workflows/${file
 const SWITCHED_OFF: Record<string, string[]> = {
   "bazel.yml": ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache", "bazel", "bazel-cache-retention"],
   "ci.yml": Object.keys(workflow("ci.yml").jobs).filter((key) => !["gate", "generated-code", "generated-code-check"].includes(key)),
-  "storybook.yml": ["gate", "build"],
   "web.yml": ["gate", "rust-backed"],
 };
 

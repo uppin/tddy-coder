@@ -19,5 +19,6 @@ package for its main screen or component.
 
 ## CI
 
-`.github/workflows/storybook.yml` builds it (`STORYBOOK_PACKAGE: tddy-storybook`) when a change reaches
-it; `web.yml` runs `bun test src` in a `Web tests` shard and its `typecheck` in `Web lint`.
+The check `Web build` builds `//packages/tddy-storybook:static` and tests that its index holds every story file
+(`:every_story_is_in_it`). `Web tests` runs `:unit`, and `Web lint` the type check. `bundle/driver.mjs` is the program
+the Bazel target runs.

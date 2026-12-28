@@ -17,9 +17,8 @@ test on the host or a web test shows, reaches `master` unseen.
 | 4 | `Bazel selection`, the four shards and their sum `Rust tests (all shards)` | `bazel.yml` | only if one runner no longer holds a change to everything; otherwise delete them |
 | 5 | `Rust build (shipped)`, whose deployment set the VM tests install | `ci.yml` | delete the prefix from `rust-build` |
 | 6 | `Web build` and the `Web tests` shards (`Web lint` is back, in `bazel-web.yml`) | `web.yml` | delete the prefix from every job of `web.yml`; web.yml's web bundle upload is gone — the snapshot takes the bundle from the check `Release build` |
-| 7 | `Storybook build` | `storybook.yml` | the same |
-| 8 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
-| 9 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
+| 7 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
+| 8 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
 
 The prefix is `inputs.disabled_checks && ` in a job's `if`. Each PR also takes its jobs out of `SWITCHED_OFF` in
 `scripts/switched-off-checks.test.ts`, and the last one deletes that file, the input and this entry.

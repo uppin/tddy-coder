@@ -54,7 +54,6 @@ const WEB_CI_INPUTS: readonly string[] = [
   "scripts/web-lockfile.ts",
   ".github/workflows/bazel-web.yml",
   ".github/workflows/web.yml",
-  ".github/workflows/storybook.yml",
   "scripts/web-affected.ts",
   "scripts/web-ci.ts",
   "scripts/web-package-boundary.ts",
