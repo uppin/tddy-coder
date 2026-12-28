@@ -13,7 +13,8 @@ use common::{FailingEmbedder, HashingEmbedder};
 use tddy_semantic_index::{
     Embedder, SemanticIndexStore, SemanticIndexTask, SEMANTIC_INDEX_TASK_KIND,
 };
-use tddy_task::{TaskHandle, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{Retention, TaskHandle, TaskLabels, TaskSpec, TaskStatus, Tasks};
+use tddy_task_contract::MemTasks;
 use tokio::time::timeout;
 
 /// Block until the task reaches a terminal status (or fail loudly after 5s).
@@ -40,6 +41,18 @@ fn a_worktree_with(files: &[(&str, &str)]) -> tempfile::TempDir {
     dir
 }
 
+/// The spec the index task is spawned under: the index kind, the named session, no channels.
+fn a_index_spec(session_id: &str) -> TaskSpec {
+    TaskSpec {
+        kind: SEMANTIC_INDEX_TASK_KIND.to_string(),
+        session_id: session_id.to_string(),
+        labels: TaskLabels::default(),
+        retention: Retention::Default,
+        channels: vec![],
+        with_log: false,
+    }
+}
+
 #[tokio::test]
 async fn indexes_every_text_file_in_the_worktree() {
     // Given — a worktree with two topically-distinct files and a session-dir DB path
@@ -52,20 +65,18 @@ async fn indexes_every_text_file_in_the_worktree() {
     ]);
     let session = tempfile::tempdir().expect("session dir");
     let db_path = session.path().join("semantic-index.db");
-    let registry = TaskRegistry::new();
+    let tasks = MemTasks::new();
 
     // When — the index task runs to completion
-    let handle = registry
-        .spawn(
-            SemanticIndexTask {
+    let handle = tasks
+        .spawn_with(
+            Box::new(SemanticIndexTask {
                 worktree_root: worktree.path().to_path_buf(),
                 db_path: db_path.clone(),
                 embedder: HashingEmbedder,
                 fs: std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            },
-            SEMANTIC_INDEX_TASK_KIND,
-            "sess-index",
-            vec![],
+            }),
+            a_index_spec("sess-index"),
         )
         .await;
     let status = await_terminal(&handle).await;
@@ -99,20 +110,18 @@ async fn writes_the_index_database_to_the_given_session_dir_path() {
     let worktree = a_worktree_with(&[("a.rs", "fn a() { let x = 1; }")]);
     let session = tempfile::tempdir().expect("session dir");
     let db_path = session.path().join("semantic-index.db");
-    let registry = TaskRegistry::new();
+    let tasks = MemTasks::new();
 
     // When — the index task runs to completion
-    let handle = registry
-        .spawn(
-            SemanticIndexTask {
+    let handle = tasks
+        .spawn_with(
+            Box::new(SemanticIndexTask {
                 worktree_root: worktree.path().to_path_buf(),
                 db_path: db_path.clone(),
                 embedder: HashingEmbedder,
                 fs: std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            },
-            SEMANTIC_INDEX_TASK_KIND,
-            "sess-index",
-            vec![],
+            }),
+            a_index_spec("sess-index"),
         )
         .await;
     let status = await_terminal(&handle).await;
@@ -131,20 +140,18 @@ async fn reports_failed_when_the_embedder_fails() {
     // Given — a worktree and an embedder that always errors
     let worktree = a_worktree_with(&[("a.rs", "fn a() {}")]);
     let session = tempfile::tempdir().expect("session dir");
-    let registry = TaskRegistry::new();
+    let tasks = MemTasks::new();
 
     // When — the index task runs with the failing embedder
-    let handle = registry
-        .spawn(
-            SemanticIndexTask {
+    let handle = tasks
+        .spawn_with(
+            Box::new(SemanticIndexTask {
                 worktree_root: worktree.path().to_path_buf(),
                 db_path: session.path().join("semantic-index.db"),
                 embedder: FailingEmbedder,
                 fs: std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            },
-            SEMANTIC_INDEX_TASK_KIND,
-            "sess-index",
-            vec![],
+            }),
+            a_index_spec("sess-index"),
         )
         .await;
     let status = await_terminal(&handle).await;
