@@ -1,0 +1,19 @@
+[package]
+name = "tddy-discovery-roster-seed"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The roster seed codec: a session-agent roster handed to a spawned agent through one environment variable, hex of its protobuf encoding, generic over prost::Message"
+
+[lib]
+name = "tddy_discovery_roster_seed"
+path = "src/lib.rs"
+
+[dependencies]
+# The codec encodes and decodes any prost message; it names no proto of its own, so the library
+# depends on no interface crate.
+prost = "0.13"
+
+[dev-dependencies]
+# `derive` builds the small test message the round-trip tests run over.
+prost = { version = "0.13", features = ["derive"] }

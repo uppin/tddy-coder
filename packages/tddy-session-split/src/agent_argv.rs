@@ -51,7 +51,7 @@ pub fn roster_seed_env_pairs(
     if roster.agents.is_empty() {
         return Vec::new();
     }
-    vec![tddy_discovery::roster::roster_seed_env(roster)]
+    vec![tddy_discovery_roster_seed::roster_seed_env(roster)]
 }
 
 /// Every tool the roster withdraws from the main agent, once each: the union across its agents,

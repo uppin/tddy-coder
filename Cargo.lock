@@ -13328,6 +13328,7 @@ dependencies = [
  "serde_yaml",
  "tddy-agent-backend",
  "tddy-core",
+ "tddy-discovery-roster-seed",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
@@ -13339,6 +13340,13 @@ dependencies = [
  "tokio",
  "uuid",
  "wiremock",
+]
+
+[[package]]
+name = "tddy-discovery-roster-seed"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
 ]
 
 [[package]]
@@ -14981,6 +14989,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-daemon-sandbox",
  "tddy-discovery",
+ "tddy-discovery-roster-seed",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git",

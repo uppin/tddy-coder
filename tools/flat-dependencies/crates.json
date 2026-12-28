@@ -264,6 +264,11 @@
       "class": "deep_module",
       "note": "Deep module implementation"
     },
+    "tddy-discovery-roster-seed": {
+      "path": "packages/tddy-discovery/roster-seed",
+      "class": "library",
+      "note": "The roster seed codec: a session-agent roster handed to a spawned agent through one env var, hex of its protobuf encoding, generic over prost::Message — no proto of its own, no I/O beyond the encoding."
+    },
     "tddy-e2e-coder": {
       "path": "packages/tddy-e2e/coder",
       "class": "e2e_rig",
