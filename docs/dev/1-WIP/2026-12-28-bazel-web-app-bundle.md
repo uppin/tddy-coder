@@ -168,5 +168,11 @@ See *Responsibility*.
   both link resolves once: the driver reads the links, keeps the names with one target, and hands
   them to Vite's `resolve.dedupe`; a name with two targets stays alone, because the two packages want
   two versions of it.
+- **Vite reads the packages' tsconfig.json, and the config stays inside the staged tree.** Vite
+  compiles every TypeScript file with the options of the nearest tsconfig.json (the class-field
+  semantics among them), so `:code` carries it; and the driver gives Vite a copy of the config inside
+  the staged tree, because Vite resolves the config to its real place in the output tree and the
+  aliases in it would otherwise pull the sources they name from outside — bundling
+  `tddy-rpc-web`, `debug` and `ms` a second time, beside the copies the node_modules links bring in.
 - **`Web build` moved from web.yml to the Bazel web check.** One bundle, one builder; the shards that
   need a bundle for their fixtures keep the checkout build (`bun scripts/web-ci.ts build`).

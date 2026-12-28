@@ -236,10 +236,13 @@ def tddy_web_package(
     )
 
     # The code, and what only the tests of the packages that use this one may reach: `:code` of the
-    # packages in `deps` is for the bundlers alone, `:code_for_tests` is for tests.
+    # packages in `deps` is for the bundlers alone, `:code_for_tests` is for tests. The tsconfig goes
+    # with it: Vite reads the nearest tsconfig.json from every source file it compiles, and its
+    # compiler options (the field semantics among them) change the output. Without it here, a bundle
+    # built from the build tree compiles the sources differently than the checkout does.
     js_library(
         name = "code",
-        srcs = sources + native.glob(["src/**/*.css"], allow_empty = True) + [":package_json"],
+        srcs = sources + native.glob(["src/**/*.css", "tsconfig.json"], allow_empty = True) + [":package_json"],
         tags = ["web"],
         visibility = _WIRING,
         deps = _without_duplicates(links + npm_links(npm_deps)),

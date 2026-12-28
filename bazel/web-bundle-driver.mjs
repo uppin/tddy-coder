@@ -12,7 +12,7 @@
 // their results; nothing in the bundle holds a time, a random value or a path of the build host.
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, lstatSync, readlinkSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -106,6 +106,15 @@ process.chdir(root);
 const buildId = buildIdOf(manifest, workspace);
 const buildIdModule = resolve(root, "src/buildId.ts");
 
+// Vite resolves the config file to its real place in the output tree — the staged tree links to it,
+// as it links to every input. The aliases in the config are relative to the config's own directory
+// (`../tddy-livekit-rpc-web/src/index.ts`, for one), so a config outside this tree resolves the
+// sources it names outside it too, and everything they reach is bundled a second time, beside the
+// copy the node_modules links already bring in. A copy of the config inside this tree keeps the
+// aliases — and with them the whole graph — in it.
+const configFile = join(root, "vite.config.bazel.ts");
+copyFileSync(join(root, "vite.config.ts"), configFile);
+
 // Serves src/buildId.ts itself: the module content is the build id, not what the checkout holds
 // (which a `bun run build` rewrites with a timestamp). No other module is touched.
 const buildIdPlugin = {
@@ -122,7 +131,7 @@ const buildIdPlugin = {
 const { build } = await importVite(root);
 await build({
   root,
-  configFile: join(root, "vite.config.ts"),
+  configFile,
   resolve: {
     dedupe: dedupablePackages(join(root, ".."), root),
   },
