@@ -4,11 +4,10 @@
 //! A crate that only reports or waits on a task — a spawn backend reporting its child's exit, a
 //! session action reading a task's terminal status — depends on this interface rather than on
 //! the registry that spawns, tracks and cancels tasks. The registry itself
-//! ([`TaskRegistry`](crate::TaskRegistry) in `tddy-task`) keeps state and stays in the
-//! implementation.
-
-//! The pair lives in this interface, rather than in `tddy-spawn`: the terminal registry
-//! (`tddy-cli-sessions`) holds the receiver, and it must not depend on the spawn backends.
+//! (`TaskRegistry` in `tddy-task`) keeps state and stays in the
+//! implementation. The child-exit pair lives in this interface, rather than in `tddy-spawn`: the
+//! terminal registry (`tddy-cli-sessions`) holds the receiver, and it must not depend on the spawn
+//! backends.
 
 use tokio::sync::oneshot;
 

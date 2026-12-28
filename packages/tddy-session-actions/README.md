@@ -15,7 +15,7 @@ scripts/bazel-run.sh build //packages/tddy-session-actions:all
 |---|---|
 | `tddy-changeset` | `read_changeset_on`, for the session's repo root |
 | `tddy-session-store` | the action store and its runtime |
-| `tddy-task` | the task registry jobs are tracked in |
+| `tddy-task`'s `:api` | `TaskStatus`, the lifecycle value a job reports |
 
 It never depends on `tddy-core`. `packages/tddy-core/tests/core_facade_shape.rs` pins the
 dependency order of every crate carved out of `tddy-core` and holds each at or under 10,000

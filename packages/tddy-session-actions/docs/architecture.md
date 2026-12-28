@@ -8,7 +8,8 @@ of these reads the session's `changeset.yaml`, which is why they sit **above**
 [`tddy-changeset`](../../tddy-changeset/docs/architecture.md). The declarative action store itself
 lives in [`tddy-session-store`](../../tddy-session-store/docs/architecture.md), beneath both.
 
-Workspace dependencies: `tddy-changeset`, `tddy-session-store`, `tddy-task`. `jsonschema` is a
+Workspace dependencies: `tddy-changeset`, `tddy-session-store`, and `tddy-task`'s `:api`
+(`tddy-task/api`, for the `TaskStatus` a job reports). `jsonschema` is a
 dependency here because of `session_action_pipeline`'s output transforms.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_session_actions::*;`), so every `tddy_core::{session_actions, session_action_jobs, session_action_pipeline}::…` path consumers name resolves unchanged. New code should name `tddy_session_actions` directly.

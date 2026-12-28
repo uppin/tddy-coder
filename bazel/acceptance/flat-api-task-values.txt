@@ -70,10 +70,10 @@ test //packages/tddy-task:test-terminal_capture_text_grid
 test //packages/tddy-task:test-terminal_capture_window
 test //packages/tddy-task:test-terminal_crop
 test //packages/tddy-task:test-terminal_styles
-test //packages/tddy-worktree-service:nonhermetic-test-real_git_interop
-test //packages/tddy-worktree-service:nonhermetic-test-remote_git_livekit_acceptance
-test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
-test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
+nonhermetic-test livekit //packages/tddy-worktree-service:nonhermetic-test-real_git_interop
+nonhermetic-test livekit //packages/tddy-worktree-service:nonhermetic-test-remote_git_livekit_acceptance
+nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
+nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
 test //packages/tddy-worktree-service:tddy-worktree-service-unit
 test //packages/tddy-worktree-service:test-base_freshness_acceptance
 test //packages/tddy-worktree-service:test-base_sync_cache_unit

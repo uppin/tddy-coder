@@ -24,6 +24,13 @@ escalates cancellation to child processes. A task exposes byte output through `T
 when spawned with a line log — a `TaskLog` of stdout/stderr/info lines that `LoggedProcess` streams
 into live. All file I/O goes through the `tddy-fs` port.
 
+The values a caller can use without the registry — `TaskStatus` and the child-exit channel
+(`ChildExit`, `ExitSender`/`ExitReceiver`, `exit_channel`) — live in the crate's `:api`
+(`api/`, crate `tddy_task_api`), and the idle tracker in the library part `idle/`
+(`tddy-task-idle`); both are re-exported here at their old paths. `tddy-spawn` and
+`tddy-session-actions` depend on the `:api`, `tddy-daemon-kernel` and `tddy-worktree-service` on
+`tddy-task-idle`.
+
 ## Documentation
 
 ### Product Requirements (What)
@@ -37,3 +44,4 @@ into live. All file I/O goes through the `tddy-fs` port.
 ## Related Packages
 - [tddy-daemon-sandbox](../tddy-daemon-sandbox/README.md) — serves `tasks.TaskService` over this registry
 - [tddy-fs](../tddy-fs/README.md) — the file-system port the store writes through
+- [tddy-task-idle](./idle/README.md) — the idle tracker as its own library part
