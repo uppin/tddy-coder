@@ -35,7 +35,6 @@ use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
 
 use crate::remote_git_service::request::GitChildCommand;
-use tddy_daemon_kernel_api::api::{HeldSessions, LiveSessions};
 use tddy_daemon_kernel_config::DaemonConfig;
 
 /// The log target every line in this module carries, so an operator can follow one clone through
