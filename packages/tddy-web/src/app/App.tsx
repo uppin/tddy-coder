@@ -1,8 +1,8 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { RoomHandle } from "tddy-client-web";
+import type { AuthFlowDeclaration, RoomHandle } from "tddy-client-web";
 import { useAuthContext } from "./auth/authProvider";
 import { AppPortsScope } from "./ports";
-import { loadClientConfig, type AuthFlowDeclaration } from "./rpc/clientConfig";
+import { loadClientConfig } from "./rpc/clientConfig";
 import { SelectedDaemonProvider } from "./rpc/selectedDaemon";
 import type { TauriHostWindow } from "tddy-session-web";
 import { NativeFileDropProvider } from "tddy-terminal-web";

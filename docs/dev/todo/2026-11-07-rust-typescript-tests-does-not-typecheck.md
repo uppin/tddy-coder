@@ -1,4 +1,4 @@
-# 2026-11-07 — tddy-rust-typescript-tests does not typecheck, so `Web lint` excludes it
+# 2026-11-07 — tddy-rust-typescript-tests does not typecheck, and it has no Bazel targets yet
 
 **Category:** Lint gate gap
 **Source:** `#web-split` 6/17 (PR #843), web CI redesign
@@ -9,4 +9,5 @@ file for 'bun-types'`: its tsconfig names a types package the workspace does not
 **Why deferred:** fixing it means adding a dependency (`bun-types` / `@types/bun`), which needs consent.
 
 **What closing it takes:** install the bun type definitions (or point `types` at what is installed), fix
-any errors that surfaces, add a `typecheck` script and delete the entry in `scripts/web-lint-exclusions.json`.
+any errors that surfaces, and add a `typecheck` script. The package declares no Bazel targets yet; when it
+gets them, whether its tests type-check is declared in its BUILD.bazel, like the other web packages do.

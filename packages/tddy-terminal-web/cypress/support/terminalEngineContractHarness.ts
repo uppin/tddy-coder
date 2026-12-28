@@ -9,7 +9,7 @@ import type {
   TerminalEngineFactory,
   TerminalEngineOptions,
   TerminalEngineSize,
-} from "./TerminalEngine";
+} from "../../src/engine/TerminalEngine";
 
 const SCREEN_ROWS = 10;
 const SCREEN_COLS = 80;

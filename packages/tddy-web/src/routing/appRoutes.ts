@@ -123,7 +123,6 @@ export {
 } from "tddy-client-web";
 export type {
   SessionsProjectHomeSetupRoute,
-  SessionsProjectStackRoute,
   SessionsProjectSettingsRoute,
   InspectorTabName,
   DormantInspectorTabName,

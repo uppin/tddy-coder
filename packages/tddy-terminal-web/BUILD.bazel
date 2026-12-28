@@ -1,0 +1,31 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-terminal-web",
+    deps = [
+        "//packages/tddy-client-web",
+        "//packages/tddy-react-commons",
+        "//packages/tddy-tauri-web",
+        "//packages/tddy-ui-web",
+    ],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@xterm/addon-fit",
+        "@xterm/addon-unicode11",
+        "@xterm/addon-webgl",
+        "@types/react",
+        "@xterm/xterm",
+        "lucide-react",
+        "react",
+    ],
+    npm_test_deps = [
+        "@types/bun",
+        "cypress",
+        "react",
+    ],
+    test_deps = ["//packages/tddy-connectrpc-testkit"],
+    # The Cypress specs moved from tddy-web carry their type errors with them
+    # (docs/dev/todo/2026-11-07-terminal-web-does-not-typecheck.md); the production code is clean.
+    tests_not_type_checked = "docs/dev/todo/2026-11-07-terminal-web-does-not-typecheck.md",
+)

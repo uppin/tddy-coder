@@ -6,10 +6,8 @@
  * `invalid or expired session` while the LiveKit room itself stays connected.
  */
 
-import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
+import type { DescMessage, DescMethodStreaming, DescMethodUnary, MessageInitShape } from "@bufbuild/protobuf";
 import type {
-  DescMethodStreaming,
-  DescMethodUnary,
   StreamResponse,
   Transport,
   UnaryResponse,

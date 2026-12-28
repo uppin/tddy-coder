@@ -18,5 +18,5 @@ move; the earlier package nodes deferred the same debt (`2026-11-07-session-crea
 `2026-11-07-workspace-web-specs-do-not-typecheck.md`).
 
 **What closing it takes:** build responses with `create(<method>.output, {...})` in the specs and the
-support backends, fix the stale props, then delete the
-`tddy-session-web` entry from `scripts/web-lint-exclusions.json`.
+support backends, fix the stale props, then remove the `tests_not_type_checked` attribute from the
+package's BUILD.bazel, which is where its exclusion lives now.

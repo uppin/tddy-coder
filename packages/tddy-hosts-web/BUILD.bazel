@@ -1,0 +1,31 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-hosts-web",
+    deps = [
+        "//packages/tddy-client-web",
+        "//packages/tddy-react-commons",
+        "//packages/tddy-terminal-web",
+        "//packages/tddy-ui-web",
+    ],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@types/react",
+        "@types/react-dom",
+        "react",
+        "react-dom",
+    ],
+    npm_test_deps = [
+        "@types/bun",
+        "cypress",
+        "react",
+    ],
+    test_deps = ["//packages/tddy-connectrpc-testkit"],
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary).
+    test_data = ["//scripts:web-package-boundary"],
+    test_types = [
+        "bun",
+        "cypress",
+    ],
+)

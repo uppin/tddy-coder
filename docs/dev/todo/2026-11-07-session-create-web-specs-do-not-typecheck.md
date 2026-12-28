@@ -1,4 +1,4 @@
-# 2026-11-07 — tddy-session-create-web's moved specs do not typecheck, so `Web lint` excludes it
+# 2026-11-07 — tddy-session-create-web's moved specs do not typecheck, so its BUILD.bazel declares the tests not type-checked
 
 **Category:** Lint gate gap
 **Source:** `#web-split` 7/17 (PR #844), first `Web lint` run on the package
@@ -14,5 +14,5 @@ create-session specs and RPC support moved from `tddy-web`, which build response
 **Why deferred:** fixing the fixture literals is a test-support rewrite, not this node's move.
 
 **What closing it takes:** build the fixtures with `create(<Schema>, {...})` (or typed builders in the
-package's `cypress/support/rpc/`), and delete the `tddy-session-create-web` entry from
-`scripts/web-lint-exclusions.json`.
+package's `cypress/support/rpc/`), and remove the `tests_not_type_checked` attribute from the package's
+BUILD.bazel, which is where its exclusion lives now.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -16,15 +17,26 @@ const WIRING = [
   /^index\.tsx$/,
   /^index\.css$/,
   /^buildId\.ts$/,
-  /^(vite-env|debug)\.d\.ts$/,
   /^test-utils\//,
+  // The package's own ambient types, written by hand.
+  /^(vite-env|debug)\.d\.ts$/,
   /\.test\.tsx?$/,
 ];
+
+/** A declaration the build emitted beside the source it declares: `x.d.ts` with a sibling `x.ts` or
+ *  `x.tsx`. A declaration written by hand is judged like any other source. */
+function emittedDeclaration(file: string): boolean {
+  if (!/\.d\.ts$/.test(file)) return false;
+  const source = file.replace(/\.d\.ts$/, "");
+  return existsSync(join(SRC, `${source}.ts`)) || existsSync(join(SRC, `${source}.tsx`));
+}
 
 describe("tddy-web is wiring only", () => {
   test("holds no feature component or feature module", () => {
     // When
-    const features = [...new Glob("**/*.{ts,tsx,css}").scanSync(SRC)].filter((f) => !WIRING.some((rule) => rule.test(f)));
+    const features = [...new Glob("**/*.{ts,tsx,css}").scanSync(SRC)]
+      .filter((f) => !emittedDeclaration(f))
+      .filter((f) => !WIRING.some((rule) => rule.test(f)));
 
     // Then
     expect(features.sort()).toEqual([]);

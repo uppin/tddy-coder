@@ -1,0 +1,13 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-tauri-web",
+    deps = ["//packages/tddy-rpc-web"],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@tauri-apps/api",
+    ],
+    npm_test_deps = ["@types/bun"],
+    test_types = ["bun"],
+)

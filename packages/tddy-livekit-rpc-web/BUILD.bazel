@@ -1,0 +1,15 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-livekit-rpc-web",
+    deps = ["//packages/tddy-rpc-web"],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "debug",
+        "livekit-client",
+    ],
+    # The tsconfig type-checks the production sources only: its `include` names `src/**/*.ts` and
+    # excludes the tests and the Cypress specs, so there is no test-side type check here.
+    tests_not_in_tsconfig = True,
+)
