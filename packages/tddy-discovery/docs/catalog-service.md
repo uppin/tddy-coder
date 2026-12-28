@@ -11,12 +11,15 @@ Family **A** — the tools-and-agents catalogue the daemon exposes to pickers an
 
 ## Where it is served
 
-- **`tddy-discovery`** implements the handlers (`catalog_service.rs`, `agent_list_mapping.rs`).
+- **`tddy-discovery`** implements the handlers (`catalog_service.rs`).
+- **`tddy-daemon-kernel`** owns `agent_list_mapping` — the mapping of the daemon's configured
+  agent allowlist and registry assistants to display rows (#flat-ports 6/16 moved it here from
+  `tddy-discovery`, which only consumed rows) — re-exported through `tddy-session-lifecycle`.
 - **`tddy-daemon`** registers `build_catalog_entry` on Connect-HTTP, the LiveKit common room, session
   rooms, and the local Unix socket beside the other unbundled families.
 
 The crate takes **allowlist rows**, not `DaemonConfig`: `main.rs` extracts
-`agent_list_mapping::agent_allowlist_rows(&config, &[])` and passes rows in.
+`tddy_session_lifecycle::agent_list_mapping::agent_allowlist_rows(&config, &[])` and passes rows in.
 
 ## Clients
 

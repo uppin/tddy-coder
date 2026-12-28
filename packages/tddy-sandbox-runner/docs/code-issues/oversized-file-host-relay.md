@@ -18,6 +18,7 @@
 | 2026-11-02 | 1,062 | **worse** by 29 in PR #792 (`#agent-tools` 3/12): `HostRelayConfig::egress` / `with_egress` and the `TunnelOpen` refusal (`EgressGuard::check_wire_port`, a failed `TunnelOpenAck`). Not split: stack-shared with every later `#agent-tools` node, deferred to after the stack lands |
 | 2026-12-25 | 1,062 | unchanged in #1374 (`#flat-deps` 4/15): `StdioSandboxClient` takes the `tddy-stdio-contract` client |
 | 2026-12-28 | 1062 → 1062 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
+| 2026-12-28 | gate: 1,062 → 1,055 | #1476 (`#flat-ports` 6/16): **better, not clean** — the stale `tddy-sandbox-runner` → `tddy-discovery` dependency was deleted (BUILD and Cargo), and the one comment that named it was rewritten, so seven lines of the dependency's residue left; nothing structural moved. Still over budget, stays open; the dependent node #1486 (`discovery-ports`) also touches this file, so a decomposition waits for a follow-up branch after `#flat-ports` lands |
 
 ## What the tool found
 

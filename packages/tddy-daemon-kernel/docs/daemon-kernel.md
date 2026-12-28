@@ -445,8 +445,10 @@ Tests: `tests/notification_markdown_unit.rs`, `tests/agent_notification_limits_u
 
 ## `agent_list_mapping` and `daemon_hook_urls` — two daemon-wide helpers with no session state
 
-`agent_list_mapping` is the daemon-facing adapter over `tddy_discovery::agent_list_mapping`: it maps the
-daemon's `DaemonConfig` agent definitions to the `AssistantEntry` list a client reads.
+`agent_list_mapping` maps the daemon's `DaemonConfig` agent definitions to the `AssistantEntry` list a
+client reads. It moved here from `tddy-discovery` (#flat-ports 6/16): the mapping is the daemon's own
+ListAgents vocabulary — its config entries and its model registry's assistants — so the kernel that owns
+both no longer reaches into the discovery implementation for it.
 
 `daemon_hook_urls` holds `advertise_daemon_url`, `local_daemon_hook_url`, `claude_hook_daemon_url` and
 `DEFAULT_WEB_PORT`: where a hook command reaches this daemon (its own web listener on loopback when nothing
