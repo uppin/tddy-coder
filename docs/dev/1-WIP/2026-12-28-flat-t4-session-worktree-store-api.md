@@ -24,7 +24,8 @@ its own test support, and the wiring passes in each implementation. No behaviour
   `tddy-session-store/api`, with `FsActionSummaryLister` as the implementation.
 - **Test-only rows.** The twelve `pr_stack_*` suites in `tddy-workflow-recipes` and their `common` module use only
   `tddy-work-queue`, so they move into `tddy-work-queue/tests`. One tool-engine test and the two catalog suites need a
-  second real module, so they move into new `whole/wiring-tests` parts.
+  second real module. The tool-engine test moves into the existing `tddy-tool-engine/whole/wiring-tests` part, and the
+  catalog suites into a new `tddy-session-catalog/whole/wiring-tests` part.
 
 ## Rows cut
 
@@ -73,7 +74,7 @@ T45 tddy-tool-engine→tddy-work-queue · T51 tddy-workflow-recipes→tddy-work-
 
 ## Plan
 
-All file:line references are to master `f25693e35`. "Stand-in" means the Cargo.toml convention in
+All file:line references are to master `d9d2da8b9`. "Stand-in" means the Cargo.toml convention in
 `packages/tddy-presenter/Cargo.toml:16-21`: an `:api` has no Cargo package, so the implementation's line stays with a
 comment saying it stands in for the `:api`. A Cargo line is deleted only when no edge to that crate remains.
 
@@ -116,7 +117,7 @@ comment saying it stands in for the `:api`. A Cargo line is deleted only when no
   - `Cargo.toml:22`: stand-in.
 
 1d. Callers of `set_agent_activity_context`:
-  - `packages/tddy-coder/src/run.rs:1665` and `:3140` pass
+  - `packages/tddy-coder/src/run.rs:1679` and `:3157` pass
     `Arc::new(tddy_core::git_head::FsHeadReader::new(fs.clone()))`, or the `Arc<dyn Fs>` in scope at each site. The
     path is reachable through `tddy-core/src/lib.rs:13` (`pub use tddy_session_worktree::*;`) and
     `tddy-session-worktree/src/lib.rs:9` (`pub mod git_head;`).
@@ -195,7 +196,7 @@ followed by `ConversationRun::merge(&self, result_json: &str) -> String` (`src/r
   - `DaemonToolHandler.git: GitProgram` (`:94-95`) becomes `conversations: Arc<dyn ConversationCalls>`, with the doc
     "the per-call conversation rule".
   - `:152` passes `conversations: &*self.conversations`.
-  - `dial_and_bridge` (`:278`) and `dial_and_bridge_with_egress` (`:316`): the parameter `git: GitProgram` becomes
+  - `dial_and_bridge` (`:277`) and `dial_and_bridge_with_egress` (`:315`): the parameter `git: GitProgram` becomes
     `conversations: Arc<dyn ConversationCalls>`, in the same position. The handler at `:347` takes it.
 - Callers:
   - `tddy-agent-launch/src/jail_launch.rs:272` and `tab_jail_launch.rs:440` pass
@@ -275,7 +276,7 @@ It replaces `list_action_summaries_on(fs: &dyn Fs, session_dir: Option<&Path>, r
   `Cargo.toml:24`: stand-in.
 
 6d. Callers construct `FsActionSummaryLister::new(fs)`:
-- `tddy-coder/src/run.rs:1543` and `tddy-bsp/whole/tests/session_catalog_populate.rs:60` use
+- `tddy-coder/src/run.rs:1553` and `tddy-bsp/whole/tests/session_catalog_populate.rs:60` use
   `tddy_core::session_actions::FsActionSummaryLister`. It is reachable through `tddy-core/src/lib.rs:12`,
   `tddy-session-actions/src/lib.rs:12` and `tddy-session-actions/src/session_actions/mod.rs:8`.
 - Once #1546 has landed, LK1's `SqliteSessionCatalogs` becomes `SqliteSessionCatalogs { actions: Arc<dyn
@@ -311,13 +312,15 @@ dev_deps only when grep shows no remaining user.
 (`tddy-tool-engine/tests/work_item_link_tools.rs:55-87`), unchanged, to
 `packages/tddy-tool-engine/whole/wiring-tests/tests/work_item_link_access.rs`.
 - Its `WorkItem`/`WorkQueue` import becomes `tddy_changeset_api::api::changeset`.
-- Register the part as in 6e. Its dev_deps are `//packages/tddy-tool-engine`, `//packages/tddy-work-queue` and
-  `//packages/tddy-changeset/api:api`.
-- Remove `//packages/tddy-work-queue` from tool-engine's `BUILD.bazel:28` and `Cargo.toml:55`.
+- The part already exists on master (#1487, class `wiring_tests_only`, `crates.json:772`). Add
+  `//packages/tddy-work-queue` and `//packages/tddy-changeset/api:api` to its dev_deps (`BUILD.bazel`), and the matching
+  Cargo.toml lines (`tddy-changeset` stands in for the api). Its existing `//packages/tddy-tool-engine` dev_dep stays.
+- Remove `//packages/tddy-work-queue` from tool-engine's `BUILD.bazel:30` and `Cargo.toml:59`.
 
 ### 8. Cargo.lock
 
-Hand-edit the dependency lists of the packages whose Cargo.toml lost a line, and add entries for the two new parts.
+Hand-edit the dependency lists of the packages whose Cargo.toml lost a line, and add an entry for the one new part (6e). Then extend the
+existing tool-engine wiring-tests entry.
 Workspace crates only.
 
 ## Verification
@@ -328,7 +331,7 @@ Workspace crates only.
   - `tddy-presenter`, `tddy-coder`, `tddy-discovery`, `tddy-daemon-sandbox` and `tddy-agent-launch`;
   - `tddy-work-queue`, `tddy-workflow`, `tddy-git`, `tddy-session-files`, `tddy-session-store`,
     `tddy-session-catalog` and `tddy-bsp`;
-  - `tddy-workflow-recipes`, `tddy-tool-engine`, the three `whole/wiring-tests` parts, and `tddy-daemon-rpc`'s wiring
+  - `tddy-workflow-recipes`, `tddy-tool-engine`, the `whole/wiring-tests` parts of `tddy-session-catalog` (new), `tddy-tool-engine` and `tddy-subagent-worktree`, and `tddy-daemon-rpc`'s wiring
     tests.
 - Run the touched packages' hermetic structure tests, `bash scripts/run-ci-script-checks.sh`, and
   `rustfmt --edition 2021 --check` on the changed `.rs` files.
