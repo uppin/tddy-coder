@@ -30,6 +30,7 @@
 | 2026-12-26 | 2291 | **better** by 37 (2328 → 2291): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 | 2026-12-27 | 2291 → 2291 | unchanged in #1450 (`#e2e-rigs` 1/6): `run_full_workflow_tui`, below the first `#[cfg(test)]`, serves gRPC from the view factory and is 3 lines shorter (file 5,006 → 5,003 total). Touched, not grown |
 | 2026-12-28 | 2302 | **worse** by 12 (2290 → 2302) in #1479 (`#flat-ports` 9/16): the session-actions task source is injected in `run_main` and the `TasksFactory` port is handed to the build executor and the BSP service in `run_daemon`. Split deferred: #1487 (`#flat-ports` 15/16) also modifies this file |
+| 2026-12-28 | 2290 → 2293 | **worse** by 3 in #1484 (`#flat-ports 12/16`): `run_main`, `run_with_args`, `run_daemon` and `run_full_workflow_tui` take the injected build engine (parameter lines only). Split deferred, see the PR |
 
 ## What would close it — designed seams
 

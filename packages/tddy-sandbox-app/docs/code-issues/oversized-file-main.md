@@ -20,6 +20,8 @@
 | 2026-12-28 | 1,021 | **worse** by 6 (1,015 → 1,021) in #1479 (`#flat-ports` 9/16): `main` injects the session-actions task source at startup. Split deferred: #1487 (`#flat-ports` 15/16) also modifies this file |
 **Worse by 1:** 957 → 958 production lines (#825, `#agent-tools` 19/19): the banner names a `home: { kind: path }` home (`HomeSection::Path`). Not split: restructuring deferred to the `#agent-tools` sweep node (n20) by the developer. **Status:** Open — regressed 2026-11-06 by #825.
 
+**Worse by 5 (2026-12-28, #1484, `#flat-ports` 12/16):** 1,015 → **1,020 production lines**: the wiring hands the lsp executor the injected build engine (one `TddyBuildEngine::plain` construction). Split deferred, see the PR.
+
 ## What the tool found
 
 The awk count to the first `#[cfg(test)]`, the one `/pr-wrap` step 3.5 uses. Complexity, nesting and
