@@ -70,7 +70,7 @@ struct AnAgentToolSocket {
 impl AnAgentToolSocket {
     fn that(answer: Answer, tag: &str) -> Self {
         let bodies: RecordedCalls = Arc::new(Mutex::new(Vec::new()));
-        let path = tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
+        let path = short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
         let _ = std::fs::remove_file(&path);
         let listener = tokio::net::UnixListener::bind(&path).expect("bind the agent-tool socket");
         let served = Arc::clone(&bodies);
@@ -145,6 +145,16 @@ impl Drop for AnAgentToolSocket {
 /// `tddy-tools` with none of the session inherited from whoever runs this suite — neither its
 /// environment nor anything above the suite's own directory — so each test sets exactly the
 /// session it is about.
+
+/// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
+/// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
+fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
+    let temp_dir = fs
+        .canonicalize(&std::env::temp_dir())
+        .unwrap_or_else(|_| std::env::temp_dir());
+    tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
+}
+
 fn tddy_tools_without_a_session_environment() -> Command {
     let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_tddy-tools"

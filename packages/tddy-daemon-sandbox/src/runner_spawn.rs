@@ -50,6 +50,8 @@ pub fn build_sandbox_plan(
 
     let mut plan = build_runner_plan(
         fs,
+        // The sandbox host effects, until the wiring injects them (row P466 stands).
+        &tddy_sandbox::SandboxEffects,
         RunnerPlanRequest {
             project_root: params.project_root,
             scratch_dir: params.scratch_dir,
@@ -118,7 +120,8 @@ pub fn spawn_sandbox_plan(
     if qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_darwin::spawn_plan(&*fs, plan)
+    // The sandbox host effects, until the wiring injects them (row P466 stands).
+    tddy_sandbox_darwin::spawn_plan(&*fs, plan, &tddy_sandbox::SandboxEffects)
 }
 
 #[cfg(target_os = "linux")]
@@ -129,7 +132,8 @@ pub fn spawn_sandbox_plan(
     if qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_cgroups::spawn_plan_on(fs, plan)
+    // The sandbox host effects, until the wiring injects them (row P466 stands).
+    tddy_sandbox_cgroups::spawn_plan_on(fs, plan, &tddy_sandbox::SandboxEffects)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]

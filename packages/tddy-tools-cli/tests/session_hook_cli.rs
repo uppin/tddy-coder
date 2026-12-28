@@ -7,6 +7,16 @@ use assert_cmd::Command;
 
 /// Build a `tddy-tools` command with TDDY_SOCKET cleared so it never
 /// accidentally hits a live session relay in the test environment.
+
+/// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
+/// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
+fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
+    let temp_dir = fs
+        .canonicalize(&std::env::temp_dir())
+        .unwrap_or_else(|_| std::env::temp_dir());
+    tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
+}
+
 fn tddy_tools_bin() -> Command {
     let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_tddy-tools"
@@ -472,7 +482,7 @@ struct AnAgentToolSocket {
 impl AnAgentToolSocket {
     fn bind(tag: &str) -> Self {
         let calls: Arc<Mutex<Vec<RecordedCall>>> = Arc::new(Mutex::new(Vec::new()));
-        let path = tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
+        let path = short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
         let _ = std::fs::remove_file(&path);
         let listener = tokio::net::UnixListener::bind(&path).expect("bind the agent-tool socket");
         let served_calls = Arc::clone(&calls);
@@ -580,7 +590,7 @@ struct ADeadAgentToolSocket {
 
 impl ADeadAgentToolSocket {
     fn left_behind(tag: &str) -> Self {
-        let path = tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
+        let path = short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
         let _ = std::fs::remove_file(&path);
         drop(std::os::unix::net::UnixListener::bind(&path).expect("bind the agent-tool socket"));
         Self { path }

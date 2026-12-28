@@ -304,7 +304,8 @@ pub async fn wait_for_sandbox_ready(
         }
         if let Some(reason) = handle.try_exit_diagnostic() {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
+            let logs =
+                tddy_sandbox_runner::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             log::error!(
                 target: "tddy_daemon_sandbox::sandbox_session",
                 "sandbox child died before ready marker: {reason}"
@@ -316,7 +317,8 @@ pub async fn wait_for_sandbox_ready(
         }
         if tokio::time::Instant::now() >= deadline {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
+            let logs =
+                tddy_sandbox_runner::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             return Err(format!(
                 "timed out waiting for sandbox ready marker at {} ({}s)\n{logs}",
                 ready_marker.display(),
@@ -349,7 +351,7 @@ pub fn build_sandbox_runner_env(
     tool_ipc_socket: &Path,
     egress_dir: &Path,
 ) -> std::collections::BTreeMap<String, String> {
-    tddy_sandbox::scratch_runner_env(
+    tddy_sandbox_runner::scratch_runner_env(
         scratch_home,
         scratch_tmp,
         session_id,

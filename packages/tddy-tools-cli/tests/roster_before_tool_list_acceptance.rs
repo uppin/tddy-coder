@@ -103,6 +103,16 @@ impl RpcService for DaemonThatNeverAnswers {
 /// server opens a connection for the roster subscription of its own.
 ///
 /// `tag` names the socket: the tests run in parallel, and two binding one path would collide.
+
+/// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
+/// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
+fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
+    let temp_dir = fs
+        .canonicalize(&std::env::temp_dir())
+        .unwrap_or_else(|_| std::env::temp_dir());
+    tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
+}
+
 fn a_daemon_socket_serving_one_agent_late(
     tag: &str,
 ) -> (std::path::PathBuf, tokio::task::JoinHandle<()>) {
@@ -115,7 +125,7 @@ fn a_daemon_socket_serving<S: RpcService + 'static>(
     tag: &str,
     service: fn() -> S,
 ) -> (std::path::PathBuf, tokio::task::JoinHandle<()>) {
-    let socket_path = tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
+    let socket_path = short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
     let listener = tokio::net::UnixListener::bind(&socket_path).expect("bind stub daemon socket");
     let daemon = tokio::spawn(async move {
         loop {

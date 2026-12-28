@@ -403,7 +403,7 @@ impl LaunchSessions {
             egress_dir: dirs.egress_dir.clone(),
             profile_path: under_canonical_root(paths, dirs, &paths.profile),
             runner_argv,
-            env: tddy_sandbox::scratch_runner_env(
+            env: tddy_sandbox_runner::scratch_runner_env(
                 &dirs.scratch_dir.join("home"),
                 &dirs.scratch_tmp,
                 &launch.session_id,
@@ -478,5 +478,5 @@ impl LaunchSessions {
 
 /// The tab jail's egress log, for an error naming why its runner did not come up.
 fn egress_logs(fs: &dyn tddy_fs_contract::Fs, dirs: &JailDirs) -> String {
-    tddy_sandbox::format_egress_logs_on(fs, &dirs.egress_dir)
+    tddy_sandbox_runner::format_egress_logs_on(fs, &dirs.egress_dir)
 }

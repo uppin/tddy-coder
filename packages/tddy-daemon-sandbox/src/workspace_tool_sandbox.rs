@@ -227,7 +227,7 @@ pub fn build_workspace_tool_plan(
         }
     }
 
-    let mut env = tddy_sandbox::scratch_runner_env(
+    let mut env = tddy_sandbox_runner::scratch_runner_env(
         &scratch_home,
         &scratch_tmp,
         &session_id,
@@ -241,6 +241,8 @@ pub fn build_workspace_tool_plan(
     let plan_worktree = worktree_path.clone();
     let mut plan = tddy_sandbox_recipes::build_runner_plan(
         &*fs,
+        // The sandbox host effects, until the wiring injects them (row P466 stands).
+        &tddy_sandbox::SandboxEffects,
         tddy_sandbox_recipes::RunnerPlanRequest {
             project_root: layout.sandbox_root.clone(),
             scratch_dir: layout.scratch_dir.clone(),

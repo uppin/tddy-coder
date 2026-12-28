@@ -25,9 +25,7 @@ use futures_util::future::BoxFuture;
 use tddy_actions::tool::{Egress, ResolvedTool};
 use tddy_actions::{ActionSpec, OutputKind};
 use tddy_build_api::api::{ActionOutcome, ActionSandbox, BuildError};
-use tddy_sandbox::{
-    process_jail_env, EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan,
-};
+use tddy_sandbox::{EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan};
 use tddy_sandbox_recipes::{
     build_process_plan, lower_network, lower_tools, HostBinaryLibraries, ProcessPlanRequest,
     SandboxRecipe,
@@ -218,7 +216,10 @@ fn plan_action(
     );
     extra_reads.extend(grants.reads);
 
-    let mut jail_env = process_jail_env(&jail.scratch.join("home"), &jail.scratch.join("tmp"));
+    let mut jail_env = tddy_sandbox_runner::process_jail_env(
+        &jail.scratch.join("home"),
+        &jail.scratch.join("tmp"),
+    );
     let baseline_path = jail_env.get("PATH").cloned().unwrap_or_default();
     jail_env.insert(
         "PATH".to_string(),
@@ -233,6 +234,8 @@ fn plan_action(
 
     let mut plan = build_process_plan(
         &**fs,
+        // The sandbox host effects, until the wiring injects them (row P466 stands).
+        &tddy_sandbox::SandboxEffects,
         ProcessPlanRequest {
             project_root: jail.root.clone(),
             scratch_dir: jail.scratch.clone(),

@@ -465,7 +465,8 @@ fn spawn_confined_plan(
     if crate::sandbox_session::qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_darwin::spawn_plan(&*fs, plan)
+    // The sandbox host effects, until the wiring injects them (row P466 stands).
+    tddy_sandbox_darwin::spawn_plan(&*fs, plan, &tddy_sandbox::SandboxEffects)
 }
 
 #[cfg(target_os = "linux")]
@@ -476,7 +477,8 @@ fn spawn_confined_plan(
     if crate::sandbox_session::qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_cgroups::spawn_plan_on(fs, plan)
+    // The sandbox host effects, until the wiring injects them (row P466 stands).
+    tddy_sandbox_cgroups::spawn_plan_on(fs, plan, &tddy_sandbox::SandboxEffects)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]

@@ -5,11 +5,12 @@ use std::path::{Path, PathBuf};
 
 use tddy_actions::{ActionInput, ActionSpec};
 use tddy_sandbox::builder::{MountSpec, ReadReason, ReadSpec};
-use tddy_sandbox::{scratch_runner_env, SandboxError, SandboxPlan};
+use tddy_sandbox::{SandboxError, SandboxPlan};
 use tddy_sandbox_recipes::{
     build_process_plan, build_runner_plan, recipe_from_name, ProcessPlanRequest, RunnerPlanRequest,
     SandboxRecipe,
 };
+use tddy_sandbox_runner::scratch_runner_env;
 
 use crate::sandbox_session::{pick_free_loopback_port, resolve_sandbox_runner_path};
 
@@ -151,6 +152,8 @@ pub fn build_action_sandbox_plan(
 
     build_process_plan(
         fs,
+        // The sandbox host effects, until the wiring injects them (row P466 stands).
+        &tddy_sandbox::SandboxEffects,
         ProcessPlanRequest {
             project_root: layout.project_root.clone(),
             scratch_dir: layout.scratch_dir.clone(),
@@ -247,6 +250,8 @@ pub fn build_action_runner_plan(
 
     let plan = build_runner_plan(
         fs,
+        // The sandbox host effects, until the wiring injects them (row P466 stands).
+        &tddy_sandbox::SandboxEffects,
         RunnerPlanRequest {
             project_root: project_root.clone(),
             scratch_dir: scratch_dir.clone(),

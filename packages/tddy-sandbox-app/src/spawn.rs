@@ -10,8 +10,20 @@ use tddy_daemon_sandbox::sandbox_session::{
     spawn_sandbox_plan, wait_for_sandbox_ready, SandboxRunnerSpawn,
 };
 use tddy_daemon_sandbox::tool_jail::{build_tool_jail_plan, lower_tool_jail, ToolJailInputs};
-use tddy_sandbox::{append_line_on, SandboxContextDir, SandboxHandle, SubagentReplacement};
+use tddy_sandbox::{SandboxContextDir, SandboxHandle, SubagentReplacement};
+use tddy_sandbox_api::api::SandboxSpec;
+
+/// The canonical per-user temp dir, through the filesystem port — the lookup
+/// [`SandboxSpec::short_ipc_socket_path`] is answered with.
+fn canonical_temp_dir(fs: &dyn tddy_fs_contract::Fs) -> std::path::PathBuf {
+    fs.canonicalize(&std::env::temp_dir())
+        .unwrap_or_else(|_| std::env::temp_dir())
+}
 use tddy_sandbox_runner::ExecPlan;
+use tddy_sandbox_runner::{
+    append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on, process_jail_env,
+    scratch_runner_env,
+};
 
 use crate::agent_spec::{agent_exec_plan_with, AgentJail, AgentSession, ChosenAgent};
 use crate::codebase_mode::CodebaseMode;
@@ -263,7 +275,7 @@ async fn wait_for_runner_failure_or_settle(egress_dir: &Path) -> Result<()> {
             let message = crate::app_fs()
                 .read_to_string(&failure_marker)
                 .unwrap_or_default();
-            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
+            let logs = format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
             anyhow::bail!(
                 "sandbox runner failed to start claude inside the jail.\n{message}\n{logs}"
             );
@@ -407,8 +419,10 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
     .map_err(|status| anyhow::anyhow!("lower the jail of {}: {}", agent.id, status.message))?;
 
     let grpc_socket = sandbox_root.join("sandbox.grpc.sock");
-    let tool_ipc_socket =
-        tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, &params.session_id);
+    let tool_ipc_socket = tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(
+        || canonical_temp_dir(&tddy_fs::DiskFs),
+        &params.session_id,
+    );
     let ready_marker = sandbox_root.join("sandbox.ready");
     let profile_path = sandbox_root.join("sandbox.sb");
 
@@ -487,7 +501,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         exec_plan_path.to_string_lossy().to_string(),
     ];
 
-    let mut env = tddy_sandbox::scratch_runner_env(
+    let mut env = scratch_runner_env(
         &grants.home,
         &scratch_tmp,
         &params.session_id,
@@ -546,7 +560,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         .map_err(|e| anyhow::anyhow!("build the jail's sandbox plan: {e}"))?;
     let mut handle =
         spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
+            let logs = format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
             anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
         })?;
 
@@ -574,7 +588,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         }
     }
     .map_err(|e| {
-        let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
+        let logs = format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
         anyhow::anyhow!("{e}\n{logs}")
     })?;
 
@@ -670,7 +684,7 @@ fn agent_exec_plan_for_jail(
         },
     )?;
     plan.env.extend(grants.env.clone());
-    let baseline_path = tddy_sandbox::process_jail_env(Path::new(""), Path::new(""))
+    let baseline_path = process_jail_env(Path::new(""), Path::new(""))
         .remove("PATH")
         .unwrap_or_default();
     plan.env.insert(
@@ -683,11 +697,7 @@ fn agent_exec_plan_for_jail(
 /// Log paths useful when the sandbox child fails before attach.
 pub fn log_spawn_diagnostics(egress_dir: &Path, session_dir: &Path) {
     let project_root = session_dir.join("sandbox");
-    let logs = tddy_sandbox::format_sandbox_diagnostics_on(
-        &tddy_fs::DiskFs,
-        egress_dir,
-        Some(&project_root),
-    );
+    let logs = format_sandbox_diagnostics_on(&tddy_fs::DiskFs, egress_dir, Some(&project_root));
     log::error!(target: "tddy_sandbox_app::spawn", "sandbox diagnostics:\n{logs}");
 }
 

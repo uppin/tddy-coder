@@ -38,7 +38,7 @@ test  //packages/tddy-sandbox-darwin:test-sandbox_runner_acceptance
 test  //packages/tddy-sandbox-darwin:test-secret_channel
 test  //packages/tddy-sandbox-darwin:test-unbundle_tools_dependency_dropped
 nonhermetic-test seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-profile_loopback_validity
-nonhermetic-test seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance
+nonhermetic-test seatbelt //packages/tddy-sandbox-darwin/whole/wiring-tests:nonhermetic-test-seatbelt_confinement_acceptance
 test  //packages/tddy-sandbox-testkit:test-sandbox_runner_behavior_acceptance
 build //packages/tddy-sandbox-testkit:tddy-sandbox-testkit
 test  //packages/tddy-sandbox-testkit:tddy-sandbox-testkit-unit

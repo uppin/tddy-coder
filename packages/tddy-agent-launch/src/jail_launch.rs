@@ -90,7 +90,7 @@ pub struct JailedSession<'a> {
 /// The AF_UNIX socket the session's in-jail `tddy-tools` dials. It must fit `SUN_LEN`, so it is a
 /// short out-of-tree path the jail's profile grants explicitly.
 pub(crate) fn tool_ipc_socket(fs: &dyn tddy_fs_contract::Fs, session_id: &str) -> PathBuf {
-    tddy_sandbox::short_ipc_socket_path_on(fs, session_id)
+    tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| canonical_temp_dir(fs), session_id)
 }
 
 /// The `env` block of the `tddy-tools --mcp` server a jailed agent registers: what it needs to reach
@@ -220,7 +220,7 @@ impl LaunchSessions {
                 tool_ids: &tool_ids,
             },
         );
-        let jail_env = tddy_sandbox::scratch_runner_env(
+        let jail_env = tddy_sandbox_runner::scratch_runner_env(
             &session.dirs.scratch_dir.join("home"),
             &session.dirs.scratch_tmp,
             session_id,
@@ -248,7 +248,7 @@ impl LaunchSessions {
         let plan =
             build_tool_jail_plan(&*self.fs, spawn, grants).map_err(sandbox_error_to_status)?;
         let mut handle = spawn_sandbox_plan(self.fs.clone(), plan).map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs_on(&*self.fs, egress_dir);
+            let logs = tddy_sandbox_runner::format_egress_logs_on(&*self.fs, egress_dir);
             let mut status = sandbox_error_to_status(e);
             status.message = format!("{}\n{logs}", status.message);
             status
@@ -262,7 +262,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs_on(&*self.fs, egress_dir);
+            let logs = tddy_sandbox_runner::format_egress_logs_on(&*self.fs, egress_dir);
             Status::deadline_exceeded(format!("wait for sandbox ready: {e}\n{logs}"))
         })?;
 
@@ -287,7 +287,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs_on(&*self.fs, egress_dir);
+            let logs = tddy_sandbox_runner::format_egress_logs_on(&*self.fs, egress_dir);
             Status::internal(format!("dial sandbox SessionChannel: {e}\n{logs}"))
         })?;
         let pid = handle.pid();
@@ -411,7 +411,7 @@ fn exec_plan(
 
 /// The `PATH` of a jailed process: the jail's tool links first, then the jail's baseline.
 pub(crate) fn jail_path(bin_dir: &Path) -> String {
-    let baseline_path = tddy_sandbox::process_jail_env(Path::new(""), Path::new(""))
+    let baseline_path = tddy_sandbox_runner::process_jail_env(Path::new(""), Path::new(""))
         .remove("PATH")
         .unwrap_or_default();
     format!("{}:{baseline_path}", bin_dir.display())
@@ -473,4 +473,11 @@ pub(crate) fn runner_argv(fs: &dyn tddy_fs_contract::Fs, argv: RunnerArgv<'_>) -
         runner_argv.extend(["--egress-policy".to_string(), argv.egress.to_runner_arg()]);
     }
     runner_argv
+}
+
+/// The canonical per-user temp dir, through the filesystem port — the lookup
+/// [`tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path`] is answered with.
+fn canonical_temp_dir(fs: &dyn tddy_fs_contract::Fs) -> std::path::PathBuf {
+    fs.canonicalize(&std::env::temp_dir())
+        .unwrap_or_else(|_| std::env::temp_dir())
 }

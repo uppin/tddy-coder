@@ -13240,6 +13240,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
+ "tddy-sandbox-runner",
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -14491,6 +14492,17 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tonic 0.12.3",
+]
+
+[[package]]
+name = "tddy-sandbox-darwin-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-testing",
+ "tddy-sandbox",
+ "tddy-sandbox-darwin",
+ "tddy-sandbox-recipes",
+ "tempfile",
 ]
 
 [[package]]

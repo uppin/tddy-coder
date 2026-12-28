@@ -32,6 +32,9 @@ pub use crate::context_manifest::walk::{context_reach_on, root_relative};
 pub use crate::exec_reads::{
     binary_exec_reads, detect_toolchain_reads, path_traversal_reads_on, process_exec_reads,
 };
+pub use crate::materialize::{
+    materialize_copies_on, materialize_secrets_on, materialize_symlinks_on,
+};
 pub use crate::ports_impl::SandboxEffects;
 
 // The `:api`'s host-effect ports, at the root where this crate's own code and tests name them.

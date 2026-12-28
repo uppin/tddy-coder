@@ -10,6 +10,7 @@ description = "Wiring tests of tddy-daemon-rpc that drive tddy-session-tool-clie
 [dev-dependencies]
 tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
 tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 async-trait = "0.1"

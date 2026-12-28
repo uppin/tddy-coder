@@ -91,7 +91,10 @@ fn a_tabs_ipc_socket_is_not_its_sessions_main_socket() {
     // Then
     assert_ne!(
         tab_socket,
-        tddy_sandbox::short_ipc_socket_path_on(&tddy_fs_testing::DiskFs, SESSION_ID)
+        tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(
+            || canonical_temp_dir(&tddy_fs_testing::DiskFs),
+            SESSION_ID,
+        )
     );
 }
 
@@ -113,7 +116,11 @@ fn a_tabs_ipc_socket_lives_beside_its_sessions_main_socket_out_of_the_tree() {
     // Then the socket is in the same short temp directory the main's is, not under the session
     assert_eq!(
         tab_socket.parent(),
-        tddy_sandbox::short_ipc_socket_path_on(&tddy_fs_testing::DiskFs, SESSION_ID).parent()
+        tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(
+            || canonical_temp_dir(&tddy_fs_testing::DiskFs),
+            SESSION_ID,
+        )
+        .parent()
     );
 }
 
@@ -147,4 +154,11 @@ fn a_terminal_id_that_is_not_one_path_segment_is_refused() {
 
     // Then
     assert_eq!(refused.code(), Code::InvalidArgument);
+}
+
+/// The canonical per-user temp dir, through the filesystem port — the lookup
+/// [`tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path`] is answered with.
+fn canonical_temp_dir(fs: &dyn tddy_fs_contract::Fs) -> std::path::PathBuf {
+    fs.canonicalize(&std::env::temp_dir())
+        .unwrap_or_else(|_| std::env::temp_dir())
 }
