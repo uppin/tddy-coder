@@ -26,6 +26,9 @@ impl BuildContext {
                 // assistant cannot be created under a name one of them already answers to.
                 &tddy_data_dir.join("agents"),
                 std::sync::Arc::new(tddy_fs::DiskFs),
+                // The same source the session host resolves those defs through, so this guard
+                // and the resolver never disagree about what a name means.
+                std::sync::Arc::new(tddy_discovery::agent_def::DirectoryAgentDefs),
             )
             .await?
             .reserving_agent_ids(config.allowed_agents().iter().map(|a| a.id.clone()))

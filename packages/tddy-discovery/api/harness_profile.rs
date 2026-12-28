@@ -90,6 +90,21 @@ pub struct DirectoryHarnessProfiles;
 
 impl HarnessProfileSource for DirectoryHarnessProfiles {}
 
+/// The unwired [`HarnessProfileSource`]: no profiles, so a start's `agent` names no profile and
+/// runs as sent — the same answer a host with an empty agents directory gives. Every real daemon
+/// installs the canonical reader with its `with_harness_profiles`.
+pub struct NoHarnessProfiles;
+
+impl HarnessProfileSource for NoHarnessProfiles {
+    fn load_profiles_on(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        _dir: &std::path::Path,
+    ) -> Vec<HarnessProfile> {
+        Vec::new()
+    }
+}
+
 /// Every harness profile in `dir`, by file; a file that is not a profile (no `harness:` key) is
 /// skipped silently, and a malformed profile is skipped with a warning naming it.
 fn directory_harness_profiles(

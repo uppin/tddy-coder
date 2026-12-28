@@ -174,6 +174,9 @@ impl BuildContext {
                 task_registry.clone(),
                 vm_user_resolver.clone(),
                 chat_workspace_roots,
+                // What a model chat's agent builds its provider client from — the
+                // implementation's OpenAI client factory.
+                Arc::new(tddy_discovery::openai::OpenAiClientFactory),
             ));
 
         // TaskService — backed by the same registry as ConnectionService.
