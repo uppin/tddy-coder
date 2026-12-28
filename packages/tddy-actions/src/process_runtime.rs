@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use tddy_task::{
-    ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskRegistry, TaskStatus,
+use tddy_task_api::api::{
+    ChannelKind, Retention, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskLabels, TaskSpec,
+    TaskStatus, Tasks,
 };
 
 use crate::result_kind::apply_result_kind;
@@ -17,7 +18,7 @@ pub struct ProcessRuntime;
 
 impl ProcessRuntime {
     pub async fn spawn(
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         spec: ActionSpec,
         session_id: impl Into<String>,
     ) -> Result<Arc<TaskHandle>, crate::ActionError> {
@@ -25,7 +26,15 @@ impl ProcessRuntime {
         let channels = build_channels(&spec);
         let body = ProcessActionBody { spec };
         let kind = body.spec.kind.clone();
-        Ok(registry.spawn(body, kind, session_id, channels).await)
+        let task_spec = TaskSpec {
+            kind,
+            session_id: session_id.into(),
+            labels: TaskLabels::default(),
+            retention: Retention::Default,
+            channels,
+            with_log: false,
+        };
+        Ok(tasks.spawn_with(Box::new(body), task_spec).await)
     }
 }
 
@@ -166,12 +175,12 @@ impl TaskBody for ProcessActionBody {
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
-    use tddy_task::TaskRegistry;
+    use tddy_task_contract::MemTasks;
 
     #[tokio::test]
     async fn process_action_runs_echo_and_captures_stdout() {
         // Given
-        let registry = TaskRegistry::new();
+        let tasks = MemTasks::new();
         let spec = ActionSpec {
             id: "echo-test".into(),
             kind: "test".into(),
@@ -187,7 +196,7 @@ mod tests {
         };
 
         // When
-        let handle = ProcessRuntime::spawn(&registry, spec, "test-session")
+        let handle = ProcessRuntime::spawn(&tasks, spec, "test-session")
             .await
             .expect("spawn");
 
