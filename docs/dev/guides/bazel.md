@@ -241,8 +241,9 @@ A version there that `Cargo.lock` does not name is one the lock file is missing.
   its repo contents cache in it (`contents/`, the *extracted* toolchain and crates, ~2 GB with the
   tddy-fs set), so a new worktree does not even re-extract them.
 - `--disk_cache=~/.cache/bazel-disk-cache` — action outputs and test results. A second worktree reuses
-  the first one's compiled crates. It is collected **by age**: an entry unused for **2 days** goes, and a
-  hit makes it fresh again (`--experimental_disk_cache_gc_max_age`).
+  the first one's compiled crates. It is collected **by age and size**: an entry unused for **2 days**
+  goes, and beyond **20 GB** the least recently used ones go first
+  (`--experimental_disk_cache_gc_max_age`, `--experimental_disk_cache_gc_max_size`).
 
 Each worktree still has its own **output base**, 10–65 GB, under
 `~/.cache/bazel/_bazel_$USER/<hash>` (`~/Library/Caches/bazel/…` on macOS). After a host toolchain
@@ -257,13 +258,14 @@ runs the action again.
 |---|---|
 | `release <worktree>` | the output base of a worktree that was removed or cleared (absolute path). Its idle Bazel server is stopped first; the output base of a running build is kept |
 | `sweep` | every output base whose workspace is gone and which no Bazel server uses. An existing worktree's is never touched |
-| `trim` | disk-cache entries unused for longer than the maximum age |
+| `trim` | disk-cache entries unused for longer than the maximum age; when the cache is over its size limit, also the least recently used ones, down to what the last 10 minutes used. Between two trims the cache can go over the limit; the daemon trims every hour |
 | `gc` | `sweep`, then `trim` |
 | `watch` | `gc` every five minutes, until stopped |
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `TDDY_BAZEL_DISK_CACHE_MAX_AGE_HOURS` | `48` | the disk cache's maximum age |
+| `TDDY_BAZEL_DISK_CACHE_MAX_SIZE_MB` | `20480` | the disk cache's size limit, the 20 GB of `.bazelrc` |
 | `TDDY_BAZEL_FREE_DISK_FLOOR_GB` | `20` | emergency backstop: with less than this free, `trim` keeps only what the last 10 minutes used. `0` turns it off |
 | `TDDY_BAZEL_DISK_CACHE` | `~/.cache/bazel-disk-cache` | the disk cache to trim, when `user.bazelrc` moves it |
 
