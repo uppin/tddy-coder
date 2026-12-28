@@ -247,12 +247,15 @@ impl AFacilitatingDaemon {
     fn wires_a_split_agent_with_an_explorer_attached(&self) -> SplitAgentWiring {
         let spec = the_split_agent();
         let roster = a_roster_with_an_explorer_replacing("Grep");
-        let caller_token = self.tokens.signer().mint_access(&tddy_github::GitHubUser {
-            id: 4242,
-            login: "operator".to_string(),
-            avatar_url: String::new(),
-            name: "Operator".to_string(),
-        });
+        let caller_token =
+            self.tokens
+                .signer()
+                .mint_access(&tddy_github_session_token::GitHubUser {
+                    id: 4242,
+                    login: "operator".to_string(),
+                    avatar_url: String::new(),
+                    name: "Operator".to_string(),
+                });
         prepare_split_agent_wiring(
             &tddy_fs_testing::DiskFs,
             &spec,

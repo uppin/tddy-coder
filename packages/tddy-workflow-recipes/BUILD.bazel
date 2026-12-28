@@ -14,7 +14,7 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
-        "//packages/tddy-github",
+        "//packages/tddy-github/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-workflow",
     ],

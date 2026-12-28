@@ -193,11 +193,6 @@
       "to": "tddy-daemon-kernel"
     },
     {
-      "row": "P41",
-      "from": "tddy-app-debug",
-      "to": "tddy-github"
-    },
-    {
       "row": "P42",
       "from": "tddy-app-debug",
       "to": "tddy-projects"
@@ -471,11 +466,6 @@
       "row": "P107",
       "from": "tddy-daemon-kernel",
       "to": "tddy-discovery"
-    },
-    {
-      "row": "P108",
-      "from": "tddy-daemon-kernel",
-      "to": "tddy-github"
     },
     {
       "row": "P110",
@@ -788,11 +778,6 @@
       "to": "tddy-credentials"
     },
     {
-      "row": "P180",
-      "from": "tddy-github-inbox",
-      "to": "tddy-github"
-    },
-    {
       "row": "P181",
       "from": "tddy-host-roster",
       "to": "tddy-core"
@@ -1058,11 +1043,6 @@
       "to": "tddy-discovery"
     },
     {
-      "row": "P251",
-      "from": "tddy-session-activity",
-      "to": "tddy-github"
-    },
-    {
       "row": "P252",
       "from": "tddy-session-activity",
       "to": "tddy-projects"
@@ -1116,11 +1096,6 @@
       "row": "P262",
       "from": "tddy-session-agents",
       "to": "tddy-discovery"
-    },
-    {
-      "row": "P263",
-      "from": "tddy-session-agents",
-      "to": "tddy-github"
     },
     {
       "row": "P264",
@@ -1408,11 +1383,6 @@
       "to": "tddy-git"
     },
     {
-      "row": "P325",
-      "from": "tddy-session-split",
-      "to": "tddy-github"
-    },
-    {
       "row": "P326",
       "from": "tddy-session-split",
       "to": "tddy-host-service"
@@ -1458,11 +1428,6 @@
       "to": "tddy-core"
     },
     {
-      "row": "P338",
-      "from": "tddy-session-tool-client",
-      "to": "tddy-github"
-    },
-    {
       "row": "P340",
       "from": "tddy-session-worktree",
       "to": "tddy-changeset"
@@ -1501,11 +1466,6 @@
       "row": "P349",
       "from": "tddy-telegram",
       "to": "tddy-daemon-kernel"
-    },
-    {
-      "row": "P350",
-      "from": "tddy-telegram",
-      "to": "tddy-github"
     },
     {
       "row": "P352",
@@ -1678,11 +1638,6 @@
       "to": "tddy-git"
     },
     {
-      "row": "P393",
-      "from": "tddy-work-queue",
-      "to": "tddy-github"
-    },
-    {
       "row": "P394",
       "from": "tddy-work-queue",
       "to": "tddy-github-inbox"
@@ -1713,11 +1668,6 @@
       "to": "tddy-core"
     },
     {
-      "row": "P401",
-      "from": "tddy-workflow-recipes",
-      "to": "tddy-github"
-    },
-    {
       "row": "P402",
       "from": "tddy-worktree-service",
       "to": "tddy-core"
@@ -1726,11 +1676,6 @@
       "row": "P403",
       "from": "tddy-worktree-service",
       "to": "tddy-daemon-kernel"
-    },
-    {
-      "row": "P404",
-      "from": "tddy-worktree-service",
-      "to": "tddy-github"
     },
     {
       "row": "P405",

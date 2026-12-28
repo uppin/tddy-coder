@@ -47,7 +47,7 @@ tddy-task-idle = { path = "../tddy-task/idle" }
 # `AgentToolSockets` serves the daemon's roster over each user's socket, one endpoint per
 # connection, through the framing port the composition root passes in (`tddy-stdio` implements it).
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
-tddy-github = { path = "../tddy-github" }
+tddy-github-session-token = { path = "../tddy-github/session-token" }
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 
 [target.'cfg(unix)'.dependencies]

@@ -1,288 +1,14 @@
-//! GitHub REST PR API abstraction for orchestrate-pr-stack.
+//! The pull-request values and traits live in the crate's interface
+//! ([`tddy_github_api::api::pr_api`]); this path is kept so existing callers keep working. The
+//! real client and the search-qualifier builder below are the implementation.
 
-/// Resolved open PR reference.
-#[derive(Debug, Clone)]
-pub struct PrRef {
-    pub number: u64,
-    pub head_sha: String,
-    pub base_branch: String,
-    pub url: String,
-}
+use tddy_core::WorkflowError;
+use tddy_fs_contract::Fs;
 
-/// Live GitHub state of a PR, surfaced on the PR-Stack Chat Screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PrState {
-    Open,
-    Merged,
-    Closed,
-    Draft,
-}
+pub use tddy_github_api::api::pr_api::*;
 
-/// A PR (open, merged, or closed) resolved by head branch, with its derived state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrView {
-    pub number: u64,
-    pub url: String,
-    pub state: PrState,
-}
-
-/// Outcome of resolving a PR by head branch.
-///
-/// The distinction between [`Self::NotFound`] and [`Self::Unavailable`] is the point: a lookup that
-/// could not be performed (no credential, rate limit, transport error) must never read as "this
-/// branch has no PR" — that silent conflation is why a live open PR stayed invisible on the
-/// PR-Stack screen. Because every outcome is a value, a lookup can never fail the caller's RPC.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PrLookupOutcome {
-    /// A PR (open, merged, or closed) exists for the head branch.
-    Found(PrView),
-    /// GitHub was queried and reported no PR for the head branch.
-    NotFound,
-    /// The lookup could not be performed; carries an operator-facing reason.
-    Unavailable(String),
-}
-
-/// Qualify a head branch as GitHub's `head` filter requires: `owner:branch`.
-///
-/// `GET /repos/{owner}/{repo}/pulls?head=…` **ignores** an unqualified value rather than rejecting
-/// it, returning the repository's whole PR list — so an unqualified head makes `arr.first()` an
-/// arbitrary, unrelated PR. `repo` is `owner/name`; only the owner segment prefixes the head.
-///
-/// An already-qualified head is returned unchanged (qualifying twice matches nothing), and a `repo`
-/// with no owner segment yields the bare branch — inventing an owner would query another repository.
-#[must_use]
-pub fn qualified_head(repo: &str, branch: &str) -> String {
-    if branch.contains(':') {
-        return branch.to_string();
-    }
-    match repo.split_once('/') {
-        Some((owner, _)) if !owner.is_empty() => format!("{owner}:{branch}"),
-        _ => branch.to_string(),
-    }
-}
-
-/// Derive the displayed `PrState` from GitHub's PR fields.
-///
-/// A closed PR with a `merged_at` timestamp is merged; a closed PR without one was closed
-/// unmerged. An open PR marked `draft` is a draft; otherwise it is open.
-pub fn pr_state_from_github(state: &str, merged_at: Option<&str>, draft: bool) -> PrState {
-    match state {
-        "closed" if merged_at.is_some() => PrState::Merged,
-        "closed" => PrState::Closed,
-        _ if draft => PrState::Draft,
-        _ => PrState::Open,
-    }
-}
-
-/// Abstraction over GitHub REST PR operations. Allows stubbing in tests.
-pub trait GithubPrApi: Send + Sync {
-    /// Find open PR whose head matches `head_branch` (format: `owner:branch`).
-    fn get_open_pr(&self, head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError>;
-
-    /// Find the PR (open, merged, or closed) whose head matches `head_branch`, with its derived
-    /// state. `head_branch` may be a bare branch — implementations qualify it (see
-    /// [`qualified_head`]).
-    ///
-    /// Every outcome is a value, including "could not look up" ([`PrLookupOutcome::Unavailable`]),
-    /// so a display-path caller can degrade the PR field without failing its own call.
-    fn get_pr_by_head(&self, head_branch: &str) -> PrLookupOutcome;
-
-    /// Merge PR by number; returns the merge commit SHA.
-    fn merge_pr(&self, number: u64) -> Result<String, tddy_core::WorkflowError>;
-
-    /// PATCH the base branch of an open PR.
-    fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), tddy_core::WorkflowError>;
-
-    /// Create a new PR; returns the PR number.
-    fn create_pr(
-        &self,
-        head: &str,
-        base: &str,
-        title: &str,
-        body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError>;
-
-    /// Disable auto-merge on a PR (e.g. after repoint to avoid premature merge).
-    fn disable_auto_merge(&self, number: u64) -> Result<(), tddy_core::WorkflowError>;
-
-    /// Close a PR without merging (PATCH `{"state":"closed"}`).
-    fn close_pr(&self, number: u64) -> Result<(), tddy_core::WorkflowError>;
-}
-
-/// One pull request in full, as `GET /repos/{repo}/pulls/{number}` reports it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrDetail {
-    pub number: u64,
-    pub url: String,
-    pub title: String,
-    pub body: String,
-    pub state: PrState,
-    pub base_branch: String,
-    pub head_branch: String,
-    pub head_sha: String,
-    /// The merge commit, once merged — `null` before.
-    pub merge_commit_sha: Option<String>,
-    /// GitHub reports `null` while it is still computing mergeability.
-    pub mergeable: Option<bool>,
-    pub mergeable_state: String,
-    pub additions: u64,
-    pub deletions: u64,
-    pub changed_files: u64,
-}
-
-/// One file a PR touches.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrFile {
-    pub path: String,
-    /// GitHub's own vocabulary: `added` / `modified` / `removed` / `renamed` / …
-    pub status: String,
-}
-
-/// One check run against a PR's head commit.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct CheckRun {
-    /// GitHub's check-run id (`0` where a caller built one without it).
-    pub id: u64,
-    pub name: String,
-    /// Whether the run is queued, running or done.
-    pub status: CheckStatus,
-    /// `success` / `failure` / `neutral` / `cancelled` / `timed_out` / `action_required`, or
-    /// empty while the run is still in progress.
-    pub conclusion: String,
-    /// ISO-8601, once the run started.
-    pub started_at: Option<String>,
-    /// ISO-8601, once the run completed.
-    pub completed_at: Option<String>,
-    /// The run's page (logs and annotations).
-    pub details_url: String,
-}
-
-/// A check run's lifecycle, as GitHub's `status` field names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum CheckStatus {
-    #[default]
-    Queued,
-    InProgress,
-    Completed,
-}
-
-/// One submitted review on a PR.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrReview {
-    /// GitHub's review id — what a reply or a dismissal addresses.
-    pub id: u64,
-    pub author: String,
-    /// `APPROVED` / `CHANGES_REQUESTED` / `COMMENTED` / `DISMISSED`.
-    pub state: String,
-    pub body: String,
-    pub submitted_at: String,
-}
-
-/// One review comment anchored to a diff position.
-///
-/// `id` and `in_reply_to_id` are what make thread reconstruction possible: the REST API returns a
-/// flat list, and a thread is a root comment plus every comment whose `in_reply_to_id` chains back
-/// to it. There is deliberately no `resolved` field — thread resolution is exposed only by the
-/// GraphQL API, and inventing the value here would be a guess.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrReviewComment {
-    pub id: u64,
-    pub in_reply_to_id: Option<u64>,
-    pub author: String,
-    pub body: String,
-    pub path: String,
-    /// `None` for a comment on an outdated diff position.
-    pub line: Option<u64>,
-    pub diff_hunk: String,
-    pub created_at: String,
-}
-
-/// One conversation (issue-level) comment on a PR.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrIssueComment {
-    /// GitHub's comment id — what an edit or a reaction addresses.
-    pub id: u64,
-    pub author: String,
-    pub body: String,
-    pub created_at: String,
-}
-
-/// A PR search, always scoped to one repository.
-///
-/// `repo` is set by the caller from the orchestrator's own remote, never by the agent — a search is
-/// a read of *this* repository's PRs, not a way to reach another one.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrSearchQuery {
-    pub repo: String,
-    /// Free text matched against title and body; `None` matches every PR in scope.
-    pub text: Option<String>,
-    /// `open` / `closed` / `merged` / `all`.
-    pub state: String,
-    pub author: Option<String>,
-    pub base: Option<String>,
-    pub limit: u32,
-}
-
-/// One search hit.
-///
-/// `GET /search/issues` reports no head or base branch, so neither is present here: a caller that
-/// needs the branches follows up with [`GithubPrInsightApi::get_pr`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrSearchHit {
-    pub number: u64,
-    pub title: String,
-    pub state: String,
-    pub draft: bool,
-    pub author: String,
-    pub url: String,
-    pub updated_at: String,
-}
-
-/// Reads that let an operator inspect a pull request, plus the one write that keeps a stack node's
-/// title and body in step with its PR.
-///
-/// A **sibling** of [`GithubPrApi`] rather than more methods on it: the eight hand-written fakes
-/// that implement `GithubPrApi` today care only about lifecycle operations, and widening that trait
-/// would force every one of them to grow stubs for reads it never exercises.
-pub trait GithubPrInsightApi: Send + Sync {
-    /// `GET /repos/{repo}/pulls/{number}`.
-    fn get_pr(&self, number: u64) -> Result<PrDetail, tddy_core::WorkflowError>;
-
-    /// `GET /repos/{repo}/pulls/{number}/files`.
-    fn list_pr_files(&self, number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError>;
-
-    /// `GET /repos/{repo}/commits/{head_sha}/check-runs`.
-    fn list_check_runs(&self, head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError>;
-
-    /// `GET /repos/{repo}/pulls/{number}/reviews`.
-    fn list_reviews(&self, number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError>;
-
-    /// `GET /repos/{repo}/pulls/{number}/comments` — diff-anchored review comments, flat.
-    fn list_review_comments(
-        &self,
-        number: u64,
-    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError>;
-
-    /// `GET /repos/{repo}/issues/{number}/comments` — conversation comments.
-    fn list_issue_comments(
-        &self,
-        number: u64,
-    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError>;
-
-    /// `GET /search/issues` with `repo:` and `is:pr` qualifiers.
-    fn search_prs(
-        &self,
-        query: &PrSearchQuery,
-    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError>;
-
-    /// `PATCH /repos/{repo}/pulls/{number}` with whichever of title/body is present.
-    fn patch_pr_title_body(
-        &self,
-        number: u64,
-        title: Option<&str>,
-        body: Option<&str>,
-    ) -> Result<(), tddy_core::WorkflowError>;
-}
+use crate::github_rest_common;
+use tddy_core::toolcall::request_github_token_from_session;
 
 /// Where a [`RealGithubPrApi`] gets its credential. There is no environment variant, and there must
 /// never be one: a caller acting for a project must not silently authenticate as whoever exported
@@ -303,7 +29,7 @@ enum TokenSource {
 }
 
 /// `tddy_core::toolcall::request_github_token_from_session`, from a synchronous caller.
-fn ask_the_session_host(fs: &dyn tddy_fs_contract::Fs) -> Result<String, String> {
+fn ask_the_session_host(fs: &dyn Fs) -> Result<String, String> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -311,7 +37,7 @@ fn ask_the_session_host(fs: &dyn tddy_fs_contract::Fs) -> Result<String, String>
                     .enable_all()
                     .build()
                     .map_err(|e| format!("could not ask the session host for a GitHub token: {e}"))?
-                    .block_on(tddy_core::toolcall::request_github_token_from_session(fs))
+                    .block_on(request_github_token_from_session(fs))
             })
             .join()
             .map_err(|_| "asking the session host for a GitHub token panicked".to_string())?
@@ -323,7 +49,7 @@ fn ask_the_session_host(fs: &dyn tddy_fs_contract::Fs) -> Result<String, String>
 pub struct RealGithubPrApi {
     pub repo: String,
     /// The filesystem the curl transport's request and response files go through.
-    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    pub(crate) fs: std::sync::Arc<dyn Fs>,
     token: TokenSource,
     /// Root of the REST API — [`GITHUB_API_BASE`](crate::github_rest_common::GITHUB_API_BASE) unless
     /// [`Self::with_api_base`] names another. A value, never an environment variable.
@@ -334,7 +60,7 @@ impl RealGithubPrApi {
     /// Authenticate with an explicitly supplied token — the one resolved for the account the
     /// project is assigned (`tddy_accounts::acting_identity`).
     pub fn with_token(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        fs: std::sync::Arc<dyn Fs>,
         repo: impl Into<String>,
         token: impl Into<String>,
     ) -> Self {
@@ -342,7 +68,7 @@ impl RealGithubPrApi {
             fs,
             repo: repo.into(),
             token: TokenSource::Explicit(token.into()),
-            api_base: crate::github_rest_common::GITHUB_API_BASE.to_string(),
+            api_base: github_rest_common::GITHUB_API_BASE.to_string(),
         }
     }
 
@@ -351,15 +77,12 @@ impl RealGithubPrApi {
     /// `GithubPrApi`, and so that if it does reach one anyway, every authenticated operation
     /// returns an error naming that no account is resolved instead of reaching for an ambient
     /// credential.
-    pub fn without_credential(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        repo: impl Into<String>,
-    ) -> Self {
+    pub fn without_credential(fs: std::sync::Arc<dyn Fs>, repo: impl Into<String>) -> Self {
         Self {
             fs,
             repo: repo.into(),
             token: TokenSource::Absent,
-            api_base: crate::github_rest_common::GITHUB_API_BASE.to_string(),
+            api_base: github_rest_common::GITHUB_API_BASE.to_string(),
         }
     }
 
@@ -367,7 +90,7 @@ impl RealGithubPrApi {
     /// reason `ask` fails with reaches the caller verbatim, prefixed by the operation that needed
     /// it. There is no environment behind it.
     pub fn asking(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        fs: std::sync::Arc<dyn Fs>,
         repo: impl Into<String>,
         ask: impl Fn() -> Result<String, String> + Send + Sync + 'static,
     ) -> Self {
@@ -378,7 +101,7 @@ impl RealGithubPrApi {
                 ask: Box::new(ask),
                 answered: std::sync::OnceLock::new(),
             },
-            api_base: crate::github_rest_common::GITHUB_API_BASE.to_string(),
+            api_base: github_rest_common::GITHUB_API_BASE.to_string(),
         }
     }
 
@@ -396,10 +119,7 @@ impl RealGithubPrApi {
     /// The ask is sync, so it runs on a thread and runtime of its own: it is safe to be reached from
     /// an async task (and from a runtime thread), and it never depends on the caller's runtime
     /// making progress while the caller waits.
-    pub fn asking_the_session_host(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        repo: impl Into<String>,
-    ) -> Self {
+    pub fn asking_the_session_host(fs: std::sync::Arc<dyn Fs>, repo: impl Into<String>) -> Self {
         let asked_through = std::sync::Arc::clone(&fs);
         Self::asking(fs, repo, move || ask_the_session_host(&*asked_through))
     }
@@ -427,9 +147,9 @@ impl RealGithubPrApi {
     }
 
     /// [`Self::resolve_token`] as a `WorkflowError`, for the operations that fail closed.
-    pub(crate) fn require_token(&self, op: &str) -> Result<String, tddy_core::WorkflowError> {
+    pub(crate) fn require_token(&self, op: &str) -> Result<String, WorkflowError> {
         self.resolve_token()
-            .map_err(|reason| tddy_core::WorkflowError::WriteFailed(format!("{op}: {reason}")))
+            .map_err(|reason| WorkflowError::WriteFailed(format!("{op}: {reason}")))
     }
 }
 
@@ -454,10 +174,7 @@ mod tests {
     }
 
     impl GithubPrApi for MockGithubPrApi {
-        fn get_open_pr(
-            &self,
-            head_branch: &str,
-        ) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+        fn get_open_pr(&self, head_branch: &str) -> Result<Option<PrRef>, WorkflowError> {
             self.get_open_pr_calls
                 .lock()
                 .unwrap()
@@ -476,14 +193,10 @@ mod tests {
                 state: PrState::Open,
             })
         }
-        fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
+        fn merge_pr(&self, _number: u64) -> Result<String, WorkflowError> {
             Ok("merge-sha-abc".to_string())
         }
-        fn patch_pr_base(
-            &self,
-            _number: u64,
-            _new_base: &str,
-        ) -> Result<(), tddy_core::WorkflowError> {
+        fn patch_pr_base(&self, _number: u64, _new_base: &str) -> Result<(), WorkflowError> {
             Ok(())
         }
         fn create_pr(
@@ -492,13 +205,13 @@ mod tests {
             _base: &str,
             _title: &str,
             _body: &str,
-        ) -> Result<u64, tddy_core::WorkflowError> {
+        ) -> Result<u64, WorkflowError> {
             Ok(99)
         }
-        fn disable_auto_merge(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+        fn disable_auto_merge(&self, _number: u64) -> Result<(), WorkflowError> {
             Ok(())
         }
-        fn close_pr(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
+        fn close_pr(&self, number: u64) -> Result<(), WorkflowError> {
             self.close_pr_calls.lock().unwrap().push(number);
             Ok(())
         }
@@ -742,36 +455,6 @@ mod tests {
     }
 }
 
-/// Extract `owner/repo` from a git remote URL (SSH or HTTPS).
-///
-/// Handles:
-/// - `git@github.com:owner/repo.git`
-/// - `https://github.com/owner/repo.git`
-/// - `https://github.com/owner/repo`
-pub fn owner_repo_from_remote_url(remote_url: &str) -> Option<String> {
-    let url = remote_url.trim();
-    // SSH: git@github.com:owner/repo.git
-    if let Some(rest) = url.strip_prefix("git@github.com:") {
-        let owner_repo = rest.trim_end_matches(".git");
-        if owner_repo.contains('/') {
-            return Some(owner_repo.to_string());
-        }
-        return None;
-    }
-    // HTTPS: https://github.com/owner/repo[.git]
-    if let Some(rest) = url
-        .strip_prefix("https://github.com/")
-        .or_else(|| url.strip_prefix("http://github.com/"))
-    {
-        let owner_repo = rest.trim_end_matches(".git").trim_end_matches('/');
-        if owner_repo.contains('/') {
-            return Some(owner_repo.to_string());
-        }
-        return None;
-    }
-    None
-}
-
 #[cfg(test)]
 mod real_impl_tests {
     use super::*;
@@ -879,12 +562,12 @@ mod real_impl_tests {
 }
 
 impl GithubPrApi for RealGithubPrApi {
-    fn get_open_pr(&self, head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+    fn get_open_pr(&self, head_branch: &str) -> Result<Option<PrRef>, WorkflowError> {
         let token = self.require_token("RealGithubPrApi::get_open_pr")?;
         // Unqualified, GitHub ignores the filter and returns every open PR — `arr.first()` below
         // would then repoint or merge an arbitrary PR.
         let head = qualified_head(&self.repo, head_branch);
-        let body = crate::github_rest_common::curl_github_get_json_with_token(
+        let body = github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -893,18 +576,16 @@ impl GithubPrApi for RealGithubPrApi {
             &token,
         )?;
         let items: serde_json::Value = serde_json::from_str(&body).map_err(|e| {
-            tddy_core::WorkflowError::WriteFailed(format!("get_open_pr: JSON parse error: {e}"))
+            WorkflowError::WriteFailed(format!("get_open_pr: JSON parse error: {e}"))
         })?;
         let arr = items.as_array().ok_or_else(|| {
-            tddy_core::WorkflowError::WriteFailed(format!(
-                "get_open_pr: expected array, got: {body}"
-            ))
+            WorkflowError::WriteFailed(format!("get_open_pr: expected array, got: {body}"))
         })?;
         let Some(pr) = arr.first() else {
             return Ok(None);
         };
         let number = pr.get("number").and_then(|n| n.as_u64()).ok_or_else(|| {
-            tddy_core::WorkflowError::WriteFailed(format!("get_open_pr: missing number in {pr}"))
+            WorkflowError::WriteFailed(format!("get_open_pr: missing number in {pr}"))
         })?;
         let head_sha = pr
             .pointer("/head/sha")
@@ -936,7 +617,7 @@ impl GithubPrApi for RealGithubPrApi {
         };
         // Unqualified, GitHub ignores the filter and returns the whole PR list.
         let head = qualified_head(&self.repo, head_branch);
-        let body = match crate::github_rest_common::curl_github_get_json_with_token(
+        let body = match github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -981,9 +662,9 @@ impl GithubPrApi for RealGithubPrApi {
         })
     }
 
-    fn merge_pr(&self, number: u64) -> Result<String, tddy_core::WorkflowError> {
+    fn merge_pr(&self, number: u64) -> Result<String, WorkflowError> {
         let token = self.require_token("RealGithubPrApi::merge_pr")?;
-        let body = crate::github_rest_common::curl_github_put_json_with_token(
+        let body = github_rest_common::curl_github_put_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -991,19 +672,18 @@ impl GithubPrApi for RealGithubPrApi {
             r#"{"merge_method":"merge"}"#,
             &token,
         )?;
-        let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| {
-            tddy_core::WorkflowError::WriteFailed(format!("merge_pr: JSON parse: {e}"))
-        })?;
+        let v: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|e| WorkflowError::WriteFailed(format!("merge_pr: JSON parse: {e}")))?;
         Ok(v.get("sha")
             .and_then(|s| s.as_str())
             .unwrap_or("")
             .to_string())
     }
 
-    fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+    fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), WorkflowError> {
         let token = self.require_token("RealGithubPrApi::patch_pr_base")?;
         let body = serde_json::json!({ "base": new_base }).to_string();
-        crate::github_rest_common::curl_github_patch_json_with_token(
+        github_rest_common::curl_github_patch_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1020,7 +700,7 @@ impl GithubPrApi for RealGithubPrApi {
         base: &str,
         title: &str,
         body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError> {
+    ) -> Result<u64, WorkflowError> {
         let payload = serde_json::json!({
             "head": head,
             "base": base,
@@ -1029,7 +709,7 @@ impl GithubPrApi for RealGithubPrApi {
         })
         .to_string();
         let token = self.require_token("RealGithubPrApi::create_pr")?;
-        let resp = crate::github_rest_common::curl_github_post_json_with_token(
+        let resp = github_rest_common::curl_github_post_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1037,24 +717,21 @@ impl GithubPrApi for RealGithubPrApi {
             &payload,
             &token,
         )?;
-        let v: serde_json::Value = serde_json::from_str(&resp).map_err(|e| {
-            tddy_core::WorkflowError::WriteFailed(format!("create_pr: JSON parse: {e}"))
-        })?;
+        let v: serde_json::Value = serde_json::from_str(&resp)
+            .map_err(|e| WorkflowError::WriteFailed(format!("create_pr: JSON parse: {e}")))?;
         v.get("number").and_then(|n| n.as_u64()).ok_or_else(|| {
-            tddy_core::WorkflowError::WriteFailed(format!(
-                "create_pr: missing number in response: {resp}"
-            ))
+            WorkflowError::WriteFailed(format!("create_pr: missing number in response: {resp}"))
         })
     }
 
-    fn disable_auto_merge(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn disable_auto_merge(&self, number: u64) -> Result<(), WorkflowError> {
         // GitHub REST API: DELETE /repos/{repo}/pulls/{number}/merge-queue is not standard;
         // use the GraphQL mutation disablePullRequestAutoMerge — but for simplicity we patch
         // the PR to set auto_merge off via the REST API.
         // If the endpoint is unavailable, we best-effort ignore the error.
         let token = self.require_token("RealGithubPrApi::disable_auto_merge")?;
         let body = serde_json::json!({ "auto_merge": null }).to_string();
-        let _ = crate::github_rest_common::curl_github_patch_json_with_token(
+        let _ = github_rest_common::curl_github_patch_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1065,10 +742,10 @@ impl GithubPrApi for RealGithubPrApi {
         Ok(())
     }
 
-    fn close_pr(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn close_pr(&self, number: u64) -> Result<(), WorkflowError> {
         let token = self.require_token("RealGithubPrApi::close_pr")?;
         let body = serde_json::json!({ "state": "closed" }).to_string();
-        crate::github_rest_common::curl_github_patch_json_with_token(
+        github_rest_common::curl_github_patch_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1087,12 +764,12 @@ impl GithubPrApi for RealGithubPrApi {
 /// page would be indistinguishable from there being no second page.
 const PER_PAGE: &str = "100";
 
-fn json_err(op: &str, detail: impl std::fmt::Display) -> tddy_core::WorkflowError {
-    tddy_core::WorkflowError::WriteFailed(format!("{op}: {detail}"))
+fn json_err(op: &str, detail: impl std::fmt::Display) -> WorkflowError {
+    WorkflowError::WriteFailed(format!("{op}: {detail}"))
 }
 
 /// Parse a response body that must be a JSON array.
-fn json_array(op: &str, body: &str) -> Result<Vec<serde_json::Value>, tddy_core::WorkflowError> {
+fn json_array(op: &str, body: &str) -> Result<Vec<serde_json::Value>, WorkflowError> {
     let value: serde_json::Value =
         serde_json::from_str(body).map_err(|e| json_err(op, format!("JSON parse error: {e}")))?;
     match value {
@@ -1110,26 +787,20 @@ fn json_str(item: &serde_json::Value, field: &str) -> String {
         .to_string()
 }
 
-/// A nested string field addressed by JSON pointer, with the same "`null` reads as `""`" rule as
-/// [`json_str`].
-fn json_pointer(item: &serde_json::Value, path: &str) -> String {
-    item.pointer(path)
+/// The author login of an item that carries a `user` object; `""` for a comment whose author's
+/// account is gone (GitHub reports `null` there).
+fn json_author(item: &serde_json::Value) -> String {
+    item.pointer("/user/login")
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string()
 }
 
-/// The author login of an item that carries a `user` object; `""` for a comment whose author's
-/// account is gone (GitHub reports `null` there).
-fn json_author(item: &serde_json::Value) -> String {
-    json_pointer(item, "/user/login")
-}
-
 impl GithubPrInsightApi for RealGithubPrApi {
-    fn get_pr(&self, number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
+    fn get_pr(&self, number: u64) -> Result<PrDetail, WorkflowError> {
         const OP: &str = "RealGithubPrApi::get_pr";
         let token = self.require_token(OP)?;
-        let body = crate::github_rest_common::curl_github_get_json_with_token(
+        let body = github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1140,10 +811,10 @@ impl GithubPrInsightApi for RealGithubPrApi {
         crate::pr_json::parse_pr_body(&body).map_err(|e| json_err(OP, e))
     }
 
-    fn list_pr_files(&self, number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError> {
+    fn list_pr_files(&self, number: u64) -> Result<Vec<PrFile>, WorkflowError> {
         const OP: &str = "RealGithubPrApi::list_pr_files";
         let token = self.require_token(OP)?;
-        let body = crate::github_rest_common::curl_github_get_json_with_token(
+        let body = github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1160,10 +831,10 @@ impl GithubPrInsightApi for RealGithubPrApi {
             .collect())
     }
 
-    fn list_check_runs(&self, head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError> {
+    fn list_check_runs(&self, head_sha: &str) -> Result<Vec<CheckRun>, WorkflowError> {
         const OP: &str = "RealGithubPrApi::list_check_runs";
         let token = self.require_token(OP)?;
-        let body = crate::github_rest_common::curl_github_get_json_with_token(
+        let body = github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1174,10 +845,10 @@ impl GithubPrInsightApi for RealGithubPrApi {
         crate::check_runs::parse_check_runs(&body).map_err(|e| json_err(OP, e))
     }
 
-    fn list_reviews(&self, number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError> {
+    fn list_reviews(&self, number: u64) -> Result<Vec<PrReview>, WorkflowError> {
         const OP: &str = "RealGithubPrApi::list_reviews";
         let token = self.require_token(OP)?;
-        let body = crate::github_rest_common::curl_github_get_json_with_token(
+        let body = github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1188,13 +859,10 @@ impl GithubPrInsightApi for RealGithubPrApi {
         crate::pr_json::parse_reviews(&body).map_err(|e| json_err(OP, e))
     }
 
-    fn list_review_comments(
-        &self,
-        number: u64,
-    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError> {
+    fn list_review_comments(&self, number: u64) -> Result<Vec<PrReviewComment>, WorkflowError> {
         const OP: &str = "RealGithubPrApi::list_review_comments";
         let token = self.require_token(OP)?;
-        let body = crate::github_rest_common::curl_github_get_json_with_token(
+        let body = github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1205,14 +873,11 @@ impl GithubPrInsightApi for RealGithubPrApi {
         crate::pr_json::parse_review_comments(&body).map_err(|e| json_err(OP, e))
     }
 
-    fn list_issue_comments(
-        &self,
-        number: u64,
-    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError> {
+    fn list_issue_comments(&self, number: u64) -> Result<Vec<PrIssueComment>, WorkflowError> {
         const OP: &str = "RealGithubPrApi::list_issue_comments";
         let token = self.require_token(OP)?;
         // A PR's conversation comments live on its issue, not on the pull resource.
-        let body = crate::github_rest_common::curl_github_get_json_with_token(
+        let body = github_rest_common::curl_github_get_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1223,17 +888,14 @@ impl GithubPrInsightApi for RealGithubPrApi {
         crate::pr_json::parse_issue_comments(&body).map_err(|e| json_err(OP, e))
     }
 
-    fn search_prs(
-        &self,
-        query: &PrSearchQuery,
-    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError> {
+    fn search_prs(&self, query: &PrSearchQuery) -> Result<Vec<PrSearchHit>, WorkflowError> {
         const OP: &str = "RealGithubPrApi::search_prs";
         let token = self.require_token(OP)?;
         let q = search_qualifiers(OP, query)?;
         let per_page = query.limit.to_string();
         // `/search/issues` is not under `/repos/{owner}/{repo}/` — the repository is a `repo:`
         // qualifier inside `q`, which is why this call needs the absolute-path helper.
-        let body = crate::github_rest_common::curl_github_get_json_absolute_path(
+        let body = github_rest_common::curl_github_get_json_absolute_path(
             &*self.fs,
             &self.api_base,
             "search/issues",
@@ -1271,7 +933,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         number: u64,
         title: Option<&str>,
         body: Option<&str>,
-    ) -> Result<(), tddy_core::WorkflowError> {
+    ) -> Result<(), WorkflowError> {
         const OP: &str = "RealGithubPrApi::patch_pr_title_body";
         // Only the fields the caller named are sent: restating an unchanged body would overwrite
         // whatever had been edited on GitHub in the meantime.
@@ -1310,7 +972,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         }
 
         let token = self.require_token(OP)?;
-        crate::github_rest_common::curl_github_patch_json_with_token(
+        github_rest_common::curl_github_patch_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
@@ -1329,11 +991,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
 /// GitHub *ORs* repeated `repo:` qualifiers, which is how a search scoped to one repository would
 /// come to read another one with the operator's own credential. Neither a GitHub login nor a git
 /// branch name may contain either character, so no legitimate value is refused here.
-fn scoped_value<'v>(
-    op: &str,
-    field: &str,
-    value: &'v str,
-) -> Result<&'v str, tddy_core::WorkflowError> {
+fn scoped_value<'v>(op: &str, field: &str, value: &'v str) -> Result<&'v str, WorkflowError> {
     let value = value.trim();
     if value.contains(':') || value.split_whitespace().count() > 1 {
         return Err(json_err(
@@ -1357,7 +1015,7 @@ fn scoped_value<'v>(
 ///
 /// `closed` maps to GitHub's `is:closed`, which by its own definition also matches merged PRs; ask
 /// for `merged` when only merged ones are wanted.
-fn search_qualifiers(op: &str, query: &PrSearchQuery) -> Result<String, tddy_core::WorkflowError> {
+fn search_qualifiers(op: &str, query: &PrSearchQuery) -> Result<String, WorkflowError> {
     let mut qualifiers = vec![format!("repo:{}", query.repo), "is:pr".to_string()];
     match query.state.as_str() {
         "open" => qualifiers.push("is:open".to_string()),

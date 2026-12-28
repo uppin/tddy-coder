@@ -328,6 +328,11 @@
       "class": "deep_module",
       "note": "GitHub OAuth provider with stub for testing"
     },
+    "tddy-github/session-token": {
+      "path": "packages/tddy-github/session-token",
+      "class": "library",
+      "note": "The session token's v2 format, signer, verifier, claims and lifetimes \u2014 stateless crypto with no I/O, re-exported by tddy-github"
+    },
     "tddy-github-inbox": {
       "path": "packages/tddy-github-inbox",
       "class": "deep_module",

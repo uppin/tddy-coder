@@ -152,8 +152,8 @@ pub fn seed_repository(repo_path: &Path) {
     local_git(repo_path, &["commit", "-m", "seed"]);
 }
 
-pub fn a_github_user(login: &str) -> tddy_github::GitHubUser {
-    tddy_github::GitHubUser {
+pub fn a_github_user(login: &str) -> tddy_github_session_token::GitHubUser {
+    tddy_github_session_token::GitHubUser {
         id: 1,
         login: login.to_string(),
         avatar_url: String::new(),

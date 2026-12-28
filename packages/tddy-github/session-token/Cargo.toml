@@ -1,0 +1,17 @@
+[package]
+name = "tddy-github-session-token"
+version = "0.1.0"
+edition = "2021"
+description = "The session-token library: v2 token format, signer, verifier, claims and lifetimes, with no I/O"
+
+[lib]
+name = "tddy_github_session_token"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+ed25519-dalek = { version = "2.2", features = ["pkcs8"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"

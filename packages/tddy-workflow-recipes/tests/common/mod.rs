@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
-use tddy_github::pr_api::{
+use tddy_github_api::api::pr_api::{
     CheckRun, GithubPrApi, GithubPrInsightApi, PrDetail, PrFile, PrIssueComment, PrLookupOutcome,
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery, PrState, PrView,
 };

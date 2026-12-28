@@ -1,4 +1,6 @@
-//! Shared GitHub REST API constants and curl transport for **tddy-workflow-recipes** and consumers (e.g. **tddy-tools**).
+//! The GitHub REST constants live in the crate's interface
+//! ([`tddy_github_api::api::github_rest_common`]); this path is kept so existing callers keep
+//! working. The curl transport is the implementation.
 //!
 //! No function in here resolves a credential. A token reaches a call only by being passed to it, and
 //! a blank one is refused before curl runs: which GitHub account acts is decided by the project's
@@ -6,31 +8,21 @@
 //!
 //! Keep `Accept` and `X-GitHub-Api-Version` in sync across merge-pr curl and tddy-tools GitHub PR helpers.
 
-/// GitHub REST API version header value (REST API v2022-11-28).
-pub const GITHUB_API_VERSION: &str = "2022-11-28";
+use tddy_core::WorkflowError;
+use tddy_fs_contract::Fs;
 
-/// Required `Accept` header for GitHub REST JSON responses.
-pub const GITHUB_ACCEPT: &str = "application/vnd.github+json";
-
-/// `User-Agent` for merge-pr workflow curl calls (historical identifier).
-pub const USER_AGENT_MERGE_PR: &str = "tddy-coder-workflow-recipes";
-
-/// `User-Agent` for **tddy-tools** GitHub PR MCP / REST calls.
-pub const USER_AGENT_TDDY_TOOLS: &str = "tddy-tools";
+pub use tddy_github_api::api::github_rest_common::{
+    GITHUB_ACCEPT, GITHUB_API_BASE, GITHUB_API_VERSION, USER_AGENT_MERGE_PR, USER_AGENT_TDDY_TOOLS,
+};
 
 /// Refuse a blank credential before any process is spawned — an empty `Authorization: Bearer`
 /// header is not "unauthenticated", it is a request that fails at GitHub with a less useful reason.
-fn require_token(op: &str, token: &str) -> Result<(), tddy_core::WorkflowError> {
+fn require_token(op: &str, token: &str) -> Result<(), WorkflowError> {
     if token.trim().is_empty() {
         return Err(curl_err(format!("{op}: no GitHub token supplied")));
     }
     Ok(())
 }
-
-/// Root of the GitHub REST API. Every call in this module is built from a base the caller names —
-/// this one in production, a local listener where a test stands in for GitHub — never from the
-/// environment.
-pub const GITHUB_API_BASE: &str = "https://api.github.com";
 
 fn github_api_url(api_base: &str, repo: &str, path: &str) -> String {
     format!("{}/repos/{repo}/{path}", api_base.trim_end_matches('/'))
@@ -40,17 +32,17 @@ fn temp_github_path(prefix: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("{prefix}-{}.json", uuid::Uuid::new_v4()))
 }
 
-fn curl_err(msg: impl Into<String>) -> tddy_core::WorkflowError {
-    tddy_core::WorkflowError::WriteFailed(msg.into())
+fn curl_err(msg: impl Into<String>) -> WorkflowError {
+    WorkflowError::WriteFailed(msg.into())
 }
 
 fn run_curl_json_body(
-    fs: &dyn tddy_fs_contract::Fs,
+    fs: &dyn Fs,
     url: &str,
     method: &str,
     body: &str,
     token: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, WorkflowError> {
     require_token(&format!("GitHub {method}"), token)?;
     let body_path = temp_github_path("tddy-gh-req-body");
     let out_path = temp_github_path("tddy-gh-resp");
@@ -109,39 +101,39 @@ fn run_curl_json_body(
 
 /// HTTP PATCH with a JSON body string, returns the response body, authenticated as `token`.
 pub fn curl_github_patch_json_with_token(
-    fs: &dyn tddy_fs_contract::Fs,
+    fs: &dyn Fs,
     api_base: &str,
     repo: &str,
     path: &str,
     body: &str,
     token: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, WorkflowError> {
     let url = github_api_url(api_base, repo, path);
     run_curl_json_body(fs, &url, "PATCH", body, token)
 }
 
 /// HTTP POST with a JSON body string (see [`curl_github_patch_json_with_token`]).
 pub fn curl_github_post_json_with_token(
-    fs: &dyn tddy_fs_contract::Fs,
+    fs: &dyn Fs,
     api_base: &str,
     repo: &str,
     path: &str,
     body: &str,
     token: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, WorkflowError> {
     let url = github_api_url(api_base, repo, path);
     run_curl_json_body(fs, &url, "POST", body, token)
 }
 
 /// HTTP GET with query parameters (see [`curl_github_patch_json_with_token`]).
 pub fn curl_github_get_json_with_token(
-    fs: &dyn tddy_fs_contract::Fs,
+    fs: &dyn Fs,
     api_base: &str,
     repo: &str,
     path: &str,
     query: &[(&str, &str)],
     token: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, WorkflowError> {
     run_curl_get(fs, &github_api_url(api_base, repo, path), query, token)
 }
 
@@ -153,12 +145,12 @@ pub fn curl_github_get_json_with_token(
 /// same headers, same token handling — only the URL shape differs. `path` is relative to the API
 /// root, e.g. `"search/issues"`.
 pub fn curl_github_get_json_absolute_path(
-    fs: &dyn tddy_fs_contract::Fs,
+    fs: &dyn Fs,
     api_base: &str,
     path: &str,
     query: &[(&str, &str)],
     token: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, WorkflowError> {
     let url = format!(
         "{}/{}",
         api_base.trim_end_matches('/'),
@@ -168,11 +160,11 @@ pub fn curl_github_get_json_absolute_path(
 }
 
 fn run_curl_get(
-    fs: &dyn tddy_fs_contract::Fs,
+    fs: &dyn Fs,
     url: &str,
     query: &[(&str, &str)],
     token: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, WorkflowError> {
     require_token("GitHub GET", token)?;
     let out_path = temp_github_path("tddy-gh-get");
 
@@ -226,13 +218,13 @@ fn run_curl_get(
 
 /// HTTP PUT with a JSON body string (see [`curl_github_patch_json_with_token`]).
 pub fn curl_github_put_json_with_token(
-    fs: &dyn tddy_fs_contract::Fs,
+    fs: &dyn Fs,
     api_base: &str,
     repo: &str,
     path: &str,
     body: &str,
     token: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, WorkflowError> {
     let url = github_api_url(api_base, repo, path);
     run_curl_json_body(fs, &url, "PUT", body, token)
 }

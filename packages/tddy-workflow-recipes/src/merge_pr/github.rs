@@ -5,7 +5,9 @@ use std::process::Command;
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::github_rest_common::{GITHUB_ACCEPT, GITHUB_API_VERSION, USER_AGENT_MERGE_PR};
+use tddy_github_api::api::github_rest_common::{
+    GITHUB_ACCEPT, GITHUB_API_VERSION, USER_AGENT_MERGE_PR,
+};
 
 /// Parameters for merging the open PR for the current branch.
 #[derive(Debug, Clone, Default)]

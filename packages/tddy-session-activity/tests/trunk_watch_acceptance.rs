@@ -15,9 +15,8 @@ use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, write_session};
 use tddy_daemon_kernel::session_notification::SessionNotificationSource;
-use tddy_github::trunk_feed::{
-    Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkPoller, TrunkReadError,
-    DEFAULT_POLL_INTERVAL_MS,
+use tddy_github_api::api::trunk_feed::{
+    Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkReadError, DEFAULT_POLL_INTERVAL_MS,
 };
 use tddy_session_activity::project_notification_log::ProjectNotificationScope;
 use tddy_session_activity::session_notifications::{
@@ -27,7 +26,7 @@ use tddy_session_activity::session_watches::{
     SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
 use tddy_session_activity::trunk_watch::{
-    SubscriberLiveness, TrunkSource, TrunkSubscription, TrunkWatcher,
+    SubscriberLiveness, TrunkPoller, TrunkSource, TrunkSubscription, TrunkWatcher,
 };
 
 const PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";

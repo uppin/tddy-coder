@@ -1,7 +1,9 @@
 # Session tokens — the `v2` format
 
-**Module**: [`src/session_token_v2.rs`](../src/session_token_v2.rs) · re-exported at the crate root
-(`tddy_github::{SessionTokenSigner, SessionTokenVerifier, SessionClaims, KeyId, …}`)
+**Module**: the session-token library `packages/tddy-github/session-token/`
+(`tddy_github_session_token`), re-exported at the crate root
+(`tddy_github::{SessionTokenSigner, SessionTokenVerifier, SessionClaims, KeyId, …}`) and at
+`session_token_v2` for existing paths
 
 A session token is the credential a signed-in client presents on every daemon RPC. It is
 **stateless**: nothing is stored server-side, and any daemon that knows the signer's public key can
@@ -47,7 +49,7 @@ change its id without changing its key, and a key resolved for a `kid` can never
 verifier may cache it forever. `KeyId::parse` accepts only that exact shape: 16 bytes in canonical
 unpadded base64url, so one key can never be named two ways.
 
-The same SPKI DER (`session_token_v2::spki_der`) is what a daemon publishes as its public key.
+The same SPKI DER (`tddy_github_session_token::spki_der`) is what a daemon publishes as its public key.
 
 ## Signing
 

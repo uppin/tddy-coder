@@ -14,7 +14,7 @@ use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_github::GitHubOAuthProvider;
+use tddy_github_api::api::provider::GitHubOAuthProvider;
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -242,7 +242,7 @@ pub fn resolved_os_user_for_telegram_workflow(
 
 /// Complete linking using a stub authorization code (same mapping path as real OAuth).
 pub fn complete_telegram_link_via_stub_exchange(
-    provider: &tddy_github::StubGitHubProvider,
+    provider: &impl GitHubOAuthProvider,
     code: &str,
     telegram_user_id: u64,
     store: &mut TelegramGithubMappingStore,
@@ -310,17 +310,8 @@ mod tests {
 
     #[test]
     fn stub_exchange_updates_mapping_store() {
-        // Given
-        let stub = tddy_github::StubGitHubProvider::new("https://github.com", "cid");
-        stub.register_code(
-            "c1",
-            tddy_github::GitHubUser {
-                id: 1,
-                login: "login-a".to_string(),
-                avatar_url: "https://a".to_string(),
-                name: "A".to_string(),
-            },
-        );
+        // Given a provider whose exchange answers the login it was scripted with
+        let stub = AProviderCompletingAs("login-a");
         let tmp = tempfile::tempdir().expect("tempdir");
         let mut store = TelegramGithubMappingStore::open_on(
             tmp.path().join("x.json"),
@@ -335,5 +326,55 @@ mod tests {
         // Then
         assert_eq!(login, "login-a");
         assert_eq!(store.get_github_login(9).as_deref(), Some("login-a"));
+    }
+
+    /// A provider that completes every exchange as one fixed login — the stub-exchange path this
+    /// module's linking serves, without the daemon's own stub provider, which lives in
+    /// `tddy-github`'s implementation.
+    struct AProviderCompletingAs(&'static str);
+
+    use tddy_github_session_token::GitHubUser;
+
+    #[async_trait::async_trait]
+    impl GitHubOAuthProvider for AProviderCompletingAs {
+        fn authorize_url(&self) -> Result<(String, String), String> {
+            Ok((
+                "https://github.invalid/authorize".to_string(),
+                "state".to_string(),
+            ))
+        }
+
+        async fn exchange_code(
+            &self,
+            _code: &str,
+            _state: &str,
+        ) -> Result<(String, GitHubUser), String> {
+            Ok((
+                "access-token".to_string(),
+                GitHubUser {
+                    id: 1,
+                    login: self.0.to_string(),
+                    avatar_url: "https://a".to_string(),
+                    name: "A".to_string(),
+                },
+            ))
+        }
+
+        async fn start_device_login(
+            &self,
+        ) -> Result<tddy_github_api::api::provider::DeviceLoginStart, String> {
+            Err("AProviderCompletingAs scripts no device login".to_string())
+        }
+
+        async fn poll_device_login(
+            &self,
+            _device_code: &str,
+        ) -> Result<tddy_github_api::api::provider::DeviceLoginPoll, String> {
+            Err("AProviderCompletingAs scripts no device login".to_string())
+        }
+
+        fn issues_usable_access_token(&self) -> bool {
+            false
+        }
     }
 }

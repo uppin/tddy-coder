@@ -16,6 +16,7 @@ pub mod cli;
 pub mod exec_tool_admission;
 pub mod git_ssh;
 mod github_credential;
+pub mod github_pr;
 pub mod index_client;
 pub mod index_console;
 pub mod list_models;

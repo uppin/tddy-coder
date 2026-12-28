@@ -12330,7 +12330,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-github",
+ "tddy-github-session-token",
  "tddy-projects",
  "tddy-rpc",
  "tddy-service-interface",
@@ -12993,7 +12993,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-github",
+ "tddy-github-session-token",
  "tddy-metrics",
  "tddy-rpc",
  "tddy-sandbox",
@@ -13510,8 +13510,10 @@ dependencies = [
  "tddy-credentials",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-github-session-token",
  "tddy-rpc",
  "tddy-service-interface",
+ "tddy-stdio-testing",
  "tempfile",
  "tokio",
  "uuid",
@@ -13527,6 +13529,18 @@ dependencies = [
  "serde_json",
  "tddy-github",
  "tokio",
+]
+
+[[package]]
+name = "tddy-github-session-token"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "ed25519-dalek 2.2.0",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -14664,7 +14678,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
- "tddy-github",
+ "tddy-github-session-token",
  "tddy-host-service",
  "tddy-model-registry",
  "tddy-projects",
@@ -14935,7 +14949,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git",
  "tddy-git-exec-contract",
- "tddy-github",
+ "tddy-github-session-token",
  "tddy-host-service",
  "tddy-projects",
  "tddy-room-client",
@@ -15032,7 +15046,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-fs-testing",
- "tddy-github",
+ "tddy-github-session-token",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-sandbox",
@@ -15249,7 +15263,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-github",
+ "tddy-github-session-token",
  "tddy-rpc",
  "tddy-service-interface",
  "teloxide",

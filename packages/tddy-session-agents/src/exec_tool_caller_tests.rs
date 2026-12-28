@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_github::{GitHubUser, SessionTokenSigner};
+use tddy_github_session_token::{GitHubUser, SessionTokenSigner};
 use tddy_rpc::Code;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
 
@@ -25,9 +25,9 @@ fn a_call_carrying(token: &str) -> ExecuteToolRequest {
 }
 
 fn an_agent_token_that_expired_an_hour_ago() -> String {
-    SessionTokenSigner::new(
-        tddy_github::session_token_v2::Ed25519SigningKey::from_bytes(&[7u8; 32]),
-    )
+    SessionTokenSigner::new(tddy_github_session_token::Ed25519SigningKey::from_bytes(
+        &[7u8; 32],
+    ))
     .mint_agent_with_issued_at(
         &GitHubUser {
             id: 7,

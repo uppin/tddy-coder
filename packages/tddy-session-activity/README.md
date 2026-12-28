@@ -49,6 +49,11 @@ this crate's dependency tree for three symbols.
 `tddy-coder`'s session participant is the **second server** of four of these methods, for
 LiveKit-routed sessions, at the same coordinate.
 
+The trunk watch's polling rule — `TrunkPoller`, one poll of a project's trunk branch folded into
+`TrunkChange::Landed` / `TrunkChange::Rewritten` — lives here too (`src/trunk_watch.rs`, with
+`tests/trunk_feed.rs`), moved from `tddy-github`, whose interface carries the `TrunkFeed` trait and
+values it reads through.
+
 ## Documentation
 
 ### Product Requirements (What)

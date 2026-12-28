@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use tddy_github::pr_api::{CheckRun, CheckStatus, PrState};
+use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrState};
 use tddy_github_inbox::{
     EventKind, GithubInbox, InboxError, InboxEvent, PrConversation, RepoSlug, RowKey,
 };

@@ -1,11 +1,16 @@
 //! GitHub pull-request helpers and MCP registration surface for agents (GitHub REST).
+//!
+//! Moved here from `tddy-workflow-recipes` (which re-exported it from `tddy-github`): the MCP
+//! server of this crate is the module's only user.
 
 use std::collections::BTreeMap;
 use std::process::Command;
 
 use serde_json::{json, Value};
 
-use crate::github_rest_common::{GITHUB_ACCEPT, GITHUB_API_VERSION, USER_AGENT_TDDY_TOOLS};
+use tddy_github_api::api::github_rest_common::{
+    GITHUB_ACCEPT, GITHUB_API_VERSION, USER_AGENT_TDDY_TOOLS,
+};
 
 /// Stable MCP tool names for GitHub PR operations (must match MCP registration).
 pub const GITHUB_CREATE_PULL_REQUEST_MCP_NAME: &str = "github_create_pull_request";

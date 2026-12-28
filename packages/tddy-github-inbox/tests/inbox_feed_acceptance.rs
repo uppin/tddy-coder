@@ -9,8 +9,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError, RateLimit};
-use tddy_github::trunk_feed::{Conditional, TrunkFeed};
+use tddy_github_api::api::conditional::{
+    ConditionalAnswer, ConditionalRead, GithubReadError, RateLimit,
+};
+use tddy_github_api::api::trunk_feed::{Conditional, TrunkFeed};
 use tddy_github_inbox::{
     paths, EventKind, GithubInbox, InboxError, InboxEvent, InboxSubscription, InboxTrunkFeed,
     RepoReaders, RepoSlug, RowKey, LOW_QUOTA_REMAINING,

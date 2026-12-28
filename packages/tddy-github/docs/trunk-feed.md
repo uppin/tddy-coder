@@ -1,7 +1,10 @@
 # Trunk feed
 
-`tddy_github::trunk_feed` reads a repository branch's newest commits **conditionally**, for the
-daemon's trunk watch (`tddy_session_activity::trunk_watch`).
+The trunk feed's values and traits — `TrunkFeed`, `TrunkCommit`, `RepoSlug`, `Conditional`, `GhApi`
+— live in the crate's interface (`tddy_github_api::api::trunk_feed`), re-exported at
+`tddy_github::trunk_feed`; the transports stay in the implementation. They read a repository
+branch's newest commits **conditionally**, for the daemon's trunk watch
+(`tddy_session_activity::trunk_watch`).
 
 ## `TrunkFeed`
 
@@ -19,8 +22,11 @@ a `TokenSource` called on every read, or `gh api -i` through a `GhApi` port as t
 
 ## `TrunkPoller`
 
-One branch's polling rule as a step — `poll(now_unix_ms) -> PollOutcome { changes, next_poll_at_unix_ms }`
-— with no loop and no clock of its own:
+The polling rule moved to its only user: `packages/tddy-session-activity/src/trunk_watch.rs`
+([that crate's docs](../../tddy-session-activity/README.md)), with its tests
+(`packages/tddy-session-activity/tests/trunk_feed.rs`). It is one branch's polling rule as a step —
+`poll(now_unix_ms) -> PollOutcome { changes, next_poll_at_unix_ms }` — with no loop and no clock of
+its own:
 
 - the first answer is the baseline and reports nothing;
 - after that, the commits above the last tip seen are reported once, oldest first
@@ -31,5 +37,3 @@ One branch's polling rule as a step — `poll(now_unix_ms) -> PollOutcome { chan
 - every `SWEEP_EVERY_MS` (15 min) the read ignores its ETag.
 
 Only `github.com` remotes are read; Enterprise hosts are a backlog item.
-
-Tests: `packages/tddy-github/tests/trunk_feed.rs`.

@@ -8,10 +8,11 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_github::trunk_feed::{
-    Conditional, PollOutcome, RepoSlug, TrunkChange, TrunkCommit, TrunkFeed, TrunkPoller,
-    TrunkReadError, DEFAULT_POLL_INTERVAL_MS, ERROR_BACKOFF_MS, SWEEP_EVERY_MS,
+use tddy_github_api::api::trunk_feed::{
+    Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkReadError, DEFAULT_POLL_INTERVAL_MS,
+    ERROR_BACKOFF_MS, SWEEP_EVERY_MS,
 };
+use tddy_session_activity::trunk_watch::{PollOutcome, TrunkChange, TrunkPoller};
 
 type Answer = Result<Conditional<Vec<TrunkCommit>>, TrunkReadError>;
 

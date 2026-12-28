@@ -21,7 +21,7 @@ use tddy_rpc::Status;
 /// expires. It is the lifetime of each token, not of the agent's access: the agent's `tddy-tools
 /// --mcp` renews its token before it runs out (`tddy_daemon_auth::SessionTokens::renew_agent`), and
 /// a resumed session mints a fresh one.
-pub const SPLIT_AGENT_TOKEN_TTL: Duration = tddy_github::AGENT_TOKEN_TTL;
+pub const SPLIT_AGENT_TOKEN_TTL: Duration = tddy_github_session_token::AGENT_TOKEN_TTL;
 
 /// Claude's own filesystem and shell tools, hard-disabled for a split session.
 ///
@@ -458,7 +458,7 @@ mod tests {
     use std::time::SystemTime;
 
     use tddy_daemon_auth::{DaemonSigningKey, StandaloneKeyDirectory, SIGNING_KEY_FILE};
-    use tddy_github::{
+    use tddy_github_session_token::{
         GitHubUser, SessionClaims, SessionTokenVerifier, TokenPrincipal, SESSION_TOKEN_TTL,
     };
 

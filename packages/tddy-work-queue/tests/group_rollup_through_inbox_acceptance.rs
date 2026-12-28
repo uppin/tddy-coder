@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_core::changeset::{AssignedPr, WorkItem, WorkQueue};
-use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
+use tddy_github_api::api::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
 use tddy_github_inbox::{paths, GithubInbox, InboxError, RepoReaders, RepoSlug};
 use tddy_service_interface::proto::work_queue::{GroupAttentionView, GroupRollupView};
 use tddy_work_queue::inbox_reads::work_queue_status_view;

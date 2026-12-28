@@ -6,13 +6,15 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use tddy_github::check_runs::parse_check_runs;
-use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError, RateLimit};
-use tddy_github::pr_api::{CheckRun, CheckStatus, PrDetail};
-use tddy_github::pr_json::{
+use tddy_github_api::api::check_runs::parse_check_runs;
+use tddy_github_api::api::conditional::{
+    ConditionalAnswer, ConditionalRead, GithubReadError, RateLimit,
+};
+use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrDetail};
+use tddy_github_api::api::pr_json::{
     parse_first_pr, parse_issue_comments, parse_pr_body, parse_review_comments, parse_reviews,
 };
-use tddy_github::trunk_feed::{parse_commits, RepoSlug, TrunkCommit};
+use tddy_github_api::api::trunk_feed::{parse_commits, RepoSlug, TrunkCommit};
 
 use crate::{paths, Cached, InboxError, PrCommit, PrConversation, RowKey};
 
@@ -26,7 +28,7 @@ pub(crate) enum RowValue {
     PrCommits(Vec<PrCommit>),
     BranchCommits(Vec<TrunkCommit>),
     /// `#pr-groups` 4/5.
-    Stack(tddy_github::stacks::GithubStack),
+    Stack(tddy_github_api::api::stacks::GithubStack),
 }
 
 /// A cached row.
@@ -194,9 +196,9 @@ fn parse(
         RowKey::BranchCommits { .. } => {
             RowValue::BranchCommits(parse_commits(required(body(0))?).map_err(|e| e.to_string())?)
         }
-        RowKey::Stack { .. } => {
-            RowValue::Stack(tddy_github::stacks::parse_stack(required(body(0))?)?)
-        }
+        RowKey::Stack { .. } => RowValue::Stack(tddy_github_api::api::stacks::parse_stack(
+            required(body(0))?,
+        )?),
         RowKey::Conversation { .. } => {
             let kept = match previous {
                 Some(RowValue::Conversation(conversation)) => conversation.clone(),

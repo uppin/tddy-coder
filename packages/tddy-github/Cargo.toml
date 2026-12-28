@@ -18,6 +18,8 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+# The session-token library beside this crate: the v2 token format, signer, verifier and claims.
+tddy-github-session-token = { path = "session-token" }
 # Where a login's GitHub token is sealed — the operator's own credential vault, opened by the login.
 tddy-credentials = { path = "../tddy-credentials" }
 tddy-core = { path = "../tddy-core" }
@@ -32,6 +34,8 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# `github_rest_call_carries_the_session_hosts_token` plays the session host on a socket.
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # A local stand-in for GitHub. The device flow and `exchange_code` are pure HTTP conversations, and
 # nothing about their error handling is reachable while the hostnames are literals inside the
 # request builders. Dev-only, and already this workspace's HTTP server in five other crates.
