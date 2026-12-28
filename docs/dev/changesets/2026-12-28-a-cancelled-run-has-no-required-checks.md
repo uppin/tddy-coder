@@ -6,3 +6,4 @@
 - These three jobs now take another name, such as `Rust tests (cancelled run)`, when a job they need was cancelled. The
   other run alone decides.
 - A commit whose only run was cancelled still cannot merge: its required checks are missing.
+- An unbuilt draft has none either. It lists the three skipped jobs by the expression of their name.

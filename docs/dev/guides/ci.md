@@ -32,6 +32,9 @@ required names, in red, and they block nothing: the other run decides. A commit 
 merge, because its required checks are missing. Start its run again (`gh run rerun <id>`). A job that ran into its time limit
 may count as cancelled too.
 
+On a draft that is not built, these three jobs are skipped, and GitHub shows the name of a skipped job unevaluated: the
+checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
+
 ### The test shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
