@@ -7,11 +7,14 @@
 
 ## Affected Packages
 
-- **tddy-daemon-rpc**: [tests/project_home_watch_stream_acceptance.rs](../../packages/tddy-daemon-rpc/tests/project_home_watch_stream_acceptance.rs) — the forcing test and the restructured flaky test. No production code changed.
+- **tddy-daemon-rpc**: [tests/project_home_watch_stream_acceptance.rs](../../../packages/tddy-daemon-rpc/tests/project_home_watch_stream_acceptance.rs) — the forcing test and the restructured flaky test. No production code changed.
 
 ## Related Feature Documentation
 
-- [PRD-2026-11-17-session-watch-monitor](../ft/daemon/1-WIP/PRD-2026-11-17-session-watch-monitor.md)
+- [2026-11-17 — An orchestrator streams its watches to a native monitor](../../ft/daemon/changelog/2026-11-17-watch-monitor.md) — the stream lease and what the lapse returns, including the exactly-once rule
+- [Project concept § Watching sessions](../../ft/daemon/project-concept.md#watching-sessions) — the delivery, waiting and wake sections quoted below
+
+(The suite's doc comment still names `docs/ft/daemon/1-WIP/PRD-2026-11-17-session-watch-monitor.md`; that PRD no longer exists — it was wrapped into `project-concept.md` and the changelog above. Left alone here: fixing the comment is out of this change's scope.)
 - `#activity-wake` 4/5 (a lapsed stream's lease returns what it did not acknowledge to **both** the wake and the tool answers)
 
 ## Summary
@@ -46,12 +49,35 @@ The race is **in the test**, not in the lease code. Exact interleaving that lose
 
 1. The ack call renews the lease until `t_ack + 500 ms` wall-clock; no later call ever renews it (the test's stream calls use `timeout_ms: 0` and `settle_ms` defaults to 0, so none is held and the `RENEW_TICK` loop never runs).
 2. `req-2` is published; its cue arms a wake at `+50 ms` for the idle orchestrator.
-3. Under load the wake's `deliver_wake_with` executes **after** `t_ack + 500 ms` (the time between the lease's last renewal and the publish stretches with the answer encoding and disk reads, and the spawned wake task is scheduled late): the watch is no longer streamed, the wake pastes `req-2` and commits the position past it.
+3. Under load the wake's `deliver_wake_with` executes **after** `t_ack + 500 ms` (the load budget is quantified below): the watch is no longer streamed, the wake pastes `req-2` and commits the position past it.
 4. The next tool answer (`ListProjectSessions` → `take_delivery`) finds nothing pending → the assertion at line 481 sees `[]`.
 
 The lapse itself is judged on the same wall clock that renews the lease (`tddy_daemon_kernel::now_unix_ms()` on both sides), and the 900 ms sleep puts the answer ≥ 400 ms past the lapse — that margin cannot be lost to scheduling, because nothing renews the lease in between. What the test got wrong is leaving the second, legitimate consumer (the wake) eligible in that window.
 
 The sibling suite `project_home_watch_wait_windows_acceptance.rs` was checked for the same race and has none: its short-lease tests create their watches **without** `wake_when_idle`, so no wake can compete for what the lapse hands back.
+
+### The docs define the intended behaviour: whichever channel acts first, exactly once
+
+`docs/ft/daemon/project-concept.md` § Watching sessions:
+
+- **Delivery** (lines 1160-1163): "Every tool answer … gains a `watchEvents` key when something is waiting: `{events, lost, ended}` — the records its watches matched since the last answer, oldest first, at most 50 (the rest ride on the next answer), **each delivered once across all its watches and across concurrent calls**".
+- **Waiting for events** (lines 1183-1184): "what it does not pick stays pending — neither returned nor acknowledged — **for a later call, another stream, or a tool answer once the stream's lease lapses**". The three are alternatives; the record waits for one of them.
+- (lines 1188-1190): "While a stream keeps calling, it holds its watches under a lease (15 s past its last call): **their events ride on no tool answer and wake nobody. When the lease lapses, what was never acknowledged returns to both**."
+- **Waking an idle orchestrator** (lines 1219-1221): "an orchestrator holding one that is idle is **sent one turn carrying what its waking watches matched, instead of waiting for its next tool call**" — the wake and the tool answer are the two alternatives for the same pending record, not two carriers of it.
+
+`docs/ft/daemon/changelog/2026-11-17-watch-monitor.md` (lines 10-14) says it outright, twice: "A streamed watch is delivered to the monitor only: while a stream runs, and for 15 seconds after each call, **its events are neither attached to the orchestrator's tool answers nor pasted by the idle wake**. Each call acknowledges what was printed, so a monitor killed between receiving a batch and printing it gets that batch again; **the only duplicate possible is a printed-but-unacknowledged one**, recognisable by `seq`. When the monitor stops — expired, stopped, or the daemon restarted — everything after the last acknowledged event **returns to answers and the wake as if no monitor had run**."
+
+So the docs do **not** say both channels carry the prompt — that would contradict "each delivered once" and make a second duplicate the docs say is impossible. They define: once the lease lapses, the unacknowledged record becomes eligible for both channels, and whichever acts first delivers it, exactly once. The code enforces the once with the position commit: `delivery.rs` `apply_delivery` advances `watch.position` past what was handed (lines ~150-165) and `store.rs` `take_delivery` persists it; `stream.rs` `take_stream_batch` commits the ack; past the position neither channel hands the record again (`watch_owes` checks the position), and the owner's delivery guard serializes the two channels' checks. The bug was the test's assumption about which channel acts first — hence the test-only fix.
+
+### Why the race needs heavy load (step 2, quantified)
+
+The pre-fix test's cue/wake schedule: every publication cues the waker (`WakeTrigger::deliver` → `try_send`); on receiving a cue, `arm_settles` runs `owners_concerned` — disk reads (`list_sessions_in_dir_on`, `has_live_waking_watches`) — and only then sets `fire_at = Instant::now() + settle` (50 ms); at fire the waker clears `fire_at` and spawns `try_wake`, which reads the session's metadata from disk, checks `is_idle_now`, and calls `deliver_wake_with`, whose `streamed_watch_ids(owner, now)` judges the lease at the current wall clock.
+
+- **A punctual wake is refused, once, with no retry.** While the lease is live, `streamed_watch_ids` contains the watch, the plan is empty, `deliver_wake_with` returns `Ok(false)` — nothing pasted, nothing committed — and `fire_at` stays cleared until the next cue arms a new one.
+- **The answer cannot act before the lapse.** It is issued 900 ms after the last renewal, so its `take_delivery` always runs past `t_ack + 500 ms` and is always eligible.
+- **Therefore the failure is exactly: a wake whose `streamed_watch_ids` check ran late.** The last cue before the answer is `req-2`'s, armed nominally at `t_pub + 50 ms` where `t_pub` follows the ack call's return by its answer decoration (a metadata disk read in `with_watch_events`). For that wake to take `req-2` before the answer, its check must land in `(t_ack + 500 ms, t_answer)` — an accumulation of **≈ 450 ms of lag** (≈ 500 ms minus the 50 ms settle and the few ms from `t_ack` to `t_pub`; lags past the answer's own check are harmless). That lag is made of real hops, each blocking I/O or scheduling on the same 2-worker tokio runtime the loaded host competes for: the cue's mpsc hop to the waker task; `owners_concerned`'s disk reads, which run *before* `fire_at` is computed and so push the fire itself later; the 50 ms `sleep_until` firing on a starved runtime; the spawned `try_wake` task's scheduling; and its own blocking metadata read. Under three concurrent Bazel builds one stalled disk read eats the budget — which is why the pre-fix 30x at load average 29-46 passed and the single failure needed the three-build load.
+- **No other cue can arm a wake after the lapse in that test.** Its cues are the "Done" report, `req-1` and `req-2` — all published before the lapse. The only wakes that can land in the window between the lapse and the answer are late executions of those three already-armed ones. (The forcing test deliberately cues *after* the lapse instead, via the orchestrator reporting again.)
+- Both channels check the same wall clock and serialize on the owner's delivery guard; whichever runs its eligibility check first takes the record and commits the position, and the other finds nothing.
 
 ## Forcing test (step 2) and why it is not red on master
 
@@ -109,7 +135,9 @@ Test-only, in the layer the race lives in. The flaky test no longer depends on t
 
 ## References
 
-- `docs/ft/daemon/1-WIP/PRD-2026-11-17-session-watch-monitor.md`
+- `docs/ft/daemon/changelog/2026-11-17-watch-monitor.md` — the stream lease and the exactly-once rule
+- `docs/ft/daemon/project-concept.md` § Watching sessions — delivery, waiting for events, the wake
 - `packages/tddy-session-activity/src/session_watches/stream.rs` — the lease
+- `packages/tddy-session-activity/src/session_watches/delivery.rs` — the once-only position commit
 - `packages/tddy-daemon-rpc/src/exec_tool/watch_wake.rs` — the waker
 - `packages/tddy-daemon-rpc/src/exec_tool/watch_events.rs` — the answer channel
