@@ -67,13 +67,15 @@ on:
         required: false
         default: false
 
-# One run per branch: a new push to a pull request cancels the run in flight — the older result is
-# worthless once the branch moves.
+# One group per branch for everything but a push: a new push to a pull request cancels the run in
+# flight — the older result is worthless once the branch moves. A manual run keeps that group, which
+# no push shares.
 #
-# A master push is never cancelled: each one is the run that saves the cache, and cancelling it for
-# the next push would leave a busy master never saving. Master runs queue instead.
+# A push to master gets a group of its own run instead, so a newer commit need not wait for the older
+# one's tests: it takes over (the jobs below cancel what they can of the older run, whose results are
+# kept, and the newer run covers its changes).
 concurrency:
-  group: bazel-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.event_name == 'push' && 'bazel-' + github.workflow + '-run-' + github.run_id || 'bazel-' + github.workflow + '-' + (github.head_ref || github.ref_name) }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -371,6 +373,11 @@ jobs:
     name: Compile changed Rust code
     needs: gate
     if: needs.gate.outputs.build == 'true'
+    # Only a finished compile job saves the cache on master, so it is never cancelled; GitHub keeps
+    # only the newest waiting one.
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'bazel-changed-master' || 'bazel-changed-' + github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -378,6 +385,7 @@ jobs:
       contents: read
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
+      since: ${{ steps.scope.outputs.since }}
       compiled: ${{ steps.compiled.outputs.key }}
       entries: ${{ steps.compiled.outputs.entries }}
       of: ${{ steps.compiled.outputs.of }}
@@ -397,9 +405,10 @@ jobs:
       - *ci-config
       - *query
 
-      # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A push to
-      # master: from the last commit whose own run passed, since GitHub drops a waiting run when the next push comes,
-      # and what that one would have tested is then tested here. A dispatch on master: everything.
+      # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A dispatch on
+      # master: everything. A push to master: from the last commit whose own run passed — a newer commit's run
+      # takes over from an older one (the concurrency settings above), so this one covers what the older would
+      # have tested — and the step names that commit as `since` for the result jobs.
       - name: Select the changed Rust code
         id: scope
         env:
@@ -420,6 +429,9 @@ jobs:
           fi
           bun scripts/bazel-affected.ts "${range[@]}" --query "$RUNNER_TEMP/bazel-query.jsonl" \
             --changed-out "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = push ]; then
+            echo "since=$passed" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: No Rust code changed
         if: steps.scope.outputs.scope == 'none'
@@ -589,6 +601,11 @@ jobs:
     name: Test changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
+    # On master a shard cancels the same shard of the older run, whose results the newer one covers;
+    # anywhere else the whole run of the branch is cancelled at once above.
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'bazel-changed-tests-' + matrix.shard + '-master' || 'bazel-changed-tests-' + matrix.shard + '-run-' + github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -722,6 +739,10 @@ jobs:
     name: Lint changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
+    # On master a shard cancels the same shard of the older run, whose results the newer one covers.
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'bazel-changed-lint-' + matrix.shard + '-master' || 'bazel-changed-lint-' + matrix.shard + '-run-' + github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -762,6 +783,12 @@ jobs:
   # start two runs of one commit, and one cancels the other, not always the older. Under the required name the
   # cancelled run would report a failure next to the other run's result and block the merge. Without a check of that
   # name the other run alone decides, and a commit that has only the cancelled run waits for a result.
+  #
+  # On master a run is taken over rather than cancelled whole (the concurrency settings above): the shards of the
+  # newer run cancel the older run's same shards, and the older run ends as `cancelled`. A check of that run takes
+  # another name as well, and its step passes it when master has since moved on — the newer run tests these changes
+  # too — so the newer run's checks alone decide. On the newest commit a cancelled shard is red: it hung until its
+  # time limit, and nothing tests it again.
   rust-build:
     name: ${{ contains(needs.*.result, 'cancelled') && 'Rust build (cancelled run)' || 'Rust build' }}
     needs: [gate, bazel-changed]
@@ -776,10 +803,48 @@ jobs:
         env:
           BUILD: ${{ needs.bazel-changed.result }}
           SCOPE: ${{ needs.bazel-changed.outputs.scope }}
+          SINCE: ${{ needs.bazel-changed.outputs.since }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "build=$BUILD scope=$SCOPE outcome=$OUTCOME"
           if [ "$SCOPE" = none ] && [ "$BUILD" = success ]; then exit 0; fi
           if [ "$OUTCOME" = success ]; then exit 0; fi
+
+          on_master() { [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/master ]; }
+
+          # On master a red check can be about any commit since the last one whose own run passed, and a run whose
+          # shards were cancelled by the newer run's is not red when master has moved on: the newer run tests the
+          # same changes. Anywhere else this step asks GitHub nothing.
+          if on_master; then
+            case "$BUILD/$OUTCOME" in
+              *cancelled*)
+                tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
+                if [ "$tip" != "$GITHUB_SHA" ]; then
+                  echo "::notice::master has moved on to $tip: its run tests these changes too"
+                  exit 0
+                fi ;; # this run is the newest commit: a shard that hung until its time limit is red
+            esac
+            if [ -n "$SINCE" ]; then
+              {
+                echo "## A red check on master can be about any commit in \`$SINCE..$GITHUB_SHA\`"
+                echo
+                echo "The failure can come from any of them, because master is tested from the last commit whose own run passed."
+                echo
+                echo "Compare them: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA"
+                echo
+                echo "The commits of the range:"
+                echo
+                gh api "repos/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA" --jq '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])'
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::a red check on master can be about any commit in $SINCE..$GITHUB_SHA, because master is tested from the last commit whose own run passed"
+            else
+              echo "## A red check on master, and no earlier commit is known to have passed" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::a red check on master, and no earlier commit is known to have passed, so the failure is this commit's: $GITHUB_SHA"
+            fi
+            exit 1
+          fi
+
           echo "::error::compiling the changed Rust code ended '$BUILD', and the job of this check '${OUTCOME:-without a result}'"
           exit 1
 
