@@ -438,11 +438,6 @@
       "to": "tddy-credentials"
     },
     {
-      "row": "P102",
-      "from": "tddy-daemon-auth",
-      "to": "tddy-daemon-kernel"
-    },
-    {
       "row": "P103",
       "from": "tddy-daemon-auth",
       "to": "tddy-github"
@@ -728,11 +723,6 @@
       "to": "tddy-core"
     },
     {
-      "row": "P166",
-      "from": "tddy-demo-vm-service",
-      "to": "tddy-daemon-kernel"
-    },
-    {
       "row": "P168",
       "from": "tddy-demo-vm-service",
       "to": "tddy-session-activity"
@@ -888,11 +878,6 @@
       "to": "tddy-acp"
     },
     {
-      "row": "P210",
-      "from": "tddy-model-registry",
-      "to": "tddy-daemon-kernel"
-    },
-    {
       "row": "P211",
       "from": "tddy-model-registry",
       "to": "tddy-discovery"
@@ -976,11 +961,6 @@
       "row": "P235",
       "from": "tddy-screen-sharing",
       "to": "tddy-credentials"
-    },
-    {
-      "row": "P236",
-      "from": "tddy-screen-sharing",
-      "to": "tddy-daemon-kernel"
     },
     {
       "row": "P237",
@@ -1463,11 +1443,6 @@
       "to": "tddy-core"
     },
     {
-      "row": "P349",
-      "from": "tddy-telegram",
-      "to": "tddy-daemon-kernel"
-    },
-    {
       "row": "P352",
       "from": "tddy-telegram-control",
       "to": "tddy-coding-agent-specs"
@@ -1521,11 +1496,6 @@
       "row": "P365",
       "from": "tddy-tool-engine",
       "to": "tddy-core"
-    },
-    {
-      "row": "P366",
-      "from": "tddy-tool-engine",
-      "to": "tddy-daemon-kernel"
     },
     {
       "row": "P367",
