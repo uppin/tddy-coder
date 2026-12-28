@@ -80,7 +80,7 @@ describe("the changed Rust code", () => {
     sources: sources.map((file) => `//packages/core:${file}`),
   });
   const CHANGED: Graph = {
-    packages: ["", "packages/core", "packages/app", "packages/testkit", "packages/wire", "tools/lint-canary"],
+    packages: ["", "packages/core", "packages/app", "packages/testkit", "packages/wire", "packages/guard", "tools/lint-canary"],
     rules: [
       core("bin-core", "rust_binary", ["src/main.rs"]),
       rule("//packages/testkit:testkit", "rust_library", ["//packages/wire:wire", "@crates//:serde"]),
@@ -93,6 +93,8 @@ describe("the changed Rust code", () => {
       rule("//packages/core:core-cargo-files", "filegroup", CORE_FILES),
       { ...rule("//packages/app:app", "rust_library", ["//packages/app:src/lib.rs", "//packages/core:core"]), sources: ["//packages/app:src/lib.rs"] },
       { ...rule("//packages/app:test-installer", "rust_test", ["//packages/app:tests/installer.rs", "//packages/app:app", "//:install", "//:root-files", "//packages/core:core-cargo-files"]), sources: ["//packages/app:tests/installer.rs"] },
+      // It reads the crate's files and uses none of its code.
+      { ...rule("//packages/guard:test-guard", "rust_test", ["//packages/guard:tests/guard.rs", "//packages/core:core-cargo-files"]), sources: ["//packages/guard:tests/guard.rs"] },
       rule("//:root-files", "filegroup", ["//:desktop.yaml.production"]),
       { ...rule("//tools/lint-canary:library", "rust_library", [], ["manual"]), sources: ["//tools/lint-canary:library.rs"] },
     ],
@@ -106,6 +108,14 @@ describe("the changed Rust code", () => {
     check: inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-shape"),
     tests: inCore("core-unit", "test-shape"),
   };
+  /** What a change to the production code of `core` selects: the package, and what uses it. */
+  const CORE_AND_DEPENDENTS = {
+    scope: "changed" as const,
+    reason: "the change is in 1 package(s), and 2 target(s) elsewhere depend on it",
+    build: ["//packages/app:app", "//packages/app:test-installer", ...ALL_OF_CORE.build],
+    check: ["//packages/app:app", "//packages/app:test-installer", ...ALL_OF_CORE.check],
+    tests: ["//packages/app:test-installer", ...ALL_OF_CORE.tests],
+  };
 
   test.each([
     modified("packages/core/src/lib.rs"),
@@ -114,8 +124,31 @@ describe("the changed Rust code", () => {
     modified("packages/core/BUILD.bazel"),
     modified("packages/core/Cargo.toml"),
     deleted("packages/core/src/old.rs"),
-  ])("%o selects its whole package, tests included, and nothing that depends on it", (change) => {
-    expect(scopeOf(change)).toEqual(ALL_OF_CORE);
+  ])("%o selects its whole package, tests included, and everything that depends on it", (change) => {
+    expect(scopeOf(change)).toEqual(CORE_AND_DEPENDENTS);
+  });
+
+  test("a dependent of a dependent is selected too, and of its package nothing else", () => {
+    // Given `wire`, which the testkit uses, which one test of `core` uses
+    const { check } = scopeOf(modified("packages/wire/BUILD.bazel"));
+
+    // Then
+    expect(check).toEqual([...inCore("test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"]);
+  });
+
+  test("a test that only reads the files of a changed crate does not depend on it", () => {
+    expect(scopeOf(modified("packages/core/src/lib.rs")).check).not.toContain("//packages/guard:test-guard");
+  });
+
+  test.each(["packages/core/docs/core.md", "packages/core/README.md", "packages/core/tests/fixture.json"])("%s is in no library, so nothing outside its package is selected", (path) => {
+    // Given that every target of the package holds the file as data
+    const holdsIt = CHANGED.rules.map((r) => (r.label.startsWith("//packages/core:") ? { ...r, inputs: [...r.inputs, `//packages/core:${path.slice("packages/core/".length)}`] } : r));
+
+    // When
+    const scope = changedScope([modified(path)], { ...CHANGED, rules: holdsIt });
+
+    // Then
+    expect(scope).toEqual(ALL_OF_CORE);
   });
 
   test("what is linted and every library that it or its tests use is prepared first", () => {
@@ -158,23 +191,27 @@ describe("the changed Rust code", () => {
     };
     const scopeOf = (...changes: Change[]) => changedScope(changes, WITH_RIG);
 
-    test("a rig runs when code of its program changed, with every library of the program prepared first, and is not linted again", () => {
+    test("a rig depends on the code of its program: it runs when that changed, with every library of the program prepared first", () => {
       // When
       const { scope, build, check, tests } = scopeOf(modified("packages/core/src/lib.rs"));
 
       // Then
       expect(scope).toBe("changed");
-      expect(tests).toEqual([...ALL_OF_CORE.tests, RIG]);
+      expect(tests).toEqual([...CORE_AND_DEPENDENTS.tests, RIG]);
       expect(build).toContain("//packages/app:app");
-      expect(check).toEqual(ALL_OF_CORE.check);
+      expect(check).toEqual([...CORE_AND_DEPENDENTS.check, "//packages/cli:bin-cli", "//packages/e2e/flow:nonhermetic-test-room", RIG]);
     });
 
     test("a rig whose program has nothing of the change does not run", () => {
       expect(scopeOf(modified("packages/testkit/src/lib.rs")).tests).not.toContain(RIG);
     });
 
-    test("a change of the wire protocol runs the rigs of its programs, although it is no Rust code", () => {
-      expect(scopeOf(modified("packages/core/proto/wire.proto"))).toMatchObject({ scope: "changed", check: [], tests: ["//packages/e2e/flow:test-wire"] });
+    test("a change of the wire protocol selects what is generated from it and what uses that, although it is no Rust code", () => {
+      expect(scopeOf(modified("packages/core/proto/wire.proto"))).toMatchObject({
+        scope: "changed",
+        check: ["//packages/app:api", "//packages/cli:bin-wire", "//packages/e2e/flow:test-wire"],
+        tests: ["//packages/e2e/flow:test-wire"],
+      });
     });
 
     test.each(["packages/core/tests/shape.rs", "packages/core/docs/core.md", "packages/core/README.md"])("a change to %s, which is in no program, runs no rig", (path) => {
@@ -182,7 +219,7 @@ describe("the changed Rust code", () => {
     });
 
     test("a text compiled into a program is part of it, although it is Markdown: its crate and the rig run", () => {
-      expect(scopeOf(modified("packages/core/src/prompt.md"))).toMatchObject({ scope: "changed", check: ALL_OF_CORE.check, tests: [...ALL_OF_CORE.tests, RIG] });
+      expect(scopeOf(modified("packages/core/src/prompt.md"))).toMatchObject({ scope: "changed", tests: [...CORE_AND_DEPENDENTS.tests, RIG] });
     });
 
     test.each([deleted("packages/core/src/gone.rs"), modified("packages/core/BUILD.bazel"), modified("packages/core/Cargo.toml")])("$status $path runs the rig of the program that holds the crate", (change) => {
