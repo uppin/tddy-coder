@@ -804,8 +804,6 @@ jobs:
           if [ "$SCOPE" = none ] && [ "$BUILD" = success ]; then exit 0; fi
           if [ "$OUTCOME" = success ]; then exit 0; fi
 
-          on_master() { [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/master ]; }
-
           # On master, a run that a newer commit took over from is not red: the newer run tests the same changes.
           # A red one can be about any commit since the last one whose own run passed, and says which.
           about=""
