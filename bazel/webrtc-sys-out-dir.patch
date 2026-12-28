@@ -13,14 +13,24 @@
      let mut builder = cxx_build::bridges(rust_files);
  
      builder.files(&[
-@@ -400,6 +406,15 @@
+@@ -398,8 +404,25 @@
+ 
+     // TODO(theomonnom) Only add this define when building tests
      builder.define("LIVEKIT_TEST", None);
++    // Applied under Bazel only (tddy-coder's bazel/webrtc-sys-out-dir.patch; cargo builds the crate unpatched). `cc` names each object after
++    // a hash of its source's directory, with CARGO_MANIFEST_DIR taken off the front. The generated bridges and cxx.cc lie outside that
++    // directory, so their names would hold the sandbox's path, another one in every run. Take the exec root off instead while it compiles.
++    let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
++    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
++    let exec_root =
++        out_dir.ancestors().find(|dir| dir.ends_with("bazel-out")).and_then(|dir| dir.parent()).expect("OUT_DIR is not under bazel-out");
++    env::set_var("CARGO_MANIFEST_DIR", exec_root);
      builder.warnings(false).compile("webrtcsys-cxx");
++    env::set_var("CARGO_MANIFEST_DIR", manifest_dir);
  
 +    // Applied under Bazel only (tddy-coder's bazel/webrtc-sys-out-dir.patch; cargo builds the crate unpatched). `cxx-build` leaves two
 +    // symlinks in OUT_DIR that point outside it (the crate directory, and cxx.h in a scratch/target directory), and Bazel rejects an output
 +    // tree that holds a dangling link. Nothing after this reads them: the C++ bridge is compiled above.
-+    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 +    let cxxbridge = out_dir.join("cxxbridge");
 +    let _ = std::fs::remove_file(cxxbridge.join("crate").join("webrtc-sys"));
 +    let _ = std::fs::remove_file(cxxbridge.join("include").join("rust").join("cxx.h"));

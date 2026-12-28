@@ -10,13 +10,23 @@ name: Release and e2e
 # the same way (`-c opt`) by scripts/bazel-e2e.sh — on `master` always, on a pull request only
 # when the change reaches a rig or the program they start.
 #
+# The check `E2E tests` waits for both builds and runs the e2e tests with what they built
+# (scripts/bazel-e2e.sh test --prebuilt): on `master` always, on a pull request when the change
+# reaches a rig or the program the rigs start — the selection that starts the rig build. It
+# restores exactly the two cache entries the builds saved and compiles nothing: Bazel naming work
+# it had to do itself fails the check. A change that reaches only a rig builds the release
+# binaries too, because the rigs run against them (scripts/release-scope.ts).
+#
 #   gate           build-gate.yml: a draft skips the work, as every other check does
 #   select         on master writes release=true and e2e=true; elsewhere asks Bazel what the change reaches
 #   build          the shipped binaries and, on a release run, the desktop app beside them — one
 #                  job per platform, cached like the changed-code jobs
 #   rigs           the e2e rigs and the git stand-in they start, cached like `build`
+#   e2e            the e2e tests, run with what `build` and `rigs` of the same run built — it
+#                  restores their two cache entries and compiles nothing
 #   release-build  the result the check `Release build` reports
 #   e2e-rig-build  the result the check `E2E rig build` reports
+#   e2e-tests      the result the check `E2E tests` reports
 #   web-bundle, Snapshot package, Snapshot desktop   the rest of what the `snapshot` pre-release holds
 #
 # See docs/dev/guides/ci.md.
@@ -115,6 +125,10 @@ jobs:
       fail-fast: false # every platform reports its own failure
       matrix:
         platform: ${{ fromJSON(needs.gate.outputs.profile == 'release' && '[{"triple":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04"},{"triple":"aarch64-unknown-linux-gnu","runner":"ubuntu-24.04-arm"}]' || '[{"triple":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04"}]') }}
+    outputs:
+      # The entry this run saved, for the e2e tests to start from. The arm64 job of the matrix
+      # leaves it empty, and GitHub does not let an empty value replace one that is set.
+      x64: ${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && steps.entries.outputs.key || '' }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
       FAMILY: release
@@ -265,13 +279,16 @@ jobs:
 
   # The e2e rigs, built beside the release binaries and never waiting for them: they start the
   # shipped program from outside and link none of its code. One platform, the one the e2e tests
-  # run on. No upload: what runs the rigs takes them from the cache entry this job saves.
+  # run on. No upload: what runs the rigs takes them from the cache entry this job saves, through
+  # this job's `built` output.
   rigs:
     name: Build the e2e rigs
     needs: [gate, select]
     if: needs.select.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      built: ${{ steps.entries.outputs.key }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
       FAMILY: rigs
@@ -292,10 +309,65 @@ jobs:
       - *cache-drop
       - *cache-save
 
+  # The e2e tests, run with what the two builds of this run made. It waits for both, restores
+  # exactly their two cache entries — no restore-keys, an older entry would not hold what the
+  # tests need — and runs the tests out of them. Nothing is compiled and nothing is saved:
+  # scripts/bazel-e2e.sh test --prebuilt fails naming what Bazel would have had to build itself,
+  # rather than build. The release entry is moved aside because the cache server collects into its
+  # --dir (here the rigs' entry) and only reads a --from.
+  e2e:
+    name: Run the e2e tests
+    needs: [select, build, rigs]
+    # !cancelled() and the two results spelled out: a bare if gets an implicit success(), which a
+    # skipped web bundle further up would make false, and a failed build must skip the tests, not
+    # run them red.
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.select.outputs.e2e == 'true' &&
+        needs.build.result == 'success' &&
+        needs.rigs.result == 'success'
+      }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *setup-bun
+      - *bazel-setup
+
+      - name: Take what the release build saved
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ needs.build.outputs.x64 }}
+          fail-on-cache-miss: true
+
+      - name: Put the release entry aside
+        run: mv ~/.cache/bazel-changed ~/.cache/bazel-changed-of-release
+
+      - name: Take what the rig build saved
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ needs.rigs.outputs.built }}
+          fail-on-cache-miss: true
+
+      - name: Serve both to Bazel
+        run: |
+          set -euo pipefail
+          nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 \
+            --from ~/.cache/bazel-changed-of-release > "$RUNNER_TEMP/results-cache.log" 2>&1 &
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
+          echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
+          echo 'common --remote_download_outputs=all' >> user.bazelrc # or the tests find no binary to run
+
+      - name: Run the tests
+        run: scripts/bazel-e2e.sh test --prebuilt
+
   # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. The entries
   # of the two jobs above are not small, so what this run's entries supersede goes at once.
   results-retention:
-    name: Drop superseded results
+    name: Drop superseded release and rig results
     needs: [build, rigs]
     if: >-
       ${{ !cancelled() && (needs.build.result != 'skipped' || needs.rigs.result != 'skipped')
@@ -342,6 +414,35 @@ jobs:
           fi
           if [ "$E2E" = false ]; then exit 0; fi
           echo "::error::the selection gave no answer whether the change reaches an e2e rig"
+          exit 1
+
+  # The result the check reports. Success when the selection said no (or was skipped with nothing
+  # selected), or the tests ran; red when a needed build did not happen or a test failed.
+  e2e-tests:
+    name: ${{ contains(needs.*.result, 'cancelled') && 'E2E tests (cancelled run)' || 'E2E tests' }}
+    needs: [gate, select, build, rigs, e2e]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SELECTED: ${{ needs.select.result }}
+      E2E: ${{ needs.select.outputs.e2e }}
+      OUTCOME: ${{ needs.e2e.result }}
+    steps:
+      - name: Take the result of the jobs
+        run: |
+          echo "selected=$SELECTED e2e=$E2E outcome=$OUTCOME"
+          if [ "$SELECTED" != success ]; then
+            echo "::error::selecting what to build ended '${SELECTED:-without a result}'"
+            exit 1
+          fi
+          if [ "$E2E" = true ]; then
+            if [ "$OUTCOME" = success ]; then exit 0; fi
+            echo "::error::the change reaches the e2e tests, and running them ended '${OUTCOME:-without a result}'"
+            exit 1
+          fi
+          if [ "$E2E" = false ]; then exit 0; fi
+          echo "::error::the selection gave no answer whether the change reaches the e2e tests"
           exit 1
 
   # The result the check reports. Success when the selection said no (or was skipped with nothing

@@ -46,12 +46,21 @@ builds only when the change reaches a rig or the program the rigs start — the 
 being an ordinary dependent of the program — or one of the check's own files. It is not one of the ruleset's
 required checks.
 
+**The check `E2E tests`** waits for both builds and runs the e2e tests with what they built
+(`scripts/bazel-e2e.sh test --prebuilt`): it restores exactly the two cache entries the build jobs saved and
+compiles nothing — Bazel naming work it had to do itself fails the check. On `master` it always runs. On a pull
+request it runs when the rig build does: when the change reaches a rig or the program the rigs start. Such a
+change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
+required checks.
+
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
 compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
 `Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Never run:** tests that need
 something of the host (tag `external`), the LiveKit suite of the e2e rigs among them. Changed ones are linted. Those that
 depend on a change are linked in the test jobs, and so are programs, because nothing else shows that they still compile.
+The e2e tests run here as well as in `E2E tests`, until that check is a required one. The LiveKit one runs only there, because
+the check `Rust LiveKit e2e tests` is off.
 
 **A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
 commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
@@ -166,6 +175,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust tests (all shards)` | off: the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`; see [Bazel check](#bazel-check) | |
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
+| `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); not required | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
