@@ -513,7 +513,9 @@ mod settle_tests {
     //! again. That is how it goes on a busy machine: the agent is faster than the waiting turn.
 
     use super::*;
-    use tddy_agent_backend::{AcpStopReason, AcpToolStatus, PermissionOptionView, PermissionRequest};
+    use tddy_agent_backend::{
+        AcpStopReason, AcpToolStatus, PermissionOptionView, PermissionRequest,
+    };
     use tddy_discovery::subagent::PermissionAnswer;
 
     /// A turn waits on several things at once and takes any that is ready, so one try proves nothing.
