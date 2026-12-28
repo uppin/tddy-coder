@@ -15189,7 +15189,9 @@ dependencies = [
 name = "tddy-session-split-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "pretty_assertions",
+ "serde_json",
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-daemon-auth",

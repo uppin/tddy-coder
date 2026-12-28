@@ -8,6 +8,8 @@ description = "Wiring tests of tddy-session-split that build the split context d
 [dependencies]
 
 [dev-dependencies]
+async-trait = "0.1"
+serde_json = "1"
 tddy-core = { path = "../../../tddy-core" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
 tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
