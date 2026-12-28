@@ -242,15 +242,6 @@ fn installed_languages() -> Result<index_client::ColdLanguages> {
 
 fn main() {
     let log_dest = init_logging();
-    // The git every restructure this binary runs: resolved once here, at the program's entry
-    // point, and handed on unopened (`TDDY_GIT_BIN` when set, else `git` on `PATH`).
-    let git = match tddy_git_exec::resolved_git_program() {
-        Ok(git) => git,
-        Err(err) => {
-            report_startup_refusal(log_dest, &format!("tddy-tools: cannot resolve git: {err}"));
-            std::process::exit(1);
-        }
-    };
 
     let args = match Args::try_parse() {
         Ok(args) => args,
@@ -291,17 +282,13 @@ fn main() {
             std::process::exit(1);
         }
     };
-    if let Err(err) = runtime.block_on(run(args, log_dest, git)) {
+    if let Err(err) = runtime.block_on(run(args, log_dest)) {
         report_startup_refusal(log_dest, &format!("tddy-tools: {err:?}"));
         std::process::exit(1);
     }
 }
 
-async fn run(
-    args: Args,
-    log_dest: LogDestination,
-    git: tddy_git_exec_contract::GitProgram,
-) -> Result<()> {
+async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     let connector = room_connector();
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
@@ -358,6 +345,14 @@ async fn run(
         }
         Some(Subcommand::Analyze(s)) => tddy_code_analysis::analyze_cli::run(s, &tddy_fs::DiskFs)?,
         Some(Subcommand::Restructure(s)) => {
+            // The git every restructure runs, resolved here — the one subcommand that needs it
+            // (`TDDY_GIT_BIN` when set, else `git` on `PATH`) — and handed on unopened. A
+            // subcommand that never runs git (`list-models`, the MCP server) does not require a
+            // usable git: a daemon that spawns this binary as another OS user hands a
+            // runfiles-relative `TDDY_GIT_BIN` a user's home cannot resolve, and the probe must
+            // still work.
+            let git = tddy_git_exec::resolved_git_program()
+                .map_err(|err| anyhow::anyhow!("cannot resolve git: {err}"))?;
             index_client::run_restructure(s, installed_languages, git).await?
         }
         Some(Subcommand::Extensions(s)) => {
