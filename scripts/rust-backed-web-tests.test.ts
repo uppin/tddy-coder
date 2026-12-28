@@ -37,13 +37,13 @@ describe("web tests that start a Rust program", () => {
   test("are not run by the plain shards, which have no Rust results", () => {
     expect(text("packages/tddy-livekit-rpc-web/BUILD.bazel")).toContain('"web-rust"');
     expect(text("packages/tddy-rust-typescript-tests/BUILD.bazel")).toContain('"web-rust"');
-    expect(text(".github/workflows/bazel-web.yml")).toContain("-web-rust");
+    expect(text(".github/workflows/bazel-web.yml")).toContain("--build_tag_filters=web,-web-rust --test_tag_filters=web,-component,-web-rust");
   });
 });
 
 describe("the job that runs them", () => {
-  test("compiles no Rust: it takes the programs from the results of the Rust checks", () => {
-    expect(text(".github/workflows/bazel-web.yml")).toContain("scripts/bazel-web-rust.sh --prebuilt");
+  test("compiles no Rust: it takes the programs from the release build of its own run", () => {
+    expect(text(".github/workflows/release-e2e.yml")).toContain("scripts/bazel-web-rust.sh --prebuilt");
   });
 });
 

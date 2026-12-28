@@ -4,7 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Change, Graph, Rule } from "./bazel-affected";
-import { OWN_FILES, RIG_FILES, e2eScope, releasePrograms, releaseScope, selection } from "./release-scope";
+import { OWN_FILES, RIG_FILES, WEB_RUST_FILES, type WebRust, e2eScope, releasePrograms, releaseScope, selection, webRustPrograms, webRustScope } from "./release-scope";
+import { readWorkspace } from "./web-affected";
 
 /** Which pull requests build the release binaries: those whose change reaches one of them, or the check itself. */
 
@@ -25,6 +26,19 @@ const GRAPH: Graph = {
   ],
 };
 const PROGRAMS = ["//packages/app:bin-app"];
+/** The web tests start the shipped program; a package of the workspace that the dashboard is made of, and one it is not. */
+const WEB: WebRust = {
+  programs: PROGRAMS,
+  workspace: {
+    packages: [
+      { name: "tddy-ui-web", dir: "packages/tddy-ui-web", workspaceDeps: [] },
+      { name: "tddy-web", dir: "packages/tddy-web", workspaceDeps: ["tddy-ui-web"] },
+      { name: "tddy-livekit-rpc-web", dir: "packages/tddy-livekit-rpc-web", workspaceDeps: [] },
+      { name: "tddy-rust-typescript-tests", dir: "packages/tddy-rust-typescript-tests", workspaceDeps: [] },
+      { name: "tddy-storybook", dir: "packages/tddy-storybook", workspaceDeps: ["tddy-ui-web"] },
+    ],
+  },
+};
 const modified = (path: string): Change => ({ status: "M", path });
 
 describe("the pull requests that build the release binaries", () => {
@@ -81,7 +95,7 @@ describe("the pull requests that build the release binaries", () => {
   });
 
   test("every file a check is made of exists", () => {
-    expect([...OWN_FILES, ...RIG_FILES].filter((path) => !existsSync(join(ROOT, path)))).toEqual([]);
+    expect([...OWN_FILES, ...RIG_FILES, ...WEB_RUST_FILES].filter((path) => !existsSync(join(ROOT, path)))).toEqual([]);
   });
 });
 
@@ -111,11 +125,11 @@ describe("the pull requests that build the e2e rigs", () => {
     const changes = [modified("packages/e2e/tests/terminal.rs")];
 
     expect(releaseScope(changes, GRAPH, PROGRAMS)).toBe(false);
-    expect(selection(changes, GRAPH, PROGRAMS)).toMatchObject({ release: true, e2e: true });
+    expect(selection(changes, GRAPH, PROGRAMS, WEB)).toMatchObject({ release: true, e2e: true });
   });
 
   test("a change that reaches a release binary no rig starts builds no rig", () => {
-    expect(selection([modified("scripts/stage-release-set.sh")], GRAPH, PROGRAMS)).toMatchObject({ release: true, e2e: false });
+    expect(selection([modified("scripts/stage-release-set.sh")], GRAPH, PROGRAMS, WEB)).toMatchObject({ release: true, e2e: false });
   });
 
   test("a change to what starts the LiveKit server of the e2e tests runs them", () => {
@@ -125,7 +139,44 @@ describe("the pull requests that build the e2e rigs", () => {
   });
 });
 
-test("the command answers both questions, one line each", () => {
+describe("the pull requests that run the web tests with Rust programs", () => {
+  test.each([
+    ["a package that holds a suite", "packages/tddy-livekit-rpc-web/src/transport.ts"],
+    ["a package the dashboard is made of", "packages/tddy-ui-web/src/button.tsx"],
+    ["a program a suite starts", "packages/app/src/main.rs"],
+    ["something every web package is installed from", "bun.lock"],
+    ["the pinned LiveKit server", ".config/livekit-server.image"],
+    ["the script that runs them", "scripts/bazel-web-rust.sh"],
+    ["something that can change every target", "Cargo.lock"],
+  ])("%s changed: they run", (_, path) => {
+    expect(webRustScope([modified(path)], GRAPH, WEB)).toBe(true);
+  });
+
+  test.each([
+    ["a web package no suite is made of", "packages/tddy-storybook/src/index.ts"],
+    ["a program no suite starts", "packages/stub/src/main.rs"],
+    ["a document of a suite's package", "packages/tddy-livekit-rpc-web/README.md"],
+  ])("only %s changed: they do not", (_, path) => {
+    expect(webRustScope([modified(path)], GRAPH, WEB)).toBe(false);
+  });
+
+  test("the release binaries are built for them to run against", () => {
+    const changes = [modified("packages/tddy-ui-web/src/button.tsx")];
+
+    expect(releaseScope(changes, GRAPH, PROGRAMS)).toBe(false);
+    expect(selection(changes, GRAPH, PROGRAMS, WEB)).toMatchObject({ release: true, e2e: false, webRust: true });
+  });
+
+  test("the repository's own table and workspace name both programs and every package", () => {
+    const table = readFileSync(join(ROOT, "bazel/binaries.tsv"), "utf8");
+    const names = readWorkspace(ROOT).packages.map((pkg) => pkg.name);
+
+    expect(webRustPrograms(table)).toEqual(["//packages/tddy-coder-cli:bin-tddy-coder", "//packages/tddy-livekit-compat-tests:example-echo_server"]);
+    expect(names).toEqual(expect.arrayContaining(["tddy-livekit-rpc-web", "tddy-rust-typescript-tests", "tddy-web"]));
+  });
+});
+
+test("the command answers each question, one line each", () => {
   // Given: this commit against itself has no change
   const dir = mkdtempSync(join(tmpdir(), "release-scope-"));
   const query = join(dir, "query.jsonl");
@@ -136,5 +187,5 @@ test("the command answers both questions, one line each", () => {
   rmSync(dir, { recursive: true, force: true });
 
   // Then
-  expect({ status, stdout }).toEqual({ status: 0, stdout: "release=false\ne2e=false\n" });
+  expect({ status, stdout }).toEqual({ status: 0, stdout: "release=false\ne2e=false\nweb_rust=false\n" });
 });
