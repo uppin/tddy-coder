@@ -19,6 +19,7 @@ eligibility/routing helpers, a `/code-restructuring` job of its own
 | 2026-12-26 | 545 | **worse** by 3 (542 → 545): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-28 | 545 → 547 | #1456 (`#flat-api` 1/9): touched by it and grown by 2 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
 | 2026-12-28 | 547 | **unchanged** by #1481 (`#flat-ports` 10/16): the tooling probes reach the run machinery through `tddy_spawn::spawn_as_user` instead of the kernel (use-path and doc-comment lines only). Still over budget, stays open |
+| 2026-12-28 | 547 | **unchanged** by #1488 (`#flat-ports` 16/16): the routing vocabulary and the daemon ids now come from the kernel `:api` (use-path and doc-comment lines only). Still over budget, stays open |
 
 ## What the tool found
 

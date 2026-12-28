@@ -14,6 +14,7 @@
 |---|---|---|
 | 2026-12-26 | 579 | first record; 612 before #1383, -33: the agent-candidate preference moved to `ssh_agent/candidate_preference.rs`. Still over budget |
 | 2026-12-28 | 579 | **unchanged** by #1481 (`#flat-ports` 10/16): the uid lookups reach `tddy-daemon-kernel-privilege` instead of the kernel (use-path and doc-comment lines only). Not split: stacked #1488 (kernel-peers) shares the file; still over budget, stays open |
+| 2026-12-28 | 579 | **unchanged** by #1488 (`#flat-ports` 16/16): the routing vocabulary and the daemon ids now come from the kernel `:api` (use-path and doc-comment lines only). Still over budget, stays open |
 
 ## What the tool found
 
