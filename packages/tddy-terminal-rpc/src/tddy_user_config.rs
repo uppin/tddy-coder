@@ -5,7 +5,7 @@
 //! reach into this crate. This re-export keeps `crate::tddy_user_config::…` resolving, and the
 //! tests below stay here because they are this module's contract with its callers.
 
-pub use tddy_daemon_kernel::user_paths::{
+pub use tddy_daemon_kernel_privilege::{
     load_tddy_user_config_on, spawn_path_extra_for_home, TddyUserHomeConfig,
 };
 

@@ -3,7 +3,7 @@
 //! A project set to **Local gh** takes its GitHub identity from this, instead of from a vault
 //! account (docs/ft/daemon/github-identity.md). `gh` keeps its login per OS user
 //! (`$HOME/.config/gh/hosts.yml`, or the keyring), so every question goes through
-//! [`tddy_daemon_kernel::spawn_as_user`], exactly as the tooling probe does
+//! [`tddy_spawn::spawn_as_user`], exactly as the tooling probe does
 //! ([`crate::host_tooling`]).
 //!
 //! Every question names the GitHub **host** (`--hostname`): a person logged in to `github.com` and
@@ -221,10 +221,7 @@ impl GithubCli {
     fn run(&self, os_user: &str, args: &[&str]) -> Result<ProbeOutput, GithubCliRefusal> {
         let program = match &self.program {
             GhProgram::OnSpawnChildPath(fs) => {
-                tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-                    fs.as_ref(),
-                    "gh",
-                )
+                tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(fs.as_ref(), "gh")
             }
             GhProgram::At(path) => Path::new(path).is_file().then(|| path.clone()),
         }

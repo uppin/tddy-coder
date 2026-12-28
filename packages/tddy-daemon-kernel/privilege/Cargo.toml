@@ -1,0 +1,20 @@
+[package]
+name = "tddy-daemon-kernel-privilege"
+version = "0.1.0"
+edition = "2021"
+description = "Becoming another OS user: account resolution, privilege-drop planning, and the environment and PATH a child impersonating them runs with"
+
+[dependencies]
+# `#fs-port`: the per-user settings read goes through the filesystem port.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# `#fs-port`: `DiskFs` for the PATH-lookup tests.
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tempfile = "3"

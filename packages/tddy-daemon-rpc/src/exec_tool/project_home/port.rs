@@ -271,6 +271,7 @@ impl ProjectHomePort for DaemonProjectHome {
     async fn list_worktrees(&self, project_id: &str) -> anyhow::Result<Vec<WorktreeEntry>> {
         let main_repo = project_main_repo_on_host(
             &tddy_fs::DiskFs,
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &self.os_user,
             &self.daemon_instance_id,
@@ -350,6 +351,7 @@ impl ProjectHomePort for DaemonProjectHome {
     ) -> anyhow::Result<tddy_tool_engine::project_home_disk_refresh::RefreshQueued> {
         let main_repo = project_main_repo_on_host(
             &tddy_fs::DiskFs,
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &self.os_user,
             &self.daemon_instance_id,

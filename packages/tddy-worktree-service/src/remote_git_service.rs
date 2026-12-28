@@ -35,7 +35,7 @@ use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
 
 use crate::remote_git_service::request::GitChildCommand;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// The log target every line in this module carries, so an operator can follow one clone through
 /// the journal.
@@ -63,7 +63,7 @@ pub struct PackExecutionContext {
     /// The sessions this daemon holds a live agent for, read just before the resolver runs: the
     /// resolver is synchronous, so the async holders are read for it. A resolver prefers a running
     /// session to a recent one by it.
-    pub live_sessions: tddy_daemon_kernel::live_sessions::LiveSessions,
+    pub live_sessions: tddy_daemon_kernel_api::api::live_sessions::LiveSessions,
 }
 
 /// Maps an admitted open to [`PackExecution`]. Production wiring lists the OS user's sessions and
@@ -181,7 +181,7 @@ pub struct RemoteGitServiceImpl {
     fs: Arc<dyn tddy_fs_contract::Fs>,
     pack_execution_resolver: PackExecutionResolver,
     pack_spawner: Arc<dyn PackSpawner>,
-    held_sessions: Arc<dyn tddy_daemon_kernel::live_sessions::HeldSessions>,
+    held_sessions: Arc<dyn tddy_daemon_kernel_api::api::live_sessions::HeldSessions>,
     stream_slots: GitStreamSlots,
 }
 
@@ -226,7 +226,7 @@ impl RemoteGitServiceImpl {
             fs,
             pack_execution_resolver,
             pack_spawner: Arc::new(RealPackSpawner { git }),
-            held_sessions: Arc::new(tddy_daemon_kernel::live_sessions::NoHeldSessions),
+            held_sessions: Arc::new(tddy_daemon_kernel_api::api::live_sessions::NoHeldSessions),
             stream_slots: GitStreamSlots::new(MAX_CONCURRENT_GIT_STREAMS),
         }
     }
@@ -242,7 +242,7 @@ impl RemoteGitServiceImpl {
     #[must_use]
     pub fn with_held_sessions(
         mut self,
-        held: Arc<dyn tddy_daemon_kernel::live_sessions::HeldSessions>,
+        held: Arc<dyn tddy_daemon_kernel_api::api::live_sessions::HeldSessions>,
     ) -> Self {
         self.held_sessions = held;
         self

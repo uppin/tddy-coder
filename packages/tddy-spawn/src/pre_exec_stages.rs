@@ -18,7 +18,7 @@ use std::io::{self, ErrorKind};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 
 #[cfg(unix)]
-use crate::privilege_drop::{PrivilegeChange, TargetAccount};
+use tddy_daemon_kernel_privilege::{PrivilegeChange, TargetAccount};
 
 /// A step of a child's life between `fork` and `exec`, in the order it happens.
 #[repr(u8)]

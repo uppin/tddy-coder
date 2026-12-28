@@ -13,7 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_daemon_kernel::live_sessions::LiveSessions;
+use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_rpc::Status;
 
 /// One session's claim on a directory, reduced to what the primary-checkout rule reads.

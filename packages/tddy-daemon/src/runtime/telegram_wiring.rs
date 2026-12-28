@@ -170,6 +170,9 @@ pub(super) fn build_telegram(
 
     let workflow_spawn = Some(Arc::new(
         tddy_telegram_control::telegram_session_control::TelegramWorkflowSpawn {
+            daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
+                config,
+            ),
             config: Arc::new(config.clone()),
             spawn_client: spawn_client_for_telegram(options),
             spawn_backend: options.spawn_backend.clone(),

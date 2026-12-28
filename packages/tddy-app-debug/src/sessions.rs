@@ -30,6 +30,9 @@ pub trait SessionSource: Send + Sync {
 pub struct SessionsDirSource {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: Option<PathBuf>,
+    /// The per-user path layout (`#flat-ports` p10): the kernel's real resolver, built and
+    /// injected by the wiring crate.
+    user_dirs: std::sync::Arc<dyn tddy_daemon_kernel_api::api::UserDirs>,
 }
 
 impl SessionsDirSource {
@@ -37,17 +40,21 @@ impl SessionsDirSource {
     pub fn new(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         tddy_data_dir: Option<PathBuf>,
+        user_dirs: std::sync::Arc<dyn tddy_daemon_kernel_api::api::UserDirs>,
     ) -> Self {
-        Self { fs, tddy_data_dir }
+        Self {
+            fs,
+            tddy_data_dir,
+            user_dirs,
+        }
     }
 }
 
 impl SessionSource for SessionsDirSource {
     fn session(&self, os_user: &str, session_id: &str) -> Option<SessionFacts> {
-        let base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            os_user,
-            self.tddy_data_dir.as_deref(),
-        )?;
+        let base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, self.tddy_data_dir.as_deref())?;
         let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(&base, session_id);
         let metadata = match tddy_core::read_session_metadata_on(&*self.fs, &session_dir) {
             Ok(metadata) => metadata,

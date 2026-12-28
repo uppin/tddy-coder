@@ -18,8 +18,15 @@
 //! a resolved directory is **absolute**, and [`TddyToolchain::binary`] **checks the file exists**
 //! so a missing binary fails where it is looked up, naming the path, instead of much later as a
 //! session that will not start.
+//!
+//! `#flat-ports` p10 moved the module here from `tddy-daemon-kernel`, with the config-to-crate
+//! mapping ([`toolchain`]) beside it, so the spawn layer that resolves the clone helper and the
+//! session-split layer that resolves `tddy-tools` read it from the spawn crate without an edge
+//! into the kernel.
 
 use std::path::{Path, PathBuf};
+
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// Environment variable naming the toolchain directory explicitly (highest priority).
 pub const TOOLCHAIN_DIR_ENV: &str = "TDDY_TOOLCHAIN_DIR";
@@ -178,6 +185,15 @@ impl TddyToolchain {
             None => format!("<PATH lookup> (from {:?})", self.source),
         }
     }
+}
+
+/// This deployment's tddy toolchain — where its binaries are, resolved absolutely.
+///
+/// Never derived from `allowed_tools`: that list is the operator's menu of `tddy-coder`
+/// builds, not a statement about where the toolchain lives.
+#[must_use]
+pub fn toolchain(config: &DaemonConfig) -> TddyToolchain {
+    TddyToolchain::resolve(config.toolchain_dir.as_deref())
 }
 
 #[cfg(test)]

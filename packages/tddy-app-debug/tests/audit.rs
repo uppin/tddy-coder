@@ -6,7 +6,7 @@ mod support;
 use support::{a_daemon_hosting_tddy_coder, agent_token_for, OPERATOR, TDDY_CODER_SESSION};
 use tddy_app_debug::audit::AUDIT_FILE_NAME;
 use tddy_app_debug::{AuditLog, AuditOutcome, Caller, Principal, RefusalCode, ToolCall};
-use tddy_daemon_kernel::config::AppDebugToolsConfig;
+use tddy_daemon_kernel_config::AppDebugToolsConfig;
 
 fn a_list_windows_call() -> ToolCall {
     ToolCall {

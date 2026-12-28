@@ -20,7 +20,7 @@ impl SplitSessions {
     }
 
     /// Resolve the `tddy-tools` binary from this deployment's **toolchain** — the directory its
-    /// tddy binaries are installed in ([`tddy_daemon_kernel::toolchain`]).
+    /// tddy binaries are installed in ([`tddy_spawn::toolchain`]).
     ///
     /// This used to derive the path from `allowed_tools[0].path` by swapping the filename, which
     /// made two mistakes at once. It took the toolchain's location from a *UI menu* of
@@ -41,7 +41,7 @@ impl SplitSessions {
 /// above this crate (`tddy-daemon-rpc`'s catalogue, probing an agent's models) resolves the binary
 /// exactly the way session start does, without holding the host.
 pub fn resolve_tddy_tools_path(config: &DaemonConfig) -> Result<PathBuf, Status> {
-    tddy_daemon_kernel::config::toolchain(config)
+    tddy_spawn::toolchain::toolchain(config)
         .binary("tddy-tools")
         .map_err(|e| {
             log::error!("resolve_tddy_tools_path: {e}");

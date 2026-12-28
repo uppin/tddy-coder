@@ -170,7 +170,7 @@ impl AgentStatus {
 ///
 /// A seam, because this is the hard part and the part a test must be able to control.
 /// `SSH_AUTH_SOCK` is per-user and per-login-session, and
-/// [`tddy_daemon_kernel::spawn_as_user::run_capture_as_user`] *constructs* a child environment rather than inheriting a
+/// [`tddy_spawn::spawn_as_user::run_capture_as_user`] *constructs* a child environment rather than inheriting a
 /// login session's — so the daemon does not simply have the value to hand.
 ///
 /// ⚠ Under a supervisor the daemon usually cannot reach another user's socket — not because of the
@@ -487,7 +487,7 @@ impl<S: std::io::Write> std::io::Write for UntilDeadline<S> {
 /// Where an OS user's agent socket is looked for in production.
 ///
 /// There is no way to *ask* for another user's `SSH_AUTH_SOCK`: it is set in that user's login
-/// session, and [`tddy_daemon_kernel::spawn_as_user::run_capture_as_user`] builds a child environment rather than
+/// session, and [`tddy_spawn::spawn_as_user::run_capture_as_user`] builds a child environment rather than
 /// inheriting one. So the socket is located on the filesystem instead, at the two places a
 /// user-session agent puts it, and only ever one that belongs to the user being asked about:
 ///

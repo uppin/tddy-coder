@@ -1,9 +1,10 @@
 # missing-tests: resolve_pty_os_user
 
-**Location:** `packages/tddy-daemon-kernel/src/privilege_drop.rs:75` — `resolve_pty_os_user`
+**Location:** `packages/tddy-daemon-kernel/privilege/src/privilege_types.rs:22` — `resolve_pty_os_user`
+**Moved:** 2026-12-28 — the module moved from `packages/tddy-daemon-kernel/src/privilege_drop.rs` to the `tddy-daemon-kernel-privilege` library (`privilege/src/privilege_types.rs`) in #1481 (`#flat-ports` 10/16); the finding is elsewhere, not gone, and the record is renamed for the file that now holds it
 **Category:** missing-tests
 **Detected:** 2026-09-19 by structural audit
-**Metrics:** **0 tests enter it**, in this crate or any other · 3 production call sites in 3 crates · the only one of `privilege_drop`'s 5 public symbols with no test
+**Metrics:** **0 tests enter it**, in this crate or any other · production call sites measured 2026-12-28: 6 in 4 crates · the only one of the privilege types' public symbols with no test
 **Coverage:** **not measured** — `tddy-tools analyze coverage` was not run; "0 tests enter it" is a call-graph check across all 40 packages, not a coverage tier
 **Restructure:** not required — ordinary work
 **Status:** Open — **unclaimed**
@@ -16,6 +17,7 @@
 | 2026-09-19 | 0 | 3 | first detection |
 | 2026-09-26 | 0 | 3 | #526 (`#carve` 15/21) moved `pty_runtime` to `tddy-terminal-rpc`: the call sites are `tddy-terminal-rpc/src/pty_runtime.rs:128`, `tddy-host-service/src/ssh_agent.rs:452` and `tddy-worktree-service/src/remote_git_service.rs:222`. The four tested symbols' tests moved with it, unchanged |
 | 2026-10-24 | 0 | 3 | touched-file only, #734 (`#start-progress` 1/8): `resolve_pty_os_user` is **unchanged** and still untested in this crate. The new `resolve_target_account` beside it does its own passwd lookup (plus `getgrouplist`) and is tested here, but does not call `resolve_pty_os_user`, so its tests do not enter it |
+| 2026-12-28 | 0 | 6 | #1481 (`#flat-ports` 10/16) moved the module to the privilege library; the kernel re-exports every name, and the record is renamed for the new file. Call sites now: `tddy-cli-sessions/src/tmux/session.rs:47,148`, `tddy-host-service/src/ssh_agent.rs:295,540` (before its `#[cfg(test)]` at `:624`), `tddy-session-lifecycle/src/coding_agent_as_user.rs:92`, `tddy-worktree-service/src/remote_git_service/request.rs:142` — `tddy-terminal-rpc/src/pty_runtime.rs` now only re-exports the name, it no longer calls it. Still 0 tests enter it |
 
 ## What the tool found
 

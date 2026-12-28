@@ -17,11 +17,11 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_daemon_kernel::privilege_drop::{
+use tddy_daemon_kernel_privilege::{
     plan_privilege_change_from, pty_user_env_overrides, resolve_target_account, CannotBecomeUser,
     EffectiveIdentity, ResolvedPtyUser,
 };
-use tddy_daemon_kernel::spawn_as_user::run_output_as_user;
+use tddy_spawn::spawner::run_output_as_user;
 
 /// The brokered runner tmux runs go through on a supervised host, set once by the daemon
 /// when it adopts its spawn backend (the backend is process-global, decided at startup).
@@ -39,7 +39,7 @@ pub fn set_user_runner(runner: tddy_spawn::brokered_user_runner::BackendUserRunn
 fn brokered_runner() -> Option<&'static tddy_spawn::brokered_user_runner::BackendUserRunner> {
     USER_RUNNER.get().filter(|runner| runner.is_supervised())
 }
-use tddy_daemon_kernel::user_paths::spawn_path_extra_for_home;
+use tddy_daemon_kernel_privilege::spawn_path_extra_for_home;
 use tddy_rpc::Status;
 use tddy_terminal_rpc::TmuxSession;
 
@@ -511,9 +511,7 @@ mod tests {
         let path = pane_path_of(&pane);
         assert!(path.starts_with("/sessions/s1/bin:"), "{path}");
         assert!(
-            path.ends_with(&tddy_daemon_kernel::spawn_as_user::merge_spawn_child_path(
-                None
-            )),
+            path.ends_with(&tddy_spawn::spawner::merge_spawn_child_path(None)),
             "{path}"
         );
         assert_eq!(pane.iter().filter(|(key, _)| key == "PATH").count(), 1);
@@ -534,7 +532,7 @@ mod tests {
         // Then the pane default stands alone
         assert_eq!(
             pane_path_of(&pane),
-            tddy_daemon_kernel::spawn_as_user::merge_spawn_child_path(None),
+            tddy_spawn::spawner::merge_spawn_child_path(None),
         );
     }
 

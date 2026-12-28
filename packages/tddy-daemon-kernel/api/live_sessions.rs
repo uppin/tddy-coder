@@ -82,3 +82,18 @@ pub trait HeldSessions: Send + Sync {
     /// written into that directory.
     async fn stop_session(&self, session_id: &str);
 }
+
+/// A holder that holds no processes: nothing is live and there is nothing to stop. What a surface
+/// built without the daemon's managers — every test fixture, and a service the wiring has not
+/// bound yet — is given instead of the kernel's implementation.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoHeldSessions;
+
+#[async_trait::async_trait]
+impl HeldSessions for NoHeldSessions {
+    async fn live_sessions(&self) -> LiveSessions {
+        LiveSessions::none()
+    }
+
+    async fn stop_session(&self, _session_id: &str) {}
+}

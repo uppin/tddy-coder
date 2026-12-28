@@ -32,7 +32,10 @@ impl DaemonSessionHost {
     /// caller told its session is reachable over LiveKit when its terminal is not would find that
     /// out by typing into nothing.
     pub(crate) async fn expose_session_terminal(&self, session_id: &str) -> Result<(), Status> {
-        let Some(lk) = spawner::livekit_creds_from_config(&self.config) else {
+        let Some(lk) = spawner::livekit_creds_from_config(
+            &self.config,
+            &tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config),
+        ) else {
             return Ok(());
         };
         let at = TerminalAddress {

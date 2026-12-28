@@ -13,7 +13,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use log::warn;
 use tddy_daemon_extensions::WorktreeSnapshot;
-use tddy_daemon_kernel::config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
+use tddy_daemon_kernel_config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
 
 use crate::worktrees::{parse_git_diff_numstat, WorktreeNumstat};
 

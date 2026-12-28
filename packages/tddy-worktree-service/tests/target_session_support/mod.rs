@@ -12,13 +12,13 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::SessionTarget;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_remote_shell::{RemoteShell, SshShell};
 use tddy_rpc::Status;
 use tddy_testing_commons::remote_target::StandInSshTarget;
 use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::target_worktrees::TargetShells;
+use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;
 
@@ -139,7 +139,9 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         ],
     );
 
-    let projects_dir = projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
+    let projects_dir = TestDataDir
+        .projects_path_for_user(&os_user, Some(data_dir.path()))
+        .unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
     project_storage::add_project_on(
         &tddy_fs_testing::DiskFs,
@@ -190,7 +192,7 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
     )
     .unwrap();
 
-    let user_resolver: tddy_daemon_kernel::SessionUserResolver =
+    let user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));
     let shells = TheTargetShells(reach(&target));
     let service = WorktreeServiceImpl::new(
@@ -199,6 +201,8 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         data_dir.path().to_path_buf(),
         user_resolver,
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(TestDataDir),
+        "test-daemon".to_string(),
     )
     .with_target_shells(Arc::new(shells));
     ADaemon {

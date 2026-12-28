@@ -2,11 +2,10 @@
 
 /// Running a program as another OS user, and finding it on the child's `PATH`.
 ///
-/// Derived in [`tddy_daemon_kernel::spawn_as_user`] rather than here: these are the only nine
-/// functions of this file a subsystem crate reaches, and `host_tooling`, `ssh_agent`,
-/// `host_private_key` and `remote_git_service` have all left this crate. Re-exported so every
-/// caller keeps its `spawner::…` path and there stays one definition of each.
-pub use tddy_daemon_kernel::spawn_as_user::{
+/// These live in [`crate::spawn_as_user`], beside the account/privilege layer they resolve
+/// through (`tddy-daemon-kernel-privilege`, `#flat-ports` p10). Re-exported so every caller keeps
+/// its `spawner::…` path and there stays one definition of each.
+pub use crate::spawn_as_user::{
     find_program_on_spawn_child_path, merge_spawn_child_path,
     resolve_relative_to_daemon_toolchain_root, resolve_tool_path, run_capture_as_user,
     run_output_as_user, start_output_as_user, CaptureAsUser, SpawnedAsUser,
@@ -22,13 +21,13 @@ use uuid::Uuid;
 
 use tddy_core::{default_log_config, resolve_logger, LogConfig};
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::user_paths;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 #[cfg(unix)]
-use tddy_daemon_kernel::pre_exec_stages::StagedCommand;
+use crate::pre_exec_stages::StagedCommand;
+use tddy_daemon_kernel_privilege::spawn_path_extra_for_home;
 #[cfg(unix)]
-use tddy_daemon_kernel::privilege_drop::{plan_privilege_change, PrivilegeChange, TargetAccount};
+use tddy_daemon_kernel_privilege::{plan_privilege_change, PrivilegeChange, TargetAccount};
 
 /// Same default line format as `tddy_core` and typical `dev.desktop.yaml` `log.loggers.*.format`.
 pub const CHILD_LOG_FORMAT_FALLBACK: &str = "{timestamp} [{level}] [{target}] {message}";
@@ -603,10 +602,10 @@ impl Default for StartupWatch {
     fn default() -> Self {
         Self {
             grace: Duration::from_millis(
-                tddy_daemon_kernel::config::default_spawn_startup_grace_period_ms(),
+                tddy_daemon_kernel_config::default_spawn_startup_grace_period_ms(),
             ),
             poll: Duration::from_millis(
-                tddy_daemon_kernel::config::default_spawn_startup_poll_interval_ms(),
+                tddy_daemon_kernel_config::default_spawn_startup_poll_interval_ms(),
             ),
         }
     }
@@ -723,10 +722,10 @@ pub fn run_capture_as_user(
 }
 
 /// The target account of a spawn, resolved from passwd and its groups before any fork — the kernel's
-/// [`tddy_daemon_kernel::privilege_drop::resolve_target_account`] as an anyhow error.
+/// [`tddy_daemon_kernel_privilege::resolve_target_account`] as an anyhow error.
 #[cfg(unix)]
 fn resolve_target_account(os_user: &str) -> anyhow::Result<TargetAccount> {
-    tddy_daemon_kernel::privilege_drop::resolve_target_account(os_user).map_err(anyhow::Error::msg)
+    tddy_daemon_kernel_privilege::resolve_target_account(os_user).map_err(anyhow::Error::msg)
 }
 
 /// Everything about a session's child process that is decided before any process exists.
@@ -925,7 +924,7 @@ pub fn plan_session_child_on(
 
     let home = Path::new(&target.home);
     let user_cfg = home.join(".tddy").join("config.yaml");
-    let path_extra = user_paths::spawn_path_extra_for_home(fs, home);
+    let path_extra = spawn_path_extra_for_home(fs, home);
     if let Some(ref extra) = path_extra {
         log::info!(
             "spawner: child PATH prepends spawn_path_extra from {}: {}",
@@ -1388,15 +1387,21 @@ fn livekit_common_room_is_set(config: &DaemonConfig) -> bool {
 
 /// Instance id segment for **`tddy-coder` LiveKit identity** (`daemon-{instance}-{session}`).
 ///
-/// When **`livekit.common_room`** is set, every spawned coder joins that shared room; use the same
-/// effective id as [`tddy_daemon_kernel::daemon_identity::local_instance_id_for_config`] so identities
-/// never collide with another daemon on the same host and match **ConnectSession** / **ResumeSession**.
+/// `daemon_instance_id` is the daemon's own routing id, resolved by the caller with
+/// `tddy_daemon_kernel::daemon_identity::local_instance_id_for_config` — the spawn layer does not
+/// re-derive the identity the daemon already knows (`#flat-ports` p10). When
+/// **`livekit.common_room`** is set, every spawned coder joins that shared room; use the same
+/// effective id so identities never collide with another daemon on the same host and match
+/// **ConnectSession** / **ResumeSession**.
 ///
 /// When common room is unset, rooms are per-session (`daemon-{session_id}`) and the legacy rule
 /// applies: only honor an explicit `daemon_instance_id` YAML override (no implicit hostname).
-pub fn livekit_spawn_daemon_instance_id(config: &DaemonConfig) -> Option<String> {
+pub fn livekit_spawn_daemon_instance_id(
+    config: &DaemonConfig,
+    daemon_instance_id: &str,
+) -> Option<String> {
     if livekit_common_room_is_set(config) {
-        Some(tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config))
+        Some(daemon_instance_id.to_string())
     } else {
         config
             .daemon_instance_id
@@ -1407,8 +1412,12 @@ pub fn livekit_spawn_daemon_instance_id(config: &DaemonConfig) -> Option<String>
     }
 }
 
-/// Build LiveKitCreds from daemon config.
-pub fn livekit_creds_from_config(config: &DaemonConfig) -> Option<LiveKitCreds> {
+/// Build LiveKitCreds from daemon config. `daemon_instance_id` is the daemon's own routing id —
+/// see [`livekit_spawn_daemon_instance_id`].
+pub fn livekit_creds_from_config(
+    config: &DaemonConfig,
+    daemon_instance_id: &str,
+) -> Option<LiveKitCreds> {
     let lk = config.livekit.as_ref()?;
     let url = lk.url.as_ref()?.clone();
     let api_key = lk.api_key.as_ref()?.clone();
@@ -1418,7 +1427,7 @@ pub fn livekit_creds_from_config(config: &DaemonConfig) -> Option<LiveKitCreds> 
         api_key,
         api_secret,
         common_room: lk.common_room.clone(),
-        daemon_instance_id: livekit_spawn_daemon_instance_id(config),
+        daemon_instance_id: livekit_spawn_daemon_instance_id(config, daemon_instance_id),
     })
 }
 
@@ -1453,7 +1462,7 @@ mod resolve_livekit_room_name_tests {
 #[cfg(test)]
 mod livekit_creds_from_config_tests {
     use super::livekit_creds_from_config;
-    use tddy_daemon_kernel::config::DaemonConfig;
+    use tddy_daemon_kernel_config::DaemonConfig;
 
     const LIVEKIT_URL: &str = "wss://livekit.example.com:7883";
 
@@ -1472,7 +1481,8 @@ mod livekit_creds_from_config_tests {
         let config = a_daemon_whose_public_url_is("''");
 
         // When the coordinates a session's terminal is bridged with are derived
-        let creds = livekit_creds_from_config(&config).expect("the fixture has complete creds");
+        let creds = livekit_creds_from_config(&config, "daemon-west-1")
+            .expect("the fixture has complete creds");
 
         // Then the server the daemon itself connects to is dialled, not an empty URL
         assert_eq!(creds.url, LIVEKIT_URL);
@@ -1504,7 +1514,7 @@ mod livekit_server_identity_multi_host_tests {
 #[cfg(test)]
 mod livekit_spawn_instance_id_tests {
     use super::livekit_spawn_daemon_instance_id;
-    use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
+    use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 
     #[test]
     fn without_common_room_only_yaml_instance_id_opt_in() {
@@ -1515,14 +1525,14 @@ mod livekit_spawn_instance_id_tests {
             }),
             ..Default::default()
         };
-        assert_eq!(livekit_spawn_daemon_instance_id(&base), None);
+        assert_eq!(livekit_spawn_daemon_instance_id(&base, "routing-1"), None);
         let c = DaemonConfig {
             livekit: base.livekit.clone(),
             daemon_instance_id: Some(" west ".into()),
             ..Default::default()
         };
         assert_eq!(
-            livekit_spawn_daemon_instance_id(&c).as_deref(),
+            livekit_spawn_daemon_instance_id(&c, "routing-1").as_deref(),
             Some("west")
         );
     }
@@ -1537,8 +1547,11 @@ mod livekit_spawn_instance_id_tests {
             }),
             ..Default::default()
         };
-        let id = livekit_spawn_daemon_instance_id(&c).expect("some");
-        assert!(!id.is_empty());
+        let id = livekit_spawn_daemon_instance_id(&c, "routing-1").expect("some");
+        assert_eq!(
+            id, "routing-1",
+            "the common room shares the daemon's routing id"
+        );
     }
 }
 

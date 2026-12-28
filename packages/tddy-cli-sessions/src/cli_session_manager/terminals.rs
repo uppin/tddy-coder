@@ -14,8 +14,8 @@ use tddy_terminal_rpc::service::TMUX_KIND;
 use std::sync::Arc;
 
 #[async_trait::async_trait]
-impl tddy_daemon_kernel::live_sessions::HeldSessions for CliSessionManager {
-    async fn live_sessions(&self) -> tddy_daemon_kernel::live_sessions::LiveSessions {
+impl tddy_daemon_kernel_api::api::live_sessions::HeldSessions for CliSessionManager {
+    async fn live_sessions(&self) -> tddy_daemon_kernel_api::api::live_sessions::LiveSessions {
         self.live_agent_sessions().await
     }
 
@@ -147,7 +147,9 @@ impl CliSessionManager {
     ///
     /// A snapshot, for a listing to read off the async locks — see
     /// [`tddy_daemon_kernel::live_sessions`].
-    pub async fn live_agent_sessions(&self) -> tddy_daemon_kernel::live_sessions::LiveSessions {
+    pub async fn live_agent_sessions(
+        &self,
+    ) -> tddy_daemon_kernel_api::api::live_sessions::LiveSessions {
         let candidates: Vec<(String, Vec<String>)> = self
             .terminals
             .read()
@@ -169,7 +171,7 @@ impl CliSessionManager {
         }
         live.extend(self.detached_watchers.read().await.watched_sessions());
         live.extend(self.process_tabs.read().await.keys().cloned());
-        tddy_daemon_kernel::live_sessions::LiveSessions::of(live)
+        tddy_daemon_kernel_api::api::live_sessions::LiveSessions::of(live)
     }
 
     /// The sessions a detach watcher holds while it cannot ask their tmux session's location

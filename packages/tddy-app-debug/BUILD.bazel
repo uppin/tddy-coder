@@ -5,7 +5,8 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-core",
         "//packages/tddy-daemon-auth",
-        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-projects",

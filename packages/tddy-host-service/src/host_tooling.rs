@@ -6,7 +6,7 @@
 //!
 //! Both are **per-OS-user**: `git config --global` reads `$HOME/.gitconfig` and `gh auth status`
 //! reads `$HOME/.config/gh/hosts.yml`. A probe run as the daemon's own user would report a
-//! different machine's answer, so both go through [`tddy_daemon_kernel::spawn_as_user::start_output_as_user`].
+//! different machine's answer, so both go through [`tddy_spawn::spawn_as_user::start_output_as_user`].
 //!
 //! # Absence is an answer
 //!
@@ -417,7 +417,7 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
         // `start_output_as_user` deliberately anchors a relative program to the daemon's own
         // toolchain root and never consults `PATH` (see `spawner::resolve_tool_path`), so a bare
         // "git" would exec `<daemon-cwd>/git` and every host would report a probe failure.
-        use tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path as find_program;
+        use tddy_spawn::spawn_as_user::find_program_on_spawn_child_path as find_program;
         let find = |name| find_program(self.fs.as_ref(), name);
         let (git_program, gh_program, coder_program) = (find("git"), find("gh"), find("coder"));
 
@@ -586,11 +586,8 @@ mod tests {
     /// spawned child, resolved to the absolute path `start_probe` requires.
     #[cfg(unix)]
     fn a_program_on_the_spawn_child_path(name: &str) -> std::path::PathBuf {
-        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-            &tddy_fs_testing::DiskFs,
-            name,
-        )
-        .unwrap_or_else(|| panic!("`{name}` must be on the PATH a spawned child is given"))
+        tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(&tddy_fs_testing::DiskFs, name)
+            .unwrap_or_else(|| panic!("`{name}` must be on the PATH a spawned child is given"))
     }
 
     /// The pid of a probe that started — read before it is collected, since collecting consumes it.

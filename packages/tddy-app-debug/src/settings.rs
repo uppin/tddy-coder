@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use tddy_daemon_kernel::config::AppDebugToolsConfig;
+use tddy_daemon_kernel_config::AppDebugToolsConfig;
 
 use crate::eligibility::ProjectRef;
 

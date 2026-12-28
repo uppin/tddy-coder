@@ -1,61 +1,8 @@
-//! Becoming another OS user: resolving them, deciding whether privileges must be dropped, and the
-//! environment a child impersonating them runs with.
-//!
-//! Lifted out of `pty_runtime.rs` by `#unbundle` node 1 — five symbols of a 400-line module whose
-//! other half is the PTY spawn machinery (`PtyRuntime`, `PtySpawnSpec`, the task registry) that no
-//! moving subsystem touches. `ssh_agent` needs [`resolve_pty_os_user`]; `remote_git_service` needs
-//! all five, because the git pipe relay impersonates an OS user without a PTY and must resolve the
-//! same ids the PTY path does rather than deriving its own and drifting from it.
-//!
-//! `pty_runtime.rs` re-exports every name, so no caller in `tddy-daemon` changed.
-
-/// Environment overrides applied to a PTY child impersonating a target OS user.
-///
-/// Sets `HOME` to the target user's home directory (so per-user config/credentials resolve there)
-/// and prepends the user's configured `PATH` extra ahead of the daemon's `PATH` (so a user-local
-/// install such as `~/.local/bin/claude` is found). Mirrors the env `tddy_spawn::spawner::spawn_as_user`
-/// applies to non-interactive spawns.
-pub fn pty_user_env_overrides(
-    home_dir: &std::path::Path,
-    path_extra: Option<&str>,
-) -> Vec<(String, String)> {
-    vec![
-        ("HOME".to_string(), home_dir.to_string_lossy().into_owned()),
-        (
-            "PATH".to_string(),
-            crate::spawn_as_user::merge_spawn_child_path(path_extra),
-        ),
-    ]
-}
-
-/// Whether spawning as the target user requires dropping privileges: true unless the target
-/// uid+gid already match the daemon's current identity (dev / single-user, where no setuid is
-/// needed).
-pub fn pty_requires_privilege_drop(
-    target_uid: u32,
-    target_gid: u32,
-    current_uid: u32,
-    current_gid: u32,
-) -> bool {
-    !(target_uid == current_uid && target_gid == current_gid)
-}
-
-/// Wrap `argv` so it execs behind `setpriv`, dropping to the target user's uid/gid with
-/// initialized supplementary groups. `setpriv` preserves the environment, so the HOME/PATH
-/// overrides applied to the command are kept.
-pub fn wrap_argv_for_privilege_drop(argv: &[String], uid: u32, gid: u32) -> Vec<String> {
-    let mut wrapped = vec![
-        "setpriv".to_string(),
-        "--reuid".to_string(),
-        uid.to_string(),
-        "--regid".to_string(),
-        gid.to_string(),
-        "--init-groups".to_string(),
-        "--".to_string(),
-    ];
-    wrapped.extend_from_slice(argv);
-    wrapped
-}
+//! The account types and the passwd/group lookups behind them — `privilege_drop`'s resolving half,
+//! moved verbatim from `tddy-daemon-kernel`. Everything that resolves or drops privileges is
+//! `#[cfg(unix)]`, exactly as it was there: `setgroups`/`setgid`/`setuid` have no meaning
+//! elsewhere, and a non-unix build must fail to find the function rather than silently get one
+//! that did not drop anything.
 
 /// The uid/gid/home of a target OS user, resolved from the passwd database.
 #[cfg(unix)]
