@@ -94,6 +94,7 @@ fn a_sandboxed_claude_session() -> ASandboxedSession {
         tddy_home: path(2),
         host_home: path(3),
         coding_agents: coding_agents_with_stubs(&path(4)),
+        ports: std::sync::Arc::new(tddy_sandbox_testing::a_sandbox_ports()),
         _dirs: dirs,
     }
 }
@@ -156,6 +157,7 @@ impl ASandboxedSession {
             scratch_dir: &self.the_mains_sandbox_root().join(".work"),
             host: self.coding_agents.host(),
             route: None,
+            probe: self.ports.probe.as_ref(),
         })
         .expect("the main's grants for claude lower")
     }
