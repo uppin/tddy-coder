@@ -383,7 +383,7 @@ only.
 
 ## Metrics
 
-The graph's numbers are measured, not stored: `allowlist.json` and `MAY_STAY` are the only record of the rows
+The graph's numbers are measured, not stored: the row files of `tools/flat-dependencies/allowlist/` are the only record of the rows
 (§ Allowlist), and the queries in this section count the rest on demand. A PR that changes the graph names the rows it
 cut by id — never a row total, a before/after count or a fan-in number (operator rule, 2026-12-28).
 
