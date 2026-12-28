@@ -12,21 +12,23 @@ pub(crate) mod test_support;
 // `tddy-core`.
 #[cfg(test)]
 use tddy_agent_backend::QuestionOption;
+// The changeset record values and the store's reads and writes, through the changeset `:api` —
+// the store's surface (the changeset.yaml and work-queue I/O over the filesystem port, the
+// session-directory creators) is the interface's `store` module.
 use tddy_agent_backend::{backend, ClarificationQuestion, ProgressEvent, SharedBackend};
 use tddy_agent_skills::feature_start_slash;
-use tddy_changeset::{agent_activity, changeset, session_metadata};
-use tddy_changeset::{
-    get_session_for_tag, read_changeset_on, write_changeset_atomic_on, GithubPrStatus,
+use tddy_changeset_api::api::changeset::get_session_for_tag;
+use tddy_changeset_api::api::changeset::GithubPrStatus;
+use tddy_changeset_api::api::store::{
+    create_session_dir_in_on, create_session_dir_with_id_on, ensure_changeset_recipe_on,
+    read_changeset_on, write_changeset_atomic_on, write_changeset_on,
 };
+use tddy_changeset_api::api::{agent_activity, changeset, session_metadata};
 use tddy_log::{redirect_debug_output, resolve_log_defaults};
 use tddy_session_store_api::api::output;
 use tddy_session_worktree::git_head;
 use tddy_toolcall::toolcall;
 use tddy_workflow_engine::{workflow, WorkflowEngine, WorkflowRecipe};
-
-// The session-directory creators are `tddy-changeset`'s now (`tddy_core::output` re-exports them
-// from there); `crate::output::…` — the store interface's path layout — still names the constant.
-use tddy_changeset::{create_session_dir_in_on, create_session_dir_with_id_on};
 
 pub use post_workflow::{
     github_pr_operator_question, post_workflow_elicitation_step_order,
