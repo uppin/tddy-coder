@@ -19,6 +19,7 @@
 | 2026-12-26 | 1049 | **worse** by 8 (1041 → 1049): `#flat-deps` 1/15 (#1371) passes `DiskFs` to the crates that now take the port; a later `#flat-deps` node edits this file. Split deferred, see the PR |
 | 2026-12-26 | 1052 | **worse** by 3 (1049 → 1052): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 987 | **better** by 65 (1,052 → 987): `#flat-deps` 10/15 (#1380) passes the `Fs` port (+16) and moves `run_post_workflow_elicitation_rounds` to `post_workflow_rounds.rs` |
+| 2026-12-28 | 987 | **unchanged** (987 → 987): `#flat-api` 4/9 (#1459) renamed three `create_session_dir_*` call sites inside `run_start_goal_without_output_dir` to the creators `tddy-changeset` now owns; the line count is identical to its merge base `a335d0af`. Not split: the PR did not grow the file (alert-only at the step-3.5 gate), and `run_start_goal_without_output_dir` now sits at L289, so the seam table's line anchors above are stale until the next re-measure |
 
 ## What would close it — candidate seams (not proven)
 
