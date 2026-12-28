@@ -674,3 +674,12 @@ Newest last. Each: what happened, the fix, the PR.
 107. **A server that steps to the next free port is of no use when its client is not told.** With 5173 taken, Vite moved to 5174 and
     Cypress waited at the first until the time limit; one group alone always passed. A run claims its port for as long as it
     lives (`bazel/web-component-port.mjs`). Try browser tests several at a time before trusting them. (#1525)
+108. **Vite and esbuild follow a link out of the sandbox, so a missing npm declaration passes on a host that built more.** One
+    spec imported a package its component target did not name. The link was in the output tree of every host that had built the
+    package's other tests, and a fresh runner went red, with the cause only in Vite's scan error far above the failed tests.
+    `scripts/bazel-web-cluster.test.ts` compares the imports with the declarations. To reproduce such a case, remove the link
+    from `bazel-bin/<package>/node_modules` and run again. (#1525)
+109. **The browser drops the requests in flight when a network interface of the host changes.** Two of 21 local runs lost a page
+    load to "Failed to fetch dynamically imported module", and no server had seen an error. Both times a container joined or left
+    docker's bridge during the run, in the logged one in the same second (Chromium's `ERR_NETWORK_CHANGED`). Start and stop
+    containers before and after browser tests, never beside them, and look at `docker events` before calling it a race. (#1525)

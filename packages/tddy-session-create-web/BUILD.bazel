@@ -43,5 +43,10 @@ tddy_component_tests(
         # The theme of tddy-ui-web imports it from ui-web's own node_modules.
         "//packages/tddy-ui-web:node_modules/shadcn",
     ],
-    npm_deps = ["@tailwindcss/vite", "@vitejs/plugin-react", "vite"],
+    npm_deps = [
+        "@connectrpc/connect-web",
+        "@tailwindcss/vite",
+        "@vitejs/plugin-react",
+        "vite",
+    ],
 )

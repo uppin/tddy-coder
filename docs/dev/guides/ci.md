@@ -296,6 +296,11 @@ Two at a time is a choice with margin. Four groups of tddy-workspace-web, held t
 16-core host (load about 35), took 325 s two at a time and 236 s four at a time, and each group took up
 to 154 s and 233 s. All passed both ways. Longer groups leave less room below the specs' own timeouts.
 
+**Two causes of "Failed to fetch dynamically imported module" that are not the pre-bundle's.** An npm package that
+a spec imports and its component target does not declare: `scripts/bazel-web-cluster.test.ts` names it. And, on a
+host shared with other work, a container that starts or stops while a page loads: the browser drops its requests when
+a network interface changes. The component shards start no container.
+
 `scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with only the rust-backed suites, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards, `storybook.yml` with `Storybook build`.
 
 ## Web-only and docs-only PRs

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { isBuiltin } from "node:module";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { claimPort } from "../bazel/web-component-port.mjs";
@@ -65,6 +66,41 @@ describe("the groups of component specs", () => {
     });
 
     expect(without).toEqual([]);
+  });
+});
+
+/** The strings of the list `key` in the call of `macro` in a BUILD file. */
+const listed = (build: string, macro: string, key: string) => {
+  const call = new RegExp(`^${macro}\\(([\\s\\S]*?)^\\)`, "m").exec(build)?.[1] ?? "";
+  const list = new RegExp(`^ +${key} = \\[([^\\]]*)\\]`, "m").exec(call)?.[1] ?? "";
+  return [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+};
+
+/** The npm packages a file imports. A `require` inside a function is not counted: it runs only when that function does. */
+const npmImports = (path: string) =>
+  new Bun.Transpiler({ loader: "tsx" })
+    .scanImports(text(path))
+    .filter(({ kind, path: name }) => kind !== "require-call" && !/^(\.|\/|node:|tddy-)/.test(name) && !isBuiltin(name))
+    .map(({ path: name }) => name.split("/").slice(0, name.startsWith("@") ? 2 : 1).join("/"));
+
+describe("the npm packages of the component specs", () => {
+  // Vite follows a link to the file behind it, which leads out of the sandbox into Bazel's output
+  // tree. A package some other target put there is found, so a host that built more than these
+  // tests passes with a missing declaration, and a fresh runner does not.
+  test("are all declared, so a runner that built nothing else finds them", () => {
+    const packages = [...new Glob("packages/*/BUILD.bazel").scanSync({ cwd: ROOT })].filter((path) => /^tddy_component_tests\(/m.test(text(path)));
+    const undeclared = packages.flatMap((path) => {
+      const directory = path.replace("/BUILD.bazel", "");
+      const declared = [...listed(text(path), "tddy_component_tests", "npm_deps"), ...listed(text(path), "tddy_web_package", "npm_deps"), "cypress"];
+      const files = [
+        ...new Glob(`${directory}/cypress/{component,support}/**/*.{ts,tsx}`).scanSync({ cwd: ROOT }),
+        ...["vite.config.ts", "cypress.config.ts"].map((name) => `${directory}/${name}`),
+      ];
+      return files.flatMap((file) => npmImports(file).filter((name) => !declared.includes(name)).map((name) => `${file}: ${name}`));
+    });
+
+    expect(packages.length).toBeGreaterThan(10);
+    expect(undeclared).toEqual([]);
   });
 });
 

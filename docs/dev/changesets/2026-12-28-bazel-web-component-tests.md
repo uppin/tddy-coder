@@ -16,3 +16,5 @@
   They wait for the sign-in now.
 - The groups are dealt to the shards by their number of specs, not by the time they took: the counts are known without a
   run before, and the shards hold about the same.
+- `scripts/bazel-web-cluster.test.ts` also compares the npm packages the specs, support files and configs import with the
+  ones their component target declares. A missing one passes on a host that built more, and fails on a fresh runner.
