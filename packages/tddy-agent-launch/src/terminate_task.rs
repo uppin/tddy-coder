@@ -20,9 +20,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_service_interface::proto::session::StopOutcome;
-use tddy_task::{
-    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
-};
+use tddy_task::{Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus};
 
 use crate::stop_target::{ProcessRole, StopTarget};
 use crate::terminate_capture::CaptureStep;
@@ -495,14 +493,14 @@ impl TerminateAgent {
 /// Spawn the `terminate_session` task stopping `target` — kept, with a line log, owned by
 /// `session_id` and labelled with `cause` — and return its handle.
 pub async fn spawn_termination(
-    registry: &TaskRegistry,
+    task_registry: &tddy_task::TaskRegistry,
     session_id: &str,
     cause: StopCause,
     body: TerminateAgent,
 ) -> Arc<TaskHandle> {
     // A stopped session's token file is no longer renewed.
-    crate::agent_token_renewal::cancel_session_token_file_renewal(registry, session_id).await;
-    registry
+    crate::agent_token_renewal::cancel_session_token_file_renewal(task_registry, session_id).await;
+    task_registry
         .spawn_with(
             body,
             TaskSpec {

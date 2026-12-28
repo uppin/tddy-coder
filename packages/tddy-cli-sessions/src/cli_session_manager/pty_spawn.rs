@@ -2,13 +2,13 @@ use super::CliSessionManager;
 
 use super::MAIN_TERMINAL_ID;
 
-use tddy_task::{TaskId, TaskStatus};
+use tddy_task_api::api::{TaskId, TaskStatus};
 use tokio::sync::{oneshot, watch};
 
 use crate::cli_session_manager::pty_handle;
 use tddy_pty::runtime::PtyReady;
 
-use tddy_task::TaskHandle;
+use tddy_task_api::api::TaskHandle;
 
 use super::{ExitSettlements, TerminalEntry};
 
@@ -32,7 +32,7 @@ use std::path::PathBuf;
 /// reads what the previous run's hook recorded.
 pub type ExitHook = Box<
     dyn FnOnce(
-            Arc<std::sync::Mutex<tddy_task::TerminalCapture>>,
+            Arc<std::sync::Mutex<tddy_task_terminal::TerminalCapture>>,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
         + Send,
 >;
@@ -203,7 +203,7 @@ impl CliSessionManager {
             None => {
                 PtyRuntime::spawn_with_exit_hook(
                     &*self.fs,
-                    &self.task_registry,
+                    &*self.tasks,
                     &self.pty_registry,
                     spec,
                     ready_tx,
@@ -301,7 +301,7 @@ impl CliSessionManager {
             }),
         };
         Ok(tddy_pty::PtyRuntime::adopt_with_exit_hook(
-            &self.task_registry,
+            &*self.tasks,
             &self.pty_registry,
             adopted,
             ready_tx,
@@ -421,11 +421,11 @@ impl CliSessionManager {
         let terminals = Arc::clone(&self.terminals);
         let exit_settlements = Arc::clone(&self.exit_settlements);
         let mains_stopping = Arc::clone(&self.mains_stopping);
-        let task_registry = self.task_registry.clone();
+        let tasks = Arc::clone(&self.tasks);
         let detach_watch = self.detach_watch().for_terminal(&terminal_id);
         let shutting_down = Arc::clone(&self.shutting_down);
         tokio::spawn(async move {
-            let task = match task_registry.get(&task_id).await {
+            let task = match tasks.get(&task_id).await {
                 Some(t) => t,
                 None => return,
             };
@@ -526,7 +526,7 @@ impl CliSessionManager {
             .get(session_id)?
             .get(terminal_id)?
             .clone();
-        let task = self.task_registry.get(&entry.task_id).await?;
+        let task = self.tasks.get(&entry.task_id).await?;
         let control = self.pty_registry.get(&entry.task_id).await?;
         let ready = PtyReady {
             pid: task.pid_slot.lock().unwrap().first().copied().unwrap_or(0),

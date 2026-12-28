@@ -16,7 +16,7 @@ use tddy_service_interface::proto::vm::{
     StartVmRequest, StartVmResponse, StopVmRequest, StopVmResponse, VmImageInfo, VmInfo,
     VmPortForward, VmRunPolicyProto, VmService,
 };
-use tddy_task::{ChannelKind, TaskRegistry};
+use tddy_task_api::api::{ChannelKind, TaskSpec, Tasks};
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::build::VmBuildTaskBody;
@@ -57,19 +57,19 @@ pub type SessionUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>
 pub struct VmServiceImpl {
     manager: Arc<VmManager>,
     user_resolver: SessionUserResolver,
-    task_registry: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
 }
 
 impl VmServiceImpl {
     pub fn new(
         manager: Arc<VmManager>,
         user_resolver: SessionUserResolver,
-        task_registry: TaskRegistry,
+        tasks: Arc<dyn Tasks>,
     ) -> Self {
         Self {
             manager,
             user_resolver,
-            task_registry,
+            tasks,
         }
     }
 
@@ -203,7 +203,7 @@ async fn send_tddy_host_progress(
 async fn bake_tddy_host_image(
     options: &TddyHostBuildOptions,
     tx: &tokio::sync::mpsc::Sender<Result<BuildTddyHostImageProgress, Status>>,
-    log_ch: &Option<Arc<tddy_task::TaskChannel>>,
+    log_ch: &Option<Arc<tddy_task_api::api::TaskChannel>>,
 ) -> Result<PathBuf, String> {
     let (line_tx, mut line_rx) = tokio::sync::mpsc::channel::<String>(BAKE_LINE_BACKLOG);
     let dropped_lines = Arc::new(AtomicU64::new(0));
@@ -273,12 +273,15 @@ struct TddyHostBuildTaskBody {
 }
 
 #[async_trait]
-impl tddy_task::TaskBody for TddyHostBuildTaskBody {
-    async fn run(self: Box<Self>, ctx: tddy_task::TaskContext) -> tddy_task::TaskStatus {
+impl tddy_task_api::api::TaskBody for TddyHostBuildTaskBody {
+    async fn run(
+        self: Box<Self>,
+        ctx: tddy_task_api::api::TaskContext,
+    ) -> tddy_task_api::api::TaskStatus {
         let log_ch = ctx.channel("0");
         match bake_tddy_host_image(&self.options, &self.progress_tx, &log_ch).await {
-            Ok(_) => tddy_task::TaskStatus::Completed { exit_code: Some(0) },
-            Err(message) => tddy_task::TaskStatus::Failed { message },
+            Ok(_) => tddy_task_api::api::TaskStatus::Completed { exit_code: Some(0) },
+            Err(message) => tddy_task_api::api::TaskStatus::Failed { message },
         }
     }
 }
@@ -501,15 +504,23 @@ impl VmService for VmServiceImpl {
         let (progress_tx, progress_rx) = tokio::sync::mpsc::channel(PROGRESS_CHANNEL_CAPACITY);
 
         // Observable build-log channel for TaskService.WatchTask.
-        let log_ch = tddy_task::TaskChannel::output_only("0", "build-log", ChannelKind::Combined);
+        let log_ch =
+            tddy_task_api::api::TaskChannel::output_only("0", "build-log", ChannelKind::Combined);
 
         let body = VmBuildTaskBody {
             buildroot_spec: spec,
             progress_tx,
             fs: tddy_fs_contract::AsyncFs::new(std::sync::Arc::clone(&self.manager.fs)),
         };
-        self.task_registry
-            .spawn(body, "vm_build", "", vec![log_ch])
+        self.tasks
+            .spawn_with(
+                Box::new(body),
+                TaskSpec {
+                    kind: "vm_build".to_string(),
+                    channels: vec![log_ch],
+                    ..TaskSpec::default()
+                },
+            )
             .await;
 
         Ok(Response::new(ReceiverStream::new(progress_rx)))
@@ -556,17 +567,22 @@ impl VmService for VmServiceImpl {
         };
 
         let (progress_tx, progress_rx) = tokio::sync::mpsc::channel(PROGRESS_CHANNEL_CAPACITY);
-        let log_ch =
-            tddy_task::TaskChannel::output_only("0", "tddy-host-bake-log", ChannelKind::Combined);
-        self.task_registry
-            .spawn(
-                TddyHostBuildTaskBody {
+        let log_ch = tddy_task_api::api::TaskChannel::output_only(
+            "0",
+            "tddy-host-bake-log",
+            ChannelKind::Combined,
+        );
+        self.tasks
+            .spawn_with(
+                Box::new(TddyHostBuildTaskBody {
                     options,
                     progress_tx,
+                }),
+                TaskSpec {
+                    kind: "tddy_host_bake".to_string(),
+                    channels: vec![log_ch],
+                    ..TaskSpec::default()
                 },
-                "tddy_host_bake",
-                "",
-                vec![log_ch],
             )
             .await;
 

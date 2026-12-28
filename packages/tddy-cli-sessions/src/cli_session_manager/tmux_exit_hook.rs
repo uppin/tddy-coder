@@ -13,7 +13,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tddy_task::{TaskId, TerminalCapture};
+use tddy_task_api::api::TaskId;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::watch;
 
 use super::{CliSessionManager, ExitHook, ExitSettlements, MAIN_TERMINAL_ID};

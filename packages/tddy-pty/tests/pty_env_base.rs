@@ -4,7 +4,8 @@
 //! It sets a process-wide variable, which every test here plants with the same value.
 
 use tddy_pty::{Bytes, PtyEnvBase, PtyRegistry, PtyRuntime, PtySpawnSpec};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tokio::sync::oneshot;
 
 const OUTPUT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
@@ -19,7 +20,7 @@ async fn environment_printed_by_a_child_on(
     env_base: PtyEnvBase,
     env: Vec<(String, String)>,
 ) -> String {
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let pty_registry = PtyRegistry::new();
     let spec = PtySpawnSpec {
         argv: vec![

@@ -13,6 +13,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-coder",
         "//packages/tddy-coder-cli",
+        "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-core",
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel",

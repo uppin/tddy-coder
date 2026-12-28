@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
-use tddy_task::{GridCursor, TextGrid};
+use tddy_task_terminal::{GridCursor, TextGrid};
 use tddy_tool_engine::project_home_disk_refresh::RefreshQueued;
 use tddy_tool_engine::project_home_terminal_tools::{
     execute_project_home_terminal_tool, ProjectHomeTerminalPort, READ_SESSION_TERMINAL,

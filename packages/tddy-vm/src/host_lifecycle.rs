@@ -16,10 +16,10 @@ use tddy_host_service::host_lifecycle::{
     HostLifecycleState, HostPower, LifecycleOp, StartedTask, HOST_START_TASK_KIND,
     HOST_STOP_TASK_KIND,
 };
-use tddy_task::{
-    LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
-    LABEL_HOST,
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, Tasks, LABEL_HOST,
 };
+use tddy_task_handle::LogStream;
 
 use crate::registry::{VmManager, VmState};
 use crate::run_record::ProcessProbe;
@@ -213,7 +213,7 @@ impl HostLifecycle for VmHostLifecycle {
 
     async fn start(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let (ssh_host_port, image_path) = self
@@ -232,7 +232,7 @@ impl HostLifecycle for VmHostLifecycle {
         };
         let handle = tasks
             .spawn_with(
-                body,
+                Box::new(body),
                 host_task_spec(&self.host_id, HOST_START_TASK_KIND, requested_by),
             )
             .await;
@@ -244,7 +244,7 @@ impl HostLifecycle for VmHostLifecycle {
 
     async fn stop(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let pid = self
@@ -259,7 +259,7 @@ impl HostLifecycle for VmHostLifecycle {
         };
         let handle = tasks
             .spawn_with(
-                body,
+                Box::new(body),
                 host_task_spec(&self.host_id, HOST_STOP_TASK_KIND, requested_by),
             )
             .await;

@@ -16,7 +16,7 @@ use tddy_remote_shell::ExecRequest;
 
 use crate::contained_shell::run_contained;
 use crate::{contain_path, execute_tool_with_env, ToolOutcome};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 /// Why a shell operation could not complete.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -276,7 +276,7 @@ pub async fn execute_tool_on_shell(
     shell: &dyn Shell,
     tool_name: &str,
     args_json: &str,
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
 ) -> ToolOutcome {
     match shell.kind() {
@@ -286,7 +286,7 @@ pub async fn execute_tool_on_shell(
                 Path::new(shell.root()),
                 tool_name,
                 args_json,
-                registry,
+                tasks,
                 session_id,
                 &[],
             )
@@ -294,7 +294,7 @@ pub async fn execute_tool_on_shell(
         }
         ShellKind::Remote => {
             remote_tools::execute_tool_on_remote_shell(
-                shell, tool_name, args_json, registry, session_id,
+                shell, tool_name, args_json, tasks, session_id,
             )
             .await
         }

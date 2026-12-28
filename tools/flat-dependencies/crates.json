@@ -769,6 +769,11 @@
       "class": "deep_module",
       "note": "A subagent conversation's own branch and worktree: lazy creation, one commit per mutating call, and the hand-over to the caller"
     },
+    "tddy-tool-engine-whole-wiring-tests": {
+      "path": "packages/tddy-tool-engine/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-tool-engine that drive the task registry's retention policy through the real executor"
+    },
     "tddy-subagent-worktree-whole-wiring-tests": {
       "path": "packages/tddy-subagent-worktree/whole/wiring-tests",
       "class": "wiring_tests_only",
@@ -803,6 +808,11 @@
       "path": "packages/tddy-task/idle",
       "class": "library",
       "note": "IdleTimeoutTracker \u2014 a clock-driven value with no I/O, re-exported by tddy-task"
+    },
+    "tddy-task/terminal": {
+      "path": "packages/tddy-task/terminal",
+      "class": "library",
+      "note": "The terminal capture of a background task: the bounded replay ring, its screen model, the text grid and its crop, and the recording of a capture's window on disk; no port of its own"
     },
     "tddy-tauri-rpc": {
       "path": "packages/tddy-tauri-rpc",

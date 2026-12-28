@@ -66,5 +66,7 @@ fn main() {
         args,
         Arc::new(NoParticipantHost),
         build_engine,
+        std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+            as std::sync::Arc<dyn tddy_task::TasksFactory>,
     );
 }

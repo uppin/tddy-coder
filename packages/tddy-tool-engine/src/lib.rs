@@ -68,7 +68,7 @@ pub use shell::{
 
 use std::path::{Component, Path, PathBuf};
 
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 /// Outcome of a tool execution.
 pub struct ToolOutcome {
@@ -191,7 +191,7 @@ pub async fn execute_tool(
     worktree_root: &Path,
     tool_name: &str,
     args_json: &str,
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
 ) -> ToolOutcome {
     execute_tool_with_env(
@@ -199,7 +199,7 @@ pub async fn execute_tool(
         worktree_root,
         tool_name,
         args_json,
-        registry,
+        tasks,
         session_id,
         &[],
     )
@@ -214,7 +214,7 @@ pub async fn execute_tool_with_env(
     worktree_root: &Path,
     tool_name: &str,
     args_json: &str,
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
     extra_env: &[(String, String)],
 ) -> ToolOutcome {
@@ -226,8 +226,8 @@ pub async fn execute_tool_with_env(
     let kind = format!("execute_tool:{tool_name}");
 
     match tool_name {
-        "Shell" => tool_shell(worktree_root, &args, registry, session_id, &kind, extra_env).await,
-        "Await" => tool_await(&args, registry).await,
+        "Shell" => tool_shell(worktree_root, &args, tasks, session_id, &kind, extra_env).await,
+        "Await" => tool_await(&args, tasks).await,
         "LspDiagnostics" | "LspDefinition" | "LspReferences" | "LspHover" | "LspSymbols" => {
             tool_lsp(worktree_root, tool_name, &args).await
         }
@@ -247,7 +247,7 @@ pub async fn execute_tool_with_env(
                 "SemanticSearch" => tool_semantic_search(worktree_root, &args, extra_env).await,
                 other => ToolOutcome::err(format!("unknown tool: {other}")),
             };
-            let task_id = register_sync_task(registry, session_id, &kind, &outcome).await;
+            let task_id = register_sync_task(tasks, session_id, &kind, &outcome).await;
             outcome.job_id = task_id;
             outcome
         }

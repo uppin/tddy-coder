@@ -2,7 +2,7 @@
 //!
 //! Each `ExecuteTool` invocation is appended as a JSON line to
 //! `~/.tddy/sessions/{session_id}/tool-calls.jsonl`. The log is independent of
-//! the in-memory `TaskRegistry` (which has a 5-min / 200-entry eviction policy)
+//! the task source behind the tools (which keeps a bounded, evicted record)
 //! and survives daemon restarts.
 //!
 //! # Format
@@ -32,7 +32,7 @@ pub const TOOL_CALLS_READ_CAP: usize = 500;
 /// One recorded tool-call execution, persisted as a JSONL row.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ToolCallRecord {
-    /// Task ID from the `TaskRegistry` (= `job_id` in `ToolOutcome`). May be
+    /// Task ID from the task source (= `job_id` in `ToolOutcome`). May be
     /// empty for sync tools that don't produce a background job.
     pub task_id: String,
     /// Tool name, e.g. `"Read"`, `"Shell"`.

@@ -332,6 +332,7 @@ pub fn run_main(
     mut args: Args,
     host: ParticipantHost,
     build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
+    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) {
     assign_default_session_id(&mut args);
 
@@ -370,10 +371,9 @@ pub fn run_main(
     }
 
     // The task source behind session actions: fresh registries from this process, one per
-    // session dir, so `wait` / `stop` reuse the one `start` spawned the job on.
-    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
-        tddy_task::TaskRegistryFactory,
-    ));
+    // session dir, so `wait` / `stop` reuse the one `start` spawned the job on. The factory is
+    // the wiring's — the CLI entry hands it in.
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::clone(&tasks_factory));
 
     // Validate args before any stderr redirect (daemon redirects stderr to a file).
     if args.remote {
@@ -468,7 +468,7 @@ pub fn run_main(
     })
     .expect("failed to set Ctrl+C handler");
 
-    let result = run_with_args(&git, fs, &args, shutdown, host, build_engine);
+    let result = run_with_args(&git, fs, &args, shutdown, host, build_engine, tasks_factory);
 
     match result {
         Err(e) => {
@@ -1188,6 +1188,7 @@ pub fn run_with_args(
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
     build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
+    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) -> anyhow::Result<()> {
     let ports = RunPorts { git, fs };
     validate_web_args(args)?;
@@ -1200,7 +1201,7 @@ pub fn run_with_args(
         verify_tddy_tools_available(a)?;
     }
     if args.daemon {
-        return run_daemon(git, fs, args, shutdown, host, build_engine);
+        return run_daemon(git, fs, args, shutdown, host, build_engine, tasks_factory);
     }
     if args.acp {
         return run_acp_agent(git, fs, args, shutdown);
@@ -1212,7 +1213,15 @@ pub fn run_with_args(
         let use_tui =
             args.stdio || should_run_tui(io::stdin().is_terminal(), io::stderr().is_terminal());
         if use_tui {
-            return run_full_workflow_tui(git, fs, args, shutdown, host, build_engine);
+            return run_full_workflow_tui(
+                git,
+                fs,
+                args,
+                shutdown,
+                host,
+                build_engine,
+                tasks_factory,
+            );
         }
         return run_full_workflow_plain(git, fs, args, shutdown);
     }
@@ -1518,6 +1527,7 @@ fn spawn_session_catalog_populate(
     repo_root: Option<std::path::PathBuf>,
     tddy_data_dir: std::path::PathBuf,
     session_id: String,
+    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) {
     let fs = fs.clone();
     std::thread::spawn(move || {
@@ -1548,18 +1558,20 @@ fn spawn_session_catalog_populate(
                 tddy_data_dir,
                 build_provider: tddy_session_catalog::build_catalog_provider(),
             };
-            let registry = tddy_task::TaskRegistry::new();
-            let handle = registry
-                .spawn(
-                    task,
-                    tddy_session_catalog::populate::POPULATE_TASK_KIND,
-                    session_id,
-                    vec![],
+            let tasks = tasks_factory.new_tasks();
+            let handle = tasks
+                .spawn_with(
+                    Box::new(task),
+                    tddy_task_api::api::TaskSpec {
+                        kind: tddy_session_catalog::populate::POPULATE_TASK_KIND.to_string(),
+                        session_id: session_id.clone(),
+                        ..tddy_task_api::api::TaskSpec::default()
+                    },
                 )
                 .await;
             // Keep this thread's runtime alive until the scan commits `catalog.db`.
             let mut status = handle.status_watch();
-            let _ = status.wait_for(tddy_task::TaskStatus::is_terminal).await;
+            let _ = status.wait_for(tddy_task_api::api::TaskStatus::is_terminal).await;
         });
     });
 }
@@ -1571,6 +1583,7 @@ fn run_daemon(
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
     build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
+    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) -> anyhow::Result<()> {
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
@@ -1655,6 +1668,7 @@ fn run_daemon(
             std::env::current_dir().ok(),
             resolve_tddy_data_dir(args),
             args.session_id.clone().unwrap_or_default(),
+            std::sync::Arc::clone(&tasks_factory),
         );
         // Capture the agent's own tool calls into this session's `agent-activity.jsonl` and
         // broadcast them (served live by the coder participant's `StreamSessionActivity`). The
@@ -1996,7 +2010,7 @@ fn run_daemon(
                     crate::session_participant::CoderSessionToolExecutor {
                         fs: fs.clone(),
                         worktree_root: agent_working_dir.clone(),
-                        task_registry: tddy_task::TaskRegistry::new(),
+                        tasks: tasks_factory.new_tasks(),
                         session_id: args.session_id.clone().unwrap_or_default(),
                         toolcall_socket_path: toolcall_socket_path_for_exec.clone(),
                         session_dir: session_artifact_dir.clone(),
@@ -2004,7 +2018,9 @@ fn run_daemon(
                 ),
                 worktree: agent_working_dir.clone(),
                 terminal_manager: std::sync::Arc::new(
-                    crate::session_participant::terminal_manager::TerminalManager::new(),
+                    crate::session_participant::terminal_manager::TerminalManager::new(
+                        tasks_factory.new_tasks(),
+                    ),
                 ),
                 agent_activity_dir: session_artifact_dir.clone(),
                 presenter_events: presenter_event_tx.clone(),
@@ -2049,8 +2065,7 @@ fn run_daemon(
                         session_artifact_dir.clone(),
                         std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
                         tddy_data_dir.clone(),
-                        std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-                            as std::sync::Arc<dyn tddy_task::TasksFactory>,
+                        std::sync::Arc::clone(&tasks_factory),
                     ),
                 )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
             });
@@ -3058,6 +3073,7 @@ fn run_full_workflow_tui(
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
     build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
+    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) -> anyhow::Result<()> {
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
@@ -3078,6 +3094,7 @@ fn run_full_workflow_tui(
             std::env::current_dir().ok(),
             resolve_tddy_data_dir(args),
             args.session_id.clone().unwrap_or_default(),
+            std::sync::Arc::clone(&tasks_factory),
         );
     }
     let (socket_path, tool_call_rx) = match tddy_core::toolcall::start_toolcall_listener(
@@ -3305,7 +3322,7 @@ fn run_full_workflow_tui(
                 fs: fs.clone(),
                 worktree_root: std::env::current_dir()
                     .unwrap_or_else(|_| std::path::PathBuf::from(".")),
-                task_registry: tddy_task::TaskRegistry::new(),
+                tasks: tasks_factory.new_tasks(),
                 session_id: args.session_id.clone().unwrap_or_default(),
                 toolcall_socket_path: socket_path_for_exec.clone(),
                 session_dir: args
@@ -3315,7 +3332,9 @@ fn run_full_workflow_tui(
             }),
             worktree: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
             terminal_manager: std::sync::Arc::new(
-                crate::session_participant::terminal_manager::TerminalManager::new(),
+                crate::session_participant::terminal_manager::TerminalManager::new(
+                    tasks_factory.new_tasks(),
+                ),
             ),
             agent_activity_dir: args
                 .session_dir

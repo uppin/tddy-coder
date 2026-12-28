@@ -10,7 +10,8 @@ use tddy_service_interface::proto::vm::{
     ListVmsRequest, ListVmsResponse, StartVmRequest, StartVmResponse, StopVmRequest,
     StopVmResponse, VmServiceServer, VmSpecProto,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tddy_vm::service::{SessionUserResolver, VmServiceImpl};
 use tddy_vm::{MockVm, VmManager};
 use tempfile::tempdir;
@@ -109,7 +110,11 @@ async fn define_vm_then_list_shows_it() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     // When — DefineVm is called
@@ -151,7 +156,11 @@ async fn start_vm_and_get_running_status() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     let _: DefineVmResponse = call(
@@ -204,7 +213,11 @@ async fn stop_vm_returns_stopped_status() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     let _: DefineVmResponse = call(
@@ -294,7 +307,11 @@ async fn build_vm_image_streams_progress_messages() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     let messages: Vec<BuildVmImageProgress> = call_stream(
@@ -334,7 +351,11 @@ async fn list_vms_with_invalid_token_returns_unauthenticated() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     assert_unauthenticated(
@@ -356,7 +377,11 @@ async fn define_vm_with_invalid_token_returns_unauthenticated() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     assert_unauthenticated(
@@ -386,7 +411,11 @@ async fn list_vm_images_returns_empty_when_no_images_built() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     let result: ListVmImagesResponse = call(
@@ -411,7 +440,11 @@ async fn list_vm_images_with_invalid_token_returns_unauthenticated() {
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), TaskRegistry::new());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     assert_unauthenticated(
@@ -436,13 +469,17 @@ async fn build_vm_image_adapter_still_delivers_progress_messages() {
     // Given — VmService backed by a shared TaskRegistry (mirrors the daemon setup)
     let _buildroot_guard = BuildrootDirGuard::unset();
     let _dir = tempdir().unwrap();
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), registry.clone());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(registry.clone()),
+    );
 
     // Note: we pass the registry clone to VmServiceImpl so the build task lands there.
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
@@ -482,13 +519,17 @@ async fn vm_build_task_appears_in_registry_after_build_call() {
     // Given — VmService sharing a TaskRegistry with a TaskService observer
     let _buildroot_guard = BuildrootDirGuard::unset();
     let _dir = tempdir().unwrap();
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let manager = Arc::new(VmManager::with_fs(
         &_dir.path().join("vms.json"),
         Box::new(MockVm::new()),
         tddy_fs_testing::disk_fs(),
     ));
-    let svc = VmServiceImpl::new(manager, test_resolver(), registry.clone());
+    let svc = VmServiceImpl::new(
+        manager,
+        test_resolver(),
+        std::sync::Arc::new(registry.clone()),
+    );
     let bridge = RpcBridge::new(VmServiceServer::new(svc));
 
     // When — BuildVmImage is called; the body completes quickly (BUILDROOT_DIR not set → Failed)

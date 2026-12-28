@@ -62,6 +62,8 @@ pub struct SessionParticipantOptions {
     pub executor: Arc<dyn ToolExecutor>,
     /// Session worktree where started bash terminals are spawned (the coder's agent working dir).
     pub worktree: std::path::PathBuf,
+    /// The task source the wiring hands this participant: its terminals spawn on it.
+    pub tasks: std::sync::Arc<dyn tddy_task_api::api::Tasks>,
 }
 
 /// Handle returned by [`spawn_session_participant_with`]. Dropping it does **not** cancel the
@@ -99,7 +101,7 @@ pub async fn spawn_session_participant_with(
         tools: opts.tools.clone(),
         executor: opts.executor.clone(),
         worktree: opts.worktree.clone(),
-        terminal_manager: Arc::new(terminal_manager::TerminalManager::new()),
+        terminal_manager: Arc::new(terminal_manager::TerminalManager::new(opts.tasks.clone())),
         agent_activity_dir,
         // This spawn path has no presenter broadcast wired; served as snapshot-only. `run.rs`
         // (the production coder participant) wires the live presenter channel directly.

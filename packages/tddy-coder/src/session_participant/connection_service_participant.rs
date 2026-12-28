@@ -6,14 +6,14 @@
 //!
 //! `ExecuteTool` dispatches through the shared [`tddy_tool_engine`] against the session's
 //! `worktree_root` (the coder's agent working directory), backed by a per-session
-//! [`tddy_task::TaskRegistry`] for background shell jobs.
+//! the task source the wiring hands it for background shell jobs.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 /// A tool exposed by `ListExecTools`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,14 +164,14 @@ fn append_tool_call_on(
 
 /// `ToolExecutor` backed by the shared `tddy-tool-engine`, dispatching against the session's
 /// `worktree_root` (the coder's agent working directory). Background shell jobs (`Shell` with
-/// `block_until_ms=0`) land in this session's [`TaskRegistry`]; their live status is reachable via
+/// `block_until_ms=0`) land in this session's task source; their live status is reachable via
 /// the engine's `Await` tool, and completed calls are also persisted to `tool-calls.jsonl` by
 /// [`SessionConnectionService::execute_tool`].
 pub struct CoderSessionToolExecutor {
     /// The filesystem it reads and writes through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub worktree_root: PathBuf,
-    pub task_registry: TaskRegistry,
+    pub tasks: Arc<dyn Tasks>,
     pub session_id: String,
     /// The session's toolcall socket (`TDDY_SOCKET`). Set so non-engine tools invoked from the web
     /// Inspector — routed through `tddy-tools call-tool` — reach the session the same way the agent
@@ -247,7 +247,7 @@ impl ToolExecutor for CoderSessionToolExecutor {
             &self.worktree_root,
             tool_name,
             args_json,
-            &self.task_registry,
+            self.tasks.as_ref(),
             &self.session_id,
         )
         .await;

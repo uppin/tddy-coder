@@ -12,9 +12,9 @@ path = "src/lib.rs"
 # The read-side helpers of a persisted line log go through the filesystem port; the log itself
 # holds no disk I/O of its own.
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
-# The screen model behind `TerminalCapture::snapshot`: `Vt::dump()` reproduces both buffers, the
-# alternate screen, scroll region, saved cursor and charsets as one repaint.
-avt = "0.18"
+# The terminal capture behind the I/O channels, its own library part; re-exported here at its old
+# module paths.
+tddy-task-terminal = { path = "../terminal" }
 bytes = "1"
 log = "0.4"
 # Task-log grep (`TaskLog::grep`); approved by the operator 2026-12-04 (#host-roster).

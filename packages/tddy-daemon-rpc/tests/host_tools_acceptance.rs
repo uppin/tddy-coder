@@ -212,14 +212,14 @@ impl HostLifecycle for TheDevbox {
 
     async fn start(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn tddy_task::Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let mut labels = TaskLabels::default();
         labels.0.insert(LABEL_HOST.to_string(), DEVBOX.to_string());
         let task = tasks
             .spawn_with(
-                PrintsRunning,
+                Box::new(PrintsRunning),
                 TaskSpec {
                     kind: HOST_START_TASK_KIND.to_string(),
                     session_id: requested_by.to_string(),
@@ -238,7 +238,7 @@ impl HostLifecycle for TheDevbox {
 
     async fn stop(
         &self,
-        _tasks: &TaskRegistry,
+        _tasks: &dyn tddy_task::Tasks,
         _by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         unreachable!("not stopped in these tests")
@@ -273,11 +273,19 @@ impl HostLifecycle for TheVm {
         })
     }
 
-    async fn start(&self, _t: &TaskRegistry, _by: &str) -> Result<StartedTask, HostLifecycleError> {
+    async fn start(
+        &self,
+        _t: &dyn tddy_task::Tasks,
+        _by: &str,
+    ) -> Result<StartedTask, HostLifecycleError> {
         unreachable!("not started in these tests")
     }
 
-    async fn stop(&self, _t: &TaskRegistry, _by: &str) -> Result<StartedTask, HostLifecycleError> {
+    async fn stop(
+        &self,
+        _t: &dyn tddy_task::Tasks,
+        _by: &str,
+    ) -> Result<StartedTask, HostLifecycleError> {
         unreachable!("not stopped in these tests")
     }
 
