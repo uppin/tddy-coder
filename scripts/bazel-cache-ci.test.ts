@@ -126,6 +126,15 @@ describe("the Bazel cache", () => {
     expect(fetch?.run).toContain("--keep_going");
   });
 
+  test("the saving job leaves out the npm packages, which only the web packages use", () => {
+    // When
+    const fetch = steps(cacheJob()).find(runs(/--nobuild/))?.run ?? "";
+
+    // Then: the targets that link them are in the root package, and carry no tag
+    expect(fetch).toContain("--build_tag_filters=-web");
+    expect(fetch.split(/\s+/)).toContain("-//:all");
+  });
+
   test("a failed fetch saves nothing, so the previous entry stays", () => {
     // When
     const after = steps(cacheJob()).filter(

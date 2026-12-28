@@ -53,6 +53,10 @@ request it runs when the rig build does: when the change reaches a rig or the pr
 change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
 required checks.
 
+**The check `Web tests`** (`.github/workflows/bazel-web.yml`) builds, type-checks and tests the web packages with Bazel,
+on every ready pull request that changes more than documents and on every push to `master`
+([Web tests](#web-tests)). It is not one of the ruleset's required checks.
+
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
 compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
@@ -153,7 +157,7 @@ one of `master` or of a run that is not finished. The next run of such a pull re
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
 result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.
 
-Every check on this page but the changed-code steps, the CI script tests and `Release build` is
+Every check on this page but the changed-code steps, the CI script tests, `Release build` and `Web tests` is
 switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
 they are when switched on. To run them on a branch, start the workflow by hand:
@@ -183,6 +187,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
+| `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
 | `Web build` | every web workspace package's `build:ci` (`web.yml`); see [Web checks](#web-checks) | |
 | `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
@@ -278,7 +283,7 @@ classifier is consulted only for PRs.
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
 | `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped and the web shards staging their Rust binaries from the `snapshot` release |
-| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards and `Storybook build` all skip |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
 CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
@@ -415,6 +420,19 @@ The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `
 `scripts/bazel-lint.test.ts`; the splitter and the report by `scripts/bazel-shards.test.ts` and
 `scripts/bazel-junit.test.ts`. All run in *CI script tests*.
 
+## Web tests
+
+`Web tests` (`.github/workflows/bazel-web.yml`) runs the targets tagged `web` of the packages that call
+`tddy_web_package` ([bazel.md](bazel.md#the-web-packages)). It compiles no Rust and loads no Rust package.
+
+It has a workflow of its own, on the same GitHub-hosted runners as every other check. It shares no job, cache entry or
+queue with the Rust checks, and may hold six of the account's twenty concurrent jobs at most
+(`scripts/bazel-web.test.ts`).
+
+A run starts from the newest cache entry of `master` and the newest one of its own branch. It saves both and its own
+results as the next entry, also when a test failed. `scripts/bazel-cache.ts results-retention` deletes the entries that
+a newer one replaces.
+
 ## Generated code
 
 `Generated code` regenerates every committed `*_pb.ts` and fails if the result
@@ -459,6 +477,9 @@ scripts/generated-code.sh check --show-diff     # + the full diff of each stale 
 scripts/generated-code.sh write packages/tddy-web   # regenerate one package in place
 bun run --filter tddy-web generate              # the same thing, from the package
 ```
+
+The job also runs `bun scripts/web-lockfile.ts check`: Bazel's `pnpm-lock.yaml` against
+`bun.lock`, the versions it is derived from (docs/dev/guides/bazel.md § The web packages).
 
 On a host without nix, both halves of `Generated code` that need no build — the
 CI script tests and this check — run with the same tool versions:

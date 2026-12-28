@@ -1,0 +1,23 @@
+# What `bun install` makes, which no Bazel target reads: Bazel does not walk it, so its hundreds of
+# thousands of files stay out of the query and the glob of the workspace.
+node_modules
+packages/tddy-react-commons/node_modules
+packages/tddy-ui-web/node_modules
+packages/tddy-client-web/node_modules
+packages/tddy-livekit-web/node_modules
+packages/tddy-session-create-web/node_modules
+packages/tddy-terminal-web/node_modules
+packages/tddy-rpc-playground-web/node_modules
+packages/tddy-chat-web/node_modules
+packages/tddy-hosts-web/node_modules
+packages/tddy-workspace-web/node_modules
+packages/tddy-workqueue-web/node_modules
+packages/tddy-session-web/node_modules
+packages/tddy-storybook/node_modules
+packages/tddy-web/node_modules
+packages/tddy-livekit-rpc-web/node_modules
+packages/tddy-rpc-web/node_modules
+packages/tddy-tauri-web/node_modules
+packages/tddy-desktop/node_modules
+packages/tddy-rust-typescript-tests/node_modules
+packages/tddy-connectrpc-testkit/node_modules

@@ -7,6 +7,7 @@ exports_files([
     "dev.supervisor.yaml",
     ".config/livekit-server.image",
     "install",
+    "scripts/test-each.ts",
     "supervisor.yaml.production",
 ])
 
@@ -276,6 +277,12 @@ filegroup(
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
     visibility = ["//visibility:public"],
 )
+
+# The npm packages of pnpm-lock.yaml, linked for the web packages (bazel/web.bzl): the root links
+# them once, and each package's node_modules points into it.
+load("@npm//:defs.bzl", "npm_link_all_packages")
+
+npm_link_all_packages(name = "node_modules")
 
 # The Bazel packages below packages/ that the flat-dependency guard reads: every crate on Bazel, and — added with them —
 # the `api/` subpackages and the parts of crates (docs/dev/guides/flat-dependencies.md § Parts of a crate). A package

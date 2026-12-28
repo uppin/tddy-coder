@@ -168,7 +168,7 @@ async function eventsOfTesting(tests: string[], linked: string[], discardsTested
   const timer = setInterval(discard.poll, 500);
   const bazel = spawn(
     join(root, "scripts/bazel-run.sh"),
-    ["test", ...COMMON, "--test_tag_filters=-external", `--build_event_json_file=${events}`, `--target_pattern_file=${patternFile(dir, [...tests, ...linked])}`],
+    ["test", ...COMMON, "--test_tag_filters=-external,-web", `--build_event_json_file=${events}`, `--target_pattern_file=${patternFile(dir, [...tests, ...linked])}`],
     { cwd: root, stdio: ["ignore", 2, 2] },
   );
   await new Promise((done) => bazel.on("close", done).on("error", done));

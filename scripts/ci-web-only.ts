@@ -47,6 +47,12 @@ const WEB_CI_INPUTS: readonly string[] = [
   "package.json",
   "bun.lock",
   "bunfig.toml",
+  // Bazel's npm packages, and the check that tests the web packages with them.
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "scripts/web-install-scripts.json",
+  "scripts/web-lockfile.ts",
+  ".github/workflows/bazel-web.yml",
   ".github/workflows/web.yml",
   ".github/workflows/storybook.yml",
   "scripts/web-affected.ts",
