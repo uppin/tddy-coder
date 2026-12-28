@@ -92,7 +92,7 @@ fn seed_session_id(transport: Option<&SessionToolTransport>) -> String {
         | Some(SessionToolTransport::LiveKit { session_id, .. }) => session_id.clone(),
         // The sandbox socket implies the session by the connection itself; the jail is still told
         // which session it is, for everything that has to name one.
-        _ => tddy_session_tool_client::session_id_from_env(),
+        _ => tddy_session_tool_client::session_id_from(|name| std::env::var(name).ok()),
     }
 }
 

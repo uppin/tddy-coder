@@ -332,15 +332,15 @@ impl DaemonConfig {
     /// absent section yields defaults (empty `CgroupConfig`), so the backend derives everything at
     /// runtime. Only the delegation fields map here; the default-limit overrides feed the plan's
     /// `ResourceLimits` fallback separately.
-    pub fn sandbox_cgroup_config(&self) -> tddy_sandbox::CgroupConfig {
+    pub fn sandbox_cgroup_config(&self) -> tddy_sandbox_api::api::CgroupConfig {
         match &self.sandbox_cgroup {
-            Some(sc) => tddy_sandbox::CgroupConfig {
+            Some(sc) => tddy_sandbox_api::api::CgroupConfig {
                 base_override: sc.base_path.clone(),
                 mount_root: sc.mount_root.clone(),
                 controllers: sc.controllers.clone(),
                 supervisor_leaf: sc.supervisor_leaf.clone(),
             },
-            None => tddy_sandbox::CgroupConfig::default(),
+            None => tddy_sandbox_api::api::CgroupConfig::default(),
         }
     }
 }

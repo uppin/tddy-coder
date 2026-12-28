@@ -4,7 +4,7 @@
 //! verified independently of actually spawning QEMU.
 
 use std::path::PathBuf;
-use tddy_sandbox::{MountSpec, NetworkSpec, SandboxBuilder};
+use tddy_sandbox_api::api::{MountSpec, NetworkSpec, SandboxBuilder};
 use tddy_sandbox_qemu::argv::{
     guest_plan_json, ninep_fsdev_args, overlay_create_argv, qemu_sandbox_argv, PLAN_MOUNT_TAG,
     RUNNER_MOUNT_TAG,

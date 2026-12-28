@@ -16,6 +16,8 @@ path = "src/main.rs"
 # Only the `tddy-sandbox-qemu` binary builds the disk adapter; the library takes the port.
 tddy-fs = { path = "../tddy-fs" }
 tddy-fs-contract = { path = "../tddy-fs/contract", features = ["tokio"] }
+# The sandbox `:api` (plan, builder, policy, error, handle) — `//packages/tddy-sandbox/api` in
+# BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 anyhow = "1"
