@@ -6,8 +6,8 @@ The workflow engine: runs a recipe's goal graph against a coding backend, drives
 transitions through the controller, caches actions, and chooses the goal a continuing session
 resumes at.
 
-Workspace dependencies: `tddy-workflow`, `tddy-graph`, `tddy-session-store`, `tddy-changeset`,
-`tddy-toolcall`, `tddy-agent-backend`. The graph primitives (`Task`, `Context`, `Graph`,
+Workspace dependencies: `tddy-workflow`, `tddy-graph`, `tddy-session-store`, the changeset store's
+`:api`, `tddy-toolcall`, `tddy-agent-backend`. The graph primitives (`Task`, `Context`, `Graph`,
 `FlowRunner`, `SessionStorage`, `RunnerHooks`) physically live in `tddy-graph`; `workflow::{context,
 graph, hooks, runner, session, task}` are inline re-export modules over it, and
 `workflow::task` also re-exports `BackendInvokeTask`.
