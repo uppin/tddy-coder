@@ -4,8 +4,8 @@ use tddy_changeset::changeset::{
     merge_persisted_workflow_into_context, write_changeset_on, BranchWorktreeIntent, Changeset,
     ChangesetWorkflow,
 };
+use tddy_graph::context::Context;
 use tddy_testing_commons::fs::temp_session_dir;
-use tddy_workflow_engine::workflow::context::Context;
 
 /// `merge_persisted_workflow_into_context` must call `Context::set_sync` for persisted intent so hooks read a single source of truth.
 #[test]

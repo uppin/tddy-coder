@@ -3,6 +3,9 @@
 # build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
 test //tools/flat-dependencies:guard_test
 test //tools/flat-dependencies:lines_test
+test //packages/tddy-changeset:test-branch_worktree_intent_red
+test //packages/tddy-changeset:test-changeset_demo_workflow_acceptance
+test //packages/tddy-changeset:test-post_workflow_pr_elicitation_merge_red
 test //packages/tddy-changeset:tddy-changeset-unit
 test //packages/tddy-changeset:test-agent_activity_coalesced_times
 test //packages/tddy-changeset:test-agent_activity_commit_stamp
@@ -52,10 +55,7 @@ test //packages/tddy-session-worktree:test-user_session_spawn_guard
 test //packages/tddy-session-worktree:test-worktree_prefers_existing_for_branch
 test //packages/tddy-session-worktree:test-worktree_resume_reuse
 test //packages/tddy-workflow-engine:tddy-workflow-engine-unit
-test //packages/tddy-workflow-engine:test-branch_worktree_intent_red
-test //packages/tddy-workflow-engine:test-changeset_demo_workflow_acceptance
 test //packages/tddy-workflow-engine:test-fs_port
-test //packages/tddy-workflow-engine:test-post_workflow_pr_elicitation_merge_red
 test //packages/tddy-workflow-engine:test-remote_ctx_wiring_acceptance
 test //packages/tddy-workflow-engine:test-stack_progress_contract_acceptance
 test //packages/tddy-workflow-engine:test-workflow_reexport_shim

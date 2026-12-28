@@ -5,8 +5,8 @@ use tddy_changeset::changeset::{
     merge_persisted_workflow_into_context, write_changeset_on, Changeset, ChangesetWorkflow,
     GithubPrStatus,
 };
+use tddy_graph::context::Context;
 use tddy_testing_commons::fs::temp_session_dir;
-use tddy_workflow_engine::workflow::context::Context;
 
 #[test]
 fn merge_persisted_workflow_writes_post_github_pr_fields_to_context() {
