@@ -114,7 +114,7 @@ web_package_json = rule(
 )
 
 def _only_file(target):
-    """The one file or directory a target makes, as a path in the runfiles tree."""
+    """The one file or directory a target makes, as a path from the root of the runfiles tree."""
     files = target[DefaultInfo].files.to_list()
     if len(files) != 1:
         fail("%s: a path of a test is one file or directory, and this target makes %d" % (target.label, len(files)))
@@ -136,8 +136,6 @@ def _unit_impl(ctx):
         substitutions = {
             "{BUN}": ctx.executable.bun.short_path,
             "{PACKAGE}": ctx.label.package,
-            "{PATHS}": "\n".join(['export %s="$root/%s"' % (name, _only_file(target)) for target, name in ctx.attr.paths.items()]),
-            "{TEST_ROOTS}": " ".join(ctx.attr.test_roots),
             "{TEST_FILES}": " ".join(suites),
         },
         template = ctx.file._runner,
@@ -169,7 +167,12 @@ def _unit_impl(ctx):
     )
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
-    return [DefaultInfo(executable = runner, runfiles = runfiles)]
+    # The runner starts the tests in the package's directory.
+    to_root = "../" * len(ctx.label.package.split("/"))
+    return [
+        DefaultInfo(executable = runner, runfiles = runfiles),
+        RunEnvironmentInfo(environment = {name: to_root + _only_file(target) for target, name in ctx.attr.paths.items()}),
+    ]
 
 _bun_test = rule(
     implementation = _unit_impl,
@@ -178,7 +181,6 @@ _bun_test = rule(
         "data": attr.label_list(providers = [JsInfo]),
         "paths": attr.label_keyed_string_dict(allow_files = True),
         "reads": attr.label_list(allow_files = True),
-        "test_roots": attr.string_list(default = ["src"]),
         "test_each": attr.label(default = "//scripts:test-each.ts", allow_single_file = True),
         "tests": attr.label_list(allow_files = True),
         "bun": attr.label(cfg = "exec", executable = True, allow_single_file = True),
@@ -202,7 +204,6 @@ def tddy_web_package(
         tests_not_in_tsconfig = False,
         dev_scripts = [],
         source_dirs = ["src", "scripts"],
-        test_dirs = [],
         unit_paths = {},
         unit_tags = []):
     """Declares the targets of one web package: `:types`, `:code`, `:code_for_tests`, `:types_tests` and `:unit`. Each carries the tag `web`.
@@ -224,11 +225,9 @@ def tddy_web_package(
       dev_scripts: command-line tools of the package that a developer runs with bun. They ship with
         nothing and use bun's types, so they are type-checked with the tests.
       source_dirs: the folders of the production sources.
-      test_dirs: folders that hold tests only, beside the `*.test.ts` files among the sources;
-        `:unit` runs them instead of `src`.
       unit_paths: what `:unit` finds by an environment variable, by variable name: the label of a
         target that makes one file or directory, such as a program or a bundle. The variable holds
-        its absolute path.
+        its path from the package's directory, where the tests run.
       unit_tags: further tags of `:unit`.
     """
     npm_link_all_packages(name = "node_modules")
@@ -245,7 +244,6 @@ def tddy_web_package(
         "scripts/**/*.test.ts",
         "scripts/**/*.test.tsx",
     ]
-    only_tests += [folder + "/**" for folder in test_dirs]
     sources = native.glob(
         [folder + "/**/*." + suffix for folder in source_dirs for suffix in ["ts", "tsx"]],
         exclude = only_tests + dev_scripts + ["src/**/*.stories.ts", "src/**/*.stories.tsx"],
@@ -354,7 +352,6 @@ def tddy_web_package(
         paths = {label: variable for variable, label in unit_paths.items()},
         reads = test_data,
         tags = ["web"] + unit_tags,
-        test_roots = test_dirs or ["src"],
         tests = tests,
     )
 

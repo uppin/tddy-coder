@@ -347,7 +347,7 @@ tags `web` and `component`; the check `Web tests` leaves them out.
   `LIVEKIT_TESTKIT_WS_URL`.
 - `:unit` takes `unit_paths`, an environment variable per target that makes one file or directory, and `unit_tags`.
   tddy-rust-typescript-tests finds `tddy-coder` and the dashboard bundle through `TDDY_CODER_BIN` and
-  `TDDY_WEB_BUNDLE`. Its sources are `gen/` and its tests `tests/` (`source_dirs`, `test_dirs`).
+  `TDDY_WEB_BUNDLE`. Its sources are `gen/` (`source_dirs`).
 
 Ten specs in a group is a measured choice: the 25 specs of tddy-hosts-web, one group at a time, on a shared
 16-core host with a load of 30 to 40.

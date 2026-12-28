@@ -11,11 +11,13 @@
 - The check builds no Rust. `scripts/bazel-prebuilt.sh` reads Bazel's execution log: a program that ran and was no cache hit
   fails the check, unless it is one of the listed kinds of web work. `E2E tests` uses the same script and allows none, where
   it read Bazel's summary line before.
-- `tddy_web_package` takes `source_dirs`, `test_dirs`, `unit_paths` and `unit_tags`; `tddy_component_tests` takes `data`,
+- `tddy_web_package` takes `source_dirs`, `unit_paths` and `unit_tags`; `tddy_component_tests` takes `data`,
   `env` and `tags`.
 - The LiveKit server is the pinned one of `.config/livekit-server.image`. Each echo server and its client have a room and
   identities of their own, so runs can share a server.
-- `tddy-rust-typescript-tests` is type-checked, with bun's own types.
+- `tddy-rust-typescript-tests` is type-checked, with bun's own types. The guard of the web packages reads it from a list in
+  `tools/web-dependencies/BUILD.bazel`, beside the one in the root `BUILD.bazel`: a change of the root file makes CI
+  build every Rust target.
 - The 60 s timeout of `startEchoServer` did not come back in 20 runs: the task took 207 ms at most. Its cause is not proven,
   and the backlog entry keeps what is open.
 

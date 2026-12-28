@@ -11,7 +11,6 @@ tddy_web_package(
         "@connectrpc/connect-node",
     ],
     source_dirs = ["gen"],
-    test_dirs = ["tests"],
     unit_paths = {
         "TDDY_CODER_BIN": "//packages/tddy-coder-cli:bin-tddy-coder",
         "TDDY_WEB_BUNDLE": "//packages/tddy-web:dist",

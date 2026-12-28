@@ -10,7 +10,7 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dir, "..");
 const text = (path: string) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
 const TESTKIT = "packages/tddy-livekit-rpc-web/cypress/support/livekitDockerTestkit.ts";
-const CONTRACT_TEST = "packages/tddy-rust-typescript-tests/tests/echo-unary.test.ts";
+const CONTRACT_TEST = "packages/tddy-rust-typescript-tests/src/echo-unary.test.ts";
 
 describe("web tests that start a Rust program", () => {
   test("of LiveKit take the echo server of the same build", () => {
