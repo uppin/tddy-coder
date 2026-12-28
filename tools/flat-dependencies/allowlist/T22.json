@@ -1,0 +1,5 @@
+{
+  "row": "T22",
+  "from": "tddy-model-registry",
+  "to": "tddy-session-lifecycle"
+}
