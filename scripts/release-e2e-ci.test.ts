@@ -8,6 +8,8 @@ import { PLATFORMS } from "./snapshot-release";
 /**
  * `Release build`: the binaries that ship, built the way they ship (`-c opt`). On `master` its binaries are the ones
  * the `snapshot` pre-release publishes, so there is one release build per commit.
+ *
+ * `E2E rig build`: the programs of the e2e tests, which start those binaries, built the same way beside them.
  */
 
 type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown> };
@@ -103,7 +105,7 @@ describe("what is built, and when", () => {
 
   test("on master always, with nothing to ask Bazel first", () => {
     // `bun` and Bazel are not on this PATH, so the step fails if it asks either
-    expect(runStep(decide(), { REF: "refs/heads/master" })).toEqual({ status: 0, output: "release=true\n" });
+    expect(runStep(decide(), { REF: "refs/heads/master" })).toEqual({ status: 0, output: "release=true\ne2e=true\n" });
     for (const step of stepsOf(job("select")).filter((step) => /bazel-run\.sh/.test(step.run ?? ""))) {
       expect(step.if).toContain("github.ref != 'refs/heads/master'");
     }
@@ -111,7 +113,7 @@ describe("what is built, and when", () => {
 
   test("on a pull request only when the change reaches a shipped binary", () => {
     expect(decide()?.run).toContain("scripts/release-scope.ts --master origin/master --head");
-    expect(job("select").outputs?.release).toBe("${{ steps.scope.outputs.release }}");
+    expect(job("select").outputs).toEqual({ release: "${{ steps.scope.outputs.release }}", e2e: "${{ steps.scope.outputs.e2e }}" });
     expect(job("select").if).toBe("needs.gate.outputs.build == 'true'");
   });
 
@@ -178,12 +180,67 @@ describe("what is built, and when", () => {
   });
 });
 
-describe("the cache of the release build", () => {
-  const cacheSteps = (action: string) => usesOf(job("build"), action).filter((step) => step.with?.path === "~/.cache/bazel-changed");
+describe("the check `E2E rig build`", () => {
+  const check = () => job("e2e-rig-build");
+
+  test("builds the rigs at the same time as the release binaries, neither waiting for the other", () => {
+    expect(needsOf(job("rigs"))).toEqual(["gate", "select"]);
+    expect(job("rigs").if).toBe("needs.select.outputs.e2e == 'true'");
+    expect(needsOf(job("build"))).not.toContain("rigs");
+  });
+
+  test("builds them on the platform the e2e tests run on, and no shipped program", () => {
+    expect(job("rigs")["runs-on"]).toBe("ubuntu-24.04");
+    expect(job("rigs").strategy).toBeUndefined();
+    expect(stepsOf(job("rigs")).find((step) => step.id === "build")?.run?.trim()).toBe("scripts/bazel-e2e.sh build");
+    expect(commandsOf(job("rigs"))).not.toContain("bazel-bins.sh");
+  });
+
+  test("takes its result from the job that does the work, and no other job has its name", () => {
+    // When
+    const named = readdirSync(WORKFLOWS)
+      .filter((file) => file.endsWith(".yml"))
+      .flatMap((file) => Object.entries(workflow(file).jobs).map(([key, of]) => [`${file}:${key}`, of.name ?? ""]))
+      .filter(([, name]) => name === "E2E rig build" || name.includes("'E2E rig build'"));
+
+    // Then
+    expect(named.map(([id]) => id)).toEqual([`${FILE}:e2e-rig-build`]);
+    expect(needsOf(check())).toEqual(["gate", "select", "rigs"]);
+    expect(check().if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(stepsOf(check())).toHaveLength(1);
+    expect(check().env).toEqual({
+      SELECTED: "${{ needs.select.result }}",
+      E2E: "${{ needs.select.outputs.e2e }}",
+      OUTCOME: "${{ needs.rigs.result }}",
+    });
+  });
+
+  test.each([
+    ["the rigs were built", "success", "true", "success", 0],
+    ["the change reaches no rig", "success", "false", "skipped", 0],
+    ["the build failed", "success", "true", "failure", 1],
+    ["the build was skipped although it was needed", "success", "true", "skipped", 1],
+    ["the selection failed", "failure", "", "skipped", 1],
+    ["the selection gave no answer", "success", "", "skipped", 1],
+  ])("%s: exit status as expected", (_, SELECTED, E2E, OUTCOME, status) => {
+    expect(runStep(stepsOf(check())[0], { SELECTED, E2E, OUTCOME }).status).toBe(status);
+  });
+
+  test("a cancelled run leaves the check to the other run of the commit", () => {
+    expect(evaluate(check().name, { results: ["success", "success", "cancelled"] })).toBe("E2E rig build (cancelled run)");
+    expect(evaluate(check().name, { results: ["success", "success", "success"] })).toBe("E2E rig build");
+  });
+});
+
+describe.each([
+  ["build", "release"],
+  ["rigs", "rigs"],
+])("the cache of the job `%s`", (key, family) => {
+  const cacheSteps = (action: string) => usesOf(job(key), action).filter((step) => step.with?.path === "~/.cache/bazel-changed");
   const names = (event: Record<string, string>) =>
     Object.fromEntries(
-      runStep(stepsOf(job("build")).find((step) => step.id === "entries"), {
-        RUNNER_OS: "Linux", RUNNER_ARCH: "X64", ImageOS: "ubuntu24", GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "1", ON_MASTER: "false", PULL_REQUEST: "", GITHUB_REF_NAME: "", ...event,
+      runStep(stepsOf(job(key)).find((step) => step.id === "entries"), {
+        FAMILY: job(key).env?.FAMILY ?? "", RUNNER_OS: "Linux", RUNNER_ARCH: "X64", ImageOS: "ubuntu24", GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "1", ON_MASTER: "false", PULL_REQUEST: "", GITHUB_REF_NAME: "", ...event,
       }).output.trim().split("\n").map((line) => line.split("=")),
     );
 
@@ -191,8 +248,8 @@ describe("the cache of the release build", () => {
     ["a push to master", { ON_MASTER: "true" }, "master"],
     ["a pull request", { PULL_REQUEST: "42" }, "pr-42"],
     ["a dispatch on a branch", { GITHUB_REF_NAME: "ci/some-branch" }, "branch-ci-some-branch"],
-  ])("%s saves an entry of its own, apart from the entries of the Rust jobs", (_, event, of) => {
-    const id = "bazel-changed-v2-Linux-X64-ubuntu24-release";
+  ])("%s saves an entry of its own, apart from the entries of the other jobs", (_, event, of) => {
+    const id = `bazel-changed-v2-Linux-X64-ubuntu24-${family}`;
 
     expect(names(event as Record<string, string>)).toEqual({ master: `${id}-master-`, own: `${id}-${of}-`, key: `${id}-${of}-7-1` });
   });
@@ -204,8 +261,8 @@ describe("the cache of the release build", () => {
     // Then
     expect(master).toBe("${{ steps.entries.outputs.master }}");
     expect(own).toBe("${{ steps.entries.outputs.own }}");
-    expect(commandsOf(job("build"))).toMatch(/scripts\/bazel-results-cache\.ts --dir ~\/\.cache\/bazel-changed --port 8917\s+\\?\s*--from ~\/\.cache\/bazel-changed-of-master/);
-    expect(commandsOf(job("build"))).toContain("common --remote_download_outputs=all");
+    expect(commandsOf(job(key))).toMatch(/scripts\/bazel-results-cache\.ts --dir ~\/\.cache\/bazel-changed --port 8917\s+\\?\s*--from ~\/\.cache\/bazel-changed-of-master/);
+    expect(commandsOf(job(key))).toContain("common --remote_download_outputs=all");
     expect(cacheSteps("actions/cache/save").map((step) => step.with?.key)).toEqual(["${{ steps.entries.outputs.key }}"]);
   });
 
@@ -216,6 +273,24 @@ describe("the cache of the release build", () => {
     expect(["success", "failure", "cancelled", "skipped"].map((outcome) => saves("false", outcome))).toEqual([true, true, true, false]);
     expect(["success", "failure", "cancelled", "skipped"].map((outcome) => saves("true", outcome))).toEqual([true, false, false, false]);
   });
+});
+
+test("every run that saved an entry drops the ones it supersedes, unless it is a fork's, which may not", () => {
+  // When
+  const retention = job("results-retention") as Job & { permissions?: Record<string, string> };
+
+  // Then
+  const runs = (build: string, rigs: string, event = "pull_request", from = "uppin/tddy-coder") =>
+    evaluate(retention.if?.replace(/\s+/g, " ").replace("!cancelled()", "true"), {
+      needs: { build: { result: build }, rigs: { result: rigs } },
+      github: { event_name: event, repository: "uppin/tddy-coder", event: { pull_request: { head: { repo: { full_name: from } } } } },
+    });
+  expect(needsOf(retention)).toEqual(["build", "rigs"]);
+  expect(retention.if).toContain("!cancelled()");
+  expect([runs("success", "skipped"), runs("skipped", "failure"), runs("success", "success", "push")]).toEqual([true, true, true]);
+  expect([runs("skipped", "skipped"), runs("success", "success", "pull_request", "someone/tddy-coder")]).toEqual([false, false]);
+  expect(commandsOf(retention)).toContain("bun scripts/bazel-cache.ts results-retention");
+  expect(retention.permissions).toEqual({ actions: "write", contents: "read", "pull-requests": "read" });
 });
 
 describe("what master hands to the snapshot", () => {
@@ -295,4 +370,5 @@ test("CI runs the tests of the release build with the other script tests", () =>
 
   expect(scriptTests).toContain("./scripts/release-scope.test.ts");
   expect(scriptTests).toContain("./scripts/release-e2e-ci.test.ts");
+  expect(scriptTests).toContain("./scripts/bazel-e2e.test.ts");
 });

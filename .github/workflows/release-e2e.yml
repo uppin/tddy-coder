@@ -5,11 +5,18 @@ name: Release and e2e
 # everything the `snapshot` pre-release holds. On a pull request it builds only when the change
 # reaches a shipped binary (scripts/release-scope.ts).
 #
+# The check `E2E rig build` runs beside it, neither waiting for the other: the e2e rigs
+# (packages/tddy-e2e/{coder,livekit,screen}), which start the shipped program from outside, built
+# the same way (`-c opt`) by scripts/bazel-e2e.sh — on `master` always, on a pull request only
+# when the change reaches a rig or the program they start.
+#
 #   gate           build-gate.yml: a draft skips the work, as every other check does
-#   select         on master writes release=true; elsewhere asks Bazel what the change reaches
+#   select         on master writes release=true and e2e=true; elsewhere asks Bazel what the change reaches
 #   build          the shipped binaries and, on a release run, the desktop app beside them — one
 #                  job per platform, cached like the changed-code jobs
-#   release-build  the result the check reports
+#   rigs           the e2e rigs and the git stand-in they start, cached like `build`
+#   release-build  the result the check `Release build` reports
+#   e2e-rig-build  the result the check `E2E rig build` reports
 #   web-bundle, Snapshot package, Snapshot desktop   the rest of what the `snapshot` pre-release holds
 #
 # See docs/dev/guides/ci.md.
@@ -44,8 +51,9 @@ jobs:
   gate:
     uses: ./.github/workflows/build-gate.yml
 
-  # Whether this run builds the release binaries at all: master always, a pull request only when
-  # the change reaches one of the shipped binaries. Every job below works from this one answer.
+  # Whether this run builds the release binaries and the e2e rigs at all: master always, a pull
+  # request only when the change reaches one of the shipped binaries or a rig. Every job below
+  # works from these two answers.
   select:
     name: Select the release build
     needs: gate
@@ -54,6 +62,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       release: ${{ steps.scope.outputs.release }}
+      e2e: ${{ steps.scope.outputs.e2e }}
     steps:
       - uses: actions/checkout@v7
         if: github.ref != 'refs/heads/master'
@@ -84,6 +93,7 @@ jobs:
           if [ "$REF" = refs/heads/master ]; then
             # Every commit of master is built: the runs of the pull requests start from its results.
             echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           bun scripts/release-scope.ts --master origin/master --head "$HEAD" \
@@ -107,22 +117,28 @@ jobs:
         platform: ${{ fromJSON(needs.gate.outputs.profile == 'release' && '[{"triple":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04"},{"triple":"aarch64-unknown-linux-gnu","runner":"ubuntu-24.04-arm"}]' || '[{"triple":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04"}]') }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+      FAMILY: release
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
 
-      - uses: oven-sh/setup-bun@v2
+      - &setup-bun
+        uses: oven-sh/setup-bun@v2
 
-      - uses: ./.github/actions/bazel-setup
+      - &bazel-setup
+        uses: ./.github/actions/bazel-setup
 
       # One entry per run, apart from the entries of the changed-code jobs (bazel.yml): a release
-      # build keeps its own results, and a pull request starts from master's.
-      - name: Name the cache entries
+      # build keeps its own results, and a pull request starts from master's. FAMILY keeps the
+      # entries of the two build jobs of this workflow apart (`release`, `rigs`).
+      - &cache-entries
+        name: Name the cache entries
         id: entries
         env:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          id="bazel-changed-v2-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-release"
+          id="bazel-changed-v2-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-${FAMILY}"
           if [ "$ON_MASTER" = true ]; then
             of=master
           elif [ -n "$PULL_REQUEST" ]; then
@@ -136,7 +152,8 @@ jobs:
             echo "key=$id-$of-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Take what master built last
+      - &cache-master
+        name: Take what master built last
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bazel-changed
@@ -145,12 +162,14 @@ jobs:
 
       # An entry is restored only to the directory it was saved from. Only what this run uses of it
       # goes into its own.
-      - name: Put it aside
+      - &cache-aside
+        name: Put it aside
         run: |
           mkdir -p ~/.cache/bazel-changed
           mv ~/.cache/bazel-changed ~/.cache/bazel-changed-of-master
 
-      - name: Take what the runs of this branch built
+      - &cache-own
+        name: Take what the runs of this branch built
         if: env.ON_MASTER != 'true'
         uses: actions/cache/restore@v6
         with:
@@ -158,7 +177,8 @@ jobs:
           key: ${{ steps.entries.outputs.key }}
           restore-keys: ${{ steps.entries.outputs.own }}
 
-      - name: Serve both to Bazel, and collect what Bazel builds
+      - &serve-cache
+        name: Serve both to Bazel, and collect what Bazel builds
         run: |
           set -euo pipefail
           nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 \
@@ -190,7 +210,8 @@ jobs:
 
       # From here on also after a failed or a cancelled build: the next run of the branch starts from
       # what this one got done. Not on master, where an entry that is not whole would replace one that is.
-      - name: Drop the oldest results above 8 GB
+      - &cache-drop
+        name: Drop the oldest results above 8 GB
         if: ${{ always() && steps.build.outcome != 'skipped' && (env.ON_MASTER != 'true' || steps.build.outcome == 'success') }}
         run: |
           set -euo pipefail
@@ -198,7 +219,8 @@ jobs:
           du -sh ~/.cache/bazel-changed ~/.cache/bazel-changed-of-master
           df -h /
 
-      - name: Keep them for the later runs
+      - &cache-save
+        name: Keep them for the later runs
         if: ${{ always() && steps.build.outcome != 'skipped' && (env.ON_MASTER != 'true' || steps.build.outcome == 'success') }}
         uses: actions/cache/save@v6
         with:
@@ -240,6 +262,87 @@ jobs:
           path: target/release/tddy-desktop
           if-no-files-found: error
           retention-days: 1
+
+  # The e2e rigs, built beside the release binaries and never waiting for them: they start the
+  # shipped program from outside and link none of its code. One platform, the one the e2e tests
+  # run on. No upload: what runs the rigs takes them from the cache entry this job saves.
+  rigs:
+    name: Build the e2e rigs
+    needs: [gate, select]
+    if: needs.select.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+      FAMILY: rigs
+    steps:
+      - *checkout
+      - *setup-bun
+      - *bazel-setup
+      - *cache-entries
+      - *cache-master
+      - *cache-aside
+      - *cache-own
+      - *serve-cache
+
+      - name: Build the rigs
+        id: build
+        run: scripts/bazel-e2e.sh build
+
+      - *cache-drop
+      - *cache-save
+
+  # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. The entries
+  # of the two jobs above are not small, so what this run's entries supersede goes at once.
+  results-retention:
+    name: Drop superseded results
+    needs: [build, rigs]
+    if: >-
+      ${{ !cancelled() && (needs.build.result != 'skipped' || needs.rigs.result != 'skipped')
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # gh cache delete
+      contents: read
+      pull-requests: read # which are open
+    steps:
+      - *checkout
+      - *setup-bun
+      - name: Delete the superseded entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bun scripts/bazel-cache.ts results-retention
+
+  # The result the check reports. Success when the selection said no (or was skipped with nothing
+  # selected), or the rigs were built; red when a needed build did not happen or failed.
+  e2e-rig-build:
+    name: ${{ contains(needs.*.result, 'cancelled') && 'E2E rig build (cancelled run)' || 'E2E rig build' }}
+    needs: [gate, select, rigs]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SELECTED: ${{ needs.select.result }}
+      E2E: ${{ needs.select.outputs.e2e }}
+      OUTCOME: ${{ needs.rigs.result }}
+    steps:
+      - name: Take the result of the jobs
+        run: |
+          echo "selected=$SELECTED e2e=$E2E outcome=$OUTCOME"
+          if [ "$SELECTED" != success ]; then
+            echo "::error::selecting what to build ended '${SELECTED:-without a result}'"
+            exit 1
+          fi
+          if [ "$E2E" = true ]; then
+            if [ "$OUTCOME" = success ]; then exit 0; fi
+            echo "::error::the change reaches the e2e rigs, and building them ended '${OUTCOME:-without a result}'"
+            exit 1
+          fi
+          if [ "$E2E" = false ]; then exit 0; fi
+          echo "::error::the selection gave no answer whether the change reaches an e2e rig"
+          exit 1
 
   # The result the check reports. Success when the selection said no (or was skipped with nothing
   # selected), or the binaries were built; red when a needed build did not happen or failed.

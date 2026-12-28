@@ -309,6 +309,7 @@ jobs:
           ./scripts/release-build-ci.test.ts
           ./scripts/release-scope.test.ts
           ./scripts/release-e2e-ci.test.ts
+          ./scripts/bazel-e2e.test.ts
           ./scripts/bundle-desktop.test.ts
           ./scripts/desktop-bazel.test.ts
           ./scripts/test-each.test.ts
