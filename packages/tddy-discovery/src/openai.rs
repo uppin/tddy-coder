@@ -352,6 +352,48 @@ mod tests {
         assert_eq!(sent[0].headers.get("authorization"), None);
     }
 
+    /// A provider that accepts the request and never answers fails the call once its request
+    /// timeout passes — the transport budget a chat turn is sized by, so a stalled provider ends
+    /// the turn (as an error the caller reports) instead of wedging its stream forever.
+    #[tokio::test]
+    async fn fails_when_the_provider_accepts_the_request_and_never_answers() {
+        // Given — an endpoint that holds every request well past the client's budget
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({
+                        "choices": [{
+                            "message": { "role": "assistant", "content": "ok" },
+                            "finish_reason": "stop"
+                        }]
+                    }))
+                    .set_delay(std::time::Duration::from_secs(30)),
+            )
+            .mount(&server)
+            .await;
+        let client = OpenAiClient::new(server.uri()).timeouts(
+            std::time::Duration::from_millis(100),
+            std::time::Duration::from_millis(500),
+        );
+
+        // When
+        let result = client.complete(a_hello_request()).await;
+
+        // Then — the call ends with the budget, having reached the provider exactly once
+        assert!(
+            result.is_err(),
+            "a provider that never answers must fail the call; got: {result:?}"
+        );
+        let served = server.received_requests().await.expect("recorded requests");
+        assert_eq!(
+            served.len(),
+            1,
+            "the turn must actually have reached the provider"
+        );
+    }
+
     /// The smallest well-formed request: one user message, no tools.
     fn a_hello_request() -> ChatCompletionRequest {
         ChatCompletionRequest {

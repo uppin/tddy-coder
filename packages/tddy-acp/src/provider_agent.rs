@@ -2,7 +2,9 @@
 //!
 //! A model (or an assistant built on one) in the Models & Agents screen is chatted with over the
 //! same `acp.AcpService` stream the pr-stack chat already uses: this agent speaks ACP on one side
-//! and the provider's OpenAI-compatible HTTP API — reached through [`OpenAiClient`] — on the other.
+//! and the provider's OpenAI-compatible HTTP API — reached through the chat-completions port
+//! ([`ChatCompletions`], the credential and transport budget resolved through
+//! [`ChatCompletionsFactory`]) — on the other.
 //!
 //! Two seams keep the crate honest:
 //!
@@ -20,9 +22,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use agent_client_protocol as acp;
-use tddy_discovery::openai::{
-    ChatCompletionRequest, ChatMessage, OpenAiClient, ToolCall as ProviderToolCall, ToolDefinition,
-    ToolFunctionDef,
+use tddy_discovery_api::api::openai::{
+    ChatCompletionRequest, ChatCompletions, ChatCompletionsFactory, ChatMessage,
+    ToolCall as ProviderToolCall, ToolDefinition, ToolFunctionDef,
 };
 
 /// Sampling temperature for the provider call. Zero, matching the other provider loops in the
@@ -146,7 +148,9 @@ pub struct ProviderAcpAgent {
     config: ProviderAgentConfig,
     tools: Rc<dyn ToolDispatcher>,
     sink: SessionUpdateSink,
-    client: OpenAiClient,
+    /// The provider call, built from `config` through the injected factory: one client per
+    /// endpoint, credential and transport budget.
+    chat: std::sync::Arc<dyn ChatCompletions>,
     /// Conversation history per open session.
     sessions: RefCell<HashMap<acp::SessionId, Vec<ChatMessage>>>,
     /// The cancel signal of the turn currently running for a session — present only while one is
@@ -160,15 +164,19 @@ impl ProviderAcpAgent {
         config: ProviderAgentConfig,
         tools: Rc<dyn ToolDispatcher>,
         sink: SessionUpdateSink,
+        chat_completions: &dyn ChatCompletionsFactory,
     ) -> Self {
-        let client = OpenAiClient::new(config.base_url.clone())
-            .api_key(config.api_key.clone())
-            .timeouts(config.connect_timeout, config.request_timeout);
+        let chat = chat_completions.for_base_url(
+            &config.base_url,
+            config.api_key.clone(),
+            config.connect_timeout,
+            config.request_timeout,
+        );
         Self {
             config,
             tools,
             sink,
-            client,
+            chat,
             sessions: RefCell::new(HashMap::new()),
             in_flight: RefCell::new(HashMap::new()),
             next_session: Cell::new(0),
@@ -225,7 +233,7 @@ impl ProviderAcpAgent {
             temperature: TEMPERATURE,
             max_tokens: None,
         };
-        let response = self.client.complete(request).await.map_err(|e| {
+        let response = self.chat.complete(request).await.map_err(|e| {
             provider_error(format!("provider {} failed: {e}", self.config.base_url))
         })?;
         response
