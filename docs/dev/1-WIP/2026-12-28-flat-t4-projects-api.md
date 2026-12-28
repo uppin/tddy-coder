@@ -69,7 +69,7 @@ Not added, because no production code of the six callers uses them (only their t
    of `fs`; wired in packages/tddy-daemon/src/runtime/mount_app_debug.rs:44.
 2. session-activity: `pack_execution_resolver_from_sessions` (src/remote_git_pack_execution.rs:16) gains the store
    (wired in tddy-daemon/src/runtime/mount_entries.rs:209); `session_deletion` worktree cleanup, and so
-   `delete_session_directory_on` / `_keeping_worktree`, gain it. That reaches session-split and
+   `delete_session_directory_on`, gains it (`_keeping_worktree` reads no registry). That reaches session-split and
    telegram-control's `chaining_and_listing.rs:425`, which gets the store from its deps.
 3. session-split: `find_registered_project` (src/service_util.rs:70), `as_user_project_git` and
    `as_user_session_deletion` take the store; agent-launch, session-lifecycle and daemon-rpc pass it.
