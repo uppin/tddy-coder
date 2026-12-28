@@ -35,6 +35,7 @@ The allowlist only shrinks (§ Allowlist). Baseline (master with #1385): 540 row
 ## Responsibility
 
 - Kernel `:api` gains `PeerCalls { is_connected, forward_timeout, forward_* }` (boxed forms of the generic forwards) and the `DaemonIdentity { instance_id, base_instance_id }` value
+- The peer-forwarding surface moves into the kernel `:api` beside them: `CommonRoom`, the typed peer calls (`peer_calls`), the stream relay, the routing vocabulary (`PeerRoute`, `classify_peer_route`, `daemon_rpc_identity`, `session_room_name`, the two `PEER_FORWARD_*` deadlines) and the saturating `now_unix_ms` — see `## Decisions & Trade-offs` for what moved and why
 - Deleting the rows P114, P190, P273 from `tools/flat-dependencies/allowlist.json` **and** their `MAY_STAY` lines in `tools/flat-dependencies/guard_test.py`, and making the guard pass by cutting the edges — production and tests both (a row dies only when both are clean).
 
 ## Boundaries
@@ -106,10 +107,10 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class (no new part was needed: the peer surface moved into the kernel's existing `:api` target, which needs no row)
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package (no test needed moving: every test stayed in its crate and follows its crate's new `use` paths; the `PeerCalls` port is implemented for the `CommonRoom` the wiring already injects)
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated
 
 ## Technical Changes
@@ -143,6 +144,12 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator via the orchestrator, 2026-12-27): shared libraries are the `library` / `contract` classes only; `tddy-fs-contract` is the one shared Fs port.
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **`CommonRoom` stays in the kernel**: only the forwarding is behind the port.
+- **The whole peer-forwarding surface moved into the kernel `:api`, not only the port** (green-stage decision, recorded): `CommonRoom`, the typed peer calls, the stream relay, the routing vocabulary and `now_unix_ms`. `tddy-daemon-livekit` *constructs* rooms — it builds the `LiveKitPeerForwarder` over the `tddy-daemon-extensions` `PeerForwarder` contract and hands the room to `tddy-host-service`'s `PeerRouting`, which hands it to `tddy-session-files` — so a room type only the kernel could name would strand every one of them. The api's deps grew by the `tddy-daemon-extensions` contract, the `tddy-daemon-kernel-config` library, `tddy-service-interface` and `prost`/`tokio`/`libc`/`log` — every one a contract, library, interface or third-party crate, as an interface may. Alternatives considered: a `contract` part holding the room (its relaying and deadline logic is behaviour beyond "methods of its own types", and it cannot hold `peer_calls`, which names the proto types), or keeping the room kernel-side (impossible: the row P114 would stand).
+- **`PeerCalls` is implemented for `CommonRoom` in the `:api`, not by the kernel crate with a wiring injection** (green-stage decision, recorded): `tddy-session-files` receives its room from `tddy-host-service`'s `PeerRouting` — a deep module, not the wiring — so an implementation only `tddy-daemon` could build would strand it. The room's injection is unchanged (`tddy-daemon` builds it through livekit's `peer_routing_over`); the port is what a caller that may name only the api holds, and the typed host-document reads go through it.
+- **`DaemonIdentity` and its `for_config` landed in the `:api`; the `local_*` derivations moved with it** (green-stage decision, recorded): callers that derive from a held config keep deriving — `tddy-host-service` derives at ten sites over the config it already holds, and passing the value in would re-plumb every constructor with no behaviour change. The value is there for callers that hold both ids; the full value-injection is tranche 4's, with the other identity rows (P131, P321).
+- **The `*_via_livekit` re-exports of the typed peer calls are deleted**: no importer remained outside the crate — the session forwarding callers they were held for have moved.
+- **`tddy-session-files`' sessions base is the configured data root**: both call sites passed the root as the config dir, for which `user_paths::sessions_base_for_user` is the identity; the per-user lookup on that path went, the token-to-OS-user check before it stays. No behaviour change.
+- **Guide § Metrics / § Allowlist numbers not written here** (orchestrator rule: no row counts in docs); the numbers are the wrap stage's to record from `allowlist.json` and `MAY_STAY`, the source of truth.
 
 ## TODO
 
@@ -151,6 +158,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
