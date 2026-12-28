@@ -355,6 +355,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-metrics/api",
     "tddy-metrics-store/whole",
     "tddy-process-capture/whole",
+    "tddy-projects/api",
     "tddy-sandbox-qemu/whole",
     "tddy-sandbox-runner/whole",
     "tddy-rdp/whole",
