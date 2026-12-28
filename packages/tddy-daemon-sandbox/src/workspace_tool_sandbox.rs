@@ -164,6 +164,7 @@ pub struct WorkspaceToolPlanRequest {
 /// file inside it — a remapped root would make every tool argument mean two different things.
 pub fn build_workspace_tool_plan(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: &tddy_sandbox::SandboxPorts,
     request: WorkspaceToolPlanRequest,
 ) -> Result<SandboxPlan, SandboxError> {
     let WorkspaceToolPlanRequest {
@@ -241,8 +242,7 @@ pub fn build_workspace_tool_plan(
     let plan_worktree = worktree_path.clone();
     let mut plan = tddy_sandbox_recipes::build_runner_plan(
         &*fs,
-        // The sandbox host effects, until the wiring injects them (row P466 stands).
-        &tddy_sandbox::SandboxEffects,
+        ports.probe.as_ref(),
         tddy_sandbox_recipes::RunnerPlanRequest {
             project_root: layout.sandbox_root.clone(),
             scratch_dir: layout.scratch_dir.clone(),
@@ -342,6 +342,8 @@ pub struct JailedWorkspaceSandboxProvisioner {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tools_dir: PathBuf,
     host: Arc<dyn ToolHost>,
+    /// The sandbox host effects the jail is built and spawned with, injected by the wiring.
+    ports: tddy_sandbox::SandboxPorts,
 }
 
 impl std::fmt::Debug for JailedWorkspaceSandboxProvisioner {
@@ -358,18 +360,24 @@ impl JailedWorkspaceSandboxProvisioner {
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         tools_dir: PathBuf,
         host: Arc<dyn ToolHost>,
+        ports: tddy_sandbox::SandboxPorts,
     ) -> Self {
         Self {
             fs,
             tools_dir,
             host,
+            ports,
         }
     }
 
     /// The daemon's provisioner: overrides from `<tddy_home>/tools`, resolved against this process.
-    pub fn for_tddy_home(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, tddy_home: &Path) -> Self {
+    pub fn for_tddy_home(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        tddy_home: &Path,
+        ports: tddy_sandbox::SandboxPorts,
+    ) -> Self {
         let host = Arc::new(ProcessToolHost::new(fs.clone()));
-        Self::new(fs, tddy_home.join("tools"), host)
+        Self::new(fs, tddy_home.join("tools"), host, ports)
     }
 
     /// The jail's declared tools, resolved — or the refusal naming the tool the host lacks.
@@ -401,6 +409,7 @@ impl WorkspaceSandboxProvisioner for JailedWorkspaceSandboxProvisioner {
         let worktree_path = canonical_on(&*self.fs, &spec.worktree_path);
         let plan = build_workspace_tool_plan(
             self.fs.clone(),
+            &self.ports,
             WorkspaceToolPlanRequest {
                 layout: layout.clone(),
                 worktree_path: worktree_path.clone(),
@@ -418,7 +427,8 @@ impl WorkspaceSandboxProvisioner for JailedWorkspaceSandboxProvisioner {
             },
         )?;
 
-        let mut handle = crate::sandbox_session::spawn_sandbox_plan(self.fs.clone(), plan)?;
+        let mut handle =
+            crate::sandbox_session::spawn_sandbox_plan(self.fs.clone(), plan, &self.ports)?;
         // From here on the child exists, so a failure has to take it with it: a provision that
         // answered with an error but left a jail running would leave a confined process behind for
         // a session that never came up.

@@ -124,6 +124,7 @@ fn extra_read_specs(fs: &dyn tddy_fs_contract::Fs, paths: &[PathBuf]) -> Vec<Rea
 /// Assemble a generic process [`SandboxPlan`] from an [`ActionSpec`] (orchestrator-only).
 pub fn build_action_sandbox_plan(
     fs: &dyn tddy_fs_contract::Fs,
+    ports: &tddy_sandbox::SandboxPorts,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     session_id: &str,
@@ -152,8 +153,7 @@ pub fn build_action_sandbox_plan(
 
     build_process_plan(
         fs,
-        // The sandbox host effects, until the wiring injects them (row P466 stands).
-        &tddy_sandbox::SandboxEffects,
+        ports.probe.as_ref(),
         ProcessPlanRequest {
             project_root: layout.project_root.clone(),
             scratch_dir: layout.scratch_dir.clone(),
@@ -174,6 +174,7 @@ pub fn build_action_sandbox_plan(
 /// Assemble a sandbox-runner [`SandboxPlan`] for PTY-mode actions.
 pub fn build_action_runner_plan(
     fs: &dyn tddy_fs_contract::Fs,
+    ports: &tddy_sandbox::SandboxPorts,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     session_id: &str,
@@ -250,8 +251,7 @@ pub fn build_action_runner_plan(
 
     let plan = build_runner_plan(
         fs,
-        // The sandbox host effects, until the wiring injects them (row P466 stands).
-        &tddy_sandbox::SandboxEffects,
+        ports.probe.as_ref(),
         RunnerPlanRequest {
             project_root: project_root.clone(),
             scratch_dir: scratch_dir.clone(),

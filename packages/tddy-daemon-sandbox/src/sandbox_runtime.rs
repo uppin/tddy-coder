@@ -45,7 +45,8 @@ impl SandboxRuntime {
         registry: &TaskRegistry,
         spec: ActionSpec,
         session_id: impl Into<String>,
+        ports: &tddy_sandbox::SandboxPorts,
     ) -> Result<Arc<TaskHandle>, String> {
-        spawn_sandbox_action(fs, registry, spec, session_id).await
+        spawn_sandbox_action(fs, registry, spec, session_id, ports).await
     }
 }

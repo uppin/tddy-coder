@@ -15,7 +15,7 @@ pub use crate::jail_host_bridge::*;
 pub use crate::runner_paths::*;
 pub use crate::runner_spawn::*;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tddy_sandbox::{SandboxContextDir, SandboxError};
+use tddy_sandbox::SandboxError;
 use tddy_task::ChildExit;
 use tddy_task::TerminalCapture;
 use tokio::sync::watch;
@@ -360,9 +360,17 @@ pub fn build_sandbox_runner_env(
     )
 }
 
-/// Recursively copy a directory tree (follows symlinks).
-pub fn copy_dir_all(fs: &dyn tddy_fs_contract::Fs, src: &Path, dst: &Path) -> Result<(), String> {
-    tddy_sandbox::copy_tree_on(fs, src, dst).map_err(|e| e.to_string())
+/// Recursively copy a directory tree (follows symlinks), through the context-dir builder the
+/// wiring injects.
+pub fn copy_dir_all(
+    fs: &dyn tddy_fs_contract::Fs,
+    src: &Path,
+    dst: &Path,
+    context_dirs: &dyn tddy_sandbox::ContextDirBuilder,
+) -> Result<(), String> {
+    context_dirs
+        .copy_tree(fs, src, dst)
+        .map_err(|e| e.to_string())
 }
 
 /// Prepare the jail's context dir from the worktree's agent configuration.
@@ -373,11 +381,14 @@ pub fn copy_dir_all(fs: &dyn tddy_fs_contract::Fs, src: &Path, dst: &Path) -> Re
 pub fn prepare_context_dir(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    dest: &Path,
     worktree_path: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
-) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create_on(git, fs, worktree_path, globs, guidance_files)
+    context_dirs: &dyn tddy_sandbox::ContextDirBuilder,
+) -> Result<(), String> {
+    context_dirs
+        .create_context_dir(git, fs, dest, worktree_path, globs, guidance_files)
         .map_err(|e| e.to_string())
 }
 
@@ -386,20 +397,24 @@ pub fn prepare_context_dir(
 pub fn prepare_context_dir_with_subagent(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    dest: &Path,
     worktree_path: &Path,
     replacements: &[tddy_sandbox::SubagentReplacement<'_>],
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
-) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create_with_subagent_on(
-        git,
-        fs,
-        worktree_path,
-        replacements,
-        globs,
-        guidance_files,
-    )
-    .map_err(|e| e.to_string())
+    context_dirs: &dyn tddy_sandbox::ContextDirBuilder,
+) -> Result<(), String> {
+    context_dirs
+        .create_context_dir_with_subagent(
+            git,
+            fs,
+            dest,
+            worktree_path,
+            replacements,
+            globs,
+            guidance_files,
+        )
+        .map_err(|e| e.to_string())
 }
 
 /// Pick an ephemeral loopback TCP port on the host (for Seatbelt allow-listing before spawn).

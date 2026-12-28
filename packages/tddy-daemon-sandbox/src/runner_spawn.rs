@@ -44,14 +44,14 @@ pub struct SandboxRunnerSpawn {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub fn build_sandbox_plan(
     fs: &dyn tddy_fs_contract::Fs,
+    ports: &tddy_sandbox::SandboxPorts,
     params: SandboxRunnerSpawn,
 ) -> Result<SandboxPlan, SandboxError> {
     use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
 
     let mut plan = build_runner_plan(
         fs,
-        // The sandbox host effects, until the wiring injects them (row P466 stands).
-        &tddy_sandbox::SandboxEffects,
+        ports.probe.as_ref(),
         RunnerPlanRequest {
             project_root: params.project_root,
             scratch_dir: params.scratch_dir,
@@ -116,24 +116,24 @@ pub fn qemu_backend_requested() -> bool {
 pub fn spawn_sandbox_plan(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
+    ports: &tddy_sandbox::SandboxPorts,
 ) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
     if qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    // The sandbox host effects, until the wiring injects them (row P466 stands).
-    tddy_sandbox_darwin::spawn_plan(&*fs, plan, &tddy_sandbox::SandboxEffects)
+    tddy_sandbox_darwin::spawn_plan(&*fs, plan, ports.materializer.as_ref())
 }
 
 #[cfg(target_os = "linux")]
 pub fn spawn_sandbox_plan(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
+    ports: &tddy_sandbox::SandboxPorts,
 ) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
     if qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    // The sandbox host effects, until the wiring injects them (row P466 stands).
-    tddy_sandbox_cgroups::spawn_plan_on(fs, plan, &tddy_sandbox::SandboxEffects)
+    tddy_sandbox_cgroups::spawn_plan_on(fs, plan, ports.materializer.as_ref())
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
@@ -153,9 +153,10 @@ pub fn spawn_sandbox_plan(
 pub fn spawn_sandbox_runner(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     params: SandboxRunnerSpawn,
+    ports: &tddy_sandbox::SandboxPorts,
 ) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
-    let plan = build_sandbox_plan(&*fs, params)?;
-    spawn_sandbox_plan(fs, plan)
+    let plan = build_sandbox_plan(&*fs, ports, params)?;
+    spawn_sandbox_plan(fs, plan, ports)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
