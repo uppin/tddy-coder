@@ -5,10 +5,10 @@
 
 use serde::Deserialize;
 
-use tddy_build::capabilities::BuildMode;
-use tddy_build::plugin::{BuildPlugin, LowerContext};
-use tddy_build::proto::{ActionType, BuildAction};
-use tddy_build::BuildError;
+use tddy_build_api::api::capabilities::BuildMode;
+use tddy_build_api::api::plugin::{BuildPlugin, LowerContext};
+use tddy_build_api::api::proto::{ActionType, BuildAction};
+use tddy_build_api::api::BuildError;
 
 /// Lowers Rust build targets via `cargo`.
 pub struct RustPlugin;
@@ -22,7 +22,7 @@ struct RustBinary {
     profile: String,
     target_triple: String,
     srcs: Vec<String>,
-    outputs: Vec<tddy_build::OutputSpec>,
+    outputs: Vec<tddy_build_api::api::OutputSpec>,
     working_dir: String,
 }
 
@@ -33,7 +33,7 @@ struct RustLibrary {
     features: Vec<String>,
     profile: String,
     srcs: Vec<String>,
-    outputs: Vec<tddy_build::OutputSpec>,
+    outputs: Vec<tddy_build_api::api::OutputSpec>,
     working_dir: String,
 }
 
@@ -84,7 +84,7 @@ struct RustCommon {
     profile: String,
     target_triple: String,
     srcs: Vec<String>,
-    outputs: Vec<tddy_build::OutputSpec>,
+    outputs: Vec<tddy_build_api::api::OutputSpec>,
     working_dir: String,
 }
 
@@ -244,7 +244,7 @@ fn finish(
     description: String,
     command: Vec<String>,
     srcs: Vec<String>,
-    outputs: Vec<tddy_build::OutputSpec>,
+    outputs: Vec<tddy_build_api::api::OutputSpec>,
     working_dir: String,
 ) -> Result<BuildAction, BuildError> {
     Ok(BuildAction {
@@ -252,8 +252,8 @@ fn finish(
         description,
         r#type: ActionType::Command as i32,
         command,
-        inputs: tddy_build::srcs_to_inputs(&srcs, ""),
-        outputs: tddy_build::outputs_to_decls(&outputs)?,
+        inputs: tddy_build_api::api::srcs_to_inputs(&srcs, ""),
+        outputs: tddy_build_api::api::outputs_to_decls(&outputs)?,
         working_dir,
         ..Default::default()
     })
@@ -344,7 +344,7 @@ mod tests {
     #[test]
     fn rust_library_lowers_a_cargo_test_action_in_test_mode() {
         // Given
-        use tddy_build::capabilities::BuildMode;
+        use tddy_build_api::api::capabilities::BuildMode;
         let config: serde_yaml::Value =
             serde_yaml::from_str("package: core\nprofile: debug\n").unwrap();
         let ctx = LowerContext {
@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn rust_binary_lowers_a_cargo_run_action_in_run_mode() {
         // Given
-        use tddy_build::capabilities::BuildMode;
+        use tddy_build_api::api::capabilities::BuildMode;
         let config: serde_yaml::Value =
             serde_yaml::from_str("package: app\nbin_name: app\nprofile: debug\n").unwrap();
         let ctx = LowerContext {

@@ -18,6 +18,10 @@ pub mod plugin;
 // action is written in.
 pub use tddy_build_proto::proto;
 
+pub use proto::{
+    ActionCacheEntry, ActionType, BuildAction, FileFingerprint, FileSet, OutputDecl, OutputKind,
+};
+
 pub use capabilities::{resolve_target_metadata, BuildMode, ResolvedMeta};
 pub use error::BuildError;
 pub use io::{outputs_to_decls, srcs_to_inputs, OutputSpec};

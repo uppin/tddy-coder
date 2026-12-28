@@ -7,9 +7,9 @@
 
 use serde::Deserialize;
 
-use tddy_build::plugin::{BuildPlugin, LowerContext};
-use tddy_build::proto::{ActionType, BuildAction, FileSet, OutputDecl, OutputKind};
-use tddy_build::BuildError;
+use tddy_build_api::api::plugin::{BuildPlugin, LowerContext};
+use tddy_build_api::api::proto::{ActionType, BuildAction, FileSet, OutputDecl, OutputKind};
+use tddy_build_api::api::BuildError;
 
 /// Lowers Buildroot OS image targets via `make`.
 pub struct BuildrootPlugin;
@@ -44,7 +44,7 @@ impl BuildPlugin for BuildrootPlugin {
         let config_path = format!("{}/.config", cfg.output_dir);
 
         let final_outputs = if cfg.outputs.is_empty() {
-            vec![tddy_build::OutputSpec {
+            vec![tddy_build_api::api::OutputSpec {
                 path: format!("{}/images/rootfs.ext4", cfg.output_dir),
                 kind: "file".to_string(),
             }]
@@ -57,7 +57,7 @@ impl BuildPlugin for BuildrootPlugin {
             description: format!("make {}", cfg.defconfig),
             r#type: ActionType::Command as i32,
             command: vec!["make".to_string(), o_arg.clone(), cfg.defconfig.clone()],
-            inputs: tddy_build::srcs_to_inputs(&cfg.srcs, ""),
+            inputs: tddy_build_api::api::srcs_to_inputs(&cfg.srcs, ""),
             outputs: vec![OutputDecl {
                 path: config_path.clone(),
                 kind: OutputKind::File as i32,
@@ -76,7 +76,7 @@ impl BuildPlugin for BuildrootPlugin {
                 exclude: Vec::new(),
                 root: String::new(),
             }],
-            outputs: tddy_build::outputs_to_decls(&final_outputs)?,
+            outputs: tddy_build_api::api::outputs_to_decls(&final_outputs)?,
             working_dir: cfg.buildroot_dir,
             ..Default::default()
         };
@@ -115,7 +115,7 @@ struct BuildrootImage {
     buildroot_dir: String,
     output_dir: String,
     srcs: Vec<String>,
-    outputs: Vec<tddy_build::OutputSpec>,
+    outputs: Vec<tddy_build_api::api::OutputSpec>,
 }
 
 #[cfg(test)]

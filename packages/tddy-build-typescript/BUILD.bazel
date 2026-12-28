@@ -1,12 +1,7 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
+# The plugin's vocabulary comes from the build's :api; the engine itself it never names.
 tddy_rust_crate(
     name = "tddy-build-typescript",
-    deps = [
-        "//packages/tddy-build",
-    ],
-    dev_deps = [
-        "//packages/tddy-fs-testing",
-        "//packages/tddy-testing-commons",
-    ],
+    deps = ["//packages/tddy-build/api:api"],
 )

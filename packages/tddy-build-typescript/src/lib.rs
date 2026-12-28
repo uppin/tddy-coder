@@ -4,10 +4,10 @@
 
 use serde::Deserialize;
 
-use tddy_build::capabilities::BuildMode;
-use tddy_build::plugin::{BuildPlugin, LowerContext};
-use tddy_build::proto::{ActionType, BuildAction, OutputDecl, OutputKind};
-use tddy_build::BuildError;
+use tddy_build_api::api::capabilities::BuildMode;
+use tddy_build_api::api::plugin::{BuildPlugin, LowerContext};
+use tddy_build_api::api::proto::{ActionType, BuildAction, OutputDecl, OutputKind};
+use tddy_build_api::api::BuildError;
 
 /// Lowers TypeScript build targets via `bun`.
 pub struct TypeScriptPlugin;
@@ -50,7 +50,7 @@ impl BuildPlugin for TypeScriptPlugin {
             description: format!("bun run {script}"),
             r#type: ActionType::Command as i32,
             command: vec!["bun".to_string(), "run".to_string(), script],
-            inputs: tddy_build::srcs_to_inputs(&ts.srcs, &ts.package_dir),
+            inputs: tddy_build_api::api::srcs_to_inputs(&ts.srcs, &ts.package_dir),
             outputs,
             working_dir: ts.package_dir,
             ..Default::default()
@@ -83,7 +83,7 @@ impl BuildPlugin for TypeScriptPlugin {
             description: format!("bun run {script}"),
             r#type: ActionType::Command as i32,
             command: vec!["bun".to_string(), "run".to_string(), script],
-            inputs: tddy_build::srcs_to_inputs(&ts.srcs, &ts.package_dir),
+            inputs: tddy_build_api::api::srcs_to_inputs(&ts.srcs, &ts.package_dir),
             working_dir: ts.package_dir,
             ..Default::default()
         }])
@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(action.outputs[0].path, "packages/shared/dist");
         assert_eq!(
             action.outputs[0].kind,
-            tddy_build::OutputKind::Directory as i32
+            tddy_build_api::api::OutputKind::Directory as i32
         );
     }
 }
