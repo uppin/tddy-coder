@@ -2203,11 +2203,6 @@
       "to": "tddy-workflow-recipes"
     },
     {
-      "row": "T14",
-      "from": "tddy-daemon-sandbox",
-      "to": "tddy-coding-agent-specs"
-    },
-    {
       "row": "T15",
       "from": "tddy-daemon-sandbox",
       "to": "tddy-session-tool-client"
@@ -2298,11 +2293,6 @@
       "to": "tddy-discovery"
     },
     {
-      "row": "T39",
-      "from": "tddy-supervisor",
-      "to": "tddy-coding-agent-specs"
-    },
-    {
       "row": "T40",
       "from": "tddy-telegram-control",
       "to": "tddy-agent-launch"
@@ -2331,11 +2321,6 @@
       "row": "T45",
       "from": "tddy-tool-engine",
       "to": "tddy-work-queue"
-    },
-    {
-      "row": "T47",
-      "from": "tddy-tools",
-      "to": "tddy-coding-agent-specs"
     },
     {
       "row": "T48",
@@ -2401,11 +2386,6 @@
       "row": "T73",
       "from": "tddy-session-lifecycle",
       "to": "tddy-usage"
-    },
-    {
-      "row": "T74",
-      "from": "tddy-usage",
-      "to": "tddy-coding-agent-specs"
     }
   ]
 }

@@ -461,7 +461,6 @@ MAY_STAY = {
     ("T9", "tddy-daemon-rpc", "tddy-daemon-livekit"),
     ("T11", "tddy-daemon-rpc", "tddy-lsp"),
     ("T13", "tddy-daemon-rpc", "tddy-workflow-recipes"),
-    ("T14", "tddy-daemon-sandbox", "tddy-coding-agent-specs"),
     ("T15", "tddy-daemon-sandbox", "tddy-session-tool-client"),
     ("T21", "tddy-lsp-executor", "tddy-code-restructuring"),
     ("T22", "tddy-model-registry", "tddy-session-lifecycle"),
@@ -480,14 +479,12 @@ MAY_STAY = {
     ("T35", "tddy-session-lifecycle", "tddy-session-tool-client"),
     ("T37", "tddy-spawn", "tddy-coder"),
     ("T38", "tddy-spawn", "tddy-discovery"),
-    ("T39", "tddy-supervisor", "tddy-coding-agent-specs"),
     ("T40", "tddy-telegram-control", "tddy-agent-launch"),
     ("T41", "tddy-telegram-control", "tddy-github"),
     ("T42", "tddy-telegram-control", "tddy-projects"),
     ("T43", "tddy-tool-engine", "tddy-changeset"),
     ("T44", "tddy-tool-engine", "tddy-session-lifecycle"),
     ("T45", "tddy-tool-engine", "tddy-work-queue"),
-    ("T47", "tddy-tools", "tddy-coding-agent-specs"),
     ("T48", "tddy-tools", "tddy-github"),
     ("T49", "tddy-work-queue", "tddy-changeset"),
     ("T50", "tddy-workflow-recipes", "tddy-changeset"),
@@ -501,7 +498,6 @@ MAY_STAY = {
     ("T71", "tddy-daemon-rpc", "tddy-process-capture"),
     ("T72", "tddy-presenter", "tddy-graph"),
     ("T73", "tddy-session-lifecycle", "tddy-usage"),
-    ("T74", "tddy-usage", "tddy-coding-agent-specs"),
 }
 
 
