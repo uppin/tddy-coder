@@ -33,6 +33,7 @@ async fn the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds()
     let session_id = "1780828020298-remote-roster";
     write_managed_session(sessions.path(), session_id);
     let daemon = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -81,7 +82,7 @@ fn write_managed_session(sessions_base: &Path, session_id: &str) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
     tddy_core::write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &SessionMetadata {
             owner_subject: None,

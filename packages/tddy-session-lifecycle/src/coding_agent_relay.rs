@@ -18,7 +18,6 @@ use std::time::Duration;
 
 use tddy_core::AcpAgentCommand;
 use tddy_discovery_api::api::subagent::SubagentError;
-use tddy_fs::Fs as _;
 use tddy_supervisor::{SpawnRelayedRequest, SpawnedProcess, SupervisorError};
 
 /// How long the supervisor gets to connect to the daemon's socket once it accepted the request.
@@ -69,15 +68,16 @@ pub struct RelayEndpoint {
 /// `scope` is the session's cgroup scope, when the session runs in one: the relayed child joins
 /// it before it execs, as a session child does. `None` leaves it unscoped.
 pub async fn start_relayed(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     endpoint: &RelayEndpoint,
     os_user: &str,
     command: &AcpAgentCommand,
     scope: Option<String>,
 ) -> Result<std::os::unix::net::UnixStream, SubagentError> {
-    let socket = bind_private_socket(&endpoint.socket_dir)?;
+    let socket = bind_private_socket(fs, &endpoint.socket_dir)?;
     let request = SpawnRelayedRequest {
         os_user: os_user.to_string(),
-        tool_path: resolve_program(&command.program),
+        tool_path: resolve_program(fs, &command.program),
         args: command.args.clone(),
         env: command.env.iter().cloned().collect::<BTreeMap<_, _>>(),
         working_dir: command.cwd.clone(),
@@ -119,39 +119,42 @@ fn relay_refusal_error(os_user: &str, program: &Path, error: SupervisorError) ->
 
 /// The harness as the supervisor's allowlist names it: absolute. A bare name is looked up on this
 /// daemon's `PATH`; one that is not found is sent as given and refused by the supervisor.
-fn resolve_program(program: &Path) -> PathBuf {
+fn resolve_program(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, program: &Path) -> PathBuf {
     if program.is_absolute() {
         return program.to_path_buf();
     }
-    tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(
-        &tddy_fs::DiskFs,
-        &program.to_string_lossy(),
-    )
-    .unwrap_or_else(|| program.to_path_buf())
+    tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(&**fs, &program.to_string_lossy())
+        .unwrap_or_else(|| program.to_path_buf())
 }
 
 struct PrivateSocket {
     listener: tokio::net::UnixListener,
     path: PathBuf,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl Drop for PrivateSocket {
     fn drop(&mut self) {
-        // `DiskFs`: the socket is bound on the real disk by `tokio` below, so its removal lands
-        // on the same filesystem it was bound on — never a memory one.
-        let _ = tddy_fs::DiskFs.remove_file(&self.path);
+        // The port the bind ran through: the socket is bound by `tokio` below, so its removal
+        // lands on the same filesystem it was bound on — never a memory one. The wiring that
+        // starts a relay passes the real-disk adapter, and a test that binds a real socket does
+        // too.
+        let _ = self.fs.remove_file(&self.path);
     }
 }
 
-fn bind_private_socket(dir: &Path) -> Result<PrivateSocket, SubagentError> {
+fn bind_private_socket(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    dir: &Path,
+) -> Result<PrivateSocket, SubagentError> {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-    // `DiskFs`, not a port parameter: the relay socket is bound on the real disk by `tokio`
-    // below, so its directory is created on the same filesystem — routing the creation through
-    // a memory filesystem while the bind stays real would split one operation across two.
-    tddy_fs::DiskFs
-        .create_dir_all_with_mode(dir, 0o700)
+    // The port the bind below runs through: the socket is bound by `tokio`, so its directory is
+    // created on the same filesystem — routing the creation through a memory filesystem while
+    // the bind stays real would split one operation across two. The wiring passes the real-disk
+    // adapter, and a test that binds a real socket does too.
+    fs.create_dir_all_with_mode(dir, 0o700)
         .map_err(|e| SubagentError::from(format!("creating {}: {e}", dir.display())))?;
-    make_owner_only(dir)?;
+    make_owner_only(fs, dir)?;
     let path = dir.join(format!(
         "r{}-{}.sock",
         std::process::id(),
@@ -165,30 +168,38 @@ fn bind_private_socket(dir: &Path) -> Result<PrivateSocket, SubagentError> {
     }
     let listener = tokio::net::UnixListener::bind(&path)
         .map_err(|e| SubagentError::from(format!("binding {}: {e}", path.display())))?;
-    Ok(PrivateSocket { listener, path })
+    Ok(PrivateSocket {
+        listener,
+        path,
+        fs: std::sync::Arc::clone(fs),
+    })
 }
 
 /// Hold `dir` to what its creation asked for: `DirBuilder` leaves a directory that already existed
 /// as it found it. Whoever can open a socket in it can connect before the supervisor does and speak
 /// for the agent, so it must be this daemon's own (and not a symlink to somewhere else), and it is
 /// narrowed to owner-only.
-fn make_owner_only(dir: &Path) -> Result<(), SubagentError> {
-    // `DiskFs` (see `bind_private_socket`): the socket bound below lives on the real disk.
-    let metadata = tddy_fs::DiskFs
+fn make_owner_only(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    dir: &Path,
+) -> Result<(), SubagentError> {
+    // The port the bind below runs through (see `bind_private_socket`).
+    let metadata = fs
         .metadata(dir)
         .map_err(|e| SubagentError::from(format!("inspecting {}: {e}", dir.display())))?;
     // SAFETY: `geteuid` reads this process's effective uid; it has no preconditions.
     let this_uid = unsafe { libc::geteuid() };
     // Unknown owner or mode refuses like a wrong one: the check is meaningless without them.
-    if metadata.kind != tddy_fs::FsKind::Dir || metadata.uid.unwrap_or(u32::MAX) != this_uid {
+    if metadata.kind != tddy_fs_contract::FsKind::Dir
+        || metadata.uid.unwrap_or(u32::MAX) != this_uid
+    {
         return Err(SubagentError::from(format!(
             "the relay socket directory {} is not a directory this daemon owns",
             dir.display()
         )));
     }
     if metadata.mode.unwrap_or(0o777) & 0o077 != 0 {
-        tddy_fs::DiskFs
-            .set_mode(dir, 0o700)
+        fs.set_mode(dir, 0o700)
             .map_err(|e| SubagentError::from(format!("narrowing {}: {e}", dir.display())))?;
     }
     Ok(())
@@ -249,6 +260,7 @@ mod tests {
     async fn the_request_for_dev() -> (SpawnRelayedRequest, RelayEndpoint, tempfile::TempDir) {
         let (endpoint, supervisor, dir) = an_endpoint(Ok(()));
         let _stream = start_relayed(
+            &tddy_fs_testing::disk_fs(),
             &endpoint,
             "dev",
             &a_command(),
@@ -263,6 +275,7 @@ mod tests {
     async fn denied_by_the_supervisor() -> String {
         let (endpoint, _supervisor, _dir) = an_endpoint(Err(SupervisorError::Denied));
         start_relayed(
+            &tddy_fs_testing::disk_fs(),
             &endpoint,
             "dev",
             &a_command(),
@@ -329,6 +342,7 @@ mod tests {
 
         // When
         let mut stream = start_relayed(
+            &tddy_fs_testing::disk_fs(),
             &endpoint,
             "dev",
             &a_command(),
@@ -399,6 +413,7 @@ mod tests {
 
         // When
         let _stream = start_relayed(
+            &tddy_fs_testing::disk_fs(),
             &endpoint,
             "dev",
             &a_command(),
@@ -425,6 +440,7 @@ mod tests {
 
         // When
         let refusal = start_relayed(
+            &tddy_fs_testing::disk_fs(),
             &endpoint,
             "dev",
             &a_command(),
@@ -445,6 +461,7 @@ mod tests {
 
         // When
         let refusal = start_relayed(
+            &tddy_fs_testing::disk_fs(),
             &endpoint,
             "dev",
             &a_command(),

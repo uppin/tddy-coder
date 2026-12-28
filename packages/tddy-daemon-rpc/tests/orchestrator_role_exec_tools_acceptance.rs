@@ -92,9 +92,10 @@ struct World {
 fn with_role(host: &Host, session_id: &str, role: &str) {
     let dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), session_id);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.session_role = Some(role.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
 }
 
 async fn a_project_with_main_and_an_orchestrator() -> World {
@@ -310,7 +311,7 @@ async fn main_starts_an_orchestrator_through_start_session() {
 
     // Then the session it started holds the role, managed
     let recorded = tddy_core::read_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &tddy_core::session_lifecycle::unified_session_dir_path(world.sessions.path(), &started),
     )
     .expect("the session has metadata");
@@ -338,9 +339,10 @@ async fn a_conversation_spawner_on_a_signing_daemon() -> ASigningWorld {
         world.sessions.path(),
         &world.spawner,
     );
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.recipe = Some("grill-me".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
     world
 }
 
@@ -351,9 +353,10 @@ async fn a_main_on_a_signing_daemon() -> ASigningWorld {
         world.sessions.path(),
         &world.spawner,
     );
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.session_role = Some(PROJECT_HOME_ROLE.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
     world
 }
 
@@ -371,13 +374,15 @@ async fn a_workspace_on_a_signing_daemon() -> ASigningWorld {
     let claude = AClaudeStub::new();
     claude.serving_sessions_under(sessions.path());
     let (host, credentials) = signing_test_host_as(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         &current_os_user(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
     let host = host.with_coding_agents(
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", &claude.binary())],
         ),
     );
@@ -412,7 +417,7 @@ impl ASigningWorld {
             .map(|dirs| {
                 dirs.filter_map(Result::ok)
                     .filter(|dir| {
-                        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir.path())
+                        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir.path())
                             .is_ok_and(|meta| {
                                 meta.session_role.as_deref() == Some(ORCHESTRATOR_ROLE)
                             })
@@ -555,7 +560,7 @@ async fn an_orchestrator_started_by_a_person(
 fn worktree_of(sessions: &Path, session_id: &str) -> PathBuf {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions, session_id);
     PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .expect("session metadata")
             .repo_path
             .expect("worktree"),
@@ -591,12 +596,14 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
     let claude = AClaudeStub::new();
     claude.serving_sessions_under(sessions.path());
     let (host, credentials) = signing_test_host_as(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         &current_os_user(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", &claude.binary())],
     );
     let daemon = TestDaemon::from_host(host.with_coding_agents(agents));

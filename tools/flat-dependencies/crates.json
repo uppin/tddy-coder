@@ -409,6 +409,11 @@
       "class": "deep_module",
       "note": "Warm rust-analyzer index served as code_index.CodeIndexService over gRPC and stdio, or run once in-process and exit"
     },
+    "tddy-index-daemon-whole": {
+      "path": "packages/tddy-index-daemon/whole",
+      "class": "wiring",
+      "note": "Thin wiring binary tddy-index-daemon: builds DiskFs and hands it to the daemon library"
+    },
     "tddy-integration-tests": {
       "path": "packages/tddy-integration-tests",
       "class": "wiring_tests_only",
@@ -619,6 +624,11 @@
       "class": "deep_module",
       "note": "QEMU-VM sandbox backend for tddy-sandbox: boots a qcow2 image and confines a command inside the guest, with host directories mounted via virtio-9p"
     },
+    "tddy-sandbox-qemu-whole": {
+      "path": "packages/tddy-sandbox-qemu/whole",
+      "class": "wiring",
+      "note": "Thin wiring binary tddy-sandbox-qemu: builds DiskFs and hands it to run_sandbox_qemu"
+    },
     "tddy-sandbox-recipes": {
       "path": "packages/tddy-sandbox-recipes",
       "class": "deep_module",
@@ -628,6 +638,11 @@
       "path": "packages/tddy-sandbox-runner",
       "class": "deep_module",
       "note": "Shared in-jail sandbox runner (gRPC SessionChannel server + PTY bridge + egress shim) and host-side relay, reused by the Darwin and Linux cgroups backends, the daemon, the standalone app, and tests"
+    },
+    "tddy-sandbox-runner-whole": {
+      "path": "packages/tddy-sandbox-runner/whole",
+      "class": "wiring",
+      "note": "Thin wiring binary tddy-sandbox-runner: builds DiskFs and hands it to the runner's modes"
     },
     "tddy-sandbox-testkit": {
       "path": "packages/tddy-sandbox-testkit",
@@ -788,6 +803,11 @@
       "path": "packages/tddy-supervisor",
       "class": "deep_module",
       "note": "Root-run mini-init and policy-gated privileged broker in front of tddy-daemon"
+    },
+    "tddy-supervisor-whole": {
+      "path": "packages/tddy-supervisor/whole",
+      "class": "wiring",
+      "note": "Thin wiring binary tddy-supervisor: builds DiskFs and hands it to the library's run_on"
     },
     "tddy-task": {
       "path": "packages/tddy-task",

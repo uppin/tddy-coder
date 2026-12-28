@@ -177,7 +177,7 @@ impl Orchestrator {
         let dir = self.session_dir(ORCHESTRATOR);
         fs::create_dir_all(&dir).unwrap();
         tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &dir,
             Changeset {
                 recipe: Some("pr-stack".to_string()),
@@ -208,7 +208,7 @@ impl Orchestrator {
         let dir = self.session_dir(CHILD);
         fs::create_dir_all(&dir).unwrap();
         tddy_core::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             &Changeset {
                 recipe: Some("tdd".to_string()),
@@ -250,9 +250,11 @@ impl Orchestrator {
             "- github_user: \"u\"\n  os_user: \"u\"\n",
         )
         .unwrap();
-        let config =
-            tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
-                .unwrap();
+        let config = tddy_daemon_kernel::config::DaemonConfig::load_on(
+            &tddy_fs_testing::DiskFs,
+            &config_path,
+        )
+        .unwrap();
 
         let sessions_base = self.sessions_base();
         let resolved = sessions_base.clone();
@@ -261,6 +263,7 @@ impl Orchestrator {
         let user_resolver: SessionUserResolver =
             Arc::new(|token| (token == TOKEN).then(|| "u".to_string()));
         TestDaemon::from_host(DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             sessions_base,
@@ -270,7 +273,7 @@ impl Orchestrator {
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-            tddy_session_lifecycle::test_util::builtin_coding_agents(),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         ))
     }

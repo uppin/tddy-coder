@@ -31,11 +31,12 @@ fn a_daemon_with_no_peers(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHos
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
+    let config = crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap();
     let base = tddy_data_dir.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver = Arc::new(|_| Some("u".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -45,7 +46,7 @@ fn a_daemon_with_no_peers(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHos
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        crate::test_util::builtin_coding_agents(),
+        crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
 }

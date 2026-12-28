@@ -1,7 +1,5 @@
 use crate::test_util::TestDaemon;
 use std::path::PathBuf;
-use tddy_fs::Fs as _;
-
 impl TestDaemon {
     /// Make `session_id` live as the daemon defines it: hold a main agent terminal for it. The
     /// agent is a stub that records the first `INT` or `TERM` it receives, then exits; it is ready
@@ -29,7 +27,7 @@ impl TestDaemon {
         let prelude = temperament.prelude(&record, &child_pid, &release, &finished, &ready);
         // `DiskFs`: a fixture helper, not production code — but the port guard reads this file
         // textually, and the stub script must be a real executable file either way.
-        tddy_fs::DiskFs.write(
+        self.inner.fs.write(
             &script,
             format!(
                 "#!/bin/sh\n{prelude}trap 'echo INT > \"{r}\"; exit 0' INT\ntouch \"{ready}\"\nwhile :; do sleep 0.05; done\n",
@@ -39,7 +37,8 @@ impl TestDaemon {
             .as_bytes(),
         )
         .expect("write the stub agent");
-        tddy_fs::DiskFs
+        self.inner
+            .fs
             .set_mode(&script, 0o755)
             .expect("make the stub agent executable");
         let pid = self
@@ -70,6 +69,7 @@ impl TestDaemon {
         }
         HeldMain {
             pid,
+            fs: std::sync::Arc::clone(&self.inner.fs),
             record,
             child_pid,
             release,
@@ -97,6 +97,7 @@ impl TestDaemon {
 pub struct HeldMain {
     /// The agent's process id: where a signal to its session lands.
     pub pid: u32,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     record: PathBuf,
     child_pid: PathBuf,
     release: PathBuf,
@@ -109,7 +110,7 @@ impl HeldMain {
     pub async fn signal_received(&self) -> Option<String> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
-            if let Ok(text) = tddy_fs::DiskFs.read_to_string(&self.record) {
+            if let Ok(text) = self.fs.read_to_string(&self.record) {
                 // The trap creates the record before the shell writes the signal into it; an
                 // empty read is a write still in flight, not an agent that received nothing.
                 let text = text.trim().to_string();
@@ -217,14 +218,14 @@ impl HeldMain {
     /// Let a [`StandInTemperament::FinishesItsSigtermHandlerWhenReleased`] stub's SIGTERM handler
     /// finish.
     pub fn release_its_sigterm_handler(&self) {
-        tddy_fs::DiskFs
+        self.fs
             .write(&self.release, b"")
             .expect("release the stub's SIGTERM handler");
     }
 
     /// Whether the stub's SIGTERM handler ran to its end.
     pub fn finished_its_sigterm_handler(&self) -> bool {
-        tddy_fs::DiskFs
+        self.fs
             .read_to_string(&self.finished)
             .is_ok_and(|text| text.trim() == "FINISHED")
     }
@@ -237,7 +238,7 @@ impl HeldMain {
     /// Whether the child the stub started in its group still exists — `false` when it started
     /// none.
     pub fn group_child_is_running(&self) -> bool {
-        tddy_fs::DiskFs
+        self.fs
             .read_to_string(&self.child_pid)
             .ok()
             .and_then(|text| text.trim().parse::<u32>().ok())

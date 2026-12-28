@@ -31,7 +31,6 @@ use crate::connection_service::DaemonSessionHost;
 use crate::peer_routing::PeerRouting;
 use crate::{DaemonRpcFamilies, WorkQueueHandler};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_fs::Fs as _;
 
 /// Token accepted by [`test_service`] as a valid session token.
 pub const TEST_TOKEN: &str = "valid-token";
@@ -42,33 +41,34 @@ const CONFIG_YAML: &str = "";
 const USERS_YAML: &str = "- github_user: \"testuser\"\n  os_user: \"testdev\"\n";
 
 /// Build a minimal [`DaemonConfig`] suitable for unit/acceptance tests.
-pub fn test_config() -> DaemonConfig {
-    config_from(CONFIG_YAML)
+pub fn test_config(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> DaemonConfig {
+    config_from(&fs, CONFIG_YAML)
 }
 
-fn config_from(yaml: &str) -> DaemonConfig {
-    config_from_mapping(yaml, USERS_YAML)
+fn config_from(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, yaml: &str) -> DaemonConfig {
+    config_from_mapping(fs, yaml, USERS_YAML)
 }
 
-fn config_from_mapping(yaml: &str, users_yaml: &str) -> DaemonConfig {
+fn config_from_mapping(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    yaml: &str,
+    users_yaml: &str,
+) -> DaemonConfig {
     let dir = tempfile::tempdir().expect("create temp dir for test config");
     let path = dir.path().join("config.yaml");
-    // `DiskFs`: a fixture helper, not production code — but the port guard reads this file
-    // textually, and the fixture's files are real either way.
-    tddy_fs::DiskFs
-        .write(&path, yaml.as_bytes())
-        .expect("write test config");
-    tddy_fs::DiskFs
-        .write(&dir.path().join("users.yaml"), users_yaml.as_bytes())
+    // The port the fixture's caller handed in: the files are real when it is.
+    fs.write(&path, yaml.as_bytes()).expect("write test config");
+    fs.write(&dir.path().join("users.yaml"), users_yaml.as_bytes())
         .expect("write test users");
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("load test config")
+    DaemonConfig::load_on(&**fs, &path).expect("load test config")
 }
 
 fn new_connection_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> Arc<DaemonSessionHost> {
-    let service = Arc::new(test_host(sessions_base, sandbox_ports));
+    let service = Arc::new(test_host(fs, sessions_base, sandbox_ports));
     service.install_sandbox_rpc_bridge();
     service
 }
@@ -82,9 +82,11 @@ fn new_connection_service(
 /// # Panics
 /// When the built-in specs do not load, which no build passes.
 #[must_use]
-pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
+pub fn builtin_coding_agents(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     tddy_agent_launch::host_coding_agents::host_coding_agents(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")
@@ -107,10 +109,12 @@ pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCoding
 /// whose spec declares no `binary.env`.
 #[must_use]
 pub fn coding_agents_with_binaries(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     coding_agents_with_binaries_over(
+        fs,
         host_of,
         std::path::Path::new("/nonexistent-tddy-home/tools"),
         binaries,
@@ -124,11 +128,12 @@ pub fn coding_agents_with_binaries(
 /// As [`coding_agents_with_binaries`], and when an override does not load.
 #[must_use]
 pub fn coding_agents_with_binaries_over(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
     overrides_dir: &std::path::Path,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
-    let registry = tddy_coding_agent_specs::load_agent_registry(&tddy_fs::DiskFs, overrides_dir)
+    let registry = tddy_coding_agent_specs::load_agent_registry(&**fs, overrides_dir)
         .expect("the coding agents and their overrides load");
     let env = binaries
         .iter()
@@ -155,16 +160,22 @@ pub fn coding_agents_with_binaries_over(
 /// [`DaemonSessionHost::install_sandbox_rpc_bridge`] itself, as [`test_service`] does.
 #[must_use]
 pub fn test_host(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> DaemonSessionHost {
-    test_host_with_config(sessions_base, test_config(), sandbox_ports)
+    test_host_with_config(
+        std::sync::Arc::clone(&fs),
+        sessions_base,
+        test_config(std::sync::Arc::clone(&fs), sandbox_ports),
+    )
 }
 
 /// [`test_host`] over `config` instead of [`test_config`] — for a suite that sets what it tests
 /// (a short `session_stop.grace_secs`, `#hard-stop` 1/5).
 #[must_use]
 pub fn test_host_with_config(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     config: DaemonConfig,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
@@ -180,6 +191,7 @@ pub fn test_host_with_config(
         }
     });
     DaemonSessionHost::new(
+        std::sync::Arc::clone(&fs),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -188,8 +200,8 @@ pub fn test_host_with_config(
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new(std::sync::Arc::new(tddy_fs::DiskFs))),
-        builtin_coding_agents(),
+        Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
+        builtin_coding_agents(&fs),
         sandbox_ports,
     )
 }
@@ -462,21 +474,28 @@ impl SessionService for TestDaemon {
 ///
 /// [`TEST_TOKEN`] resolves to [`TEST_USER`]; any other token returns `None`.
 pub fn test_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
     TestDaemon {
-        inner: new_connection_service(sessions_base, sandbox_ports),
+        inner: new_connection_service(fs, sessions_base, sandbox_ports),
     }
 }
 
 /// [`test_service`] over `config` (`#hard-stop` 1/5).
 pub fn test_service_with_config(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     config: DaemonConfig,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
-    let service = Arc::new(test_host_with_config(sessions_base, config, sandbox_ports));
+    let service = Arc::new(test_host_with_config(
+        fs,
+        sessions_base,
+        config,
+        sandbox_ports,
+    ));
     service.install_sandbox_rpc_bridge();
     TestDaemon { inner: service }
 }
@@ -510,7 +529,7 @@ pub async fn wait_until_peer_discovered(
         config,
         std::path::Path::new("/nonexistent-list-eligible-daemons-reads-no-files"),
         user_resolver,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::clone(&service.fs),
     )
     .with_eligible_daemon_source(eligible);
 

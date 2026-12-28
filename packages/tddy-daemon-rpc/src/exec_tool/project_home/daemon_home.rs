@@ -57,6 +57,9 @@ use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
 /// beside the port the call itself runs through.
 #[derive(Clone)]
 pub(in crate::exec_tool) struct DaemonProjectHome {
+    /// The filesystem port every session-directory, changeset and agent-record read of this
+    /// handler runs through, shared with the daemon that serves it.
+    pub(in crate::exec_tool) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(super) launch: LaunchSessions,
     pub(super) session_token: String,
     /// The OS user the caller's sessions belong to; the notification log is read for it
@@ -161,7 +164,7 @@ impl DaemonProjectHome {
                 Ok(git) => {
                     execute_project_home_tool(
                         &git,
-                        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                        &self.fs,
                         self,
                         home,
                         &req.tool_name,
@@ -205,7 +208,7 @@ impl DaemonProjectHome {
             .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
         StartLedger::recovered_in_session_dir(
             &unified_session_dir_path(&self.sessions_base, home_session_id),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
         )
     }
 
@@ -214,8 +217,9 @@ impl DaemonProjectHome {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = self.os_user.clone();
         let live = self.terminals.live_sessions().await;
+        let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || {
-            session_rows(&sessions_base, &tddy_data_dir, &os_user, &live)
+            session_rows(&fs, &sessions_base, &tddy_data_dir, &os_user, &live)
         })
         .await
         .map_err(|e| anyhow::anyhow!("reading the sessions failed: {e}"))?
@@ -224,13 +228,14 @@ impl DaemonProjectHome {
 
 /// The project `project_id` registered for `os_user`, or why it could not be read.
 pub(super) fn registered_project(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,
     os_user: &str,
     project_id: &str,
 ) -> Result<tddy_projects::project_storage::ProjectData, String> {
     let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
         .ok_or_else(|| "could not resolve projects path".to_string())?;
-    tddy_projects::project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+    tddy_projects::project_storage::find_project_on(fs.as_ref(), &projects_dir, project_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "project not found".to_string())
 }

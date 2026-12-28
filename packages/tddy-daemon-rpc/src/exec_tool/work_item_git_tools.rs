@@ -64,8 +64,8 @@ impl ExecToolRpcHandler {
             return Ok(answered);
         }
         let tool = &req.tool_name;
-        let (caller, access) =
-            work_queue_caller_of(sessions_base, &req.session_id)?.ok_or_else(|| {
+        let (caller, access) = work_queue_caller_of(&self.fs, sessions_base, &req.session_id)?
+            .ok_or_else(|| {
                 Status::permission_denied(format!(
                     "tool {tool} is served only to a session that owns a work queue"
                 ))
@@ -84,7 +84,7 @@ impl ExecToolRpcHandler {
                 response_of(execute_stack_git_tool(&port, &caller, tool, &req.args_json).await)
             }
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
     }
 
@@ -134,8 +134,8 @@ impl ExecToolRpcHandler {
         {
             return Ok(Some(answered));
         }
-        let (caller, _) =
-            work_queue_caller_of(sessions_base, &req.session_id)?.ok_or_else(|| {
+        let (caller, _) = work_queue_caller_of(&self.fs, sessions_base, &req.session_id)?
+            .ok_or_else(|| {
                 Status::permission_denied(format!(
                     "tool {} is served only to a session a work queue owns or addresses",
                     req.tool_name
@@ -149,7 +149,7 @@ impl ExecToolRpcHandler {
                     .await
             }
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(Some(response))
     }
 
@@ -181,7 +181,9 @@ impl ExecToolRpcHandler {
             Err(status) => return refused_response(status),
         };
         if *tool == tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION {
-            if let Err(status) = admit_the_queues_owner(sessions_base, caller, tool, &args) {
+            if let Err(status) =
+                admit_the_queues_owner(&self.fs, sessions_base, caller, tool, &args)
+            {
                 return refused_response(status);
             }
         }
@@ -204,8 +206,9 @@ impl ExecToolRpcHandler {
         let local_id =
             tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
         let home = self.project_home_port(req, os_user.clone(), sessions_base, None, local_id)?;
-        let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs));
+        let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs));
         Ok(DaemonStackGitTools {
+            fs: std::sync::Arc::clone(&self.fs),
             stacks,
             group_session_start: self
                 .group_session_start_cell()
@@ -225,7 +228,7 @@ impl ExecToolRpcHandler {
             projects_dir: store.projects_dir().to_path_buf(),
             os_user,
             identity: SessionAccountAccess::new(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                &self.fs,
                 self.project_home_host.credential_vaults.clone(),
                 self.user_resolver.clone(),
                 &req.session_token,
@@ -236,7 +239,11 @@ impl ExecToolRpcHandler {
                 .work_queue_github
                 .get()
                 .cloned()
-                .unwrap_or_else(|| Arc::new(super::work_queue_tools::RealWorkQueueGithubClients)),
+                .unwrap_or_else(|| {
+                    Arc::new(super::work_queue_tools::RealWorkQueueGithubClients::on(
+                        std::sync::Arc::clone(&self.fs),
+                    ))
+                }),
             notification_bus: self.project_home_host.notification_bus.clone(),
             git_key_gate: self.project_home_host.git_key_gate.clone(),
             github_user: (self.user_resolver)(&req.session_token)
@@ -295,6 +302,7 @@ fn error_response(message: String) -> ExecuteToolResponse {
 /// rather than through queue access: the member-worktree tool must never be offered by queue
 /// access, so this family's admission is its own, per tool.
 fn admit_the_queues_owner(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     caller: &WorkQueueCaller,
     tool: &str,
@@ -304,7 +312,7 @@ fn admit_the_queues_owner(
         .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?
         .ok_or_else(|| Status::permission_denied(format!("tool {tool} names no work queue")))?;
     let access = tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         sessions_base,
         caller,
         &queue_id,
@@ -324,6 +332,9 @@ mod item_git_legs;
 /// tools' port for the store and GitHub, and the project-home port for the node's session (its
 /// target, its turn, its resume, a start).
 pub(super) struct DaemonStackGitTools {
+    /// The filesystem port every session-directory, changeset and project read of this
+    /// handler runs through, shared with the daemon that serves it.
+    pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
     pub(super) stacks: DaemonStackTools,
     pub(super) home: DaemonProjectHome,
     store: WorkQueueStore,

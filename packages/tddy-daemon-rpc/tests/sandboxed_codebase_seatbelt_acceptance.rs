@@ -87,7 +87,7 @@ fn this_daemons_session_tokens() -> &'static SessionTokens {
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
         let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");
@@ -138,6 +138,7 @@ users:
     });
     TestDaemon::from_host(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             resolver,
             sessions_base,
@@ -148,9 +149,8 @@ users:
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-                tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-                    tddy_fs::DiskFs,
-                )),
+                &tddy_fs_testing::disk_fs(),
+                tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", Path::new("/bin/cat"))],
             ),
             tddy_sandbox_testing::a_sandbox_ports(),
@@ -286,14 +286,14 @@ async fn a_jailed_codebase_session() -> AJailedCodebase {
         .into_inner();
 
     let agent_dir = unified_session_dir_path(sessions.path(), &started.session_id);
-    let agent = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &agent_dir)
+    let agent = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &agent_dir)
         .expect("agent session metadata");
     let checkout_session_id = agent
         .codebase_session_id
         .expect("the agent half must record the workspace session holding its checkout");
 
     let checkout_dir = unified_session_dir_path(sessions.path(), &checkout_session_id);
-    let checkout = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &checkout_dir)
+    let checkout = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &checkout_dir)
         .expect("checkout metadata");
 
     let checkout_is_jailed = checkout.sandbox;

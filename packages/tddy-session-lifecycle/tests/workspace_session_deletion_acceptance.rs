@@ -102,6 +102,7 @@ async fn deleting_a_workspace_session_removes_its_git_worktree() {
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path());
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -146,6 +147,7 @@ async fn deleting_a_workspace_session_deregisters_the_worktree_from_git() {
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path());
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -186,7 +188,7 @@ async fn deleting_a_workspace_session_deregisters_the_worktree_from_git() {
 fn worktree_path_of(sessions_base: &Path, session_id: &str) -> PathBuf {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("session metadata must be readable");
     PathBuf::from(
         metadata

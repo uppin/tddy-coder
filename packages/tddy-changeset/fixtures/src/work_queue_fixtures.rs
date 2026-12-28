@@ -32,6 +32,11 @@ pub fn a_stack_host(fs: Arc<dyn Fs>) -> AStackHost {
 }
 
 impl AStackHost {
+    /// The filesystem port the host's records are written through.
+    pub fn fs(&self) -> Arc<dyn Fs> {
+        Arc::clone(&self.fs)
+    }
+
     /// The host's data directory, the `sessions_base` every sessions-layout reader takes.
     pub fn base(&self) -> &Path {
         self.root.path()

@@ -46,7 +46,10 @@ pub(crate) struct FlowInputs<'a> {
     pub trunk: &'a str,
 }
 
-pub(crate) async fn flow_site(inputs: FlowInputs<'_>) -> Result<FlowSite, String> {
+pub(crate) async fn flow_site(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    inputs: FlowInputs<'_>,
+) -> Result<FlowSite, String> {
     let site = inputs.pull_requests.site_for_session(
         inputs.os_user,
         inputs.caller_session_id,
@@ -70,7 +73,7 @@ pub(crate) async fn flow_site(inputs: FlowInputs<'_>) -> Result<FlowSite, String
         inputs.queue_id,
     );
     let repo_root =
-        tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir).ok_or_else(|| {
+        tddy_core::repo_root_for_session(fs.as_ref(), &session_dir).ok_or_else(|| {
             "the queue's owning session has no checkout to read commits in".to_string()
         })?;
     Ok(FlowSite {
@@ -219,17 +222,20 @@ impl WorkQueueRpcHandler {
         session_token: &str,
     ) -> Result<(WorkQueue, FlowSite), Status> {
         let (sessions_base, queue, trunk) = self.read_queue_and_trunk(call)?;
-        let site = flow_site(FlowInputs {
-            pull_requests: self.pull_requests.as_ref(),
-            os_user: &call.os_user,
-            sessions_base: &sessions_base,
-            queue_id: &call.address.queue_id,
-            caller_session_id: &call.address.queue_id,
-            project_id: &call.address.project_id,
-            session_token,
-            queue: &queue,
-            trunk: &trunk,
-        })
+        let site = flow_site(
+            &self.fs,
+            FlowInputs {
+                pull_requests: self.pull_requests.as_ref(),
+                os_user: &call.os_user,
+                sessions_base: &sessions_base,
+                queue_id: &call.address.queue_id,
+                caller_session_id: &call.address.queue_id,
+                project_id: &call.address.project_id,
+                session_token,
+                queue: &queue,
+                trunk: &trunk,
+            },
+        )
         .await
         .map_err(Status::failed_precondition)?;
         Ok((queue, site))

@@ -65,6 +65,7 @@ pub(super) fn coding_agent_info(
 /// `allowed_agents` ids. A coding agent named like a model row is dropped with a warning, since two
 /// rows with one name would attach as whichever resolved first.
 pub(super) fn coding_agent_rows(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &std::path::Path,
     config: &tddy_daemon_kernel::config::DaemonConfig,
     daemon_instance_id: &str,
@@ -72,7 +73,7 @@ pub(super) fn coding_agent_rows(
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
 ) -> Vec<SubagentInfo> {
     tddy_session_lifecycle::connection_service::coding_agent_defs_for(
-        &tddy_fs::DiskFs,
+        fs.as_ref(),
         tddy_data_dir,
         config,
         coding_agents,

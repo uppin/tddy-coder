@@ -69,7 +69,7 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn test_service(os_user: &str) -> TestDaemon {
@@ -80,6 +80,7 @@ fn test_service(os_user: &str) -> TestDaemon {
     let user_resolver: UserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_config_for_os_user(os_user),
         sessions_base_resolver,
         data_dir,
@@ -99,7 +100,7 @@ fn test_service(os_user: &str) -> TestDaemon {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }

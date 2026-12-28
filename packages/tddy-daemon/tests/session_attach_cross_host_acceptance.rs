@@ -181,6 +181,7 @@ async fn a_daemon(
         HubEligibleDaemonSource::new(Arc::new(config.clone()), registry, common_room.clone());
 
     let service = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         resolver,
         sessions.path().to_path_buf(),
@@ -194,7 +195,7 @@ async fn a_daemon(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_staging_base_dir(staging.path().to_path_buf());

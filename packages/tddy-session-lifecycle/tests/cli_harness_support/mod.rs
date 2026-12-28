@@ -53,7 +53,7 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse")
 }
 
 /// A session host over `sessions_base` serving [`VALID_TOKEN`], with `manager` running its PTYs and
@@ -78,6 +78,7 @@ pub fn session_host(
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| resolved_user.clone()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -113,7 +114,7 @@ pub fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     Arc::new(HostCodingAgents::new(
         registry,
         Arc::new(
-            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+            a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                 .with_path(vec![tool_bin])
                 .with_home(home)
                 .build(),

@@ -82,7 +82,7 @@ impl Slot {
 // TODO(supervisor): fold both into one helper owned by `socket.rs`, so ownership and mode are
 // applied by exactly one piece of code.
 pub(super) fn bind_service_listener(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     service: &ManagedService,
     socket: &ServiceSocket,
 ) -> anyhow::Result<UnixListener> {
@@ -125,7 +125,7 @@ pub(super) fn bind_service_listener(
 /// The socket stays owned by root, so a group that cannot be resolved is an error rather than
 /// something to shrug at: it is the grant.
 fn apply_socket_ownership(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &std::path::Path,
     group: Option<&str>,
     mode: u32,

@@ -101,7 +101,7 @@ impl World {
 
 fn changeset_of(sessions_base: &Path, session_id: &str) -> tddy_core::Changeset {
     tddy_core::read_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id),
     )
     .expect("the started session has a changeset")

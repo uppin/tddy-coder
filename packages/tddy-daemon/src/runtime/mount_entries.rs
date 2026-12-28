@@ -134,6 +134,7 @@ impl BuildContext {
         self.identity.rpc_entries.push(
             tddy_daemon_rpc::code_navigation::build_code_navigation_entry(
                 tddy_daemon_rpc::code_navigation::CodeNavigationServiceImpl::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
                     Arc::clone(worktree_service_impl),
                     index_daemon_registry.clone().map(|registry| {
                         Arc::new(registry)

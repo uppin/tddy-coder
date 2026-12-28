@@ -62,9 +62,11 @@ fn write_config_with_claude_cli_binary(
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new(stub_binary))],
     );
     (dir, (config, agents))
@@ -87,6 +89,7 @@ fn minimal_service_with_manager(
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -239,7 +242,7 @@ async fn managed_claude_cli_session_seeds_changeset_with_recipe_start_goal() {
 
     // Then
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+    let changeset = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("changeset.yaml must exist for the session");
     assert_eq!(
         changeset.state.current.as_str(),
@@ -403,7 +406,7 @@ async fn resuming_a_managed_claude_cli_session_re_wires_orchestration_and_socket
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = write_argv_and_env_script(stub_dir.path());

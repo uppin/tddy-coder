@@ -35,6 +35,7 @@ fn an_index_over_fake_language_servers() -> WorkspaceIndex {
             Duration::from_secs(60),
         ),
         tddy_fs_testing::disk_fs(),
+        tddy_workspace_bins::git_stub::git_program(),
     )
 }
 

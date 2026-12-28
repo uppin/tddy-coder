@@ -202,7 +202,7 @@ async fn a_world_whose_queue_holds(items: Vec<WorkItem>) -> World {
     let orchestrator = a_workspace_in(&host.daemon, THIS_PROJECT).await;
     let queues = SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues
         .create_for_session(&orchestrator, THIS_PROJECT, 0)
@@ -246,7 +246,7 @@ impl World {
     fn queue(&self) -> WorkQueue {
         WorkQueueStore::with_fs(
             self.host.sessions.path(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
         .read(THIS_PROJECT, &self.orchestrator)
         .unwrap()

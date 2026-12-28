@@ -121,13 +121,13 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                 Some(answered) => answered,
                 None => {
                     let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
-                        &tddy_fs::DiskFs,
+                        self.fs.as_ref(),
                         &self.config,
                         &self.user_resolver,
                         &self.tddy_data_dir,
                         &req_conn,
                     )?;
-                    reject_refused_local_exec_tool(&sessions_base, &req)?;
+                    reject_refused_local_exec_tool(&self.fs, &sessions_base, &req)?;
                     self.run_locally(&req_conn, &sessions_base, &worktree_root)
                         .await?
                 }
@@ -308,7 +308,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
 
         let records =
-            tddy_tool_engine::tool_call_log::read_tool_calls_on(&tddy_fs::DiskFs, &session_dir)
+            tddy_tool_engine::tool_call_log::read_tool_calls_on(self.fs.as_ref(), &session_dir)
                 .unwrap_or_default();
 
         let tool_calls: Vec<ExecToolCallInfo> = records
@@ -366,7 +366,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             .op
             .ok_or_else(|| Status::invalid_argument("ConversationWorktree carries no operation"))?;
         let (_sessions_base, worktree_root) = resolve_exec_tool_worktree(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,
@@ -374,7 +374,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         )?;
         let result_json = run_conversation_worktree_op(
             &crate::resolved_git()?,
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             &worktree_root,
             &req.session_id,
             &req.conversation_id,
@@ -504,13 +504,13 @@ impl ExecToolRpcHandler {
         }
 
         let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,
             &req_conn,
         )?;
-        reject_refused_local_exec_tool(&sessions_base, &req)?;
+        reject_refused_local_exec_tool(&self.fs, &sessions_base, &req)?;
         let response = self
             .run_locally(&req_conn, &sessions_base, &worktree_root)
             .await?;

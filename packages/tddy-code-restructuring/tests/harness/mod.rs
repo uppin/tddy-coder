@@ -506,6 +506,7 @@ async fn performing_against(
         .unwrap_or_else(|error| panic!("resolving {described}: {error}"));
     apply_workspace_edit_on(
         &tddy_fs_testing::DiskFs,
+        &tddy_workspace_bins::git_stub::git_program(),
         &root,
         &edit,
         &SpawnRecorder::discard(),
@@ -625,7 +626,10 @@ pub async fn resolving_after_a_check_of(
             command: runner::Command::Check,
             target: Some(plan),
             deep: true,
-            ..runner::Options::new(tddy_fs_testing::disk_fs())
+            ..runner::Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         };
         runner::check(&root, options, Some(Arc::clone(&client)), cancel.clone())
             .map_err(|error| format!("the earlier check did not run: {error}"))?;
@@ -1705,7 +1709,10 @@ pub async fn moving_the_test_binary_recording(
             keeper.lock().expect("lines").push(line.to_string());
         }),
         spawns,
-        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
+        ..tddy_code_restructuring::runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     let outcome = tokio::task::spawn_blocking(move || {
         tddy_code_restructuring::runner::apply(&root, options, Some(client), cancel)
@@ -1759,7 +1766,10 @@ pub async fn applying_checked_by(
         }),
         spawns,
         bazel,
-        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
+        ..tddy_code_restructuring::runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     let outcome = tokio::task::spawn_blocking(move || {
         tddy_code_restructuring::runner::apply(
@@ -1815,7 +1825,10 @@ pub async fn moving_the_test_binary_in_a_group_recording(
         command: tddy_code_restructuring::runner::Command::Apply,
         target: Some(plan),
         spawns,
-        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
+        ..tddy_code_restructuring::runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     tokio::task::spawn_blocking(move || {
         tddy_code_restructuring::runner::apply(
@@ -1843,7 +1856,10 @@ pub async fn checking_a_move_of_the_test_binary(
         command: tddy_code_restructuring::runner::Command::Check,
         target: Some(plan),
         deep,
-        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
+        ..tddy_code_restructuring::runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     tokio::task::spawn_blocking(move || {
         tddy_code_restructuring::runner::check(
@@ -2847,7 +2863,10 @@ pub async fn applying_the_plan_with(
     let mut options = runner::Options {
         command: runner::Command::Apply,
         target: Some(plan),
-        ..runner::Options::new(tddy_fs_testing::disk_fs())
+        ..runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     adjust(&mut options);
     tokio::task::spawn_blocking(move || {
@@ -2880,7 +2899,10 @@ pub async fn checking_the_plan_with(
         command: runner::Command::Check,
         target: Some(plan),
         deep,
-        ..runner::Options::new(tddy_fs_testing::disk_fs())
+        ..runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     adjust(&mut options);
     let found = if deep {
@@ -2970,7 +2992,10 @@ pub async fn the_anchor_command_emits(
         target: Some(PathBuf::from(file)),
         items: items.iter().map(|item| item.to_string()).collect(),
         at,
-        ..runner::Options::new(tddy_fs_testing::disk_fs())
+        ..runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     tokio::task::spawn_blocking(move || {
         runner::item_anchors(&root, options, Some(client), cancel)
@@ -2997,7 +3022,10 @@ pub async fn applying_from_the_store(
         let mut store = store;
         let options = runner::Options {
             command: runner::Command::Apply,
-            ..runner::Options::new(tddy_fs_testing::disk_fs())
+            ..runner::Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         };
         let outcome =
             runner::apply_from_store(&root, &mut store, &key, options, Some(client), cancel)

@@ -78,7 +78,8 @@ pub async fn a_sandboxed_session() -> SandboxedTabDaemon {
 pub async fn a_sandboxed_session_running_agents() -> SandboxedTabDaemon {
     let stubs = tempfile::tempdir().unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[
             (
                 "claude",
@@ -116,7 +117,7 @@ pub fn an_unsandboxed_session() -> SandboxedTabDaemon {
 fn a_daemon_over_the_session(sandboxed: bool) -> SandboxedTabDaemon {
     a_daemon_over_the_session_with(
         sandboxed,
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
 }
 
@@ -158,7 +159,7 @@ fn a_recorded_session(sessions_base: &Path, worktree: &Path, sandboxed: bool) {
         .without_pid()
         .build();
     metadata.sandbox = sandboxed.then_some(true);
-    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &metadata);
 }
 
 fn a_session_host(
@@ -174,6 +175,7 @@ fn a_session_host(
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     Arc::new(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             tddy_data_dir,
@@ -265,7 +267,7 @@ impl SandboxedTabDaemon {
 
     /// The session's roster, as the file beside its `.session.yaml` holds it.
     pub fn roster(&self) -> TabRoster {
-        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir())
+        read_tab_roster_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's tabs.yaml reads")
     }
 
@@ -358,7 +360,7 @@ impl SandboxedTabDaemon {
     /// does.
     pub fn has_a_main_usage_context(&self) {
         tddy_usage::write_usage_context_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.session_dir(),
             &tddy_usage::UsageContextFile {
                 spec_id: "claude".to_string(),

@@ -16,9 +16,9 @@ use tddy_projects::project_storage::{self, ProjectData};
 use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
     collect_outbound_messages, map_elicitation_callback_to_presenter_input,
-    parent_candidates_page_for_chain_picker, read_changeset_routing_snapshot, ChainWorkflowCommand,
-    StartWorkflowCommand, TelegramCallback, TelegramSessionControlHarness, TelegramWorkflowSpawn,
-    WorkflowTransitionKind, SESSIONS_PAGE_SIZE,
+    parent_candidates_page_for_chain_picker, read_changeset_routing_snapshot_on,
+    ChainWorkflowCommand, StartWorkflowCommand, TelegramCallback, TelegramSessionControlHarness,
+    TelegramWorkflowSpawn, WorkflowTransitionKind, SESSIONS_PAGE_SIZE,
 };
 
 const AUTHORIZED_CHAT: i64 = 424_242;
@@ -39,7 +39,12 @@ fn harness_with_sender(
     Arc<InMemoryTelegramSender>,
 ) {
     let sender = Arc::new(InMemoryTelegramSender::new());
-    let h = TelegramSessionControlHarness::new(allowed, sessions_base, sender.clone());
+    let h = TelegramSessionControlHarness::new(
+        allowed,
+        sessions_base,
+        sender.clone(),
+        tddy_fs_testing::disk_fs(),
+    );
     (h, sender)
 }
 
@@ -71,6 +76,7 @@ fn harness_with_workflow_projects(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
+        fs: tddy_fs_testing::disk_fs(),
     });
     let h = TelegramSessionControlHarness::with_workflow_spawn(
         allowed,
@@ -78,6 +84,7 @@ fn harness_with_workflow_projects(
         sender.clone(),
         Some(workflow_spawn),
         None,
+        tddy_fs_testing::disk_fs(),
     );
     (h, sender)
 }
@@ -131,7 +138,8 @@ async fn telegram_start_workflow_presents_recipe_keyboard_and_creates_session() 
         "must present recipe/agent inline keyboard; sent={sent:?}"
     );
 
-    let snap = read_changeset_routing_snapshot(&session_dir).expect("read changeset.yaml");
+    let snap = read_changeset_routing_snapshot_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read changeset.yaml");
     assert_eq!(
         snap.initial_prompt.as_deref(),
         Some("implement Telegram session control"),
@@ -210,7 +218,8 @@ async fn telegram_recipe_callback_persists_changeset_recipe_and_demo_options() {
         .expect("recipe callback");
 
     // Then
-    let snap = read_changeset_routing_snapshot(&session_dir).expect("read changeset.yaml");
+    let snap = read_changeset_routing_snapshot_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read changeset.yaml");
     assert_eq!(
         snap.recipe.as_deref(),
         Some("tdd"),
@@ -259,7 +268,8 @@ async fn telegram_recipe_callback_keeps_initial_prompt_from_start_workflow() {
         .expect("recipe callback");
 
     // Then
-    let snap = read_changeset_routing_snapshot(&session_dir).expect("read changeset.yaml");
+    let snap = read_changeset_routing_snapshot_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read changeset.yaml");
     assert_eq!(snap.recipe.as_deref(), Some("tdd"));
     assert_eq!(
         snap.initial_prompt.as_deref(),
@@ -336,7 +346,8 @@ async fn telegram_mr_recipe_callback_persists_recipe_name() {
         .expect("mr recipe callback");
 
     // Then
-    let snap = read_changeset_routing_snapshot(&session_dir).expect("read changeset.yaml");
+    let snap = read_changeset_routing_snapshot_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read changeset.yaml");
     assert_eq!(
         snap.recipe.as_deref(),
         Some("grill-me"),
@@ -503,7 +514,8 @@ fn create_fake_sessions(base: &std::path::Path, count: usize) -> Vec<String> {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+            .unwrap();
         ids.push(id);
     }
     ids
@@ -789,11 +801,12 @@ fn an_agent_session(
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+        .unwrap();
     // The worktree is one the daemon cut for the session, as its changeset records it — the
     // record a delete's worktree removal acts on.
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             worktree: Some(worktree.to_string_lossy().into_owned()),
@@ -912,7 +925,7 @@ async fn telegram_intent_pick_shown_after_recipe() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (mut harness, sender) =
         harness_with_sender(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf());
@@ -967,7 +980,7 @@ async fn telegram_intent_persists_to_changeset() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, _sender) = harness_with_sender(vec![AUTHORIZED_CHAT], tmp.path().to_path_buf());
 
@@ -982,7 +995,8 @@ async fn telegram_intent_persists_to_changeset() {
         .expect("intent callback");
 
     // Then
-    let snap = read_changeset_routing_snapshot(&session_dir).expect("read changeset.yaml");
+    let snap = read_changeset_routing_snapshot_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read changeset.yaml");
     assert_eq!(
         snap.workflow
             .as_ref()
@@ -1026,7 +1040,7 @@ async fn telegram_intent_then_project_pick_continues_flow() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, sender) = harness_with_workflow_projects(
         vec![AUTHORIZED_CHAT],
@@ -1097,7 +1111,7 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, sender) = harness_with_workflow_projects(
         vec![AUTHORIZED_CHAT],
@@ -1167,7 +1181,7 @@ async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let (harness, sender) = harness_with_workflow_projects(
         vec![AUTHORIZED_CHAT],
@@ -1384,6 +1398,7 @@ fn harness_with_workflow_projects_and_agents(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
+        fs: tddy_fs_testing::disk_fs(),
     });
     let h = TelegramSessionControlHarness::with_workflow_spawn(
         allowed,
@@ -1391,6 +1406,7 @@ fn harness_with_workflow_projects_and_agents(
         sender.clone(),
         Some(workflow_spawn),
         None,
+        tddy_fs_testing::disk_fs(),
     );
     (h, sender)
 }
@@ -1434,7 +1450,7 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
         recipe: Some("merge-pr".to_string()),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let dummy_agent = AllowedAgent {
         id: "claude".to_string(),
@@ -1465,7 +1481,7 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
         .expect("branch callback");
 
     // Then
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+    let cs = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("read changeset after branch callback");
 
     assert!(
@@ -1531,7 +1547,7 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
         recipe: Some("tdd".to_string()),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let dummy_agent = AllowedAgent {
         id: "claude".to_string(),
@@ -1560,7 +1576,7 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
         .expect("branch callback default integration base");
 
     // Then
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+    let cs = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("read changeset after branch callback");
     let wf = cs.workflow.as_ref().expect("workflow block");
     assert_eq!(
@@ -1602,8 +1618,9 @@ async fn telegram_chain_parent_tap_persists_previous_session_id_on_child() {
     let child_dir = unified_session_dir_path(tmp.path(), &child_id);
 
     // Use the actual parent candidate's session id tail so the callback is format-stable.
-    let parent_page = parent_candidates_page_for_chain_picker(tmp.path(), &child_id)
-        .expect("parent page must load");
+    let parent_page =
+        parent_candidates_page_for_chain_picker(&tddy_fs_testing::DiskFs, tmp.path(), &child_id)
+            .expect("parent page must load");
     let parent = parent_page.first().expect("at least one parent candidate");
     let parent_tail = &parent.session_id[parent.session_id.len().saturating_sub(8)..];
     let cb = TelegramCallback {
@@ -1627,8 +1644,12 @@ fn parent_candidates_page_for_chain_picker_excludes_child_and_caps_page() {
     let exclude = &ids[2];
 
     // When / Then
-    let page = parent_candidates_page_for_chain_picker(tmp.path(), exclude.as_str())
-        .expect("parent_candidates_page_for_chain_picker");
+    let page = parent_candidates_page_for_chain_picker(
+        &tddy_fs_testing::DiskFs,
+        tmp.path(),
+        exclude.as_str(),
+    )
+    .expect("parent_candidates_page_for_chain_picker");
     assert_eq!(page.len(), SESSIONS_PAGE_SIZE);
     assert!(!page.iter().any(|e| e.session_id == *exclude));
 }

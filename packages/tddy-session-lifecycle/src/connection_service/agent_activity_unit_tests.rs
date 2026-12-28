@@ -36,7 +36,7 @@ fn make_unit_config() -> crate::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    crate::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
@@ -46,6 +46,7 @@ fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == "valid").then(|| "u".to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base,
@@ -55,7 +56,7 @@ fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        crate::test_util::builtin_coding_agents(),
+        crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
 }
@@ -114,7 +115,7 @@ fn write_hook_session(session_dir: &std::path::Path, hook_token: &str, session_t
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &metadata).unwrap();
 }
 
 fn a_pre_tool_use(
@@ -232,7 +233,7 @@ async fn report_pre_then_post_tool_use_coalesces_into_one_completed_call() {
         .unwrap();
 
     // Then the two rows coalesce into one completed call carrying the terminal state.
-    let records = read_agent_activity_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     assert_eq!(records.len(), 1, "the pair must coalesce into one call");
     assert_eq!(records[0].tool_name, "Bash");
     assert_eq!(records[0].status, STATUS_COMPLETED);
@@ -267,7 +268,7 @@ async fn report_pre_tool_use_alone_appends_a_running_row() {
         .unwrap();
 
     // Then the single recorded call is still running.
-    let records = read_agent_activity_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].tool_name, "Read");
     assert_eq!(records[0].status, STATUS_RUNNING);
@@ -530,9 +531,11 @@ async fn report_agent_activity_rejects_bad_hook_token() {
 
     // Then it is denied and nothing is written.
     assert_eq!(err.code, tddy_rpc::Code::PermissionDenied);
-    assert!(read_agent_activity_on(&tddy_fs::DiskFs, &session_dir)
-        .unwrap()
-        .is_empty());
+    assert!(
+        read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// StreamSessionActivity replays the persisted snapshot rows, in first-seen order, on subscribe.
@@ -545,13 +548,13 @@ async fn stream_session_activity_replays_the_persisted_snapshot() {
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     tddy_core::agent_activity::append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-a", "Read"),
     )
     .unwrap();
     tddy_core::agent_activity::append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-b", "Bash"),
     )
@@ -590,7 +593,7 @@ async fn stream_session_activity_delivers_a_live_record_after_the_snapshot() {
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     tddy_core::agent_activity::append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-snapshot", "Read"),
     )
@@ -635,7 +638,7 @@ async fn stream_session_activity_in_live_only_mode_skips_the_snapshot_and_delive
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     tddy_core::agent_activity::append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-snapshot", "Read"),
     )
@@ -691,7 +694,7 @@ async fn report_agent_activity_parses_the_hooks_json_input_into_a_structured_rec
         .unwrap();
 
     // Then the persisted record carries the parsed structured input.
-    let records = read_agent_activity_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(
         records[0].input,
@@ -723,7 +726,7 @@ async fn report_agent_activity_stores_a_non_json_input_string_as_a_string_scalar
         .unwrap();
 
     // Then it is stored as a JSON string scalar rather than dropped.
-    let records = read_agent_activity_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(
         records[0].input,
@@ -1025,13 +1028,13 @@ async fn stream_acp_replay_replays_persisted_agent_activity_when_no_acp_transcri
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-a", "Read"),
     )
     .unwrap();
     append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-b", "Grep"),
     )
@@ -1076,13 +1079,13 @@ async fn stream_acp_replay_count_then_live_counts_persisted_agent_activity_rows(
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-a", "Read"),
     )
     .unwrap();
     append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_seeded_record("call-b", "Grep"),
     )
@@ -1593,7 +1596,7 @@ async fn stream_acp_replay_gives_a_live_terminal_record_the_position_its_call_ho
     )
     .unwrap();
     append_agent_activity_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_running_record("call-a", "Read"),
     )

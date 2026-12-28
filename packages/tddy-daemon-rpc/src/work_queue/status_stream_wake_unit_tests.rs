@@ -102,7 +102,7 @@ async fn the_status_stream_sends_a_new_snapshot_when_its_queue_changes() {
     });
     let queues = SessionWorkQueues::with_fs(
         handler.sessions_base("u").unwrap().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues.create_for_session(OWNER, PROJECT, 0).unwrap();
     queues

@@ -17,7 +17,7 @@ impl super::DaemonSessionHost {
             return None;
         }
         match super::service_util::find_registered_project(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.tddy_data_dir,
             os_user,
             project_id,
@@ -41,7 +41,7 @@ impl super::DaemonSessionHost {
     /// asks and waits instead of repeating the start's refusal.
     pub(crate) fn session_account_access(&self, session_token: &str) -> SessionAccountAccess {
         let access = SessionAccountAccess::new(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             self.credential_vaults(),
             self.user_resolver(),
             session_token,
@@ -55,12 +55,8 @@ impl super::DaemonSessionHost {
 
     /// What reads the vault of `subject`, the GitHub user a session token resolved to.
     pub(crate) fn subject_account_access(&self, subject: &str) -> SessionAccountAccess {
-        SessionAccountAccess::for_subject(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            self.credential_vaults(),
-            subject,
-        )
-        .with_github_cli(self.github_cli.clone())
+        SessionAccountAccess::for_subject(&self.fs, self.credential_vaults(), subject)
+            .with_github_cli(self.github_cli.clone())
     }
 
     /// The identity a session of `project_id` is launched with: its commit pairs, the handler
@@ -83,7 +79,7 @@ impl super::DaemonSessionHost {
             Some(&self.tddy_data_dir),
         ) {
             Some(sessions_base) => access.session_identity_in(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 session_id,
                 os_user,
                 &tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id),
@@ -131,7 +127,7 @@ impl super::DaemonSessionHost {
         // `Ok(None)` and `Err` alike leave the handler without a socket: the settle then refuses
         // readably naming the machine, rather than the session starting without a handler.
         let agent_socket = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
         )
         .socket_for(os_user)
         {
@@ -147,7 +143,7 @@ impl super::DaemonSessionHost {
         };
         Some(std::sync::Arc::new(
             tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
-                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                fs: std::sync::Arc::clone(&self.fs),
                 owner,
                 os_user: os_user.to_string(),
                 session_id: session_id.to_string(),

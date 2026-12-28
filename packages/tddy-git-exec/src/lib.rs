@@ -115,9 +115,3 @@ pub fn resolved_git_program() -> Result<GitProgram, GitProgramError> {
 pub fn git_command() -> Result<std::process::Command, GitProgramError> {
     resolved_git_program().map(|git| git.command())
 }
-
-/// A `tokio::process::Command` on [`git_program`].
-#[cfg(feature = "tokio")]
-pub fn tokio_git_command() -> Result<tokio::process::Command, GitProgramError> {
-    resolved_git_program().map(|git| git.tokio_command())
-}

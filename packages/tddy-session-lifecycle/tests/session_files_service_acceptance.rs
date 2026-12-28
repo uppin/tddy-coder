@@ -66,8 +66,12 @@ impl EligibleDaemonSource for ACommonRoomHolding {
 /// `sessions_base`, which is what makes an assertion about *which* directory the coordinate read
 /// or wrote meaningful.
 fn a_daemon_rooted_at(sessions_base: PathBuf, staging_base: PathBuf) -> TestDaemon {
-    test_service(sessions_base, tddy_sandbox_testing::a_sandbox_ports())
-        .with_staging_base_dir(staging_base)
+    test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_base,
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_staging_base_dir(staging_base)
 }
 
 /// The same daemon, able to see [`A_PEER_DAEMON`] and holding no common room to reach it through.
@@ -79,11 +83,15 @@ fn a_daemon_that_can_see_a_peer_but_cannot_reach_it(
     sessions_base: PathBuf,
     staging_base: PathBuf,
 ) -> TestDaemon {
-    test_service(sessions_base, tddy_sandbox_testing::a_sandbox_ports())
-        .with_eligible_daemon_source(Arc::new(ACommonRoomHolding {
-            peer_instance_id: A_PEER_DAEMON,
-        }) as Arc<dyn EligibleDaemonSource>)
-        .with_staging_base_dir(staging_base)
+    test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_base,
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_eligible_daemon_source(Arc::new(ACommonRoomHolding {
+        peer_instance_id: A_PEER_DAEMON,
+    }) as Arc<dyn EligibleDaemonSource>)
+    .with_staging_base_dir(staging_base)
 }
 
 /// The `session_files.SessionFilesService` this daemon registers, as the host mounts it.
@@ -120,7 +128,7 @@ fn a_session_with_workflow_files(sessions_base: &std::path::Path, session_id: &s
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("the session directory could not be created");
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_session_metadata().with_session_id(session_id).build(),
     );

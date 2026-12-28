@@ -41,7 +41,8 @@ allowed_tools:
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -57,6 +58,7 @@ pub(crate) fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> D
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

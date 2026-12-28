@@ -61,8 +61,11 @@ async fn a_daemon_with_an_attached_page(operator: TheOperator, runtime: ThePageR
     let data_dir = data.path().to_path_buf();
     write_the_tddy_coder_project(&data_dir.join("projects"));
     seed_session(&data_dir, SESSION, TDDY_CODER_PROJECT);
-    let (host, credentials) =
-        signing_test_host(data_dir.clone(), tddy_sandbox_testing::a_sandbox_ports());
+    let (host, credentials) = signing_test_host(
+        tddy_fs_testing::disk_fs(),
+        data_dir.clone(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     let users = host.config().users.clone();
     let tools = Arc::new(AppDebug::new(AppDebugParts {
         settings: AppDebugToolsConfig {
@@ -76,7 +79,7 @@ async fn a_daemon_with_an_attached_page(operator: TheOperator, runtime: ThePageR
             Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         )),
         sessions: Arc::new(SessionsDirSource::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             Some(data_dir.clone()),
             Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         )),
@@ -207,7 +210,7 @@ fn seed_session(sessions_base: &Path, session_id: &str, project_id: &str) {
         .with_project_id(project_id)
         .with_repo_path("/tmp/tddy-coder")
         .build();
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("session metadata");
 }
 

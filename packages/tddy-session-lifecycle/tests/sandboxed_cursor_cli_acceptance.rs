@@ -74,7 +74,8 @@ allowed_tools:
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -164,6 +165,7 @@ fn minimal_service(
         }
     });
     let service = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -298,8 +300,8 @@ async fn sandboxed_cursor_cli_start_persists_metadata_and_empty_livekit() {
     assert!(inner.livekit_server_identity.is_empty());
 
     let session_dir = sessions_tmp.path().join("sessions").join(&inner.session_id);
-    let meta =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("metadata must exist");
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("metadata must exist");
     assert_eq!(meta.session_type.as_deref(), Some("cursor-cli"));
     assert_eq!(meta.sandbox, Some(true));
     assert_eq!(meta.model.as_deref(), Some(TEST_MODEL));
@@ -464,7 +466,7 @@ async fn sandboxed_cursor_cli_start_wires_specialized_agents_env_and_metadata() 
     let inner = resp.into_inner();
 
     let session_dir = sessions_tmp.path().join("sessions").join(&inner.session_id);
-    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("metadata");
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).expect("metadata");
     let persisted_roster: Vec<&str> = meta.agents.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(persisted_roster, vec!["fastcontext"]);
 

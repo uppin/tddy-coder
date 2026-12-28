@@ -44,6 +44,7 @@ use crate::RpcHandlers;
 /// host's parts, never the host itself — no handler here holds the session host
 /// (`rpc_handlers_shape` AC4/AC5).
 fn a_bare_host_service(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     config: &tddy_daemon_kernel::config::DaemonConfig,
     tddy_data_dir: &std::path::Path,
     user_resolver: tddy_daemon_kernel::SessionUserResolver,
@@ -52,7 +53,7 @@ fn a_bare_host_service(
         config.clone(),
         tddy_data_dir,
         user_resolver,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::clone(fs),
     ))
 }
 
@@ -71,8 +72,12 @@ impl TestDaemon {
     /// host service is attached for them.
     #[must_use]
     pub fn from_host(host: DaemonSessionHost) -> Self {
-        let host_service =
-            a_bare_host_service(host.config(), host.tddy_data_dir(), host.user_resolver());
+        let host_service = a_bare_host_service(
+            &host.fs(),
+            host.config(),
+            host.tddy_data_dir(),
+            host.user_resolver(),
+        );
         let (host, handlers) = RpcHandlers::install(host);
         handlers.attach_host_service(host_service);
         Self::from_handlers(
@@ -101,6 +106,7 @@ impl TestDaemon {
         let handlers = RpcHandlers::from_host(daemon.connection());
         let host = daemon.connection();
         handlers.attach_host_service(a_bare_host_service(
+            &host.fs(),
             host.config(),
             host.tddy_data_dir(),
             host.user_resolver(),
@@ -145,10 +151,12 @@ impl TestDaemon {
 /// [`TEST_USER`](tddy_session_lifecycle::test_util::TEST_USER); any other token returns `None`.
 #[must_use]
 pub fn test_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(tddy_session_lifecycle::test_util::test_host(
+        fs,
         sessions_base,
         sandbox_ports,
     ));
@@ -159,12 +167,13 @@ pub fn test_service(
 /// [`test_service`] with `launcher` starting every coding-agent subagent — a test injects one that
 /// records each launch and points it at `tddy-acp-stub`.
 pub fn test_service_with_coding_agent_launcher(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
-        tddy_session_lifecycle::test_util::test_host(sessions_base, sandbox_ports)
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
             .with_coding_agent_launcher(launcher),
     );
     daemon.as_arc().install_sandbox_rpc_bridge();
@@ -174,6 +183,7 @@ pub fn test_service_with_coding_agent_launcher(
 /// [`test_service_with_coding_agent_launcher`] over a host that authenticates real session tokens
 /// ([`tddy_session_lifecycle::test_util::signing_test_host`]), with the credentials it accepts.
 pub fn signing_test_service_with_coding_agent_launcher(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
@@ -182,7 +192,7 @@ pub fn signing_test_service_with_coding_agent_launcher(
     tddy_session_lifecycle::test_util::SignedTestCredentials,
 ) {
     let (host, credentials) =
-        tddy_session_lifecycle::test_util::signing_test_host(sessions_base, sandbox_ports);
+        tddy_session_lifecycle::test_util::signing_test_host(fs, sessions_base, sandbox_ports);
     let daemon = TestDaemon::from_host(host.with_coding_agent_launcher(launcher));
     daemon.as_arc().install_sandbox_rpc_bridge();
     (daemon, credentials)

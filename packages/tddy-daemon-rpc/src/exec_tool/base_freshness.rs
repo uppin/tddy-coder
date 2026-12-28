@@ -22,6 +22,7 @@ use super::ExecToolRpcHandler;
 
 /// [`BaseFreshnessPort`] over this host: the caller's home worktree and its project's trunk.
 struct DaemonBaseFreshness {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     projects_dir: PathBuf,
 }
@@ -30,13 +31,13 @@ impl DaemonBaseFreshness {
     /// The caller's home worktree and the trunk ref of its project.
     fn home_and_trunk(&self, caller: &HomeCaller) -> Result<(PathBuf, String), String> {
         let dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let home = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+        let home = tddy_core::read_session_metadata_on(self.fs.as_ref(), &dir)
             .map_err(|e| format!("session {}'s record cannot be read: {e}", caller.session_id))?
             .repo_path
             .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
         let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.projects_dir,
             &caller.project_id,
         )
@@ -77,11 +78,12 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let caller = orchestrator_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let caller = orchestrator_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
         let os_user = self.os_user_of(&req.session_token)?;
         let projects_dir = projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         let port = DaemonBaseFreshness {
+            fs: std::sync::Arc::clone(&self.fs),
             sessions_base: sessions_base.to_path_buf(),
             projects_dir,
         };
@@ -93,7 +95,7 @@ impl ExecToolRpcHandler {
             job_id: outcome.job_id,
             job_running: outcome.job_running,
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
     }
 }

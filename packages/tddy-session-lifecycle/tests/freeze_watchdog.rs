@@ -44,7 +44,7 @@ async fn a_session_reporting(status: &str) -> World {
     let session_dir = unified_session_dir_path(&sessions_base, SESSION);
     std::fs::create_dir_all(&session_dir).unwrap();
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_session_metadata()
             .with_session_id(SESSION)
@@ -56,8 +56,9 @@ async fn a_session_reporting(status: &str) -> World {
     let bus = SessionNotificationBus::new().with_subscriber(Arc::clone(&recorder));
     let host = Arc::new(
         test_host_with_config(
+            tddy_fs_testing::disk_fs(),
             sessions_base,
-            test_config(),
+            test_config(tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_session_notification_bus(Arc::new(bus)),

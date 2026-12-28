@@ -262,7 +262,7 @@ pub fn check_plan(
         findings.extend(item_anchor_findings(&*options.fs, &plan, root)?);
         plan
     };
-    let mut rehearsal = Rehearsal::new(options.fs.clone());
+    let mut rehearsal = Rehearsal::new(options.fs.clone(), options.git.clone());
     let total = plan.ops.len();
     (options.progress)(&format!(
         "check: {total} operation(s){}",
@@ -273,6 +273,7 @@ pub fn check_plan(
         &*options.fs,
         root,
         &plan.ops,
+        &options.git,
         &options.spawns,
     )?);
 
@@ -361,6 +362,7 @@ fn static_move_findings(
     fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     ops: &[crate::plan::RefactorOp],
+    git: &tddy_git_exec_contract::GitProgram,
     spawns: &SpawnRecorder,
 ) -> Result<Vec<Finding>> {
     let workspace = Workspace {
@@ -374,7 +376,7 @@ fn static_move_findings(
     // track is a finding here: `apply` refuses it before it writes.
     let unrunnable = crate_move::unrunnable(&workspace, ops)?
         .into_iter()
-        .chain(untracked_move_anchors(root, ops, spawns)?);
+        .chain(untracked_move_anchors(root, ops, git, spawns)?);
     // Read across the plan rather than per operation: whether a module's siblings come along is a
     // question about the plan, and an operation that is viable on its own is exactly how a
     // mutually-referencing set gets left half moved.
@@ -481,7 +483,10 @@ mod tests {
         let options = Options {
             command: crate::runner::Command::Snapshot,
             target: Some(plan),
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         };
         (root, options)
     }

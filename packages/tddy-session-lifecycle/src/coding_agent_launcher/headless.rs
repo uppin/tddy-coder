@@ -28,7 +28,6 @@ use tddy_core::McpServerSpec;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
 use tddy_discovery_api::api::subagent::SubagentError;
-use tddy_fs::Fs as _;
 use tddy_subagent_worktree::ConversationId;
 
 /// Whether `spec`'s headless MCP slot (its agent's own when the headless block names none) registers
@@ -93,7 +92,7 @@ impl DaemonCodingAgentLauncher {
             .is_some_and(|headless| headless.approval_tool);
         let registers_inline = registers_mcp_inline(&agent.spec);
         let renderer = SpecHeadlessRenderer::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
             agent.spec.clone(),
             agent.tool.clone(),
             &agent.deps,
@@ -173,11 +172,13 @@ impl DaemonCodingAgentLauncher {
         serde_json::to_vec_pretty(&pointer)
             .map_err(|e| e.to_string())
             .and_then(|contents| {
-                tddy_fs::write_atomic_with_mode(&path, contents, 0o600).map_err(|e| e.to_string())
+                self.fs
+                    .write_atomic(&path, &contents, Some(0o600))
+                    .map_err(|e| e.to_string())
             })
             .and_then(|()| {
                 tddy_core::session_pointer::write_session_tools_wrapper_on(
-                    &tddy_fs::DiskFs,
+                    &*self.fs,
                     &scratch_dir.join(SESSION_TOOLS_BIN_SUBDIR),
                     real_tddy_tools,
                     &path,
@@ -293,13 +294,13 @@ impl DaemonCodingAgentLauncher {
                 .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
             tddy_core::turn_files::exclude_from_git_on(
                 &git,
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &launch.worktree,
                 &format!("/{}", relative.display()),
             )
             .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
         }
-        record_written_files_on(&tddy_fs::DiskFs, scratch_dir, &written).map_err(|e| {
+        record_written_files_on(&*self.fs, scratch_dir, &written).map_err(|e| {
             Self::refuse(
                 launch,
                 &format!("the files its turns will write could not be recorded: {e}"),
@@ -317,7 +318,7 @@ impl DaemonCodingAgentLauncher {
     ) -> Result<ClaimedFiles, SubagentError> {
         let dir = wiring.data_dir.join(conversation);
         tddy_coding_subagent::launcher::claim_headless_conversation_dir_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &dir,
             &wiring.owner,
         )
@@ -330,7 +331,11 @@ impl DaemonCodingAgentLauncher {
                 ),
             )
         })?;
-        Ok(ClaimedFiles { dir, kept: false })
+        Ok(ClaimedFiles {
+            fs: std::sync::Arc::clone(&self.fs),
+            dir,
+            kept: false,
+        })
     }
 
     /// Binds the permission approvals of conversation `conversation` to the session `launch` runs for
@@ -392,6 +397,7 @@ impl DaemonCodingAgentLauncher {
 /// A headless conversation's directory, created for a plan still in progress: removed when dropped,
 /// unless the plan kept it.
 struct ClaimedFiles {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     dir: PathBuf,
     kept: bool,
 }
@@ -407,9 +413,9 @@ impl Drop for ClaimedFiles {
         if self.kept {
             return;
         }
-        // `DiskFs`, not a port parameter: the directory was claimed on the real disk by
+        // The port the claim ran through: the directory was claimed on the real disk by
         // `tddy-coding-subagent`, so its removal lands on the same filesystem it was made on.
-        if let Err(e) = tddy_fs::DiskFs.remove_dir_all(&self.dir) {
+        if let Err(e) = self.fs.remove_dir_all(&self.dir) {
             log::warn!(
                 "could not remove the files of a headless launch that failed, at {}: {e}",
                 self.dir.display()
@@ -424,11 +430,12 @@ impl Drop for ClaimedFiles {
 /// (the one that survives a restart), so a daemon sharing the data directory under another id keeps
 /// its own. Returns the conversations whose files were removed.
 pub fn sweep_headless_files_left_by_this_daemon(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     config: &DaemonConfig,
     tddy_data_dir: &Path,
 ) -> io::Result<Vec<String>> {
     tddy_coding_subagent::launcher::sweep_headless_dirs_on(
-        &tddy_fs::DiskFs,
+        &**fs,
         tddy_data_dir,
         &local_base_instance_id_for_config(config),
     )

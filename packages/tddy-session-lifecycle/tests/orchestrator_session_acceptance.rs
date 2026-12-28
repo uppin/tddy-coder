@@ -101,7 +101,7 @@ impl World {
     fn the_shared_home_worktree_made(&self) -> PathBuf {
         ensure_home_worktree_on(
             &tddy_workspace_bins::git_stub::git_program(),
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             self.repo.path(),
             &tddy_core::worktree_dir(self.repo.path()),
             PROJECT_ID,
@@ -119,10 +119,10 @@ impl World {
         let mut metadata = self.metadata_of(session_id);
         metadata.repo_path = Some(shared.to_string_lossy().into_owned());
         self.rewrite_metadata_of(session_id, &metadata);
-        let changeset =
-            read_changeset_on(&tddy_fs::DiskFs, &dir).expect("the session's changeset reads");
+        let changeset = read_changeset_on(&tddy_fs_testing::DiskFs, &dir)
+            .expect("the session's changeset reads");
         write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             &Changeset {
                 worktree: None,
@@ -485,7 +485,7 @@ async fn a_resumed_orchestrator_placed_before_per_session_homes_migrates_to_its_
     assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), world.origin_main());
     assert!(is_detached(&worktree), "on no branch");
     let dir = world.home.data.path().join("sessions").join(&orchestrator);
-    let changeset = read_changeset_on(&tddy_fs::DiskFs, &dir).expect("the changeset reads");
+    let changeset = read_changeset_on(&tddy_fs_testing::DiskFs, &dir).expect("the changeset reads");
     assert_eq!(
         changeset.worktree.as_deref(),
         worktree.to_str(),

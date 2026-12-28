@@ -46,7 +46,7 @@ impl ProjectRpcHandler {
         let cloned = match self.clone_backend.choice.clone() {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
                 tddy_spawn::supervisor_spawn::clone_repo_via_supervisor_with_progress(
-                    &tddy_fs::DiskFs,
+                    self.fs.as_ref(),
                     &socket_path,
                     &os_user,
                     (&git_url, &destination),
@@ -59,6 +59,7 @@ impl ProjectRpcHandler {
             }
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker => {
                 let spawn_client = self.clone_backend.worker.clone();
+                let fs = std::sync::Arc::clone(&self.fs);
                 tokio::task::spawn_blocking(move || match spawn_client {
                     Some(client) => client.clone_repo(spawn_worker::CloneRequest {
                         os_user,
@@ -73,7 +74,7 @@ impl ProjectRpcHandler {
                             .collect();
                         spawner::clone_as_user_with_env(
                             &tddy_git_exec::resolved_git_program()?,
-                            &tddy_fs::DiskFs,
+                            fs.as_ref(),
                             &os_user,
                             &git_url,
                             &destination,
@@ -105,7 +106,7 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        let projects = project_storage::read_projects_on(&tddy_fs::DiskFs, &projects_dir)
+        let projects = project_storage::read_projects_on(self.fs.as_ref(), &projects_dir)
             .map_err(|e| Status::internal(e.to_string()))?;
         let local_daemon_id = local_instance_id_for_config(&self.config);
         let mut entries: Vec<ConnProjectEntry> = Vec::with_capacity(projects.len());
@@ -113,6 +114,7 @@ impl ProjectRpcHandler {
             let repo_root = PathBuf::from(&p.main_repo_path);
             let default_remote = entries::resolve_default_remote_or_empty(
                 &crate::resolved_git()?,
+                &self.fs,
                 &projects_dir,
                 &p.project_id,
                 &repo_root,
@@ -144,6 +146,7 @@ impl ProjectRpcHandler {
             let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
                 .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
             lifecycle_listing::reconciled_listing(
+                &self.fs,
                 &self.terminals,
                 merged,
                 req.include_deleted,
@@ -190,7 +193,7 @@ impl ProjectRpcHandler {
 
         // Re-creating a deleted project's repository restores it rather than adding a second row over
         // the checkout it kept: matched by git URL (needs no clone destination), then by destination.
-        if let Some(deleted) = deleted_project_at(&projects_dir, git_url, "")? {
+        if let Some(deleted) = deleted_project_at(&self.fs, &projects_dir, git_url, "")? {
             return self
                 .restore_instead_of_creating(&req.session_token, git_url, deleted)
                 .await;
@@ -205,7 +208,7 @@ impl ProjectRpcHandler {
             base.join(name)
         };
         if let Some(deleted) =
-            deleted_project_at(&projects_dir, git_url, &checkout_of(&destination))?
+            deleted_project_at(&self.fs, &projects_dir, git_url, &checkout_of(&destination))?
         {
             return self
                 .restore_instead_of_creating(&req.session_token, git_url, deleted)
@@ -240,6 +243,7 @@ impl ProjectRpcHandler {
         let repo_root = PathBuf::from(&project.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git()?,
+            &self.fs,
             &projects_dir,
             &project.project_id,
             &repo_root,
@@ -251,7 +255,7 @@ impl ProjectRpcHandler {
             local_instance_id_for_config(&self.config),
             default_remote,
         );
-        project_storage::add_project_on(&tddy_fs::DiskFs, &projects_dir, project)
+        project_storage::add_project_on(self.fs.as_ref(), &projects_dir, project)
             .map_err(|e| Status::internal(e.to_string()))?;
 
         Ok(Response::new(CreateProjectResponse {
@@ -300,7 +304,7 @@ impl ProjectRpcHandler {
         // Validate ref shape and project first: invalid_argument / not_found before any mutation.
         tddy_core::validate_chain_pr_integration_base_ref(req.main_branch_ref.trim())
             .map_err(|e| Status::invalid_argument(format!("invalid main_branch_ref: {e}")))?;
-        if project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+        if project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .is_none()
         {
@@ -308,14 +312,14 @@ impl ProjectRpcHandler {
         }
 
         project_storage::set_project_default_branch(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &projects_dir,
             project_id,
             req.main_branch_ref.trim(),
         )
         .map_err(|e| Status::internal(e.to_string()))?;
 
-        let stored = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+        let stored = project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::internal("project vanished after write"))?;
         log::info!(
@@ -326,6 +330,7 @@ impl ProjectRpcHandler {
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git()?,
+            &self.fs,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -394,7 +399,7 @@ impl ProjectRpcHandler {
                 dup.provider
             )));
         }
-        if project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+        if project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .is_none()
         {
@@ -410,7 +415,7 @@ impl ProjectRpcHandler {
             })
             .collect();
         project_storage::set_project_accounts(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &projects_dir,
             project_id,
             &accounts,
@@ -424,7 +429,7 @@ impl ProjectRpcHandler {
             }
         })?;
 
-        let stored = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+        let stored = project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::internal("project vanished after write"))?;
         log::info!(
@@ -435,6 +440,7 @@ impl ProjectRpcHandler {
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git()?,
+            &self.fs,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -473,13 +479,13 @@ impl ProjectRpcHandler {
 
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        let project = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+        let project = project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::not_found("project not found"))?;
         let timeout = self.config.spawn_worker_request_timeout();
         let (branches, remote) = as_user_project_git::list_project_branches_as_user(
             &crate::resolved_git()?,
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             os_user,
             timeout,
             &projects_dir,

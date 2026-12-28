@@ -133,6 +133,7 @@ pub(super) async fn a_sandboxed_workspace_session(sandbox: bool) -> SeededWorksp
     let provisioner = Arc::new(RecordingProvisioner::default());
     let sandbox_double = Arc::clone(&provisioner.sandbox);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
@@ -152,7 +153,7 @@ pub(super) async fn a_sandboxed_workspace_session(sandbox: bool) -> SeededWorksp
 
     let session_dir = unified_session_dir_path(sessions.path(), &started.session_id);
     let worktree = PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),

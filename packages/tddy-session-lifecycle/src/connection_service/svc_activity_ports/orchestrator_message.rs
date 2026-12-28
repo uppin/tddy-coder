@@ -31,11 +31,11 @@ impl DaemonSessionHost {
             Some(&self.tddy_data_dir),
         )
         .ok_or_else(|| format!("no sessions path for {}", message.os_user))?;
-        let orchestrator = local_orchestrator_of(&sessions_base, &message.session_id)?;
+        let orchestrator = local_orchestrator_of(&self.fs, &sessions_base, &message.session_id)?;
         let agents = self.coding_agents.agents_shared();
         bus.publish(SessionNotification {
             label: tddy_session_activity::session_notification_publishing::resolve_session_label(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                &self.fs,
                 Some(&agents),
                 &sessions_base,
                 &message.session_id,
@@ -78,12 +78,13 @@ impl DaemonSessionHost {
 /// changeset that cannot be read, a session with no orchestrator, and one whose orchestrator runs
 /// on another daemon (a cross-host report is not carried).
 fn local_orchestrator_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &std::path::Path,
     session_id: &str,
 ) -> Result<String, String> {
     let child_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir)
+    let changeset = tddy_core::read_changeset_on(&**fs, &child_dir)
         .map_err(|e| format!("cannot read session {session_id}'s changeset: {e}"))?;
     let orchestrator = changeset
         .orchestrator_session_id

@@ -123,6 +123,7 @@ async fn a_sandboxed_workspace_session() -> JailedWorkspace {
     let sessions = tempfile::tempdir().expect("sessions tempdir");
     register_project(sessions.path(), repo.path());
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -146,7 +147,7 @@ async fn a_sandboxed_workspace_session() -> JailedWorkspace {
         .into_inner();
 
     let session_dir = unified_session_dir_path(sessions.path(), &started.session_id);
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("session metadata");
 
     // The fixture's own premise, asserted before any test builds on it: a session that came up

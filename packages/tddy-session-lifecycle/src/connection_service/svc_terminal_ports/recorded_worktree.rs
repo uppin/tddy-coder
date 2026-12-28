@@ -16,10 +16,14 @@ use tddy_rpc::Status;
 /// Refuses with `invalid_argument` when the id is not a single path segment, and with
 /// `failed_precondition` naming the session when nothing on this host records its worktree — an
 /// unknown session, or a split session's agent half whose checkout lives on another daemon.
-pub(super) fn recorded_worktree(tddy_data_dir: &Path, session_id: &str) -> Result<PathBuf, Status> {
+pub(super) fn recorded_worktree(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tddy_data_dir: &Path,
+    session_id: &str,
+) -> Result<PathBuf, Status> {
     validate_session_id_segment(session_id).map_err(|e| Status::invalid_argument(e.message()))?;
     let session_dir = unified_session_dir_path(tddy_data_dir, session_id);
-    tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir).ok_or_else(|| {
+    tddy_core::repo_root_for_session(&**fs, &session_dir).ok_or_else(|| {
         Status::failed_precondition(format!(
             "session {session_id} records no worktree on this host, so its tabs cannot start"
         ))
@@ -60,7 +64,7 @@ mod tests {
         let data_dir = a_data_dir_recording(Some("/home/dev/finished-work"));
 
         // When
-        let worktree = recorded_worktree(data_dir.path(), SESSION_ID);
+        let worktree = recorded_worktree(&tddy_fs_testing::disk_fs(), data_dir.path(), SESSION_ID);
 
         // Then
         assert_eq!(
@@ -75,7 +79,8 @@ mod tests {
         let data_dir = a_data_dir_recording(None);
 
         // When
-        let refusal = recorded_worktree(data_dir.path(), SESSION_ID).unwrap_err();
+        let refusal = recorded_worktree(&tddy_fs_testing::disk_fs(), data_dir.path(), SESSION_ID)
+            .unwrap_err();
 
         // Then
         assert_eq!(refusal.code(), Code::FailedPrecondition);
@@ -92,7 +97,8 @@ mod tests {
         let data_dir = tempfile::tempdir().unwrap();
 
         // When
-        let refusal = recorded_worktree(data_dir.path(), SESSION_ID).unwrap_err();
+        let refusal = recorded_worktree(&tddy_fs_testing::disk_fs(), data_dir.path(), SESSION_ID)
+            .unwrap_err();
 
         // Then
         assert_eq!(refusal.code(), Code::FailedPrecondition);
@@ -109,7 +115,12 @@ mod tests {
         let data_dir = a_data_dir_recording(Some("/home/dev/finished-work"));
 
         // When
-        let refusal = recorded_worktree(data_dir.path(), "../stopped-session").unwrap_err();
+        let refusal = recorded_worktree(
+            &tddy_fs_testing::disk_fs(),
+            data_dir.path(),
+            "../stopped-session",
+        )
+        .unwrap_err();
 
         // Then
         assert_eq!(refusal.code(), Code::InvalidArgument);

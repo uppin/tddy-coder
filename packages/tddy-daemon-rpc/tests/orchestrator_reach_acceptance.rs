@@ -91,6 +91,7 @@ impl Host {
         )
         .expect("register projects");
         let service = test_service(
+            tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         );
@@ -161,7 +162,7 @@ async fn start_workspace(service: &TestDaemon) -> String {
 fn worktree_of(sessions_base: &Path, session_id: &str) -> PathBuf {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
     PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),
@@ -172,10 +173,10 @@ fn worktree_of(sessions_base: &Path, session_id: &str) -> PathBuf {
 
 fn set_role(sessions_base: &Path, session_id: &str, role: &str) {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let mut meta =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
+        .expect("session metadata");
     meta.session_role = Some(role.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
         .expect("write metadata");
 }
 

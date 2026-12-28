@@ -71,6 +71,7 @@ use std::path::{Path, PathBuf};
 #[allow(clippy::too_many_arguments)]
 pub fn commit_operation(
     fs: &dyn tddy_fs_contract::Fs,
+    git: &tddy_git_exec_contract::GitProgram,
     index: usize,
     id: Option<&OpId>,
     resolved: &crate::Resolution,
@@ -87,7 +88,13 @@ pub fn commit_operation(
         JournalRecord::in_flight(index, id.cloned(), pre.clone()),
     )?;
 
-    apply_workspace_edit_on(fs, root, &resolved.edit, &spawns.for_operation(index, id))?;
+    apply_workspace_edit_on(
+        fs,
+        git,
+        root,
+        &resolved.edit,
+        &spawns.for_operation(index, id),
+    )?;
 
     let post = hash_touched_files_on(fs, root, &resolved.edit)?;
     journal.append_on(
@@ -128,12 +135,13 @@ pub fn preflight_moves(
     index: usize,
     id: Option<&OpId>,
     resolved: &crate::Resolution,
+    git: &tddy_git_exec_contract::GitProgram,
     root: &Path,
     overlay: &crate::Overlay,
     spawns: &SpawnRecorder,
 ) -> Result<()> {
     let spawns = spawns.for_operation(index, id);
-    let paths = untracked_move_sources(root, &resolved.edit, overlay, &spawns)?;
+    let paths = untracked_move_sources(git, root, &resolved.edit, overlay, &spawns)?;
     if paths.is_empty() {
         return Ok(());
     }
@@ -198,7 +206,7 @@ pub(crate) fn open_run_gated<T>(
     options: &Options,
     before_writing: impl FnOnce() -> Result<T>,
 ) -> Result<(Journal, T)> {
-    ensure_git_worktree(root, &options.spawns)?;
+    ensure_git_worktree(&options.git, root, &options.spawns)?;
 
     let continuing = options.continues_a_journal();
     // A fresh run's refusals read and never write, so they all come before `.restructure/` exists.

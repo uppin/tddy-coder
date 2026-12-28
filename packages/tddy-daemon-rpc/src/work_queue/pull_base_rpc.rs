@@ -45,9 +45,9 @@ impl WorkQueueRpcHandler {
         let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = self.session_dir_for_target(&sessions_base, &target)?;
-        require_a_stack(&session_dir)?;
+        require_a_stack(&self.fs, &session_dir)?;
 
-        let repo_root = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir)
+        let repo_root = tddy_core::repo_root_for_session(self.fs.as_ref(), &session_dir)
             .ok_or_else(|| {
                 Status::failed_precondition(
                 "no checkout is recorded for this session, so its repository could not be resolved",
@@ -62,11 +62,12 @@ impl WorkQueueRpcHandler {
         let session_dir_for_op = session_dir.clone();
         let repo_root_for_op = repo_root.clone();
         let git = crate::resolved_git()?;
+        let fs = std::sync::Arc::clone(&self.fs);
         let report = tokio::task::spawn_blocking(move || {
             tddy_work_queue::item_ops::pull_base_into_node_branch(
                 &git,
                 &tddy_work_queue::item_ops::SessionWorkQueue {
-                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    fs,
                     session_dir: &session_dir_for_op,
                 },
                 &repo_root_for_op,
@@ -84,14 +85,12 @@ impl WorkQueueRpcHandler {
         .map_err(Status::failed_precondition)?;
 
         // The branch the pull just moved, re-read from disk.
-        let branch = tddy_core::changeset::read_session_stack(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            &session_dir,
-        )
-        .ok()
-        .flatten()
-        .and_then(|stack| stack.node(req.item_id.trim())?.branch.clone())
-        .unwrap_or_default();
+        let branch =
+            tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
+                .ok()
+                .flatten()
+                .and_then(|stack| stack.node(req.item_id.trim())?.branch.clone())
+                .unwrap_or_default();
 
         // A sessions-directory walk, two worktree probes and a `git merge-tree` — all blocking, so
         // they go to the blocking pool together rather than tying up a runtime thread for the length
@@ -101,13 +100,14 @@ impl WorkQueueRpcHandler {
         let resolution_sessions_base = sessions_base.clone();
         let resolution_base_branch = req.base_branch.trim().to_string();
         let live = self.terminals.live_sessions().await;
+        let fs = std::sync::Arc::clone(&self.fs);
         let (session, worktree, remote, base_sync) = spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "PullBaseIntoBranch: re-read the branch",
             move || {
                 let session = match find_session_owning_branch(
-                    &tddy_fs::DiskFs,
-                    &DaemonSessionListing::new(std::sync::Arc::new(tddy_fs::DiskFs), live),
+                    fs.as_ref(),
+                    &DaemonSessionListing::new(std::sync::Arc::clone(&fs), live),
                     &resolution_sessions_base,
                     &resolution_branch,
                 )

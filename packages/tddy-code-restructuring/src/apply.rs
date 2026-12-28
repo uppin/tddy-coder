@@ -20,13 +20,14 @@ use std::path::Path;
 /// still register with git (`git mv`, `git add -N`); the file bytes move through `fs`.
 pub fn apply_workspace_edit_on(
     fs: &dyn tddy_fs_contract::Fs,
+    git: &tddy_git_exec_contract::GitProgram,
     root: &Path,
     edit: &WorkspaceEdit,
     spawns: &SpawnRecorder,
 ) -> Result<()> {
     for change in &edit.changes {
         if let FileEdit::Create { path } = change {
-            create_tracked_file(fs, root, path, spawns)?;
+            create_tracked_file(git, fs, root, path, spawns)?;
         }
     }
     for change in &edit.changes {
@@ -36,7 +37,7 @@ pub fn apply_workspace_edit_on(
     }
     for change in &edit.changes {
         if let FileEdit::Rename { from, to } = change {
-            git_move(fs, root, from, to, spawns)?;
+            git_move(git, fs, root, from, to, spawns)?;
         }
     }
     remove_emptied_directories(
@@ -57,6 +58,7 @@ pub fn apply_workspace_edit_on(
 /// tracked when git knows it (an intent-to-add or a staged rename included), when the same edit
 /// creates it, or when `overlay` says an earlier operation of an unwritten run introduced it.
 pub fn untracked_move_sources(
+    git: &tddy_git_exec_contract::GitProgram,
     root: &Path,
     edit: &WorkspaceEdit,
     overlay: &crate::Overlay,
@@ -79,7 +81,7 @@ pub fn untracked_move_sources(
         })
         .filter(|from| !created.contains(from) && !overlay.introduced(from))
         .collect();
-    untracked_paths(root, &sources, spawns)
+    untracked_paths(git, root, &sources, spawns)
 }
 
 /// The paths of `paths` git does not track, in the order given, each named once.
@@ -87,6 +89,7 @@ pub fn untracked_move_sources(
 /// One `git ls-files --error-unmatch` answers for all of them in the common case, where every one
 /// is tracked; only when that fails is each asked alone, to name the ones it failed for.
 pub(crate) fn untracked_paths(
+    git: &tddy_git_exec_contract::GitProgram,
     root: &Path,
     paths: &[&str],
     spawns: &SpawnRecorder,
@@ -97,12 +100,12 @@ pub(crate) fn untracked_paths(
             unique.push(path);
         }
     }
-    if unique.is_empty() || git_tracks(root, &unique, spawns)? {
+    if unique.is_empty() || git_tracks(git, root, &unique, spawns)? {
         return Ok(Vec::new());
     }
     let mut untracked = Vec::new();
     for path in unique {
-        if !git_tracks(root, &[path], spawns)? {
+        if !git_tracks(git, root, &[path], spawns)? {
             untracked.push(path.to_string());
         }
     }
@@ -117,8 +120,13 @@ const LS_FILES_UNMATCHED: i32 = 1;
 ///
 /// `--literal-pathspecs`, because a path is a path here and not a pattern: a file named `a[1].rs`
 /// must not be answered for by `a1.rs`.
-fn git_tracks(root: &Path, paths: &[&str], spawns: &SpawnRecorder) -> Result<bool> {
-    let mut command = spawns.command(git_program()?);
+fn git_tracks(
+    git: &tddy_git_exec_contract::GitProgram,
+    root: &Path,
+    paths: &[&str],
+    spawns: &SpawnRecorder,
+) -> Result<bool> {
+    let mut command = spawns.command(git.path());
     command
         .args(["--literal-pathspecs", "ls-files", "--error-unmatch", "--"])
         .args(paths)
@@ -134,15 +142,13 @@ fn git_tracks(root: &Path, paths: &[&str], spawns: &SpawnRecorder) -> Result<boo
     }
 }
 
-/// The git every spawn of this module runs: `TDDY_GIT_BIN` when set, else `git` on `PATH`
-/// (`tddy-git-exec`, the workspace's one resolution point).
-fn git_program() -> Result<std::path::PathBuf> {
-    tddy_git_exec::git_program().map_err(|e| RestructureError::MalformedPlan(e.to_string()))
-}
-
 /// Confirm `root` is inside a git worktree. `git mv` is mandatory, so this is checked up front.
-pub fn ensure_git_worktree(root: &Path, spawns: &SpawnRecorder) -> Result<()> {
-    let mut command = spawns.command(git_program()?);
+pub fn ensure_git_worktree(
+    git: &tddy_git_exec_contract::GitProgram,
+    root: &Path,
+    spawns: &SpawnRecorder,
+) -> Result<()> {
+    let mut command = spawns.command(git.path());
     command
         .args(["rev-parse", "--is-inside-work-tree"])
         .current_dir(root);
@@ -284,6 +290,7 @@ pub(crate) fn remove_emptied_directories<'a>(
 
 /// Move a file with `git mv`, creating the destination directory first. Preserves history.
 fn git_move(
+    git: &tddy_git_exec_contract::GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     from: &str,
@@ -293,12 +300,13 @@ fn git_move(
     if let Some(parent) = Path::new(to).parent() {
         fs.create_dir_all(&root.join(parent))?;
     }
-    run_git(root, &["mv", from, to], spawns)
+    run_git(git, root, &["mv", from, to], spawns)
 }
 
 /// Materialise a file the engine invented and register it with git, so its text edits are staged
 /// as part of the restructure rather than left as an untracked stray.
 fn create_tracked_file(
+    git: &tddy_git_exec_contract::GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     path: &str,
@@ -311,15 +319,20 @@ fn create_tracked_file(
     if !fs.exists(&absolute) {
         fs.write(&absolute, b"")?;
     }
-    run_git(root, &["add", "-N", path], spawns)
+    run_git(git, root, &["add", "-N", path], spawns)
 }
 
 /// What a git command printed, for the reads that need an answer rather than an effect.
 ///
 /// Lives here because this module is the only one that touches the filesystem, and reading a blob out
 /// of a ref is the same kind of access as moving a file into place.
-pub fn git_output(root: &Path, args: &[&str], spawns: &SpawnRecorder) -> Result<String> {
-    let mut command = spawns.command(git_program()?);
+pub fn git_output(
+    git: &tddy_git_exec_contract::GitProgram,
+    root: &Path,
+    args: &[&str],
+    spawns: &SpawnRecorder,
+) -> Result<String> {
+    let mut command = spawns.command(git.path());
     command.args(args).current_dir(root);
     let output = spawns.output(purpose::GIT, &mut command)?;
     if !output.status.success() {
@@ -332,8 +345,13 @@ pub fn git_output(root: &Path, args: &[&str], spawns: &SpawnRecorder) -> Result<
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
-fn run_git(root: &Path, args: &[&str], spawns: &SpawnRecorder) -> Result<()> {
-    let mut command = spawns.command(git_program()?);
+fn run_git(
+    git: &tddy_git_exec_contract::GitProgram,
+    root: &Path,
+    args: &[&str],
+    spawns: &SpawnRecorder,
+) -> Result<()> {
+    let mut command = spawns.command(git.path());
     command.args(args).current_dir(root);
     let output = spawns.output(purpose::GIT, &mut command)?;
     if output.status.success() {
@@ -383,8 +401,7 @@ mod tests {
                 "baseline",
             ],
         ] {
-            tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            tddy_workspace_bins::git_stub::command()
                 .args(args)
                 .current_dir(root)
                 .status()
@@ -415,8 +432,7 @@ mod tests {
                 "baseline",
             ],
         ] {
-            tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            tddy_workspace_bins::git_stub::command()
                 .args(args)
                 .current_dir(workspace.path())
                 .status()
@@ -426,8 +442,7 @@ mod tests {
     }
 
     fn git(root: &Path, args: &[&str]) -> String {
-        let output = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let output = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(root)
             .output()
@@ -458,6 +473,7 @@ mod tests {
 
         // When the edit's untracked rename sources are asked for
         let untracked = untracked_move_sources(
+            &tddy_workspace_bins::git_stub::git_program(),
             root,
             &moving_all_three,
             &crate::Overlay::new(),
@@ -508,6 +524,7 @@ mod tests {
 
         // When the edit's untracked rename sources are asked for
         let untracked = untracked_move_sources(
+            &tddy_workspace_bins::git_stub::git_program(),
             root,
             &creating_and_moving,
             &overlay,
@@ -523,7 +540,12 @@ mod tests {
     fn accepts_a_directory_inside_a_git_worktree() {
         let workspace = git_workspace();
 
-        assert!(ensure_git_worktree(workspace.path(), &SpawnRecorder::discard()).is_ok());
+        assert!(ensure_git_worktree(
+            &tddy_workspace_bins::git_stub::git_program(),
+            workspace.path(),
+            &SpawnRecorder::discard(),
+        )
+        .is_ok());
     }
 
     /// `git mv` is how history survives a restructure, so a plain directory is a hard error rather
@@ -532,7 +554,11 @@ mod tests {
     fn refuses_a_directory_that_is_not_a_git_worktree() {
         let workspace = tempfile::tempdir().unwrap();
 
-        let outcome = ensure_git_worktree(workspace.path(), &SpawnRecorder::discard());
+        let outcome = ensure_git_worktree(
+            &tddy_workspace_bins::git_stub::git_program(),
+            workspace.path(),
+            &SpawnRecorder::discard(),
+        );
 
         assert!(matches!(
             outcome,
@@ -558,6 +584,7 @@ mod tests {
 
         apply_workspace_edit_on(
             &tddy_fs_testing::DiskFs,
+            &tddy_workspace_bins::git_stub::git_program(),
             workspace.path(),
             &edit,
             &SpawnRecorder::discard(),
@@ -580,6 +607,7 @@ mod tests {
 
         apply_workspace_edit_on(
             &tddy_fs_testing::DiskFs,
+            &tddy_workspace_bins::git_stub::git_program(),
             workspace.path(),
             &edit,
             &SpawnRecorder::discard(),
@@ -602,6 +630,7 @@ mod tests {
 
         apply_workspace_edit_on(
             &tddy_fs_testing::DiskFs,
+            &tddy_workspace_bins::git_stub::git_program(),
             workspace.path(),
             &edit,
             &SpawnRecorder::discard(),
@@ -609,8 +638,7 @@ mod tests {
         .unwrap();
         // `--follow` reads committed history, and the executor deliberately does not commit for
         // the caller. Committing the staged rename here is what the caller would do next.
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args([
                 "-c",
                 "user.name=fixture",
@@ -649,6 +677,7 @@ mod tests {
 
         apply_workspace_edit_on(
             &tddy_fs_testing::DiskFs,
+            &tddy_workspace_bins::git_stub::git_program(),
             workspace.path(),
             &edit,
             &SpawnRecorder::discard(),
@@ -676,6 +705,7 @@ mod tests {
         // When the file moves away
         apply_workspace_edit_on(
             &tddy_fs_testing::DiskFs,
+            &tddy_workspace_bins::git_stub::git_program(),
             workspace.path(),
             &edit,
             &SpawnRecorder::discard(),

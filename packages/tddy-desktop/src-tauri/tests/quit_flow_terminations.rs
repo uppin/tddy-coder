@@ -36,9 +36,11 @@ fn a_daemon_with_a_grace_of(
                 .build(),
         );
     }
-    let mut config = test_config();
+    let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
+    let mut config = test_config(fs.clone());
     config.session_stop.grace_secs = grace_secs;
     let daemon = test_service_with_config(
+        fs,
         temp.path().to_path_buf(),
         config,
         tddy_sandbox_testing::a_sandbox_ports(),

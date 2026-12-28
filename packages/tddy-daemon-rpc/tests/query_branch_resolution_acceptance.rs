@@ -139,7 +139,7 @@ fn a_config(stub_github: bool) -> (tddy_daemon_kernel::config::DaemonConfig, tem
     )
     .unwrap();
     (
-        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap(),
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap(),
         dir,
     )
 }
@@ -154,6 +154,7 @@ fn a_service(sessions_base: PathBuf, stub_github: bool) -> TestDaemon {
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == TOKEN).then(|| "u".to_string()));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base,
@@ -163,7 +164,7 @@ fn a_service(sessions_base: PathBuf, stub_github: bool) -> TestDaemon {
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }
@@ -171,7 +172,7 @@ fn a_service(sessions_base: PathBuf, stub_github: bool) -> TestDaemon {
 fn write_changeset(sessions_base: &Path, session_id: &str, changeset: &Changeset) {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     std::fs::create_dir_all(&dir).unwrap();
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, changeset).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &dir, changeset).unwrap();
 }
 
 /// A pr-stack orchestrator over `repo_root`, plus a child session working `BRANCH`.
@@ -194,7 +195,7 @@ fn a_pr_stack_orchestrator_with_a_child_on(sessions_base: &Path, repo_root: &Pat
         },
     );
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join(SESSIONS_SUBDIR).join(CHILD),
         &a_session_metadata()
             .with_session_id(CHILD)

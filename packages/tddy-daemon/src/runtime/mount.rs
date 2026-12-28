@@ -215,6 +215,7 @@ impl BuildContext {
                 &mount.config_arc,
             ));
             let scope = Arc::new(SessionTaskScope::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 self.identity.keys.tddy_data_dir.clone(),
                 roster_ids,
             ));

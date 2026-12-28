@@ -89,7 +89,7 @@ fn write_claude_cli_session(
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta).unwrap();
 }
 
 /// Build a `DaemonSessionHost` wired with:
@@ -130,6 +130,7 @@ fn make_service(
     ));
 
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_daemon_config(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -143,7 +144,7 @@ fn make_service(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_session_notification_bus(Arc::new(
         SessionNotificationBus::new()

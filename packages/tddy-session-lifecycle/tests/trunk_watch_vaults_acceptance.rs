@@ -37,7 +37,7 @@ fn current_username() -> String {
 fn vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
     let passphrase = SecretString::new(PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir, OWNER),
         &passphrase,
         OWNER,
@@ -58,7 +58,7 @@ fn vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
         })
         .unwrap();
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
     ));
     vaults.unlock(OWNER, &passphrase).unwrap();
@@ -96,9 +96,11 @@ fn a_host(data_dir: &Path) -> DaemonSessionHost {
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         data_dir.to_path_buf(),
@@ -112,7 +114,7 @@ fn a_host(data_dir: &Path) -> DaemonSessionHost {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
 }

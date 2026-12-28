@@ -90,9 +90,11 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config =
-        tddy_session_lifecycle::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
-            .expect("daemon.yaml must load");
+    let config = tddy_session_lifecycle::config::DaemonConfig::load_on(
+        &tddy_fs_testing::DiskFs,
+        &config_path,
+    )
+    .expect("daemon.yaml must load");
 
     let sessions = tempfile::tempdir().unwrap();
     let projects_dir = sessions.path().join("projects");
@@ -108,6 +110,7 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
     let base = sessions.path().to_path_buf();
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         sessions.path().to_path_buf(),
@@ -118,7 +121,8 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::clone(&manager),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", claude.as_path())],
         ),
         tddy_sandbox_testing::a_sandbox_ports(),

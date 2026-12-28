@@ -256,7 +256,15 @@ fn apply_held_plan(
                     },
                 )?;
             let id = op.id.as_ref().filter(|_| !legacy);
-            runner::preflight_moves(index, id, &resolved, root, &overlay, &options.spawns)?;
+            runner::preflight_moves(
+                index,
+                id,
+                &resolved,
+                &options.git,
+                root,
+                &overlay,
+                &options.spawns,
+            )?;
 
             if options.dry_run {
                 ledger.record(&resolved.edit);
@@ -266,6 +274,7 @@ fn apply_held_plan(
                 GroupRun::enter(&mut group, &plan, index, id, &resolved, &gate, &mut journal)?;
                 runner::commit_operation(
                     &*options.fs,
+                    &options.git,
                     index,
                     id,
                     &resolved,

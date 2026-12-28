@@ -198,7 +198,7 @@ impl ADaemonWithATarget {
             "a hook to change the session's activity",
             OBSERVE,
             || async {
-                let status = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+                let status = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
                     .ok()
                     .and_then(|metadata| metadata.activity_status);
                 match status.clone().filter(|status| !status.is_empty()) {

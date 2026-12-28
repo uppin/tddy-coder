@@ -41,7 +41,7 @@ tddy-task-contract = { path = "../tddy-task/contract" }
 # here rather than inherited: `tokio-util` is a per-crate dependency in this workspace, at 0.7 in
 # every crate that has it.
 tokio-util = { version = "0.7", features = ["rt"] }
-tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

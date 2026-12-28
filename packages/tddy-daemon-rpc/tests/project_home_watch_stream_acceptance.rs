@@ -82,7 +82,7 @@ async fn a_world_leasing_streams_for(lease: Duration) -> World {
     records_a_running_claude_session(&a, &orchestrator);
     let agent = RecordingAgent::on_the_main_terminal_of(&a, &orchestrator).await;
     let child = a_workspace_in(&a.daemon, THIS_PROJECT).await;
-    let os_user = test_config()
+    let os_user = test_config(tddy_fs_testing::disk_fs())
         .os_user_for_github(TEST_USER)
         .expect("the test user maps to an OS user");
     World {
@@ -101,11 +101,12 @@ fn session_dir(host: &Host, session_id: &str) -> PathBuf {
 
 fn records_a_running_claude_session(host: &Host, session_id: &str) {
     let dir = session_dir(host, session_id);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.session_type = Some("claude-cli".to_string());
     meta.pid = Some(std::process::id());
     meta.activity_status = Some("Running".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
 }
 
 // ── what the sessions do ─────────────────────────────────────────────────────────────────────
@@ -152,7 +153,7 @@ impl World {
     /// The orchestrator's hooks report `status`: recorded in its `.session.yaml`, and published.
     async fn the_orchestrator_reports(&self, status: &str) {
         tddy_core::update_activity_status_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &session_dir(&self.a, &self.orchestrator),
             status,
         )

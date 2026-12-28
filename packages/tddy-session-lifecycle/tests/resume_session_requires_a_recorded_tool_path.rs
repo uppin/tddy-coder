@@ -53,7 +53,8 @@ livekit:
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
 
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
@@ -66,6 +67,7 @@ livekit:
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -79,7 +81,7 @@ livekit:
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
 }
@@ -97,7 +99,7 @@ async fn resume_session_fails_with_a_specific_error_when_no_tool_is_recorded() {
         .with_repo_path("/tmp")
         .with_livekit_room("test-room")
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
 
     let service = service_with_livekit_configured(sessions_tmp.path().to_path_buf());
 

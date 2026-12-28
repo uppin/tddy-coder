@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_package")
 
 tddy_web_package(
     name = "tddy-livekit-web",
@@ -29,4 +29,14 @@ tddy_web_package(
         "bun",
         "cypress",
     ],
+)
+
+tddy_component_tests(
+    name = "tddy-livekit-web",
+    deps = ["//packages/tddy-connectrpc-testkit"],
+    extra_npm = [
+        # The theme of tddy-ui-web imports it from ui-web's own node_modules.
+        "//packages/tddy-ui-web:node_modules/shadcn",
+    ],
+    npm_deps = ["@tailwindcss/vite", "@vitejs/plugin-react", "react-dom", "vite"],
 )

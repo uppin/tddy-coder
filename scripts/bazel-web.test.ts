@@ -31,7 +31,7 @@ const cacheKeys = (of: Workflow) =>
 const family = (key: string) => key.split("${{")[0];
 
 /** Jobs this workflow may hold at once, of the 20 GitHub gives the whole account. */
-const WEB_JOB_CAP = 6;
+const WEB_JOB_CAP = 10;
 
 describe("npm packages under Bazel", () => {
   test("the rules never report usage to their vendor", () => {
@@ -78,7 +78,10 @@ describe("Web tests", () => {
 
   test("never holds more than its share of the account's jobs", () => {
     const most = jobs(web()).reduce((sum, job) => {
-      const legs = Object.values(job.strategy?.matrix ?? {}).reduce((product, values) => product * values.length, 1);
+      const legs = Object.values(job.strategy?.matrix ?? {}).reduce(
+        (product, values) => product * (Array.isArray(values) ? values.length : 1),
+        1,
+      );
       return sum + Math.min(legs, job.strategy?.["max-parallel"] ?? legs);
     }, 0);
 

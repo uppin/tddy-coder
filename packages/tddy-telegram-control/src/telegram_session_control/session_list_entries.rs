@@ -39,11 +39,12 @@ pub(super) fn telegram_label_for_session_id(session_id: &str) -> String {
 }
 
 pub(super) fn session_list_status_or_placeholders(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agents: &tddy_coding_agent_specs::CodingAgentRegistry,
     session_dir: &Path,
 ) -> SessionListStatusDisplay {
     match tddy_session_lifecycle::session_list_enrichment::session_list_status_from_session_dir(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         Some(agents),
         session_dir,
     ) {

@@ -42,7 +42,7 @@ fn access_to_ada_s_vault_without_identifiers(
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new("correct horse battery staple");
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir.path(), "ada"),
         &passphrase,
         "ada",
@@ -52,7 +52,7 @@ fn access_to_ada_s_vault_without_identifiers(
         .put(a_github_account_without_identifiers())
         .expect("the record is retained");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir.path(),
     ));
     vaults
@@ -193,7 +193,7 @@ struct VaultBackedHost {
 }
 
 fn a_vault_backed_host() -> VaultBackedHost {
-    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     host.orchestrator("owner", a_queue_linking(None));
     let (_vault_dir, vaults, access) = access_to_ada_s_vault_without_identifiers();
     write_projects_on(
@@ -229,11 +229,14 @@ fn a_vault_backed_host() -> VaultBackedHost {
 impl VaultBackedHost {
     fn github(&self) -> GithubSource {
         GithubSource {
+            fs: self.host.fs(),
             projects_dir: self.host.projects_dir(),
             project_id: A_PROJECT.to_string(),
             os_user: "somebody".to_string(),
             identity: self.access.clone(),
-            github_cli: GithubCli::on_spawn_child_path(std::sync::Arc::new(tddy_fs::DiskFs)),
+            github_cli: GithubCli::on_spawn_child_path(std::sync::Arc::new(
+                tddy_fs_testing::DiskFs,
+            )),
             clients: Arc::new(APrSeven),
         }
     }
@@ -255,6 +258,7 @@ fn a_pr_read_through_an_account_without_identifiers_answers() {
 
     // When work_pr_read reads pull request 7 by number
     let answer = ops::run(
+        &tddy_fs_testing::disk_fs(),
         &world.env(None),
         &world.github(),
         WorkQueueOp::ReadPr {
@@ -276,6 +280,7 @@ fn assigning_a_pr_through_an_account_without_identifiers_records_it() {
 
     // When work_item_assign_pr assigns pull request 7 to n1
     ops::run(
+        &tddy_fs_testing::disk_fs(),
         &world.env(Some("owner")),
         &world.github(),
         WorkQueueOp::AssignPr {
@@ -320,11 +325,11 @@ fn a_queue_linking(child: Option<&str>) -> WorkQueue {
 #[test]
 fn a_session_owning_a_queue_is_its_owner_whatever_its_role() {
     // Given a session with no orchestrator role that owns a queue
-    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     host.orchestrator("owner", a_queue_linking(None));
 
     // When it is read
-    let caller = work_queue_caller_of(host.base(), "owner").unwrap();
+    let caller = work_queue_caller_of(&tddy_fs_testing::disk_fs(), host.base(), "owner").unwrap();
 
     // Then it is the owner of its project's queue
     assert_eq!(
@@ -342,14 +347,15 @@ fn a_session_owning_a_queue_is_its_owner_whatever_its_role() {
 #[test]
 fn an_orchestrator_role_session_owning_no_queue_has_no_access() {
     // Given a project-home session that owns no queue (access never reads the role)
-    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = host.session("main", Changeset::default());
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
 
     // When it is read
-    let caller = work_queue_caller_of(host.base(), "main").unwrap();
+    let caller = work_queue_caller_of(&tddy_fs_testing::disk_fs(), host.base(), "main").unwrap();
 
     // Then it has none
     assert_eq!(caller, None);
@@ -455,6 +461,7 @@ fn a_401_from_a_vault_backed_read_is_recorded_against_the_vault_owner() {
 
     // When a PR read fails with GitHub's answer
     let refusal = ops::run(
+        &tddy_fs_testing::disk_fs(),
         &world.env(None),
         &github,
         WorkQueueOp::ReadPr {
@@ -479,11 +486,11 @@ fn a_401_from_a_vault_backed_read_is_recorded_against_the_vault_owner() {
 #[test]
 fn a_session_with_no_record_is_refused_rather_than_read_as_ordinary() {
     // Given a session id with nothing on disk
-    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
 
     // When it is read
-    let refusal =
-        work_queue_caller_of(host.base(), "ghost").expect_err("its access cannot be known");
+    let refusal = work_queue_caller_of(&tddy_fs_testing::disk_fs(), host.base(), "ghost")
+        .expect_err("its access cannot be known");
 
     // Then it is refused as permission denied, naming the session
     assert_eq!(refusal.code(), tddy_rpc::Code::PermissionDenied);

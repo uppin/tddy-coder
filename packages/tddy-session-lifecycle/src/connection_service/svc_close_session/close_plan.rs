@@ -122,8 +122,9 @@ impl DaemonSessionHost {
                 present: true,
             } = &own.removal
             {
-                worktrees
-                    .extend(conversation_worktrees_in(path, &ctx.session_id, &ctx.os_user).await);
+                worktrees.extend(
+                    conversation_worktrees_in(&self.fs, path, &ctx.session_id, &ctx.os_user).await,
+                );
             }
             worktrees.push(own);
         }
@@ -156,7 +157,7 @@ impl DaemonSessionHost {
             return None;
         }
         let recorded = metadata.repo_path.clone()?;
-        let base = recorded_base(&ctx.session_dir);
+        let base = recorded_base(&self.fs, &ctx.session_dir);
         if let Some(target) = &metadata.target {
             let host = host_of_target(target);
             let (view, present) = self
@@ -171,15 +172,20 @@ impl DaemonSessionHost {
             });
         }
         let path = PathBuf::from(&recorded);
-        if !records_its_own_worktree(&tddy_fs::DiskFs, &ctx.session_dir, &path) {
+        if !records_its_own_worktree(&*self.fs, &ctx.session_dir, &path) {
             return None;
         }
         if self.another_live_session_works_in(ctx, &path).await {
             return None;
         }
-        let (view, present) =
-            read_host_worktree_for_user(&path, base.as_deref(), &ctx.session_dir, &ctx.os_user)
-                .await;
+        let (view, present) = read_host_worktree_for_user(
+            &self.fs,
+            &path,
+            base.as_deref(),
+            &ctx.session_dir,
+            &ctx.os_user,
+        )
+        .await;
         Some(PlannedWorktree {
             view: CloseSessionWorktree {
                 path: recorded,
@@ -201,8 +207,7 @@ impl DaemonSessionHost {
                 continue;
             }
             let session_dir = unified_session_dir_path(&ctx.sessions_base, session_id);
-            let Ok(metadata) = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
-            else {
+            let Ok(metadata) = tddy_core::read_session_metadata_on(&*self.fs, &session_dir) else {
                 // A live session whose record cannot be read names no checkout either way.
                 continue;
             };
@@ -239,7 +244,7 @@ impl DaemonSessionHost {
             Err(refusal) => (unavailable(view, refusal.message().to_string()), false),
             Ok(false) => (
                 CloseSessionWorktree {
-                    branch: recorded_branch(&ctx.session_dir),
+                    branch: recorded_branch(&self.fs, &ctx.session_dir),
                     ..view
                 },
                 false,

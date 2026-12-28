@@ -116,7 +116,7 @@ impl WorkQueueRpcHandler {
             if local {
                 let root = staging_root_for(&call.os_user, &self.staging_base_dir);
                 let _ = delete_staged_attachment_on(
-                    &tddy_fs::DiskFs,
+                    self.fs.as_ref(),
                     &root,
                     &staged.staging_id,
                     &staged.file_name,
@@ -170,7 +170,7 @@ impl WorkQueueRpcHandler {
         Ok(
             tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
                 sessions_dir,
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::clone(&self.fs),
             ),
         )
     }
@@ -247,6 +247,7 @@ impl WorkQueueRpcHandler {
                 // The gate is permission-shaped: either the session lends its file, or it is not
                 // the queue's to read.
                 let (scope, session_id) = super::session_file_source::session_file_read_of(
+                    &self.fs,
                     &call.os_user,
                     &self.tddy_data_dir,
                     &call.address.project_id,
@@ -294,7 +295,7 @@ impl WorkQueueRpcHandler {
         if local {
             let resolved = tddy_session_files::host_documents::resolve_host_document_on(
                 &crate::resolved_git()?,
-                &tddy_fs::DiskFs,
+                self.fs.as_ref(),
                 tddy_session_files::host_documents::HostDocumentRoots {
                     os_user: &call.os_user,
                     tddy_data_dir: &self.tddy_data_dir,
@@ -312,8 +313,8 @@ impl WorkQueueRpcHandler {
                     resolved.byte_size
                 )));
             }
-            use tddy_fs::Fs;
-            let bytes = tddy_fs::DiskFs
+            let bytes = self
+                .fs
                 .read(&resolved.path)
                 .map_err(|e| Status::internal(format!("failed to read the file: {e}")))?;
             return Ok((bytes, resolved.byte_size));

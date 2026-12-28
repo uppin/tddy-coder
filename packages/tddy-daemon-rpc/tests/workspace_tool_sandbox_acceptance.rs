@@ -199,6 +199,7 @@ impl CodebaseHost {
         let sessions = tempfile::tempdir().expect("sessions tempdir");
         register_project(sessions.path(), repo.path());
         let service = test_service(
+            tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
@@ -280,7 +281,7 @@ impl CodebaseHost {
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
         let dir = unified_session_dir_path(self.sessions.path(), session_id);
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .expect(".session.yaml must be readable")
     }
 
@@ -293,6 +294,7 @@ impl CodebaseHost {
     /// jail registered for it.
     fn after_a_daemon_restart(&self) -> TestDaemon {
         test_service(
+            tddy_fs_testing::disk_fs(),
             self.sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         )

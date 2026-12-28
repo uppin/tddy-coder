@@ -288,6 +288,7 @@ impl tddy_sandbox_runner::HostRpcHandler for DaemonRpcHandler {
             }
             (tddy_tool_engine::EXEC_TOOL_SERVICE, "ListExecTools") => tddy_rpc::RpcResult::Unary(
                 super::svc_list_exec_tools_wiring::list_exec_tools_from_jail(
+                    &conn.fs,
                     &self.bound,
                     payload,
                     &super::svc_list_exec_tools_wiring::start_choices(

@@ -116,7 +116,7 @@ fn a_config() -> (tddy_daemon_kernel::config::DaemonConfig, tempfile::TempDir) {
     )
     .unwrap();
     (
-        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap(),
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap(),
         dir,
     )
 }
@@ -131,6 +131,7 @@ fn a_service(sessions_base: PathBuf) -> TestDaemon {
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == TOKEN).then(|| "u".to_string()));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base,
@@ -140,7 +141,7 @@ fn a_service(sessions_base: PathBuf) -> TestDaemon {
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }
@@ -153,7 +154,7 @@ fn a_pr_stack_orchestrator_recording_its_repo_only_in_session_metadata(
 ) {
     let dir = an_orchestrator_dir(sessions_base);
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &a_session_metadata()
             .with_session_id(ORCHESTRATOR)
@@ -168,7 +169,7 @@ fn a_pr_stack_orchestrator_recording_its_repo_only_in_session_metadata(
 fn a_pr_stack_orchestrator_recording_no_repo_at_all(sessions_base: &Path) {
     let dir = an_orchestrator_dir(sessions_base);
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &a_session_metadata()
             .with_session_id(ORCHESTRATOR)
@@ -182,7 +183,7 @@ fn an_orchestrator_dir(sessions_base: &Path) -> PathBuf {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(ORCHESTRATOR);
     std::fs::create_dir_all(&dir).unwrap();
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &a_changeset().with_recipe("pr-stack").build(),
     )

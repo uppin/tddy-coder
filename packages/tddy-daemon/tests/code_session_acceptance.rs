@@ -60,6 +60,7 @@ fn the_entry_for(
     index_daemon: IndexDaemonRegistry,
 ) -> tddy_rpc::ServiceEntry {
     build_code_navigation_entry(CodeNavigationServiceImpl::new(
+        tddy_fs_testing::disk_fs(),
         Arc::new(project.worktree_service.clone()),
         Some(Arc::new(index_daemon) as Arc<dyn IndexChannelSource>),
     ))

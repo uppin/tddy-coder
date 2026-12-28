@@ -30,6 +30,7 @@ fn a_host_built_without_rpc_families_reports_the_missing_wiring() {
     // Given a host nobody installed the families on
     let sessions = tempfile::tempdir().expect("a sessions base");
     let daemon = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -56,6 +57,7 @@ fn a_host_given_rpc_families_hands_back_the_ones_it_was_given() {
     let sessions = tempfile::tempdir().expect("a sessions base");
     let families: Arc<dyn DaemonRpcFamilies> = Arc::new(SomeRpcFamilies);
     let host = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     )

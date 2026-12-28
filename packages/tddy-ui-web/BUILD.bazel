@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_package")
 
 tddy_web_package(
     name = "tddy-ui-web",
@@ -42,5 +42,18 @@ tddy_web_package(
     test_types = [
         "bun",
         "cypress",
+    ],
+)
+
+# The Vite config's plugins and the specs' imports, beside what `:code_for_tests` carries.
+tddy_component_tests(
+    name = "tddy-ui-web",
+    npm_deps = [
+        "@tailwindcss/vite",
+        "@vitejs/plugin-react",
+        "react",
+        "react-dom",
+        "shadcn",
+        "vite",
     ],
 )

@@ -174,6 +174,7 @@ impl tddy_terminal_rpc::session::TerminalSession for SandboxTerminalSession {
 /// checks remain the caller's responsibility — this store only resolves the live terminal.
 #[derive(Clone)]
 pub struct DaemonTerminalSessionStore {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: Arc<CliSessionManager>,
     sandboxes: Arc<SandboxSessionManager>,
     /// The jails of sandboxed sessions' jailed shell tabs (`#session-liveness` 5/8).
@@ -209,8 +210,13 @@ impl tddy_daemon_kernel::live_sessions::HeldSessions for DaemonTerminalSessionSt
 
 impl DaemonTerminalSessionStore {
     /// A store over `manager` and `sandboxes`, holding no tab jails until [`Self::with_tab_jails`].
-    pub fn new(manager: Arc<CliSessionManager>, sandboxes: Arc<SandboxSessionManager>) -> Self {
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        manager: Arc<CliSessionManager>,
+        sandboxes: Arc<SandboxSessionManager>,
+    ) -> Self {
         DaemonTerminalSessionStore {
+            fs,
             manager,
             sandboxes,
             tab_jails: Arc::new(TabJails::new()),
@@ -257,7 +263,7 @@ impl DaemonTerminalSessionStore {
         // The stop itself lives in the launch topic, over this store's own holders: resolve the
         // target here, then run the shared task path.
         let target = tddy_agent_launch::stop_target::StopTarget::resolve(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.manager,
             &self.sandboxes,
             os_user,
@@ -281,7 +287,7 @@ impl DaemonTerminalSessionStore {
             session_id,
             cause,
             tddy_agent_launch::terminate_task::TerminateAgent {
-                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                fs: std::sync::Arc::clone(&self.fs),
                 target,
                 grace: termination.grace,
                 cli: Arc::clone(&self.manager),
@@ -336,7 +342,7 @@ impl DaemonTerminalSessionStore {
         signal: i32,
     ) -> Result<String, tddy_rpc::Status> {
         tddy_agent_launch::svc_signal_delete_session::signal_held_session(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.manager,
             &self.sandboxes,
             session_dir,

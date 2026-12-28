@@ -118,7 +118,7 @@ fn a_workspace_request() -> StartSessionRequest {
 fn worktree_path_of(sessions_base: &Path, session_id: &str) -> PathBuf {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("session metadata must be readable");
     PathBuf::from(
         metadata
@@ -181,7 +181,7 @@ fn an_agent_on_another_daemon() -> SplitAgentPlacement {
 fn paired_agent_of(sessions_base: &Path, session_id: &str) -> (Option<String>, Option<String>) {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("session metadata must be readable");
     (metadata.agent_daemon_instance_id, metadata.agent_session_id)
 }
@@ -197,6 +197,7 @@ async fn a_workspace_session_is_created_under_the_session_id_the_caller_chose() 
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -231,6 +232,7 @@ async fn a_caller_chosen_session_id_that_is_already_taken_is_refused() {
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -275,6 +277,7 @@ async fn a_caller_chosen_session_id_is_refused_for_a_session_type_that_does_not_
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -313,6 +316,7 @@ async fn a_caller_chosen_session_id_that_is_not_a_safe_path_segment_is_refused()
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -348,6 +352,7 @@ async fn a_workspace_session_asking_for_a_new_branch_without_a_name_is_refused()
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -385,6 +390,7 @@ async fn a_workspace_session_with_an_unrecognized_branch_intent_is_refused() {
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -422,6 +428,7 @@ async fn a_workspace_session_with_no_branch_intent_still_gets_a_generated_branch
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -453,6 +460,7 @@ async fn a_workspace_session_cuts_its_new_branch_from_the_projects_configured_de
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), Some("origin/release"));
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -490,6 +498,7 @@ async fn a_workspace_session_records_the_agent_session_it_holds_the_worktree_for
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -521,6 +530,7 @@ async fn a_workspace_session_nobody_named_an_agent_for_is_paired_with_none() {
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -548,6 +558,7 @@ async fn a_split_agent_placement_is_refused_for_a_session_type_that_does_not_sup
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -586,6 +597,7 @@ async fn a_split_agent_placement_naming_a_daemon_but_no_session_is_refused() {
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path(), None);
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -632,6 +644,7 @@ async fn a_workspace_start_that_fails_after_seeding_leaves_no_agent_on_the_roste
     register_project(sessions_tmp.path(), repo.path(), None);
     an_agent_def_on_this_host(sessions_tmp.path(), "fastcontext");
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );

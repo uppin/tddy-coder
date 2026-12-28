@@ -25,12 +25,13 @@ pub const SESSIONS_PAGE_SIZE: usize = 10;
 
 /// Parent-picker page rows for chain workflow: newest first, excluding one session id (typically the child).
 pub fn parent_candidates_page_for_chain_picker(
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     exclude_session_id: &str,
 ) -> anyhow::Result<Vec<tddy_session_lifecycle::session_reader::SessionEntry>> {
     // The picker lists candidates by creation time and never reads whether one is live.
     let mut parent_candidates = tddy_session_lifecycle::session_reader::list_sessions_in_dir_on(
-        &tddy_fs::DiskFs,
+        fs,
         sessions_base,
         &tddy_daemon_kernel::live_sessions::LiveSessions::none(),
     )?;

@@ -62,7 +62,7 @@ fn load_config(yaml: &str, os_user: &str) -> DaemonConfig {
         ),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// The host a test runs against: its data dir, the repos base clones land under, and the OS
@@ -133,6 +133,7 @@ repos_base_path: "{repos}"
         let eligible: Arc<dyn EligibleDaemonSource> =
             Arc::new(LocalOnlyEligibleDaemonSource::for_config(&config));
         TestDaemon::from_host(DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             tddy_data_dir,
@@ -152,7 +153,7 @@ repos_base_path: "{repos}"
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_session_lifecycle::test_util::builtin_coding_agents(),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         ))
     }

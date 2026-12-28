@@ -83,6 +83,7 @@ fn service_with_known_remote_peer(config: DaemonConfig, sessions_base: PathBuf) 
         common_room_livekit_room: room_slot,
     };
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_resolver(sessions_base.clone()),
         sessions_base,
@@ -92,7 +93,7 @@ fn service_with_known_remote_peer(config: DaemonConfig, sessions_base: PathBuf) 
         tddy_daemon_livekit::peer_routing::peer_routing_over(&config, Some(discovery)),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }
@@ -207,6 +208,7 @@ async fn execute_tool_with_unknown_remote_instance_id_returns_invalid_argument()
     // Given — service has no eligible daemon source (only local is reachable)
     let sessions_tmp = tempfile::tempdir().unwrap();
     let service = TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_config(),
         sessions_resolver(sessions_tmp.path().to_path_buf()),
         sessions_tmp.path().to_path_buf(),
@@ -216,7 +218,7 @@ async fn execute_tool_with_unknown_remote_instance_id_returns_invalid_argument()
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&test_config()), // no livekit discovery
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     ));
 
@@ -225,7 +227,9 @@ async fn execute_tool_with_unknown_remote_instance_id_returns_invalid_argument()
         .execute_tool(Request::direct(ExecuteToolRequest {
             session_token: TEST_TOKEN.to_string(),
             session_id: NONEXISTENT_SESSION_ID.to_string(),
-            tool_name: "Read".to_string(),
+            tool_name: "
+Read"
+                .to_string(),
             args_json: r#"{"path":"file.txt"}"#.to_string(),
             daemon_instance_id: "totally-unknown-daemon".to_string(), // not in eligible list,
             conversation_id: String::new(),
@@ -287,6 +291,7 @@ async fn list_exec_tools_with_unknown_instance_id_returns_invalid_argument() {
     // Given — service has no eligible daemon source
     let sessions_tmp = tempfile::tempdir().unwrap();
     let service = TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_config(),
         sessions_resolver(sessions_tmp.path().to_path_buf()),
         sessions_tmp.path().to_path_buf(),
@@ -296,7 +301,7 @@ async fn list_exec_tools_with_unknown_instance_id_returns_invalid_argument() {
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&test_config()), // no livekit discovery
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     ));
 
@@ -304,7 +309,9 @@ async fn list_exec_tools_with_unknown_instance_id_returns_invalid_argument() {
     let status = service
         .list_exec_tools(Request::direct(ListExecToolsRequest {
             session_token: TEST_TOKEN.to_string(),
-            daemon_instance_id: "totally-unknown-daemon".to_string(),
+            daemon_instance_id: "
+totally-unknown-daemon"
+                .to_string(),
             ..Default::default()
         }))
         .await

@@ -53,6 +53,7 @@ struct RecordingLauncher {
 impl RecordingLauncher {
     fn new() -> Arc<Self> {
         let daemons_own = DaemonCodingAgentLauncher::new(
+            tddy_fs_testing::disk_fs(),
             Arc::new(|_| Ok(None)),
             Arc::new(|launch| {
                 Ok((
@@ -64,7 +65,9 @@ impl RecordingLauncher {
                 ))
             }),
         )
-        .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents());
+        .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents(
+            &tddy_fs_testing::disk_fs(),
+        ));
         Arc::new(Self {
             launches: Mutex::new(Vec::new()),
             served: Mutex::new(Vec::new()),
@@ -180,10 +183,11 @@ fn a_managed_session() -> AManagedSession {
     .expect("metadata");
     metadata.repo_path = Some(worktree.display().to_string());
     metadata.managed_codebase = true;
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("write metadata");
     let launcher = RecordingLauncher::new();
     let service = test_service_with_coding_agent_launcher(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         launcher.clone(),
         tddy_sandbox_testing::a_sandbox_ports(),

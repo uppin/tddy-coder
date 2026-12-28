@@ -147,6 +147,7 @@ fn a_daemon(
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| TEST_USER.to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config,
         sessions_base_resolver,
         sessions_base.to_path_buf(),
@@ -156,7 +157,7 @@ fn a_daemon(
         routing,
         Arc::new(NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     )
 }
@@ -414,6 +415,7 @@ async fn a_clone_coding_agent_of_a_remote_codebase_session_opens_on_its_conversa
         launches: Mutex::new(Vec::new()),
     });
     let service = test_service_with_coding_agent_launcher(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         launcher.clone(),
         std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),

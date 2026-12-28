@@ -14,7 +14,7 @@ use tddy_session_lifecycle::test_util::{builtin_coding_agents, test_config};
 #[test]
 fn a_host_launches_from_the_registry_it_was_constructed_over() {
     // Given the daemon's registry
-    let registry = builtin_coding_agents();
+    let registry = builtin_coding_agents(&tddy_fs_testing::disk_fs());
 
     // When a host is constructed over it
     let host = a_host_over(Arc::clone(&registry));
@@ -28,10 +28,11 @@ fn a_host_launches_from_the_registry_it_was_constructed_over() {
 
 /// A host over `coding_agents` and nothing else of note.
 fn a_host_over(coding_agents: Arc<HostCodingAgents>) -> DaemonSessionHost {
-    let config = test_config();
+    let config = test_config(tddy_fs_testing::disk_fs());
     let base = PathBuf::from("/nonexistent-tddy-home");
     let sessions_base = base.clone();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         base,

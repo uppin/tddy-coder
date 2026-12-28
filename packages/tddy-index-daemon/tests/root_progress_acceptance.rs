@@ -44,6 +44,7 @@ fn a_host_running_fake_lsp(args: Vec<String>) -> tddy_rpc::ServiceEntry {
     allow.allow(LanguageId::RUST, spec);
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
+        git: tddy_workspace_bins::git_stub::git_program(),
         servers: LspRegistry::new(
             allow,
             Arc::new(TaskRegistry::new()),

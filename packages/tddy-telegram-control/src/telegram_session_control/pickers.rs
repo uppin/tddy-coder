@@ -40,7 +40,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     ) -> anyhow::Result<()> {
         self.ensure_authorized(chat_id)?;
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let mut cs = match read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
+        let mut cs = match read_changeset_on(&*self.fs, &session_dir) {
             Ok(c) => c,
             Err(WorkflowError::ChangesetMissing(_)) => Changeset::default(),
             Err(e) => anyhow::bail!("read changeset: {e}"),
@@ -48,7 +48,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         cs.workflow
             .get_or_insert_with(Default::default)
             .branch_worktree_intent = Some(intent);
-        write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+        write_changeset_on(&*self.fs, &session_dir, &cs)
             .map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
         self.send_project_pick_keyboard(chat_id, session_id).await
     }
@@ -103,12 +103,18 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("Telegram workflow spawn is not configured");
         };
         let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
-        let default_ref = default_ref_of(&deps.git, &projects_dir, &project.project_id)?;
+        let default_ref = default_ref_of(&deps.git, &*self.fs, &projects_dir, &project.project_id)?;
         let repo_path = Path::new(&project.main_repo_path);
         if !repo_path.exists() {
             anyhow::bail!("project main repo path does not exist");
         }
-        let remote = remote_of(&deps.git, &projects_dir, &project.project_id, repo_path)?;
+        let remote = remote_of(
+            &deps.git,
+            &*self.fs,
+            &projects_dir,
+            &project.project_id,
+            repo_path,
+        )?;
         let page_peek = match list_recent_remote_branches_skip(
             &deps.git,
             repo_path,
@@ -284,17 +290,24 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("project main repo path does not exist");
         }
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let mut cs = match read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
+        let mut cs = match read_changeset_on(&*self.fs, &session_dir) {
             Ok(c) => c,
             Err(WorkflowError::ChangesetMissing(_)) => Changeset::default(),
             Err(e) => anyhow::bail!("read changeset: {e}"),
         };
         let intent = cs.workflow.as_ref().and_then(|w| w.branch_worktree_intent);
         let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
-        let remote = remote_of(&deps.git, &projects_dir, &project.project_id, repo_path)?;
+        let remote = remote_of(
+            &deps.git,
+            &*self.fs,
+            &projects_dir,
+            &project.project_id,
+            repo_path,
+        )?;
         // Read the routing snapshot before modifying cs — the pending session's agent decides
         // whether its new branch is named here (`branch_name_required`) or by the start.
-        let pre_snap = read_changeset_routing_snapshot(&session_dir).unwrap_or_default();
+        let pre_snap =
+            read_changeset_routing_snapshot_on(&*self.fs, &session_dir).unwrap_or_default();
         let cli_agent = pre_snap
             .session_type
             .as_deref()
@@ -312,7 +325,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                     .selected_branch_to_work_on = None;
             }
             if intent == Some(BranchWorktreeIntent::NewBranchFromBase) {
-                let default_ref = default_ref_of(&deps.git, &projects_dir, &project.project_id)?;
+                let default_ref =
+                    default_ref_of(&deps.git, &*self.fs, &projects_dir, &project.project_id)?;
                 let wf = cs.workflow.get_or_insert_with(Default::default);
                 wf.selected_integration_base_ref = Some(default_ref);
                 wf.selected_branch_to_work_on = None;
@@ -351,7 +365,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 }
             }
         }
-        write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+        write_changeset_on(&*self.fs, &session_dir, &cs)
             .map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
         // Re-apply the raw routing field that write_changeset doesn't know about.
         if let Some(ref st) = pre_snap.session_type {
@@ -441,7 +455,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         &self,
         session_dir: &Path,
     ) -> anyhow::Result<&tddy_coding_agent_specs::CodingAgentSpec> {
-        let session_type = read_changeset_routing_snapshot(session_dir)?
+        let session_type = read_changeset_routing_snapshot_on(&*self.fs, session_dir)?
             .session_type
             .unwrap_or_default();
         self.coding_agents
@@ -458,12 +472,13 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     ) -> anyhow::Result<Option<tddy_session_lifecycle::branch_owner::SessionClaim>> {
         let sessions_base = self.sessions_base.clone();
         let branch = branch.to_string();
+        let fs = std::sync::Arc::clone(&self.fs);
         let live = self.held_sessions.live_sessions().await;
         tokio::task::spawn_blocking(move || {
             tddy_session_lifecycle::branch_owner::find_session_owning_branch(
-                &tddy_fs::DiskFs,
+                &*fs,
                 &tddy_session_lifecycle::session_reader::DaemonSessionListing::new(
-                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    std::sync::Arc::clone(&fs),
                     live,
                 ),
                 &sessions_base,
@@ -557,7 +572,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("project main repo path does not exist");
         }
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let mut cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+        let mut cs = read_changeset_on(&*self.fs, &session_dir)
             .map_err(|e| anyhow::anyhow!("read changeset: {e}"))?;
         let owned_branch = cs
             .workflow
@@ -597,8 +612,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         }
         // `write_changeset` does not know the raw routing marker, so it is re-read first and
         // re-applied after — same as the branch callback.
-        let pre_snap = read_changeset_routing_snapshot(&session_dir).unwrap_or_default();
-        write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+        let pre_snap =
+            read_changeset_routing_snapshot_on(&*self.fs, &session_dir).unwrap_or_default();
+        write_changeset_on(&*self.fs, &session_dir, &cs)
             .map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
         if let Some(ref st) = pre_snap.session_type {
             self.persist_changeset_session_type_marker(&session_dir, st)?;

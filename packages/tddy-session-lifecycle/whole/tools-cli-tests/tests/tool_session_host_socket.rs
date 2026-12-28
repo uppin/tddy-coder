@@ -133,6 +133,7 @@ allowed_tools:
     let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         data_dir.to_path_buf(),
@@ -146,7 +147,7 @@ allowed_tools:
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_credential_vaults(vaults)

@@ -33,7 +33,7 @@ fn a_host_holding_a_two_item_queue() -> (Host, WorkQueueAddress) {
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let queues = SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
@@ -210,7 +210,7 @@ async fn an_item_waits_on_nothing_once_the_item_it_needs_has_merged() {
         .expect("set");
     SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .update(OWNER, |queue| {
         queue.nodes[0].pr_status = Some(tddy_core::changeset::GithubPrStatus {

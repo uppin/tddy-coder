@@ -126,9 +126,11 @@ allowed_tools:
     let config_path = dir.path().join("daemon.yaml");
     std::fs::write(&config_path, yaml).unwrap();
     std::fs::write(std::path::Path::new(&(config_path)).parent().expect("a config directory").join("users.yaml"), format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n")).unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new(stub_binary))],
     );
     (dir, (config, agents))
@@ -163,6 +165,7 @@ fn minimal_service_with_manager(
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -294,7 +297,7 @@ async fn claude_cli_session_metadata_fields_persisted() {
     // sessions_base_resolver returns sessions_tmp.path() directly (no username segment);
     // the daemon appends SESSIONS_SUBDIR ("sessions") and session_id.
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect(".session.yaml must be written for claude-cli session");
 
     assert_eq!(
@@ -450,7 +453,7 @@ async fn claude_cli_session_enrichment_reads_from_metadata() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
     // No changeset.yaml — intentionally absent to test the claude-cli fallback path.
 
     let user = current_os_user();
@@ -464,9 +467,10 @@ async fn claude_cli_session_enrichment_reads_from_metadata() {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new("/bin/cat"))],
     );
 
@@ -565,7 +569,7 @@ async fn claude_cli_session_resume_relaunches_in_worktree() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta).unwrap();
 
     let (_cfg_dir, config) = write_config_with_claude_cli_binary("/bin/cat");
     let sessions_base = sessions_tmp.path().join(current_os_user());
@@ -593,7 +597,7 @@ async fn claude_cli_session_resume_relaunches_in_worktree() {
     );
 
     // After resume, metadata must be updated to active with a fresh PID.
-    let updated_meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let updated_meta = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect(".session.yaml must be readable after resume");
     assert_eq!(
         updated_meta.status, "active",
@@ -622,9 +626,10 @@ async fn claude_cli_start_session_requires_model() {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new("/bin/cat"))],
     );
     let service = minimal_service((config, agents), sessions_tmp.path().to_path_buf());
@@ -758,6 +763,7 @@ fn a_host_without_coding_agents(config: DaemonConfig, sessions_base: PathBuf) ->
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| resolved_user.clone()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -849,7 +855,8 @@ fn a_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must load");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must load");
     (dir, config)
 }
 

@@ -138,12 +138,13 @@ fn a_session_with_a_git_worktree() -> ACloneSession {
     }))
     .expect("metadata");
     metadata.repo_path = Some(worktree.display().to_string());
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("write metadata");
     let launcher = Arc::new(RecordingLauncher {
         launches: Mutex::new(Vec::new()),
     });
     let service = test_service_with_coding_agent_launcher(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         launcher.clone(),
         tddy_sandbox_testing::a_sandbox_ports(),

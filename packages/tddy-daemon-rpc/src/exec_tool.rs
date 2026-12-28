@@ -68,6 +68,9 @@ pub struct ExecToolRpcHandler {
     config: DaemonConfig,
     user_resolver: SessionUserResolver,
     tddy_data_dir: PathBuf,
+    /// The filesystem port every session-directory, changeset and project-registry read of the
+    /// exec tools runs through, shared with the host.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// Where this host stages pre-session uploads — a work item file tool's host-document
     /// resolution reads the staged arm from it.
     staging_base_dir: PathBuf,
@@ -210,6 +213,7 @@ impl ExecToolRpcHandler {
             config: host.config().clone(),
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
+            fs: host.fs(),
             staging_base_dir: host.staging_base_dir(),
             peer_routing: host.peer_routing(),
             rpc_activity: host.rpc_activity(),
@@ -382,6 +386,7 @@ mod tests {
         // Given a handler no composition root attached a host service to
         let sessions = tempfile::tempdir().expect("sessions storage");
         let host = tddy_session_lifecycle::test_util::test_host(
+            tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         );
@@ -393,7 +398,10 @@ mod tests {
         // Then it refuses, naming the missing wiring, instead of building a bare service
         // whose listing (SSH config only, no Coder accounts) would silently differ
         match refused {
-            Ok(_) => panic!("an unattached handler must refuse, not fall back"),
+            Ok(_) => panic!(
+                "
+an unattached handler must refuse, not fall back"
+            ),
             Err(status) => assert!(
                 status.message().contains("never attached"),
                 "the refusal names the missing wiring: {}",
@@ -406,7 +414,7 @@ mod tests {
             host.config().clone(),
             host.tddy_data_dir(),
             host.user_resolver(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            tddy_fs_testing::disk_fs(),
         )));
         assert!(handler.host_service().is_ok());
     }

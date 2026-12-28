@@ -27,6 +27,7 @@ use crate::exec_tool::work_queue_tools::RealWorkQueueGithubClients;
 
 /// One record per item that has a session, the worktree its metadata names and whether it is live.
 fn records_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &std::path::Path,
     queue: &WorkQueue,
     live: &tddy_daemon_kernel::live_sessions::LiveSessions,
@@ -37,7 +38,7 @@ fn records_of(
         .filter_map(|item| {
             let session_id = item.session_id.clone()?;
             let dir = tddy_core::unified_session_dir_path(sessions_base, &session_id);
-            let worktree = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            let worktree = tddy_core::read_session_metadata_on(fs.as_ref(), &dir)
                 .ok()
                 .and_then(|meta| meta.repo_path)
                 .filter(|path| !path.is_empty())
@@ -90,6 +91,8 @@ pub(crate) struct GitEnvSource {
         Option<std::sync::Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
     pub(crate) configured_ssh: Option<String>,
+    /// The filesystem port the queue's sessions' records are read through.
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl GitEnvSource {
@@ -120,8 +123,9 @@ impl GitEnvSource {
             }
         };
         Ok(GitEnv {
+            fs: std::sync::Arc::clone(&self.fs),
             projects_dir: store.projects_dir().to_path_buf(),
-            records: records_of(sessions_base, &queue, &live),
+            records: records_of(&self.fs, sessions_base, &queue, &live),
             store,
             project_id: address.project_id.clone(),
             queue_id: address.queue_id.clone(),
@@ -191,7 +195,7 @@ impl FireAction for EngineAction {
             .map_err(|status| status.message().to_string())?;
         let (kind, item_id) = (schedule.kind.clone(), schedule.item_id.clone());
         tokio::task::spawn_blocking(move || match kind {
-            ScheduleKind::Merge { .. } => land_ops::merge_item(&env, &item_id).map(drop),
+            ScheduleKind::Merge { .. } => land_ops::merge_item(&env.fs, &env, &item_id).map(drop),
             ScheduleKind::Propagate => land_ops::propagate_item(&env, &item_id, None, false)
                 .map(drop)
                 .map_err(|refusal| format!("{item_id} was not propagated — {refusal}")),
@@ -301,9 +305,16 @@ impl WorkQueueRpcHandler {
     /// straight through their vault, which needs no token at all.
     pub(super) fn git_env_source_for(&self, armer: &Armer) -> GitEnvSource {
         GitEnvSource {
-            identity: armer.identity(self.credential_vaults.clone(), self.user_resolver.clone()),
+            identity: armer.identity(
+                &self.fs,
+                self.credential_vaults.clone(),
+                self.user_resolver.clone(),
+            ),
             github_cli: self.github_cli.clone(),
-            clients: std::sync::Arc::new(RealWorkQueueGithubClients),
+            fs: std::sync::Arc::clone(&self.fs),
+            clients: std::sync::Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::clone(
+                &self.fs,
+            ))),
             terminals: self.terminals.clone(),
             notification_bus: self.notification_bus.clone(),
             git_key_gate: self.git_key_gate.clone(),
@@ -335,6 +346,7 @@ impl WorkQueueRpcHandler {
         };
         let armer = self.armer_of(session_token);
         super::schedule_watch::after_arming(super::schedule_watch::WatchInputs {
+            fs: std::sync::Arc::clone(&self.fs),
             source: self.git_env_source_for(&armer),
             pull_requests: std::sync::Arc::clone(&self.pull_requests),
             store: self.stack_store(&sessions_base),
@@ -422,6 +434,7 @@ impl WorkQueueRpcHandler {
         let (sessions_base, queue, trunk) = self.read_queue_and_trunk(&call)?;
         let store = self.stack_store(&sessions_base);
         let held_up = ScheduleCtx {
+            fs: &self.fs,
             store: &store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &call.os_user,
@@ -437,11 +450,12 @@ impl WorkQueueRpcHandler {
         .await;
         let env = self.git_env_of(&call, &req.session_token).await?;
         let (from, to) = (req.from_wave, req.to_wave);
-        let report =
-            tokio::task::spawn_blocking(move || land_ops::land_range(&env, from, to, &held_up))
-                .await
-                .map_err(|e| Status::internal(format!("the land failed to finish: {e}")))?
-                .map_err(Status::failed_precondition)?;
+        let report = tokio::task::spawn_blocking(move || {
+            land_ops::land_range(&env.fs, &env, from, to, &held_up)
+        })
+        .await
+        .map_err(|e| Status::internal(format!("the land failed to finish: {e}")))?
+        .map_err(Status::failed_precondition)?;
         let step = |item_id: &str, outcome: &str, detail: String| LandStepView {
             item_id: item_id.to_string(),
             outcome: outcome.to_string(),

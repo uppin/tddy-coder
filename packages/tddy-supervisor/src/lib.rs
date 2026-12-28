@@ -81,11 +81,14 @@ pub use socket::{
 };
 pub use supervisor::Supervisor;
 
-/// Run the supervisor: load config, start declared services, serve the privileged socket, and
-/// return once a shutdown signal has been handled.
-pub async fn run(config_path: &Path) -> anyhow::Result<()> {
+/// Run the supervisor through `fs`: load config, start declared services, serve the privileged
+/// socket, and return once a shutdown signal has been handled.
+pub async fn run_on(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    config_path: &Path,
+) -> anyhow::Result<()> {
     let config = Arc::new(
-        config::SupervisorConfig::load(config_path)
+        config::SupervisorConfig::load_on(&*fs, config_path)
             .map_err(|error| anyhow::anyhow!("{}: {error}", config_path.display()))?,
     );
 
@@ -99,9 +102,10 @@ pub async fn run(config_path: &Path) -> anyhow::Result<()> {
     // Every fork in the process goes through this one thread, and it must outlive every child it
     // creates — see `spawn_broker::fork_broker::ForkBroker`.
     let forks = Arc::new(crate::spawn_broker::fork_broker::ForkBroker::start()?);
-    let supervisor = Supervisor::new(&config, Arc::clone(&forks))?;
-    let cgroups = CgroupBroker::new(
-        cgroup_broker::resolve_cgroup_base(&config.cgroup)?,
+    let supervisor = Supervisor::new(std::sync::Arc::clone(&fs), &config, Arc::clone(&forks))?;
+    let cgroups = CgroupBroker::new_on(
+        std::sync::Arc::clone(&fs),
+        cgroup_broker::resolve_cgroup_base_on(&*fs, &config.cgroup)?,
         config.cgroup.clone(),
     );
     // Before any child exists, and before the first scope is asked for. The supervisor has to leave
@@ -118,7 +122,7 @@ pub async fn run(config_path: &Path) -> anyhow::Result<()> {
     // Bind before the first service starts. The socket appearing is what tells the rest of the
     // host that this supervisor is up, and binding first means a failure to bind cannot leave
     // orphaned services behind.
-    let listener = crate::server::listener::bind_privileged_listener(&config.socket)?;
+    let listener = crate::server::listener::bind_privileged_listener_on(&*fs, &config.socket)?;
 
     let (reaper, _users_watch) = start_reaper_and_users_watch(child_exited, &supervisor)?;
 
@@ -181,6 +185,7 @@ fn start_reaper_and_users_watch(
     }
     let _users_watch = match supervisor.users_config().map(|users| users.file.clone()) {
         Some(users_file) => Some(crate::users_watch::UsersWatch::spawn(
+            std::sync::Arc::clone(&supervisor.fs),
             &users_file,
             supervisor.current_users(),
             Arc::new(SupervisorUsersSink {

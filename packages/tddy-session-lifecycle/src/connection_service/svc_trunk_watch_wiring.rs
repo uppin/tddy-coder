@@ -223,14 +223,10 @@ fn project_account_token(
             &subscription.project_id,
         )
         .ok_or_else(|| "the project's row cannot be read".to_string())?;
-    SessionAccountAccess::for_subject(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-        vaults.get(),
-        subject,
-    )
-    .acting_token(&row.accounts)
-    .map(|acting| acting.token)
-    .map_err(|refusal| refusal.to_string())
+    SessionAccountAccess::for_subject(&host.fs, vaults.get(), subject)
+        .acting_token(&row.accounts)
+        .map(|acting| acting.token)
+        .map_err(|refusal| refusal.to_string())
 }
 
 /// The GitHub repository `row`'s remote names.
@@ -310,7 +306,7 @@ impl TrunkSource for HostTrunkSource {
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         let trunk_ref = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &git,
-            &tddy_fs::DiskFs,
+            &*self.host.fs,
             &projects_dir,
             &subscription.project_id,
         )
@@ -473,7 +469,7 @@ impl SessionPullRequests for DaemonSessionHost {
     ) -> Option<PullRequestSummary> {
         let watching = self.installs.trunk_watching.as_ref()?;
         let (_, row) = super::service_util::find_registered_project(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.tddy_data_dir,
             os_user,
             project_id,

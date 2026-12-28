@@ -104,11 +104,12 @@ impl DaemonStackGitTools {
         let project_id = caller.project_id.clone();
         let queue_for_git = queue.clone();
         let group_id_for_git = group_id.to_string();
+        let fs = std::sync::Arc::clone(&self.fs);
         let (trunk, branch, holder) = tokio::task::spawn_blocking(move || {
-            let project = find_project_on(&tddy_fs::DiskFs, &projects_dir, &project_id)
+            let project = find_project_on(fs.as_ref(), &projects_dir, &project_id)
                 .map_err(|e| format!("project {project_id} could not be read: {e:#}"))?
                 .ok_or_else(|| format!("project {project_id} is not registered on this host"))?;
-            let trunk = git_work::project_default_branch(&projects_dir, &project);
+            let trunk = git_work::project_default_branch(&fs, &projects_dir, &project);
             let member = brief_members(&queue_for_git, &group_id_for_git, &trunk)
                 .into_iter()
                 .find(|member| member.item_id == member_id)
@@ -167,7 +168,7 @@ impl DaemonStackGitTools {
             &self.sessions_base,
             &caller.session_id,
         );
-        let caller_meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir).ok();
+        let caller_meta = tddy_core::read_session_metadata_on(self.fs.as_ref(), &caller_dir).ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

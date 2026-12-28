@@ -211,7 +211,7 @@ use tddy_task::{Retention, TaskHandle};
 /// [`a_world`] whose host-a gives a stopped agent `grace_secs` after SIGTERM.
 async fn a_world_with_a_grace_of(grace_secs: u64) -> World {
     let peers = Arc::new(InProcessPeers::default());
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.session_stop.grace_secs = grace_secs;
     let a = a_host_configured(HOST_A, &peers, config);
     let b = a_host(HOST_B, &peers);

@@ -140,7 +140,7 @@ fn a_daemon_named(
     sessions_base: &Path,
     peers: Arc<InProcessPeers>,
 ) -> TestDaemon {
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.daemon_instance_id = Some(instance_id.to_string());
     let base = sessions_base.to_path_buf();
     let routing = PeerRouting::new(
@@ -149,6 +149,7 @@ fn a_daemon_named(
         Some(CommonRoom::new(peers, &config)),
     );
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         sessions_base.to_path_buf(),
@@ -158,7 +159,7 @@ fn a_daemon_named(
         routing,
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
     let daemon = TestDaemon::from_host(host);
@@ -254,7 +255,7 @@ impl Host {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -266,10 +267,14 @@ impl Host {
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
-            .unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &meta,
+        )
+        .unwrap();
     }
 }
 
@@ -603,7 +608,7 @@ impl TwoHosts {
             self.a.sessions.path(),
             &self.on_a,
         );
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &model)
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &model)
             .expect("session metadata");
         meta.session_id = SPLIT_AGENT_HALF.to_string();
         meta.session_type = Some("claude-cli".to_string());
@@ -617,8 +622,12 @@ impl TwoHosts {
             SPLIT_AGENT_HALF,
         );
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
-            .unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &meta,
+        )
+        .unwrap();
         SPLIT_AGENT_HALF.to_string()
     }
 }
@@ -709,9 +718,10 @@ async fn a_session_with_no_worktree_and_no_codebase_is_still_refused_by_worktree
         world.a.sessions.path(),
         &world.on_a,
     );
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.repo_path = None;
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
 
     // When the home session diffs it
     let diff = world

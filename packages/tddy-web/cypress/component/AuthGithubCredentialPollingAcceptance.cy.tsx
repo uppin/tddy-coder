@@ -9,7 +9,7 @@
  * PRD: docs/ft/web/expired-github-login-indicator.md
  */
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { AuthService, GitHubCredentialState } from "tddy-client-web/gen/auth_pb";
 import { AuthProvider, useAuthContext } from "../../src/app/auth/authProvider";
@@ -25,13 +25,21 @@ import {
 const BAD_CREDENTIALS =
   "GitHub API GET https://api.github.com/repos/o/r/pulls/1 returned HTTP 401: Bad credentials";
 
-/** Renders the auth state's view of the GitHub credential. */
+/**
+ * Renders the auth state's view of the GitHub credential.
+ *
+ * "signed-in" is state of the probe's own, set in an effect. React runs every effect of a commit
+ * before it renders again, so when the text shows, the provider has installed its 60 s poll and its
+ * focus listener, which it does in an effect of the commit that signed in.
+ */
 function CredentialProbe() {
   const { isAuthenticated, githubCredentialProblem } = useAuthContext();
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => setSignedIn(isAuthenticated), [isAuthenticated]);
   return (
     <>
       <div data-testid="credential-probe-auth">
-        {isAuthenticated ? "signed-in" : "signed-out"}
+        {signedIn ? "signed-in" : "signed-out"}
       </div>
       <div data-testid="credential-probe-problem">{githubCredentialProblem}</div>
     </>
@@ -39,6 +47,9 @@ function CredentialProbe() {
 }
 
 const credentialProbe = {
+  /** Waits until the operator is signed in, and so the polling has started. */
+  expectSignedIn: () =>
+    cy.get("[data-testid='credential-probe-auth']", { timeout: 5000 }).should("have.text", "signed-in"),
   problem: () => cy.get("[data-testid='credential-probe-problem']", { timeout: 5000 }),
 };
 
@@ -100,6 +111,7 @@ describe("AuthProvider — GitHub credential polling", () => {
     mountTheProbe(aCredentialScriptBackend([false, true]));
 
     // When the 60 s poll fires
+    credentialProbe.expectSignedIn();
     credentialProbe.problem().should("have.text", "");
     cy.tick(60_000);
 
@@ -112,6 +124,7 @@ describe("AuthProvider — GitHub credential polling", () => {
     cy.window().then(givenStoredTokens);
     const backend = aCredentialScriptBackend([false, true]);
     mountTheProbe(backend);
+    credentialProbe.expectSignedIn();
     credentialProbe.problem().should("have.text", "");
 
     // When the tab regains focus

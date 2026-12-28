@@ -49,9 +49,11 @@ fn write_config_with_claude_cli_binary(
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new(stub_binary))],
     );
     (dir, (config, agents))
@@ -74,6 +76,7 @@ fn minimal_service_with_manager(
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -168,8 +171,8 @@ async fn start_with_ssh_config_host_materializes_a_remote_worktree_path_on_metad
 
     // Then
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let metadata =
-        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
+    let metadata = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect(".session.yaml must exist");
     assert_eq!(
         metadata.ssh_config_host.as_deref(),
         Some(SSH_ALIAS),

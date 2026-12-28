@@ -106,7 +106,7 @@ fn write_claude_cli_session(session_dir: &std::path::Path, initial_activity_stat
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta).unwrap();
 }
 
 fn tracked_with_bound_chat() -> SharedTelegramTrackedSessionCoordinator {
@@ -154,6 +154,7 @@ fn a_service_with_both_subscribers(
         .with_subscriber(indicators);
 
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         a_daemon_config(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -167,7 +168,7 @@ fn a_service_with_both_subscribers(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_session_notification_bus(Arc::new(bus))
 }

@@ -18,6 +18,8 @@ use super::{RecordingGithubClient, WorkQueueGithub, WorkQueueGithubClients};
 
 /// The project, its repository and its account, for one stack-tool call.
 pub(super) struct GithubSource {
+    /// The filesystem port the project's row is read through.
+    pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The host's `projects.yaml` directory (also the stack store's).
     pub(super) projects_dir: PathBuf,
     pub(super) project_id: String,
@@ -31,7 +33,7 @@ pub(super) struct GithubSource {
 
 impl GithubSource {
     fn project(&self) -> Result<ProjectData, String> {
-        find_project_on(&tddy_fs::DiskFs, &self.projects_dir, &self.project_id)
+        find_project_on(self.fs.as_ref(), &self.projects_dir, &self.project_id)
             .map_err(|e| format!("project {} could not be read: {e:#}", self.project_id))?
             .ok_or_else(|| format!("project {} is not registered on this host", self.project_id))
     }
@@ -77,7 +79,7 @@ impl GithubSource {
     pub(super) fn default_branch(&self) -> Result<String, String> {
         effective_integration_base_ref_for_project(
             &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.projects_dir,
             &self.project_id,
         )

@@ -233,6 +233,7 @@ fn a_crash_after_the_first_member_of(fixture: &AFixtureWorkspace, plan: &Path) {
         .expect("the pre-image is journalled");
     runner::commit_operation(
         &tddy_fs_testing::DiskFs,
+        &tddy_workspace_bins::git_stub::git_program(),
         0,
         Some(&first),
         &Resolution::of(the_rename_of_level_to_tier()),

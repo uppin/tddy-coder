@@ -502,7 +502,10 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
+            options: &Options::new(
+                Arc::new(tddy_fs_testing::DiskFs),
+                tddy_workspace_bins::git_stub::git_program(),
+            ),
         };
 
         // When the next member fails to resolve
@@ -544,7 +547,10 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
+            options: &Options::new(
+                Arc::new(tddy_fs_testing::DiskFs),
+                tddy_workspace_bins::git_stub::git_program(),
+            ),
         };
 
         // When the caller stops waiting
@@ -591,7 +597,10 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
+            options: &Options::new(
+                Arc::new(tddy_fs_testing::DiskFs),
+                tddy_workspace_bins::git_stub::git_program(),
+            ),
         };
         let outcome = open.finish(&gate, &mut journal, &SpawnRecorder::discard());
 

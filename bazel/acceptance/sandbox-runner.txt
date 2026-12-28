@@ -8,7 +8,7 @@ test  //packages/tddy-model-registry:test-model_registry_reserved_names_unit
 test  //packages/tddy-model-registry:test-model_registry_store_unit
 test  //packages/tddy-model-registry:test-ollama_provider_client_integration
 build //packages/tddy-sandbox-runner:tddy-sandbox-runner
-build //packages/tddy-sandbox-runner:bin-tddy-sandbox-runner
+build //packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole
 test  //packages/tddy-sandbox-runner:tddy-sandbox-runner-unit
 test  //packages/tddy-sandbox-runner:test-egress_allowlist_relay_acceptance
 test  //packages/tddy-sandbox-runner:test-fs_port

@@ -62,7 +62,8 @@ allowed_tools:
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -78,6 +79,7 @@ fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessio
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,
@@ -462,10 +464,13 @@ async fn sandboxed_session_child_is_alive_after_demo_tui_start() {
         .into_inner()
         .session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let pid = tddy_core::session_metadata::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
-        .expect("metadata")
-        .pid
-        .expect("pid");
+    let pid = tddy_core::session_metadata::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+    )
+    .expect("metadata")
+    .pid
+    .expect("pid");
 
     tokio::time::sleep(Duration::from_millis(300)).await;
 

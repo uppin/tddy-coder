@@ -1,11 +1,11 @@
 //! `#fs-port`: this crate reaches disk only through the filesystem port (`tddy-fs`).
 
-use tddy_fs::Fs;
+use tddy_fs_testing::Fs;
 
 #[test]
 fn conversation_directories_are_listed_through_the_fs_port() {
     // Given — conversation worktrees that exist only in memory, plus a file that is none.
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let directory = std::path::Path::new("/sessions/s-1/conversations");
     fs.create_dir_all(&directory.join("b"))
         .expect("conversation b");

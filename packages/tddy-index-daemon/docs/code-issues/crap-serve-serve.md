@@ -1,11 +1,12 @@
 # crap: serve
 
-**Location:** `packages/tddy-index-daemon/src/serve.rs:32` — `serve`
+**Location:** `packages/tddy-index-daemon/whole/src/serve.rs:32` — `serve`
 **Category:** crap
 **Detected:** 2026-12-06 by `tddy-tools analyze` (coverage + CRAP), during PR #1155's `/green-yolo` code-issues gate
 **Metrics:** CRAP 72 · complexity 8 · 0% in-process coverage · threshold CRAP > 30 (the standard cut-off; this repo sets none) · crate join rate 72.0% (744 / 1033)
 **Restructure:** ordinary work — see *What would close it*; no split implied
 **Status:** Open — **unclaimed**
+**Moved:** 2026-12-28 from `packages/tddy-index-daemon/src/` to the binary\'s wiring part, `packages/tddy-index-daemon/whole/src/`; not re-measured.
 
 ## Measurement history
 

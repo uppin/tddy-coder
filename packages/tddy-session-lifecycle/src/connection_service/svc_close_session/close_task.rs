@@ -74,6 +74,7 @@ impl TaskBody for CloseTask {
         // `started` is refused naming this task.
         reservation.runs_as(&task_id);
         let mut run = CloseRun {
+            fs: std::sync::Arc::clone(&host.fs),
             host,
             ctx,
             confirmed,
@@ -119,6 +120,7 @@ impl TaskBody for CloseTask {
 
 /// A close as it runs: the steps it streamed that failed or were skipped, in order.
 struct CloseRun {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     host: DaemonSessionHost,
     ctx: CloseContext,
     confirmed: bool,
@@ -424,6 +426,7 @@ impl CloseRun {
                 root,
             } => {
                 super::worktree_reads::remove_conversation_worktree_without_base_for_user(
+                    &self.fs,
                     &self.ctx.os_user,
                     session_worktree,
                     root,
@@ -537,7 +540,7 @@ impl CloseRun {
     fn record_the_removal(&mut self) {
         let session_id = self.ctx.session_id.clone();
         match tddy_worktree_service::worktree_removed_marker::record_worktree_removed_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.ctx.session_dir,
         ) {
             Ok(()) => self.done(

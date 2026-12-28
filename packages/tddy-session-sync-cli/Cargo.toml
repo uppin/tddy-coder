@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 tddy-fs = { path = "../tddy-fs" }
+# Resolves the git the sync runs: the program entry point owns the resolution.
+tddy-git-exec = { path = "../tddy-git-exec" }
 clap = { version = "4", features = ["derive", "env"] }
 env_logger = "0.11"
 tddy-livekit = { path = "../tddy-livekit" }

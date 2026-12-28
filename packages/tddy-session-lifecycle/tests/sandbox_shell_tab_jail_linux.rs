@@ -142,7 +142,7 @@ async fn a_daemon_with_a_sandboxed_session() -> ADaemonWithASandboxedSession {
         .into_inner()
         .session_id;
     let metadata = read_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &sessions_dir.path().join("sessions").join(&session_id),
     )
     .expect("the session is recorded");
@@ -265,7 +265,8 @@ fn a_daemon_config() -> (tempfile::TempDir, DaemonConfig) {
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 
@@ -328,6 +329,7 @@ fn a_session_host(
     let user_resolver: UserResolver =
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     let host = Arc::new(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         tddy_data_dir,

@@ -355,4 +355,3 @@ fn pull_in_link_target(
     }
     Ok(())
 }
-

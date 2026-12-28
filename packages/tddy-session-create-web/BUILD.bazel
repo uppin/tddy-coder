@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_package")
 
 # The start-session form's fields, which `tddy-tool-engine`'s `start_session_args_parity` reads.
 exports_files(
@@ -34,4 +34,19 @@ tddy_web_package(
     tests_not_type_checked = "docs/dev/todo/2026-11-07-session-create-web-specs-do-not-typecheck.md",
     # The boundary test reads the rule the packages share (scripts/web-package-boundary).
     test_data = ["//scripts:web-package-boundary"],
+)
+
+tddy_component_tests(
+    name = "tddy-session-create-web",
+    deps = ["//packages/tddy-connectrpc-testkit"],
+    extra_npm = [
+        # The theme of tddy-ui-web imports it from ui-web's own node_modules.
+        "//packages/tddy-ui-web:node_modules/shadcn",
+    ],
+    npm_deps = [
+        "@connectrpc/connect-web",
+        "@tailwindcss/vite",
+        "@vitejs/plugin-react",
+        "vite",
+    ],
 )

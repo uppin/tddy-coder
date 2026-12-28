@@ -32,19 +32,20 @@ async fn a_captured_agent_raises_an_attention_notification_naming_the_capture() 
     let session_dir = unified_session_dir_path(&sessions_base, SESSION);
     std::fs::create_dir_all(&session_dir).unwrap();
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_session_metadata()
             .with_session_id(SESSION)
             .without_pid()
             .build(),
     );
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.session_stop.grace_secs = 1;
     let recorder = Arc::new(RecordingSessionNotificationSubscriber::new());
     let bus = SessionNotificationBus::new().with_subscriber(Arc::clone(&recorder));
     let host = Arc::new(
         test_host_with_config(
+            tddy_fs_testing::disk_fs(),
             sessions_base,
             config,
             tddy_sandbox_testing::a_sandbox_ports(),

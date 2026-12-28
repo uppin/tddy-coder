@@ -51,7 +51,7 @@ fn a_split_session_whose_codebase_read_may_take(budget_secs: u64) -> ASplitSessi
         .expect("the guidance file");
     a_codebase_session_in(data_dir.path(), checkout.path());
 
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.daemon_instance_id = Some(THIS_HOST.to_string());
     config.spawn_worker_request_timeout_secs = budget_secs;
     let base = data_dir.path().to_path_buf();
@@ -60,6 +60,7 @@ fn a_split_session_whose_codebase_read_may_take(budget_secs: u64) -> ASplitSessi
     let users: tddy_daemon_kernel::SessionUserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| TEST_USER.to_string()));
     let service = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base,
         data_dir.path().to_path_buf(),
@@ -69,7 +70,7 @@ fn a_split_session_whose_codebase_read_may_take(budget_secs: u64) -> ASplitSessi
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        crate::test_util::builtin_coding_agents(),
+        crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
     ASplitSession {

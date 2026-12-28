@@ -52,6 +52,7 @@ impl AgentCatalog for DefsResolvableFromThisDaemon {
 /// peer the entry will name.
 pub(crate) struct ClonesClaimedOnOwningPeers {
     pub(crate) roster: AgentRoster,
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 #[async_trait]
@@ -63,8 +64,7 @@ impl AgentAdmission for ClonesClaimedOnOwningPeers {
         record: &SessionAgentRecord,
         session_token: &str,
     ) -> Result<AdmittedAgent, Status> {
-        let metadata =
-            seed_codebase::read_session_metadata(&tddy_fs::DiskFs, session_id, session_dir)?;
+        let metadata = seed_codebase::read_session_metadata(&*self.fs, session_id, session_dir)?;
         let codebase = seed_codebase::SeedCodebase::of_session_metadata(session_dir, &metadata);
         agent_roster::refuse_unenforceable_withdrawal(session_id, &codebase, record)?;
         tddy_session_agents::coding_agent::refuse_unconfinable_harness(

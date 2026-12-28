@@ -74,6 +74,7 @@ async fn a_workspace_session() -> Workspace {
     let sessions = tempfile::tempdir().unwrap();
     register_project(sessions.path(), repo.path());
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -94,7 +95,7 @@ async fn a_workspace_session() -> Workspace {
         &started.session_id,
     );
     let worktree = std::path::PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),
@@ -115,10 +116,10 @@ fn with_the_project_home_role(workspace: &Workspace) {
         workspace._sessions.path(),
         &workspace.session_id,
     );
-    let mut meta =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
+        .expect("session metadata");
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
         .expect("write metadata");
 }
 

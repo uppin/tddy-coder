@@ -284,7 +284,10 @@ fn check_reports_a_stale_fingerprint() {
         Options {
             command: Command::Check,
             installed: Arc::new(supports),
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         },
         None,
         CancellationToken::new(),
@@ -407,7 +410,10 @@ fn a_snapshot_re_resolves_an_extension_languages_item_anchors_without_a_server()
             command: Command::Snapshot,
             target: Some(plan),
             installed: Arc::new(supports),
-            ..Options::new(tddy_fs_testing::disk_fs())
+            ..Options::new(
+                tddy_fs_testing::disk_fs(),
+                tddy_workspace_bins::git_stub::git_program(),
+            )
         },
         None,
         CancellationToken::new(),

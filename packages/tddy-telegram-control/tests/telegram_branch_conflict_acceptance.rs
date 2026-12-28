@@ -141,6 +141,7 @@ fn build_harness(
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
         cli_manager: Arc::clone(&manager),
+        fs: tddy_fs_testing::disk_fs(),
     });
     let tracked: SharedTelegramTrackedSessionCoordinator =
         Arc::new(Mutex::new(TelegramTrackedSessionCoordinator::new()));
@@ -151,6 +152,7 @@ fn build_harness(
         Some(workflow_spawn),
         None,
         Some(tracked.clone()),
+        tddy_fs_testing::disk_fs(),
     )
     .with_coding_agents(Arc::new(
         tddy_coding_agent_specs::CodingAgentRegistry::builtin().expect("the built-in agents load"),
@@ -167,7 +169,7 @@ async fn a_session_owning(world: &World, session_id: &str, branch: &str) {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     std::fs::create_dir_all(&dir).unwrap();
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &Changeset {
             branch: Some(branch.to_string()),
@@ -179,7 +181,7 @@ async fn a_session_owning(world: &World, session_id: &str, branch: &str) {
         .with_session_id(session_id)
         .with_status("active")
         .build();
-    write_session_yaml(&tddy_fs::DiskFs, &dir, &meta);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &meta);
     world
         .manager
         .start_with_options(
@@ -222,7 +224,7 @@ impl World {
     /// The branch plan the pending session's changeset carries.
     fn pending_branch_plan(&self) -> BranchPlan {
         let session_dir = unified_session_dir_path(self.sessions_tmp.path(), &self.session_id);
-        let cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+        let cs = tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
             .expect("changeset must be readable");
         let wf = cs
             .workflow
@@ -447,7 +449,7 @@ async fn telegram_branch_conflict_creates_no_worktree_for_the_pending_session() 
 
     // Then — the pending session must still be un-spawned while the operator decides.
     let session_dir = unified_session_dir_path(world.sessions_tmp.path(), &world.session_id);
-    let cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+    let cs = tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
         .expect("changeset must be readable");
     assert_eq!(
         cs.worktree, None,

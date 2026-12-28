@@ -4,15 +4,15 @@ version = "0.1.0"
 edition = "2021"
 description = "The one place that decides which git executable runs: TDDY_GIT_BIN, else git on PATH"
 
-# Std only, beside its own contract part, so every crate that spawns git can depend on it; `tokio` adds the tokio::process builder.
+# Std only, beside its own contract part, so every crate that spawns git can depend on it. The
+# `tokio` command builder lives on the contract part (its own `tokio` feature); the last user of
+# this crate's own `tokio_git_command` (tddy-session-sync) moved to it.
 [features]
-tokio = ["dep:tokio", "tddy-git-exec-contract/tokio"]
 # `testing`: `temp_dir_with_git_repo`, for other crates' tests.
 testing = []
 
 [dependencies]
 tddy-git-exec-contract = { path = "contract" }
-tokio = { version = "1", features = ["process"], optional = true }
 
 [dev-dependencies]
 # `git_bin_env_agrees_with_the_stub`: the stub crate cannot depend on this one, so the test sits here.

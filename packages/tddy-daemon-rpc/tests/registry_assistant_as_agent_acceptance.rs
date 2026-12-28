@@ -160,7 +160,7 @@ async fn a_daemon_with_a_registry() -> Harness {
         "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
         .expect("the daemon config must parse");
 
     // The registry's name space and the daemon's def resolution read the same `<tddyhome>/agents`,
@@ -172,7 +172,7 @@ async fn a_daemon_with_a_registry() -> Harness {
             &dir.path().join("models.db"),
             THIS_DAEMON,
             &agents_dir,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
         .await
         .expect("open the registry store")
@@ -199,6 +199,7 @@ async fn a_daemon_with_a_registry() -> Harness {
         Arc::new(|token| (token == VALID_TOKEN).then(|| "testuser".to_string()));
     let service = TestDaemon::from_host(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             tddy_data_dir,
@@ -212,7 +213,7 @@ async fn a_daemon_with_a_registry() -> Harness {
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_session_lifecycle::test_util::builtin_coding_agents(),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_model_registry(Arc::clone(&store)),

@@ -133,7 +133,7 @@ impl ADaemon {
     /// The directory the session recorded it runs in (`.session.yaml` `repo_path`).
     fn directory_of(&self, session_id: &str) -> Option<String> {
         read_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.sessions_base.join("sessions").join(session_id),
         )
         .expect(".session.yaml is written")

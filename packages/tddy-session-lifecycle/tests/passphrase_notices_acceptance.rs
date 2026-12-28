@@ -53,6 +53,7 @@ fn a_host_with_the_session(name: &str) -> AHost {
     let sessions_base_for: SessionsBaseResolver =
         Arc::new(move |os_user: &str| Some(users.join(os_user)));
     let publisher = PassphraseNoticePublisher::new(
+        tddy_fs_testing::disk_fs(),
         bus,
         Arc::new(|github_user: &str| (github_user == ADA_ON_GITHUB).then(|| ADA.to_string())),
         sessions_base_for,
@@ -145,7 +146,7 @@ fn a_session_record(sessions_base: &Path, session_id: &str, name: &str) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

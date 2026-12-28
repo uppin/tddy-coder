@@ -118,6 +118,7 @@ fn a_daemon_owning_the_conversation(
     routes.register_launch(CONVERSATION, SESSION, owner);
     routes.register_permissions(CONVERSATION, Arc::clone(permissions));
     let host = test_host(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     )

@@ -38,7 +38,7 @@ fn a_host_holding_a_queue_with_one_item() -> (Host, WorkQueueAddress) {
 fn queue_address(host: &Host) -> WorkQueueAddress {
     let queues = SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
@@ -72,8 +72,15 @@ fn a_completed_staged_upload(_host: &Host, file_name: &str, bytes: &[u8]) -> Str
         OS_USER,
         &tddy_session_files::session_attachment_staging::default_staging_base_dir(),
     );
-    write_staged_chunk_on(&tddy_fs::DiskFs, &root, &staging_id, file_name, bytes, true)
-        .expect("the final chunk writes the file and its marker");
+    write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        &staging_id,
+        file_name,
+        bytes,
+        true,
+    )
+    .expect("the final chunk writes the file and its marker");
     staging_id
 }
 
@@ -274,7 +281,7 @@ async fn an_upload_that_never_completed_is_refused_and_nothing_is_written() {
     );
     let staging_id = format!("staging-{}", uuid::Uuid::new_v4());
     write_staged_chunk_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &root,
         &staging_id,
         "partial.md",

@@ -29,9 +29,8 @@ use tddy_sandbox_api::api::SandboxSpec;
 /// The per-user temp directory the tool-IPC socket lives under, canonicalized through the
 /// filesystem port — [`SandboxSpec::short_ipc_socket_path`]'s lookup.
 fn temp_dir_lookup() -> std::path::PathBuf {
-    use tddy_fs::Fs as _;
     let tmp = std::env::temp_dir();
-    tddy_fs::DiskFs.canonicalize(&tmp).unwrap_or(tmp)
+    tddy_fs_testing::disk_fs().canonicalize(&tmp).unwrap_or(tmp)
 }
 
 use sandbox_tab_support::{

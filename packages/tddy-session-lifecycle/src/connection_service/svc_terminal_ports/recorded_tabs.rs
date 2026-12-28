@@ -222,14 +222,7 @@ impl CliManagerTerminalRoster {
         worktree: &Path,
         os_user: &str,
     ) -> Result<NewAgentTab, Status> {
-        new_agent_tab(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            &self.coding_agents,
-            kind,
-            worktree,
-            os_user,
-        )
-        .await
+        new_agent_tab(&self.fs, &self.coding_agents, kind, worktree, os_user).await
     }
 
     /// Run agent tab `kind` in a tmux session of its own, `tddy-<session_id>-<terminal_id>`, as
@@ -252,12 +245,9 @@ impl CliManagerTerminalRoster {
         let session_dir = self.session_dir(session_id)?;
         let terminal_id = uuid::Uuid::now_v7().to_string();
         let name = agent_tab_tmux_session_name(session_id, &terminal_id);
-        let users_shell = supervised_shell_for_user(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            os_user,
-        );
+        let users_shell = supervised_shell_for_user(&self.fs, os_user);
         AgentTmuxStart {
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs: std::sync::Arc::clone(&self.fs),
             os_user,
             name: &name,
             worktree: &worktree,
@@ -445,7 +435,7 @@ impl CliManagerTerminalRoster {
         let read = self
             .session_dir(session_id)
             .map_err(|refusal| anyhow::anyhow!(refusal.message().to_string()))
-            .and_then(|dir| read_tab_roster_on(&tddy_fs::DiskFs, &dir));
+            .and_then(|dir| read_tab_roster_on(&*self.fs, &dir));
         match read {
             Ok(roster) => roster
                 .tabs
@@ -469,7 +459,7 @@ impl CliManagerTerminalRoster {
         session_id: &str,
     ) -> Result<HashMap<String, Vec<WireLaunchNode>>, Status> {
         let dir = self.session_dir(session_id)?;
-        let roster = read_tab_roster_on(&tddy_fs::DiskFs, &dir)
+        let roster = read_tab_roster_on(&*self.fs, &dir)
             .map_err(|e| Status::internal(format!("failed to read the tab roster: {e:#}")))?;
         Ok(roster
             .tabs

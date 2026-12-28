@@ -90,7 +90,10 @@ fn a_supervisor_in(root: &Path) -> PathBuf {
             .enable_all()
             .build()
             .unwrap();
-        if let Err(error) = runtime.block_on(tddy_supervisor::run(&config)) {
+        if let Err(error) = runtime.block_on(tddy_supervisor::run_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &config,
+        )) {
             panic!("the supervisor stopped: {error:#}");
         }
     });

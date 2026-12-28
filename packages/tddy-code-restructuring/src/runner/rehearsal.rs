@@ -12,6 +12,7 @@ use std::path::Path;
 
 pub(super) struct Rehearsal {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    git: tddy_git_exec_contract::GitProgram,
     ledger: PositionLedger,
     overlay: Overlay,
 }
@@ -30,9 +31,13 @@ pub(super) struct Rehearsed {
 }
 
 impl Rehearsal {
-    pub(super) fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    pub(super) fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        git: tddy_git_exec_contract::GitProgram,
+    ) -> Self {
         Self {
             fs,
+            git,
             ledger: PositionLedger::default(),
             overlay: Overlay::default(),
         }
@@ -107,6 +112,7 @@ impl Rehearsal {
             index,
             at.id.as_ref(),
             &resolved,
+            &self.git,
             root,
             &self.overlay,
             spawns,
@@ -172,6 +178,7 @@ impl Rehearsal {
 pub(super) fn untracked_move_anchors(
     root: &Path,
     ops: &[crate::plan::RefactorOp],
+    git: &tddy_git_exec_contract::GitProgram,
     spawns: &SpawnRecorder,
 ) -> Result<Vec<(usize, String)>> {
     let mut findings = Vec::new();
@@ -184,7 +191,7 @@ pub(super) fn untracked_move_anchors(
             .map(|anchor| anchor.file())
             .filter(|file| root.join(file).is_file())
             .collect();
-        let paths = crate::apply::untracked_paths(root, &on_disk, spawns)?;
+        let paths = crate::apply::untracked_paths(git, root, &on_disk, spawns)?;
         if !paths.is_empty() {
             let refusal = crate::RestructureError::UntrackedMoveSource { op: index, paths };
             findings.push((index, refusal.to_string()));

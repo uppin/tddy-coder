@@ -31,6 +31,7 @@ Every target carries the tag `web`, which the Rust checks leave out and the `Web
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@aspect_rules_js//js:libs.bzl", "js_binary_lib", "js_lib_helpers")
 load("@aspect_rules_js//js:providers.bzl", "JsInfo")
+load("@aspect_rules_cypress//cypress:defs.bzl", "cypress_module_test")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 
@@ -141,9 +142,21 @@ def _unit_impl(ctx):
         include_transitive_types = False,
         include_npm_sources = True,
     )
+    # What the tests read from outside the package, files or the code of another package, as files
+    # under their own paths in the runfiles tree.
+    reads = depset(ctx.files.reads, transitive = [
+        js_lib_helpers.gather_files_from_js_infos(
+            targets = [read for read in ctx.attr.reads if JsInfo in read],
+            include_sources = True,
+            include_transitive_sources = True,
+            include_types = False,
+            include_transitive_types = False,
+            include_npm_sources = False,
+        ),
+    ])
     runfiles = ctx.runfiles(
         files = [ctx.executable.bun, ctx.file.test_each] + ctx.files.reads,
-        transitive_files = code,
+        transitive_files = depset(transitive = [code, reads]),
     )
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
@@ -185,8 +198,9 @@ def tddy_web_package(
       npm_deps: the npm packages its code uses.
       test_deps: the web packages only its tests use, by label of their package.
       npm_test_deps: the npm packages only its tests use.
-      test_data: files its tests read that are outside the package; the type check of the tests
-        reads them too.
+      test_data: what its tests read that is outside the package — files, or the code of another
+        package (`:code_for_tests`) when a test reads that package's sources as files; the type
+        check of the tests reads it too.
       test_types: the ambient types its tsconfig names for the tests; each maps to an npm package.
       tests_not_type_checked: the `docs/dev/todo/` record of a package whose tests are not type-clean
         today; it gets no `:types_tests`.
@@ -319,6 +333,84 @@ def tddy_web_package(
         tests = tests,
     )
 
+# How many specs one group runs: measured on tddy-hosts-web (25 specs) as groups of 5, 10 and 25
+# (docs/dev/guides/bazel.md, "The web packages"). scripts/web-component-groups.ts cuts the groups with
+# the same number.
+COMPONENT_GROUP_SIZE = 10
+
+def _component_dep_name(dep):
+    """The target name of a package label: `//packages/x` and `//packages/x:x` both give `x`."""
+    return dep.split(":")[-1].split("/")[-1]
+
+# What the `cypress:component` script of every package sets.
+_COMPONENT_ENV = {
+    "CYPRESS_DISABLE_REACT_COMPILER": "1",
+    "ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox",
+}
+
+def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers = [], scripts = ["//scripts:vite-prebundle"]):
+    """Declares one component test per group of the package's Cypress specs (`component-<n>`).
+
+    One group is one Cypress process: it starts Vite and the browser once and runs the group's
+    specs, each group through the driver bazel/web-component-driver.mjs. A group never mixes
+    packages, so a change of one spec reruns one group. Every target carries the tags `web` and
+    `component`; the check `Web tests` leaves them out (`--test_tag_filters=web,-component`).
+
+    Args:
+      name: the package's name, for documentation only; the targets are `component-<n>`.
+      deps: the web packages whose code the specs reach, by label of their package.
+      npm_deps: the npm packages the specs, the support files and the Vite config resolve.
+      extra_npm: links of npm packages that a package in `deps` imports from its own sources and
+        its `npm_deps` does not name, by label of the link, as `//packages/tddy-ui-web:node_modules/shadcn`.
+      helpers: testonly targets of other packages that the specs import by a relative path, as
+        labels, as `//packages/tddy-terminal-web:cypress_drivers`.
+      scripts: the targets of `scripts/` that `vite.config.ts` imports; every Vite config imports
+        scripts/vite-prebundle.
+    """
+    specs = sorted(native.glob(["cypress/component/**/*.cy.ts", "cypress/component/**/*.cy.tsx"], allow_empty = True))
+    support = native.glob(["cypress/support/**"], allow_empty = True)
+    configs = ["cypress.config.ts", "vite.config.ts", "tsconfig.json"]
+    code = [":code_for_tests"] + [dep + ":code_for_tests" for dep in deps]
+    # The link that puts a used package into this package's node_modules, where the specs and the
+    # Vite config import it from. The link lives in this package; `npm_link_all_packages` in
+    # tddy_web_package declared one for every web package of the workspace.
+    links = [":node_modules/" + _component_dep_name(dep) for dep in deps]
+
+    for index in range(0, len(specs), COMPONENT_GROUP_SIZE):
+        group = specs[index:index + COMPONENT_GROUP_SIZE]
+        # The files reach the test through a library of their own: the tag `block-network` also
+        # marks the copy actions of the target that carries it, which would then conflict with the
+        # copies `:code` makes of the same files.
+        files = "component-%d_files" % (index // COMPONENT_GROUP_SIZE + 1)
+        js_library(
+            name = files,
+            srcs = group + support + configs,
+            tags = ["web"],
+            testonly = True,
+        )
+        cypress_module_test(
+            name = "component-%d" % (index // COMPONENT_GROUP_SIZE + 1),
+            runner = "//bazel:web-component-driver",
+            cypress = ":node_modules/cypress",
+            chdir = native.package_name(),
+            # `cypress` is in `data` twice when the package names it in `npm_deps`: once as the
+            # link, once as the program the test rule brings. A label list refuses duplicates.
+            data = _without_duplicates([":" + files] + scripts + code + links + extra_npm + helpers + npm_links(npm_deps) + ["//bazel:bun", "//bazel:web-component-port"]),
+            disable_sandbox = False,
+            env = dict(
+                _COMPONENT_ENV,
+                COMPONENT_SPECS = " ".join([file.removeprefix(native.package_name() + "/") for file in group]),
+                # The driver hands itself over to the pinned bun before it runs Cypress.
+                COMPONENT_BUN = "$(location //bazel:bun)",
+            ),
+            # The bun of the runfiles tree: a file of an external repository, which rules_js would
+            # otherwise insist on copying into this package's output tree.
+            no_copy_to_bin = ["//bazel:bun"],
+            tags = ["web", "component", "block-network"],
+            # A group runs Vite, the browser and its specs; ten of them take minutes.
+            timeout = "long",
+        )
+
 def _web_bundle_impl(ctx):
     dist = ctx.actions.declare_directory(ctx.label.name)
     manifest = ctx.actions.declare_file(ctx.label.name + "-inputs.txt")
@@ -344,22 +436,8 @@ def _web_bundle_impl(ctx):
 
     # The tree Vite works in is the packages' build directory under the output tree, where the
     # copies of the sources and the node_modules links are. The entry document and the config are
-    # source files, so copies of them are staged beside those; the config's own imports resolve from
-    # there, the way they do in the checkout.
-    staged = []
-    for file in ctx.files.srcs:
-        name = file.short_path.removeprefix(ctx.label.package + "/")
-        if file.is_source and name in ["index.html", "vite.config.ts"]:
-            copy = ctx.actions.declare_file(name)
-            ctx.actions.run_shell(
-                command = "cp \"$1\" \"$2\"",
-                inputs = [file],
-                outputs = [copy],
-                arguments = [file.path, copy.path],
-                mnemonic = "StageBundleFile",
-            )
-            staged.append(copy)
-
+    # among the sources as copies too (`tddy_web_bundle` makes them), so the config's own imports
+    # resolve from there, the way they do in the checkout.
     args = ctx.actions.args()
     args.add("--manifest", manifest.path)
     js_binary_lib.run_binary_action(
@@ -367,7 +445,7 @@ def _web_bundle_impl(ctx):
         arguments = [args],
         env = {"NODE_ENV": "production"},
         executable = ctx.attr.driver[DefaultInfo].files_to_run,
-        inputs = depset([manifest] + staged, transitive = [depset(everything)]),
+        inputs = depset([manifest], transitive = [depset(everything)]),
         mnemonic = "ViteBundle",
         outputs = [dist],
         progress_message = "Bundling %s" % ctx.label,
@@ -403,11 +481,20 @@ def tddy_web_bundle(name, code, srcs = [], npm = [], tags = ["web"], visibility 
       tags: the tags of the target; `web` always, so the Rust checks leave it out.
       visibility: who may name the target.
     """
+    # Vite reads the entry document and its config beside the copies of the sources. A library makes
+    # these copies with the same action as every other copy of a source file, so a component test
+    # that takes the Vite config does not conflict with the bundle.
+    beside = [src for src in srcs if src in ["index.html", "vite.config.ts"]]
+    js_library(
+        name = name + "_config",
+        srcs = beside,
+        tags = tags,
+    )
     _web_bundle(
         name = name,
         code = code,
         npm = npm,
-        srcs = srcs,
+        srcs = [src for src in srcs if src not in beside] + [":" + name + "_config"],
         tags = tags,
         visibility = visibility,
     )

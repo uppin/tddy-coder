@@ -56,6 +56,7 @@ fn a_host_over_real_rust_analyzers() -> tddy_rpc::ServiceEntry {
     );
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
+        git: tddy_workspace_bins::git_stub::git_program(),
         servers: LspRegistry::new(
             allow,
             Arc::new(TaskRegistry::new()),

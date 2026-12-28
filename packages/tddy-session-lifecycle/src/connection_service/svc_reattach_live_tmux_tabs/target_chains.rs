@@ -21,7 +21,7 @@ use crate::cli_session_manager::{ReattachOutcome, MAIN_TERMINAL_ID};
 impl Reattach<'_> {
     /// The OS user the session's recorded owner subject maps to, when configured.
     fn owner_os_user(&self, session_dir: &Path) -> Option<String> {
-        let owner = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let owner = read_session_metadata_on(&*self.fs, session_dir)
             .ok()?
             .owner_subject?;
         self.host.config.users.os_user_for_github(&owner)
@@ -47,7 +47,7 @@ impl Reattach<'_> {
     /// The watcher location of a target session whose resolver refused: the adapter itself,
     /// which resolves its target per call, so a later unlock/reach is picked up by its probes.
     fn unreachable_location(&self, session_dir: &Path) -> Option<SharedTmuxLocation> {
-        let owner = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let owner = read_session_metadata_on(&*self.fs, session_dir)
             .ok()?
             .owner_subject?;
         let owner = owner.trim();
@@ -65,7 +65,7 @@ impl Reattach<'_> {
     /// died with it, unlike a dropped client's, which keep reading. The follower reads on from
     /// the offset persisted in the session's directory, so no hook is replayed or lost.
     fn restart_hook_follower(&self, session_id: &str, session_dir: &Path) {
-        let Ok(metadata) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
+        let Ok(metadata) = read_session_metadata_on(&*self.fs, session_dir) else {
             return;
         };
         let (Some(token), Some(owner)) = (
@@ -114,10 +114,7 @@ impl Reattach<'_> {
             &log,
             token,
             Arc::new(sink),
-            tddy_agent_launch::transcript_follower::hook_log_offset(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-                session_dir,
-            ),
+            tddy_agent_launch::transcript_follower::hook_log_offset(&self.fs, session_dir),
         );
         self.host.registries.remote_hook_followers.insert(
             session_id,
@@ -169,12 +166,12 @@ impl Reattach<'_> {
         let name = recorded_name
             .map(str::to_string)
             .or_else(|| {
-                read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+                read_session_metadata_on(&*self.fs, session_dir)
                     .ok()
                     .and_then(|metadata| metadata.tmux_session)
             })
             .unwrap_or_else(|| agent_tmux_session_name(session_id));
-        if let Err(skip) = tmux_location_of(&tddy_fs::DiskFs, session_dir, "", &self.shells) {
+        if let Err(skip) = tmux_location_of(&*self.fs, session_dir, "", &self.shells) {
             return self
                 .leave_target(
                     session_id,
@@ -243,7 +240,7 @@ impl Reattach<'_> {
         {
             return;
         }
-        let location = match tmux_location_of(&tddy_fs::DiskFs, session_dir, "", &self.shells) {
+        let location = match tmux_location_of(&*self.fs, session_dir, "", &self.shells) {
             Ok(location) => location,
             Err(skip) => {
                 return self

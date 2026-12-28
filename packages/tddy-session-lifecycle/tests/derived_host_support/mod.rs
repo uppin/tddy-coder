@@ -200,7 +200,7 @@ impl ADaemonReachingAnSshHost {
     /// The target `session_id` recorded in its `.session.yaml`.
     pub fn recorded_target_of(&self, session_id: &str) -> Option<tddy_core::SessionTarget> {
         read_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &self.sessions_base.join("sessions").join(session_id),
         )
         .expect(".session.yaml is written")

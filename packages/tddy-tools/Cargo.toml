@@ -10,6 +10,8 @@ path = "src/lib.rs"
 
 [dependencies]
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The git a cold restructure runs, received from the wiring and handed on unopened.
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 async-trait = "0.1"

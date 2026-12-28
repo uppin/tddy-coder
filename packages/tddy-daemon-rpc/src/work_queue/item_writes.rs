@@ -57,7 +57,7 @@ impl WorkQueueRpcHandler {
         validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        require_a_stack(&session_dir)?;
+        require_a_stack(&self.fs, &session_dir)?;
 
         let branch_suggestion =
             (!req.branch_suggestion.trim().is_empty()).then(|| req.branch_suggestion.clone());
@@ -68,7 +68,7 @@ impl WorkQueueRpcHandler {
         // stack, so a plan can come back holding several nodes the caller has never seen.
         let added = tddy_work_queue::item_ops::add_work_item(
             &tddy_work_queue::item_ops::SessionWorkQueue {
-                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                fs: std::sync::Arc::clone(&self.fs),
                 session_dir: &session_dir,
             },
             tddy_work_queue::item_ops::AddWorkItemInput {
@@ -84,10 +84,7 @@ impl WorkQueueRpcHandler {
         // Re-read the just-updated changeset and reuse the same serializer as `ListSessions`
         // enrichment so the response's `work_queue_json` is byte-for-byte the same wire shape
         // `PrStackScreen`'s `parseWorkQueue` already knows how to read.
-        let work_queue_json = session_list_enrichment::work_queue_json_of(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            &session_dir,
-        );
+        let work_queue_json = session_list_enrichment::work_queue_json_of(&self.fs, &session_dir);
 
         log::info!(
             "AddWorkItem: success session_id={} node_id={} title={:?}",
@@ -151,16 +148,14 @@ impl WorkQueueRpcHandler {
         validate_session_id_segment(&req.orchestrator_session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.orchestrator_session_id);
-        require_a_stack(&session_dir)?;
+        require_a_stack(&self.fs, &session_dir)?;
 
         // Checked before the write, because `link_work_item_to_session` leaves an unknown
         // node alone and reports success — which reads to the caller exactly like a link that
         // landed, and is the failure mode this whole path exists to make visible.
-        let stack = tddy_core::changeset::read_session_stack(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            &session_dir,
-        )
-        .map_err(|e| Status::internal(e.to_string()))?;
+        let stack =
+            tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
+                .map_err(|e| Status::internal(e.to_string()))?;
         if stack
             .as_ref()
             .is_none_or(|stack| stack.node(node_id).is_none())
@@ -172,7 +167,7 @@ impl WorkQueueRpcHandler {
         }
 
         tddy_core::changeset::link_work_item_to_session(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
             &session_dir,
             node_id,
             child_session_id,
@@ -192,10 +187,7 @@ impl WorkQueueRpcHandler {
         // `ReorderWorkItem` answer with, so a caller that renders the plan reuses `parseWorkQueue`
         // and does not re-read what this call already knows.
         Ok(Response::new(LinkWorkItemResponse {
-            work_queue_json: session_list_enrichment::work_queue_json_of(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-                &session_dir,
-            ),
+            work_queue_json: session_list_enrichment::work_queue_json_of(&self.fs, &session_dir),
         }))
     }
 }

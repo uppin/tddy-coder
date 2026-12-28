@@ -128,6 +128,7 @@ impl RosteredSession {
     /// daemon restart sees.
     fn after_restart(&self) -> TestDaemon {
         test_service(
+            tddy_fs_testing::disk_fs(),
             self._sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
@@ -143,7 +144,7 @@ fn a_session_with_agents_available(agents: &[(&str, &str)]) -> RosteredSession {
     let session_dir = unified_session_dir_path(sessions.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
     tddy_core::write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_managed_session(&session_id),
     )
@@ -151,6 +152,7 @@ fn a_session_with_agents_available(agents: &[(&str, &str)]) -> RosteredSession {
 
     RosteredSession {
         service: test_service(
+            tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         ),
@@ -687,6 +689,7 @@ async fn reads_a_session_written_before_rosters_existed_as_having_no_agents() {
     )
     .expect("write legacy session metadata");
     let service = test_service(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
@@ -700,7 +703,10 @@ async fn reads_a_session_written_before_rosters_existed_as_having_no_agents() {
             daemon_instance_id: String::new(),
         }))
         .await
-        .expect("a pre-roster session must still be readable")
+        .expect(
+            "
+a pre-roster session must still be readable",
+        )
         .into_inner();
 
     // Then
@@ -775,7 +781,7 @@ async fn refuses_a_session_id_that_climbs_out_of_the_sessions_directory() {
     let victim_dir = session._sessions.path().join("victim");
     std::fs::create_dir_all(&victim_dir).expect("create the victim's session dir");
     tddy_core::write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &victim_dir,
         &a_managed_session("victim"),
     )
@@ -797,7 +803,7 @@ async fn refuses_a_session_id_that_climbs_out_of_the_sessions_directory() {
 
     // Then
     assert_refused(result, Code::InvalidArgument, "session_id");
-    let victim = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &victim_dir)
+    let victim = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &victim_dir)
         .expect("the victim's session file must still be readable");
     assert_eq!(
         victim.agents.len(),

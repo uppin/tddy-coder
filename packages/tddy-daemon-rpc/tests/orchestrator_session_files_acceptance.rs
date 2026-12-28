@@ -72,6 +72,7 @@ impl Project {
         )
         .expect("register project");
         let service = test_service(
+            tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         );
@@ -94,11 +95,15 @@ impl Project {
 
     fn give_role(&self, session_id: &str, role: &str) {
         let dir = self.session_dir(session_id);
-        let mut meta =
-            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
+            .expect("session metadata");
         meta.session_role = Some(role.to_string());
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
-            .expect("write metadata");
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &meta,
+        )
+        .expect("write metadata");
     }
 
     async fn call(
@@ -192,7 +197,7 @@ async fn a_written_session_file_answers_with_the_attachment_that_hands_it_to_a_c
         result_of(&written)["attachment"],
         serde_json::json!({
             "basename": "brief.md",
-            "daemon_instance_id": local_instance_id_for_config(&test_config()),
+            "daemon_instance_id": local_instance_id_for_config(&test_config(tddy_fs_testing::disk_fs())),
             "scope": "HOST_DOCUMENT_SCOPE_SESSION_ARTIFACT",
             "session_id": project.orchestrator,
             "relative_path": "files/brief.md"

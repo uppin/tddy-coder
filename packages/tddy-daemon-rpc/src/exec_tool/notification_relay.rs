@@ -218,7 +218,7 @@ impl ExecToolRpcHandler {
             credentials: self.relay_credentials(),
         });
         let relay = match NotificationRelay::open_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::clone(&self.fs),
             log,
             ports,
             &state_dir,
@@ -344,6 +344,7 @@ impl ExecToolRpcHandler {
         let mut anchors = std::collections::BTreeSet::new();
         for relayed in relay.records {
             if !holds_session_of_project(
+                &self.fs,
                 &sessions_base,
                 &relayed.anchor_session_id,
                 &relay.project_id,
@@ -448,7 +449,12 @@ impl ExecToolRpcHandler {
             Status::failed_precondition("this host does not relay its sessions' notifications")
         })?;
         let (_, sessions_base) = self.relayed_user(&follow.github_user)?;
-        if !holds_session_of_project(&sessions_base, &follow.session_id, &follow.project_id) {
+        if !holds_session_of_project(
+            &self.fs,
+            &sessions_base,
+            &follow.session_id,
+            &follow.project_id,
+        ) {
             return Err(Status::not_found(format!(
                 "session {} is not a session of project {} on this host",
                 follow.session_id, follow.project_id
@@ -472,13 +478,14 @@ pub(super) fn refuse_a_relay_name_on_a_stream(tool_name: &str) -> Result<(), Sta
 
 /// Whether `session_id` has a record under `sessions_base` naming `project_id`.
 fn holds_session_of_project(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &std::path::Path,
     session_id: &str,
     project_id: &str,
 ) -> bool {
     validate_session_id_segment(session_id).is_ok()
         && tddy_core::read_session_metadata_on(
-            &tddy_fs::DiskFs,
+            fs.as_ref(),
             &unified_session_dir_path(sessions_base, session_id),
         )
         .is_ok_and(|metadata| metadata.project_id == project_id)

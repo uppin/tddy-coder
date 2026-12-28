@@ -440,7 +440,10 @@ async fn applying_the_move_of_the_test_binary_beating_every(
         target: Some(plan),
         progress: heard.sink(),
         wait_heartbeat: heartbeat,
-        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
+        ..tddy_code_restructuring::runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
     };
     let root = root.to_path_buf();
     tokio::task::spawn_blocking(move || {

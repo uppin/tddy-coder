@@ -112,7 +112,7 @@ impl DaemonSessionHost {
     fn activity_ports(&self) -> ActivityPorts {
         let for_tokens = self.clone();
         ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::clone(&self.fs),
             // `resolve_os_user` already draws the crate's two distinct refusals — an unverifiable
             // token is `UNAUTHENTICATED`, a GitHub user with no `users[]` row is
             // `PERMISSION_DENIED` — from this daemon's own config, and in that order.
@@ -125,6 +125,7 @@ impl DaemonSessionHost {
             activity: Arc::clone(&self.registries.agent_activity_hub),
             conversation_frames: Arc::clone(&self.registries.agent_conversation_frames),
             session_labels: Arc::new(SessionsNamedAsListSessionsNamesThem {
+                fs: Arc::clone(&self.fs),
                 agents: self.coding_agents.agents_shared(),
             }),
             deltas: Arc::clone(&self.ports.session_delta_stores),
@@ -139,6 +140,7 @@ impl DaemonSessionHost {
             // relay is late-bound — it starts after the service is built — so the port holds the
             // handle, not the relay.
             wants_activity: Some(Arc::new(SessionsAWatchOrFollowAsksFor {
+                fs: Arc::clone(&self.fs),
                 watches: self.session_watches(),
                 relay: self.notification_relay_handle(),
                 tddy_data_dir: self.tddy_data_dir.clone(),
@@ -155,6 +157,7 @@ struct SessionsAWatchOrFollowAsksFor {
     relay:
         Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
     tddy_data_dir: PathBuf,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 #[async_trait]
@@ -177,7 +180,7 @@ impl WantsSessionActivity for SessionsAWatchOrFollowAsksFor {
         let orchestrator = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .and_then(|sessions_base| {
                 tddy_core::read_changeset_on(
-                    &tddy_fs::DiskFs,
+                    &*self.fs,
                     &unified_session_dir_path(&sessions_base, session_id),
                 )
                 .ok()
@@ -199,12 +202,13 @@ impl WantsSessionActivity for SessionsAWatchOrFollowAsksFor {
 struct SessionsNamedAsListSessionsNamesThem {
     /// This daemon's coding agents: which recorded session types run no workflow.
     agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl SessionLabels for SessionsNamedAsListSessionsNamesThem {
     fn label_for(&self, sessions_base: &std::path::Path, session_id: &str) -> String {
         crate::session_notifications::resolve_session_label(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             Some(&self.agents),
             sessions_base,
             session_id,

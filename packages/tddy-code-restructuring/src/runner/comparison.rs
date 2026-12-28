@@ -28,8 +28,8 @@ const RUST_SOURCE_SUFFIX: &str = ".rs";
 pub fn verify(root: &Path, options: Options) -> Result<crate::verify::Comparison> {
     let against = against_in_worktree(root, &options)?.to_string();
 
-    let before = sources_at(root, &against, &options.spawns)?;
-    let after = sources_now(&*options.fs, root, &options.spawns)?;
+    let before = sources_at(root, &against, &options.git, &options.spawns)?;
+    let after = sources_now(&*options.fs, root, &options.git, &options.spawns)?;
     let declared =
         crate::verify::Declared::from_declarations(&options.retargets, &options.repoints)
             .and_then(|declared| declared.with_rebinds(&options.rebinds))
@@ -76,7 +76,7 @@ pub fn verify_with_sources(
 /// for a front end that starts a language's server only when one of its files is among them.
 pub fn changed_sources(root: &Path, options: &Options) -> Result<BTreeSet<String>> {
     let against = against_in_worktree(root, options)?;
-    changed_paths(root, against, &options.spawns)
+    changed_paths(root, against, &options.git, &options.spawns)
 }
 
 /// R5: every file of `changed` — the [`changed_sources`] of this tree — that one of
@@ -95,7 +95,7 @@ pub fn verify_sources(
         return Ok(Vec::new());
     }
     let against = against_in_worktree(root, options)?;
-    let in_ref = files_in_ref(root, against, &options.spawns)?;
+    let in_ref = files_in_ref(root, against, &options.git, &options.spawns)?;
     let confined = options.fs.canonicalize(root)?;
     let mut findings = Vec::new();
     for path in changed {
@@ -106,15 +106,7 @@ pub fn verify_sources(
         else {
             continue;
         };
-        let change = source_change(
-            &*options.fs,
-            root,
-            &confined,
-            against,
-            &in_ref,
-            path,
-            &options.spawns,
-        )?;
+        let change = source_change(options, root, &confined, against, &in_ref, path)?;
         findings.extend(verify.verify(root, &change)?);
     }
     Ok(findings)
@@ -126,13 +118,19 @@ fn against_in_worktree<'a>(root: &Path, options: &'a Options) -> Result<&'a str>
         .against
         .as_deref()
         .ok_or_else(|| usage(VERIFY_NEEDS_AGAINST))?;
-    ensure_git_worktree(root, &options.spawns)?;
+    ensure_git_worktree(&options.git, root, &options.spawns)?;
     Ok(against)
 }
 
 /// Every file `git_ref` holds under the root, by path relative to it.
-fn files_in_ref(root: &Path, git_ref: &str, spawns: &SpawnRecorder) -> Result<BTreeSet<String>> {
+fn files_in_ref(
+    root: &Path,
+    git_ref: &str,
+    git: &tddy_git_exec_contract::GitProgram,
+    spawns: &SpawnRecorder,
+) -> Result<BTreeSet<String>> {
     Ok(git_output(
+        git,
         root,
         &["ls-tree", "-r", "--name-only", "-z", git_ref],
         spawns,
@@ -146,21 +144,20 @@ fn files_in_ref(root: &Path, git_ref: &str, spawns: &SpawnRecorder) -> Result<BT
 /// `path` as `git_ref` has it — empty when `in_ref` lacks it — and as the tree under `confined` has
 /// it — empty when it is gone or is not a regular file inside the root.
 fn source_change(
-    fs: &dyn tddy_fs_contract::Fs,
+    options: &Options,
     root: &Path,
     confined: &Path,
     git_ref: &str,
     in_ref: &BTreeSet<String>,
     path: &str,
-    spawns: &SpawnRecorder,
 ) -> Result<crate::verify::SourceChange> {
     let before = if in_ref.contains(path) {
-        blob_at(root, git_ref, path, spawns)?
+        blob_at(root, git_ref, path, &options.git, &options.spawns)?
     } else {
         String::new()
     };
     let after = match confined_regular_file(confined, path) {
-        Some(absolute) => fs.read_to_string(&absolute)?,
+        Some(absolute) => options.fs.read_to_string(&absolute)?,
         None => String::new(),
     };
     Ok(crate::verify::SourceChange {
@@ -172,8 +169,14 @@ fn source_change(
 
 /// The contents `git_ref` holds for `path`, relative to the root — `./` makes git read it from the
 /// root rather than from the repository's top level, which differ when the root is a subdirectory.
-fn blob_at(root: &Path, git_ref: &str, path: &str, spawns: &SpawnRecorder) -> Result<String> {
-    git_output(root, &["show", &format!("{git_ref}:./{path}")], spawns)
+fn blob_at(
+    root: &Path,
+    git_ref: &str,
+    path: &str,
+    git: &tddy_git_exec_contract::GitProgram,
+    spawns: &SpawnRecorder,
+) -> Result<String> {
+    git_output(git, root, &["show", &format!("{git_ref}:./{path}")], spawns)
 }
 
 /// Every non-Rust file the working tree differs from `git_ref` in — changed, added, deleted or not
@@ -182,8 +185,14 @@ fn blob_at(root: &Path, git_ref: &str, path: &str, spawns: &SpawnRecorder) -> Re
 /// `--relative` keeps the diff to the root and its paths relative to it, as `ls-files` and
 /// `ls-tree` already are: without it a root below the repository's top level gets the top level's
 /// paths.
-fn changed_paths(root: &Path, git_ref: &str, spawns: &SpawnRecorder) -> Result<BTreeSet<String>> {
+fn changed_paths(
+    root: &Path,
+    git_ref: &str,
+    git: &tddy_git_exec_contract::GitProgram,
+    spawns: &SpawnRecorder,
+) -> Result<BTreeSet<String>> {
     let tracked = git_output(
+        git,
         root,
         &[
             "diff",
@@ -196,6 +205,7 @@ fn changed_paths(root: &Path, git_ref: &str, spawns: &SpawnRecorder) -> Result<B
         spawns,
     )?;
     let untracked = git_output(
+        git,
         root,
         &["ls-files", "--others", "--exclude-standard", "-z"],
         spawns,
@@ -211,13 +221,19 @@ fn changed_paths(root: &Path, git_ref: &str, spawns: &SpawnRecorder) -> Result<B
 fn sources_at(
     root: &Path,
     git_ref: &str,
+    git: &tddy_git_exec_contract::GitProgram,
     spawns: &SpawnRecorder,
 ) -> Result<BTreeMap<String, String>> {
-    let listing = git_output(root, &["ls-tree", "-r", "--name-only", git_ref], spawns)?;
+    let listing = git_output(
+        git,
+        root,
+        &["ls-tree", "-r", "--name-only", git_ref],
+        spawns,
+    )?;
     let mut sources = BTreeMap::new();
 
     for path in listing.lines().filter(|path| is_comparable(path)) {
-        sources.insert(path.to_string(), blob_at(root, git_ref, path, spawns)?);
+        sources.insert(path.to_string(), blob_at(root, git_ref, path, git, spawns)?);
     }
     Ok(sources)
 }
@@ -225,9 +241,11 @@ fn sources_at(
 fn sources_now(
     fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
+    git: &tddy_git_exec_contract::GitProgram,
     spawns: &SpawnRecorder,
 ) -> Result<BTreeMap<String, String>> {
     let listing = git_output(
+        git,
         root,
         &["ls-files", "--cached", "--others", "--exclude-standard"],
         spawns,

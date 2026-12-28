@@ -288,6 +288,7 @@ jobs:
           ./scripts/web-workflows.test.ts
           ./scripts/web-bundle.test.ts
           ./scripts/bazel-web-packages.test.ts
+          ./scripts/bazel-web-cluster.test.ts
           ./scripts/story-placement.test.ts
           ./scripts/web-package-boundary.test.ts
           ./scripts/livekit-import-boundary.test.ts
