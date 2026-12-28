@@ -8,10 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::{
+use tddy_daemon_kernel_api::api::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
 };
+use tddy_daemon_kernel_config::DaemonConfig;
 
 use crate::service::HostServiceImpl;
 

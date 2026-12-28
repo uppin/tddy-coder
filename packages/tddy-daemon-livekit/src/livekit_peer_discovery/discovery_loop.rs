@@ -14,10 +14,10 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tddy_daemon_extensions::{IntegrationReporter, IntegrationState};
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
-use tddy_daemon_kernel::daemon_identity::{
+use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 
 use crate::livekit_peer_discovery::SET_METADATA_AFTER_CONNECTED_SETTLE_MS;
 use crate::livekit_peer_discovery::SET_METADATA_RETRY_INTERVAL_SECS;
@@ -103,7 +103,7 @@ async fn run_common_room_registry_loop(
 ) -> Option<DisconnectReason> {
     let visible = registry.sync_from_room(room.as_ref(), &local_id);
     if let Some(watcher) = &codebase_connections {
-        watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
+        watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
     }
 
     tokio::time::sleep(Duration::from_millis(
@@ -143,8 +143,8 @@ async fn run_common_room_registry_loop(
                 tick.tick().await;
                 let visible = registry.sync_from_room(room.as_ref(), &local_id);
                 if let Some(watcher) = &codebase_connections {
-                    watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
-                    watcher.settle(tddy_daemon_kernel::now_unix_ms());
+                    watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
+                    watcher.settle(tddy_daemon_kernel_api::api::now_unix_ms());
                 }
                 advance_daemon_adv_publish_on_tick(
                     room.as_ref(),
@@ -228,7 +228,7 @@ async fn run_common_room_registry_loop(
                         );
                         let visible = registry.sync_from_room(room.as_ref(), &local_id);
                         if let Some(watcher) = &codebase_connections {
-                            watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
+                            watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
                         }
                     }
                     RoomEvent::ParticipantDisconnected(p) => {
@@ -239,7 +239,7 @@ async fn run_common_room_registry_loop(
                         );
                         let visible = registry.sync_from_room(room.as_ref(), &local_id);
                         if let Some(watcher) = &codebase_connections {
-                            watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
+                            watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
                         }
                     }
                     RoomEvent::ConnectionStateChanged(state) => {

@@ -6,7 +6,7 @@
 //!
 //! # Frame sizes are a wire contract
 //!
-//! `StreamReadHostDocument` frames at [`tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES`], and so do
+//! `StreamReadHostDocument` frames at [`tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES`], and so do
 //! the context-file reads, so a consumer that switches between them sees the same boundaries. That
 //! constant is node 1's, published in the kernel, and it is the only thing this subsystem reached
 //! the 23,099-line god module for (`context_files.rs:41`).

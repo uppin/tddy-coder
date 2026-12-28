@@ -4,8 +4,8 @@ use log::warn;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::time::{Duration, Instant};
-use tddy_daemon_kernel::config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
-use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
+use tddy_daemon_kernel_config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
 use tddy_git_exec_contract::GitProgram;
 use tddy_worktree_service::worktree_measurement::{git_output, git_stdout, git_stdout_with};
 

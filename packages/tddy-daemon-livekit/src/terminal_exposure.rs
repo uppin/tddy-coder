@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use tddy_daemon_extensions::{ExposedTerminal, TerminalAddress, TerminalExposure};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_livekit::{LiveKitParticipant, TokenGenerator};
 use tddy_rpc::Status;
 use tokio::sync::watch;
@@ -27,7 +27,7 @@ pub struct LiveKitTerminalExposure {
     url: String,
     api_key: String,
     api_secret: String,
-    ice_gathering: tddy_daemon_kernel::config::IceGathering,
+    ice_gathering: tddy_daemon_kernel_config::IceGathering,
 }
 
 impl LiveKitTerminalExposure {

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use tddy_daemon_kernel::{
+use tddy_daemon_kernel_api::api::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
 };
 use tddy_host_service::host_prompts::{HostPromptRegistry, InMemoryHostPromptRegistry, PromptKind};

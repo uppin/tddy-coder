@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use std::sync::Mutex;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// One mounted filesystem and its capacity, as reported by the host.
 pub struct MountUsage {

@@ -23,7 +23,13 @@ serde_json = "1"
 sysinfo = { workspace = true }
 tokio = { version = "1", features = ["rt", "macros", "fs", "sync", "time", "process", "io-util", "net"] }
 tddy-core = { path = "../tddy-core" }
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The kernel's interface values (the resolvers, `CallerPrincipal`, the two daemon ids, the common
+# room and the routing vocabulary) are its `:api` — a Bazel-only target with no manifest of its
+# own, which the kernel re-exports (`#flat-ports` p16). The config values and the
+# becoming-another-user library are libraries of their own, so this crate names no deep module's
+# implementation.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
+tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
 # The brokered as-user runner probes run through on a supervised host (#supervised-host 7/7).
 tddy-spawn = { path = "../tddy-spawn" }
 tddy-rpc = { path = "../tddy-rpc" }

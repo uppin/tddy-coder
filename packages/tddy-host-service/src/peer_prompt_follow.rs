@@ -62,7 +62,7 @@ pub(crate) struct PeerKeyRelease {
 /// Everything one peer follow holds: the feed to open, whose prompts it carries, and where
 /// they merge.
 pub(crate) struct PeerFollow {
-    pub room: tddy_daemon_kernel::peer_forwarding::CommonRoom,
+    pub room: tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom,
     pub service_name: &'static str,
     pub peer: String,
     pub operator_token: String,
@@ -113,7 +113,7 @@ pub(crate) async fn follow_peer(
 
 /// Open `peer's` prompt feed with the operator's token, the way a dashboard would.
 async fn open_peer_feed(
-    room: &tddy_daemon_kernel::peer_forwarding::CommonRoom,
+    room: &tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom,
     service_name: &'static str,
     peer: &str,
     operator_token: &str,

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_daemon_extensions::RoomTokenMinter;
-use tddy_daemon_kernel::config::LiveKitConfig;
+use tddy_daemon_kernel_config::LiveKitConfig;
 use tddy_livekit::TokenGenerator;
 use tddy_rpc::Status;
 

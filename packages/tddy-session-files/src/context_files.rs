@@ -58,7 +58,7 @@ use tddy_service_interface::proto::session_files::{
 
 use crate::context_files::worktree_reach::resolve_allow_listed_context_file;
 use crate::context_files::worktree_reach::WorktreeReach;
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 
 /// Bytes of file content carried per `StreamReadContextFile` frame.
 ///

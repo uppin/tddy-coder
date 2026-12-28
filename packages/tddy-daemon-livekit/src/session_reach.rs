@@ -15,8 +15,8 @@ use tddy_daemon_extensions::{
     IntegrationReporter, IntegrationState, OpenedRoom, ReachableSessions, ReachedSession,
     SessionReach,
 };
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 use tddy_rpc::{RequestTransport, Status};
 use tddy_service::proto::session_room::{
     OpenSessionRoomRequest, OpenSessionRoomResponse, SessionRoomService, SessionRoomServiceServer,

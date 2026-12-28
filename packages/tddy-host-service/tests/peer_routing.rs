@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::peer_forwarding::PeerRoute;
+use tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_host_service::peer_routing::PeerRouting;
 

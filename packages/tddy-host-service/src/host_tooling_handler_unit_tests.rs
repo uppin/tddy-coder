@@ -12,8 +12,8 @@ use std::sync::Mutex as StdMutex;
 use tddy_service_interface::proto::host::HostService;
 
 use tddy_daemon_extensions::NoPeerForwarding;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 
 /// The daemon serving the RPC — the one a browser happens to be talking to.
 const RELAY_HOST: &str = "workstation-1";
@@ -183,7 +183,7 @@ fn a_config_named(
     instance_id: &str,
     github_user: &str,
     os_user: &str,
-) -> tddy_daemon_kernel::config::DaemonConfig {
+) -> tddy_daemon_kernel_config::DaemonConfig {
     let yaml = format!("daemon_instance_id: \"{instance_id}\"\n");
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.yaml");
@@ -193,7 +193,7 @@ fn a_config_named(
         format!("- github_user: \"{github_user}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
+    tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// Ask `service` what `host` has installed, as the holder of `session_token`.

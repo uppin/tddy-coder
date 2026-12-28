@@ -72,7 +72,7 @@ impl RoomRoster for UnconfiguredRoomRoster {
 /// than `public_url`, which is the browser-facing one. A daemon missing any of the three settings,
 /// or carrying a URL that is not a WebSocket address, gets a roster that reports exactly that.
 pub fn room_roster_from_config(
-    livekit: Option<&tddy_daemon_kernel::config::LiveKitConfig>,
+    livekit: Option<&tddy_daemon_kernel_config::LiveKitConfig>,
 ) -> Arc<dyn RoomRoster> {
     match configured_roster(livekit) {
         Ok(roster) => Arc::new(roster),
@@ -82,7 +82,7 @@ pub fn room_roster_from_config(
 
 /// The configured server-API reader, or why this daemon has none.
 fn configured_roster(
-    livekit: Option<&tddy_daemon_kernel::config::LiveKitConfig>,
+    livekit: Option<&tddy_daemon_kernel_config::LiveKitConfig>,
 ) -> Result<LiveKitRoomRoster, String> {
     let credentials = livekit.and_then(|lk| {
         Some((
@@ -646,8 +646,8 @@ mod tests {
                                   configured, so it cannot read the LiveKit server's rooms";
 
     /// A daemon's LiveKit block carrying everything the server API needs.
-    fn a_livekit_config() -> tddy_daemon_kernel::config::LiveKitConfig {
-        tddy_daemon_kernel::config::LiveKitConfig {
+    fn a_livekit_config() -> tddy_daemon_kernel_config::LiveKitConfig {
+        tddy_daemon_kernel_config::LiveKitConfig {
             url: Some("ws://127.0.0.1:7880".to_string()),
             api_key: Some("devkey".to_string()),
             api_secret: Some("secret".to_string()),
@@ -657,7 +657,7 @@ mod tests {
 
     /// Why the roster built from `livekit` cannot read the server — panicking if it turns out it
     /// can, so a test never passes on a roster that would have talked to a real server.
-    async fn refusal_of(livekit: Option<&tddy_daemon_kernel::config::LiveKitConfig>) -> String {
+    async fn refusal_of(livekit: Option<&tddy_daemon_kernel_config::LiveKitConfig>) -> String {
         match room_roster_from_config(livekit).list_rooms().await {
             Err(RosterError::Unconfigured(reason)) => reason,
             other => panic!("expected an unconfigured roster, got {other:?}"),
@@ -694,7 +694,7 @@ mod tests {
     #[tokio::test]
     async fn refuses_to_read_when_the_livekit_url_is_missing() {
         // Given credentials with no server address to use them against
-        let livekit = tddy_daemon_kernel::config::LiveKitConfig {
+        let livekit = tddy_daemon_kernel_config::LiveKitConfig {
             url: None,
             ..a_livekit_config()
         };
@@ -709,7 +709,7 @@ mod tests {
     #[tokio::test]
     async fn refuses_to_read_when_the_api_key_is_missing() {
         // Given a configured server address the daemon cannot authenticate to
-        let livekit = tddy_daemon_kernel::config::LiveKitConfig {
+        let livekit = tddy_daemon_kernel_config::LiveKitConfig {
             api_key: None,
             ..a_livekit_config()
         };
@@ -724,7 +724,7 @@ mod tests {
     #[tokio::test]
     async fn refuses_to_read_when_the_api_secret_is_missing() {
         // Given an api key with no secret to sign with
-        let livekit = tddy_daemon_kernel::config::LiveKitConfig {
+        let livekit = tddy_daemon_kernel_config::LiveKitConfig {
             api_secret: None,
             ..a_livekit_config()
         };
@@ -739,7 +739,7 @@ mod tests {
     #[tokio::test]
     async fn refuses_to_read_a_livekit_url_that_is_not_a_websocket_address() {
         // Given an operator who configured the HTTP address by mistake
-        let livekit = tddy_daemon_kernel::config::LiveKitConfig {
+        let livekit = tddy_daemon_kernel_config::LiveKitConfig {
             url: Some("http://127.0.0.1:7880".to_string()),
             ..a_livekit_config()
         };

@@ -292,10 +292,10 @@ fn brokered_status(runner: &dyn BrokeredUserRunner, os_user: &str) -> AgentStatu
 /// in-process rather than brokered as `os_user` through the supervisor.
 #[cfg(unix)]
 fn is_daemon_user(os_user: &str) -> Option<bool> {
-    let uid = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)
+    let uid = tddy_daemon_kernel_privilege::resolve_pty_os_user(os_user)
         .ok()?
         .uid;
-    Some(uid == tddy_daemon_kernel::privilege_drop::EffectiveIdentity::current().uid)
+    Some(uid == tddy_daemon_kernel_privilege::EffectiveIdentity::current().uid)
 }
 
 #[cfg(unix)]
@@ -537,14 +537,14 @@ impl AgentSocketResolver for WellKnownAgentSockets {
         // A passwd lookup that failed is not a user without an agent: `resolve_pty_os_user`
         // collapses a down directory service into the same `Err` as an unknown name, and neither
         // establishes anything about this user's keys.
-        let uid = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)?.uid;
+        let uid = tddy_daemon_kernel_privilege::resolve_pty_os_user(os_user)?.uid;
         if let Some(socket) = our_own_agent_socket(uid) {
             return Ok(Some(socket));
         }
         // Another user's sockets on a supervised host cannot be statted or opened in-process
         // (`/run/user/<uid>` is `0700` owned by `os_user`): broker the probe as `os_user`
         // through the runner the daemon installed at startup instead.
-        if uid != tddy_daemon_kernel::privilege_drop::EffectiveIdentity::current().uid {
+        if uid != tddy_daemon_kernel_privilege::EffectiveIdentity::current().uid {
             if let Some(runner) = brokered::brokered_runner() {
                 return brokered::brokered_probe_as_user(runner, os_user)
                     .map(|result| result.socket);

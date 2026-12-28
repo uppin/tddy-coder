@@ -8,7 +8,7 @@ use crate::host_registry::{FileHostRegistry, HostRegistry, HostSighting};
 use crate::multi_host::EligibleDaemonSource;
 use crate::multi_host::{DaemonInstanceId, EligibleDaemonInfo};
 use crate::service::HostServiceImpl;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_service_interface::proto::host::HostService;
 
 /// A host that is emphatically **not** the machine running the suite: every assertion about
@@ -53,7 +53,7 @@ fn a_sighting_of(instance_id: &str) -> HostSighting {
 
 fn a_config_naming_this_daemon(
     daemon_instance_id: Option<&str>,
-) -> tddy_daemon_kernel::config::DaemonConfig {
+) -> tddy_daemon_kernel_config::DaemonConfig {
     let mut yaml = String::new();
     if let Some(id) = daemon_instance_id {
         // The desktop ships this pair, and it is what made one machine show up twice.
@@ -69,7 +69,7 @@ fn a_config_naming_this_daemon(
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
+    tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// A service over a real, empty, temp-dir-backed registry.
@@ -79,7 +79,7 @@ fn a_config_naming_this_daemon(
 /// that implemented them differently would let the handler's tests pass over a store that does
 /// not behave that way.
 fn a_service_with(
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
 ) -> (HostServiceImpl, Arc<dyn HostRegistry>) {
     let temp = tempfile::tempdir().unwrap();
     let _base = temp.path().to_path_buf();

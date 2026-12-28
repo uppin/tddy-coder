@@ -16,8 +16,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_daemon_extensions::PeerForwarder;
+use tddy_daemon_kernel_config::DaemonConfig;
 
-use crate::stream_relay::RelayFailure;
+use crate::api::stream_relay::RelayFailure;
 
 /// Whether an RPC should run locally or be forwarded to a discovered peer.
 ///
@@ -134,7 +135,7 @@ pub struct CommonRoom {
 
 impl CommonRoom {
     /// A common room whose forwards travel through `forwarder`, with the deadline `config` names.
-    pub fn new(forwarder: Arc<dyn PeerForwarder>, config: &crate::config::DaemonConfig) -> Self {
+    pub fn new(forwarder: Arc<dyn PeerForwarder>, config: &DaemonConfig) -> Self {
         Self {
             forwarder,
             forward_timeout: config.peer_forward_timeout(),
@@ -314,7 +315,7 @@ impl CommonRoom {
         let service = service.to_string();
         let method = method.to_string();
         tokio::spawn(async move {
-            crate::stream_relay::Relay {
+            crate::api::stream_relay::Relay {
                 idle_timeout: PEER_FORWARD_STREAM_IDLE_TIMEOUT,
                 decode_frame,
                 idle_status: || {
@@ -348,7 +349,7 @@ fn peer_forward_deadline_status(
 #[cfg(test)]
 mod common_room_tests {
     use super::*;
-    use crate::config::DaemonConfig;
+    use tddy_daemon_kernel_config::DaemonConfig;
 
     #[test]
     fn a_sessions_room_is_named_after_the_session() {

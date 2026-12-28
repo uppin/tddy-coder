@@ -7,6 +7,16 @@ The crate's own rustdoc (`src/lib.rs`) is the reference: what is here, who reach
 de-duplication each symbol went through. This page is the **admission rule** — what belongs in the
 kernel and what does not — because that is the question every later `#unbundle` node asks.
 
+The kernel's **interface** is its `:api` target (`packages/tddy-daemon-kernel/api/`), a Bazel-only
+crate with no manifest of its own that the kernel re-exports in full. `#flat-api` put the first
+interface values there; since `#flat-ports` p16 (#1488) the **peer-forwarding surface** lives there
+too — `daemon_identity` (the daemon's two ids), `peer_forwarding` (`CommonRoom`, the routing
+vocabulary, the two `PEER_FORWARD_*` deadlines), `stream_relay` and `peer_calls` (the typed forwards
+and the `PeerCalls` port) — because the subsystems that route a call to a peer
+(`tddy-daemon-livekit`, `tddy-host-service`, `tddy-session-files`) hold the api, not this
+implementation. The kernel re-exports every name, so a caller's path is unchanged; the api's own
+unit tests run through the part's `api-unit` target.
+
 ## Why a crate and not a wider visibility
 
 **`pub(crate)` does not cross a crate boundary.** A module split is served by widening a field; a
@@ -407,8 +417,16 @@ to the peer's service and method, and decodes the answer. The unary ones go thro
 | session files | `forward_upload_staged_attachment_chunk`, `forward_list_staged_attachments`, `forward_delete_staged_attachment`, `forward_read_host_document`, `forward_stream_read_host_document` | `tddy_service::SESSION_FILES_SERVICE` |
 
 They are tested over a scripted `PeerForwarder` (`tests/peer_calls.rs`): the service, method and
-encoded body carried, a garbage answer as `Internal`, and a stream relayed frame by frame. The LiveKit
-plugin re-exports each under its old `*_via_livekit` name for the callers that have not moved.
+encoded body carried, a garbage answer as `Internal`, and a stream relayed frame by frame. The
+LiveKit plugin's `*_via_livekit` re-exports of these are gone (`#flat-ports` 16/16, #1488): the
+session-forwarding callers they were held for name the api now.
+
+**The `PeerCalls` port** (`peer_calls_port`, re-exported from `peer_calls`) is the object-safe form
+of the same surface, for a caller that may name the api only: `is_connected`, `forward_timeout`, the
+two boxed generic forwards (unary bytes; a server stream taking its frame decoder as a boxed
+closure) and the two host-document forwards. `CommonRoom` implements it in the api, so the room's
+injection is unchanged — the wiring builds the room exactly as before, and a caller holds the port
+where a room type would be an implementation dependency.
 
 ## `keyring.group_secret` — which peers may hold this daemon's credentials
 

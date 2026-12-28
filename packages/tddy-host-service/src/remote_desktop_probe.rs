@@ -22,7 +22,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::host_tooling::ProbeOutcome;
-use tddy_daemon_kernel::config::{resolve_rdp_binary_path, resolve_vnc_binary_path, DaemonConfig};
+use tddy_daemon_kernel_config::{resolve_rdp_binary_path, resolve_vnc_binary_path, DaemonConfig};
 
 /// Default VNC port (display :0). Port discovery is out of scope — the probe reports which port it
 /// checked so "unreachable" is not read as authoritative for a host serving elsewhere.
@@ -233,7 +233,7 @@ mod tests {
     /// `screen_sharing:` block does.
     fn a_config_with_vnc_binary_at(binary: &Path) -> DaemonConfig {
         DaemonConfig {
-            screen_sharing: Some(tddy_daemon_kernel::config::ScreenSharingConfig {
+            screen_sharing: Some(tddy_daemon_kernel_config::ScreenSharingConfig {
                 vnc_binary_path: binary.to_string_lossy().to_string(),
                 ..Default::default()
             }),

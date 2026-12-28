@@ -17,12 +17,11 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::types::HostDocumentScope;
 
 use crate::session_file_upload::{contained_canonical_dir_on, validate_segment};
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_worktree_service::project_storage;
 use tddy_worktree_service::worktree_files::git_listed_files;
 
@@ -241,8 +240,10 @@ fn resolve_scope_root(
     session_id: &str,
     project_id: &str,
 ) -> Result<PathBuf, Status> {
-    let sessions_base = sessions_base_for_user(os_user, Some(tddy_data_dir))
-        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+    // The config names this daemon's data root, and the sessions base under it is the root itself
+    // (`<data root>/sessions`) — what `user_paths::sessions_base_for_user` returned for the root
+    // passed as the config dir, so no per-user lookup is needed on this path.
+    let sessions_base = tddy_data_dir.to_path_buf();
 
     match scope {
         HostDocumentScope::SessionArtifact => {

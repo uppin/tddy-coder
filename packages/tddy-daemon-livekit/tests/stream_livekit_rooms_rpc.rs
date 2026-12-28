@@ -17,7 +17,7 @@ use futures_util::StreamExt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_livekit::livekit_rooms_stream::{RoomRoster, RosterError};
 use tddy_daemon_livekit::livekit_service::LiveKitServiceImpl;
 use tddy_rpc::{Code, Request, Status};

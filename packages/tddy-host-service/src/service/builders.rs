@@ -8,7 +8,7 @@ use crate::{
 
 use crate::host_tooling::HostTooling;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use std::time::Duration;
 
@@ -24,7 +24,7 @@ use crate::host_prompts::HostPromptRegistry;
 
 use tddy_task::IdleTimeoutTracker;
 
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 
 use crate::multi_host::EligibleDaemonSource;
 
@@ -46,9 +46,9 @@ use crate::multi_host::LocalOnlyEligibleDaemonSource;
 
 use std::sync::Arc;
 
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 impl HostServiceImpl {
     /// A service wired to this host's own real registry, probe, prompt feed, agent and stats.
@@ -153,7 +153,7 @@ impl HostServiceImpl {
     #[must_use]
     pub fn with_caller_resolver(
         mut self,
-        caller_resolver: tddy_daemon_kernel::SessionCallerResolver,
+        caller_resolver: tddy_daemon_kernel_api::api::SessionCallerResolver,
     ) -> Self {
         self.caller_resolver = Some(caller_resolver);
         self
@@ -324,7 +324,9 @@ impl HostServiceImpl {
     }
 
     /// The common room peer calls travel over, when this daemon has peers.
-    pub(crate) fn common_room(&self) -> Option<tddy_daemon_kernel::peer_forwarding::CommonRoom> {
+    pub(crate) fn common_room(
+        &self,
+    ) -> Option<tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom> {
         self.common_room_livekit_room.clone()
     }
 
