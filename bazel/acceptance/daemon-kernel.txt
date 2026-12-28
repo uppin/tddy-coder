@@ -203,8 +203,8 @@ test  //packages/tddy-tool-engine:test-project_home_watch_stream_tools
 test  //packages/tddy-tool-engine:test-project_home_watch_tools
 test  //packages/tddy-tool-engine:test-read_lints_stub_test
 test  //packages/tddy-tool-engine:test-read_window_engine_red
-test  //packages/tddy-tool-engine:test-search_window_engine
 test  //packages/tddy-tool-engine:test-relayed_shell_github_tokens
+test  //packages/tddy-tool-engine:test-search_window_engine
 test  //packages/tddy-tool-engine:test-session_display_name_reports
 test  //packages/tddy-tool-engine:test-session_follow_paging
 test  //packages/tddy-tool-engine:test-session_message_tools

@@ -10,7 +10,7 @@ use std::time::Duration;
 const GREP_BUDGET: Duration = Duration::from_secs(30);
 
 /// The environment variable that names the ripgrep binary, as `TDDY_TMUX_BINARY` names tmux's.
-pub(crate) const RG_BINARY_ENV: &str = "TDDY_RG_BINARY";
+const RG_BINARY_ENV: &str = "TDDY_RG_BINARY";
 
 /// The greatest number of context lines one side of a `Grep` may ask for. Mirrored by
 /// `tddy_discovery::subagent::GREP_CONTEXT_LINE_CEILING` (the crates cannot import each other),

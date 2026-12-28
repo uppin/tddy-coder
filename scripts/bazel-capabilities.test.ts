@@ -337,16 +337,38 @@ describe("a target of a named capability that passed without leaving a log", () 
 });
 
 describe("bazel-capabilities.sh", () => {
-  test("a host without tmux, ssh and ripgrep is told which tools are missing", () => {
-    // Given
-    const anEmptyPath = mkdtempSync(join(tmpdir(), "no-tools-"));
+  /** A directory with a `uname` that says the host is `system`. */
+  const aHostRunning = (system: string) => {
+    const dir = mkdtempSync(join(tmpdir(), `uname-${system}-`));
+    writeFileSync(join(dir, "uname"), `#!/bin/sh\necho ${system}\n`);
+    chmodSync(join(dir, "uname"), 0o755);
+    return dir;
+  };
 
+  test("a host without tmux and ssh is told which tools are missing", () => {
     // When
-    const result = run(CAPABILITIES, ["require", "host-tools"], { PATH: anEmptyPath });
+    const result = run(CAPABILITIES, ["require", "host-tools"], { PATH: aHostRunning("Linux") });
 
     // Then
     expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/tmux[^]*ssh[^]*rg/);
+    expect(result.stderr).toMatch(/tmux[^]*ssh/);
+  });
+
+  test("a Linux host needs no ripgrep of its own: its tests get Bazel's", () => {
+    // When
+    const result = run(CAPABILITIES, ["require", "host-tools"], { PATH: aHostRunning("Linux") });
+
+    // Then
+    expect(result.stderr).not.toMatch(/\brg\b/);
+  });
+
+  test("a macOS host needs ripgrep, which a jail test there runs from PATH", () => {
+    // When
+    const result = run(CAPABILITIES, ["require", "host-tools"], { PATH: aHostRunning("Darwin") });
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/\brg\b/);
   });
 
   test("a capability that needs no host tool is available on any host", () => {

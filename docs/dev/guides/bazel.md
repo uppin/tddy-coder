@@ -465,13 +465,13 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   or `ssh-agent` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
-  The ripgrep behind `Grep` comes from Bazel (`//bazel:ripgrep`, through `TDDY_RG_BINARY`), not the host —
-  except for the macOS half of `tddy-daemon-sandbox`'s `declared_tools_workspace_jail_acceptance`, which still
-  runs the host's.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
   the whole list, not by grepping: a grep names files that never reach the tool and misses ones that do (lesson 74). The copy must
   keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`
   fails every target with `/usr/bin/env: 'bash': No such file or directory` before a test runs, proving nothing (lesson 76).
+  The ripgrep behind `Grep` is not one of these tools: Bazel brings a pinned one (`//bazel:ripgrep`), and
+  `TDDY_RG_BINARY` names it to the tests. Only the macOS half of `tddy-daemon-sandbox`'s
+  `declared_tools_workspace_jail_acceptance` still runs the host's `rg`.
 
 A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
 target hermetically. The runner then **runs** the capabilities the caller names, each in a
@@ -497,7 +497,7 @@ caller, on temporary directories.
 
 Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
 names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
-`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`; `qemu`: `xorriso`, `ssh-keygen` and `ssh`, plus the
+`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, and `rg` on macOS only; `qemu`: `xorriso`, `ssh-keygen` and `ssh`, plus the
 host's `qemu-img` on macOS only — on Linux the runner builds the QEMU of `//bazel:qemu` itself;
 `livekit`: `docker` and `curl`). `seatbelt`
 needs no naming: on macOS the runner runs those itself (they need no nix).
