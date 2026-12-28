@@ -44,9 +44,8 @@ const TDDY_TOOLS_PATH: &str = "/opt/tddy/bin/tddy-tools";
 const MINTED_TOKEN: &str = "minted-agent-token";
 
 /// `tddy-acp-stub`: the binary Bazel names in `CARGO_BIN_EXE_tddy-acp-stub`, else the one in the
-/// target directory cargo builds into for this test's profile. Under Bazel that names the binary
-/// itself, a declared input of the test, not the link to it in the staged directory, which CI
-/// (outputs downloaded only as needed) has been seen to leave with nothing behind it.
+/// target directory cargo builds into for this test's profile. Under Bazel that is the declared
+/// binary itself rather than the link to it in the staged directory.
 fn the_acp_stub() -> PathBuf {
     let stub = tddy_workspace_bins::bin_exe("tddy-acp-stub");
     assert!(
