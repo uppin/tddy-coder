@@ -1,22 +1,23 @@
 name: Web
 
-# Every JS workspace package's build and test shards in one workflow, discovered from the root
-# `workspaces` list by scripts/web-ci.ts — a package added later needs no edit here. See
-# docs/dev/guides/ci.md § Web checks.
+# The web suites that no Bazel target runs: the Cypress component specs of tddy-livekit-rpc-web,
+# which start Rust programs, and the bun test of tddy-rust-typescript-tests, which reads the
+# dashboard bundle and `tddy-coder`. Everything else of the web packages — the declarations, the
+# type checks, the unit suites, the dashboard bundle and every other package's component specs —
+# runs in the Bazel checks `Web lint`, `Web build` and `Web tests` and its shards
+# (.github/workflows/bazel-web.yml). See docs/dev/guides/ci.md § Web checks.
 #
-#   gate                 → build-gate.yml: a draft skips the work, as every other check does
-#   Web tests shard i/3  → the affected packages (scripts/web-affected.ts; all of them on push and
-#                          dispatch): unit suites dealt whole by package, Cypress component specs dealt
-#                          one by one. A shard with nothing to run passes without running anything.
+#   gate                → build-gate.yml: a draft skips the work, as every other check does
+#   Web suites that need a Rust program
+#                       → the two packages' suites, when the pull request reaches them
+#                         (scripts/web-affected.ts; all of them on push and dispatch)
 #
 # Two CI modes skip work here (docs/dev/guides/ci.md § Web-only and docs-only PRs): on a
-# `web-only` PR the shards stage their Rust binaries from the rolling `snapshot` release instead
-# of building them, and on a `docs-only` PR the shards are skipped. The type checks, the web rule
-# test and the dashboard bundle run in the Bazel checks `Web lint` and `Web build`
-# (.github/workflows/bazel-web.yml), not here.
+# `web-only` PR the suite binaries are staged from the rolling `snapshot` release instead of
+# being built, and on a `docs-only` PR the job is skipped.
 #
-# A package declares what its tests need in its package.json `tddyCi.needs`; a shard prepares only
-# what its own share needs.
+# A package declares what its tests need in its package.json `tddyCi.needs`; the job prepares
+# only what the two packages need.
 
 # This workflow is switched off (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
 # condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
@@ -32,7 +33,7 @@ on:
       profile:
         description: >-
           Build profile, `debug` or `release`. Leave empty for the usual one: release on master,
-          debug elsewhere. It decides only the profile the shards build their Rust fixtures in;
+          debug elsewhere. It decides only the profile the job builds its Rust fixtures in;
           the bundle the snapshot ships is the release run's, not this workflow's.
         required: false
         default: ""
@@ -58,8 +59,8 @@ jobs:
     if: inputs.disabled_checks # TODO(re-enable)
     uses: ./.github/workflows/build-gate.yml
 
-  tests:
-    name: Web tests shard ${{ matrix.shard }}/3
+  rust-backed:
+    name: Web suites that need a Rust program
     needs: gate
     if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only' # TODO(re-enable)
     runs-on: ubuntu-latest
@@ -69,10 +70,6 @@ jobs:
       # decision: debug on a PR, release on master) — the profile-aware lookup's override
       # (scripts/workspace-bin-paths.test.ts, tddy-workspace-bins).
       TDDY_WORKSPACE_BIN_DIR: ${{ github.workspace }}/target/${{ needs.gate.outputs.profile }}
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     steps:
       # The diff needs history: the base commit of a pull request is not on the shallow clone.
       - uses: actions/checkout@v7
@@ -93,7 +90,7 @@ jobs:
       # On a web-only PR the Rust binaries the suites exec cannot have changed (the classifier
       # forces the full run on any path that could), so they are staged from the rolling
       # `snapshot` release instead of compiled. There is NO cargo-build fallback on this path: a
-      # missing, unreadable or incomplete snapshot fails the shard naming the release. A full
+      # missing, unreadable or incomplete snapshot fails the job naming the release. A full
       # run — master, a Rust-touching PR — builds the same binaries from this commit below,
       # exactly as before. See docs/dev/guides/ci.md § Web-only and docs-only PRs.
       - name: Stage the snapshot binaries
@@ -114,10 +111,9 @@ jobs:
           tar -xzf "$asset" -C "$TDDY_WORKSPACE_BIN_DIR" ./tddy-coder ./examples/echo_server
           ls -l "$TDDY_WORKSPACE_BIN_DIR/tddy-coder" "$TDDY_WORKSPACE_BIN_DIR/examples/echo_server"
 
-      - name: Plan this shard
+      - name: Plan the job
         id: plan
         env:
-          SHARD: ${{ matrix.shard }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -129,11 +125,11 @@ jobs:
             range=(--all)
           fi
           # The dev shell prints a banner on stdout, so only the output lines are kept.
-          ./dev bun scripts/web-ci.ts plan --shard "$SHARD" --of 3 "${range[@]}" --out web-shard-plan.json \
+          ./dev bun scripts/web-ci.ts plan --shard 1 --of 1 "${range[@]}" --out web-plan.json \
             | grep -E '^(affected|cypress|needs-[a-z-]+)=' >> "$GITHUB_OUTPUT"
-          cat web-shard-plan.json
+          cat web-plan.json
 
-      # Full runs only, like the two builds below: on a web-only PR the binaries come from the
+      # Full runs only, like the build below: on a web-only PR the binaries come from the
       # snapshot above, and a PR whose diff cannot change them must not pay a build.
       - name: Reclaim runner disk
         if: (steps.plan.outputs.needs-tddy-coder == 'true' || steps.plan.outputs.needs-echo-server == 'true') && needs.gate.outputs.mode != 'web-only'
@@ -171,7 +167,7 @@ jobs:
       - name: bun install
         if: steps.plan.outputs.affected == 'true'
         # The Cypress binary is ~250 MB; CYPRESS_INSTALL_BINARY=0 skips it. Any other value is read as
-        # a version or URL to download, so a shard that runs Cypress leaves it unset.
+        # a version or URL to download, so a run of Cypress leaves it unset.
         env:
           CYPRESS: ${{ steps.plan.outputs.cypress }}
         run: |
@@ -188,7 +184,7 @@ jobs:
         if: steps.plan.outputs.needs-livekit-image == 'true'
         run: docker pull livekit/livekit-server:master
 
-      - name: Run this shard's suites
+      - name: Run the suites
         id: suites
         if: steps.plan.outputs.affected == 'true'
         continue-on-error: true
@@ -203,14 +199,14 @@ jobs:
           VITE_PREBUNDLE_LOG_DIR: ${{ github.workspace }}/reports/vite-prebundle
         run: |
           mkdir -p reports/junit
-          ./dev bun scripts/web-ci.ts run --plan web-shard-plan.json
+          ./dev bun scripts/web-ci.ts run --plan web-plan.json
 
       - name: Publish test report
         if: always() && hashFiles('reports/junit/*.xml') != ''
         uses: mikepenz/action-junit-report@v6
         with:
           report_paths: reports/junit/*.xml
-          check_name: web shard ${{ matrix.shard }} report
+          check_name: rust-backed suites report
           detailed_summary: true
           fail_on_failure: true
           require_tests: true
@@ -225,7 +221,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: junit-web-shard-${{ matrix.shard }}
+          name: junit-rust-backed
           path: reports/junit
           if-no-files-found: ignore
           retention-days: 14
@@ -234,7 +230,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: vite-prebundle-web-shard-${{ matrix.shard }}
+          name: vite-prebundle-rust-backed
           path: reports/vite-prebundle
           if-no-files-found: ignore
           retention-days: 14
@@ -243,7 +239,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: cypress-screenshots-web-shard-${{ matrix.shard }}
+          name: cypress-screenshots-rust-backed
           path: packages/*/cypress/screenshots
           if-no-files-found: ignore
           retention-days: 7

@@ -125,6 +125,30 @@ export function plan(argv: readonly string[], root: string): string {
   return `shards=[${shardsToRun(groups, affected).join(", ")}]`;
 }
 
+/**
+ * The Bazel test targets of one shard, one per line, for the job that runs them.
+ *
+ *   bun scripts/web-component-groups.ts targets --shard <number>
+ */
+export function targets(argv: readonly string[], root: string): string {
+  const values = new Map<string, string>();
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--shard" && argv[i + 1] !== undefined) values.set(argv[i], argv[++i]);
+    else throw new Error("web-component-groups: usage: targets --shard <number>");
+  }
+  const shard = Number(values.get("--shard"));
+  if (!Number.isInteger(shard) || shard < 1 || shard > COMPONENT_SHARDS) {
+    throw new Error(`web-component-groups: --shard must be a number from 1 to ${COMPONENT_SHARDS}`);
+  }
+
+  const dealt = dealToShards(componentTestGroups(componentSpecs(root)))[shard - 1];
+  return dealt.map((group) => `//packages/${group.package}:component-${group.index}`).join("\n");
+}
+
 if (import.meta.main) {
-  process.stdout.write(`${plan(process.argv.slice(2), import.meta.dir + "/..")}\n`);
+  const [command, ...rest] = process.argv.slice(2);
+  const root = import.meta.dir + "/..";
+  if (command === "plan") process.stdout.write(`${plan(rest, root)}\n`);
+  else if (command === "targets") process.stdout.write(`${targets(rest, root)}\n`);
+  else throw new Error(`web-component-groups: unknown command "${command ?? ""}" (plan | targets)`);
 }

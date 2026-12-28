@@ -195,6 +195,19 @@ pkg_config(
     visibility = ["//visibility:public"],
 )
 
+# The pinned bun of the execution platform, as one label for the component driver to hand itself
+# over to (bazel/web-component-driver.mjs).
+alias(
+    name = "bun",
+    actual = select({
+        ":linux_x86_64": "@bun_linux_x64//:bun",
+        ":linux_aarch64": "@bun_linux_aarch64//:bun",
+        ":macos_x86_64": "@bun_darwin_x64//:bun",
+        ":macos_aarch64": "@bun_darwin_aarch64//:bun",
+    }),
+    visibility = ["//visibility:public"],
+)
+
 # The platform a web package builds and tests on (bazel/web.bzl picks its pinned bun by these).
 config_setting(
     name = "linux_x86_64",

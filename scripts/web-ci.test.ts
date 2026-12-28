@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { type CiPackage, planOutputs, planShard, readCiPackages } from "./web-ci";
+import { type CiPackage, planOutputs, planShard, RUST_BACKED, readCiPackages } from "./web-ci";
 
 const REPO_ROOT = join(import.meta.dir, "..");
 
@@ -12,25 +12,34 @@ describe("planShard", () => {
   test("deals unit suites whole by package and component specs one by one", () => {
     // Given
     const packages = [
-      pkg("a", { componentSpecs: ["cypress/component/1.cy.tsx", "cypress/component/2.cy.tsx"] }),
-      pkg("b", { componentSpecs: ["cypress/component/3.cy.tsx"] }),
-      pkg("c"),
+      pkg("tddy-rust-typescript-tests", { componentSpecs: [] }),
+      pkg("tddy-livekit-rpc-web", { componentSpecs: ["cypress/component/1.cy.tsx", "cypress/component/2.cy.tsx"] }),
     ];
-    const affected = new Set(["a", "b", "c"]);
+    const affected = new Set(["tddy-rust-typescript-tests", "tddy-livekit-rpc-web"]);
 
     // When
-    const shards = [1, 2, 3].map((s) => planShard(packages, affected, s, 3));
+    const shards = [1, 2].map((s) => planShard(packages, affected, s, 2));
 
     // Then
-    expect(shards.map((s) => s.unit)).toEqual([["a"], ["b"], ["c"]]);
+    expect(shards.map((s) => s.unit)).toEqual([["tddy-livekit-rpc-web"], ["tddy-rust-typescript-tests"]]);
     expect(shards.map((s) => s.component)).toEqual([
-      { a: ["cypress/component/1.cy.tsx"] },
-      { a: ["cypress/component/2.cy.tsx"] },
-      { b: ["cypress/component/3.cy.tsx"] },
+      { "tddy-livekit-rpc-web": ["cypress/component/1.cy.tsx"] },
+      { "tddy-livekit-rpc-web": ["cypress/component/2.cy.tsx"] },
     ]);
   });
 
-  test("every affected suite lands in exactly one shard", () => {
+  test("a package whose suites Bazel runs contributes nothing", () => {
+    // Given
+    const packages = [pkg("tddy-ui-web", { componentSpecs: ["cypress/component/1.cy.tsx"] })];
+
+    // When
+    const plan = planShard(packages, new Set(["tddy-ui-web"]), 1, 1);
+
+    // Then
+    expect(plan).toEqual({ shard: 1, of: 1, unit: [], component: {}, needs: [] });
+  });
+
+  test("every affected suite of the rust-backed packages lands in exactly one shard", () => {
     // Given
     const packages = readCiPackages(REPO_ROOT);
     const all = new Set(packages.map((p) => p.name));
@@ -41,9 +50,9 @@ describe("planShard", () => {
     // Then
     const units = shards.flatMap((s) => s.unit).sort();
     const specs = shards.flatMap((s) => Object.entries(s.component).flatMap(([p, xs]) => xs.map((x) => `${p}/${x}`)));
-    expect(units).toEqual(packages.filter((p) => p.scripts.has("test:ci")).map((p) => p.name).sort());
+    expect(units).toEqual(packages.filter((p) => p.scripts.has("test:ci") && RUST_BACKED.includes(p.name as any)).map((p) => p.name).sort());
     expect(new Set(specs).size).toBe(specs.length);
-    expect(specs.length).toBe(packages.reduce((n, p) => n + p.componentSpecs.length, 0));
+    expect(specs.length).toBe(packages.filter((p) => RUST_BACKED.includes(p.name as any)).reduce((n, p) => n + p.componentSpecs.length, 0));
   });
 
   test("an unaffected package contributes nothing and a shard with nothing to run is not affected", () => {
@@ -60,15 +69,19 @@ describe("planShard", () => {
 
   test("a shard needs only what its own share needs", () => {
     // Given
-    const packages = [pkg("a", { needs: ["tddy-coder"] }), pkg("b", { needs: ["livekit-image"] })];
+    const packages = [
+      pkg("tddy-rust-typescript-tests", { needs: ["tddy-coder"] }),
+      pkg("tddy-livekit-rpc-web", { needs: ["livekit-image"] }),
+    ];
 
     // When
-    const first = planShard(packages, new Set(["a", "b"]), 1, 2);
+    const first = planShard(packages, new Set(["tddy-rust-typescript-tests", "tddy-livekit-rpc-web"]), 1, 2);
 
-    // Then
-    expect(first.needs).toEqual(["tddy-coder"]);
+    // Then — the sorted packages deal whole by index: the livekit one to shard 1, the
+    // rust-typescript one to shard 2.
+    expect(first.needs).toEqual(["livekit-image"]);
     expect(planOutputs(first)).toEqual(
-      expect.arrayContaining(["affected=true", "cypress=false", "needs-tddy-coder=true", "needs-livekit-image=false"]),
+      expect.arrayContaining(["affected=true", "cypress=false", "needs-tddy-coder=false", "needs-livekit-image=true"]),
     );
   });
 

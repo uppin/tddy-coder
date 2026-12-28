@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 const started = [];
+let scratch = null;
 process.on("exit", () => {
   for (const child of started) child.kill();
   if (scratch !== null) rmSync(scratch, { recursive: true, force: true });
@@ -31,13 +32,41 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 // The cypress module, from the package's node_modules in the runfiles tree.
 const cypress = createRequire(join(process.cwd(), "package.json"))("cypress");
 
+// Every package runs cypress under the pinned bun (package.json `cypress:component`), and the
+// Cypress config of tddy-web imports a TypeScript file by its `.js` name, which bun's resolver
+// maps and Node's does not. The test rule starts this file with Node, so the first thing it does
+// here is hand itself over to the pinned bun (COMPONENT_BUN) and mirror its exit.
+if (typeof Bun === "undefined") {
+  const { spawnSync } = await import("node:child_process");
+  const { accessSync } = await import("node:fs");
+  const { dirname, join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  // The path Bazel expanded is relative to the runfiles root. This file sits in the main
+  // repository's tree, two directories below it, and in the runfiles tree an external repository
+  // sits beside the main one, under its own name and without `external/`.
+  const main = dirname(dirname(fileURLToPath(import.meta.url)));
+  const runfiles = dirname(main);
+  const expanded = process.env.COMPONENT_BUN;
+  const bun = [join(runfiles, expanded), join(runfiles, expanded.replace(/^external\//, ""))].find((path) => {
+    try {
+      accessSync(path);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const run = spawnSync(bun, [fileURLToPath(import.meta.url)], { stdio: "inherit" });
+  if (run.error) process.stderr.write(`web-component-driver: cannot start ${bun}: ${run.error.message}\n`);
+  process.exit(run.status ?? 1);
+}
+
 const specs = (process.env.COMPONENT_SPECS ?? "").split(" ").filter((spec) => spec !== "");
 if (specs.length === 0) throw new Error("web-component-driver: COMPONENT_SPECS is empty");
 if (!process.env.XML_OUTPUT_FILE) throw new Error("web-component-driver: XML_OUTPUT_FILE is not set");
 
 // Everything the run keeps: the Cypress cache, the profiles and the Xvfb socket, below the test's
 // own temporary directory, never in the checkout and never in a folder another group shares.
-const scratch = join(process.env.TEST_TMPDIR ?? tmpdir(), "component-run");
+scratch = join(process.env.TEST_TMPDIR ?? tmpdir(), "component-run");
 const home = join(scratch, "home");
 mkdirSync(join(home, ".config"), { recursive: true });
 process.env.HOME = home;
@@ -80,7 +109,9 @@ const result = await cypress.run({
   spec: specs.join(","),
   config: {
     video: false,
-    component: { devServerPort: port },
+    // The port of the Cypress server and of the Vite dev server the specs load from: one free
+    // port this run holds and nobody else has taken.
+    port,
   },
 });
 

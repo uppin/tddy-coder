@@ -40,11 +40,22 @@ export const GLOBAL_INPUTS: readonly string[] = [
   "bunfig.toml",
   "flake.nix",
   "flake.lock",
+  // The npm packages and the rules the web packages build and test with under Bazel.
+  "MODULE.bazel",
+  ".bazelrc",
+  ".bazelversion",
+  "pnpm-lock.yaml",
+  "bazel/web.bzl",
+  "bazel/web-bundle-driver.mjs",
+  "bazel/web-component-driver.mjs",
+  ".github/workflows/bazel-web.yml",
   ".github/workflows/web.yml",
   ".github/workflows/storybook.yml",
   ".github/workflows/build-gate.yml",
   "scripts/web-affected.ts",
   "scripts/web-ci.ts",
+  // The scripts that deal the component specs to groups and shards.
+  "scripts/web-component-groups.ts",
   // Every package's vite.config.ts pre-bundles through it.
   "scripts/vite-prebundle.ts",
   // Every package's boundary rule test runs it.
