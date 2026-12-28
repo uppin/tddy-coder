@@ -11,7 +11,7 @@ use tddy_daemon_sandbox::sandbox_session::{
     build_sandbox_plan, build_sandbox_runner_env, pick_free_loopback_port, spawn_sandbox_runner,
     SandboxRunnerSpawn,
 };
-use tddy_sandbox::{format_sandbox_diagnostics_on, NetworkSpec, SandboxBuilder};
+use tddy_sandbox_api::api::{format_sandbox_diagnostics_on, NetworkSpec, SandboxBuilder};
 use tddy_sandbox_darwin::render_plan;
 
 fn sandbox_runner_binary() -> PathBuf {
@@ -149,7 +149,7 @@ fn sandbox_runner_inspect_seatbelt_spawn() {
         vec!["/bin/echo".into(), "hi".into()],
     )
     .profile_path(project.join("minimal.sb"))
-    .reads(tddy_sandbox::system_baseline_reads())
+    .reads(tddy_sandbox_api::api::system_baseline_reads())
     .policy(tddy_sandbox_recipes::runner_pty_policy())
     .network(NetworkSpec::default())
     .build()

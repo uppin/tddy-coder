@@ -18,7 +18,7 @@ use tddy_daemon_sandbox::sandbox_session::{
     SandboxRunnerSpawn,
 };
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
-use tddy_sandbox::SandboxHandle;
+use tddy_sandbox_api::api::SandboxHandle;
 use tddy_service_interface::proto::sandbox::{EchoRequest, EchoResponse};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(8);

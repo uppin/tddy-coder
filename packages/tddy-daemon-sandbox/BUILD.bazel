@@ -24,6 +24,7 @@ tddy_rust_crate(
         "//packages/tddy-tool-engine",
     ],
     dev_deps = [
+        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-coding-agent-specs/files:tddy-coding-agent-specs-files",
         "//packages/tddy-daemon-extensions",

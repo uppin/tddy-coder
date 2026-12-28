@@ -46,6 +46,7 @@ impl ActionTaskHarness {
             registry.clone(),
             ActionCatalog::new(),
             resolver.clone(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )));
         let task_bridge = RpcBridge::new(TaskServiceServer::new(TaskServiceImpl::new(
             registry.clone(),

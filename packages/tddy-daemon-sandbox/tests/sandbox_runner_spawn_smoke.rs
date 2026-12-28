@@ -9,7 +9,7 @@ use tddy_sandbox_fixtures::write_exec_plan;
 use tddy_daemon_sandbox::sandbox_session::{
     pick_free_loopback_port, spawn_sandbox_runner, SandboxRunnerSpawn,
 };
-use tddy_sandbox::{format_sandbox_diagnostics_on, SandboxHandle};
+use tddy_sandbox_api::api::{format_sandbox_diagnostics_on, SandboxHandle};
 
 /// A spawned jail that is torn down on every exit from the test, a failed assertion included.
 ///

@@ -146,6 +146,7 @@ impl ARepo {
             .with_sandbox(Arc::new(DaemonActionSandbox::new(
                 tddy_fs_testing::disk_fs(),
                 self.jail_work.clone(),
+                tddy_sandbox_testing::a_sandbox_ports(),
             )));
         let mut record = execute_target_with_tools(
             &self.root,

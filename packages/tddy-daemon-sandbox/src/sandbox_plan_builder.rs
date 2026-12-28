@@ -312,6 +312,7 @@ mod tests {
         let spec = minimal_spec(tmp.path());
         let plan = build_action_sandbox_plan(
             &tddy_fs_testing::DiskFs,
+            &tddy_sandbox_testing::a_sandbox_ports(),
             &spec,
             &layout,
             "sess",
@@ -330,6 +331,7 @@ mod tests {
         let spec = minimal_spec(tmp);
         build_action_runner_plan(
             &tddy_fs_testing::DiskFs,
+            &tddy_sandbox_testing::a_sandbox_ports(),
             &spec,
             &layout,
             "sess",
