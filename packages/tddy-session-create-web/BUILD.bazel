@@ -1,6 +1,37 @@
-# Bazel does not build this JavaScript package; it only hands files to the Rust tests that read them.
-# `tddy-tool-engine`'s `start_session_args_parity` reads the fields the start-session form is tested against.
+load("//bazel:web.bzl", "tddy_web_package")
+
+# The start-session form's fields, which `tddy-tool-engine`'s `start_session_args_parity` reads.
 exports_files(
     ["cypress/support/fixtures/start-session-tool-fields.json"],
     visibility = ["//packages/tddy-tool-engine:__pkg__"],
+)
+
+tddy_web_package(
+    name = "tddy-session-create-web",
+    deps = [
+        "//packages/tddy-client-web",
+        "//packages/tddy-react-commons",
+        "//packages/tddy-ui-web",
+    ],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@types/react",
+        "@types/react-dom",
+        "lucide-react",
+        "react",
+        "react-dom",
+    ],
+    npm_test_deps = [
+        "@connectrpc/connect-web",
+        "@types/bun",
+        "cypress",
+        "react",
+    ],
+    test_deps = ["//packages/tddy-connectrpc-testkit"],
+    # The Cypress specs moved from tddy-web carry their type errors with them
+    # (docs/dev/todo/2026-11-07-session-create-web-specs-do-not-typecheck.md); the production code is clean.
+    tests_not_type_checked = "docs/dev/todo/2026-11-07-session-create-web-specs-do-not-typecheck.md",
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary.ts).
+    test_data = ["//scripts:web-package-boundary"],
 )

@@ -16,8 +16,9 @@ const WIRING = [
   /^index\.tsx$/,
   /^index\.css$/,
   /^buildId\.ts$/,
-  /^(vite-env|debug)\.d\.ts$/,
   /^test-utils\//,
+  // The declarations the build emits beside the sources they declare.
+  /\.d\.ts$/,
   /\.test\.tsx?$/,
 ];
 

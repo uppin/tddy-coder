@@ -1,0 +1,9 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-connectrpc-testkit",
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+    ],
+)

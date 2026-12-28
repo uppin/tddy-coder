@@ -14,7 +14,7 @@ type SourceFileSize = { path: string; lines: number };
 function productionSourceFilesOf(dir: string): string[] {
   const glob = new Bun.Glob("**/*.{ts,tsx}");
   return [...glob.scanSync({ cwd: dir, absolute: true })].filter(
-    (path) => !/\.test\.tsx?$/.test(path),
+    (path) => !/\.(test|d)\.tsx?$/.test(path),
   );
 }
 

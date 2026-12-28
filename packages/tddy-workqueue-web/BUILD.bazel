@@ -1,6 +1,38 @@
-# Bazel does not build this JavaScript package; it only hands files to the Rust tests that read them.
-# `tddy-tool-engine`'s `work_queue_vocabulary` asserts that this package exists beside the crates.
+load("//bazel:web.bzl", "tddy_web_package")
+
+# The manifest, which `tddy-tool-engine`'s `work_queue_vocabulary` asserts exists beside the crates.
 exports_files(
     ["package.json"],
     visibility = ["//packages/tddy-tool-engine:__pkg__"],
+)
+
+tddy_web_package(
+    name = "tddy-workqueue-web",
+    deps = [
+        "//packages/tddy-chat-web",
+        "//packages/tddy-client-web",
+        "//packages/tddy-react-commons",
+        "//packages/tddy-session-create-web",
+        "//packages/tddy-ui-web",
+        "//packages/tddy-workspace-web",
+    ],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@types/react",
+        "lucide-react",
+        "react",
+    ],
+    npm_test_deps = [
+        "@types/bun",
+        "cypress",
+        "react",
+    ],
+    test_deps = ["//packages/tddy-connectrpc-testkit"],
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary.ts).
+    test_data = ["//scripts:web-package-boundary"],
+    test_types = [
+        "bun",
+        "cypress",
+    ],
 )

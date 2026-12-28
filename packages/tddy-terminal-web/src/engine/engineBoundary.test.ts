@@ -19,7 +19,7 @@ function productionSourcesOutsideTheEngine(): SourceFile[] {
   const glob = new Bun.Glob("**/*.{ts,tsx}");
   return [...glob.scanSync({ cwd: PACKAGE_SOURCE_DIR, absolute: true })]
     .map((absolute) => ({ absolute, path: relative(PACKAGE_SOURCE_DIR, absolute) }))
-    .filter(({ path }) => !/\.test\.tsx?$/.test(path) && !ENGINE_FILES.includes(path))
+    .filter(({ path }) => !/\.(test|d)\.tsx?$/.test(path) && !ENGINE_FILES.includes(path))
     .map(({ absolute, path }) => ({ path, text: readFileSync(absolute, "utf8") }));
 }
 

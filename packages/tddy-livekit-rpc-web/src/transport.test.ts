@@ -108,8 +108,10 @@ describe("LiveKitTransport meter option", () => {
     const recorded: Array<{ dir: "in" | "out"; bytes: number }> = [];
     const meter = { record: (dir: "in" | "out", bytes: number) => recorded.push({ dir, bytes }) };
 
-    let publishedPayload: Uint8Array | null = null;
-    const fakeRoom = makeFakeRoom((payload) => { publishedPayload = payload; });
+    // A holder, not a bare `let`: TypeScript narrows a captured `let` that only a callback assigns,
+    // and reads it back as `null`.
+    const published: { payload: Uint8Array | null } = { payload: null };
+    const fakeRoom = makeFakeRoom((payload) => { published.payload = payload; });
 
     const transport = new LiveKitTransport({
       room: fakeRoom as any,
@@ -135,7 +137,7 @@ describe("LiveKitTransport meter option", () => {
 
     // The outbound count must equal the actual published payload length
     const outRecord = recorded.find((r) => r.dir === "out");
-    expect(outRecord?.bytes).toBe(publishedPayload?.length ?? -1);
+    expect(outRecord?.bytes).toBe(published.payload?.length ?? -1);
 
     // Clean up — abort the pending call
     controller.abort();
