@@ -27,6 +27,7 @@ export const REQUIRED_CHECKS: string[] = [
   "Rust lint",
   "Rust build",
   "Rust tests",
+  "Generated code",
   "Web build",
   "Web lint",
   "Web tests shard 1/3",

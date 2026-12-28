@@ -82,8 +82,8 @@ rather than after, and say in the report that the order was forced by the repo s
 > `gh stack merge <N>`, which the orchestrator runs (see `/merge-pr-stack`). Detect it first
 > (`gh stack view`).
 
-`master` carries a ruleset requiring the Rust checks (`Rust lint`, `Rust build`, `Rust tests`) and the
-web checks (`Web build`, `Web lint`, `Web tests shard 1/3`…`3/3`, see `docs/dev/guides/ci.md` § Web checks), so a PR is not mergeable until they pass. Land one with GitHub's auto-merge, armed under your own login:
+`master` carries a ruleset requiring four checks: `Rust lint`, `Rust build`, `Rust tests` and `Generated code`
+(`docs/dev/guides/ci.md` § Making the checks required). A PR is not mergeable until they pass. Land one with GitHub's auto-merge, armed under your own login:
 
 ```bash
 gh pr merge <N> --auto --squash

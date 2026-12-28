@@ -12,7 +12,7 @@ name: CI
 # marked ready for review, or until someone comments `#forcebuild` on it
 # (build-gate.yml, forcebuild.yml). See docs/dev/guides/ci.md § Draft PRs.
 
-# This workflow is switched off but for `Generated code`, which also runs the tests of the CI scripts
+# This workflow is switched off but for `Generated code`, whose job also runs the tests of the CI scripts
 # (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
 # condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
 # on, delete that prefix from its `if`. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md
@@ -824,7 +824,7 @@ jobs:
           retention-days: 1
 
   generated-code:
-    name: Generated code
+    name: Check generated code and test the CI scripts
     needs: gate
     # For every change: the tests of the CI scripts read files all over the repository.
     if: needs.gate.outputs.build == 'true'
@@ -932,3 +932,21 @@ jobs:
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
+
+  # The check the ruleset requires, red unless the job above succeeded. No other job may carry its name: a skipped
+  # check satisfies the ruleset, and the job above is skipped on a draft. In a cancelled run it takes another name, so
+  # that the other run of the commit decides. The Rust checks in bazel.yml do the same, and say more.
+  generated-code-check:
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Generated code (cancelled run)' || 'Generated code' }}
+    needs: [gate, generated-code]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      OUTCOME: ${{ needs.generated-code.result }}
+    steps:
+      - name: Take the result of the job
+        run: |
+          if [ "$OUTCOME" = success ]; then exit 0; fi
+          echo "::error::the job 'Check generated code and test the CI scripts' ended '${OUTCOME:-without a result}'"
+          exit 1

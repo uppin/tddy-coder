@@ -19,7 +19,7 @@ const workflow = (file: string) => Bun.YAML.parse(read(`.github/workflows/${file
 /** The jobs that run only when asked for, by workflow. */
 const SWITCHED_OFF: Record<string, string[]> = {
   "bazel.yml": ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache", "bazel", "bazel-cache-retention"],
-  "ci.yml": Object.keys(workflow("ci.yml").jobs).filter((key) => !["gate", "generated-code"].includes(key)),
+  "ci.yml": Object.keys(workflow("ci.yml").jobs).filter((key) => !["gate", "generated-code", "generated-code-check"].includes(key)),
   "storybook.yml": ["gate", "build"],
   "web.yml": ["gate", "build", "lint", "tests"],
 };
@@ -46,7 +46,7 @@ describe("the checks that are switched off", () => {
     expect(workflow("bazel.yml").jobs["bazel-cache-retention"].if).toContain("needs.bazel-cache.outputs.saved == 'true'");
   });
 
-  test("only the changed Rust code with its three checks, and the tests of the CI scripts, run on a pull request or a push", () => {
+  test("only the changed Rust code with its three checks, and the tests of the CI scripts with theirs, run on a pull request or a push", () => {
     // When
     const left = Object.keys(SWITCHED_OFF).flatMap((file) =>
       Object.keys(workflow(file).jobs).filter((key) => !SWITCHED_OFF[file].includes(key)).map((key) => `${file}:${key}`),
@@ -57,6 +57,7 @@ describe("the checks that are switched off", () => {
       ...["bazel-changed", "bazel-changed-lint", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`),
       "ci.yml:gate",
       "ci.yml:generated-code",
+      "ci.yml:generated-code-check",
     ]);
   });
 

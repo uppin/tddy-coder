@@ -43,9 +43,9 @@ depend on a change are linked in the test jobs, and so are programs, because not
 commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
 required names, in red, and they block nothing: the other run decides. A commit that has only a cancelled run cannot
 merge, because its required checks are missing. Start its run again (`gh run rerun <id>`). A job that ran into its time limit
-may count as cancelled too.
+may count as cancelled too. The required check `Generated code` (`ci.yml`) behaves the same way.
 
-On a draft that is not built, these three jobs are skipped, and GitHub shows the name of a skipped job unevaluated: the
+On a draft that is not built, the jobs of the required checks are skipped, and GitHub shows the name of a skipped job unevaluated: the
 checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
 
 ### The shards
@@ -103,9 +103,9 @@ what failed or changed:
 The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
 only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.
 
-**The tests of the CI scripts** run in the check `Generated code` (`ci.yml`), on every pull request and every push to
-`master`, because they read files all over the repository. The ruleset does not require it, so a pull request with
-auto-merge can land while it is red or still running: wait for it before arming one.
+**The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
+the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
+result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.
 
 Every other check on this page is switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
@@ -132,7 +132,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust tests (all shards)` | off: the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`; see [Bazel check](#bazel-check) | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the shipped and deployment binaries and `echo_server` of `bazel/binaries.tsv`, built with Bazel (`ci.yml`) | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
-| `Generated code` | `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
+| `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web build` | every web workspace package's `build:ci` (`web.yml`); see [Web checks](#web-checks) | |
 | `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
@@ -958,7 +958,11 @@ CI reports status but does not block merges until a ruleset says so. The
 - `Rust lint`
 - `Rust tests`
 - `Rust build`
-- `Web build`, `Web lint`, `Web tests shard 1/3`, `Web tests shard 2/3`, `Web tests shard 3/3` ([Web checks](#web-checks))
+- `Generated code`
+
+While the web checks are switched off it does not require them. `Web build`, `Web lint`, `Web tests shard 1/3`,
+`Web tests shard 2/3` and `Web tests shard 3/3` ([Web checks](#web-checks)) go back in when they come back on, and the
+command below has them already.
 
 `Storybook build` is not required. `Rust lint` and `Rust tests` come from the Bazel workflow
 ([Bazel check](#bazel-check)).
@@ -967,8 +971,7 @@ Do **not** add `VM boot control` or `Cloudinit VM boot` to that list yet — the
 are still being proven out, and a required check that flakes on QEMU would block
 every merge.
 
-`Generated code` is **green as of this change, and is a candidate to become
-required.** It was red the moment it was added, on inherited drift no PR
+`Generated code` was red the moment it was added, on inherited drift no PR
 introduced: `packages/tddy-rust-typescript-tests/gen` was a subset frozen at some
 past point — 19 files the protos generate had never been committed and four more
 were stale, `connection_pb.ts` among them — and `codex_oauth_pb.ts` had outlived
@@ -977,7 +980,6 @@ excluded: the stale directories were regenerated through this script's own `writ
 mode, and the two orphans deleted. `packages/tddy-web/src/gen/sandbox_pb.ts` was
 the find that justified the gate — `sandbox.proto` gained `in_jail_tool_request`
 and `in_jail_tool_response` and the committed TypeScript predated them, silently.
-Adding it to the ruleset above is a separate, admin-only step.
 
 Creating it needs **repository admin**, so it lives here as a command rather
 than as a file the repo can apply itself:
@@ -999,6 +1001,7 @@ gh api -X POST repos/uppin/tddy-coder/rulesets --input - <<'JSON'
           { "context": "Rust lint" },
           { "context": "Rust build" },
           { "context": "Rust tests" },
+          { "context": "Generated code" },
           { "context": "Web build" },
           { "context": "Web lint" },
           { "context": "Web tests shard 1/3" },
