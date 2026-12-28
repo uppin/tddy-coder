@@ -173,12 +173,13 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("installs zsh, the login shell tddy-agent-launch's Coder back-channel test starts", () => {
+  test("installs no zsh in any job: the one test that starts it gets it from Bazel (//bazel:zsh)", () => {
     // When
-    const run = stepRunning(shardJob(), /apt-get install/)?.run ?? "";
+    const installs = allSteps().map((step) => step.run ?? "").filter((run) => run.includes("apt-get install"));
 
-    // Then: target_back_channel_shell_acceptance runs a report from a zsh login shell; the runner image has none
-    expect(run.split(/\s+/)).toContain("zsh");
+    // Then
+    expect(installs.length).toBeGreaterThan(1);
+    expect(installs.filter((run) => run.split(/\s+/).includes("zsh"))).toEqual([]);
   });
 
   // A shard of the changed tests links about 12 GB of programs and deletes each after its test, so it has the room.

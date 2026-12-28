@@ -226,18 +226,17 @@ jobs:
       # PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot (#1369), and webrtc-sys runs with
       # no host pkg-config. No WebKitGTK or GTK stack either: tddy-desktop builds against its own sysroot
       # (bazel/linux_desktop_sysroot.bzl). What is left:
-      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
-      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts; tmux, OpenSSH and
-      # ripgrep, which the host-tools tests run, and xorriso, which the qemu tests start to make the
-      # seed ISOs (the QEMU itself is //bazel:qemu, which Bazel builds — scripts/bazel-capabilities.sh
-      # names what each capability needs).
+      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host; tmux,
+      # OpenSSH and ripgrep, which the host-tools tests run, and xorriso, which the qemu tests start to
+      # make the seed ISOs (the QEMU itself is //bazel:qemu, which Bazel builds —
+      # scripts/bazel-capabilities.sh names what each capability needs).
       - &host-packages
-        name: Install pkg-config, zsh, tmux, OpenSSH, ripgrep and xorriso
+        name: Install pkg-config, tmux, OpenSSH, ripgrep and xorriso
         run: |
           set -euo pipefail
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
-            pkg-config zsh tmux openssh-client openssh-server ripgrep xorriso
+            pkg-config tmux openssh-client openssh-server ripgrep xorriso
 
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses;
       # without this they skip themselves, which the runner reports as a failure. It would also make
@@ -449,7 +448,7 @@ jobs:
           overwrite: true # a re-run of this job replaces its own lists
           retention-days: 14
 
-      # pkg-config for the build scripts that probe the host, zsh for the login shell one test starts.
+      # pkg-config for the build scripts that probe the host.
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses.
       # The same in all of these jobs, so that each finds what the first one compiled.
       - &prepare-host
@@ -458,7 +457,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends pkg-config zsh
+          sudo apt-get install -y -q --no-install-recommends pkg-config
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           df -h /
 

@@ -70,7 +70,11 @@ tddy_rust_crate(
         # `session_git_identity` reads `tddy-daemon-livekit`'s sources: the whole workspace's, through the root texts and
         # files (the flat-dependency guard refuses an edge from one deep module's target to another's `-cargo-files`).
         "//:workspace-cargo-files",
+        # The zsh the target back-channel suite runs a child's report command under (`TDDY_TEST_ZSH`): the
+        # pinned one Bazel delivers, never the host's login shell.
+        "//bazel:zsh",
     ],
+    test_run_env = {"TDDY_TEST_ZSH": "$(rootpath //bazel:zsh)"},
     # `real_git_interop` finds `tddy-askpass` and `tddy-tools` with `workspace_bin`: binaries
     # of two packages, and `tddy-tools`' target is not named like its binary, so a staged
     # directory of both (`stage_test_bins`).

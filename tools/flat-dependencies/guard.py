@@ -36,7 +36,7 @@ SUFFIX = "-interface"
 KINDS = {"P": PRODUCTION, "T": TEST_ONLY}
 # Targets outside packages/ that hold no code: texts and files (the root package, //docs) and tools.
 TEXTS = ("//:", "//docs/")
-TOOLS = ("//bazel:protoc", "//bazel:ripgrep", "//bazel:rust-analyzer")
+TOOLS = ("//bazel:protoc", "//bazel:ripgrep", "//bazel:rust-analyzer", "//bazel:zsh")
 
 
 class Allowed(NamedTuple):
@@ -178,7 +178,7 @@ def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=fr
                     out.append(
                         "%s -> %s: the guard cannot see what is behind it. A target outside packages/ "
                         "is refused below a wiring node, except the texts and files of the root package "
-                        "and of //docs and the tools //bazel:protoc, //bazel:ripgrep and //bazel:rust-analyzer." % (source, target)
+                        "and of //docs and the tools //bazel:protoc, //bazel:ripgrep, //bazel:rust-analyzer and //bazel:zsh." % (source, target)
                     )
             continue
         from_crate = from_node.split(":")[0]

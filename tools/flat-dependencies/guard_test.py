@@ -874,6 +874,7 @@ class Rule(unittest.TestCase):
                 ("//packages/tddy-one:tddy-one-build-script", "//bazel:protoc"): PRODUCTION,
                 ("//packages/tddy-one:test-a", "//bazel:rust-analyzer"): TEST_ONLY,
                 ("//packages/tddy-one:test-a", "//bazel:ripgrep"): TEST_ONLY,
+                ("//packages/tddy-one:test-a", "//bazel:zsh"): TEST_ONLY,
             }
         )
 

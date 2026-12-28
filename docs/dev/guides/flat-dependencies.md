@@ -432,7 +432,8 @@ is not on the allowlist, on a row whose edge is gone, on a row that is not in `M
 and on an interface crate without a deep module. An `alias` is a target like any other, so it hides nothing. A target
 outside `packages/` is refused below a wiring node, because the guard does not see through it — except the files of the
 root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the tools
-`//bazel:protoc`, `//bazel:ripgrep` and `//bazel:rust-analyzer`, pinned downloads that hold no code of this repository.
+`//bazel:protoc`, `//bazel:ripgrep`, `//bazel:rust-analyzer` and `//bazel:zsh`, pinned downloads that hold no code
+of this repository.
 
 It cannot see behaviour in an interface or in a wiring node; reviewers do. Size is not its business either: it is
 [rule 10](#planning-rules).
