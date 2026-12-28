@@ -149,7 +149,10 @@ async fn a_project_home_world() -> World {
         ],
     )
     .unwrap();
-    let service = test_service(sessions.path().to_path_buf());
+    let service = test_service(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     let home = a_workspace_in(&service, THIS_PROJECT).await;
     let sibling = a_workspace_in(&service, THIS_PROJECT).await;
     let second_sibling = a_workspace_in(&service, THIS_PROJECT).await;

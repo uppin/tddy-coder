@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use tddy_actions::tool::{FileItem, PolicySection, ResolvedTool, SecretItem, ToolDef, ToolHost};
 use tddy_core::provider_route::HarnessRoute;
 use tddy_rpc::Status;
-use tddy_sandbox::builder::MachPolicy;
-use tddy_sandbox::{
+use tddy_sandbox_api::api::builder::MachPolicy;
+use tddy_sandbox_api::api::{
     EgressPolicy, HostPattern, MountSpec, PolicySpec, ReadSpec, SandboxError, SandboxPlan,
     SecretSpec, SymlinkSpec,
 };
@@ -50,7 +50,7 @@ pub struct ToolJailInputs<'a> {
     /// The provider route the session runs on; `None` for the tool's own vendor.
     pub route: Option<&'a HarnessRoute>,
     /// The exec-read probe the jail's reads are lowered from, injected by the wiring.
-    pub probe: &'a dyn tddy_sandbox::ExecReadProbe,
+    pub probe: &'a dyn tddy_sandbox_api::api::ExecReadProbe,
 }
 
 /// What a tool jail's plan is granted, lowered from a tool's definition.
@@ -234,7 +234,7 @@ fn url_host(value: &str) -> Option<HostPattern> {
 /// runner's argv would imply.
 pub fn build_tool_jail_plan(
     fs: &dyn tddy_fs_contract::Fs,
-    ports: &tddy_sandbox::SandboxPorts,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
     spawn: SandboxRunnerSpawn,
     grants: ToolJailGrants,
 ) -> Result<SandboxPlan, SandboxError> {

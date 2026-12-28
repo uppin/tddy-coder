@@ -140,6 +140,8 @@ _ON_BAZEL = [
     "tddy-sandbox",
     "tddy-sandbox-app",
     "tddy-sandbox-cgroups",
+    "tddy-sandbox/contract",
+    "tddy-sandbox/testing",
     "tddy-sandbox-darwin",
     "tddy-sandbox-fixtures",
     "tddy-sandbox-qemu",

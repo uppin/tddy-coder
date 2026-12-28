@@ -131,6 +131,8 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
+tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 # The suites' `ToolHost` fixture (`a_tool_host`), and the factory `test_util::coding_agents_with_binaries` is handed.
 tddy-actions-testing = { path = "../tddy-actions/testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

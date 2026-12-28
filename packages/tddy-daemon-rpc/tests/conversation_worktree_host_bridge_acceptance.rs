@@ -51,7 +51,12 @@ fn a_daemon_with_a_git_session() -> ADaemonWithAGitSession {
         .build();
     tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
         .expect("session metadata");
-    let daemon = test_service(sessions.path().to_path_buf());
+    let daemon = test_service(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     daemon.as_arc().install_sandbox_rpc_bridge();
     ADaemonWithAGitSession {
         _sessions: sessions,

@@ -49,7 +49,11 @@ async fn a_daemon_with_an_attached_page(page: APage) -> ADaemon {
     let data_dir = data.path().to_path_buf();
     write_the_tddy_coder_project(&data_dir.join("projects"));
     seed_session(&data_dir, SESSION, TDDY_CODER_PROJECT);
-    let (host, credentials) = signing_test_host(data_dir.clone());
+    let (host, credentials) = signing_test_host(
+        data_dir.clone(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     let users = host.config().users.clone();
     let tools = Arc::new(AppDebug::new(AppDebugParts {
         settings: AppDebugToolsConfig {

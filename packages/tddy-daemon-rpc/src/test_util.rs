@@ -144,8 +144,14 @@ impl TestDaemon {
 /// [`TEST_TOKEN`](tddy_session_lifecycle::test_util::TEST_TOKEN) resolves to
 /// [`TEST_USER`](tddy_session_lifecycle::test_util::TEST_USER); any other token returns `None`.
 #[must_use]
-pub fn test_service(sessions_base: PathBuf) -> TestDaemon {
-    let daemon = TestDaemon::from_host(tddy_session_lifecycle::test_util::test_host(sessions_base));
+pub fn test_service(
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let daemon = TestDaemon::from_host(tddy_session_lifecycle::test_util::test_host(
+        sessions_base,
+        sandbox_ports,
+    ));
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
 }
@@ -155,9 +161,10 @@ pub fn test_service(sessions_base: PathBuf) -> TestDaemon {
 pub fn test_service_with_coding_agent_launcher(
     sessions_base: PathBuf,
     launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
-        tddy_session_lifecycle::test_util::test_host(sessions_base)
+        tddy_session_lifecycle::test_util::test_host(sessions_base, sandbox_ports)
             .with_coding_agent_launcher(launcher),
     );
     daemon.as_arc().install_sandbox_rpc_bridge();
@@ -169,11 +176,13 @@ pub fn test_service_with_coding_agent_launcher(
 pub fn signing_test_service_with_coding_agent_launcher(
     sessions_base: PathBuf,
     launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> (
     TestDaemon,
     tddy_session_lifecycle::test_util::SignedTestCredentials,
 ) {
-    let (host, credentials) = tddy_session_lifecycle::test_util::signing_test_host(sessions_base);
+    let (host, credentials) =
+        tddy_session_lifecycle::test_util::signing_test_host(sessions_base, sandbox_ports);
     let daemon = TestDaemon::from_host(host.with_coding_agent_launcher(launcher));
     daemon.as_arc().install_sandbox_rpc_bridge();
     (daemon, credentials)

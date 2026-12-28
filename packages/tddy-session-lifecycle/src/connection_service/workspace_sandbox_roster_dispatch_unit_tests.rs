@@ -132,8 +132,11 @@ pub(super) async fn a_sandboxed_workspace_session(sandbox: bool) -> SeededWorksp
 
     let provisioner = Arc::new(RecordingProvisioner::default());
     let sandbox_double = Arc::clone(&provisioner.sandbox);
-    let service = test_service(sessions.path().to_path_buf())
-        .with_workspace_sandbox_provisioner(provisioner as Arc<dyn WorkspaceSandboxProvisioner>);
+    let service = test_service(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_workspace_sandbox_provisioner(provisioner as Arc<dyn WorkspaceSandboxProvisioner>);
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

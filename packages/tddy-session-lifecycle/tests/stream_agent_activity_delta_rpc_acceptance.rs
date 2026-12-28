@@ -95,7 +95,10 @@ fn patches(frames: &[AgentActivityDeltaChunk]) -> Vec<Vec<u8>> {
 /// looks like.
 async fn a_refused_lookup(request: AgentActivityDeltaRequest) -> Status {
     let sessions = tempfile::tempdir().expect("sessions tempdir");
-    let service = test_service(sessions.path().to_path_buf());
+    let service = test_service(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     service
         .activity_service()
         .stream_agent_activity_delta(Request::direct(request))

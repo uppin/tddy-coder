@@ -89,7 +89,10 @@ async fn a_workspace_session() -> Workspace {
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().unwrap();
     register_project(sessions.path(), repo.path());
-    let service = test_service(sessions.path().to_path_buf());
+    let service = test_service(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

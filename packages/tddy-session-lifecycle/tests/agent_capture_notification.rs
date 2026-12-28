@@ -44,7 +44,12 @@ async fn a_captured_agent_raises_an_attention_notification_naming_the_capture() 
     let recorder = Arc::new(RecordingSessionNotificationSubscriber::new());
     let bus = SessionNotificationBus::new().with_subscriber(Arc::clone(&recorder));
     let host = Arc::new(
-        test_host_with_config(sessions_base, config).with_session_notification_bus(Arc::new(bus)),
+        test_host_with_config(
+            sessions_base,
+            config,
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_session_notification_bus(Arc::new(bus)),
     );
     host.install_sandbox_rpc_bridge();
     let daemon = TestDaemon::from_arc(host);

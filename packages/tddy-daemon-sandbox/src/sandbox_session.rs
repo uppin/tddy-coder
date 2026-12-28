@@ -15,7 +15,7 @@ pub use crate::jail_host_bridge::*;
 pub use crate::runner_paths::*;
 pub use crate::runner_spawn::*;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tddy_sandbox::SandboxError;
+use tddy_sandbox_api::api::SandboxError;
 use tddy_task::ChildExit;
 use tddy_task::TerminalCapture;
 use tokio::sync::watch;
@@ -65,7 +65,7 @@ pub struct SandboxSessionStateInit {
     pub capture: Arc<StdMutex<TerminalCapture>>,
     pub stdin_tx: mpsc::UnboundedSender<Bytes>,
     pub ready_marker: PathBuf,
-    pub handle: tddy_sandbox::SandboxHandle,
+    pub handle: tddy_sandbox_api::api::SandboxHandle,
     pub managed_workflow: Option<Box<dyn SessionScopedResource>>,
 }
 
@@ -287,7 +287,7 @@ impl SandboxSessionManager {
 /// of blocking until `timeout`.
 pub async fn wait_for_sandbox_ready(
     fs: &dyn tddy_fs_contract::Fs,
-    handle: &mut tddy_sandbox::SandboxHandle,
+    handle: &mut tddy_sandbox_api::api::SandboxHandle,
     ready_marker: &Path,
     timeout: Duration,
     egress_dir: &Path,
@@ -366,7 +366,7 @@ pub fn copy_dir_all(
     fs: &dyn tddy_fs_contract::Fs,
     src: &Path,
     dst: &Path,
-    context_dirs: &dyn tddy_sandbox::ContextDirBuilder,
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
 ) -> Result<(), String> {
     context_dirs
         .copy_tree(fs, src, dst)
@@ -385,7 +385,7 @@ pub fn prepare_context_dir(
     worktree_path: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
-    context_dirs: &dyn tddy_sandbox::ContextDirBuilder,
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
 ) -> Result<(), String> {
     context_dirs
         .create_context_dir(git, fs, dest, worktree_path, globs, guidance_files)
@@ -399,10 +399,10 @@ pub fn prepare_context_dir_with_subagent(
     fs: &dyn tddy_fs_contract::Fs,
     dest: &Path,
     worktree_path: &Path,
-    replacements: &[tddy_sandbox::SubagentReplacement<'_>],
+    replacements: &[tddy_sandbox_api::api::SubagentReplacement<'_>],
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
-    context_dirs: &dyn tddy_sandbox::ContextDirBuilder,
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
 ) -> Result<(), String> {
     context_dirs
         .create_context_dir_with_subagent(
@@ -508,7 +508,7 @@ mod tests {
             .spawn()
             .expect("spawn tddy-sandbox-runner directly");
 
-        let mut handle = tddy_sandbox::SandboxHandle::new(
+        let mut handle = tddy_sandbox_api::api::SandboxHandle::new(
             child,
             tmp.path().join("profile.sb"),
             tmp.path().join("unused.grpc.sock"),

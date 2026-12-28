@@ -277,7 +277,11 @@ impl ASession {
                 sessions.path().to_path_buf(),
                 launcher.clone(),
             ),
-            false => test_service(sessions.path().to_path_buf()),
+            false => test_service(
+                sessions.path().to_path_buf(),
+                tddy_sandbox_testing::a_sandbox_ports(),
+                tddy_sandbox_testing::a_sandbox_ports(),
+            ),
         };
         CodingAgentSession {
             service,

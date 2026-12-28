@@ -32,7 +32,11 @@ fn a_host_with_a_project_at(git_url: &str) -> (DaemonSessionHost, tempfile::Temp
         }],
     )
     .expect("register project");
-    let host = test_host(data.path().to_path_buf()).with_trunk_watch(
+    let host = test_host(
+        data.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_trunk_watch(
         Arc::new(crate::session_notifications::SessionNotificationBus::new()),
         Arc::new(crate::connection_service::HostLiveness::new()),
     );

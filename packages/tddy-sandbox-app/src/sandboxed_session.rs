@@ -33,7 +33,7 @@ use tddy_daemon_sandbox::sandbox_session::{
     resolve_sandbox_runner_path, resolve_tddy_tools_path, spawn_sandbox_plan,
     terminate_sandbox_process, wait_for_sandbox_ready, SandboxRunnerSpawn,
 };
-use tddy_sandbox::{ReadReason, ReadSpec, SandboxHandle};
+use tddy_sandbox_api::api::{ReadReason, ReadSpec, SandboxHandle};
 use tddy_sandbox_runner::{
     run_host_relay_with_in_jail_tools, HostRelayConfig, InJailToolDispatcher, NullToolHandler,
 };
@@ -442,7 +442,7 @@ pub async fn provision_with_interrupt(
             host_home: None,
             // Standalone app path has no daemon config; empty config lets the cgroups backend derive
             // the delegated base at runtime (ignored by the macOS backend).
-            cgroup: tddy_sandbox::CgroupConfig::default(),
+            cgroup: tddy_sandbox_api::api::CgroupConfig::default(),
             route: None,
             context_dir: Some(context_dir.clone()),
             // Loopback gRPC, not stdio: the host agent owns the app's own stdio.

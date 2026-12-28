@@ -260,6 +260,7 @@ impl BuildContext {
             task_registry.clone(),
             tddy_actions::ActionCatalog::new(),
             vm_user_resolver.clone(),
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
         );
         let action_server = tddy_service::ActionServiceServer::new(action_service_impl);
         self.identity.rpc_entries.push(tddy_rpc::ServiceEntry {

@@ -384,7 +384,12 @@ mod tests {
         a_registered_project(&stacks.projects_dir());
         stacks.orchestrator("owner", a_queue_armed_by("dev"));
         stacks.orchestrator("stranger", a_queue_armed_by("nobody-maps-me"));
-        let (host, _) = signing_test_host_as(stacks.base().to_path_buf(), "dev");
+        let (host, _) = signing_test_host_as(
+            stacks.base().to_path_buf(),
+            "dev",
+            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        );
         let restarted = super::super::WorkQueueRpcHandler::from_host(&host);
 
         // When the restarted daemon re-attaches the armed schedules

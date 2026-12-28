@@ -37,7 +37,12 @@ struct Daemon {
 
 fn a_daemon_with_routes(routes: &Arc<ApprovalRoutes>) -> Daemon {
     let sessions = tempfile::tempdir().expect("a sessions directory");
-    let host = test_host(sessions.path().to_path_buf()).with_approval_routes(Arc::clone(routes));
+    let host = test_host(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_approval_routes(Arc::clone(routes));
     let handler = ExecToolRpcHandler::from_host(&host);
     Daemon {
         _sessions: sessions,

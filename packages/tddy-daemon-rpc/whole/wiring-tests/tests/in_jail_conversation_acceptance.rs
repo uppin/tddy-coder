@@ -536,7 +536,10 @@ async fn a_daemon_with_one_agent_attached(model_base_url: &str) -> DaemonServing
     )
     .expect("write session metadata");
 
-    let daemon = test_service(data_dir.path().to_path_buf());
+    let daemon = test_service(
+        data_dir.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     let service = daemon.as_arc();
     service.install_sandbox_rpc_bridge();
 

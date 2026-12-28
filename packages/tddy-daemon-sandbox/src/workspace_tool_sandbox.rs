@@ -23,7 +23,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures_util::{Stream, StreamExt};
 use tddy_actions::tool::{ProcessToolHost, ResolvedTool, ToolError, ToolHost, ToolRegistry};
-use tddy_sandbox::{CgroupConfig, EgressPolicy, MountSpec, SandboxError, SandboxPlan};
+use tddy_sandbox_api::api::{CgroupConfig, EgressPolicy, MountSpec, SandboxError, SandboxPlan};
 // The budget both hosts of this exchange keep. Imported rather than restated: the daemon and the
 // standalone app speak the same one-call-at-a-time protocol into the same jail, so a call still
 // legitimate on one of them must not already have been abandoned on the other.
@@ -164,7 +164,7 @@ pub struct WorkspaceToolPlanRequest {
 /// file inside it — a remapped root would make every tool argument mean two different things.
 pub fn build_workspace_tool_plan(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    ports: &tddy_sandbox::SandboxPorts,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
     request: WorkspaceToolPlanRequest,
 ) -> Result<SandboxPlan, SandboxError> {
     let WorkspaceToolPlanRequest {
@@ -282,9 +282,9 @@ pub fn build_workspace_tool_plan(
     // on this host, so an ordinary `file-read*` grant would let one session's jail enumerate its
     // neighbours by id. The only host tree it reaches into is still the worktree.
     for ancestor in worktree_ancestors(&plan_worktree) {
-        plan.reads.push(tddy_sandbox::ReadSpec::metadata(
+        plan.reads.push(tddy_sandbox_api::api::ReadSpec::metadata(
             ancestor,
-            tddy_sandbox::ReadReason::Custom,
+            tddy_sandbox_api::api::ReadReason::Custom,
         ));
     }
     // The Shell recipe describes the tools this jail serves, but the process serving them is the
@@ -343,7 +343,7 @@ pub struct JailedWorkspaceSandboxProvisioner {
     tools_dir: PathBuf,
     host: Arc<dyn ToolHost>,
     /// The sandbox host effects the jail is built and spawned with, injected by the wiring.
-    ports: tddy_sandbox::SandboxPorts,
+    ports: tddy_sandbox_api::api::SandboxPorts,
 }
 
 impl std::fmt::Debug for JailedWorkspaceSandboxProvisioner {
@@ -360,7 +360,7 @@ impl JailedWorkspaceSandboxProvisioner {
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         tools_dir: PathBuf,
         host: Arc<dyn ToolHost>,
-        ports: tddy_sandbox::SandboxPorts,
+        ports: tddy_sandbox_api::api::SandboxPorts,
     ) -> Self {
         Self {
             fs,
@@ -374,7 +374,7 @@ impl JailedWorkspaceSandboxProvisioner {
     pub fn for_tddy_home(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         tddy_home: &Path,
-        ports: tddy_sandbox::SandboxPorts,
+        ports: tddy_sandbox_api::api::SandboxPorts,
     ) -> Self {
         let host = Arc::new(ProcessToolHost::new(fs.clone()));
         Self::new(fs, tddy_home.join("tools"), host, ports)
@@ -475,7 +475,7 @@ impl WorkspaceSandboxProvisioner for JailedWorkspaceSandboxProvisioner {
 /// back into, it only sends frames within the `SessionChannel` opened here.
 async fn start_jail_channel(
     fs: &dyn tddy_fs_contract::Fs,
-    handle: &mut tddy_sandbox::SandboxHandle,
+    handle: &mut tddy_sandbox_api::api::SandboxHandle,
     layout: &WorkspaceSandboxLayout,
 ) -> Result<
     (
@@ -562,7 +562,7 @@ struct JailedWorkspaceSandbox {
     session_id: String,
     pid: u32,
     /// Kept so the jail can be killed and reaped rather than left behind.
-    handle: StdMutex<Option<tddy_sandbox::SandboxHandle>>,
+    handle: StdMutex<Option<tddy_sandbox_api::api::SandboxHandle>>,
     /// `None` once the channel is gone: a jail whose channel broke stays broken, because the only
     /// alternative to answering from inside it is answering from the host it was built to avoid.
     channel: Mutex<Option<InJailChannel>>,

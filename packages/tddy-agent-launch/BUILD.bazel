@@ -56,7 +56,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
-        "//packages/tddy-sandbox-testing",
+        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",

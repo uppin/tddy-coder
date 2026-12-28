@@ -44,8 +44,11 @@ impl SignedTestCredentials {
 /// tokens (`with_session_tokens`) as the daemon does — so it can tell the main agent's token from
 /// the operator's. [`TEST_TOKEN`] is not accepted; [`SignedTestCredentials`] are.
 #[must_use]
-pub fn signing_test_host(sessions_base: PathBuf) -> (DaemonSessionHost, SignedTestCredentials) {
-    signing_test_host_as(sessions_base, "testdev")
+pub fn signing_test_host(
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> (DaemonSessionHost, SignedTestCredentials) {
+    signing_test_host_as(sessions_base, "testdev", sandbox_ports)
 }
 
 /// [`signing_test_host`], whose daemon maps [`TEST_USER`] to `os_user` — an OS user that resolves
@@ -53,6 +56,7 @@ pub fn signing_test_host(sessions_base: PathBuf) -> (DaemonSessionHost, SignedTe
 pub fn signing_test_host_as(
     sessions_base: PathBuf,
     os_user: &str,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> (DaemonSessionHost, SignedTestCredentials) {
     let key_home = tempfile::tempdir().expect("create temp dir for the host's signing key");
     let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
@@ -109,6 +113,7 @@ pub fn signing_test_host_as(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         builtin_coding_agents(),
+        sandbox_ports,
     )
     .with_session_tokens(tokens);
     (host, credentials)

@@ -144,7 +144,14 @@ async fn a_workspace_in(service: &TestDaemon, project_id: &str) -> String {
 
 async fn a_project_home_world() -> World {
     let sessions = tempfile::tempdir().unwrap();
-    a_project_home_world_on(test_service(sessions.path().to_path_buf()), sessions).await
+    a_project_home_world_on(
+        test_service(
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        ),
+        sessions,
+    )
+    .await
 }
 
 /// The same world, on a daemon that can spawn `claude-cli` sessions: its coding agents bind

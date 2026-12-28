@@ -117,7 +117,11 @@ fn a_daemon_owning_the_conversation(
     let routes = Arc::new(ApprovalRoutes::default().with_timeout(WAIT));
     routes.register_launch(CONVERSATION, SESSION, owner);
     routes.register_permissions(CONVERSATION, Arc::clone(permissions));
-    let host = test_host(sessions.path().to_path_buf()).with_approval_routes(routes);
+    let host = test_host(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_approval_routes(routes, tddy_sandbox_testing::a_sandbox_ports());
     (
         sessions,
         InProcessDaemon::serving(TestDaemon::from_host(host)),

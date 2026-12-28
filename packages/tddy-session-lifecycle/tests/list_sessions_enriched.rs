@@ -43,7 +43,7 @@ state:
 ",
     )
     .unwrap();
-    let service = test_service(sessions_base);
+    let service = test_service(sessions_base, tddy_sandbox_testing::a_sandbox_ports());
 
     // When
     let response = service
@@ -93,7 +93,7 @@ async fn list_sessions_sets_pending_elicitation_from_session_metadata() {
         .with_pending_elicitation(true)
         .build();
     write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
-    let service = test_service(sessions_base);
+    let service = test_service(sessions_base, tddy_sandbox_testing::a_sandbox_ports());
 
     // When
     let response = service

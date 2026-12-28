@@ -32,7 +32,10 @@ async fn the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds()
     write_agent_defs(sessions.path(), &[("linter", "")]);
     let session_id = "1780828020298-remote-roster";
     write_managed_session(sessions.path(), session_id);
-    let daemon = test_service(sessions.path().to_path_buf());
+    let daemon = test_service(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     let agent_id = agent_id_for(&daemon, "linter").await;
     let daemon_instance_id = local_daemon_instance_id(&daemon).await;
     attach(&daemon, session_id, &agent_id).await;

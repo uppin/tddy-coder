@@ -112,7 +112,7 @@ fn start_local_socket_server(
     std::fs::create_dir_all(&sessions_base).expect("create sessions base");
 
     let uid_to_username: UidToUsername = Arc::new(username_for_uid);
-    let connection = test_service(sessions_base).as_arc();
+    let connection = test_service(sessions_base, tddy_sandbox_testing::a_sandbox_ports()).as_arc();
     let rpc_handlers = tddy_daemon_rpc::RpcHandlers::from_host(&connection);
     let session_adapter =
         SessionServiceTonicAdapter::new(Arc::new(connection.session_lifecycle_service()));
@@ -137,15 +137,19 @@ fn start_local_socket_server(
     // `config`: `MintLocalToken` authenticates by peer uid and these two by session token, and a
     // worktree service mapped to the *daemon* config would refuse every call before reaching the
     // handler under test.
-    let host_adapter = HostServiceTonicAdapter::new(Arc::new(
-        tddy_host_service::test_util::test_service(dir.path(), tddy_fs_testing::disk_fs()),
-    ));
+    let host_adapter =
+        HostServiceTonicAdapter::new(Arc::new(tddy_host_service::test_util::test_service(
+            dir.path(),
+            tddy_fs_testing::disk_fs(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )));
     let worktree_adapter =
         WorktreeServiceTonicAdapter::new(Arc::new(tddy_worktree_service::test_util::test_service(
             tddy_workspace_bins::git_stub::git_program(),
             dir.path().to_path_buf(),
             &current_username(),
             tddy_fs_testing::disk_fs(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )));
 
     // Node 7's two coordinates, likewise built from the same `DaemonSessionHost`: five of the

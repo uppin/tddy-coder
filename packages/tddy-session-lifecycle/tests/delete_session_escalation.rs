@@ -34,7 +34,14 @@ fn a_daemon_with_a_grace_of(grace_secs: u64) -> (tempfile::TempDir, TestDaemon) 
     );
     let mut config = test_config();
     config.session_stop.grace_secs = grace_secs;
-    (temp, test_service_with_config(sessions_base, config))
+    (
+        temp,
+        test_service_with_config(
+            sessions_base,
+            config,
+            tddy_sandbox_testing::a_sandbox_ports(),
+        ),
+    )
 }
 
 #[tokio::test]

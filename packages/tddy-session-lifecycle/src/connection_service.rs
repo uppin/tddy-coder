@@ -97,6 +97,9 @@ pub struct DaemonSessionHost {
     /// dispatch, refusal and ordering contracts are testable without booting one.
     workspace_sandbox_provisioner:
         Arc<dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxProvisioner>,
+    /// The sandbox's host effects: the materialiser, probe and context-dir builder every jail
+    /// this host spawns is built and spawned with. Injected by the composition root.
+    sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
     /// Registry for Tasks created by tool invocations (every ExecuteTool call).
     task_registry: TaskRegistry,
     /// Cadence at which a `StreamSessionAgents` subscription re-sends an unchanged roster

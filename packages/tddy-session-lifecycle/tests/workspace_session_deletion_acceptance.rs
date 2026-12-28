@@ -101,7 +101,10 @@ async fn deleting_a_workspace_session_removes_its_git_worktree() {
     let repo = a_git_repo_with_one_commit();
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path());
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {
@@ -142,7 +145,10 @@ async fn deleting_a_workspace_session_deregisters_the_worktree_from_git() {
     let repo = a_git_repo_with_one_commit();
     let sessions_tmp = tempfile::tempdir().unwrap();
     register_project(sessions_tmp.path(), repo.path());
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

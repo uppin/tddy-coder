@@ -80,6 +80,8 @@ fn a_project_with_a_plan_in_its_worktree() -> AProjectWithAPlan {
         data_dir.path().to_path_buf(),
         &os_user,
         tddy_fs_testing::disk_fs(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("a projects directory");

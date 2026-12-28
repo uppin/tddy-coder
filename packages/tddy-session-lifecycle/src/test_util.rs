@@ -64,8 +64,11 @@ fn config_from_mapping(yaml: &str, users_yaml: &str) -> DaemonConfig {
     DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("load test config")
 }
 
-fn new_connection_service(sessions_base: PathBuf) -> Arc<DaemonSessionHost> {
-    let service = Arc::new(test_host(sessions_base));
+fn new_connection_service(
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> Arc<DaemonSessionHost> {
+    let service = Arc::new(test_host(sessions_base, sandbox_ports));
     service.install_sandbox_rpc_bridge();
     service
 }
@@ -151,14 +154,21 @@ pub fn coding_agents_with_binaries_over(
 /// that must install more on it first (`tddy-daemon-rpc`'s families), and then calls
 /// [`DaemonSessionHost::install_sandbox_rpc_bridge`] itself, as [`test_service`] does.
 #[must_use]
-pub fn test_host(sessions_base: PathBuf) -> DaemonSessionHost {
-    test_host_with_config(sessions_base, test_config())
+pub fn test_host(
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> DaemonSessionHost {
+    test_host_with_config(sessions_base, test_config(), sandbox_ports)
 }
 
 /// [`test_host`] over `config` instead of [`test_config`] — for a suite that sets what it tests
 /// (a short `session_stop.grace_secs`, `#hard-stop` 1/5).
 #[must_use]
-pub fn test_host_with_config(sessions_base: PathBuf, config: DaemonConfig) -> DaemonSessionHost {
+pub fn test_host_with_config(
+    sessions_base: PathBuf,
+    config: DaemonConfig,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> DaemonSessionHost {
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
         Arc::new(move |_| Some(sessions_base.clone()));
@@ -180,6 +190,7 @@ pub fn test_host_with_config(sessions_base: PathBuf, config: DaemonConfig) -> Da
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         builtin_coding_agents(),
+        sandbox_ports,
     )
 }
 
@@ -450,15 +461,22 @@ impl SessionService for TestDaemon {
 /// Build a [`TestDaemon`] wired to `sessions_base` with the standard test resolvers.
 ///
 /// [`TEST_TOKEN`] resolves to [`TEST_USER`]; any other token returns `None`.
-pub fn test_service(sessions_base: PathBuf) -> TestDaemon {
+pub fn test_service(
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
     TestDaemon {
-        inner: new_connection_service(sessions_base),
+        inner: new_connection_service(sessions_base, sandbox_ports),
     }
 }
 
 /// [`test_service`] over `config` (`#hard-stop` 1/5).
-pub fn test_service_with_config(sessions_base: PathBuf, config: DaemonConfig) -> TestDaemon {
-    let service = Arc::new(test_host_with_config(sessions_base, config));
+pub fn test_service_with_config(
+    sessions_base: PathBuf,
+    config: DaemonConfig,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let service = Arc::new(test_host_with_config(sessions_base, config, sandbox_ports));
     service.install_sandbox_rpc_bridge();
     TestDaemon { inner: service }
 }

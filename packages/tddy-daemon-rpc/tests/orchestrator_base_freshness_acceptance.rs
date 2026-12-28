@@ -69,7 +69,10 @@ impl Project {
             }],
         )
         .expect("register project");
-        let service = test_service(sessions.path().to_path_buf());
+        let service = test_service(
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        );
         let orchestrator = start_workspace(&service).await;
         let worker = start_workspace(&service).await;
         let project = Self {

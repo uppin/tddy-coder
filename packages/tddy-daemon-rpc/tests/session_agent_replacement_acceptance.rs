@@ -223,7 +223,10 @@ fn a_rostered_session(
         .expect("write session metadata");
 
     RosteredSession {
-        service: test_service(sessions.path().to_path_buf()),
+        service: test_service(
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        ),
         session_id,
         sessions,
     }

@@ -114,7 +114,7 @@ fn count_marker_rows(projects: Vec<ProtoProjectEntry>) -> usize {
 async fn list_projects_with_local_only_skips_peer_fan_out() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
-    let service = test_service(&os_user);
+    let service = test_service(&os_user, tddy_sandbox_testing::a_sandbox_ports());
 
     // When
     let response = service
@@ -138,7 +138,7 @@ async fn list_projects_with_local_only_skips_peer_fan_out() {
 async fn list_projects_without_local_only_merges_peer_rows() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
-    let service = test_service(&os_user);
+    let service = test_service(&os_user, tddy_sandbox_testing::a_sandbox_ports());
 
     // When
     let response = service

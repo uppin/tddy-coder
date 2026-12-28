@@ -370,8 +370,11 @@ async fn a_workspace_on_a_signing_daemon() -> ASigningWorld {
     .unwrap();
     let claude = AClaudeStub::new();
     claude.serving_sessions_under(sessions.path());
-    let (host, credentials) =
-        signing_test_host_as(sessions.path().to_path_buf(), &current_os_user());
+    let (host, credentials) = signing_test_host_as(
+        sessions.path().to_path_buf(),
+        &current_os_user(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     let host = host.with_coding_agents(
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
@@ -587,8 +590,11 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
     .unwrap();
     let claude = AClaudeStub::new();
     claude.serving_sessions_under(sessions.path());
-    let (host, credentials) =
-        signing_test_host_as(sessions.path().to_path_buf(), &current_os_user());
+    let (host, credentials) = signing_test_host_as(
+        sessions.path().to_path_buf(),
+        &current_os_user(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("claude", &claude.binary())],

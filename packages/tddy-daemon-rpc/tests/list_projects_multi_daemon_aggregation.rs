@@ -139,6 +139,7 @@ async fn list_projects_merges_entries_tagged_with_daemon_instance_id() {
         tempfile::tempdir().unwrap().path().to_path_buf(),
         &os_user,
         Arc::new(TestPeerProjectsSource),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     let marker = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
 

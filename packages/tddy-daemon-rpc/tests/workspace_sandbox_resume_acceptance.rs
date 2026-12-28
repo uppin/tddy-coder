@@ -184,8 +184,11 @@ impl CodebaseHost {
         let repo = a_git_repo_with_origin();
         let sessions = tempfile::tempdir().expect("sessions tempdir");
         register_project(sessions.path(), repo.path());
-        let service = test_service(sessions.path().to_path_buf())
-            .with_workspace_sandbox_provisioner(provisioner);
+        let service = test_service(
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_workspace_sandbox_provisioner(provisioner);
         Self {
             service,
             sessions,
@@ -248,8 +251,11 @@ impl CodebaseHost {
         &self,
         provisioner: Arc<dyn WorkspaceSandboxProvisioner>,
     ) -> TestDaemon {
-        test_service(self.sessions.path().to_path_buf())
-            .with_workspace_sandbox_provisioner(provisioner)
+        test_service(
+            self.sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_workspace_sandbox_provisioner(provisioner)
     }
 }
 

@@ -249,11 +249,13 @@ async fn a_sandboxed_workspace_session_served_by(
     )
     .expect("register project");
 
-    let service =
-        test_service(sessions.path().to_path_buf())
-            .with_workspace_sandbox_provisioner(
-                Arc::clone(&provisioner) as Arc<dyn WorkspaceSandboxProvisioner>
-            );
+    let service = test_service(
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_workspace_sandbox_provisioner(
+        Arc::clone(&provisioner) as Arc<dyn WorkspaceSandboxProvisioner>
+    );
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

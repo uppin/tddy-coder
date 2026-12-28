@@ -30,7 +30,12 @@ fn seed_session(sessions_base: &std::path::Path, session_id: &str, repo_path: &s
 async fn list_exec_tools_returns_non_empty_catalog_with_valid_schemas() {
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     // When
     let resp = service
@@ -103,7 +108,12 @@ async fn execute_tool_path_traversal_returns_permission_denied_status() {
     let worktree_dir = tempfile::tempdir().unwrap();
     let session_id = "traversal-test-session";
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     // When
     let result = service
@@ -136,7 +146,12 @@ async fn execute_tool_unknown_tool_name_returns_is_error_not_rpc_error() {
     let worktree_dir = tempfile::tempdir().unwrap();
     let session_id = "unknown-tool-session";
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     // When
     let resp = service
@@ -170,7 +185,12 @@ async fn execute_tool_background_shell_then_await_round_trips() {
     let worktree_dir = tempfile::tempdir().unwrap();
     let session_id = "shell-await-session";
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     // When — launch a background shell: `echo hello` completes quickly
     let shell_resp = service
@@ -291,7 +311,12 @@ async fn execute_tool_connect_by_id_works_on_cli_session_worktree() {
         agent_conversations: Vec::new(),
     };
     tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
-    let service = test_service(sessions_tmp.path().to_path_buf());
+    let service = test_service(
+        sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     // When
     let resp = service

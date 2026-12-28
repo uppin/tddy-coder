@@ -38,6 +38,8 @@ pub struct LocalExecTools {
     /// What builds a jail, held here so a session whose jail died mid-call can be given a new one
     /// on the spot — this is the only layer beneath all three ways a tool call arrives.
     workspace_sandbox_provisioner: Arc<dyn WorkspaceSandboxProvisioner>,
+    /// The sandbox's host effects a jail rebuild is spawned with, injected by the composition root.
+    sandbox_ports: std::sync::Arc<tddy_sandbox_api::api::SandboxPorts>,
     /// Shared, so two calls that watch the same jail die rebuild it once between them.
     jail_relaunch: Arc<JailRelaunch>,
     hosted_agent_clones: Arc<HostedAgentClones>,
@@ -52,6 +54,7 @@ impl LocalExecTools {
         task_registry: TaskRegistry,
         workspace_sandboxes: Arc<WorkspaceSandboxRegistry>,
         workspace_sandbox_provisioner: Arc<dyn WorkspaceSandboxProvisioner>,
+        sandbox_ports: std::sync::Arc<tddy_sandbox_api::api::SandboxPorts>,
         jail_relaunch: Arc<JailRelaunch>,
         hosted_agent_clones: Arc<HostedAgentClones>,
         user_shells: Arc<dyn UserToolShells>,
@@ -60,6 +63,7 @@ impl LocalExecTools {
             task_registry,
             workspace_sandboxes,
             workspace_sandbox_provisioner,
+            sandbox_ports,
             jail_relaunch,
             hosted_agent_clones,
             user_shells,

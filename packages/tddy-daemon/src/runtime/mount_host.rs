@@ -428,6 +428,7 @@ impl BuildContext {
             self.operator_channel(),
             Arc::clone(shared_cli_manager),
             coding_agents,
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
         )
     }
 

@@ -25,7 +25,9 @@ use futures_util::future::BoxFuture;
 use tddy_actions::tool::{Egress, ResolvedTool};
 use tddy_actions::{ActionSpec, OutputKind};
 use tddy_build_api::api::{ActionOutcome, ActionSandbox, BuildError};
-use tddy_sandbox::{EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan};
+use tddy_sandbox_api::api::{
+    EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan,
+};
 use tddy_sandbox_recipes::{
     build_process_plan, lower_network, lower_tools, HostBinaryLibraries, ProcessPlanRequest,
     SandboxRecipe,
@@ -46,7 +48,7 @@ pub struct DaemonActionSandbox {
     /// The filesystem each jail is laid out and captured through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The sandbox host effects the jail is spawned with, injected by the wiring.
-    ports: tddy_sandbox::SandboxPorts,
+    ports: tddy_sandbox_api::api::SandboxPorts,
     /// Where each action's jail (its writable tree, scratch and captured output) is created, one
     /// directory per action id. Must be absolute.
     work_dir: PathBuf,
@@ -57,7 +59,7 @@ impl DaemonActionSandbox {
     pub fn new(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         work_dir: PathBuf,
-        ports: tddy_sandbox::SandboxPorts,
+        ports: tddy_sandbox_api::api::SandboxPorts,
     ) -> Self {
         Self {
             fs,
@@ -138,7 +140,7 @@ async fn run_in_jail(
     work_dir: &Path,
     spec: &ActionSpec,
     tools: &[ResolvedTool],
-    ports: &tddy_sandbox::SandboxPorts,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<ActionOutcome, BuildError> {
     spec.validate().map_err(|e| jail_error(&spec.id, e))?;
     let jail = ActionJail::under(work_dir, &spec.id);
@@ -211,7 +213,7 @@ fn plan_action(
     jail: &ActionJail,
     spec: &ActionSpec,
     tools: &[ResolvedTool],
-    ports: &tddy_sandbox::SandboxPorts,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<SandboxPlan, BuildError> {
     let (egress, oauth_inbound) = lower_network(tools);
     refuse_hosts(tools, &egress)?;
@@ -322,7 +324,7 @@ fn launcher_argv(command: &[String], stdout: &Path, stderr: &Path) -> Vec<String
 fn run_to_exit(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
-    ports: &tddy_sandbox::SandboxPorts,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<i32, SandboxError> {
     let mut handle = spawn_sandbox_plan(fs, plan, ports)?;
     loop {

@@ -53,11 +53,13 @@ pub(super) struct HostStores {
 pub(super) fn build_host_stores(
     tddy_data_dir: &std::path::Path,
     cli_manager: &Arc<CliSessionManager>,
+    sandbox_ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> HostStores {
     let workspace_sandbox_provisioner =
         tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::for_tddy_home(
             std::sync::Arc::new(tddy_fs::DiskFs),
             tddy_data_dir,
+            sandbox_ports.clone(),
         );
     let task_registry = cli_manager.task_registry();
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));

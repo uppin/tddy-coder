@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use tddy_actions::{ActionInput, ActionSpec};
-use tddy_sandbox::builder::{MountSpec, ReadReason, ReadSpec};
-use tddy_sandbox::{SandboxError, SandboxPlan};
+use tddy_sandbox_api::api::builder::{MountSpec, ReadReason, ReadSpec};
+use tddy_sandbox_api::api::{SandboxError, SandboxPlan};
 use tddy_sandbox_recipes::{
     build_process_plan, build_runner_plan, recipe_from_name, ProcessPlanRequest, RunnerPlanRequest,
     SandboxRecipe,
@@ -124,7 +124,7 @@ fn extra_read_specs(fs: &dyn tddy_fs_contract::Fs, paths: &[PathBuf]) -> Vec<Rea
 /// Assemble a generic process [`SandboxPlan`] from an [`ActionSpec`] (orchestrator-only).
 pub fn build_action_sandbox_plan(
     fs: &dyn tddy_fs_contract::Fs,
-    ports: &tddy_sandbox::SandboxPorts,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     session_id: &str,
@@ -174,7 +174,7 @@ pub fn build_action_sandbox_plan(
 /// Assemble a sandbox-runner [`SandboxPlan`] for PTY-mode actions.
 pub fn build_action_runner_plan(
     fs: &dyn tddy_fs_contract::Fs,
-    ports: &tddy_sandbox::SandboxPorts,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     session_id: &str,
