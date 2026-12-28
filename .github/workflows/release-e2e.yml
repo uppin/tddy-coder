@@ -875,6 +875,14 @@ jobs:
           name: tddy-desktop-x86_64-unknown-linux-gnu
           path: target/release
 
+      # linuxdeploy, its AppRun and its GTK plugin. The script downloads what is not there, and checks
+      # each file against the sha256 it pins, one from here too.
+      - name: Take the AppImage tools from the cache
+        uses: actions/cache@v6
+        with:
+          path: target/release/bundle/.tools
+          key: desktop-bundle-tools-${{ runner.arch }}-${{ hashFiles('scripts/bundle-desktop.sh') }}
+
       # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.
       - name: Bundle the app
@@ -935,6 +943,14 @@ jobs:
         with:
           name: tddy-desktop-aarch64-unknown-linux-gnu
           path: target/release
+
+      # linuxdeploy, its AppRun and its GTK plugin. The script downloads what is not there, and checks
+      # each file against the sha256 it pins, one from here too.
+      - name: Take the AppImage tools from the cache
+        uses: actions/cache@v6
+        with:
+          path: target/release/bundle/.tools
+          key: desktop-bundle-tools-${{ runner.arch }}-${{ hashFiles('scripts/bundle-desktop.sh') }}
 
       # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.

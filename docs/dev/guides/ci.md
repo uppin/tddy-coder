@@ -948,7 +948,10 @@ Ubuntu 22.04 packages with WebKitGTK 4.1, and uploaded it, and the desktop job
 downloads it. The desktop job installs apt's `libwebkit2gtk-4.1-dev` because the
 AppImage's `linuxdeploy` walks the binary's shared libraries on this host — the
 `.deb` then depends on the distro's own `libwebkit2gtk-4.1-0` and the AppImage
-bundles a coherent Ubuntu 22.04 stack. The glibc floor of the desktop assets is
+bundles a coherent Ubuntu 22.04 stack. `linuxdeploy`, its AppRun and its GTK plugin
+come from the Actions cache (`desktop-bundle-tools-<arch>-<hash of
+scripts/bundle-desktop.sh>`): the script downloads them only when the entry is missing,
+and checks each against its pinned sha256 either way. The glibc floor of the desktop assets is
 22.04's 2.35, and the embedded dashboard is
 the web bundle of the same run (`tddy-web-dist`, built by the build job beside
 the binaries, which the app embedded at compile time), so the app
