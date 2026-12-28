@@ -196,12 +196,13 @@ impl LaunchSessions {
             .agent_roster
             .resolve_specialized_agent_defs(&agent_roster::roster_agent_ids(agents))
             .await?;
-        tddy_discovery::warmup::warm_up_agents(
-            &specialized_defs,
-            &tddy_daemon_kernel::config::agent_warmup_options(&self.config),
-        )
-        .await
-        .map_err(|e| Status::failed_precondition(e.to_string()))?;
+        self.agent_warmup
+            .warm_up_agents(
+                &specialized_defs,
+                &tddy_daemon_kernel::config::agent_warmup_options(&self.config),
+            )
+            .await
+            .map_err(|e| Status::failed_precondition(e.to_string()))?;
 
         let (sandbox_root, egress_dir, scratch_dir, scratch_tmp, context_dir) =
             prepare_relaunch_dirs(&*self.fs, session_dir)?;

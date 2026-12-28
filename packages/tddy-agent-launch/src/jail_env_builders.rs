@@ -16,7 +16,7 @@ impl LaunchSessions {
     /// (docs/ft/daemon/session-agent-roster.md AC25).
     pub fn specialized_subagent_env(
         &self,
-        defs: &[tddy_discovery::agent_def::SpecializedAgentDef],
+        defs: &[tddy_discovery_api::api::agent_def::SpecializedAgentDef],
     ) -> Result<Vec<(String, String)>, Status> {
         if defs.is_empty() {
             return Ok(Vec::new());

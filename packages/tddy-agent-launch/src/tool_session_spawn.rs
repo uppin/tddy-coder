@@ -34,7 +34,7 @@ impl LaunchSessions {
         req: StartSessionRequest,
         progress: &AttachmentProgressSink,
         os_user: &str,
-        agent_def: Option<tddy_discovery::agent_def::SpecializedAgentDef>,
+        agent_def: Option<tddy_discovery_api::api::agent_def::SpecializedAgentDef>,
         livekit: spawner::LiveKitCreds,
         project: &project_storage::ProjectData,
     ) -> Result<spawner::SpawnResult, Status> {

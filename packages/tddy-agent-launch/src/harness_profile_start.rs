@@ -3,7 +3,7 @@
 
 use tddy_coding_agent_specs::{CodingAgentRegistry, LaunchKind};
 use tddy_core::provider_route::RouteChoice;
-use tddy_discovery::harness_profile::HarnessProfile;
+use tddy_discovery_api::api::harness_profile::HarnessProfile;
 
 /// What a profile starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
