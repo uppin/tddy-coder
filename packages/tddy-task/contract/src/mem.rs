@@ -1,0 +1,198 @@
+//! The in-memory fake of the [`Tasks`] port: what the tests of its callers run against.
+//!
+//! It keeps the same observable behaviour a test relies on — a spawned body runs and reaches
+//! its terminal status, a cancelled body sees its cancellation token fire, a registered handle
+//! is listed and looked up, the events are broadcast — and none of what only the real registry
+//! owns: the store, the retention policy, the terminal-task cap and the exit escalation.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use tokio::sync::{broadcast, RwLock};
+
+use tddy_task_handle::{
+    ChannelKind, TaskChannel, TaskHandle, TaskId, TaskLog, TaskSpec, TaskStatus,
+    DEFAULT_LOG_CAP_BYTES, LABEL_HOST,
+};
+
+use crate::port::{TaskBody, TaskFilter, TaskRegistryEvent, TaskState, Tasks, TasksFactory};
+
+/// The channel id of a task's line log, as the real registry names it.
+const LOG_CHANNEL_ID: &str = "log";
+
+/// A task registry in memory: the fake behind the [`Tasks`] port.
+#[derive(Clone)]
+pub struct MemTasks {
+    tasks: Arc<RwLock<HashMap<TaskId, Arc<TaskHandle>>>>,
+    events: Arc<broadcast::Sender<TaskRegistryEvent>>,
+}
+
+impl MemTasks {
+    /// An empty fake.
+    pub fn new() -> Self {
+        let (tx, _) = broadcast::channel(256);
+        Self {
+            tasks: Arc::new(RwLock::new(HashMap::new())),
+            events: Arc::new(tx),
+        }
+    }
+
+    /// Insert `handle` and broadcast its `Added` event.
+    async fn add(&self, handle: Arc<TaskHandle>) {
+        self.tasks
+            .write()
+            .await
+            .insert(handle.id.clone(), Arc::clone(&handle));
+        let _ = self
+            .events
+            .send(TaskRegistryEvent::Added(Arc::clone(&handle)));
+    }
+}
+
+impl TasksFactory for MemTasks {
+    fn new_tasks(&self) -> Arc<dyn Tasks> {
+        Arc::new(Self::new())
+    }
+}
+
+#[async_trait]
+impl Tasks for MemTasks {
+    async fn spawn_with(&self, body: Box<dyn TaskBody>, spec: TaskSpec) -> Arc<TaskHandle> {
+        let id = TaskId::new();
+        let log = if spec.with_log {
+            Some(Arc::new(TaskLog::in_memory(DEFAULT_LOG_CAP_BYTES)))
+        } else {
+            None
+        };
+        let mut channels = spec.channels.clone();
+        if log.is_some() {
+            channels.push(TaskChannel::output_only(
+                LOG_CHANNEL_ID,
+                "line log",
+                ChannelKind::Log,
+            ));
+        }
+        let (handle, _status_rx) = TaskHandle::with_spec(
+            id,
+            spec.session_id.clone(),
+            spec.kind.clone(),
+            channels,
+            spec.labels.clone(),
+            spec.retention,
+            log,
+        );
+        self.add(Arc::clone(&handle)).await;
+
+        // The handle is in the list before the body starts, so a caller that immediately lists
+        // tasks sees it as one — the registry's own order.
+        handle.set_running();
+
+        let handle_for_body = Arc::clone(&handle);
+        tokio::spawn(async move {
+            let ctx = tddy_task_handle::TaskContext::new(Arc::clone(&handle_for_body));
+            let terminal = body.run(ctx).await;
+            handle_for_body.set_terminal(terminal);
+        });
+        handle
+    }
+
+    async fn get(&self, id: &TaskId) -> Option<Arc<TaskHandle>> {
+        self.tasks.read().await.get(id).cloned()
+    }
+
+    async fn get_by_str(&self, id: &str) -> Option<Arc<TaskHandle>> {
+        self.get(&TaskId(id.to_string())).await
+    }
+
+    async fn list(&self) -> Vec<Arc<TaskHandle>> {
+        self.tasks.read().await.values().cloned().collect()
+    }
+
+    async fn list_matching(&self, filter: &TaskFilter) -> Vec<Arc<TaskHandle>> {
+        let mut matched: Vec<Arc<TaskHandle>> = self
+            .tasks
+            .read()
+            .await
+            .values()
+            .filter(|handle| matches_filter(filter, handle))
+            .cloned()
+            .collect();
+        matched.sort_by(|a, b| {
+            a.created_unix_ms
+                .cmp(&b.created_unix_ms)
+                .then_with(|| a.id.0.cmp(&b.id.0))
+        });
+        matched
+    }
+
+    async fn cancel_task(&self, id: &TaskId) -> bool {
+        match self.get(id).await {
+            Some(handle) => {
+                handle.cancel.cancel();
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn subscribe_list(&self) -> broadcast::Receiver<TaskRegistryEvent> {
+        self.events.subscribe()
+    }
+
+    async fn list_and_subscribe(
+        &self,
+    ) -> (Vec<Arc<TaskHandle>>, broadcast::Receiver<TaskRegistryEvent>) {
+        let rx = self.events.subscribe();
+        let snapshot = self.list().await;
+        (snapshot, rx)
+    }
+
+    async fn register(&self, handle: Arc<TaskHandle>) {
+        self.add(handle).await;
+    }
+
+    async fn create_terminal_task(
+        &self,
+        kind: String,
+        session_id: String,
+        result_json: Option<String>,
+        terminal: TaskStatus,
+    ) -> TaskId {
+        let task_id = TaskId::new();
+        let (handle, _status_rx) = TaskHandle::new(task_id.clone(), session_id, kind, vec![]);
+        handle.set_running();
+        if let Some(json) = result_json {
+            *handle.result_json.lock().unwrap() = Some(json);
+        }
+        handle.set_terminal(terminal);
+        self.add(handle).await;
+        task_id
+    }
+}
+
+/// Which tasks `filter` accepts.
+fn matches_filter(filter: &TaskFilter, handle: &TaskHandle) -> bool {
+    if let Some(kind_prefix) = &filter.kind_prefix {
+        if !handle.kind.starts_with(kind_prefix) {
+            return false;
+        }
+    }
+    if let Some(host) = &filter.host {
+        if handle.labels().get(LABEL_HOST) != Some(host.as_str()) {
+            return false;
+        }
+    }
+    if let Some(session_id) = &filter.session_id {
+        if handle.session_id != *session_id {
+            return false;
+        }
+    }
+    if !filter.states.is_empty() {
+        let state = TaskState::of_status(&handle.status());
+        if !filter.states.contains(&state) {
+            return false;
+        }
+    }
+    true
+}

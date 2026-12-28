@@ -1,0 +1,15 @@
+[package]
+name = "tddy-task-contract"
+version = "0.1.0"
+edition = "2021"
+description = "The Tasks port over a task registry: the trait, the task body trait, the port's vocabulary, and the in-memory fake of the port"
+
+[lib]
+name = "tddy_task_contract"
+path = "src/lib.rs"
+
+[dependencies]
+# The port's own types.
+tddy-task-handle = { path = "../handle" }
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt", "sync"] }

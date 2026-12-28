@@ -1,12 +1,12 @@
-//! Core task types: TaskId, TaskStatus, TaskChannel, TaskHandle, TaskBody, TaskContext.
+//! Core task types: TaskId, TaskStatus, TaskChannel, TaskHandle, TaskContext.
 
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use async_trait::async_trait;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
+use crate::status::TaskStatus;
 use crate::task_channel::TaskChannel;
 use crate::task_log::TaskLog;
 
@@ -70,10 +70,6 @@ impl std::fmt::Display for TaskId {
     }
 }
 
-// The task's lifecycle status is one of the interface's values (`tddy_task_api::api`); the
-// registry and the handle move it through its transitions.
-pub use tddy_task_api::api::TaskStatus;
-
 /// Direction/type of a task channel's output stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChannelKind {
@@ -117,7 +113,9 @@ pub struct TaskHandle {
 }
 
 impl TaskHandle {
-    pub(crate) fn new(
+    /// A handle for a task someone else registered: the registries and the fakes that keep
+    /// tasks build their handles here.
+    pub fn new(
         id: TaskId,
         session_id: String,
         kind: String,
@@ -136,7 +134,7 @@ impl TaskHandle {
 
     /// A handle carrying everything [`TaskSpec`] asked for: labels, retention and an optional
     /// line log.
-    pub(crate) fn with_spec(
+    pub fn with_spec(
         id: TaskId,
         session_id: String,
         kind: String,
@@ -191,7 +189,7 @@ impl TaskHandle {
 
     /// Pre-seed the finish time of a task restored from the store, before its terminal status is
     /// set — so its retention counts from when it actually finished, not from the restore.
-    pub(crate) fn seed_finished_unix_ms(&self, unix_ms: u64) {
+    pub fn seed_finished_unix_ms(&self, unix_ms: u64) {
         let mut finished = self.finished_unix_ms.lock().unwrap();
         if finished.is_none() {
             *finished = Some(unix_ms);
@@ -222,7 +220,10 @@ impl TaskHandle {
     }
 
     /// Transition to `Running`. Silently ignored if already past `Pending`.
-    pub(crate) fn set_running(&self) {
+    ///
+    /// The task keepers — the registry, the in-memory fake of the port — move a task through
+    /// its transitions; a task body only reads the status.
+    pub fn set_running(&self) {
         let mut s = self.status.lock().unwrap();
         if *s == TaskStatus::Pending {
             *s = TaskStatus::Running;
@@ -231,7 +232,10 @@ impl TaskHandle {
     }
 
     /// Transition to a terminal status. Silently ignored if already terminal.
-    pub(crate) fn set_terminal(&self, status: TaskStatus) {
+    ///
+    /// The task keepers — the registry, the in-memory fake of the port — move a task through
+    /// its transitions; a task body only reads the status.
+    pub fn set_terminal(&self, status: TaskStatus) {
         let mut s = self.status.lock().unwrap();
         if !s.is_terminal() {
             *s = status.clone();
@@ -258,7 +262,8 @@ pub struct TaskContext {
 }
 
 impl TaskContext {
-    pub(crate) fn new(handle: Arc<TaskHandle>) -> Self {
+    /// The context of `handle`, as the task keepers hand it to a body they run.
+    pub fn new(handle: Arc<TaskHandle>) -> Self {
         Self { handle }
     }
 
@@ -306,20 +311,6 @@ impl TaskContext {
     pub fn log(&self) -> Option<Arc<TaskLog>> {
         self.handle.log()
     }
-}
-
-/// Trait implemented by task authors.
-///
-/// The body owns its child processes and is responsible for handling its own cancellation:
-/// - Await `ctx.cancel_token().cancelled()` in each `tokio::select!` wait.
-/// - On cancel: send `SIGINT` to each registered child PID, await exit, return `Cancelled`.
-///
-/// The registry provides a safety-net escalation (SIGTERM → SIGKILL) if the body does not
-/// terminate within ~5 seconds of the cancel signal.
-#[async_trait]
-pub trait TaskBody: Send + 'static {
-    /// Execute the task. Must return a terminal `TaskStatus`.
-    async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus;
 }
 
 #[cfg(test)]

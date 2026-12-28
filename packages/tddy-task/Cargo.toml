@@ -14,18 +14,17 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The idle tracker, a library part so the relay daemon and the worktree service need no edge onto
 # the registry.
 tddy-task-idle = { path = "idle" }
+# The task's stateful value types (status, handle, channels, log, capture), a library part so
+# the `:api` and the port's contract can name them without the registry.
+tddy-task-handle = { path = "handle" }
+# The `Tasks` port and its in-memory fake, a contract part: the registry implements the port, and
+# the wiring crates hand it to the callers that hold the trait.
+tddy-task-contract = { path = "contract" }
 async-trait = "0.1"
-# The screen model behind `TerminalCapture::snapshot`: `Vt::dump()` reproduces both buffers, the
-# alternate screen, scroll region, saved cursor and charsets as one repaint.
-avt = "0.18"
 bytes = "1"
 log = "0.4"
-# Task-log grep (`TaskLog::grep`); approved by the operator 2026-12-04 (#host-roster).
-regex = "1"
-thiserror = "1"
 tokio = { version = "1", features = ["rt", "sync", "time", "process", "macros", "io-util"] }
 tokio-util = { version = "0.7", features = ["rt"] }
-uuid = { version = "1", features = ["v7"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

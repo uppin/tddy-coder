@@ -15230,21 +15230,43 @@ name = "tddy-task"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "avt",
  "bytes",
  "libc",
  "log",
- "regex",
  "serial_test",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-task-contract",
+ "tddy-task-handle",
  "tddy-task-idle",
  "tempfile",
+ "tokio",
+ "tokio-util",
+ "vt100",
+]
+
+[[package]]
+name = "tddy-task-contract"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "tddy-task-handle",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-task-handle"
+version = "0.1.0"
+dependencies = [
+ "avt",
+ "bytes",
+ "log",
+ "regex",
+ "tddy-fs-contract",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
  "uuid",
- "vt100",
 ]
 
 [[package]]

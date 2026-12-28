@@ -2,5 +2,8 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
     crate_name = "tddy_task",
-    crates = ["tokio"],
+    deps = [
+        "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-task/handle:tddy-task-handle",
+    ],
 )
