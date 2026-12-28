@@ -3,7 +3,7 @@
 //! files. The stub's earlier text format is still read, so a repository an older stub made
 //! keeps working; every write is v2.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
@@ -131,6 +131,8 @@ pub fn save(repo: &Repo, index: &Flat) -> R<()> {
         }
     }
     let _guard = LockGuard(lock);
+    // An entry this save keeps gives back the stat the index already recorded for it.
+    let recorded = recorded_entries(repo);
     let mut out = Vec::new();
     out.extend_from_slice(b"DIRC");
     out.extend_from_slice(&2u32.to_be_bytes());
@@ -141,8 +143,11 @@ pub fn save(repo: &Repo, index: &Flat) -> R<()> {
                 "path {path:?} contains a newline, which the index cannot hold"
             )));
         }
-        let stat = stat_for(repo, path, entry);
-        out.extend_from_slice(&stat);
+        let stat = match recorded.get(path) {
+            Some(kept) if kept.mode == entry.mode && kept.oid == entry.oid => kept.stat,
+            _ => stat_for(repo, path, entry),
+        };
+        out.extend_from_slice(&stat_bytes(&stat));
         out.extend_from_slice(&entry.oid.0);
         let flags: u16 = (path.len().min(0x0FFF)) as u16;
         out.extend_from_slice(&flags.to_be_bytes());
@@ -156,10 +161,85 @@ pub fn save(repo: &Repo, index: &Flat) -> R<()> {
     Ok(())
 }
 
-/// The 40 bytes of stat an entry carries before its id: the work file's own stat when it
+/// One entry of the index file on disk, with the stat block it carries.
+struct RecordedEntry {
+    mode: u32,
+    oid: Oid,
+    stat: [u32; 10],
+}
+
+/// What the index on disk records per entry: the stat a previous save took of the work
+/// file whose content the entry's id hashes. A save that keeps an entry gives it back
+/// that stat, so an index never says a file it does not hold still carries the stat of
+/// what is on disk in its place — a reader that trusts stat would otherwise take a file
+/// changed after the entry was written for unchanged, and never re-hash it. An index
+/// that is not binary v2/v3 (the stub's older text format, or one not written yet)
+/// records no stat, and every entry is stat'ed fresh.
+fn recorded_entries(repo: &Repo) -> BTreeMap<String, RecordedEntry> {
+    let bytes = match fs::read(repo.index_path()) {
+        Ok(bytes) => bytes,
+        Err(_) => return BTreeMap::new(),
+    };
+    let u32_at = |at: usize| -> Option<u32> {
+        bytes
+            .get(at..at + 4)
+            .and_then(|b| <[u8; 4]>::try_from(b).ok())
+            .map(u32::from_be_bytes)
+    };
+    let entry_len = match u32_at(4) {
+        Some(2) => 62,
+        Some(3) => 64,
+        _ => return BTreeMap::new(),
+    };
+    let count = match u32_at(8) {
+        Some(count) => count as usize,
+        None => return BTreeMap::new(),
+    };
+    let mut at = 12;
+    let mut recorded = BTreeMap::new();
+    for _ in 0..count {
+        let Some((path, entry)) = recorded_entry(&bytes, at, entry_len) else {
+            return BTreeMap::new();
+        };
+        at += (entry_len + path.len() + 8) / 8 * 8;
+        recorded.insert(path, entry);
+    }
+    recorded
+}
+
+/// The entry of a binary v2/v3 index at `at`: its path and the stat block, mode and id it
+/// carries. `None` when the bytes there are not an entry this stub wrote.
+fn recorded_entry(bytes: &[u8], at: usize, entry_len: usize) -> Option<(String, RecordedEntry)> {
+    let entry = bytes.get(at..at + entry_len)?;
+    let mut stat = [0u32; 10];
+    for (word, slot) in entry[..40].chunks_exact(4).zip(stat.iter_mut()) {
+        *slot = u32::from_be_bytes(word.try_into().ok()?);
+    }
+    let oid = Oid::from_bytes(&entry[40..60]).ok()?;
+    let flags = u16::from_be_bytes(<[u8; 2]>::try_from(&entry[entry_len - 2..entry_len]).ok()?);
+    let name_len = (flags & 0x0FFF) as usize;
+    let name_start = at + entry_len;
+    let name = if name_len < 0x0FFF {
+        bytes.get(name_start..name_start + name_len)?
+    } else {
+        let end = bytes[name_start..].iter().position(|b| *b == 0)? + name_start;
+        &bytes[name_start..end]
+    };
+    let path = std::str::from_utf8(name).ok()?.to_string();
+    Some((
+        path,
+        RecordedEntry {
+            mode: stat[6],
+            oid,
+            stat,
+        },
+    ))
+}
+
+/// The stat an entry carries before its id, as 10 words: the work file's own stat when it
 /// is there (so a reader that trusts stat sees what the stub hashed), zeroed otherwise,
 /// with the blob's length as the size either way a file is missing.
-fn stat_for(repo: &Repo, path: &str, entry: &Entry) -> Vec<u8> {
+fn stat_for(repo: &Repo, path: &str, entry: &Entry) -> [u32; 10] {
     use std::os::unix::fs::MetadataExt;
     let mut fields = [0u32; 10];
     let meta = repo
@@ -190,6 +270,11 @@ fn stat_for(repo: &Repo, path: &str, entry: &Entry) -> Vec<u8> {
     }
     // Mode sits at offset 24 in the entry; the stat block is everything before the id:
     // ctime, mtime (8), dev, ino, mode, uid, gid, size — 10 words, mode already placed.
+    fields
+}
+
+/// The 40 big-endian bytes of a stat block.
+fn stat_bytes(fields: &[u32; 10]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(40);
     for field in fields {
         bytes.extend_from_slice(&field.to_be_bytes());
