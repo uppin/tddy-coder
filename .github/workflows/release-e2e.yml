@@ -1,0 +1,749 @@
+name: Release and e2e
+
+# The check `Release build`: the binaries that ship, built the way they ship (`-c opt`), plus the
+# packaging and desktop jobs of a manual release run. On `master` it always builds. On a pull request
+# it builds only when the change reaches a shipped binary (scripts/release-scope.ts).
+#
+#   gate           build-gate.yml: a draft skips the work, as every other check does
+#   select         on master writes release=true; elsewhere asks Bazel what the change reaches
+#   build          the shipped binaries, one job per platform, cached like the changed-code jobs
+#   release-build  the result the check reports
+#   web-bundle, Snapshot package, Snapshot desktop   the rest of what the `snapshot` pre-release holds
+#
+# TODO(re-enable): that rest is built only in a manual release run. It joins the runs of `master` when the
+# snapshot is published from them again: docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md.
+#
+# See docs/dev/guides/ci.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: >-
+          Build profile, `debug` or `release`. Leave empty for the usual one: release on master,
+          debug elsewhere. Ask for `release` on a branch to build both platforms and run the
+          packaging and desktop jobs; a manual run publishes nothing.
+        required: false
+        default: ""
+
+# One run per branch: a new push to a pull request cancels the run in flight — the older result is
+# worthless once the branch moves. A master run in progress is never cancelled: its cache entry is
+# what the later runs start from. Of the ones waiting behind it GitHub keeps the newest.
+concurrency:
+  group: release-e2e-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+  pull-requests: read # the build gate reads a draft's comments for #forcebuild
+
+jobs:
+  gate:
+    uses: ./.github/workflows/build-gate.yml
+
+  # Whether this run builds the release binaries at all: master always, a pull request only when
+  # the change reaches one of the shipped binaries. Every job below works from this one answer.
+  select:
+    name: Select the release build
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      release: ${{ steps.scope.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.ref != 'refs/heads/master'
+        with:
+          fetch-depth: 0
+
+      # On master the answer needs neither the tree, bun nor Bazel.
+      - uses: oven-sh/setup-bun@v2
+        if: github.ref != 'refs/heads/master'
+
+      - uses: ./.github/actions/bazel-setup
+        if: github.ref != 'refs/heads/master'
+
+      - name: Query the workspace
+        if: github.ref != 'refs/heads/master'
+        run: |
+          set -euo pipefail
+          scripts/bazel-run.sh query //... --output=streamed_jsonproto > "$RUNNER_TEMP/bazel-query.jsonl"
+          echo "$(wc -l < "$RUNNER_TEMP/bazel-query.jsonl") rule(s) in the workspace"
+
+      - name: Select what to build
+        id: scope
+        env:
+          REF: ${{ github.ref }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" = refs/heads/master ]; then
+            # Every commit of master is built: the runs of the pull requests start from its results.
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bun scripts/release-scope.ts --master origin/master --head "$HEAD" \
+            --query "$RUNNER_TEMP/bazel-query.jsonl" >> "$GITHUB_OUTPUT"
+
+  # The shipped binaries, with `-c opt` whatever the gate's profile decided: on a pull request
+  # whose change reaches them, debug is not what ships. Both platforms on master; on a pull
+  # request only x86_64, the platform the suites and the packaging start from.
+  build:
+    name: Build the release binaries (${{ matrix.platform.triple }})
+    needs: [gate, select]
+    if: needs.select.outputs.release == 'true'
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false # every platform reports its own failure
+      matrix:
+        platform: ${{ fromJSON(needs.gate.outputs.profile == 'release' && '[{"triple":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04"},{"triple":"aarch64-unknown-linux-gnu","runner":"ubuntu-24.04-arm"}]' || '[{"triple":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04"}]') }}
+    env:
+      ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # A full Bazel build fills the default runner disk. Before setup-bun, which installs into the
+      # tool cache this removes.
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: ./.github/actions/bazel-setup
+
+      # One entry per run, apart from the entries of the changed-code jobs (bazel.yml): a release
+      # build keeps its own results, and a pull request starts from master's.
+      - name: Name the cache entries
+        id: entries
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          id="bazel-changed-v2-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-release"
+          if [ "$ON_MASTER" = true ]; then
+            of=master
+          elif [ -n "$PULL_REQUEST" ]; then
+            of="pr-$PULL_REQUEST"
+          else
+            of="branch-${GITHUB_REF_NAME//[^A-Za-z0-9]/-}"
+          fi
+          {
+            echo "master=$id-master-"
+            echo "own=$id-$of-"
+            echo "key=$id-$of-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Take what master built last
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ steps.entries.outputs.key }}
+          restore-keys: ${{ steps.entries.outputs.master }}
+
+      # An entry is restored only to the directory it was saved from. Only what this run uses of it
+      # goes into its own.
+      - name: Put it aside
+        run: |
+          mkdir -p ~/.cache/bazel-changed
+          mv ~/.cache/bazel-changed ~/.cache/bazel-changed-of-master
+
+      - name: Take what the runs of this branch built
+        if: env.ON_MASTER != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ steps.entries.outputs.key }}
+          restore-keys: ${{ steps.entries.outputs.own }}
+
+      - name: Serve both to Bazel, and collect what Bazel builds
+        run: |
+          set -euo pipefail
+          nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 \
+            --from ~/.cache/bazel-changed-of-master > "$RUNNER_TEMP/results-cache.log" 2>&1 &
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
+          echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
+          echo 'common --remote_download_outputs=all' >> user.bazelrc # or the staging below finds nothing to copy
+
+      - name: Build the binaries
+        id: build
+        run: >-
+          scripts/bazel-bins.sh --profile release
+          --set release --set dist --bin examples/echo_server
+          --out target/release
+
+      # From here on also after a failed or a cancelled build: the next run of the branch starts from
+      # what this one got done. Not on master, where an entry that is not whole would replace one that is.
+      - name: Drop the oldest results above 8 GB
+        if: ${{ always() && steps.build.outcome != 'skipped' && (env.ON_MASTER != 'true' || steps.build.outcome == 'success') }}
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail -X POST 'http://127.0.0.1:8917/finish?above=8000000000'
+          du -sh ~/.cache/bazel-changed ~/.cache/bazel-changed-of-master
+          df -h /
+
+      - name: Keep them for the later runs
+        if: ${{ always() && steps.build.outcome != 'skipped' && (env.ON_MASTER != 'true' || steps.build.outcome == 'success') }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ steps.entries.outputs.key }}
+
+      # The set the release pipeline hands on: exactly what ./install ships plus tddy-supervisor,
+      # read from install's INSTALLED_BINARIES by scripts/stage-release-set.sh — never restated
+      # here. This is what the snapshot's packaging jobs pack into the tarball and .deb, so the
+      # shipped set and the installed set can no longer drift.
+      - name: Stage the release set
+        run: |
+          set -euo pipefail
+          bash scripts/stage-release-set.sh target/release release-set
+          # The LiveKit web specs exec the echo_server example beside tddy-coder (under
+          # TDDY_WORKSPACE_BIN_DIR). A web-only PR's shards stage them from the snapshot
+          # tarball, so the shipped set must carry the example too — staged here from the
+          # same build, so the tarball the publisher uploads is complete.
+          mkdir -p release-set/examples
+          cp target/release/examples/echo_server release-set/examples/echo_server
+          strip release-set/* release-set/examples/* 2>/dev/null || true
+          du -sh release-set
+
+      - name: Upload the release set
+        if: needs.gate.outputs.profile == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-release-${{ matrix.platform.triple }}
+          path: release-set
+          if-no-files-found: error
+          retention-days: 1
+
+  # The result the check reports. Success when the selection said no (or was skipped with nothing
+  # selected), or the binaries were built; red when a needed build did not happen or failed.
+  release-build:
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Release build (cancelled run)' || 'Release build' }}
+    needs: [gate, select, build]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SELECTED: ${{ needs.select.result }}
+      RELEASE: ${{ needs.select.outputs.release }}
+      OUTCOME: ${{ needs.build.result }}
+    steps:
+      - name: Take the result of the jobs
+        run: |
+          echo "selected=$SELECTED release=$RELEASE outcome=$OUTCOME"
+          if [ "$SELECTED" != success ]; then
+            echo "::error::selecting what to build ended '${SELECTED:-without a result}'"
+            exit 1
+          fi
+          if [ "$RELEASE" = true ]; then
+            if [ "$OUTCOME" = success ]; then exit 0; fi
+            echo "::error::the change reaches the shipped binaries, and building them ended '${OUTCOME:-without a result}'"
+            exit 1
+          fi
+          if [ "$RELEASE" = false ]; then exit 0; fi
+          echo "::error::the selection gave no answer whether the change reaches a shipped binary"
+          exit 1
+
+  # The dashboard bundle the snapshot packs beside the binaries: one per commit, on manual release runs
+  # only — the packaging and desktop jobs of this run download it, and the publisher ships it as
+  # tddy-web-snapshot.tar.gz.
+  web-bundle:
+    name: Web bundle for the snapshot
+    needs: gate
+    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: bun install
+        env:
+          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
+        run: bun install --frozen-lockfile
+
+      - name: Build the bundle
+        run: bun run build
+
+      - name: Upload the web bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-web-dist
+          path: packages/tddy-web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  # Packaging the release set into the snapshot's per-platform assets. Manual release runs only: the set
+  # it packages is this run's own release build. Each job downloads its platform's
+  # `tddy-release-<triple>`, checks that the binaries are portable (they need no nix and no
+  # rewriting), builds the tarball, smoke-runs every binary out of it on stock Ubuntu 22.04 and
+  # 24.04 — the glibc floor the release notes state is measured here, not promised — and builds
+  # the .deb with scripts/package-deb.sh, the same script publish.sh calls. One artifact per
+  # platform; the publisher (.github/workflows/snapshot.yml) collects both plus the web bundle.
+  #
+  # These jobs are part of the gate a snapshot needs: their check names are the SNAPSHOT_CHECKS
+  # the publisher requires beside the ruleset's required set (scripts/snapshot-release.ts). A
+  # smoke failure fails the run, and nothing is published — a shipped binary that does not load is
+  # exactly what this check exists to catch. On a PR run they are skipped: packaging is master's
+  # job alone.
+  snapshot-package-x86_64:
+    name: Snapshot package (x86_64-unknown-linux-gnu)
+    needs: [gate, build, web-bundle]
+    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TRIPLE: x86_64-unknown-linux-gnu
+      DEB_ARCH: amd64
+      CODEX_ACP_CPU: x64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the release set
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-release-x86_64-unknown-linux-gnu
+          path: release-set
+
+      - name: Download the web bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          path: packages/tddy-web/dist
+
+      # Bazel links against its Debian Bullseye sysroot (glibc 2.31) and the system loader, so the
+      # binaries are checked here and never rewritten. A symbol newer than the sysroot's, a loader
+      # or a search path of the build host's means the toolchain regressed. The highest glibc any
+      # of them needs is the floor the release notes state.
+      - name: Check the binaries are portable
+        run: |
+          set -euo pipefail
+          scripts/check-portable-binary.sh --glibc-max 2.31 release-set/tddy-* release-set/examples/* > glibc-floor.txt
+          echo "glibc floor: $(cat glibc-floor.txt)"
+
+      # The tarball: every shipped binary (the release set) plus the files ./install reads out of a
+      # checkout — install itself, the two config templates, the AppArmor profile — flat, as the
+      # deployment set stages them.
+      - name: Build the snapshot tarball
+        run: |
+          set -euo pipefail
+          # The artifact download restores no file mode; the archive hands the binaries on runnable.
+          chmod 0755 release-set/tddy-* release-set/examples/*
+          cp install daemon.yaml.production supervisor.yaml.production release-set/
+          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
+          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
+
+      # The smoke runs what the tarball holds. It proves the loader, interpreter and every needed
+      # shared library resolve on a stock distribution; what the binary thinks of `--version` is its
+      # own business — tddy-askpass refuses any non-askpass prompt and tddy-git-clone any non-clone
+      # command line, both by design. Red are 126 (not executable), 127 (exec/loader failure) and
+      # 128 and above (death by a signal), except tddy-remote-git-repo's own 128.
+      - name: Smoke the binaries on stock Ubuntu 22.04 and 24.04
+        run: |
+          set -euo pipefail
+          mkdir smoke
+          tar -xzf "tddy-snapshot-${TRIPLE}.tar.gz" -C smoke
+          failed=0
+          for image in ubuntu:22.04 ubuntu:24.04; do
+            for b in smoke/tddy-* smoke/examples/*; do
+              name="${b#smoke/}"
+              echo "::group::$image $name"
+              if ! docker run --rm -e BIN="$name" -v "$PWD/smoke:/set:ro" "$image" \
+                bash -c '
+                  ldd "/set/$BIN" > /tmp/ldd.txt 2>&1 || true
+                  if grep -qE "not found|not a dynamic executable" /tmp/ldd.txt; then
+                    echo "::error::$BIN does not resolve its shared libraries"
+                    cat /tmp/ldd.txt
+                    exit 1
+                  fi
+                  set +e
+                  timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
+                  rc=$?
+                  set -e
+                  # 128 is what tddy-remote-git-repo answers to any command line that is not
+                  # a git request, and it alone may.
+                  if [ "$BIN" = tddy-remote-git-repo ] && [ "$rc" -eq 128 ]; then
+                    :
+                  elif [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -ge 128 ]; then
+                    echo "::error::$BIN could not run (exit $rc: not executable, not loadable or crashed)"
+                    cat /tmp/out.txt
+                    exit 1
+                  fi
+                  echo "$BIN loads (exit $rc on --version)"
+                '; then
+                echo "::error::$name failed the smoke on $image"
+                failed=1
+              fi
+              echo "::endgroup::"
+            done
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::one or more binaries failed the smoke (see groups above)"
+            exit 1
+          fi
+
+      # Bun names the .deb's version and installs codex-acp; dpkg-deb, readelf, curl, tar and
+      # node are the runner image's own.
+      - uses: oven-sh/setup-bun@v2
+
+      # The .deb: package-deb.sh reads the shipped set from install's INSTALLED_BINARIES, so the
+      # deb's binary list cannot drift from what ./install ships. The web bundle is this run's own
+      # — one coherent commit per snapshot is the contract.
+      - name: Build the .deb
+        id: deb
+        env:
+          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
+        run: |
+          set -euo pipefail
+          exec > >(tee -a /tmp/deb-step.log) 2>&1
+          bun install --frozen-lockfile
+          crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          deb_version="$(bun scripts/snapshot-release.ts deb-version \
+            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA" | tail -n 1)"
+          codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
+          if [ ! -f "$codex_acp" ]; then
+            codex_acp="$(find node_modules -path "*/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" | head -1)"
+          fi
+          if [ -z "${codex_acp:-}" ] || [ ! -f "$codex_acp" ]; then
+            # bun did not materialise the platform package (seen on arm64);
+            # fetch the same version's tarball from the npm registry directly.
+            codex_version="$(grep -m1 '"@zed-industries/codex-acp"' package.json | sed -E 's/.*"([0-9][^"]*)".*/\1/')"
+            mkdir -p /tmp/codex-acp
+            curl -sSfL -o /tmp/codex-acp/pkg.tgz "https://registry.npmjs.org/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/-/codex-acp-linux-${CODEX_ACP_CPU}-${codex_version}.tgz"
+            tar -xzf /tmp/codex-acp/pkg.tgz -C /tmp/codex-acp --strip-components=1
+            codex_acp="/tmp/codex-acp/bin/codex-acp"
+          fi
+          ls -la node_modules/@zed-industries/ || true
+          bash scripts/package-deb.sh \
+            --release-dir release-set \
+            --web-dist packages/tddy-web/dist \
+            --codex-acp "$codex_acp" \
+            --version "$deb_version" \
+            --arch "$DEB_ARCH" \
+            --out "tddy-snapshot-${DEB_ARCH}.deb"
+
+      - name: Report the .deb failure
+        if: failure() && steps.deb.outcome == 'failure'
+        run: |
+          echo "::error::deb build failed: $(tail -15 /tmp/deb-step.log 2>/dev/null | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+
+      - name: Upload the platform snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-snapshot-x86_64-unknown-linux-gnu
+          path: |
+            tddy-snapshot-${{ env.TRIPLE }}.tar.gz
+            tddy-snapshot-${{ env.DEB_ARCH }}.deb
+            glibc-floor.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  snapshot-package-aarch64:
+    name: Snapshot package (aarch64-unknown-linux-gnu)
+    needs: [gate, build, web-bundle]
+    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    # The arm64 packaging is native, like the arm64 release build: the smoke images are the arm64
+    # ports of the same Ubuntu releases, and package-deb.sh builds the arm64 .deb.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      TRIPLE: aarch64-unknown-linux-gnu
+      DEB_ARCH: arm64
+      CODEX_ACP_CPU: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the release set
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-release-aarch64-unknown-linux-gnu
+          path: release-set
+
+      - name: Download the web bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          path: packages/tddy-web/dist
+
+      - name: Check the binaries are portable
+        run: |
+          set -euo pipefail
+          scripts/check-portable-binary.sh --glibc-max 2.31 release-set/tddy-* release-set/examples/* > glibc-floor.txt
+          echo "glibc floor: $(cat glibc-floor.txt)"
+
+      - name: Build the snapshot tarball
+        run: |
+          set -euo pipefail
+          # The artifact download restores no file mode; the archive hands the binaries on runnable.
+          chmod 0755 release-set/tddy-* release-set/examples/*
+          cp install daemon.yaml.production supervisor.yaml.production release-set/
+          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
+          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
+
+      - name: Smoke the binaries on stock Ubuntu 22.04 and 24.04
+        run: |
+          set -euo pipefail
+          mkdir smoke
+          tar -xzf "tddy-snapshot-${TRIPLE}.tar.gz" -C smoke
+          failed=0
+          for image in ubuntu:22.04 ubuntu:24.04; do
+            for b in smoke/tddy-* smoke/examples/*; do
+              name="${b#smoke/}"
+              echo "::group::$image $name"
+              if ! docker run --rm -e BIN="$name" -v "$PWD/smoke:/set:ro" "$image" \
+                bash -c '
+                  ldd "/set/$BIN" > /tmp/ldd.txt 2>&1 || true
+                  if grep -qE "not found|not a dynamic executable" /tmp/ldd.txt; then
+                    echo "::error::$BIN does not resolve its shared libraries"
+                    cat /tmp/ldd.txt
+                    exit 1
+                  fi
+                  set +e
+                  timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
+                  rc=$?
+                  set -e
+                  # 128 is what tddy-remote-git-repo answers to any command line that is not
+                  # a git request, and it alone may.
+                  if [ "$BIN" = tddy-remote-git-repo ] && [ "$rc" -eq 128 ]; then
+                    :
+                  elif [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -ge 128 ]; then
+                    echo "::error::$BIN could not run (exit $rc: not executable, not loadable or crashed)"
+                    cat /tmp/out.txt
+                    exit 1
+                  fi
+                  echo "$BIN loads (exit $rc on --version)"
+                '; then
+                echo "::error::$name failed the smoke on $image"
+                failed=1
+              fi
+              echo "::endgroup::"
+            done
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::one or more binaries failed the smoke (see groups above)"
+            exit 1
+          fi
+
+      # Bun names the .deb's version and installs codex-acp; dpkg-deb, readelf, curl, tar and
+      # node are the runner image's own.
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Build the .deb
+        id: deb
+        env:
+          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
+        run: |
+          set -euo pipefail
+          exec > >(tee -a /tmp/deb-step.log) 2>&1
+          bun install --frozen-lockfile
+          crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          deb_version="$(bun scripts/snapshot-release.ts deb-version \
+            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA" | tail -n 1)"
+          codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
+          if [ ! -f "$codex_acp" ]; then
+            codex_acp="$(find node_modules -path "*/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" | head -1)"
+          fi
+          if [ -z "${codex_acp:-}" ] || [ ! -f "$codex_acp" ]; then
+            # bun did not materialise the platform package (seen on arm64);
+            # fetch the same version's tarball from the npm registry directly.
+            codex_version="$(grep -m1 '"@zed-industries/codex-acp"' package.json | sed -E 's/.*"([0-9][^"]*)".*/\1/')"
+            mkdir -p /tmp/codex-acp
+            curl -sSfL -o /tmp/codex-acp/pkg.tgz "https://registry.npmjs.org/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/-/codex-acp-linux-${CODEX_ACP_CPU}-${codex_version}.tgz"
+            tar -xzf /tmp/codex-acp/pkg.tgz -C /tmp/codex-acp --strip-components=1
+            codex_acp="/tmp/codex-acp/bin/codex-acp"
+          fi
+          ls -la node_modules/@zed-industries/ || true
+          bash scripts/package-deb.sh \
+            --release-dir release-set \
+            --web-dist packages/tddy-web/dist \
+            --codex-acp "$codex_acp" \
+            --version "$deb_version" \
+            --arch "$DEB_ARCH" \
+            --out "tddy-snapshot-${DEB_ARCH}.deb"
+
+      - name: Report the .deb failure
+        if: failure() && steps.deb.outcome == 'failure'
+        run: |
+          echo "::error::deb build failed: $(tail -15 /tmp/deb-step.log 2>/dev/null | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+
+      - name: Upload the platform snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-snapshot-aarch64-unknown-linux-gnu
+          path: |
+            tddy-snapshot-${{ env.TRIPLE }}.tar.gz
+            tddy-snapshot-${{ env.DEB_ARCH }}.deb
+            glibc-floor.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  # The Linux desktop app. Release runs only, like the packaging jobs above — and like them it
+  # builds OUTSIDE the nix shell on the runner's stock Ubuntu 22.04, the changeset's decided build
+  # environment (option A): the app links WebKitGTK/GTK, and a binary linked against nix's
+  # WebKitGTK would make the .deb depend on the host's libwebkit2gtk-4.1-0 matching nix's ABI and
+  # have the AppImage bundle nix-store libraries beside the host glibc. With apt's
+  # libwebkit2gtk-4.1-dev the .deb depends on the distro's own 4.1 package, the AppImage bundles a
+  # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. The Rust toolchain is Bazel's
+  # (MODULE.bazel). The publisher (scripts/snapshot-release.ts's DESKTOP_CHECKS) requires these
+  # checks beside the packaging ones.
+  snapshot-desktop-x86_64:
+    name: Snapshot desktop (x86_64-unknown-linux-gnu)
+    needs: [gate, web-bundle]
+    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      TRIPLE: x86_64-unknown-linux-gnu
+      DEB_ARCH: amd64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      # Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
+      # development libraries and pkg-config for the build itself. The AppImage is the one artifact
+      # whose tooling is not hermetic: linuxdeploy walks the binary's shared libraries on this host
+      # and its GTK plugin reads the GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack
+      # is installed — no Rust toolchain, and none of the compile-time tools the old cargo build
+      # probed the host for (clang, cmake, protoc, the -dev packages of the app's own dependencies).
+      - name: Install the WebKitGTK stack the AppImage bundles
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
+            pkg-config file xdg-utils
+
+      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
+      # production target, and scripts/bundle-desktop.sh wraps it, compiling nothing.
+      - uses: ./.github/actions/bazel-setup
+
+      # The app embeds the web bundle at build time — tauri.conf.json's frontendDist reads
+      # packages/tddy-web/dist — and one coherent commit per snapshot is the contract: the
+      # dashboard inside the desktop app is the same bundle the publisher ships as
+      # tddy-web-snapshot.tar.gz. It is this run's own `Web bundle for the snapshot` job that
+      # built it, so the download needs no run id and no waiting on another workflow.
+      - name: Download the web bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          path: packages/tddy-web/dist
+
+      # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
+      # names — asset names never contain the commit.
+      - name: Build the production binary and bundle it
+        run: |
+          set -euo pipefail
+          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
+                 --bundles deb,appimage --out target/release/bundle \
+              > /tmp/bundle-desktop.log 2>&1; then
+            echo "::error::bundle-desktop failed: $(tail -15 /tmp/bundle-desktop.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/bundle-desktop.log
+            exit 1
+          fi
+          cat /tmp/bundle-desktop.log
+          deb="$(ls target/release/bundle/deb/*.deb)"
+          appimage="$(ls target/release/bundle/appimage/*.AppImage)"
+          appimage_arch="${TRIPLE%%-*}"
+          mv "$deb" "tddy-desktop-snapshot-${DEB_ARCH}.deb"
+          mv "$appimage" "tddy-desktop-snapshot-${appimage_arch}.AppImage"
+
+      - name: Upload the desktop bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-desktop-snapshot-x86_64-unknown-linux-gnu
+          path: |
+            tddy-desktop-snapshot-${{ env.DEB_ARCH }}.deb
+            tddy-desktop-snapshot-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 1
+
+  snapshot-desktop-aarch64:
+    name: Snapshot desktop (aarch64-unknown-linux-gnu)
+    needs: [gate, web-bundle]
+    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    # Native arm64, like the arm64 release build: the bundles are the arm64 ports of the same two assets.
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 150
+    env:
+      TRIPLE: aarch64-unknown-linux-gnu
+      DEB_ARCH: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      # Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
+      # development libraries and pkg-config for the build itself. The AppImage is the one artifact
+      # whose tooling is not hermetic: linuxdeploy walks the binary's shared libraries on this host
+      # and its GTK plugin reads the GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack
+      # is installed — no Rust toolchain, and none of the compile-time tools the old cargo build
+      # probed the host for (clang, cmake, protoc, the -dev packages of the app's own dependencies).
+      - name: Install the WebKitGTK stack the AppImage bundles
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
+            pkg-config file xdg-utils
+
+      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
+      # production target, and scripts/bundle-desktop.sh wraps it, compiling nothing.
+      - uses: ./.github/actions/bazel-setup
+
+      # The app embeds the web bundle at build time — tauri.conf.json's frontendDist reads
+      # packages/tddy-web/dist — and one coherent commit per snapshot is the contract: the
+      # dashboard inside the desktop app is the same bundle the publisher ships as
+      # tddy-web-snapshot.tar.gz. It is this run's own `Web bundle for the snapshot` job that
+      # built it, so the download needs no run id and no waiting on another workflow.
+      - name: Download the web bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          path: packages/tddy-web/dist
+
+      # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
+      # names — asset names never contain the commit.
+      - name: Build the production binary and bundle it
+        run: |
+          set -euo pipefail
+          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
+                 --bundles deb,appimage --out target/release/bundle \
+              > /tmp/bundle-desktop.log 2>&1; then
+            echo "::error::bundle-desktop failed: $(tail -15 /tmp/bundle-desktop.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/bundle-desktop.log
+            exit 1
+          fi
+          cat /tmp/bundle-desktop.log
+          deb="$(ls target/release/bundle/deb/*.deb)"
+          appimage="$(ls target/release/bundle/appimage/*.AppImage)"
+          appimage_arch="${TRIPLE%%-*}"
+          mv "$deb" "tddy-desktop-snapshot-${DEB_ARCH}.deb"
+          mv "$appimage" "tddy-desktop-snapshot-${appimage_arch}.AppImage"
+
+      - name: Upload the desktop bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-desktop-snapshot-aarch64-unknown-linux-gnu
+          path: |
+            tddy-desktop-snapshot-${{ env.DEB_ARCH }}.deb
+            tddy-desktop-snapshot-aarch64.AppImage
+          if-no-files-found: error
+          retention-days: 1

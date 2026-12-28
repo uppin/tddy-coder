@@ -15,7 +15,7 @@ const codeOf = (path: string) => read(path).replace(/^\s*#.*$/gm, "");
 const A_TAURI_BUILD = /desktop:build|tauri (build|dev)|--filter tddy-desktop dev/;
 
 const snapshotJobs = () =>
-  Object.values((Bun.YAML.parse(read(".github/workflows/ci.yml")) as { jobs: Record<string, Job> }).jobs).filter((job) =>
+  Object.values((Bun.YAML.parse(read(".github/workflows/release-e2e.yml")) as { jobs: Record<string, Job> }).jobs).filter((job) =>
     job.name?.startsWith("Snapshot desktop ("),
   );
 const stepsOf = (jobs: Job[]) => jobs.flatMap((job) => job.steps ?? []);

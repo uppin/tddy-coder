@@ -215,7 +215,6 @@ describe("what master hands to the snapshot", () => {
 
     // Then
     expect(needsOf(bundle)).toEqual(["gate"]);
-    expect(bundle.if).toBe("needs.gate.outputs.profile == 'release'");
     expect(usesOf(bundle, "actions/upload-artifact").map((step) => step.with)).toEqual([
       { name: "tddy-web-dist", path: "packages/tddy-web/dist", "if-no-files-found": "error", "retention-days": 1 },
     ]);
@@ -223,6 +222,15 @@ describe("what master hands to the snapshot", () => {
       const desktop = Object.values(workflow().jobs).find((of) => of.name === `Snapshot desktop (${triple})`) ?? {};
       expect(needsOf(desktop)).toEqual(["gate", "web-bundle"]);
       expect(usesOf(desktop, "actions/download-artifact").map((step) => step.with)).toEqual([{ name: "tddy-web-dist", path: "packages/tddy-web/dist" }]);
+    }
+  });
+
+  test("until the snapshot is published from here, the bundle, the packages and the desktop app are built only in a manual release run", () => {
+    const packing = Object.values(workflow().jobs).filter((of) => /^(Web bundle|Snapshot) /.test(of.name ?? ""));
+
+    expect(packing).toHaveLength(1 + 2 * PLATFORMS.length);
+    for (const { name, if: condition } of packing) {
+      expect([name, condition]).toEqual([name, "needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'"]);
     }
   });
 
