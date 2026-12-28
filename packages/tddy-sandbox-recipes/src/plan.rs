@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_sandbox::builder::{
+use tddy_sandbox_api::api::builder::{
     MachPolicy, MountSpec, NetworkSpec, PolicySpec, ReadSpec, SandboxBuilder, SandboxPlan,
 };
-use tddy_sandbox::{binary_exec_reads, system_baseline_reads, SandboxError, SecretSource};
+use tddy_sandbox_api::api::{system_baseline_reads, ExecReadProbe, SandboxError, SecretSource};
 
 use crate::route_files::materialise_route_files;
 
@@ -87,9 +87,10 @@ fn canonical_binary_path(fs: &dyn tddy_fs_contract::Fs, path: &str) -> Option<Pa
 
 fn collect_reads(
     fs: &dyn tddy_fs_contract::Fs,
+    probe: &dyn ExecReadProbe,
     recipe: SandboxRecipe,
     runner_binary: Option<&Path>,
-) -> Vec<tddy_sandbox::ReadSpec> {
+) -> Vec<ReadSpec> {
     let mut reads = Vec::new();
     match recipe {
         SandboxRecipe::Generic | SandboxRecipe::Shell | SandboxRecipe::RunnerPty => {
@@ -97,14 +98,14 @@ fn collect_reads(
             if let Some(primary) = runner_binary {
                 let canon = canonical_binary_path(fs, &primary.to_string_lossy())
                     .unwrap_or_else(|| primary.to_path_buf());
-                reads.extend(binary_exec_reads(&canon));
+                reads.extend(probe.binary_exec_reads(&canon));
             }
         }
     }
     if let Some(runner) = runner_binary {
         let canon = canonical_binary_path(fs, &runner.to_string_lossy())
             .unwrap_or_else(|| runner.to_path_buf());
-        reads.extend(binary_exec_reads(&canon));
+        reads.extend(probe.binary_exec_reads(&canon));
     }
     reads
 }
@@ -145,7 +146,7 @@ pub fn shell_interactive_policy() -> PolicySpec {
     PolicySpec {
         allow_dynamic_code_generation: false,
         allow_process_fork: true,
-        mach_lookup: tddy_sandbox::builder::MachPolicy::Names(vec![]),
+        mach_lookup: MachPolicy::Names(vec![]),
         sysctl_read: false,
         pseudo_tty: true,
         exec_paths: [
@@ -194,11 +195,12 @@ pub fn route_secrets(
 /// (`tddy_daemon_sandbox::tool_jail::build_tool_jail_plan`).
 pub fn build_runner_plan(
     fs: &dyn tddy_fs_contract::Fs,
+    probe: &dyn ExecReadProbe,
     params: RunnerPlanRequest,
 ) -> Result<SandboxPlan, SandboxError> {
     let recipe = params.recipe.unwrap_or(SandboxRecipe::Generic);
     let runner = params.runner_argv.first().map(Path::new);
-    let reads = collect_reads(fs, recipe, runner);
+    let reads = collect_reads(fs, probe, recipe, runner);
 
     // A routed session's non-secret environment joins the jail's, and the route's value wins a
     // clash. Its files are written owner-only into the scratch; the variable that names the first
@@ -227,7 +229,7 @@ pub fn build_runner_plan(
         allow_oauth_inbound: false,
         // A recipe-built jail keeps today's unrestricted egress until its tool declares hosts. A
         // jail lowered from tools overrides this with `tool_grants::lower_network`'s union.
-        egress: tddy_sandbox::EgressPolicy::Any,
+        egress: tddy_sandbox_api::api::EgressPolicy::Any,
     })
     .env_map(env);
     if let Some(route) = &params.route {
@@ -240,10 +242,11 @@ pub fn build_runner_plan(
 /// Build a [`SandboxPlan`] for running a command directly inside the jail (action orchestration).
 pub fn build_process_plan(
     fs: &dyn tddy_fs_contract::Fs,
+    probe: &dyn ExecReadProbe,
     params: ProcessPlanRequest,
 ) -> Result<SandboxPlan, SandboxError> {
     let primary = primary_binary_from_command(&params.command);
-    let mut reads = collect_reads(fs, params.recipe, primary.as_deref());
+    let mut reads = collect_reads(fs, probe, params.recipe, primary.as_deref());
     reads.extend(params.extra_reads);
 
     let builder = SandboxBuilder::new(
@@ -272,11 +275,26 @@ pub fn recipe_from_name(name: Option<&str>) -> SandboxRecipe {
 mod tests {
     use super::*;
 
+    /// The probe the test answers with: this plan reads nothing but the OS baseline, so a binary's
+    /// own reads are refused rather than silently skipped.
+    struct NoBinaryReads;
+
+    impl ExecReadProbe for NoBinaryReads {
+        fn process_exec_reads(&self, _binary: &Path) -> Vec<ReadSpec> {
+            system_baseline_reads()
+        }
+
+        fn binary_exec_reads(&self, _binary: &Path) -> Vec<ReadSpec> {
+            Vec::new()
+        }
+    }
+
     #[test]
     fn process_plan_carries_cwd_into_spec() {
         let cwd = PathBuf::from("/tmp/tddy-plan-cwd-test/project");
         let plan = build_process_plan(
             &tddy_fs_testing::DiskFs,
+            &NoBinaryReads,
             ProcessPlanRequest {
                 project_root: PathBuf::from("/tmp/tddy-plan-cwd-test/project"),
                 scratch_dir: PathBuf::from("/tmp/tddy-plan-cwd-test/project/.work"),

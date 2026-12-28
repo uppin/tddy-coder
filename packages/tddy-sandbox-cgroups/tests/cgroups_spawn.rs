@@ -1,7 +1,7 @@
 //! Red: Linux cgroup v2 limit writing and the fail-fast unsupported-userns contract.
 #![cfg(target_os = "linux")]
 
-use tddy_sandbox::SandboxError;
+use tddy_sandbox_api::api::SandboxError;
 use tddy_sandbox_cgroups::{
     enable_controllers, move_pid_into_scope, relocate_self_into_leaf, userns_unsupported_error,
     write_cgroup_limits, CgroupLimits,

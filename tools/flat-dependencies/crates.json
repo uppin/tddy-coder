@@ -589,6 +589,11 @@
       "class": "deep_module",
       "note": "Linux rootless cgroup v2 + namespaces sandbox implementation for tddy-sandbox"
     },
+    "tddy-sandbox-darwin-whole-wiring-tests": {
+      "path": "packages/tddy-sandbox-darwin/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-sandbox-darwin that materialise real copies and probe real exec reads through the sandbox's host effects: no product code"
+    },
     "tddy-sandbox-darwin": {
       "path": "packages/tddy-sandbox-darwin",
       "class": "deep_module",

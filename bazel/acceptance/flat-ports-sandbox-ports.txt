@@ -91,7 +91,7 @@ test //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups-unit
 test //packages/tddy-sandbox-cgroups:test-cgroups_spawn
 test //packages/tddy-sandbox-cgroups:test-fs_port
 test //packages/tddy-sandbox-darwin:nonhermetic-test-profile_loopback_validity
-test //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance
+test //packages/tddy-sandbox-darwin/whole/wiring-tests:nonhermetic-test-seatbelt_confinement_acceptance
 test //packages/tddy-sandbox-darwin:tddy-sandbox-darwin-unit
 test //packages/tddy-sandbox-darwin:test-fs_port
 test //packages/tddy-sandbox-darwin:test-sandbox_runner_acceptance

@@ -223,6 +223,7 @@ filegroup(
         "//packages/tddy-coding-agent-specs/files:tddy-coding-agent-specs-files-cargo-files",
         "//packages/tddy-daemon-rpc/whole/wiring-tests:tddy-daemon-rpc-whole-wiring-tests-cargo-files",
         "//packages/tddy-discovery/roster-seed:tddy-discovery-roster-seed-cargo-files",
+        "//packages/tddy-sandbox-darwin/whole/wiring-tests:tddy-sandbox-darwin-whole-wiring-tests-cargo-files",
         # Nested below `packages/tddy-desktop` and named unlike its path, so not one of `_ON_BAZEL`'s.
         "//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files",
         "//packages/tddy-e2e/coder:tddy-e2e-coder-cargo-files",
@@ -297,6 +298,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-daemon-livekit/api",
     "tddy-daemon-rpc/api",
     "tddy-daemon-rpc/whole/wiring-tests",
+    "tddy-sandbox-darwin/whole/wiring-tests",
     "tddy-desktop/src-tauri",
     "tddy-discovery/api",
     "tddy-discovery/roster-seed",

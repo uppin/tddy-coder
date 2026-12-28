@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use tddy_sandbox::{MachPolicy, NetworkSpec, ReadKind, ReadSpec, SandboxError, SandboxPlan};
+use tddy_sandbox_api::api::{
+    MachPolicy, NetworkSpec, ReadKind, ReadSpec, SandboxError, SandboxPlan,
+};
 
 /// Render the SBPL profile from an explicit [`SandboxPlan`].
 ///
@@ -8,7 +10,7 @@ use tddy_sandbox::{MachPolicy, NetworkSpec, ReadKind, ReadSpec, SandboxError, Sa
 /// process-exec rules (`plan.policy.exec_paths` + exec reads), the policy block, and the network
 /// policy — and **never** the blanket `(allow file-read*)` wildcard.
 ///
-/// Reads are split by what they grant, not merely listed: a [`tddy_sandbox::ReadKind::Metadata`]
+/// Reads are split by what they grant, not merely listed: a [`ReadKind::Metadata`]
 /// grant renders into its own `(allow file-read-metadata …)` block and is kept out of the
 /// `file-read*` one, because on a directory `file-read*` also permits listing its entries.
 ///
@@ -16,7 +18,7 @@ use tddy_sandbox::{MachPolicy, NetworkSpec, ReadKind, ReadSpec, SandboxError, Sa
 /// writable mounts, and nothing else. In particular it holds no part of the host's per-user temp
 /// base (`/var/folders/…`): that is shared with every other session and application on the machine,
 /// and a confined process keeps its `HOME` and `TMPDIR` inside `scratch_dir`
-/// ([`tddy_sandbox::scratch_runner_env`]) rather than there.
+/// ([`tddy_sandbox_runner::scratch_runner_env`]) rather than there.
 ///
 /// Rule order is load-bearing, not cosmetic: Seatbelt evaluates a profile top-to-bottom and the
 /// **last matching rule wins**. That is why the blanket `(deny file-write*)` can be followed by
@@ -266,7 +268,7 @@ fn canonical_rule_path(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path) ->
 mod tests {
     use super::*;
     use std::path::PathBuf;
-    use tddy_sandbox::SandboxSpec;
+    use tddy_sandbox_api::api::SandboxSpec;
 
     // ─── Path lookup without listing ────────────────────────────────────────────
     //
@@ -352,7 +354,7 @@ mod tests {
     /// runs. A jail that holds any of it holds far more than the tree its plan declares, so no
     /// rendered profile may name it at all — not as a blanket rule, and not as the grandparent of
     /// whatever `TMPDIR` the daemon happened to inherit. A confined process keeps its `HOME` and
-    /// `TMPDIR` inside the plan's own scratch dir ([`tddy_sandbox::scratch_runner_env`]), so it has
+    /// `TMPDIR` inside the plan's own scratch dir ([`tddy_sandbox_runner::scratch_runner_env`]), so it has
     /// no business there.
     #[test]
     fn rendered_profile_grants_no_part_of_the_host_per_user_temp_base() {
@@ -373,7 +375,7 @@ mod tests {
         );
     }
 
-    use tddy_sandbox::{
+    use tddy_sandbox_api::api::{
         EnvSpec, NetworkSpec, PolicySpec, ReadReason, ReadSpec, ResourceLimits, SandboxPlan,
     };
 
@@ -414,7 +416,9 @@ mod tests {
             vec![ReadSpec::literal("/", ReadReason::DyldRoot)],
             NetworkSpec::default(),
         );
-        plan.mounts = vec![tddy_sandbox::MountSpec::read_write("/Users/me/proj")];
+        plan.mounts = vec![tddy_sandbox_api::api::MountSpec::read_write(
+            "/Users/me/proj",
+        )];
 
         // When
         let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
@@ -435,7 +439,9 @@ mod tests {
             vec![ReadSpec::literal("/", ReadReason::DyldRoot)],
             NetworkSpec::default(),
         );
-        plan.mounts = vec![tddy_sandbox::MountSpec::read_only("/Users/me/ro-proj")];
+        plan.mounts = vec![tddy_sandbox_api::api::MountSpec::read_only(
+            "/Users/me/ro-proj",
+        )];
 
         // When
         let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");

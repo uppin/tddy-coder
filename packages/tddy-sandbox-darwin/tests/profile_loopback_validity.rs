@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::process::Command;
 
-use tddy_sandbox::{NetworkSpec, SandboxBuilder};
+use tddy_sandbox_api::api::{NetworkSpec, SandboxBuilder};
 use tddy_sandbox_darwin::render_plan;
 
 /// **loopback_network_profile_is_accepted_by_sandbox_exec**: pre-declared loopback ports
@@ -33,7 +33,7 @@ fn loopback_network_profile_is_accepted_by_sandbox_exec() {
         vec!["/bin/echo".into(), "hi".into()],
     )
     .profile_path(&profile_path)
-    .reads(tddy_sandbox::system_baseline_reads())
+    .reads(tddy_sandbox_api::api::system_baseline_reads())
     .policy(tddy_sandbox_recipes::shell_interactive_policy())
     .network(NetworkSpec {
         loopback_allow_ports: vec![55900, 55901],

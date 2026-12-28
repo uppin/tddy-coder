@@ -1,0 +1,16 @@
+[package]
+name = "tddy-sandbox-darwin-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-sandbox-darwin that materialise real copies and probe real exec reads through the sandbox's host effects: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+# The sandbox's host effects (the real `SandboxEffects`) and its `:api`.
+tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-sandbox-darwin = { path = "../.." }
+tddy-sandbox-recipes = { path = "../../../tddy-sandbox-recipes" }
+tempfile = "3"

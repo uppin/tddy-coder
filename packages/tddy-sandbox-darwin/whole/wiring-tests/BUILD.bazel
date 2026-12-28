@@ -1,0 +1,19 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-sandbox-darwin` that need the sandbox's real host effects: a deep module
+# may not depend on another deep module's implementation (even in tests), while a tests-only
+# wiring part may. This suite materialises real copies into its jail and probes real exec reads.
+tddy_rust_crate(
+    name = "tddy-sandbox-darwin-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-darwin",
+        "//packages/tddy-sandbox-recipes",
+    ],
+    # The suite applies a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox
+    # (`sandbox_apply: Operation not permitted`): `--config=seatbelt`.
+    nonhermetic_tests = {"tests/seatbelt_confinement_acceptance.rs": "seatbelt"},
+)
