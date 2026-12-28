@@ -343,6 +343,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
                 ),
             ),
             tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_project_cloner(Arc::new(FacilitatorLocalCloner {
             source_repo: project.path().to_path_buf(),
@@ -491,6 +492,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("cursor", &cursor_binary_a)],
         ),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     let session_admissions =
         Arc::new(tddy_daemon_livekit::session_admission_service::SessionAdmissionRegistry::new());

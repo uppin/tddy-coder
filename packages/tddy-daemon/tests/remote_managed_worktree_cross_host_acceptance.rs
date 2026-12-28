@@ -313,6 +313,7 @@ async fn a_daemon(
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", Path::new(claude_binary))],
         ),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_session_tokens(tokens);
     let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(

@@ -310,7 +310,6 @@ async fn another_users_watch_of_the_session_is_refused_and_shows_no_progress() {
             others_sessions.path().to_path_buf(),
             "another-user",
             tddy_fs_testing::disk_fs(),
-            tddy_sandbox_testing::a_sandbox_ports(),
         ),
         Some(host.registry()),
     );

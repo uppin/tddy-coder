@@ -178,6 +178,7 @@ async fn two_daemons() -> TwoDaemons {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_staging_base_dir(staging_b.path().to_path_buf());
 
@@ -240,6 +241,7 @@ async fn two_daemons() -> TwoDaemons {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_staging_base_dir(staging_a.path().to_path_buf());
 
