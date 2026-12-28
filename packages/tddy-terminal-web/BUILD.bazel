@@ -62,5 +62,4 @@ tddy_component_tests(
         "react-dom",
         "vite",
     ],
-    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )

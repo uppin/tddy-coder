@@ -107,5 +107,4 @@ tddy_component_tests(
         "//packages/tddy-ui-web:node_modules/shadcn",
     ],
     npm_deps = ["@vitejs/plugin-react", "livekit-server-sdk"],
-    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )

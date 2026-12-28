@@ -52,5 +52,4 @@ tddy_component_tests(
     ],
     helpers = ["//packages/tddy-terminal-web:cypress_drivers"],
     npm_deps = ["@tailwindcss/vite", "@vitejs/plugin-react", "vite"],
-    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )

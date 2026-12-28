@@ -112,6 +112,8 @@ const result = await cypress.run({
     // The port of the Cypress server and of the Vite dev server the specs load from: one free
     // port this run holds and nobody else has taken.
     port,
+    // A failure is a failure.
+    retries: 0,
   },
 });
 
@@ -120,48 +122,53 @@ if (result.status === "failed") {
   process.exit(1);
 }
 
-// One spec of the group that did not run, or ran nothing, is a failed run: a file whose import
-// died before its suite was reported, or a spec an import error emptied, would otherwise pass as
-// a green run of nothing.
-const runBySpec = new Map((result.runs ?? []).map((run) => [run.spec.relative, run]));
-const missing = [];
-for (const spec of specs) {
-  const run = runBySpec.get(spec);
-  if (!run || run.tests.length === 0) missing.push(spec);
-}
-if (missing.length > 0) {
-  process.stderr.write(`web-component-driver: no test ran for: ${missing.join(", ")}\n`);
-  process.exit(1);
-}
-
-// One JUnit file for the whole group, a suite per spec. Cypress's own junit reporter holds only
-// the last spec of a run, so the suites are written from the run's results.
+// The JUnit file of the whole group, a suite per spec, written from the run's results: Cypress's own
+// junit reporter holds only the last spec of a run. A spec that did not run, or ran no test, is a
+// failed case of its own: a file whose import died before its suite was reported, or a spec an import
+// error emptied, would otherwise pass as a green run of nothing.
 const escape = (text) =>
   String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const runBySpec = new Map((result.runs ?? []).map((run) => [run.spec.relative, run]));
+const problems = [];
+let tests = 0;
+let failures = 0;
 const suites = specs.map((spec) => {
   const run = runBySpec.get(spec);
-  const cases = run.tests
-    .map((test) => {
-      const failed = test.state === "failed";
-      const skipped = test.state !== "passed" && !failed;
-      const attempt = test.attempts[test.attempts.length - 1];
-      const body = failed ? `\n      <failure message="${escape(attempt?.error?.message ?? test.displayError ?? "failed")}"></failure>\n    ` : skipped ? "\n      <skipped/>\n    " : "";
-      return `    <testcase name="${escape(test.title.join(" "))}" classname="${escape(spec)}" time="${(attempt?.wallClockDuration ?? 0) / 1000}"${body.length > 0 ? `>\n${body}</testcase>` : " />"}`;
-    })
-    .join("\n");
-  const failures = run.tests.filter((test) => test.state === "failed").length;
-  const skipped = run.tests.filter((test) => test.state !== "passed" && test.state !== "failed").length;
-  return `  <testsuite name="${escape(spec)}" tests="${run.tests.length}" failures="${failures}" skipped="${skipped}" time="${(run.stats?.wallClockDuration ?? 0) / 1000}">\n${cases}\n  </testsuite>`;
+  const cases = (run?.tests ?? []).map((test) => {
+    const attempt = test.attempts[test.attempts.length - 1];
+    return {
+      name: test.title.join(" "),
+      seconds: (attempt?.duration ?? test.duration ?? 0) / 1000,
+      failure: test.state === "failed" ? (test.displayError ?? "failed") : null,
+      skipped: test.state !== "passed" && test.state !== "failed",
+    };
+  });
+  if (cases.length === 0 || run.error) {
+    const message = run?.error ?? "no test ran";
+    cases.push({ name: `${spec} did not run its tests`, seconds: 0, failure: message, skipped: false });
+  }
+  const failed = cases.filter((test) => test.failure !== null);
+  const skipped = cases.filter((test) => test.skipped).length;
+  tests += cases.length;
+  failures += failed.length;
+  for (const test of failed) problems.push(`${spec}: ${test.name}: ${test.failure.split("\n")[0]}`);
+  const xml = cases.map((test) => {
+    const open = `    <testcase name="${escape(test.name)}" classname="${escape(spec)}" time="${test.seconds}"`;
+    if (test.failure !== null) return `${open}>\n      <failure message="${escape(test.failure)}"></failure>\n    </testcase>`;
+    if (test.skipped) return `${open}>\n      <skipped/>\n    </testcase>`;
+    return `${open} />`;
+  });
+  const seconds = (run?.stats?.duration ?? 0) / 1000;
+  return `  <testsuite name="${escape(spec)}" tests="${cases.length}" failures="${failed.length}" skipped="${skipped}" time="${seconds}">\n${xml.join("\n")}\n  </testsuite>`;
 });
-const total = result.totalFailed ?? 0;
 writeFileSync(
   process.env.XML_OUTPUT_FILE,
-  `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="Mocha Tests" tests="${result.totalTests ?? 0}" failures="${total}">\n${suites.join("\n")}\n</testsuites>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="Mocha Tests" tests="${tests}" failures="${failures}">\n${suites.join("\n")}\n</testsuites>\n`,
 );
 
 // The dev server and the browser keep the process alive after the run; the exit ends them.
-if (total > 0) {
-  process.stderr.write(`web-component-driver: ${total} test(s) failed\n`);
+if (problems.length > 0) {
+  process.stderr.write(`web-component-driver: ${problems.length} failure(s)\n  ${problems.join("\n  ")}\n`);
   process.exit(1);
 }
 process.exit(0);

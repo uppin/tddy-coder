@@ -40,7 +40,6 @@ tddy_web_package(
 # carries (react, react-dom and the connectrpc packages of `deps`).
 tddy_component_tests(
     name = "tddy-hosts-web",
-    group_size = 10,
     deps = ["//packages/tddy-connectrpc-testkit"],
     extra_npm = [
         # The theme of tddy-ui-web imports it from ui-web's own node_modules.
@@ -51,5 +50,4 @@ tddy_component_tests(
         "@vitejs/plugin-react",
         "vite",
     ],
-    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )

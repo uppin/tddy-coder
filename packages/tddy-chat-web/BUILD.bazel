@@ -38,5 +38,4 @@ tddy_component_tests(
         "//packages/tddy-ui-web:node_modules/shadcn",
     ],
     npm_deps = ["@tailwindcss/vite", "@vitejs/plugin-react", "react-dom", "vite"],
-    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )

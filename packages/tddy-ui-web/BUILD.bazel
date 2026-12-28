@@ -56,5 +56,4 @@ tddy_component_tests(
         "shadcn",
         "vite",
     ],
-    env = {"ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox"},
 )
