@@ -66,4 +66,10 @@ describe("Web build", () => {
     expect(names("bazel-web.yml")).toContain("Web build");
     expect(names("web.yml")).not.toContain("Web build");
   });
+
+  test("stages the bundle with the script the releases use", () => {
+    const build = Object.values(jobsOf("bazel-web.yml")).find((job) => job.name === "Web build");
+
+    expect(JSON.stringify(build)).toContain("scripts/bazel-web-dist.sh --out");
+  });
 });

@@ -47,10 +47,9 @@ esac
   exit 1
 }
 
-# The bundle is one output directory of the target; `bazel cquery` names its path under the
-# execution root, the way scripts/bazel-bins.sh finds its binaries.
-built="$("$BAZEL" cquery -c opt --output=starlark \
-  '--starlark:expr=[f.path for f in target.files.to_list()]' "$TARGET")" || {
+# The bundle is one output directory of the target; `bazel cquery` prints its path under the
+# execution root.
+built="$("$BAZEL" cquery -c opt --output=files "$TARGET")" || {
   echo "bazel-web-dist: bazel cquery failed; nothing staged" >&2
   exit 1
 }

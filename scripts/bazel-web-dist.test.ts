@@ -54,7 +54,8 @@ describe("bazel-web-dist.sh", () => {
     expect(result.status).toBe(0);
     // `-c opt`, like the desktop app that embeds it, so that the two share one Vite run
     expect(bazel.callsOf("build")).toEqual([["build", "-c", "opt", TARGET]]);
-    expect(bazel.callsOf("cquery")[0].slice(0, 3)).toEqual(["cquery", "-c", "opt"]);
+    // `files` prints the path alone; a Starlark list prints it in brackets and quotes
+    expect(bazel.callsOf("cquery")).toEqual([["cquery", "-c", "opt", "--output=files", TARGET]]);
     expect(result.staged).toEqual(["assets/index-abc.js", "index.html"]);
     expect(readFileSync(join(result.out, "assets/index-abc.js"), "utf8")).toBe("console.log(1)");
   });
