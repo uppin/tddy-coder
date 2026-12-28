@@ -27,6 +27,7 @@ serde_yml = "0.0.12"
 # The build_image acceptance drives the real build engine, constructed here like the vm wiring
 # that runs it.
 tddy-build = { path = "../tddy-build" }
+tddy-task = { path = "../tddy-task" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 assert_cmd = "2"

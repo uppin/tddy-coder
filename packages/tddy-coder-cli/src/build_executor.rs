@@ -7,9 +7,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_build::api::{
-    BuildEngine, BuildListQuery as EngineListQuery, BuildMode, BuildRequest, BuildTargetLister as _,
-};
+use tddy_build::api::{BuildEngine, BuildListQuery as EngineListQuery, BuildMode, BuildRequest};
 use tddy_core::toolcall::{register_build_executor, BuildExecutor, BuildListQuery, BuildOptions};
 
 struct TddyBuildExecutor {

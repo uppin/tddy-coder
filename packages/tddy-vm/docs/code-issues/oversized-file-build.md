@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-vm/src/build.rs`
 **Category:** oversized-file
 **Detected:** 2026-12-26 — `/pr-wrap` step 3.5 on PR #1398 (`#bazel-only-rust` 1/16)
-**Metrics:** **1,305 production lines** (to the first `#[cfg(test)]`) · budget 500 · **2.6× over**
-**Thresholds breached:** length 1305 > 500
+**Metrics:** **1,306 production lines** (to the first `#[cfg(test)]`) · budget 500 · **2.6× over**
+**Thresholds breached:** length 1306 > 500
 **Status:** Open — **unclaimed**
 
 ## Measurement history

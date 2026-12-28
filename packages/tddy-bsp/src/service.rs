@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_build_api::api::{BuildEngine, BuildMode, BuildRequest, BuildTargetLister as _};
+use tddy_build_api::api::{BuildEngine, BuildMode, BuildRequest};
 use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::bsp::{

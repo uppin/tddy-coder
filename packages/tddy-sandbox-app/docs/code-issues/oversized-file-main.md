@@ -3,10 +3,10 @@
 **Location:** `packages/tddy-sandbox-app/src/main.rs`
 **Category:** oversized-file
 **Detected:** 2026-10-22 by `/pr-wrap` step 3.5 file-length gate on PR #670 (`#provider-route` 9/9)
-**Metrics:** **1,021 production lines** (2026-12-28; 957 after #799, 1,015 before this PR) (counted to the first `#[cfg(test)]`) · budget 500
-**Thresholds breached:** length 1021 > 500
+**Metrics:** **1,027 production lines** (2026-12-28, #1484; 1,021 before it) (counted to the first test module) · budget 500
+**Thresholds breached:** length 1027 > 500
 **Restructure:** required — not designed, `/code-restructuring` territory
-**Status:** Open — regressed 2026-12-28 (1,015 → 1,021 in #1479, `#flat-ports` 9/16; split deferred, the file is also modified by #1487) — **unclaimed**
+**Status:** Open — regressed 2026-12-28 (1,021 → 1,027 in #1484, `#flat-ports` 12/16; split deferred, see the PR) — **unclaimed**
     
 ## Measurement history
 
@@ -20,7 +20,7 @@
 | 2026-12-28 | 1,021 | **worse** by 6 (1,015 → 1,021) in #1479 (`#flat-ports` 9/16): `main` injects the session-actions task source at startup. Split deferred: #1487 (`#flat-ports` 15/16) also modifies this file |
 **Worse by 1:** 957 → 958 production lines (#825, `#agent-tools` 19/19): the banner names a `home: { kind: path }` home (`HomeSection::Path`). Not split: restructuring deferred to the `#agent-tools` sweep node (n20) by the developer. **Status:** Open — regressed 2026-11-06 by #825.
 
-**Worse by 5 (2026-12-28, #1484, `#flat-ports` 12/16):** 1,015 → **1,020 production lines**: the wiring hands the lsp executor the injected build engine (one `TddyBuildEngine::plain` construction). Split deferred, see the PR.
+**Worse by 6 (2026-12-28, #1484, `#flat-ports` 12/16):** 1,021 → **1,027 production lines**: the wiring hands the lsp executor the injected build engine (one `TddyBuildEngine::plain` construction with its task-registry factory). Split deferred, see the PR.
 
 ## What the tool found
 

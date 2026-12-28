@@ -58,7 +58,7 @@ The engine instruments each seam with `log::` calls (discovery, lowering, cycle 
 
 ## The engine port (`src/engine.rs`)
 
-`TddyBuildEngine` implements the port: `plain(fs)` is the unconfined built-in-tools default (what `service::build_json` serves), `with_tools(fs, tools)` carries the wiring's `<tddyhome>/tools` overrides and hermetic sandbox; `lower` and `BuildRequest.registry` keep the plugin registry a per-call argument, so each caller lowers through its own registry (`tddy-bsp`'s five plugins, the VM's `QemuPlugin`). `build` discovers, graphs (the duplicate-id check lives here) and executes; `list` and `discover` are the read half the `BuildTargetLister` consumers use.
+`TddyBuildEngine` implements the port: `plain(fs, tasks)` is the unconfined built-in-tools default (what `service::build_json` serves), `with_tools(fs, tasks, tools)` carries the wiring's `<tddyhome>/tools` overrides and hermetic sandbox; `lower` and `BuildRequest.registry` keep the plugin registry a per-call argument, so each caller lowers through its own registry (`tddy-bsp`'s five plugins, the VM's `QemuPlugin`). `build` discovers, graphs (the duplicate-id check lives here) and executes; `list` and `discover` are the read half the `BuildTargetLister` consumers use. `tasks` is the `TasksFactory` each action's task registry comes from.
 
 ## Entry points (`service`)
 

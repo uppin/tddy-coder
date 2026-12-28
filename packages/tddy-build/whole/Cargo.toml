@@ -23,6 +23,8 @@ tddy-daemon-sandbox = { path = "../../tddy-daemon-sandbox" }
 tddy-sandbox-cgroups = { path = "../../tddy-sandbox-cgroups" }
 # `#fs-port`: the disk adapter the tests hand to the build.
 tddy-fs-testing = { path = "../../tddy-fs-testing" }
+# The task registry the hermetic-action suite spawns its actions on.
+tddy-task = { path = "../../tddy-task" }
 # The in-memory fake of the `Tasks` port the example build runs its actions through.
 tddy-task-contract = { path = "../../tddy-task/contract" }
 pretty_assertions = { workspace = true }

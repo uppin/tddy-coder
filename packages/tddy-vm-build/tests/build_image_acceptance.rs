@@ -36,7 +36,10 @@ async fn build_vm_image_produces_qcow2() {
     std::fs::write(repo_root.join("BUILD.yaml"), build_yaml).unwrap();
 
     // When — build_vm_image is called with the staged target
-    let engine = Arc::new(TddyBuildEngine::plain(tddy_fs_testing::disk_fs()));
+    let engine = Arc::new(TddyBuildEngine::plain(
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+    ));
     let result = build_vm_image(engine, repo_root, "qemu-minimal:qcow2").await;
 
     // Then — a valid qcow2 image is produced

@@ -12403,6 +12403,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-catalog",
  "tddy-task",
+ "tddy-task-contract",
  "tempfile",
  "tokio",
 ]
@@ -12505,6 +12506,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-fs-testing",
  "tddy-sandbox-cgroups",
+ "tddy-task",
  "tddy-task-contract",
  "tempfile",
  "tokio",
@@ -13312,6 +13314,7 @@ dependencies = [
  "tddy-fs",
  "tddy-git-exec",
  "tddy-stdio",
+ "tddy-task",
 ]
 
 [[package]]
@@ -15822,6 +15825,7 @@ dependencies = [
  "tddy-core",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-task",
  "tddy-vm",
  "tempfile",
  "tokio",

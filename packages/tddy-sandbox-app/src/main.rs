@@ -636,9 +636,10 @@ async fn run_macos(args: Args, cfg: config::SandboxAppConfig) -> Result<()> {
             std::time::Duration::from_secs(300),
             // The engine the sandbox app runs its builds with, serving the lsp
             // executor's target resolution.
-            std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(std::sync::Arc::new(
-                tddy_fs::DiskFs,
-            ))),
+            std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+            )),
         );
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));

@@ -20,6 +20,8 @@ tddy_rust_crate(
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox-cgroups",
+        # The task registry the hermetic-action suite spawns its actions on.
+        "//packages/tddy-task",
         # The in-memory fake of the `Tasks` port the example build runs its actions through.
         "//packages/tddy-task/contract:tddy-task-contract",
     ],

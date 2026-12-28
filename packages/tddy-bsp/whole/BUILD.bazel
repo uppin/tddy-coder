@@ -16,5 +16,6 @@ tddy_rust_crate(
         "//packages/tddy-service-interface",
         "//packages/tddy-session-catalog",
         "//packages/tddy-task",
+        "//packages/tddy-task/contract:tddy-task-contract",
     ],
 )

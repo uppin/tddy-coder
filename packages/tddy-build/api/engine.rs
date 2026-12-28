@@ -17,7 +17,6 @@ use crate::api::error::BuildError;
 use crate::api::manifest::{BuildManifest, BuildTarget};
 use crate::api::plugin::PluginRegistry;
 use crate::api::proto::BuildAction;
-use crate::api::sandbox::ActionSandbox;
 
 /// Filters for a build-target listing.
 #[derive(Debug, Clone, Default)]
@@ -41,7 +40,7 @@ pub struct BuildRequest {
     /// Emit the planned argv per action without executing anything.
     pub dry_run: bool,
     /// Run every action hermetically, as if each declared `sandbox: true`. Needs an engine
-    /// constructed with an [`ActionSandbox`]; without one the run is refused, never silently
+    /// constructed with an [`ActionSandbox`](crate::api::sandbox::ActionSandbox); without one the run is refused, never silently
     /// unconfined.
     pub hermetic: bool,
     /// The lifecycle to build `target` with; its dependencies are always compiled.

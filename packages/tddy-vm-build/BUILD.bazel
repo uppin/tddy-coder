@@ -14,6 +14,7 @@ tddy_rust_crate(
         # vm wiring that runs it.
         "//packages/tddy-build",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-task",
     ],
     # `cloud_init_layer_parent_unit` creates its fixture images with the host's `qemu-img`, and the
     # two CLI suites (`#[ignore]`d, run by `scripts/bazel-vm-tests.sh`) boot a guest or build an image

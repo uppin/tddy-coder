@@ -8,7 +8,10 @@ use tddy_session_catalog::BuildCatalogProvider;
 
 /// The provider the daemon registers, over the real disk and the real build engine.
 fn a_provider() -> Arc<dyn BuildCatalogProvider> {
-    let engine: Arc<dyn BuildEngine> = Arc::new(TddyBuildEngine::plain(tddy_fs_testing::disk_fs()));
+    let engine: Arc<dyn BuildEngine> = Arc::new(TddyBuildEngine::plain(
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+    ));
     tddy_bsp::build_catalog_provider(engine)
 }
 

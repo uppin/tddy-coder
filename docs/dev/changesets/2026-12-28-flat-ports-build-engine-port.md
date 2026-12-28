@@ -18,7 +18,8 @@
   `plain` for the unconfined built-in-tools default, `with_tools` for the `<tddyhome>/tools`
   overrides and the hermetic sandbox; `lower` and `BuildRequest.registry` keep the plugin
   registry a per-call argument, so each caller lowers through its own (`tddy-bsp`'s five plugins,
-  the VM's `QemuPlugin`).
+  the VM's `QemuPlugin`). Both constructors also take the `TasksFactory` each action's task
+  registry comes from; the wiring hands in `TaskRegistryFactory`.
 - The five callers depend only on the `:api` and are handed the engine:
   `tddy-coder`'s registration sites take it as a parameter (`run_main`, `run_with_args`,
   `run_daemon`, `run_full_workflow_tui` gain one); the lsp executor takes a `BuildTargetLister`;

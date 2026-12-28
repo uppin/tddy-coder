@@ -59,7 +59,10 @@ struct BspHarness {
 
 fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
     let build_engine: std::sync::Arc<dyn tddy_build::BuildEngine> =
-        Arc::new(TddyBuildEngine::plain(tddy_fs_testing::disk_fs()));
+        Arc::new(TddyBuildEngine::plain(
+            tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+        ));
     tddy_bsp::register_catalog_provider(Arc::clone(&build_engine));
 
     let repo = tempfile::tempdir().expect("repo tempdir");

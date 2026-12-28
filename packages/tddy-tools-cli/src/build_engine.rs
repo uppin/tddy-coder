@@ -9,11 +9,15 @@ use std::sync::Arc;
 /// `ProcessToolHost`. A `sandbox: true` action, or every action of a `--hermetic` run, is
 /// jailed under `<tddyhome>/build-jails` by the daemon sandbox's `DaemonActionSandbox`.
 pub fn local_build_engine() -> Result<std::sync::Arc<dyn tddy_build::BuildEngine>> {
-    use tddy_build::{BuildEngine as _, TddyBuildEngine};
+    use tddy_build::TddyBuildEngine;
 
     let fs = std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>;
     let tools = local_build_tools(Arc::clone(&fs))?;
-    Ok(std::sync::Arc::new(TddyBuildEngine::with_tools(fs, tools)))
+    Ok(std::sync::Arc::new(TddyBuildEngine::with_tools(
+        fs,
+        std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+        tools,
+    )))
 }
 
 /// The tools a local build resolves against: the built-ins with `<tddyhome>/tools` overrides,

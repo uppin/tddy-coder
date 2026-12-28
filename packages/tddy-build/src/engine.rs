@@ -13,6 +13,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tddy_actions::tool::{ProcessToolHost, ToolRegistry};
 use tddy_fs_contract::Fs;
+use tddy_task_api::api::TasksFactory;
 
 use crate::api::{
     BuildEngine, BuildError, BuildListQuery, BuildMode, BuildRequest, BuildTargetLister,
@@ -25,25 +26,31 @@ use crate::manifest::{BuildManifest, BuildTarget};
 use crate::plugin::PluginRegistry;
 use crate::proto::BuildAction;
 
-/// The build engine behind the port: a filesystem, and — when the wiring resolved them —
-/// the tools a build resolves `tool_dep_ids` against and runs hermetic actions through.
+/// The build engine behind the port: a filesystem, the source of each action's task
+/// registry, and — when the wiring resolved them — the tools a build resolves `tool_dep_ids` against and runs hermetic actions through.
 pub struct TddyBuildEngine {
     fs: Arc<dyn Fs>,
+    tasks: Arc<dyn TasksFactory>,
     tools: Option<BuildTools>,
 }
 
 impl TddyBuildEngine {
     /// The unconfined default: the built-in tools, no sandbox — the engine
     /// [`service::build_json`] serves. Every action runs as a plain process.
-    pub fn plain(fs: Arc<dyn Fs>) -> Self {
-        Self { fs, tools: None }
+    pub fn plain(fs: Arc<dyn Fs>, tasks: Arc<dyn TasksFactory>) -> Self {
+        Self {
+            fs,
+            tasks,
+            tools: None,
+        }
     }
 
     /// The engine over `tools`: the binary's `<tddyhome>/tools` overrides and hermetic
     /// sandbox, resolved and constructed by the wiring that owns the build.
-    pub fn with_tools(fs: Arc<dyn Fs>, tools: BuildTools) -> Self {
+    pub fn with_tools(fs: Arc<dyn Fs>, tasks: Arc<dyn TasksFactory>, tools: BuildTools) -> Self {
         Self {
             fs,
+            tasks,
             tools: Some(tools),
         }
     }
@@ -114,7 +121,7 @@ impl BuildEngine for TddyBuildEngine {
             no_cache: request.no_cache,
             dry_run: request.dry_run,
             hermetic: request.hermetic,
-            ..ExecuteOptions::on(Arc::clone(&self.fs))
+            ..ExecuteOptions::on(Arc::clone(&self.fs), Arc::clone(&self.tasks))
         };
         let tools = self.run_tools()?;
         let record = execute_target_with_tools(
