@@ -27,8 +27,9 @@ type Run = { event: "push" | "pull_request" | "workflow_dispatch"; run: number; 
 const A_PUSH: Run = { event: "push", run: 1, branch: "master" };
 const THE_NEXT_PUSH: Run = { event: "push", run: 2, branch: "master" };
 
-/** What a setting with `${{ … }}` in it gives for a run: a string, or the value itself when it is one expression. */
+/** What a setting gives for a run: a plain value as it is, one `${{ … }}` its value, and text its text with each `${{ … }}` filled in. */
 function settingFor(setting: unknown, { event, run, branch, shard }: Run) {
+  if (typeof setting !== "string") return setting;
   const github = {
     event_name: event,
     run_id: run,
@@ -37,8 +38,8 @@ function settingFor(setting: unknown, { event, run, branch, shard }: Run) {
     ref_name: event === "pull_request" ? "7/merge" : branch,
   };
   const valueOf = (source: string) => new Function("github", "matrix", `return ${source};`)(github, { shard });
-  const whole = /^\$\{\{((?:(?!\}\}).)*)\}\}$/.exec(String(setting));
-  return whole ? valueOf(whole[1]) : String(setting).replace(/\$\{\{(.*?)\}\}/g, (_, source: string) => String(valueOf(source)));
+  const whole = /^\$\{\{((?:(?!\}\}).)*)\}\}$/.exec(setting);
+  return whole ? valueOf(whole[1]) : setting.replace(/\$\{\{(.*?)\}\}/g, (_, source: string) => String(valueOf(source)));
 }
 
 const groupOf = (of: { concurrency?: { group: string } }, run: Run) => settingFor(of.concurrency?.group ?? `none of run ${run.run}`, run);
