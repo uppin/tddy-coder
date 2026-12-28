@@ -1,4 +1,4 @@
-// Preloaded into the Storybook build by bazel/storybook-bundle-driver.mjs.
+// Preloaded into the Storybook build by driver.mjs.
 //
 // Storybook's manager builder writes one wrapper module per manager entry, and the wrapper imports
 // the entry by its absolute path: a path of the action's sandbox, different in every build. Its
@@ -25,7 +25,7 @@ syncBuiltinESMExports();
 process.on("exit", (code) => {
   if (code === 0 && rewritten === 0) {
     process.stderr.write(
-      "storybook-manager-entries: Storybook wrote no manager entry wrapper with an absolute import; " +
+      "storybook manager entries: Storybook wrote no manager entry wrapper with an absolute import; " +
         "the manager bundle may differ between builds\n",
     );
     process.exitCode = 1;

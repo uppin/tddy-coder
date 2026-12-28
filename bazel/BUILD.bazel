@@ -23,8 +23,6 @@ exports_files([
     "wayland-sys-no-pkg-config.patch",
     "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",
-    "storybook-bundle-driver.mjs",
-    "storybook-manager-entries.cjs",
     "web-bundle-driver.mjs",
     "web-component-driver.mjs",
 ])
@@ -36,19 +34,6 @@ js_binary(
     name = "web-bundle-driver",
     data = ["web-bundle-driver.mjs"],
     entry_point = "web-bundle-driver.mjs",
-    tags = ["web"],
-    visibility = ["//visibility:public"],
-)
-
-# The driver tddy_storybook_bundle runs: Storybook's `build`, from the package's own node_modules.
-js_binary(
-    name = "storybook-bundle-driver",
-    data = [
-        "storybook-bundle-driver.mjs",
-        # Preloaded into the build (the driver names it).
-        "storybook-manager-entries.cjs",
-    ],
-    entry_point = "storybook-bundle-driver.mjs",
     tags = ["web"],
     visibility = ["//visibility:public"],
 )

@@ -2,7 +2,7 @@
 // declared inputs and writes the static site to the declared output directory, under the Node that
 // rules_js brings.
 //
-//   storybook-bundle-driver --root <package directory> --out <output directory>
+//   driver --root <package directory> --out <output directory>
 //
 // Both paths are relative to the exec root, which the js_binary launcher hands over as
 // JS_BINARY__EXECROOT. The same sources give the same site: nothing in it holds a time or a path of
@@ -19,12 +19,12 @@ function parseArgs(argv) {
   const values = new Map();
   for (let i = 0; i < argv.length; i += 2) {
     if (!argv[i].startsWith("--") || argv[i + 1] === undefined) {
-      throw new Error(`storybook-bundle-driver: unexpected argument '${argv[i]}'`);
+      throw new Error(`storybook driver: unexpected argument '${argv[i]}'`);
     }
     values.set(argv[i].slice(2), argv[i + 1]);
   }
   for (const name of ["root", "out"]) {
-    if (!values.has(name)) throw new Error(`storybook-bundle-driver: --${name} is required`);
+    if (!values.has(name)) throw new Error(`storybook driver: --${name} is required`);
   }
   return values;
 }
@@ -32,7 +32,7 @@ function parseArgs(argv) {
 /** The exec root the action runs in, from the js_binary launcher (aspect_rules_js). */
 function execRoot() {
   const root = process.env.JS_BINARY__EXECROOT;
-  if (!root) throw new Error("storybook-bundle-driver: JS_BINARY__EXECROOT is not set");
+  if (!root) throw new Error("storybook driver: JS_BINARY__EXECROOT is not set");
   return root;
 }
 
@@ -41,7 +41,7 @@ function storybookCli(packageDir) {
   const manifestPath = createRequire(join(packageDir, "package.json")).resolve("storybook/package.json");
   const { bin } = JSON.parse(readFileSync(manifestPath, "utf8"));
   const entry = typeof bin === "string" ? bin : bin?.storybook;
-  if (!entry) throw new Error("storybook-bundle-driver: storybook's package.json names no command");
+  if (!entry) throw new Error("storybook driver: storybook's package.json names no command");
   return resolve(dirname(manifestPath), entry);
 }
 
@@ -55,7 +55,7 @@ const scratch = mkdtempSync(join(tmpdir(), "storybook-"));
 const home = join(scratch, "home");
 mkdirSync(home);
 
-const managerEntries = fileURLToPath(new URL("./storybook-manager-entries.cjs", import.meta.url));
+const managerEntries = fileURLToPath(new URL("./manager-entries.cjs", import.meta.url));
 const built = spawnSync(
   process.execPath,
   ["--require", managerEntries, storybookCli(root), "build", "--config-dir", ".storybook", "--output-dir", out, "--disable-telemetry"],

@@ -26,7 +26,7 @@ from a hash over the declared sources, so the same sources give the same bundle 
 their results.
 
 `tddy_storybook_bundle` declares the static Storybook of the package that holds the stories:
-`//packages/tddy-storybook:static`, one action of bazel/storybook-bundle-driver.mjs.
+`//packages/tddy-storybook:static`, one action of that package's bundle/driver.mjs.
 
 Every target carries the tag `web`, which the Rust checks leave out and the `Web tests` check selects.
 """
@@ -558,17 +558,13 @@ _storybook_bundle = rule(
     implementation = _storybook_bundle_impl,
     attrs = {
         "code": attr.label_list(providers = [JsInfo], mandatory = True),
-        "driver": attr.label(
-            cfg = "exec",
-            default = "//bazel:storybook-bundle-driver",
-            executable = True,
-        ),
+        "driver": attr.label(cfg = "exec", executable = True, mandatory = True),
         "npm": attr.label_list(allow_files = True),
         "srcs": attr.label_list(allow_files = True),
     },
 )
 
-def tddy_storybook_bundle(name, code, srcs, npm = [], tags = ["web"], visibility = ["//visibility:public"]):
+def tddy_storybook_bundle(name, code, srcs, driver, npm = [], tags = ["web"], visibility = ["//visibility:public"]):
     """Declares the static Storybook of the package that holds the stories, as one output directory.
 
     Args:
@@ -576,6 +572,7 @@ def tddy_storybook_bundle(name, code, srcs, npm = [], tags = ["web"], visibility
       code: the `:code` of the package and of every web package its stories reach, directly or not.
       srcs: the files beside the sources that the build reads: the stories, the Storybook
         configuration and everything it imports from outside the packages.
+      driver: the program that runs Storybook's `build`: `--root <package directory> --out <directory>`.
       npm: the node_modules links the build tools need that the packages' `:code` does not carry.
       tags: the tags of the target; `web` always, so the Rust checks leave it out.
       visibility: who may name the target.
@@ -590,6 +587,7 @@ def tddy_storybook_bundle(name, code, srcs, npm = [], tags = ["web"], visibility
     _storybook_bundle(
         name = name,
         code = code,
+        driver = driver,
         npm = npm,
         srcs = [":" + name + "_sources"],
         tags = tags,

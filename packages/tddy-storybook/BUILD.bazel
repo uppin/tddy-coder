@@ -1,3 +1,4 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary")
 load("//bazel:python_test.bzl", "python_test")
 load("//bazel:web.bzl", "tddy_storybook_bundle", "tddy_web_package")
 
@@ -39,6 +40,19 @@ tddy_web_package(
     test_types = ["bun"],
 )
 
+# What builds the static Storybook: Storybook's own `build`, from this package's node_modules. It is
+# declared here and not beside the other drivers: a change in bazel/ makes CI build every Rust target.
+js_binary(
+    name = "bundle-driver",
+    data = [
+        "bundle/driver.mjs",
+        # Preloaded into the build (the driver names it).
+        "bundle/manager-entries.cjs",
+    ],
+    entry_point = "bundle/driver.mjs",
+    tags = ["web"],
+)
+
 # The static Storybook. `code` names the `:code` of every web package the stories reach, directly or
 # not: `:code` does not hand on the `:code` of others, and a missing one fails the build.
 tddy_storybook_bundle(
@@ -62,6 +76,7 @@ tddy_storybook_bundle(
         "//packages/tddy-workqueue-web:code",
         "//packages/tddy-workspace-web:code",
     ],
+    driver = ":bundle-driver",
     npm = [
         # The build tools the Storybook configuration imports, which `:code` does not carry.
         ":node_modules/@storybook/react-vite",

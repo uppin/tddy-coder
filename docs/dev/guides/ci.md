@@ -311,7 +311,7 @@ a spec imports and its component target does not declare: `scripts/bazel-web-clu
 host shared with other work, a container that starts or stops while a page loads: the browser drops its requests when
 a network interface changes. The component shards start no container.
 
-`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with its one job, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards, `storybook.yml` with `Storybook build`.
+`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with its one job, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards.
 
 ## Web-only and docs-only PRs
 
