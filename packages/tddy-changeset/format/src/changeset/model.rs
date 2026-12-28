@@ -263,6 +263,26 @@ impl Changeset {
     }
 }
 
+/// Get session ID for a tag (e.g. "plan" or "impl").
+pub fn get_session_for_tag(changeset: &Changeset, tag: &str) -> Option<String> {
+    changeset
+        .sessions
+        .iter()
+        .rfind(|s| s.tag == tag)
+        .map(|s| s.id.clone())
+}
+
+/// Update workflow state only (no new session).
+pub fn update_state(changeset: &mut Changeset, new_state: WorkflowState) {
+    let now = chrono::Utc::now().to_rfc3339();
+    changeset.state.history.push(StateTransition {
+        state: new_state.clone(),
+        at: now.clone(),
+    });
+    changeset.state.current = new_state;
+    changeset.state.updated_at = now;
+}
+
 fn slugify_changeset_segment_for_worktree(name: &str) -> String {
     name.to_lowercase()
         .chars()

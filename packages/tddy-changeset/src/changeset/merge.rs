@@ -129,15 +129,6 @@ pub fn resolve_model(
     recipe_defaults.and_then(|d| d.get(goal).cloned())
 }
 
-/// Get session ID for a tag (e.g. "plan" or "impl").
-pub fn get_session_for_tag(changeset: &Changeset, tag: &str) -> Option<String> {
-    changeset
-        .sessions
-        .iter()
-        .rfind(|s| s.tag == tag)
-        .map(|s| s.id.clone())
-}
-
 /// Backend `agent` from the latest session with `tag == preferred_tag`, else the last session entry.
 pub fn resolve_agent_from_changeset(changeset: &Changeset, preferred_tag: &str) -> Option<String> {
     changeset
@@ -146,17 +137,6 @@ pub fn resolve_agent_from_changeset(changeset: &Changeset, preferred_tag: &str) 
         .rfind(|s| s.tag == preferred_tag)
         .map(|s| s.agent.clone())
         .or_else(|| changeset.sessions.last().map(|s| s.agent.clone()))
-}
-
-/// Update workflow state only (no new session).
-pub fn update_state(changeset: &mut Changeset, new_state: WorkflowState) {
-    let now = chrono::Utc::now().to_rfc3339();
-    changeset.state.history.push(StateTransition {
-        state: new_state.clone(),
-        at: now.clone(),
-    });
-    changeset.state.current = new_state;
-    changeset.state.updated_at = now;
 }
 
 /// Build clarification_qa from backend questions and newline-separated answers.
