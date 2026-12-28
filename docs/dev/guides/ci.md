@@ -928,7 +928,8 @@ The publisher runs once CI, Bazel or the release build completes on master (runs
 the second trigger's decision is a deliberate no-op). The run it publishes is the
 release run (`release-e2e.yml`) of the same commit — the binaries are its
 artifacts, whatever run
-triggered it. It refuses to publish a
+triggered it. It is looked up whether or not it has finished: the decision, taken a minute later, says
+whether its checks are green. It refuses to publish a
 pull request, a fork, a non-master ref, a run whose checks did not all
 conclude `success` — the ruleset's required set (§ Making the checks required),
 the check `Release build`, and `Snapshot package (<triple>)` and `Snapshot

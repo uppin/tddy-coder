@@ -83,8 +83,9 @@ jobs:
       # The run whose artifacts get published: for a hand dispatch the latest successful release push run on
       # master; for a workflow_run trigger the release push run of the same commit — the triggering run may be
       # CI's or Bazel's, and the binaries are the release run's artifacts, so its run of that commit is looked up.
-      # A commit with no release run leaves the run id empty: the decision below refuses it for its
-      # unfinished checks, and nothing else reads the id.
+      # That run may still be going: the decision below comes a minute later, when it can have finished, and
+      # whether it is green is the decision's to say. A commit with no release run leaves the run id empty: the
+      # decision refuses it for its missing checks, and nothing else reads the id.
       - name: Resolve the release run to publish
         id: release-run
         run: |
@@ -94,10 +95,10 @@ jobs:
               --status success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')"
           else
             sha="${{ github.event.workflow_run.head_sha }}"
-            run_id="$(gh run list --workflow release-e2e.yml --branch master --event push --status success \
+            run_id="$(gh run list --workflow release-e2e.yml --branch master --event push \
               --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
             if [ -z "$run_id" ]; then
-              echo "no release push run of $sha yet — the decision refuses on its unfinished checks"
+              echo "no release push run of $sha — the decision refuses on its missing checks"
             fi
           fi
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"

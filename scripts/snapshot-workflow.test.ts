@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLATFORMS } from "./snapshot-release";
 
@@ -52,6 +53,31 @@ describe("snapshot publisher workflow", () => {
     // Then
     expect(concurrency?.group).toBe("snapshot-release");
     expect(concurrency?.["cancel-in-progress"]).toBe(false);
+  });
+
+  test("names the release run of the commit while that run is still going, because the decision comes a minute later", () => {
+    // Given a `gh` that knows one release run of the commit, not finished yet: it lists nothing for `--status success`
+    const directory = mkdtempSync(join(tmpdir(), "snapshot-run-"));
+    try {
+      const gh = join(directory, "gh");
+      writeFileSync(gh, '#!/bin/sh\ncase " $* " in *" --status success "*) ;; *" --commit abc123 "*) echo 4711 ;; esac\n');
+      chmodSync(gh, 0o755);
+      const step = (workflow("snapshot.yml").jobs.publish?.steps ?? []).find((each) => each.name === "Resolve the release run to publish");
+      const script = (step?.run ?? "").replaceAll("${{ github.event.workflow_run.head_sha }}", "abc123");
+      const output = join(directory, "output");
+      writeFileSync(output, "");
+
+      // When
+      const run = Bun.spawnSync(["bash", "-c", script], {
+        env: { PATH: `${directory}:${process.env.PATH}`, EVENT_NAME: "workflow_run", GITHUB_OUTPUT: output },
+      });
+
+      // Then
+      expect(run.exitCode).toBe(0);
+      expect(readFileSync(output, "utf8")).toBe("run_id=4711\nsha=abc123\n");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   test("only the publish job may write contents", () => {
