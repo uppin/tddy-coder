@@ -4,7 +4,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use portable_pty::{MasterPty, PtySize};
-use tddy_task::{TaskId, TerminalCapture};
+use tddy_task_api::api::TaskId;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::RwLock;
 
 /// Live PTY control state for a running task.
@@ -19,7 +20,7 @@ pub struct PtyControl {
 
 /// Registry of PTY masters keyed by [`TaskId`].
 ///
-/// Output bytes flow through [`tddy_task::TaskChannel`]; this table holds only the
+/// Output bytes flow through [`TaskChannel`](tddy_task_api::api::TaskChannel); this table holds only the
 /// master handle needed for resize and redraw.
 #[derive(Clone, Default)]
 pub struct PtyRegistry {

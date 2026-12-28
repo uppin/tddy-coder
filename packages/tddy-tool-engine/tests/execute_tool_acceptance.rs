@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::{execute_tool, execute_tool_with_env, tool_catalog};
 
-fn registry() -> TaskRegistry {
-    TaskRegistry::new()
+fn registry() -> MemTasks {
+    MemTasks::new()
 }
 
 #[tokio::test]

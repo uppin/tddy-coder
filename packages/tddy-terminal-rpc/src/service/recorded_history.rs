@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use tddy_rpc::Status;
-use tddy_task::CaptureRecording;
+use tddy_task_terminal::CaptureRecording;
 use tokio::sync::mpsc;
 
 use crate::bridge::resolved_terminal_id;

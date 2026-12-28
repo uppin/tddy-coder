@@ -7,12 +7,15 @@
  *   E2E rig build    the e2e rigs, which start the shipped program from outside (e2eScope)
  *   E2E tests        the e2e tests, run with what the two builds made (e2eScope); they build the
  *                    release binaries too, because the rigs run against them (selection)
+ *   Web tests with   the web suites that start a Rust program, run with the release binaries
+ *   Rust programs    (webRustScope); they build those too (selection)
  */
 
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Change, type Graph, changedScope, parseNameStatus, parseQueryJsonl } from "./bazel-affected";
 import { git } from "./real-git";
+import { type Workspace, affectedPackages, readWorkspace } from "./web-affected";
 
 /** The files the release check is made of: a change to one of them builds the release binaries. */
 export const OWN_FILES: readonly string[] = [
@@ -38,6 +41,67 @@ export const RIG_FILES: readonly string[] = [
   ".config/livekit-server.image",
   "scripts/bazel-results-cache.ts",
 ];
+
+/** The files the web tests with Rust programs are run by: a change to one of them runs the suites. */
+export const WEB_RUST_FILES: readonly string[] = [
+  ".github/workflows/release-e2e.yml",
+  ".github/actions/bazel-setup/action.yml",
+  "scripts/release-scope.ts",
+  "scripts/web-affected.ts",
+  "scripts/bazel-web-rust.sh",
+  "scripts/bazel-prebuilt.sh",
+  "scripts/bazel-livekit.sh",
+  "scripts/livekit-ci-server.sh",
+  "scripts/dev-livekit.sh",
+  ".config/livekit-server.image",
+  "scripts/bazel-results-cache.ts",
+  "scripts/test-each.ts",
+  "scripts/vite-prebundle.ts",
+  "bazel/web.bzl",
+  "bazel/bun_test.sh.tpl",
+  "bazel/web-bundle-driver.mjs",
+  "bazel/web-component-driver.mjs",
+  "bazel/web-component-port.mjs",
+];
+
+/**
+ * The web packages whose change runs those suites, itself or through a package that depends on it:
+ * the two that hold them, and tddy-web, whose bundle tddy-coder serves to one of them.
+ */
+export const WEB_RUST_PACKAGES: readonly string[] = ["tddy-livekit-rpc-web", "tddy-rust-typescript-tests", "tddy-web"];
+
+/** What every web package is installed from, beside the files that can change how every target builds. */
+const WEB_GLOBAL_INPUTS: readonly string[] = ["package.json", "bun.lock", "bunfig.toml", "pnpm-lock.yaml"];
+
+/** The labels of the two programs the suites start, from `bazel/binaries.tsv`. */
+export function webRustPrograms(table: string): string[] {
+  return ["tddy-coder", "examples/echo_server"].map((wanted) => {
+    const label = table.split("\n").map((line) => line.split("\t")).find(([name]) => name === wanted)?.[1];
+    if (!label) throw new Error(`release-scope: bazel/binaries.tsv has no row '${wanted}'`);
+    return label;
+  });
+}
+
+/** What the web tests with Rust programs are made of: the two programs, and the workspace of the web packages. */
+export type WebRust = { programs: readonly string[]; workspace: Workspace };
+
+/**
+ * Whether the web tests with Rust programs run: the change can alter how every target builds,
+ * reaches one of the two programs, is one of the files the suites are run by, or affects one of
+ * `WEB_RUST_PACKAGES`. A document affects no package.
+ */
+export function webRustScope(changes: Change[], graph: Graph, web: WebRust): boolean {
+  return webRustDecided(changes, graph, web).builds;
+}
+
+function webRustDecided(changes: Change[], graph: Graph, web: WebRust): { builds: boolean; reason: string } {
+  const decided = decidedBy(changes, graph, new Set(web.programs), WEB_RUST_FILES, "no program and no package of the web tests with Rust programs");
+  if (decided.builds) return decided;
+  const code = changes.map(({ path }) => path).filter((path) => !path.endsWith(".md"));
+  const affected = affectedPackages(code, web.workspace, WEB_GLOBAL_INPUTS);
+  const reached = WEB_RUST_PACKAGES.filter((name) => affected.has(name));
+  return reached.length > 0 ? { builds: true, reason: `the change affects ${reached.join(", ")}` } : decided;
+}
 
 /**
  * The labels of the binaries the snapshot packs: the rows of `bazel/binaries.tsv` in the sets
@@ -90,25 +154,33 @@ function decidedBy(changes: Change[], graph: Graph, wanted: ReadonlySet<string>,
   return { builds: false, reason: `${reason}: ${nothing}` };
 }
 
-/** What the checks of the run build: `release` is true also when only `e2e` asks for it, because the rigs run against the release binaries. */
-export function selection(changes: Change[], graph: Graph, programs: readonly string[]): { release: boolean; releaseReason: string; e2e: boolean; e2eReason: string } {
+/**
+ * What the checks of the run build and run. `release` is true also when only `e2e` or `webRust` asks
+ * for it, because the rigs and the web suites run against the release binaries.
+ */
+export function selection(changes: Change[], graph: Graph, programs: readonly string[], web: WebRust): { release: boolean; releaseReason: string; e2e: boolean; e2eReason: string; webRust: boolean; webRustReason: string } {
   const e2e = decidedBy(changes, graph, e2eRigs(graph), RIG_FILES, "no e2e rig");
   const release = decidedBy(changes, graph, new Set(programs), OWN_FILES, "no shipped binary");
+  const webRust = webRustDecided(changes, graph, web);
+  const runsAgainstThem = e2e.builds
+    ? `the e2e rigs run against the release binaries (${e2e.reason})`
+    : webRust.builds
+      ? `the web tests with Rust programs run against the release binaries (${webRust.reason})`
+      : undefined;
   return {
     e2e: e2e.builds,
     e2eReason: e2e.reason,
-    release: release.builds || e2e.builds,
-    releaseReason:
-      release.builds || !e2e.builds
-        ? release.reason
-        : `the e2e rigs run against the release binaries (${e2e.reason})`,
+    webRust: webRust.builds,
+    webRustReason: webRust.reason,
+    release: release.builds || e2e.builds || webRust.builds,
+    releaseReason: release.builds ? release.reason : (runsAgainstThem ?? release.reason),
   };
 }
 
 // ---------------------------------------------------------------------------
 // CLI — the thin face the `select` job of release-e2e.yml calls: the changes of
-// the cumulative diff from the merge-base with master, `release=true|false`
-// and `e2e=true|false` on stdout, one reason for each on stderr.
+// the cumulative diff from the merge-base with master, `release=true|false`,
+// `e2e=true|false` and `web_rust=true|false` on stdout, one reason for each on stderr.
 // ---------------------------------------------------------------------------
 
 const USAGE = `usage: bun scripts/release-scope.ts --master <ref> --head <sha> --query <jsonl>`;
@@ -141,8 +213,9 @@ if (import.meta.main) {
   // Everything since the branch left master, as scripts/bazel-affected.ts selects.
   const base = git(["merge-base", args.master, args.head], root).trim();
   const changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", base, args.head], root));
-  const programs = releasePrograms(readFileSync(join(root, "bazel/binaries.tsv"), "utf8"));
-  const chosen = selection(changes, graph, programs);
-  process.stderr.write(`release-scope: ${chosen.releaseReason}\ne2e-scope: ${chosen.e2eReason}\n`);
-  process.stdout.write(`release=${chosen.release}\ne2e=${chosen.e2e}\n`);
+  const table = readFileSync(join(root, "bazel/binaries.tsv"), "utf8");
+  const web = { programs: webRustPrograms(table), workspace: readWorkspace(root) };
+  const chosen = selection(changes, graph, releasePrograms(table), web);
+  process.stderr.write(`release-scope: ${chosen.releaseReason}\ne2e-scope: ${chosen.e2eReason}\nweb-rust-scope: ${chosen.webRustReason}\n`);
+  process.stdout.write(`release=${chosen.release}\ne2e=${chosen.e2e}\nweb_rust=${chosen.webRust}\n`);
 }

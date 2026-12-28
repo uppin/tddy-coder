@@ -117,7 +117,7 @@ impl HostServiceImpl {
             host_cpu_interval: HOST_CPU_INTERVAL,
             host_disk_interval: HOST_DISK_INTERVAL,
             host_lifecycles: None,
-            task_registry: None,
+            tasks: None,
             host_roster: Arc::new(crate::host_roster_port::NoHostRoster),
             user_resolver,
             caller_resolver: None,
@@ -258,8 +258,8 @@ impl HostServiceImpl {
 
     /// Spawn host start/stop tasks into `registry` (the daemon's shared one).
     #[must_use]
-    pub fn with_task_registry(mut self, registry: tddy_task::TaskRegistry) -> Self {
-        self.task_registry = Some(registry);
+    pub fn with_tasks(mut self, tasks: std::sync::Arc<dyn tddy_task::Tasks>) -> Self {
+        self.tasks = Some(tasks);
         self
     }
 

@@ -289,13 +289,13 @@ impl BuildContext {
 
     pub(super) fn mount_vm_entry(&mut self, m: &Mounted) {
         let vm_user_resolver = m.mount.user_resolver.clone();
-        let task_registry = m.hosted.task_registry.clone();
+        let tasks = Arc::new(m.hosted.task_registry.clone());
         // VM lifecycle service — gated on auth being configured (same as ConnectionService).
         // Served from the one VM manager `open_served` built, so the VM service, the roster
         // directory and the lifecycle kind all see the same library.
         let vm_manager = Arc::clone(&m.served.vm_manager);
         let vm_service_impl =
-            tddy_vm::VmServiceImpl::new(Arc::clone(&vm_manager), vm_user_resolver, task_registry);
+            tddy_vm::VmServiceImpl::new(Arc::clone(&vm_manager), vm_user_resolver, tasks);
         let vm_server = tddy_service::VmServiceServer::new(vm_service_impl);
         self.identity.rpc_entries.push(tddy_rpc::ServiceEntry {
             name: "vm.VmService",

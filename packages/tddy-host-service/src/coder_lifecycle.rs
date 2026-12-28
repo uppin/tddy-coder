@@ -17,7 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use tddy_remote_shell_api::api::{CoderCredentials, CoderWorkspaceRef};
-use tddy_task::{LoggedProcess, Retention, TaskLabels, TaskRegistry, TaskSpec, LABEL_HOST};
+use tddy_task::{LoggedProcess, Retention, TaskLabels, TaskSpec, Tasks, LABEL_HOST};
 
 use crate::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
 use crate::coder_workspaces::{CoderCredentialError, CoderCredentialSource};
@@ -89,7 +89,7 @@ impl CoderHostLifecycle {
     /// as a kept `host`-labelled task.
     async fn run_op(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
         op: LifecycleOp,
         kind: &str,
@@ -127,7 +127,7 @@ impl CoderHostLifecycle {
             channels: vec![],
             with_log: true,
         };
-        let handle = tasks.spawn_with(process, spec).await;
+        let handle = tasks.spawn_with(Box::new(process), spec).await;
         Ok(StartedTask {
             task_id: handle.id.clone(),
             daemon_instance_id: self.daemon_instance_id.clone(),
@@ -213,7 +213,7 @@ impl HostLifecycle for CoderHostLifecycle {
 
     async fn start(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         self.run_op(
@@ -231,7 +231,7 @@ impl HostLifecycle for CoderHostLifecycle {
 
     async fn stop(
         &self,
-        tasks: &TaskRegistry,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         self.run_op(

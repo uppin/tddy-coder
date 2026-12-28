@@ -1,7 +1,33 @@
 load("//bazel:python_test.bzl", "python_test")
 
+# Web packages beside the list in the root BUILD.bazel. A new package goes here: a change of the root
+# file makes CI build every Rust target. Both lists are judged by the same rule, and
+# scripts/bazel-web-packages.test.ts fails when a package is in neither.
+MORE_WEB_PACKAGES = [
+    "tddy-rust-typescript-tests",
+]
+
+genquery(
+    name = "rules_of_more_web_packages",
+    expression = "kind(rule, %s)" % " + ".join(["siblings(//packages/%s:BUILD.bazel)" % name for name in MORE_WEB_PACKAGES]),
+    opts = [
+        "--output=streamed_jsonproto",
+        "--noimplicit_deps",
+        "--noproto:locations",
+        "--noproto:default_values",
+        "--proto:output_rule_attrs=testonly,tags",
+    ],
+    scope = ["//packages/%s:BUILD.bazel" % name for name in MORE_WEB_PACKAGES],
+)
+
+genrule(
+    name = "more-web-packages",
+    outs = ["more-web-packages.json"],
+    cmd = "printf '%s\\n' '" + json.encode(MORE_WEB_PACKAGES) + "' > $@",
+)
+
 # The dependency rule of the web packages, judged on the whole build graph as Bazel reports it
-# (//:web_package_rules): a package that ships names of another web package only its `:types` and
+# (//:web_package_rules and :rules_of_more_web_packages): a package that ships names of another web package only its `:types` and
 # `:declarations`, a node_modules link holds only `:declarations`, and only the two wiring packages
 # use `:code`. Tagged `web`, so the `Web lint` check runs it beside the builds it guards.
 python_test(
@@ -10,12 +36,14 @@ python_test(
     main = "guard_test.py",
     deps = ["guard.py"],
     data = [
+        ":more-web-packages.json",
+        ":rules_of_more_web_packages",
         "//:web_package_rules",
         "//:web-packages.json",
     ],
     env = {
-        "RULES": "$(rootpath //:web_package_rules)",
-        "WEB_PACKAGES": "$(rootpath //:web-packages.json)",
+        "RULES": "$(rootpath //:web_package_rules) $(rootpath :rules_of_more_web_packages)",
+        "WEB_PACKAGES": "$(rootpath //:web-packages.json) $(rootpath :more-web-packages.json)",
     },
     tags = ["web"],
 )

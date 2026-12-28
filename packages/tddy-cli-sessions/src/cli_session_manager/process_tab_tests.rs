@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tddy_task::{exit_channel, ChildExit, ExitSender};
+use tddy_task_api::api::{exit_channel, ChildExit, ExitSender};
 use tddy_testing_commons::wait::eventually_awaiting;
 
 use super::process_tab::{ProcessTab, ProcessTabHolder, SignalRefused, TDDY_CODER_KIND};

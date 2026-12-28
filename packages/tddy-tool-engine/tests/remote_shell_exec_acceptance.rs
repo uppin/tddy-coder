@@ -9,14 +9,15 @@
 use std::sync::Arc;
 
 use tddy_remote_shell::SshShell;
-use tddy_task::TaskRegistry;
+
+use tddy_task_contract::MemTasks;
 use tddy_testing_commons::remote_target::write_executable;
 use tddy_tool_engine::{
     execute_tool_on_shell, session_shell, LocalShell, RemoteShell, Shell, ShellKind,
 };
 
-fn registry() -> TaskRegistry {
-    TaskRegistry::new()
+fn registry() -> MemTasks {
+    MemTasks::new()
 }
 
 /// The worktree of the session on the `buildbox` target.

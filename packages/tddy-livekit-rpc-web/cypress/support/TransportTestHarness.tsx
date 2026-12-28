@@ -9,8 +9,6 @@ import { createClient } from "@connectrpc/connect";
 import { createLiveKitTransport } from "../../src/index.js";
 import { EchoService, EchoRequestSchema, EchoResponseSchema } from "../../src/gen/test/echo_service_pb.js";
 
-const SERVER_IDENTITY = "server";
-
 function logLifecycle(msg: string): void {
   console.log(`[TEST] ${msg}`);
 }
@@ -87,6 +85,8 @@ export interface TransportTestHarnessProps {
   token: string;
   action: "unary" | "server-stream" | "client-stream" | "bidi-stream" | "error" | "abort";
   message: string;
+  /** The echo server's identity in the room. */
+  serverIdentity: string;
 }
 
 export function TransportTestHarness({
@@ -94,6 +94,7 @@ export function TransportTestHarness({
   token,
   action,
   message,
+  serverIdentity,
 }: TransportTestHarnessProps) {
   const [status, setStatus] = useState<"connecting" | "waiting" | "done" | "error">("connecting");
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -113,11 +114,11 @@ export function TransportTestHarness({
 
         await room.connect(url, token);
         await waitForConnected(room);
-        await waitForParticipant(room, SERVER_IDENTITY);
+        await waitForParticipant(room, serverIdentity);
         await waitForDataChannelReady(room);
         setStatus("waiting");
 
-        const targetIdentity = SERVER_IDENTITY;
+        const targetIdentity = serverIdentity;
         const transport = createLiveKitTransport({
           room,
           targetIdentity,

@@ -1,0 +1,16 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-tool-engine` that need the real task registry: a deep module may not
+# depend on another deep module's implementation (even in tests), while a tests-only wiring part
+# may. The registry's own retention policy — the 200-task cap and its eviction — lives behind
+# the `Tasks` port, so the test that drives it runs here, against `tddy-task`.
+tddy_rust_crate(
+    name = "tddy-tool-engine-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-task",
+        "//packages/tddy-tool-engine",
+    ],
+)

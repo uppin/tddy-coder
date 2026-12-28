@@ -30,6 +30,9 @@ BAZEL="$ROOT/scripts/bazel-run.sh"
 PROGRAM="//packages/tddy-coder-cli:bin-tddy-coder"
 GIT_STUB="//packages/tddy-git-stub:bin-tddy-git-stub"
 
+# shellcheck source=scripts/bazel-prebuilt.sh
+source "$ROOT/scripts/bazel-prebuilt.sh"
+
 refuse() {
   echo "bazel-e2e: $1" >&2
   echo "usage: scripts/bazel-e2e.sh build" >&2
@@ -89,25 +92,9 @@ for label in $starters $others; do
 done
 
 if [[ "$prebuilt" == true ]]; then
-  log="$(mktemp)"
-  trap 'rm -f "$log"' EXIT
+  # No program may run: the entries of the two builds hold all of it.
   # shellcheck disable=SC2086
-  "$BAZEL" build -c opt $starters $others "$GIT_STUB" 2>&1 | tee "$log" || fail "the build failed"
-  # Bazel's own summary, for example `INFO: 9 processes: 5 remote cache hit, 4 internal.`, in colour on CI.
-  summary="$(sed -e $'s/\x1b\\[[0-9;]*m//g' "$log" | grep -E '^INFO: [0-9]+ process(es)?: ' | tail -n 1 || true)"
-  [[ -n "$summary" ]] || fail "Bazel did not say what it ran"
-  items="${summary##*: }"
-  items="${items%.}"
-  built=()
-  while IFS= read -r part; do
-    case "$part" in
-      *" remote cache hit" | *" internal" | *" disk cache hit" | *" action cache hit") ;;
-      *) built+=("$part") ;;
-    esac
-  done < <(printf '%s\n' "$items" | sed -e 's/, /\n/g')
-  if [[ ${#built[@]} -gt 0 ]]; then
-    fail "Bazel did work itself: ${built[*]} — the entries of the two builds should have held it"
-  fi
+  bazel_prebuilt "" -c opt $starters $others "$GIT_STUB" || fail "the entries of the two builds should have held all of it"
 fi
 
 # Both run even when the first fails; the exit status is 1 when either failed.

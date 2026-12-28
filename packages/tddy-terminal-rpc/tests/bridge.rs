@@ -440,7 +440,7 @@ async fn serve_stream_terminal_output_from_offset_zero_replays_the_full_retained
 async fn serve_stream_terminal_output_from_offset_clamps_below_start_offset_to_the_ring_start() {
     // Given a terminal that has evicted its earliest 10 bytes (start_offset == 10)
     let terminal = StubTerminal::new();
-    terminal.write(&vec![b'x'; tddy_task::TerminalCapture::CAPTURE_LIMIT_BYTES]);
+    terminal.write(&vec![b'x'; tddy_task_terminal::TerminalCapture::CAPTURE_LIMIT_BYTES]);
     terminal.write(b"0123456789");
     let (store, handle) = StubStore::with(terminal);
 
@@ -457,7 +457,7 @@ async fn serve_stream_terminal_output_from_offset_clamps_below_start_offset_to_t
     assert_eq!(frames[0].start_offset, 10);
     assert_eq!(
         frames[0].end_offset,
-        tddy_task::TerminalCapture::CAPTURE_LIMIT_BYTES as u64 + 10
+        tddy_task_terminal::TerminalCapture::CAPTURE_LIMIT_BYTES as u64 + 10
     );
     assert!(frames[0].at_oldest);
 }

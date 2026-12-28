@@ -4,13 +4,14 @@
 use std::path::Path;
 
 use serde_json::Value;
-use tddy_task::TaskRegistry;
+
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 
 #[tokio::test]
 async fn read_lints_returns_the_stub_when_no_executor_is_registered() {
     // Given no LSP executor registered in this process
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When ReadLints is invoked
     let outcome = execute_tool(

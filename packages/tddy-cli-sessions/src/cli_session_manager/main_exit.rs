@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use tddy_task::TaskStatus;
+use tddy_task_api::api::TaskStatus;
 
 /// A spawned `main` terminal's pid and start, held until it ends so its exit can be logged with
 /// its lifetime.

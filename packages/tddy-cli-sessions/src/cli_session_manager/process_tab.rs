@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use tddy_task::ExitReceiver;
+use tddy_task_api::api::ExitReceiver;
 use tokio::sync::RwLock;
 
 use super::{CliSessionManager, MAIN_TERMINAL_ID};

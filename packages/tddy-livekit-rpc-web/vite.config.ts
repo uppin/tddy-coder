@@ -10,4 +10,8 @@ export default defineConfig({
   // Pre-bundle up front so Cypress never meets a re-optimise reload mid-run (scripts/vite-prebundle.ts).
   optimizeDeps: prebundledDeps(__dirname),
   plugins: [prebundleDiagnostics(__dirname), react()],
+  server: {
+    // The specs' sources and the packages they import sit beside this one, outside its own folder.
+    fs: { allow: [path.resolve(__dirname, "../..")] },
+  },
 });

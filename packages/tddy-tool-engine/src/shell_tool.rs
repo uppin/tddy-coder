@@ -4,9 +4,9 @@ use async_trait::async_trait;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
-use tddy_task::ChannelKind;
-use tddy_task::TaskChannel;
-use tddy_task::{TaskBody, TaskContext, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{
+    ChannelKind, TaskBody, TaskChannel, TaskContext, TaskSpec, TaskStatus, Tasks,
+};
 
 /// Background shell job body — runs a shell command and writes combined output to channel "0".
 pub(crate) struct ShellTaskBody {
@@ -46,7 +46,7 @@ impl TaskBody for ShellTaskBody {
 ///
 /// Returns the new `TaskId` string so callers can populate `ToolOutcome.job_id`.
 pub(crate) async fn register_sync_task(
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
     kind: &str,
     outcome: &ToolOutcome,
@@ -58,10 +58,10 @@ pub(crate) async fn register_sync_task(
     } else {
         TaskStatus::Completed { exit_code: Some(0) }
     };
-    let task_id = registry
+    let task_id = tasks
         .create_terminal_task(
-            kind,
-            session_id,
+            kind.to_string(),
+            session_id.to_string(),
             Some(outcome.result_json.clone()),
             terminal,
         )
@@ -72,7 +72,7 @@ pub(crate) async fn register_sync_task(
 pub(crate) async fn tool_shell(
     root: &Path,
     args: &serde_json::Value,
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     session_id: &str,
     kind: &str,
     extra_env: &[(String, String)],
@@ -97,16 +97,20 @@ pub(crate) async fn tool_shell(
     if block_until_ms == 0 {
         // Detached background job — spawn a task with a combined output channel.
         let ch = TaskChannel::output_only("0", "combined", ChannelKind::Combined);
-        let handle = registry
-            .spawn(
-                ShellTaskBody {
+        let spec = TaskSpec {
+            kind: kind.to_string(),
+            session_id: session_id.to_string(),
+            channels: vec![ch],
+            ..TaskSpec::default()
+        };
+        let handle = tasks
+            .spawn_with(
+                Box::new(ShellTaskBody {
                     command,
                     root: root_owned,
                     env: extra_env.to_vec(),
-                },
-                kind,
-                session_id,
-                vec![ch],
+                }),
+                spec,
             )
             .await;
         let task_id = handle.id.0.clone();
@@ -139,13 +143,13 @@ pub(crate) async fn tool_shell(
             Err(e) => ToolOutcome::err(format!("Shell: {e}")),
         };
 
-    let task_id = register_sync_task(registry, session_id, kind, &outcome).await;
+    let task_id = register_sync_task(tasks, session_id, kind, &outcome).await;
     let mut o = outcome;
     o.job_id = task_id;
     o
 }
 
-pub(crate) async fn tool_await(args: &serde_json::Value, registry: &TaskRegistry) -> ToolOutcome {
+pub(crate) async fn tool_await(args: &serde_json::Value, tasks: &dyn Tasks) -> ToolOutcome {
     // Accept both "job_id" (canonical) and "task_id" (alias used by some callers).
     let job_id = args
         .get("job_id")
@@ -166,7 +170,7 @@ pub(crate) async fn tool_await(args: &serde_json::Value, registry: &TaskRegistry
         // assert — lowering this without lowering that ceiling breaks the build there.
         .unwrap_or(30_000);
 
-    let handle = match registry.get_by_str(job_id).await {
+    let handle = match tasks.get_by_str(job_id).await {
         Some(h) => h,
         None => {
             return ToolOutcome {

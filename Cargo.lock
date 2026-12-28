@@ -12596,6 +12596,8 @@ dependencies = [
  "tddy-stdio-contract",
  "tddy-stdio-testing",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-terminal",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tempfile",
@@ -12701,6 +12703,7 @@ dependencies = [
  "tddy-session-catalog",
  "tddy-stdio-testing",
  "tddy-task",
+ "tddy-task-terminal",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
@@ -13971,6 +13974,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-task",
+ "tddy-task-contract",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
@@ -14250,6 +14254,8 @@ dependencies = [
  "log",
  "portable-pty",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-terminal",
  "tokio",
 ]
 
@@ -15117,6 +15123,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-supervisor",
  "tddy-task",
+ "tddy-task-terminal",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
@@ -15533,6 +15540,7 @@ dependencies = [
  "tddy-task-contract",
  "tddy-task-handle",
  "tddy-task-idle",
+ "tddy-task-terminal",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -15552,11 +15560,11 @@ dependencies = [
 name = "tddy-task-handle"
 version = "0.1.0"
 dependencies = [
- "avt",
  "bytes",
  "log",
  "regex",
  "tddy-fs-contract",
+ "tddy-task-terminal",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
@@ -15566,6 +15574,15 @@ dependencies = [
 [[package]]
 name = "tddy-task-idle"
 version = "0.1.0"
+
+[[package]]
+name = "tddy-task-terminal"
+version = "0.1.0"
+dependencies = [
+ "avt",
+ "tddy-fs-contract",
+ "tokio",
+]
 
 [[package]]
 name = "tddy-tauri-rpc"
@@ -15670,6 +15687,8 @@ dependencies = [
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-terminal",
  "tddy-testing-commons",
  "tempfile",
  "tokio",
@@ -15731,11 +15750,25 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-lifecycle",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-terminal",
  "tddy-testing-commons",
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-tool-engine-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tddy-fs-testing",
+ "tddy-task",
+ "tddy-tool-engine",
  "tempfile",
  "tokio",
 ]
@@ -15959,6 +15992,8 @@ dependencies = [
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-handle",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",

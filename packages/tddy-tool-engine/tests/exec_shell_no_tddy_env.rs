@@ -7,7 +7,7 @@
 //!
 //! It sets process-wide variables, so it is the only test in this binary.
 
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool_with_env;
 
 #[tokio::test]
@@ -30,7 +30,7 @@ async fn an_exec_tool_command_starts_with_no_tddy_variable_inherited_or_passed()
         worktree.path(),
         "Shell",
         &serde_json::json!({ "command": "env" }).to_string(),
-        &TaskRegistry::new(),
+        &MemTasks::new(),
         "exec-env-session",
         &[
             (

@@ -19,7 +19,8 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-service",
         "//packages/tddy-session-catalog",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
+        "//packages/tddy-task/terminal:tddy-task-terminal",
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-tool-engine",
         "//packages/tddy-tui",
@@ -27,6 +28,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-stdio-testing",
+        "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",

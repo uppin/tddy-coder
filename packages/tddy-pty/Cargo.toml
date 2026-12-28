@@ -14,8 +14,16 @@ async-trait = "0.1"
 bytes = "1"
 log = "0.4"
 portable-pty = "0.9"
+# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
+# re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
+# The terminal capture behind the PTY channels' screen model, a library part.
+tddy-task-terminal = { path = "../tddy-task/terminal" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[dev-dependencies]
+# The in-memory fake of the `Tasks` port the tests spawn their PTYs through.
+tddy-task-contract = { path = "../tddy-task/contract" }

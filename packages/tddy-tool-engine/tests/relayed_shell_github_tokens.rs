@@ -5,7 +5,7 @@
 //!
 //! It sets process-wide variables, so it is the only test in this binary.
 
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool_with_env;
 
 #[tokio::test]
@@ -27,7 +27,7 @@ async fn a_relayed_shell_command_inherits_none_of_the_daemons_github_tokens() {
         worktree.path(),
         "Shell",
         &serde_json::json!({ "command": "env" }).to_string(),
-        &TaskRegistry::new(),
+        &MemTasks::new(),
         "relayed-shell-session",
         &[],
     )

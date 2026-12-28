@@ -1,8 +1,9 @@
 /**
- * The work behind `.github/workflows/web.yml`: the web suites that no Bazel target runs, the
- * Cypress component specs of tddy-livekit-rpc-web (they start Rust programs) and the bun test of
- * tddy-rust-typescript-tests (it reads the dashboard bundle and `tddy-coder`). Everything else of
- * the web packages runs in the Bazel checks (bazel-web.yml).
+ * The work behind `.github/workflows/web.yml`, which is switched off: it runs the package scripts of
+ * the two suites that start Rust programs, the Cypress component specs of tddy-livekit-rpc-web and
+ * the bun test of tddy-rust-typescript-tests. Both are Bazel targets too, which the check `Web tests
+ * with Rust programs` runs (release-e2e.yml). Everything else of the web packages runs in the Bazel
+ * checks (bazel-web.yml).
  *
  * A package takes part through its own `package.json`:
  *
@@ -29,7 +30,7 @@ import { affectedPackages, readWorkspace, type WorkspacePackage } from "./web-af
 export const KNOWN_NEEDS = ["web-bundle", "tddy-coder", "echo-server", "livekit-image"] as const;
 export type Need = (typeof KNOWN_NEEDS)[number];
 
-/** The packages whose suites still run here, until the rust-backed-tests change moves them to Bazel. */
+/** The packages whose suites start a Rust program. */
 export const RUST_BACKED = ["tddy-livekit-rpc-web", "tddy-rust-typescript-tests"] as const;
 
 /** A workspace package with the CI facts its `package.json` declares. */

@@ -13,7 +13,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, PtyHandle};
 use tddy_daemon_kernel_api::api::live_sessions::HeldSessions;
-use tddy_task::CaptureRecording;
+use tddy_task_terminal::CaptureRecording;
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
 const SESSION: &str = "019fb0c1-capture-recorder";

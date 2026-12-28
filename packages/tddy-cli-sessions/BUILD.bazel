@@ -16,7 +16,9 @@ tddy_rust_crate(
         "//packages/tddy-session-activity/api:api",
         "//packages/tddy-spawn",
         "//packages/tddy-stdio/contract:tddy-stdio-contract",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
+        "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-task/terminal:tddy-task-terminal",
         "//packages/tddy-terminal-rpc",
     ],
     dev_deps = [
