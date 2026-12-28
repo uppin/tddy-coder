@@ -296,7 +296,7 @@ blocks a merge. The other jobs in this table are switched off.
   everything. `#forcebuild` dispatches it too, on a draft's head.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
-  build install only `pkg-config`, `zsh`, and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
+  build install only `pkg-config` and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
   `tddy-desktop` builds and tests there too, against a sysroot of its own that Bazel assembles from pinned packages
   ([bazel.md § The desktop sysroot](bazel.md#the-desktop-sysroot)); no job installs a GTK or WebKit package.
 - **What**: on a pull request, the diff runs from the merge-base with `origin/master` to the head —

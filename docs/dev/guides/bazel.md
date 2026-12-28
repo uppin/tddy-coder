@@ -344,8 +344,8 @@ runner (`ubuntu-24.04`, operator decision 2026-12-25), as a job that selects, fo
 job that builds with `-c opt`, and `Rust tests` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
 **no C toolchain and no `-dev` packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
 Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK package either: `tddy-desktop` builds
-against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the jobs that build add only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
-back-channel test starts. `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
+against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the jobs that build add only
+`pkg-config`; the zsh the Coder back-channel test of `tddy-agent-launch` starts comes from Bazel (`//bazel:zsh`). `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
 builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
 

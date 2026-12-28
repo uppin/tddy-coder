@@ -740,3 +740,21 @@ ripgrep(
     strip_prefix = "ripgrep-16.0.0-aarch64-apple-darwin",
     urls = ["https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz"],
 )
+
+# A pinned zsh 5.9-8+b25 (Debian 13) for tests only (the product runs the login shell it finds): the target
+# back-channel suite of `tddy-agent-launch` runs a child's report command under it, and `//bazel:zsh` selects
+# the package of the execution platform. The rule in each package carries `testonly` itself — an alias's own
+# is ignored by Bazel — so no production target can depend on the binary.
+zsh = use_repo_rule("//bazel:zsh.bzl", "zsh")
+
+zsh(
+    name = "zsh_amd64",
+    sha256 = "c9f67604e065ed2b81a55a8a974f093c557bae16f3b2ab4483f6fd036248f3a2",
+    url = "https://deb.debian.org/debian/pool/main/z/zsh/zsh-static_5.9-8+b25_amd64.deb",
+)
+
+zsh(
+    name = "zsh_arm64",
+    sha256 = "aa98e6147128130661a0e6d7d7166e9cbc0b67be01b97c8cf508a2071ae1005c",
+    url = "https://deb.debian.org/debian/pool/main/z/zsh/zsh-static_5.9-8+b25_arm64.deb",
+)

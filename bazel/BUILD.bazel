@@ -109,6 +109,26 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+# The zsh the tests bring their own (`TDDY_TEST_ZSH`), for tests only — the product runs the login shell it
+# finds. The Debian package rules carry `testonly` (MODULE.bazel), so no production target links it. macOS
+# ships zsh as part of the system, so there the target is the checked-in `macos-zsh.sh`, which execs
+# `/bin/zsh` (executable in git, and the exec bit travels with the runfile).
+filegroup(
+    name = "macos-zsh",
+    srcs = ["macos-zsh.sh"],
+    testonly = True,
+)
+
+alias(
+    name = "zsh",
+    actual = select({
+        ":linux_arm64": "@zsh_arm64//:binary",
+        ":linux_x64": "@zsh_amd64//:binary",
+        ":mac_arm64": ":macos-zsh",
+    }),
+    visibility = ["//visibility:public"],
+)
+
 # Pinned Linux sysroot (from `bazel_cc_hermetic`) supplying `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`,
 # `libX11`, and `libglib-2.0` headers/libraries without host `pkg-config`. Empty on macOS.
 linux_sysroot(
