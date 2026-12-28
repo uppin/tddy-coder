@@ -307,7 +307,7 @@ genquery(
         "--noimplicit_deps",
         "--noproto:locations",
         "--noproto:default_values",
-        "--proto:output_rule_attrs=testonly",
+        "--proto:output_rule_attrs=testonly,tags",
     ],
     scope = ["//packages/%s:BUILD.bazel" % name for name in FLAT_DEPENDENCY_PACKAGES],
     visibility = ["//tools/flat-dependencies:__pkg__"],

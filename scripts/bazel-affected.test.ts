@@ -88,7 +88,6 @@ describe("the changed Rust code", () => {
       core("core", "rust_library", ["src/lib.rs"]),
       core("core-unit", "rust_test", []),
       { ...core("test-shape", "rust_test", ["tests/shape.rs", "tests/support/mod.rs"]), inputs: [...CORE_FILES, "//packages/core:core", "//packages/testkit:testkit"] },
-      core("test-flow_e2e", "rust_test", ["tests/flow_e2e.rs"], ["e2e"]),
       core("nonhermetic-test-size", "rust_test", ["tests/size.rs", "tests/support/mod.rs"], [...NONHERMETIC, "host-root"]),
       core("build-script_", "rust_binary", ["build.rs"], ["manual"]),
       rule("//packages/core:core-cargo-files", "filegroup", CORE_FILES),
@@ -101,8 +100,8 @@ describe("the changed Rust code", () => {
   const ALL_OF_CORE = {
     scope: "changed" as const,
     reason: "the change is in 1 package(s)",
-    build: [...inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"],
-    check: inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-flow_e2e", "test-shape"),
+    build: [...inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"],
+    check: inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-shape"),
     tests: inCore("core-unit", "test-shape"),
   };
 
@@ -125,15 +124,66 @@ describe("the changed Rust code", () => {
     expect(build).toEqual([...inCore("core", "test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"]);
   });
 
-  test("tests that are end-to-end or need the host are linted, not run", () => {
+  test("a test that needs the host is linted, not run", () => {
     // When
     const { check, tests } = scopeOf(modified("packages/core/src/lib.rs"));
 
     // Then
-    for (const label of inCore("test-flow_e2e", "nonhermetic-test-size")) {
-      expect(check).toContain(label);
-      expect(tests).not.toContain(label);
-    }
+    expect(check).toContain("//packages/core:nonhermetic-test-size");
+    expect(tests).not.toContain("//packages/core:nonhermetic-test-size");
+  });
+
+  describe("and the e2e rigs", () => {
+    /** The rig starts the program `cli`, which holds `app` and so `core`. */
+    const RIG = "//packages/e2e/flow:test-flow";
+    const rig = (name: string, tags: string[]): Rule => ({
+      ...rule(`//packages/e2e/flow:${name}`, "rust_test", ["//packages/e2e/flow:tests/flow.rs", "//packages/cli:bin-cli"], ["e2e", ...tags]),
+      sources: ["//packages/e2e/flow:tests/flow.rs"],
+    });
+    const WITH_RIG: Graph = {
+      packages: [...CHANGED.packages, "packages/cli", "packages/e2e/flow"],
+      rules: [
+        ...CHANGED.rules,
+        { ...rule("//packages/cli:bin-cli", "rust_binary", ["//packages/cli:src/main.rs", "//packages/app:app"]), sources: ["//packages/cli:src/main.rs"] },
+        { ...core("proto-reader", "genrule", []), inputs: ["//packages/core:proto/wire.proto"] },
+        { ...rule("//packages/app:api", "rust_library", ["//packages/core:proto-reader"]), sources: [] },
+        { ...rule("//packages/cli:bin-wire", "rust_binary", ["//packages/app:api"]), sources: [] },
+        rig("test-flow", []),
+        rig("nonhermetic-test-room", [...NONHERMETIC, "livekit"]),
+        { ...rig("test-wire", []), inputs: ["//packages/cli:bin-wire"], sources: [] },
+      ],
+    };
+    const scopeOf = (...changes: Change[]) => changedScope(changes, WITH_RIG);
+
+    test("a rig runs when code of its program changed, with every library of the program prepared first, and is not linted again", () => {
+      // When
+      const { scope, build, check, tests } = scopeOf(modified("packages/core/src/lib.rs"));
+
+      // Then
+      expect(scope).toBe("changed");
+      expect(tests).toEqual([...ALL_OF_CORE.tests, RIG]);
+      expect(build).toContain("//packages/app:app");
+      expect(check).toEqual(ALL_OF_CORE.check);
+    });
+
+    test("a rig whose program has nothing of the change does not run", () => {
+      expect(scopeOf(modified("packages/testkit/src/lib.rs")).tests).not.toContain(RIG);
+    });
+
+    test("a change of the wire protocol runs the rigs of its programs, although it is no Rust code", () => {
+      expect(scopeOf(modified("packages/core/proto/wire.proto"))).toMatchObject({ scope: "changed", check: [], tests: ["//packages/e2e/flow:test-wire"] });
+    });
+
+    test.each(["packages/core/tests/shape.rs", "packages/core/docs/core.md", "packages/core/README.md"])("a change to %s, which is in no program, runs no rig", (path) => {
+      expect(scopeOf(modified(path)).tests).not.toContain(RIG);
+    });
+
+    test("a changed suite of a rig runs, except where it needs the host", () => {
+      expect(scopeOf(modified("packages/e2e/flow/tests/flow.rs"))).toMatchObject({
+        check: ["//packages/e2e/flow:nonhermetic-test-room", RIG],
+        tests: [RIG],
+      });
+    });
   });
 
   test("a changed test is selected alone, and a file tests share with each test that compiles it", () => {

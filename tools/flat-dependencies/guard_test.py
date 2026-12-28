@@ -14,6 +14,7 @@ HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 
 import guard  # noqa: E402
+from e2e_tag import e2e_tag_problems, tags_of_tests  # noqa: E402
 from guard import DEEP, FOR_TESTS, INTERFACE, LEAF, PRODUCTION, RIG, TEST_ONLY, WIRE, WIRING, Allowed  # noqa: E402
 
 # The lock of the allowlist: the rows of tools/flat-dependencies/allowlist.json, each with its number. A change that
@@ -581,6 +582,13 @@ class Repository(unittest.TestCase):
         if problems:
             self.fail("\n\n" + "\n\n".join(f"* {problem}" for problem in problems))
 
+    def test_the_e2e_tag_is_on_the_tests_of_the_e2e_rigs_and_on_no_other(self):
+        lines = read("RULES").splitlines()
+        rows = guard.classes(json.loads(read("CLASSES", HERE / "crates.json")))
+
+        self.assertGreaterEqual(sum("e2e" in tags for tags in tags_of_tests(lines).values()), 8, "the query names no tags")
+        self.assertEqual(e2e_tag_problems(tags_of_tests(lines), rows), [])
+
     def test_every_workspace_crate_has_one_class(self):
         rows = guard.classes(json.loads(read("CLASSES", HERE / "crates.json")))
         packages = [package for package, _ in rows]
@@ -594,8 +602,9 @@ class Repository(unittest.TestCase):
         self.assertEqual({(row.row, *row.edge) for row in rows}, MAY_STAY)
 
 
-def rule(name, kind, *inputs, testonly=False):
+def rule(name, kind, *inputs, testonly=False, tags=()):
     attributes = [{"name": "testonly", "booleanValue": True}] if testonly else []
+    attributes += [{"name": "tags", "type": "STRING_LIST", "stringListValue": list(tags)}] if tags else []
     return json.dumps(
         {"type": "RULE", "rule": {"name": name, "ruleClass": kind, "ruleInput": list(inputs), "attribute": attributes}}
     )
@@ -620,6 +629,18 @@ class Reading(unittest.TestCase):
                 ("//packages/tddy-a:fakes", "//packages/tddy-c:tddy-c"): TEST_ONLY,
                 ("//packages/tddy-a:other_name", "//packages/tddy-d:tddy-d"): PRODUCTION,
             },
+        )
+
+    def test_the_tags_of_the_tests_are_read(self):
+        lines = [
+            rule("//packages/tddy-a:tddy-a", "rust_library", tags=["e2e"]),
+            rule("//packages/tddy-a:test-a", "rust_test", tags=["e2e", "external"]),
+            rule("//packages/tddy-a:test-b", "rust_test"),
+        ]
+
+        self.assertEqual(
+            tags_of_tests(lines),
+            {"//packages/tddy-a:test-a": {"e2e", "external"}, "//packages/tddy-a:test-b": set()},
         )
 
     def test_a_target_named_api_stands_apart_from_the_rest_of_its_crate(self):
@@ -995,6 +1016,22 @@ class Rule(unittest.TestCase):
 
     def test_a_rig_that_is_not_testonly_is_a_problem(self):
         self.assert_problems(to(self.A_RIG, self.THE_WIRE), "Set `testonly = True`", classes=self.WITH_RIG)
+
+    def test_every_test_of_a_rig_has_the_e2e_tag(self):
+        tests = {"//packages/tddy-e2e/coder:test-flow": {"e2e"}, "//packages/tddy-e2e/coder:tddy-e2e-coder-unit": set()}
+
+        found = e2e_tag_problems(tests, self.WITH_RIG)
+
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("//packages/tddy-e2e/coder:tddy-e2e-coder-unit has no tag `e2e`", found[0])
+
+    def test_no_other_test_has_the_e2e_tag_whatever_its_name(self):
+        tests = {"//packages/tddy-one:test-flow_e2e": set(), "//packages/tddy-one:test-b": {"e2e"}}
+
+        found = e2e_tag_problems(tests, self.WITH_RIG)
+
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("//packages/tddy-one:test-b has the tag `e2e`, and tddy-one is no e2e rig", found[0])
 
     def test_no_row_permits_an_edge_of_a_rig(self):
         row = Allowed("T1", TEST_ONLY, ("tddy-e2e/coder", "tddy-lib"))
