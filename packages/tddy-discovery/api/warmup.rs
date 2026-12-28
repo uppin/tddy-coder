@@ -59,7 +59,7 @@ impl std::error::Error for AgentWarmupError {}
 ///
 /// A caller runs the gate through this port instead of this crate's implementation, so its edge
 /// to it is the interface alone. The probes are the implementation's (`WarmupProbes`), which the
-/// composition root injects; a host with none wired starts its agents unwarmed
+/// composition root injects; a host with none wired refuses a start that names agents
 /// ([`NoAgentWarmup`]).
 #[async_trait::async_trait]
 pub trait AgentWarmup: Send + Sync {
@@ -73,18 +73,30 @@ pub trait AgentWarmup: Send + Sync {
     ) -> Result<(), AgentWarmupError>;
 }
 
-/// The unwired [`AgentWarmup`]: no gate runs, and a start proceeds without waiting. Every real
-/// daemon installs the implementation's probes with its `with_agent_warmup`; a host with none
-/// (a test fixture) starts sessions whose seeded agent list warms nothing.
+/// The unwired [`AgentWarmup`]: refuses a start that names agents to warm instead of waving it
+/// through. Waving a seeded roster through unwarmed is exactly the stall the gate exists to
+/// catch, so an unwired host refuses with the wiring named; a host with nothing to warm (an
+/// empty `defs`) is answered `Ok(())`, the trait's own contract. Every real daemon installs the
+/// implementation's probes with its `with_agent_warmup`.
 pub struct NoAgentWarmup;
 
 #[async_trait::async_trait]
 impl AgentWarmup for NoAgentWarmup {
     async fn warm_up_agents(
         &self,
-        _defs: &[crate::api::agent_def::SpecializedAgentDef],
+        defs: &[crate::api::agent_def::SpecializedAgentDef],
         _opts: &WarmupOptions,
     ) -> Result<(), AgentWarmupError> {
-        Ok(())
+        let Some(def) = defs.first() else {
+            return Ok(());
+        };
+        Err(AgentWarmupError {
+            agent: def.name.clone(),
+            base_url: def.base_url.clone(),
+            model: def.model.clone(),
+            last_error: "no AgentWarmup is wired into this host: install it with \
+                         `with_agent_warmup`"
+                .to_string(),
+        })
     }
 }

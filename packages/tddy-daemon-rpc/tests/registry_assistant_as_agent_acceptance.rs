@@ -215,6 +215,9 @@ async fn a_daemon_with_a_registry() -> Harness {
             ),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_model_registry(Arc::clone(&store)),
     );
 

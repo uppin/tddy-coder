@@ -65,6 +65,29 @@ pub fn harness_profile_rows(profiles: &[HarnessProfile]) -> Vec<(String, String)
         .collect()
 }
 
+/// Why a [`HarnessProfileSource`] refused to serve a start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HarnessProfileSourceError {
+    /// No source is wired into this host. A start must not resolve its `agent` against a
+    /// made-up answer (an empty list reads as "this name is no profile"), so the port refuses
+    /// instead: install the canonical reader with the host's `with_harness_profiles`.
+    NotWired,
+}
+
+impl std::fmt::Display for HarnessProfileSourceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotWired => write!(
+                f,
+                "no HarnessProfileSource is wired into this host: install it with \
+                 `with_harness_profiles`"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for HarnessProfileSourceError {}
+
 /// Where a caller's harness profiles come from: the `<tddyhome>/agents` directory read and
 /// parsed. A session start resolves the profile its `agent` names through this port instead of
 /// this crate's implementation, so its edge to it is the interface alone.
@@ -79,8 +102,8 @@ pub trait HarnessProfileSource: Send + Sync {
         &self,
         fs: &dyn tddy_fs_contract::Fs,
         dir: &std::path::Path,
-    ) -> Vec<HarnessProfile> {
-        directory_harness_profiles(fs, dir)
+    ) -> Result<Vec<HarnessProfile>, HarnessProfileSourceError> {
+        Ok(directory_harness_profiles(fs, dir))
     }
 }
 
@@ -90,9 +113,10 @@ pub struct DirectoryHarnessProfiles;
 
 impl HarnessProfileSource for DirectoryHarnessProfiles {}
 
-/// The unwired [`HarnessProfileSource`]: no profiles, so a start's `agent` names no profile and
-/// runs as sent — the same answer a host with an empty agents directory gives. Every real daemon
-/// installs the canonical reader with its `with_harness_profiles`.
+/// The unwired [`HarnessProfileSource`]: refuses a start instead of answering it. An unwired
+/// host must not run a start whose `agent` would resolve against a made-up answer — an empty
+/// list reads exactly like "this name is no profile", and the start would run as sent. Every
+/// real daemon installs the canonical reader with its `with_harness_profiles`.
 pub struct NoHarnessProfiles;
 
 impl HarnessProfileSource for NoHarnessProfiles {
@@ -100,8 +124,8 @@ impl HarnessProfileSource for NoHarnessProfiles {
         &self,
         _fs: &dyn tddy_fs_contract::Fs,
         _dir: &std::path::Path,
-    ) -> Vec<HarnessProfile> {
-        Vec::new()
+    ) -> Result<Vec<HarnessProfile>, HarnessProfileSourceError> {
+        Err(HarnessProfileSourceError::NotWired)
     }
 }
 

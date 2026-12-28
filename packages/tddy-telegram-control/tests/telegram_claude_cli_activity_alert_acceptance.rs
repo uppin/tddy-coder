@@ -146,6 +146,9 @@ fn make_service(
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
     .with_session_notification_bus(Arc::new(
         SessionNotificationBus::new()
             .with_subscriber(Arc::new(OperatorChannelSubscriber::new(telegram))),

@@ -46,4 +46,7 @@ fn a_host_over(coding_agents: Arc<HostCodingAgents>) -> DaemonSessionHost {
         )),
         coding_agents,
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }

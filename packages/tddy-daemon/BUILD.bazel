@@ -63,6 +63,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-discovery/api:api",
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-index-daemon",

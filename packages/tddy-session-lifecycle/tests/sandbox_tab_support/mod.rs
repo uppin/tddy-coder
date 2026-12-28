@@ -187,6 +187,9 @@ fn a_session_host(
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             agents,
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_tab_jail_spawn(tab_jails),
     )
 }

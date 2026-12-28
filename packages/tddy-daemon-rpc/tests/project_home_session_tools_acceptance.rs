@@ -184,7 +184,10 @@ async fn a_claude_capable_project_home_world() -> World {
             tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", std::path::Path::new("/bin/cat"))],
         ),
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ));
     let service = TestDaemon::from_host(host);
     service.as_arc().install_sandbox_rpc_bridge();
     a_project_home_world_on(service, sessions).await

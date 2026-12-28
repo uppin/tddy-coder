@@ -90,4 +90,6 @@ budget before this PR, which did not push it past; recorded, not split, by devel
 
 **Shrank, split still deferred (2026-12-26, #1380, #flat-deps 10/15):** 2,382 → **2,326 production lines** (-56): the `Fs` port is passed to the engine, presenter and terminal service (+9), and the virtual terminal a LiveKit participant serves (`terminal_and_codex_oauth_for_livekit`) left for `livekit_terminal.rs`.
 
+
 **Touched, not grown (2026-12-26, #1381, #flat-deps 11/15):** 2,326 → **2,325 production lines**: the recipe resolvers take the `Fs` port, and every call site that passes `DiskFs` goes through `recipe::disk_recipe`.
+**Regressed, split deferred (2026-12-28, #1486, `#flat-ports` 14/16):** 2,290 → **2,306 production lines** (+16): `run_main`/`run_with_args` take `SpecializedAgentPorts` — the def source and backend factory a run reaches its specialized agents through — and thread them to the backend construction (P78). Not split: a no-behaviour-change refactor node does not restructure its callers. Still over budget, stays open

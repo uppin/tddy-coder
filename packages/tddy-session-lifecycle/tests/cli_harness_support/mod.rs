@@ -90,6 +90,9 @@ pub fn session_host(
         manager,
         agents,
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// The coding agents a daemon keeping its state in `tddy_home` launches from, as the daemon runtime

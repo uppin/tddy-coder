@@ -92,12 +92,15 @@ impl LaunchSessions {
     ) -> Result<StartSessionRequest, Status> {
         let agents_dir = self.tddy_data_dir.join("agents");
         let name = req.agent.trim();
-        let Some(profile) = self
+        let profiles = self
             .harness_profiles
             .load_profiles_on(&*self.fs, &agents_dir)
-            .into_iter()
-            .find(|profile| profile.name == name)
-        else {
+            .map_err(|e| {
+                Status::internal(format!(
+                    "this daemon cannot resolve a start's harness profile: {e}"
+                ))
+            })?;
+        let Some(profile) = profiles.into_iter().find(|profile| profile.name == name) else {
             return Ok(req);
         };
         let access = self.host.session_account_access(&req.session_token);

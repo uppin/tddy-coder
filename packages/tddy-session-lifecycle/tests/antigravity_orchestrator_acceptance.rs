@@ -170,6 +170,9 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
             Arc::clone(&manager),
             agents,
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_session_tokens(this_daemons_session_tokens().clone()),
     );
     service.install_sandbox_rpc_bridge();

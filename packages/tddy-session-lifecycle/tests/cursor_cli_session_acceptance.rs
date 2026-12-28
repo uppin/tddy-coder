@@ -100,6 +100,9 @@ fn minimal_service(config: DaemonConfig, stub: &str, sessions_base: PathBuf) -> 
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         agents,
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {

@@ -205,7 +205,10 @@ fn a_session_host_serving(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ));
     if coding_agents {
         let tools_dir = sessions_base_dir.join("stub-bin");
         std::fs::create_dir_all(&tools_dir).unwrap();

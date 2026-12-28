@@ -116,6 +116,9 @@ fn a_host(data_dir: &Path) -> DaemonSessionHost {
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 fn with_the_trunk_watch(host: DaemonSessionHost) -> DaemonSessionHost {

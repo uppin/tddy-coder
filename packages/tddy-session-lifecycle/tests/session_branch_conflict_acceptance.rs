@@ -103,6 +103,9 @@ fn a_service(
             &[("claude", Path::new("/bin/cat"))],
         ),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 fn git(repo: &Path, args: &[&str]) {

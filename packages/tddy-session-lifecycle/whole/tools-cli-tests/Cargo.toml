@@ -8,6 +8,8 @@ description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools b
 [dependencies]
 
 [dev-dependencies]
+# the discovery ports' api, which this crate's test hosts wire
+tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 # `#fs-port`: `tool_session_host_socket` hands the daemon it builds the disk adapter.

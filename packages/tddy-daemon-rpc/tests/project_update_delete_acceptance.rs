@@ -216,7 +216,10 @@ fn a_daemon_named(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ));
     TestDaemon::from_host(host)
 }
 

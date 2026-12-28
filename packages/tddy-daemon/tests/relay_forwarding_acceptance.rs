@@ -200,19 +200,26 @@ async fn relay_forwards_list_exec_tools_to_remote_peer() {
     let config_b = DaemonConfig::load_on(&tddy_fs::DiskFs, &path_b).unwrap();
     let sessions_b = tempfile::tempdir().unwrap();
     let service_b = Arc::new(
-        tddy_daemon_rpc::RpcHandlers::install(DaemonSessionHost::new(
-            tddy_fs_testing::disk_fs(),
-            config_b.clone(),
-            sessions_resolver(sessions_b.path().to_path_buf()),
-            sessions_b.path().to_path_buf(),
-            valid_user_resolver(),
-            None,
-            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-            PeerRouting::local_only(&config_b), // B has no discovery of its own — it only serves its local tools
-            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        ))
+        tddy_daemon_rpc::RpcHandlers::install(
+            DaemonSessionHost::new(
+                tddy_fs_testing::disk_fs(),
+                config_b.clone(),
+                sessions_resolver(sessions_b.path().to_path_buf()),
+                sessions_b.path().to_path_buf(),
+                valid_user_resolver(),
+                None,
+                tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                PeerRouting::local_only(&config_b), // B has no discovery of its own — it only serves its local tools
+                Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+                Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+                tddy_session_lifecycle::test_util::builtin_coding_agents(
+                    &tddy_fs_testing::disk_fs(),
+                ),
+            )
+            .with_harness_profiles(std::sync::Arc::new(
+                tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+            )),
+        )
         .0,
     );
 
@@ -254,19 +261,24 @@ async fn relay_forwards_list_exec_tools_to_remote_peer() {
         tddy_fs_testing::disk_fs(),
     )
     .with_eligible_daemon_source(Arc::clone(&eligible));
-    let service_a = TestDaemon::from_host(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config_a.clone(),
-        sessions_resolver(sessions_a.path().to_path_buf()),
-        sessions_a.path().to_path_buf(),
-        valid_user_resolver(),
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        PeerRouting::new(config_a.clone(), Arc::clone(&eligible), Some(common_room)),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-    ));
+    let service_a = TestDaemon::from_host(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            config_a.clone(),
+            sessions_resolver(sessions_a.path().to_path_buf()),
+            sessions_a.path().to_path_buf(),
+            valid_user_resolver(),
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            PeerRouting::new(config_a.clone(), Arc::clone(&eligible), Some(common_room)),
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    );
 
     // When
     // Wait until A's discovery sees B in the common room.

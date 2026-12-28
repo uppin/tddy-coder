@@ -34,23 +34,28 @@ fn a_daemon_allowing(ids: &[&str]) -> (tempfile::TempDir, TestDaemon) {
         DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("the config loads");
     let tddy_home: PathBuf = home.path().to_path_buf();
     let sessions_base = tddy_home.clone();
-    let daemon = TestDaemon::from_host(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config.clone(),
-        Arc::new(move |_| Some(sessions_base.clone())),
-        tddy_home,
-        Arc::new(|token| (token == "valid-token").then(|| "u".to_string())),
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(
-            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
-                tddy_fs_testing::disk_fs(),
+    let daemon = TestDaemon::from_host(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            config.clone(),
+            Arc::new(move |_| Some(sessions_base.clone())),
+            tddy_home,
+            Arc::new(|token| (token == "valid-token").then(|| "u".to_string())),
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(
+                tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                    tddy_fs_testing::disk_fs(),
+                ),
             ),
-        ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-    ));
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    );
     (home, daemon)
 }
 

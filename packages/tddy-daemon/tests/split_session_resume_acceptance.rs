@@ -259,6 +259,9 @@ fn a_service(
             &[("claude", claude_binary)],
         ),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
     .with_session_tokens(tokens);
     let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
         tddy_workspace_bins::git_stub::git_program(),
@@ -1100,6 +1103,9 @@ async fn refuse_a_resume_that_cannot_read_the_roster(
             &[("claude", &claude_stub)],
         ),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
     .with_session_tokens(SessionTokens::new(
         &the_signing_key_of(FACILITATING_INSTANCE_ID),
         Arc::new(StandaloneKeyDirectory),

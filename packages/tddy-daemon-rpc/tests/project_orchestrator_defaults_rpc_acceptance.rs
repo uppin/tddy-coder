@@ -181,25 +181,30 @@ fn a_daemon_holding_the_project() -> ADaemonHoldingTheProject {
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
-    let service = TestDaemon::from_host(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config.clone(),
-        sessions_base_resolver,
-        data_dir.path().to_path_buf(),
-        user_resolver,
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_daemon_livekit::peer_routing::peer_routing_over(
-            &config,
-            Some(LiveKitDiscoveryHandles {
-                eligible_daemon_source: Arc::new(ACommonRoomWithAnotherHost),
-                common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
-            }),
-        ),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-    ));
+    let service = TestDaemon::from_host(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            config.clone(),
+            sessions_base_resolver,
+            data_dir.path().to_path_buf(),
+            user_resolver,
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_daemon_livekit::peer_routing::peer_routing_over(
+                &config,
+                Some(LiveKitDiscoveryHandles {
+                    eligible_daemon_source: Arc::new(ACommonRoomWithAnotherHost),
+                    common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
+                }),
+            ),
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    );
 
     ADaemonHoldingTheProject { service, data_dir }
 }

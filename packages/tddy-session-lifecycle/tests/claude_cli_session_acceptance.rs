@@ -177,6 +177,9 @@ fn minimal_service_with_manager(
         manager,
         agents,
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// Create a git repo with an origin remote pointing at itself so that
@@ -774,6 +777,9 @@ fn a_host_without_coding_agents(config: DaemonConfig, sessions_base: PathBuf) ->
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// A host start of `session_type` on a registered project, naming its branch.

@@ -116,6 +116,9 @@ pub fn signing_test_host_as(
         Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
         builtin_coding_agents(&fs),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
     .with_session_tokens(tokens);
     (host, credentials)
 }
