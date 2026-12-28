@@ -20,7 +20,7 @@ impl ProjectRpcHandler {
         os_user: &str,
         git_url: &str,
     ) -> Result<BTreeMap<String, String>, Status> {
-        let Some(destination) = tddy_ssh_key::SshDestination::of_git_url(git_url) else {
+        let Some(destination) = tddy_ssh_key_api::api::SshDestination::of_git_url(git_url) else {
             return Ok(BTreeMap::new());
         };
         let Some(gate) = self.git_key_gate.as_ref() else {
@@ -32,8 +32,8 @@ impl ProjectRpcHandler {
             tddy_worktree_service::git_key_gate::KeyAsking::Caller {
                 operator: github_user.to_string(),
                 session_id: None,
-                operation: tddy_ssh_key::KeyOperation::AddProject,
-                wait: tddy_ssh_key::PromptWait::AtStart,
+                operation: tddy_ssh_key_api::api::KeyOperation::AddProject,
+                wait: tddy_ssh_key_api::api::PromptWait::AtStart,
             },
         )
         .await

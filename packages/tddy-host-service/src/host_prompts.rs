@@ -227,7 +227,7 @@ pub trait HostPromptRegistry: Send + Sync {
         &self,
         prompt_id: &str,
         answered_by: &str,
-        answer: tddy_ssh_key::Passphrase,
+        answer: tddy_ssh_key_api::api::Passphrase,
         now_unix_ms: i64,
     ) -> Result<(), AnswerRejection>;
 
@@ -508,7 +508,7 @@ impl HostPromptRegistry for InMemoryHostPromptRegistry {
         &self,
         prompt_id: &str,
         answered_by: &str,
-        answer: tddy_ssh_key::Passphrase,
+        answer: tddy_ssh_key_api::api::Passphrase,
         now_unix_ms: i64,
     ) -> Result<(), AnswerRejection> {
         self.deliver(

@@ -195,7 +195,7 @@ pub struct SessionEndNotice {
 pub use tddy_accounts::VaultOperation;
 /// What a pending key passphrase is needed for — re-exported so a notification's readers need not
 /// depend on the key loader.
-pub use tddy_ssh_key::KeyOperation;
+pub use tddy_ssh_key_api::api::KeyOperation;
 
 /// A key passphrase prompt a session waits on: the structured content of a
 /// [`SessionNotificationSource::PendingPassphrase`] notification (`#key-unlock` 2/7).

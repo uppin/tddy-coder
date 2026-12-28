@@ -145,7 +145,7 @@ nonhermetic-test seatbelt //packages/tddy-daemon-rpc/whole/wiring-tests:nonherme
 nonhermetic-test seatbelt //packages/tddy-daemon-rpc:nonhermetic-test-sandboxed_codebase_seatbelt_acceptance
 nonhermetic-test seatbelt //packages/tddy-daemon-rpc:nonhermetic-test-workspace_tool_sandbox_seatbelt_acceptance
 nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-async_start_acceptance
-nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-settling_git_key_gate_acceptance
+nonhermetic-test host-tools //packages/tddy-daemon:nonhermetic-test-settling_git_key_gate_acceptance
 build //packages/tddy-daemon-rpc/api:api
 build //packages/tddy-session-tool-client/api:api
 test  //packages/tddy-room-testkit:test-session_room_exec_tool_acceptance

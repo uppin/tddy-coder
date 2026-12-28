@@ -18,7 +18,7 @@ use std::os::unix::process::CommandExt as _;
 
 use clap::Args;
 use tddy_core::toolcall::{request_ssh_key, SshKeyRequest, SshKeyResponse};
-use tddy_ssh_key::SshDestination;
+use tddy_ssh_key_api::api::SshDestination;
 
 /// `tddy-tools git-ssh` takes exactly what git passes to its `GIT_SSH_COMMAND`.
 #[derive(Debug, Args)]

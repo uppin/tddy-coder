@@ -4,6 +4,9 @@
 mod git_key_gate;
 mod host_readers;
 mod open_shared;
+mod settling_git_key_gate;
+
+pub use settling_git_key_gate::{AgentSocketFor, SettlingGitKeyGate};
 
 use async_trait::async_trait;
 use tokio::sync::broadcast;

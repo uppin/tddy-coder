@@ -1,5 +1,11 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
+# `tddy-e2e-scripts`' `askpass_helper_shipping` reads what this package's suites are given.
+exports_files(
+    ["BUILD.bazel"],
+    visibility = ["//:__pkg__"],
+)
+
 tddy_rust_crate(
     name = "tddy-daemon",
     bins = {"tddy-daemon": "src/main.rs"},
@@ -71,6 +77,8 @@ tddy_rust_crate(
     nonhermetic_tests = {
         "tests/common_room_key_trust_acceptance.rs": "livekit",
         "tests/first_login_enrolment_acceptance.rs": "livekit",
+        # OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh` (`#key-unlock` 5/7).
+        "tests/settling_git_key_gate_acceptance.rs": "host-tools",
         "tests/remote_managed_worktree_cross_host_acceptance.rs": "livekit",
         "tests/runtime_signing_identity_acceptance.rs": "livekit",
         "tests/session_agent_remote_acceptance.rs": "livekit",
@@ -81,10 +89,11 @@ tddy_rust_crate(
     per_test_data = {
         "tests/test_placement.rs": ["//:workspace-cargo-files"],
     },
-    # Binaries the suites start: the daemon itself (`removed_agent_config`), `tddy-index-daemon` (`index_daemon_lifecycle`)
-    # and `tddy-tools` (`session_isolation`, through `workspace_bin`). Three packages' binaries, so one staged
-    # directory (lesson 72).
+    # Binaries the suites start: the daemon itself (`removed_agent_config`), `tddy-index-daemon` (`index_daemon_lifecycle`),
+    # `tddy-tools` (`session_isolation`, through `workspace_bin`) and `tddy-askpass` (`settling_git_key_gate`).
+    # Four packages' binaries, so one staged directory (lesson 72).
     test_bins = {
+        "tddy-askpass": "//packages/tddy-askpass:bin-tddy-askpass",
         "tddy-daemon": ":bin-tddy-daemon",
         "tddy-index-daemon": "//packages/tddy-index-daemon:bin-tddy-index-daemon",
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",

@@ -719,6 +719,11 @@
       "class": "deep_module",
       "note": "Turning a locked SSH key into a usable one: check it, ask the session's operator, load it into the OS user's (or a target's) ssh-agent for a set lifetime, check again"
     },
+    "tddy-ssh-key/login-run": {
+      "path": "packages/tddy-ssh-key/login-run",
+      "class": "library",
+      "note": "The command line that runs a command by a target's login shell, with the POSIX shell quoting it needs (part of tddy-ssh-key)"
+    },
     "tddy-stdio": {
       "path": "packages/tddy-stdio",
       "class": "deep_module",

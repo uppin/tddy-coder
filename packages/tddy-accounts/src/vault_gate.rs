@@ -14,7 +14,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tddy_credentials::{SecretString, SessionVaults, UnlockThrottle, VaultError, VaultState};
 use tddy_rpc::{Code, Status};
-use tddy_ssh_key::{AskpassOutcome, Passphrase, PromptWait};
+use tddy_ssh_key_api::api::{AskpassOutcome, Passphrase, PromptWait};
 
 /// How many passphrases one gate asks for before it gives up: the first and two retries.
 pub const MAX_VAULT_PASSPHRASE_TRIES: u8 = 3;

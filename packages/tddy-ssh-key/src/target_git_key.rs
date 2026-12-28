@@ -29,10 +29,10 @@
 //! The probes below are the `#key-unlock` check ([`check_the_key`], the half of
 //! [`crate::settle_key_for_ssh_host`](crate::settle::settle_key_for_ssh_host) that asks nobody).
 
-use tddy_core::ssh_exec::shell_single_quote;
 use tddy_remote_shell_api::api::{ExecRequest, RemoteShell, RemoteShellError, TDDY_AGENT_LINK};
+use tddy_ssh_key_login_run::shell_single_quote;
 
-use crate::key::{GitKey, KeyRefusal, KeySite, SshDestination};
+use crate::api::{GitKey, KeyRefusal, KeySite, SshDestination};
 
 // ---------------------------------------------------------------------------
 // The probes

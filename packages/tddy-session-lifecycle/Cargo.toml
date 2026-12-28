@@ -114,8 +114,9 @@ tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-session-split = { path = "../tddy-session-split" }
 tddy-demo-vm-service = { path = "../tddy-demo-vm-service" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
-# The key-lifetime and site config the session's `ssh-key` handler is built from (`#key-unlock` 4/7).
-tddy-ssh-key = { path = "../tddy-ssh-key" }
+# The key-lifetime and site config the session's `ssh-key` handler is built from (`#key-unlock`
+# 4/7) — now the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds);
+# a Cargo manifest names no interface, so none is listed here.
 # The headless `claude` conversation is rendered from its declaration (`#agent-tools 6/12`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # `test_util::coding_agents_with_binaries` hosts the fixture binaries behind a `ToolHost` (`#agent-tools 19/19`);

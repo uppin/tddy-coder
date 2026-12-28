@@ -33,7 +33,9 @@ tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-host-service = { path = "../tddy-host-service" }
 # `Passphrase`: what a plaintext desktop credential arrives as from the operator prompt store
 # (`#vault-prompt` 2/5). A workspace path dependency, not a new external one.
-tddy-ssh-key = { path = "../tddy-ssh-key" }
+# The passphrase answer the vault prompt records — now the key crate's interface
+# (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest names no interface,
+# so none is listed here.
 # `RoomTokenMinter`: a bridge's room token is minted through the daemon's one minter, and
 # `bridge_readiness`: a start waits for the line its bridge reports on stdout.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }

@@ -1427,7 +1427,7 @@ async fn landing_a_wave_range_the_queue_does_not_have_is_refused() {
 struct ARefusingKeyGate {
     asked: std::sync::Mutex<
         Vec<(
-            tddy_ssh_key::SshDestination,
+            tddy_ssh_key_api::api::SshDestination,
             tddy_worktree_service::git_key_gate::KeyAsking,
         )>,
     >,
@@ -1441,7 +1441,7 @@ impl tddy_worktree_service::git_key_gate::GitKeyGate for ARefusingKeyGate {
     async fn settle(
         &self,
         _os_user: &str,
-        destination: &tddy_ssh_key::SshDestination,
+        destination: &tddy_ssh_key_api::api::SshDestination,
         asking: tddy_worktree_service::git_key_gate::KeyAsking,
     ) -> Result<(), String> {
         self.asked
@@ -1493,12 +1493,12 @@ async fn the_queue_fetch_asks_the_agents_session_owner() {
     assert_eq!(
         gate.asked.lock().unwrap().clone(),
         vec![(
-            tddy_ssh_key::SshDestination::to("git.example.com"),
+            tddy_ssh_key_api::api::SshDestination::to("git.example.com"),
             tddy_worktree_service::git_key_gate::KeyAsking::Caller {
                 operator: tddy_session_lifecycle::test_util::TEST_USER.to_string(),
                 session_id: Some(world.main.clone()),
-                operation: tddy_ssh_key::KeyOperation::Fetch,
-                wait: tddy_ssh_key::PromptWait::MidSession,
+                operation: tddy_ssh_key_api::api::KeyOperation::Fetch,
+                wait: tddy_ssh_key_api::api::PromptWait::MidSession,
             },
         )]
     );

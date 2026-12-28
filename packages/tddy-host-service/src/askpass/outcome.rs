@@ -3,4 +3,4 @@
 //! [`Passphrase`] and [`AskpassOutcome`] live in `tddy-ssh-key` (re-exported from here), so the
 //! crates below this one can name a prompt's answer.
 
-pub use tddy_ssh_key::{AskpassOutcome, Passphrase};
+pub use tddy_ssh_key_api::api::{AskpassOutcome, Passphrase};

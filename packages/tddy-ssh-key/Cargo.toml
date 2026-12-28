@@ -11,13 +11,15 @@ path = "src/lib.rs"
 [dependencies]
 async-trait = "0.1"
 log = "0.4"
-# `KeyRefusal::status`: the refusal a start or an RPC hands back.
-tddy-rpc = { path = "../tddy-rpc" }
+# The crate's own login-run library part: the command line that runs `inner` by a target's login
+# shell, with the POSIX shell quoting it needs (`shell_single_quote`, once `tddy-core`'s).
+tddy-ssh-key-login-run = { path = "login-run" }
 tokio = { version = "1", features = ["io-util"] }
-tddy-core = { path = "../tddy-core" }
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }
 # The key-settling suite drives the port through its in-memory double (the testing part).
 tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
+# `tddy_rpc::Code` — the suite names the refusal's status code.
+tddy-rpc = { path = "../tddy-rpc" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

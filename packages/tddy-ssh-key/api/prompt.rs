@@ -5,7 +5,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use crate::outcome::AskpassOutcome;
+use super::outcome::AskpassOutcome;
+
+/// How many passphrases the operator is asked for before the start is refused. The loader's
+/// retry loop gives up after this many wrong answers in a row and refuses with
+/// [`KeyRefusal::WrongPassphrases`](super::key::KeyRefusal::WrongPassphrases).
+pub const MAX_PASSPHRASE_TRIES: usize = 3;
 
 /// How long the operator has to answer.
 ///

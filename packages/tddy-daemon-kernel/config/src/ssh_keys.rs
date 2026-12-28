@@ -3,7 +3,7 @@
 //! When the daemon loads a locked key into an ssh-agent after the operator typed its passphrase,
 //! it loads it with `ssh-add -t <lifetime>`. The config reads the lifetime as a plain, optional
 //! whole number of seconds; a negative or non-numeric value fails the config load, naming the
-//! setting. **What an unset value means is not decided here**: `tddy_ssh_key::KeyLifetime`
+//! setting. **What an unset value means is not decided here**: `tddy_ssh_key_api`'s `KeyLifetime`
 //! applies the eight-hour default (operator decision, 2026-12-09).
 //!
 //! Its own module so the daemon's config file, already far over its size budget, carries the field

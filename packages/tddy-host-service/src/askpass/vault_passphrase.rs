@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use tddy_accounts::{VaultPassphraseAsker, VaultPassphraseRequest};
-use tddy_ssh_key::AskpassOutcome;
+use tddy_ssh_key_api::api::AskpassOutcome;
 
 use super::AskpassEndpoint;
 use crate::host_prompts::{PromptAbout, PromptIssue, PromptKind, PromptOperation};
