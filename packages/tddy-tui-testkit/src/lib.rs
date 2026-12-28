@@ -5,5 +5,7 @@
 
 mod tui_testkit;
 
-pub use tddy_e2e_screen::{encode_resize, event_to_bytes, input_encoding, screen_parser, ScreenParser};
+pub use tddy_e2e_screen::{
+    encode_resize, event_to_bytes, input_encoding, screen_parser, ScreenParser,
+};
 pub use tui_testkit::TuiTestkit;
