@@ -12,6 +12,9 @@ too ([§ Lint](#lint)), and the required `Rust tests` and `Rust lint` checks are
 ([§ CI](#ci)). `Cargo.toml` and `Cargo.lock` stay the source of the crate graph (crate_universe reads
 them). Bazel needs no nix shell.
 
+**The web packages are joining it**: `tddy-react-commons` builds, type-checks and tests with Bazel
+([§ The web packages](#the-web-packages)); the rest of them, and the bundles, are still to come.
+
 Writing a crate's `BUILD.bazel`, and every lesson learned doing it, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
 reference for what is in place.
@@ -167,11 +170,15 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | File | What it holds |
 |---|---|
 | `.bazelversion` | The Bazel version bazelisk runs |
-| `MODULE.bazel` | rules_rust, the Rust toolchain, `toolchains_protoc` (prebuilt protoc) and crate_universe resolving `Cargo.lock` |
+| `MODULE.bazel` | rules_rust, the Rust toolchain, `toolchains_protoc` (prebuilt protoc), crate_universe resolving `Cargo.lock`, and Aspect's `rules_js` and `rules_ts` with TypeScript and the bun the web packages' tests run with |
 | `.bazelrc` | Strict action env, the shared caches, no convenience symlinks, `try-import user.bazelrc` |
 | `REPO.bazel` | Directories Bazel never loads: `target`, `node_modules`, `.worktrees`, nix profiles, `tmp` |
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
+| `bazel/web.bzl` | The `tddy_web_package` macro ([§ The web packages](#the-web-packages)) |
+| `pnpm-lock.yaml`, `scripts/web-lockfile.ts` | The lock Bazel reads the npm packages from, and the script that derives it from `bun.lock` and checks the two |
+| `scripts/web-install-scripts.json` | The npm packages that have an install script, and how each is covered |
+| `scripts/bazel-host-registry.sh` | Writes the npm registry of a host ([§ The npm registry of a host](#the-npm-registry-of-a-host)) |
 | `bazel/binaries.tsv`, `scripts/bazel-bins.sh` | The shipped binaries and the script that builds and stages them |
 | `scripts/bazel-test.sh`, `scripts/bazel-package.sh` | `./test` with cargo's arguments; the Bazel package of a Cargo package |
 | `.github/actions/bazel-setup` | What a CI job that builds binaries needs: `pkg-config`, the Bazel cache, the `ci` config |
@@ -179,11 +186,12 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | `bazel/linux_desktop_sysroot.bzl`, `bazel/linux-desktop-packages.json` | `tddy-desktop`'s own Linux sysroot ([The desktop sysroot](#the-desktop-sysroot)) |
 | `bazel/linux_sysroot.bzl`, `//bazel:linux_sysroot` | Pinned Debian Bullseye sysroot (`libpipewire-0.3`, `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`) for Linux build scripts (empty on macOS) |
 | `bazel/libclang.bzl`, `//bazel:libclang` | Pinned Debian Bullseye `libclang1-11` `.deb` bundle for `bindgen` on Linux (pure Python stdlib extractor; empty on macOS) |
-| `packages/<crate>/BUILD.bazel` | One call to `tddy_rust_crate` per crate on Bazel |
+| `packages/<crate>/BUILD.bazel` | One call to `tddy_rust_crate` per Rust crate on Bazel; `tddy_web_package` for a web package |
 | `bazel/acceptance/<node>.txt` | The labels each `#bazel-rust` PR made build and pass |
 | `scripts/bazel-acceptance.sh` | Checks acceptance lists outside nix |
 | `scripts/bazel-affected.ts` | Selects the targets a PR reaches plus their dependents, for the `Bazel` check ([§ CI](#ci)) |
 | `.github/workflows/bazel.yml` | The `Bazel` checks: `master` pushes, manual dispatches, and every ready pull request |
+| `.github/workflows/bazel-web.yml` | The `Web tests` check ([ci.md § Web tests](ci.md#web-tests)) |
 
 Bazel files are always named `BUILD.bazel`: macOS is case-insensitive, so a `BUILD` file would collide
 with a `build/` directory (`packages/tddy-service/build/` exists).

@@ -1,4 +1,4 @@
-# 2026-12-28: Bazel builds the first web package, npm packages included
+# 2026-12-28 — Bazel builds the first web package, npm packages included
 
 **Type:** Feature
 
