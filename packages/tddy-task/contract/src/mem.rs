@@ -95,9 +95,22 @@ impl Tasks for MemTasks {
         handle.set_running();
 
         let handle_for_body = Arc::clone(&handle);
+        let spawned_at = std::time::Instant::now();
+        let kind = spec.kind.clone();
         tokio::spawn(async move {
             let ctx = tddy_task_handle::TaskContext::new(Arc::clone(&handle_for_body));
             let terminal = body.run(ctx).await;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(
+                "/tmp/claude-1001/s/051275625462/scratchpad/flat-ports/task-terminals/memdbg.log",
+            ) {
+                use std::io::Write;
+                let _ = writeln!(
+                    f,
+                    "set_terminal kind={} body-ran-for={:?}",
+                    kind,
+                    spawned_at.elapsed()
+                );
+            }
             handle_for_body.set_terminal(terminal);
         });
         handle

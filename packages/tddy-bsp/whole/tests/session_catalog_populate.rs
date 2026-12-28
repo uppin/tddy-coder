@@ -77,10 +77,11 @@ async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yam
             },
         )
         .await;
+    let mut status = handle.status_watch();
     timeout(Duration::from_secs(5), async {
-        while !handle.status().is_terminal() {
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
+        let _ = status
+            .wait_for(tddy_task_api::api::TaskStatus::is_terminal)
+            .await;
     })
     .await
     .expect("populate task must terminate");

@@ -770,15 +770,16 @@ mod tests {
     }
 
     /// Bounded wait for the task to reach a terminal status. Returns false if it never does.
-    ///
-    /// Polls the status on a deadline rather than awaiting one watch wake: under the parallel
-    /// load of a full test binary the single wake of a watch send was observed to be delivered
-    /// seconds late, long after the body had finished. The budget, not the mechanism, is the
-    /// assertion.
     async fn reaches_terminal_within(task: &Arc<TaskHandle>, budget: std::time::Duration) -> bool {
+        let mut status = task.status_watch();
         tokio::time::timeout(budget, async {
-            while !task.status().is_terminal() {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            loop {
+                if status.borrow().is_terminal() {
+                    return;
+                }
+                if status.changed().await.is_err() {
+                    return;
+                }
             }
         })
         .await

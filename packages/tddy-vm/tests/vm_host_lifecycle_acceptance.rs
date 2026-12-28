@@ -34,16 +34,13 @@ fn the_build_box(manager: Arc<tddy_vm::VmManager>, processes: &TheProcesses) -> 
 }
 
 async fn wait_terminal(handle: &TaskHandle) -> TaskStatus {
-    // Polls on the deadline rather than awaiting one watch wake: under the parallel load of a
-    // full test binary the single wake of a watch send can be delivered seconds late, long
-    // after the body has finished.
+    let mut status = handle.status_watch();
     tokio::time::timeout(WAIT, async {
         loop {
-            let status = handle.status();
-            if status.is_terminal() {
-                return status;
+            if status.borrow().is_terminal() {
+                return status.borrow().clone();
             }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            status.changed().await.expect("status channel open");
         }
     })
     .await
