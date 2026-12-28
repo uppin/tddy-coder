@@ -134,6 +134,12 @@ pub enum SessionActionsError {
 
     #[error("session actions: manifest program `{program}` ({detail})")]
     CommandSpawn { program: String, detail: String },
+
+    #[error(
+        "session actions: no task source injected — the program's wiring must call \
+         set_tasks_factory before the first session action runs"
+    )]
+    TasksNotInjected,
 }
 
 /// Map a `SessionActionsError` to the appropriate CLI exit code.

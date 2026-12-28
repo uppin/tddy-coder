@@ -9,6 +9,15 @@ use tddy_session_actions::session_action_jobs::{
     SessionActionInvokeOptions, SessionActionInvokeOutcome, SessionActionJobRegistry,
     SessionActionJobsError, SessionActionWaitOutcome,
 };
+use tddy_task_contract::MemTasks;
+
+/// The fake task source the jobs run on: fresh registries per start, first injection wins,
+/// later ones are no-ops — every test in this file shares it.
+fn inject_mem_tasks() {
+    tddy_session_actions::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+        MemTasks::new(),
+    ));
+}
 
 fn unique_jobs_session_root(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -46,6 +55,7 @@ input_schema:
 /// PRD: registry loads under the session dir and supports terminal transitions (`running → completed`, etc.).
 #[test]
 fn job_registry_round_trip_load_and_terminal_transition() {
+    inject_mem_tasks();
     // Given
     let session = unique_jobs_session_root("registry");
 
@@ -57,6 +67,7 @@ fn job_registry_round_trip_load_and_terminal_transition() {
 /// PRD §2 (unit slice): timeout bookkeeping yields deterministic bounded waits (no flaky long sleeps).
 #[test]
 fn job_registry_timeout_bookkeeping_exposes_bounded_wait_deadline() {
+    inject_mem_tasks();
     // Given
     let session = unique_jobs_session_root("timeout_bookkeeping");
 
@@ -68,6 +79,7 @@ fn job_registry_timeout_bookkeeping_exposes_bounded_wait_deadline() {
 /// Green: blocking invoke returns `Ok(Blocking(Record { exit_code: … }))` after subprocess terminal state.
 #[test]
 fn invoke_blocking_returns_ok_with_exit_code_payload() {
+    inject_mem_tasks();
     // Given
     let session = unique_jobs_session_root("invoke_blocking_unit");
     write_fixture_unit_action(&session);
@@ -98,6 +110,7 @@ fn invoke_blocking_returns_ok_with_exit_code_payload() {
 /// Green: `wait(job_id, None)` resolves to a completed/failed terminal disposition (not `NotImplemented`).
 #[test]
 fn wait_without_timeout_returns_completed_disposition() {
+    inject_mem_tasks();
     // Given
     let session = unique_jobs_session_root("wait_unit");
     write_fixture_unit_action(&session);
@@ -132,6 +145,7 @@ fn wait_without_timeout_returns_completed_disposition() {
 /// Green: unknown job id on `stop` maps to [`SessionActionJobsError::UnknownJob`] (stable `unknown_job` code).
 #[test]
 fn stop_unknown_job_id_returns_structured_unknown_job_error() {
+    inject_mem_tasks();
     // Given
     let session = unique_jobs_session_root("stop_unknown_unit");
 

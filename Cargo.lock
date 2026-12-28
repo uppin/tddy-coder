@@ -14623,6 +14623,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-session-store",
  "tddy-task",
+ "tddy-task-contract",
  "tddy-testing-commons",
  "tempfile",
  "thiserror 2.0.18",

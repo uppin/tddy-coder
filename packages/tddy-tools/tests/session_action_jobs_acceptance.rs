@@ -23,6 +23,14 @@ fn write_sample_action(session: &Path, body: &str) {
     fs::write(dir.join("sleep-touch.yaml"), body).expect("write manifest");
 }
 
+/// The fake task source the jobs run on: fresh registries per start, first injection wins,
+/// later ones are no-ops — every test in this file shares it.
+fn inject_mem_tasks() {
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+        tddy_task_contract::MemTasks::new(),
+    ));
+}
+
 /// A session whose `sleep-touch` action runs a job the test holds: the job runs until the test
 /// [releases](HeldJobSession::release) it, then touches its sentinel and exits 17.
 ///
@@ -123,6 +131,7 @@ fn parse_record(outcome: SessionActionInvokeOutcome) -> Value {
 ///    after the subprocess exits — never report success (`exit_code` et al.) before sentinel exists.
 #[test]
 fn session_action_blocking_matches_legacy_semantics() {
+    inject_mem_tasks();
     // Given
     let held = session_with_a_held_sleep_touch_action();
     let session_dir = held.dir.clone();
@@ -165,6 +174,7 @@ fn session_action_blocking_matches_legacy_semantics() {
 /// 2. Async admission must return stable `jobId`, log paths existing before return, initial `running` status.
 #[test]
 fn session_action_async_returns_job_and_log_paths() {
+    inject_mem_tasks();
     // Given
     let held = session_with_a_held_sleep_touch_action();
     let session_dir = held.dir.clone();
@@ -229,6 +239,7 @@ fn session_action_async_returns_job_and_log_paths() {
 /// 3. Wait without timeout must surface completed/failed terminal semantics matching sync exit.
 #[test]
 fn session_action_wait_until_complete_without_timeout() {
+    inject_mem_tasks();
     // Given
     let held = session_with_a_held_sleep_touch_action();
     let session_dir = held.dir.clone();
@@ -274,6 +285,7 @@ fn session_action_wait_until_complete_without_timeout() {
 /// 4. Bounded wait surfaces `timed_out` while job stays running.
 #[test]
 fn session_action_wait_times_out_while_running() {
+    inject_mem_tasks();
     // Given
     let held = session_with_a_held_sleep_touch_action();
     let session_dir = held.dir.clone();
@@ -327,6 +339,7 @@ fn session_action_wait_times_out_while_running() {
 /// 5. Stop cancels/cooperatively terminates running job while logs remain readable.
 #[test]
 fn session_action_stop_cancels_running_job() {
+    inject_mem_tasks();
     // Given
     let held = session_with_a_held_sleep_touch_action();
     let session_dir = held.dir.clone();
@@ -372,6 +385,7 @@ fn session_action_stop_cancels_running_job() {
 /// 6. Stop after terminal state is classified `already_finished`/equivalent — no panic across crate boundary.
 #[test]
 fn session_action_stop_idempotent_after_terminal() {
+    inject_mem_tasks();
     // Given
     let held = session_with_a_held_sleep_touch_action();
     let session_dir = held.dir.clone();
@@ -433,6 +447,7 @@ fn session_action_stop_idempotent_after_terminal() {
 /// 7. Unknown `jobId` returns structured `unknown_job`, not unwind/panic across FFI boundary.
 #[test]
 fn session_action_unknown_job_returns_structured_error() {
+    inject_mem_tasks();
     // Given
     let held = session_with_a_held_sleep_touch_action();
     let session_dir = held.dir.clone();

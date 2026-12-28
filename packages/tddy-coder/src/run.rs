@@ -368,6 +368,12 @@ pub fn run_main(
         std::process::exit(1);
     }
 
+    // The task source behind session actions: fresh registries from this process, one per
+    // session dir, so `wait` / `stop` reuse the one `start` spawned the job on.
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+        tddy_task::TaskRegistryFactory,
+    ));
+
     // Validate args before any stderr redirect (daemon redirects stderr to a file).
     if args.remote {
         let recipe = args.recipe.as_deref().unwrap_or("free-prompting");

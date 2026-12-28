@@ -242,6 +242,12 @@ fn installed_languages() -> Result<index_client::ColdLanguages> {
 fn main() {
     let log_dest = init_logging();
 
+    // The task source behind session actions: fresh registries from this process, one per
+    // session dir, so `wait` / `stop` reuse the one `start` spawned the job on.
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+        tddy_task::TaskRegistryFactory,
+    ));
+
     let args = match Args::try_parse() {
         Ok(args) => args,
         Err(err) => {
