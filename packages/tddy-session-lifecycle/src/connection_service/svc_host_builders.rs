@@ -53,7 +53,7 @@ impl DaemonSessionHost {
             host_session_sockets,
             session_agent_clones,
             worktree_size_calculator,
-        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir, &cli_manager);
+        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir);
         let user_runner =
             std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 spawn_backend.clone(),
