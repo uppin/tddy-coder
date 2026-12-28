@@ -12,7 +12,7 @@ use tddy_task_api::api::TaskStatus;
 use crate::error::WorkflowError;
 use crate::read_changeset_on;
 use crate::session_actions::runtime::{
-    cancel_task_in_registry, schedule_async_log_mirror, session_tasks, start_manifest_async,
+    cancel_task_on, schedule_async_log_mirror, session_tasks, start_manifest_async,
     task_status_for_job, write_channel_logs,
 };
 use crate::session_actions::{
@@ -239,7 +239,7 @@ fn try_advance_running_job(
     let tasks = session_tasks(session_dir)?;
     let Some(status) = task_status_for_job(tasks.as_ref(), &job.task_id)? else {
         return Err(SessionActionJobsError::JobState(format!(
-            "task {} not found in registry",
+            "task {} not found in the session's task source",
             job.task_id
         )));
     };
@@ -396,7 +396,7 @@ pub(crate) fn stop_session_action_job(
                 return Ok(SessionActionStopOutcome::AlreadyFinished);
             }
             let tasks = session_tasks(session_dir)?;
-            cancel_task_in_registry(tasks.as_ref(), &job.task_id);
+            cancel_task_on(tasks.as_ref(), &job.task_id);
             for _ in 0..500 {
                 if try_advance_running_job(fs, session_dir, &job_dir, &mut job)? {
                     return Ok(SessionActionStopOutcome::Stopped);

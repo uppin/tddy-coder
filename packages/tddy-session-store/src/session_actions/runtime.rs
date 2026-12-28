@@ -200,6 +200,6 @@ pub fn task_status_for_job(
 }
 
 /// Request cancellation through the session's task source.
-pub fn cancel_task_in_registry(tasks: &dyn Tasks, task_id: &str) -> bool {
+pub fn cancel_task_on(tasks: &dyn Tasks, task_id: &str) -> bool {
     block_on(tasks.cancel_task(&TaskId(task_id.to_string())))
 }
