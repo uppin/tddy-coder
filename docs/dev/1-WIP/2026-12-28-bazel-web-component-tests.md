@@ -31,7 +31,7 @@
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
 - [ ] Implement production code making tests pass
-- [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
+- [x] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
 - [ ] Wrap documentation
 
@@ -109,10 +109,10 @@ Unchanged: the specs keep running without the compiler.
 
 ## Scope
 
-- [ ] Find out whether a package can use 14.5.4 (the version in the lock) with the checksums given by hand; the rules list up to 14.5.2
+- [x] Find out whether a package can use 14.5.4 (the version in the lock) with the checksums given by hand; the rules list up to 14.5.2
 - [ ] Give each run its own profile folder and port; no network
-- [ ] Share the two drivers session-web takes from terminal-web as a test-only target
-- [ ] Choose group size by measurement: a run pays Vite and Electron once per group
+- [x] Share the two drivers session-web takes from terminal-web as a test-only target
+- [x] Choose group size by measurement: a run pays Vite and Electron once per group
 - [ ] Deal groups to shards by the time they took last
 - [ ] Count results: the number of tests must equal what `web.yml` ran
 - [ ] Every acceptance test passes
@@ -134,10 +134,10 @@ See *Responsibility*.
 
 ## Implementation Milestones
 
-1. [ ] Find out whether a package can use 14.5.4 (the version in the lock) with the checksums given by hand; the rules list up to 14.5.2
+1. [x] Find out whether a package can use 14.5.4 (the version in the lock) with the checksums given by hand; the rules list up to 14.5.2
 2. [ ] Give each run its own profile folder and port; no network
-3. [ ] Share the two drivers session-web takes from terminal-web as a test-only target
-4. [ ] Choose group size by measurement: a run pays Vite and Electron once per group
+3. [x] Share the two drivers session-web takes from terminal-web as a test-only target
+4. [x] Choose group size by measurement: a run pays Vite and Electron once per group
 5. [ ] Deal groups to shards by the time they took last
 6. [ ] Count results: the number of tests must equal what `web.yml` ran
 
@@ -158,6 +158,22 @@ See *Responsibility*.
 `Bazel`
 
 - every component suite passes 20 runs in a row
+
+## Measurements
+
+On a shared 16-core host with a load of 30 to 40.
+
+Group size, the 25 specs of tddy-hosts-web, one group at a time:
+
+| Specs in a group | Groups | All groups | Longest group |
+|---|---|---|---|
+| 5 | 5 | 284 s | 58 s |
+| 10 | 3 | 261 s | 114 s |
+| 25 | 1 | 212 s | 210 s |
+
+Ten is kept: a cold run and the rerun for one changed spec are about as cheap with five, within the noise.
+
+Four groups of tddy-workspace-web on four cores: 325 s two at a time, 236 s four at a time.
 
 ## Decisions & Trade-offs
 

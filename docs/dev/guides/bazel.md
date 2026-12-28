@@ -175,8 +175,9 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | `REPO.bazel` | Directories Bazel never loads: `target`, `node_modules`, `.worktrees`, nix profiles, `tmp` |
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
-| `bazel/web.bzl` | The `tddy_web_package` macro and the `tddy_web_bundle` rule ([§ The web packages](#the-web-packages)) |
+| `bazel/web.bzl` | The `tddy_web_package` macro, the `tddy_component_tests` macro and the `tddy_web_bundle` rule ([§ The web packages](#the-web-packages)) |
 | `bazel/web-bundle-driver.mjs`, `//bazel:web-bundle-driver` | The driver the bundle action runs: Vite, the build id from the sources ([§ The web packages](#the-web-packages)) |
+| `bazel/web-component-driver.mjs`, `//bazel:web-component-driver` | The driver one component test runs: one Cypress process for the group's specs ([§ The web packages](#the-web-packages)) |
 | `scripts/bazel-web-dist.sh` | Stages a writable copy of the built bundle where `./install` and the packaging read it |
 | `pnpm-lock.yaml`, `scripts/web-lockfile.ts` | The lock Bazel reads the npm packages from, and the script that derives it from `bun.lock` and checks the two |
 | `scripts/web-install-scripts.json` | The npm packages that have an install script, and how each is covered |
@@ -315,6 +316,25 @@ of npm packages below `node_modules`, which carry no tag.
 - **`:code_for_tests`** is the same code, `testonly`: how the code of one package reaches the tests of another.
 - **`:unit`** runs the tests with the bun that `MODULE.bazel` pins, and fails when a test file did not run. What only
   the tests need goes into `test_deps`, `npm_test_deps` and `test_data`, so that `:code` does not hand it on.
+
+`tddy_component_tests` (also `bazel/web.bzl`) declares one component test per group of the package's
+Cypress specs (`component-<n>`, [ci.md § Web checks](ci.md#web-checks)). One group is one Cypress
+process: it starts Vite and the browser once and runs up to ten specs, through the driver
+`bazel/web-component-driver.mjs`, which gives the run its own profile and cache folder below
+`TEST_TMPDIR`, its own free port, its own Xvfb display on Linux (when there is no display), no
+retries, and one JUnit file with a suite per spec; it fails when a test failed, or a spec of the group
+did not run or ran zero tests. Every run has the environment the packages' `cypress:component` scripts
+set (`CYPRESS_DISABLE_REACT_COMPILER=1` and the Electron flags). A group's spec, support and config
+files reach the test through a `js_library` of their own (`component-<n>_files`): the tag
+`block-network`, which the test carries, also marks the copy actions of the target that has it, and
+those would conflict with the copies `:code` makes of the same files. A group takes the package's
+spec files of that group, the cypress support, the two configs, the `:code_for_tests` of the package
+and of the packages in `deps` (with the node_modules links the imports resolve through), and the npm
+packages the Vite config and the specs resolve. `scripts/web-component-groups.ts` cuts the specs with
+the same group size (ten; `scripts/bazel-web-cluster.test.ts` keeps the two equal) and deals the
+groups to the shards of `Web test shard`. The Cypress program is the one of `MODULE.bazel`
+(`aspect_rules_cypress`, with the checksum of each platform given by hand). Every target carries the
+tags `web` and `component`; the check `Web tests` leaves them out.
 
 `tddy_web_bundle` (also `bazel/web.bzl`) builds the dashboard bundle as one target,
 `//packages/tddy-web:dist`. It runs Vite once, as one action with declared inputs, under the Node that

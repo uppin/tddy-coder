@@ -203,7 +203,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
 | `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), and the guard over the whole graph | |
 | `Web build` | the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; see [Web tests](#web-tests) | |
-| `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
+| `Web test shard 1/4`…`4/4` | the component groups of the affected packages, dealt across four shards (`bazel-web.yml`); see [Web tests](#web-tests) | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
 
 **`Rust build (shipped)` builds the deployment set the VM chain leg installs**; the shipped binaries the snapshot
@@ -255,32 +255,46 @@ the only thing keeping two tests apart. The guard test `livekit_tests_use_unique
 
 ## Web checks
 
-Every JS workspace package in the root `package.json` `workspaces` is tested by one
-workflow, `.github/workflows/web.yml`, and type-checked, bundled and guarded by the Bazel checks
-`Web lint` and `Web build` (`bazel-web.yml`, [Web tests](#web-tests)); the Storybook is built by
-`.github/workflows/storybook.yml`. None names a package: `scripts/web-ci.ts` discovers them from
-`workspaces` and each package's own `package.json`, so adding a package needs no CI edit.
+Every JS workspace package in the root `package.json` `workspaces` builds, type-checks, tests and
+bundles with Bazel, in the checks `Web lint`, `Web build` and `Web tests` of
+`.github/workflows/bazel-web.yml` ([Web tests](#web-tests)); the Storybook is built by
+`.github/workflows/storybook.yml`. The one workflow that still runs a suite of its own is
+`.github/workflows/web.yml`, which runs the two suites no Bazel target runs: the Cypress component
+specs of tddy-livekit-rpc-web, which start Rust programs, and the bun test of
+tddy-rust-typescript-tests, which reads the dashboard bundle and `tddy-coder`.
 
 | Check | What it runs |
 |-------|--------------|
-| `Web lint` | the Bazel web check beside `Web tests`: every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
-| `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style; the shard fixtures that need the bundle run `bun scripts/web-ci.ts build`, the same Vite build, in the checkout |
-| `Web tests shard i/3` | this shard's share of the affected packages' suites |
+| `Web lint` | every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
+| `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style; the suite that needs the bundle runs `bun scripts/web-ci.ts build`, the same Vite build, in the checkout |
+| `Web test plan` | which shards a pull request starts (scripts/web-component-groups.ts); a few seconds, no Bazel |
+| `Web tests` | every Bazel web target except the component groups: the declarations' tests (bun `:unit`) of every package |
+| `Web test shard i/4` | this shard's component groups, of the affected packages only |
+| `Web suites that need a Rust program` | the two rust-backed suites of `web.yml`, when the pull request reaches them |
 | `Storybook build` | `build-storybook` of the package named by `STORYBOOK_PACKAGE` in `storybook.yml`, when that package is affected |
 
-All four sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
+All sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
 
-**What a package declares.** `build:ci` (the Vite build the shards that need the bundle run), `test:ci` (its unit suites, writing JUnit XML under `reports/junit/`), `cypress:component:ci` (its specs under `cypress/component/` are discovered and dealt to the shards), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
+**Component groups.** Every package with Cypress component specs except tddy-livekit-rpc-web calls
+`tddy_component_tests` in its `BUILD.bazel` ([bazel.md](bazel.md#the-web-packages)). One group is one
+Bazel test: a Cypress process that starts Vite and the browser once and runs up to ten specs. A
+group never mixes packages, so a change of one spec reruns one group.
 
-**Affected packages.** Each shard runs `scripts/web-ci.ts plan`, which asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `storybook.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`.
+**What a package declares.** `build:ci` (the Vite build the rust-backed suite that needs the bundle runs), `test:ci` (its unit suites — a Bazel target runs them, and the rust-backed job runs `test:ci` of tddy-rust-typescript-tests, which has no Bazel target), `cypress:component:ci` (the specs under `cypress/component/`; tddy-livekit-rpc-web's run in `web.yml`), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
+
+**Affected packages.** The plan job asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `storybook.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`. The component shards also count what only the component tests are built from (`COMPONENT_TEST_INPUTS`; the Storybook is built without it): `MODULE.bazel`, `.bazelrc`, `.bazelversion`, `pnpm-lock.yaml`, `bazel/web.bzl`, the two drivers in `bazel/`, `bazel-web.yml` and `scripts/web-component-groups.ts`.
 
 **Pre-bundled dependencies.** Every package's `vite.config.ts` takes its `optimizeDeps` from `scripts/vite-prebundle.ts`: the specs, support files and sources as scan entries, and the heavy dependencies the package can resolve as `include`. Without it, Vite under Cypress could meet a dependency mid-run, re-optimise and reload, and the spec in flight failed with "Failed to fetch dynamically imported module …/cypress/support/component.ts".
 
-**When a dependency still escapes the pre-bundle.** The same file's `prebundleDiagnostics()` plugin, in every package's `vite.config.ts`, names it. Cypress keeps the Vite dev server's own output out of the job log, so the plugin prints its own lines on stderr, all prefixed `[vite-prebundle] <package>:` — one `watching the dependency optimiser` line per dev server, then `dependency discovered mid-run: <name> (<resolved path>)` for each dependency the pre-bundle missed, `re-optimised and reloading the page; dependencies discovered mid-run: <names>` for the reload that kills the spec in flight, and a copy of any Vite optimiser warning or error (a failed scan, for one). The shard also writes them to `reports/vite-prebundle/<package>.log`, uploaded as `vite-prebundle-web-shard-i`. To diagnose a red shard that failed at spec load, grep its "Run this shard's suites" log for `[vite-prebundle]`, then add the named dependency to `PREBUNDLED` (or its importer to the scanned `entries`). The plugin only observes; it never fails a run.
+**When a dependency still escapes the pre-bundle.** The same file's `prebundleDiagnostics()` plugin, in every package's `vite.config.ts`, names it. Cypress keeps the Vite dev server's own output out of the job log, so the plugin prints its own lines on stderr, all prefixed `[vite-prebundle] <package>:` — one `watching the dependency optimiser` line per dev server, then `dependency discovered mid-run: <name> (<resolved path>)` for each dependency the pre-bundle missed, `re-optimised and reloading the page; dependencies discovered mid-run: <names>` for the reload that kills the spec in flight, and a copy of any Vite optimiser warning or error (a failed scan, for one). To diagnose a red group that failed at spec load, grep the shard's run log for `[vite-prebundle]`, then add the named dependency to `PREBUNDLED` (or its importer to the scanned `entries`). The plugin only observes; it never fails a run.
 
-**Sharding.** The affected packages are sorted by name; unit suites go whole to shard `index mod 3`, and every affected package's component specs are pooled, sorted and dealt one by one the same way. A shard installs Cypress, builds Rust fixtures or pulls the LiveKit image only when its own share needs them. A shard with nothing to run passes without running anything. Each shard publishes its JUnit XML as a `web shard i report` check (not the job's name) and uploads it as `junit-web-shard-i`.
+**Sharding.** `scripts/web-component-groups.ts` cuts every package's specs, in sorted order, into groups of ten, and deals the groups to four shards, each group whole, so that the shards hold about as many specs as one another. The plan job prints the shards a pull request starts: the ones that hold a group of an affected package — a pull request that reaches no package with component specs starts none. A shard runs its groups with one Bazel invocation, two at a time on the 4-core runner, and publishes the JUnit XML of its groups with the check's own annotations.
 
-`scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the three shard checks and no build or lint of its own, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests`, `storybook.yml` with `Storybook build`.
+Two at a time is a choice with margin. Four groups of tddy-workspace-web, held to four cores of a busy
+16-core host (load about 35), took 325 s two at a time and 236 s four at a time, and each group took up
+to 154 s and 233 s. All passed both ways. Longer groups leave less room below the specs' own timeouts.
+
+`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with only the rust-backed suites, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards, `storybook.yml` with `Storybook build`.
 
 ## Web-only and docs-only PRs
 
@@ -297,7 +311,7 @@ classifier is consulted only for PRs.
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
 | `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped and the web shards staging their Rust binaries from the `snapshot` release |
-| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip. `Web lint` runs: it builds no Rust |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the component shards and the rust-backed suites of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip. `Web lint` runs: it builds no Rust |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
 CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
@@ -437,19 +451,29 @@ The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `
 ## Web tests
 
 `Web tests` (`.github/workflows/bazel-web.yml`) runs the targets tagged `web` of the packages that call
-`tddy_web_package` ([bazel.md](bazel.md#the-web-packages)). It compiles no Rust and loads no Rust package.
+`tddy_web_package` ([bazel.md](bazel.md#the-web-packages)), the component groups left out — they run in
+its shards. It compiles no Rust and loads no Rust package.
 
 Beside it in the same workflow, `Web lint` type-checks the packages and runs the dependency guard, and
 `Web build` builds the dashboard bundle `//packages/tddy-web:dist` — the same target the production
 desktop app embeds and the releases ship — and checks that it holds its entry document, script and style.
 
-It has a workflow of its own, on the same GitHub-hosted runners as every other check. It shares no job, cache entry or
-queue with the Rust checks, and may hold six of the account's twenty concurrent jobs at most
-(`scripts/bazel-web.test.ts`).
+The component groups ([Web checks](#web-checks)) run in the jobs `Web test shard i of 4`. The plan job
+works the affected packages out of the pull request's diff with `scripts/web-component-groups.ts` and
+starts only the shards that hold a group of one of them. A shard runs its groups with one
+`scripts/bazel-run.sh test --keep_going`, two groups at a time on the 4-core runner ([Web checks](#web-checks)).
 
-A run starts from the newest cache entry of `master` and the newest one of its own branch. It saves its
-own results and those of the branch as the next entry, without what `master`'s holds, also when a test failed. `scripts/bazel-cache.ts results-retention` deletes the entries that
-a newer one replaces.
+It has a workflow of its own, on the same GitHub-hosted runners as every other check. It shares no job, cache entry or
+queue with the Rust checks. All jobs of the account count against one limit of twenty at a time, so this
+workflow may hold ten of them at most (`scripts/bazel-web.test.ts`).
+
+`Web tests` starts from the newest cache entry of `master` and the newest one of its own branch, and saves its
+results as the next entry, also when a test failed; a pull request's entry leaves out what master's holds. A
+shard starts from the entry of `Web tests` on master — the downloads and the code of every package — then from
+the newest entry of its shard on master, then from its own earlier one. It saves its results, without what the
+entry of `Web tests` holds, as the next entry of its shard, also when a test failed, never when the run was
+cancelled. `scripts/bazel-cache.ts results-retention` deletes the entries that a newer one of the same ref and
+shard replaces, the ones of closed pull requests, and the oldest when all caches together are too large.
 
 ## Generated code
 
