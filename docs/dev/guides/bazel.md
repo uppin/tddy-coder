@@ -1,7 +1,7 @@
 # Bazel build of the Rust crates
 
 Bazel builds all of the Rust in this repository, on hosts and in CI; nothing builds it with cargo. **Bazel builds the shipped command-line binaries** — in
-`./release`, the `Rust build` CI job and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
+`./release`, the `Rust build` CI job and the fixtures of the web suites that need Rust ([§ Building binaries](#building-binaries)) —
 and **the developer commands**: `./test`, `./verify`, the binaries `./web-dev`, `./desktop-dev` and
 `./run-index-daemon` start, and `./snapshot-mode build-local`
 ([§ Tests and launchers](#tests-and-launchers)) — **including the Tauri application itself**: the
@@ -335,6 +335,18 @@ the same group size (ten; `scripts/bazel-web-cluster.test.ts` keeps the two equa
 groups to the shards of `Web test shard`. The Cypress program is the one of `MODULE.bazel`
 (`aspect_rules_cypress`, with the checksum of each platform given by hand). Every target carries the
 tags `web` and `component`; the check `Web tests` leaves them out.
+
+Ten specs in a group is a measured choice: the 25 specs of tddy-hosts-web, one group at a time, on a shared
+16-core host with a load of 30 to 40.
+
+| Specs in a group | Groups | All groups | Longest group |
+|---|---|---|---|
+| 5 | 5 | 284 s | 58 s |
+| 10 | 3 | 261 s | 114 s |
+| 25 | 1 | 212 s | 210 s |
+
+One changed spec repeats its whole group, so large groups cost more on a small change, and small ones start Vite
+and the browser more often. Five and ten are equal within the noise.
 
 `tddy_web_bundle` (also `bazel/web.bzl`) builds the dashboard bundle as one target,
 `//packages/tddy-web:dist`. It runs Vite once, as one action with declared inputs, under the Node that

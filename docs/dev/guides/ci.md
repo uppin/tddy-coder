@@ -124,7 +124,9 @@ two of them, and compiles only what neither holds:
 - **Size.** What the whole workspace needs is 4.4 GB, 1.1 GB in the Actions cache. A pull request's entry holds only
   what its change made Bazel compile: 93 MB and, after its next commit, 213 MB for one that selected every Rust target
   (#1481, 2026-12-28). Such a run spends five to six minutes in Bazel with these entries, over one of them on the analysis,
-  and most of the rest in the longest chain of crates that depend on each other. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
+  and most of the rest in the longest chain of crates that depend on each other. A run whose results are all kept already
+  (#1524, 2026-12-28, the same commit again) ran no action: 3,329 results came from the cache, Bazel took 124 s and the
+  whole compile job 4 min 22 s, against 223 s and 5 min 44 s for the run before with 67 actions. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
   to 8.5 GB in all ([below](#superseded-entries)).
 
 **The lint and the tests keep their results too** (one entry for each shard, such as
@@ -170,8 +172,8 @@ from it is going, and is the first to go above 8.5 GB.
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
 result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.
 
-Every check on this page but the changed-code steps, the CI script tests, `Release build` and `Web tests` is
-switched off, and comes back one PR at a time
+Every check on this page but the changed-code steps, the CI script tests, `Release build` and the web checks of
+`bazel-web.yml` is switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
 they are when switched on. To run them on a branch, start the workflow by hand:
 
@@ -207,7 +209,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
 
 **`Rust build (shipped)` builds the deployment set the VM chain leg installs**; the shipped binaries the snapshot
-packaging and desktop jobs collect come from the check `Release build`, and a web-only PR's web shards stage
+packaging and desktop jobs collect come from the check `Release build`, and a web-only PR's suites that need Rust stage
 binaries from the snapshot that check feeds. The suites
 that exec a workspace binary by path reach it through
 [`tddy-workspace-bins`](../../../packages/tddy-workspace-bins/src/lib.rs)
@@ -269,7 +271,7 @@ tddy-rust-typescript-tests, which reads the dashboard bundle and `tddy-coder`.
 | `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style; the suite that needs the bundle runs `bun scripts/web-ci.ts build`, the same Vite build, in the checkout |
 | `Web test plan` | which shards a pull request starts (scripts/web-component-groups.ts); a few seconds, no Bazel |
 | `Web tests` | every Bazel web target except the component groups: the declarations' tests (bun `:unit`) of every package |
-| `Web test shard i/4` | this shard's component groups, of the affected packages only |
+| `Web test shard i of 4` | this shard's component groups; it starts when one of them is of an affected package, and the groups that no change reaches come from the cache |
 | `Web suites that need a Rust program` | the two rust-backed suites of `web.yml`, when the pull request reaches them |
 | `Storybook build` | `build-storybook` of the package named by `STORYBOOK_PACKAGE` in `storybook.yml`, when that package is affected |
 
@@ -302,7 +304,7 @@ The build gate classifies every `pull_request` run into one of three **CI modes*
 **cumulative** changed-file list — every file changed between the merge-base with `master` and the
 PR head (`scripts/ci-web-only.ts --master origin/master --head <sha>`, printed beside `build` and
 `profile` as `needs.gate.outputs.mode`). The whole stack decides the mode: a frontend-only PR
-stacked on an unmerged Rust-changing PR classifies `full` — the master snapshot its web shards
+stacked on an unmerged Rust-changing PR classifies `full` — the master snapshot its web suites
 would use lacks the parent's Rust changes — while a stack that is web-only all the way down keeps
 the fast path. A push to `master` or a manual dispatch is always `full` — the
 classifier is consulted only for PRs.
@@ -851,7 +853,7 @@ only its final binaries leave the jobs:
   binaries — the same command and cache — and the desktop jobs only wrap it.
 - `Rust build (shipped)` (`ci.yml`) builds only the `dist` set in the gate's
   profile, for the VM tests to install.
-- The web shards build their `tddy-coder` / `echo_server` fixtures with
+- The web suites that need Rust build their `tddy-coder` / `echo_server` fixtures with
   `scripts/bazel-bins.sh --profile release` and point the suites at them through
   `TDDY_WORKSPACE_BIN_DIR`.
 
@@ -980,7 +982,7 @@ frontend-only work never compiles Rust
 
 - **`on`** fetches the newest green-master snapshot (the § Snapshot release
   above), verifies its `SHA256SUMS`, and stages it into the per-host cache
-  `~/.cache/tddy/snapshots/<sha>/` — the same layout the web shards stage, so
+  `~/.cache/tddy/snapshots/<sha>/` — the same layout those web suites stage, so
   the cache dir serves as `TDDY_WORKSPACE_BIN_DIR` and as the daemon's sibling
   directory without copying anything into `target/`. It then records the SHA in
   the gitignored `.tddy/snapshot-mode` and writes the cargo and Bazel wrappers in

@@ -2,7 +2,8 @@
 
 **Status:** Complete on Linux: every crate of the workspace has a `BUILD.bazel`, no test is left out, and
 Bazel is the only thing that builds the workspace's Rust. Every web package type-checks and runs its unit
-tests with Bazel too; the bundles and the Cypress specs are not on it yet. The macOS build of `tddy-desktop` has not been run.
+tests and its Cypress component specs with Bazel too, and the dashboard bundle is built by it; the Storybook
+bundle and the suites that start Rust programs are not on it yet. The macOS build of `tddy-desktop` has not been run.
 
 A build of the Rust workspace **without nix**. Bazel is the only thing that builds this repository's
 Rust: the shipped command-line binaries, what the developer commands run, and CI's tests and lint
@@ -13,7 +14,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 ## What a developer gets
 
 - `./release` builds the shipped binaries with Bazel and leaves them in `target/release` under their Cargo names,
-  on a host with neither nix nor bun. So do the `Rust build` jobs of CI and the fixtures of the web test shards.
+  on a host with neither nix nor bun. So do the `Rust build` jobs of CI and the fixtures of the web suites that need Rust.
   `bazel/binaries.tsv` is the one list of which target builds which binary.
 - `./test` and `./verify` run Rust tests with Bazel, taking cargo's arguments (`-p`, `--test`, `--lib`, a test
   name, what follows `--`), on a host with neither nix nor cargo; the output is in `.verify-result.txt` and a name
@@ -121,8 +122,9 @@ own, so two runs of one test can be alive at once.
 ## The web packages
 
 All 18 web packages are on Bazel, with Aspect Build's JavaScript and TypeScript rules
-([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The Storybook bundle and the Cypress specs
-are not yet, nor is `tddy-rust-typescript-tests`, whose tests start Rust programs. `bun install` stays what
+([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The Storybook bundle is
+not yet, nor are the component specs of `tddy-livekit-rpc-web` and the tests of `tddy-rust-typescript-tests`, which
+start Rust programs. `bun install` stays what
 developers and the Vite dev servers run.
 
 **What a web package ships depends only on the type declarations of the other web packages.** Their code
@@ -141,6 +143,9 @@ The targets of a web package:
   none, and `scripts/bazel-web-packages.test.ts` lists them; the list may only get shorter.
 - `:unit` runs the package's tests with a bun that `MODULE.bazel` pins by checksum, and fails when one
   of the package's test files did not run.
+- `:component-<n>` runs up to ten of the package's Cypress component specs in one browser, with the Cypress
+  program that `MODULE.bazel` pins by checksum. It fails when a spec did not run or held no test, and no test is
+  tried twice. A change repeats only the groups it reaches.
 
 **The dashboard bundle is one target, `//packages/tddy-web:dist`.** The desktop app embeds it and the releases
 ship it, from the same build as the Rust binaries: `./release --desktop`, `publish.sh --build` and the release
@@ -158,8 +163,8 @@ registry then answers every npm download, and when it does not answer, the downl
 falls back to the public registry
 ([guide § The npm registry of a host](../../dev/guides/bazel.md#the-npm-registry-of-a-host)).
 
-CI runs the same targets in the checks **`Web lint`** (the type checks and the guard), **`Web build`** (the dashboard bundle) and **`Web tests`**, on the same GitHub-hosted runners as every
-other check, in a workflow of its own
+CI runs the same targets in the checks **`Web lint`** (the type checks and the guard), **`Web build`** (the dashboard bundle) **`Web tests`** (the unit tests)
+and **`Web test shard`** 1 to 4 (the component specs), on the same GitHub-hosted runners as every other check, in a workflow of its own
 ([ci.md § Web tests](../../dev/guides/ci.md#web-tests)). They are not required checks, and they
 share no job, cache entry or queue with the Rust checks.
 
