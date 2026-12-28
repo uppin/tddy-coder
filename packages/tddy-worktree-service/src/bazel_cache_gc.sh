@@ -183,9 +183,8 @@ cache_mb() {
   printf '%s\n' "$((total / 1024))"
 }
 
-# Lower the maximum age step by step until <cache> fits <limit_mb>, deleting what is older. A step
-# that is not shorter than the age <applied> already is is skipped, and what the last $IN_USE_MINUTES
-# minutes used is never deleted: when the cache still does not fit, say so and end with success.
+# Lower the maximum age, <applied> minutes so far, step by step until <cache> fits <limit> MB. What the
+# last $IN_USE_MINUTES minutes used stays: a cache that is still too large then is reported, not an error.
 trim_to_size() {
   cache=$1
   limit=$2
@@ -195,7 +194,7 @@ trim_to_size() {
     [ "$step" -lt "$applied" ] || continue
     [ "$(cache_mb "$cache")" -gt "$limit" ] || return 0
     if [ -z "$said" ]; then
-      say "the disk cache is over its $limit MB size limit: deleting entries by age down to $step minutes"
+      say "the disk cache is over its $limit MB size limit: deleting the least recently used entries"
       said=1
     fi
     delete_older_than "$cache" "$step"

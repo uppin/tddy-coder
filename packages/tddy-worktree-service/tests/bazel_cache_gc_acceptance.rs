@@ -222,6 +222,17 @@ fn a_trim_keeps_entries_for_two_days_unless_told_otherwise() {
 }
 
 #[test]
+fn a_trim_deletes_old_half_written_entries_too() {
+    let host = ABazelHost::new();
+    let abandoned = host.a_disk_cache_entry("tmp/abandoned", 49 * HOUR);
+    let running = host.a_disk_cache_entry("tmp/running", Duration::ZERO);
+
+    host.gc(&["trim"]).succeeded();
+
+    assert_eq!((abandoned.exists(), running.exists()), (false, true));
+}
+
+#[test]
 fn a_trim_below_the_free_disk_floor_keeps_only_what_is_in_current_use() {
     // Given 19 GB free under the 20 GB floor
     let host = ABazelHost::new().with_free_disk_gb(19);
