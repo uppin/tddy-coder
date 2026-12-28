@@ -1125,7 +1125,11 @@ mod tests {
             tddy_fs_testing::disk_fs(),
         )
         .with_recipe_resolver(resolver);
-        let backend = SharedBackend::stub();
+        let backend = SharedBackend::from_arc(Arc::new(crate::test_support::ScriptedBackend::new(
+            "stub",
+            "",
+            vec![],
+        )));
         p.start_workflow(
             backend,
             tmp.clone(),

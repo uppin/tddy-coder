@@ -386,11 +386,9 @@ impl CodingBackend for SpecBackend {
     }
 }
 
-impl SharedBackend {
-    /// The simulated-response test backend (`--agent stub`), shared: what tests built as
-    /// `SharedBackend::from_any(AnyBackend::Stub(StubBackend::new()))` before `AnyBackend` was
-    /// deleted. Its `name()` is `stub`.
-    pub fn stub() -> Self {
-        Self::from_arc(Arc::new(StubBackend::new()))
-    }
+/// The simulated-response test backend (`--agent stub`), shared: what tests built as
+/// `SharedBackend::from_any(AnyBackend::Stub(StubBackend::new()))` before `AnyBackend` was
+/// deleted. Its `name()` is `stub`.
+pub fn stub_shared_backend() -> SharedBackend {
+    SharedBackend::from_arc(Arc::new(StubBackend::new()))
 }

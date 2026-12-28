@@ -26,7 +26,7 @@ pub mod usage_tap;
 // The storage layer's interface and the tool-call channels a backend reports through, named at the
 // `crate::` paths these modules used inside `tddy-core`.
 use tddy_session_store_api::api::error;
-use tddy_toolcall::toolcall;
+use tddy_toolcall_api::api as toolcall;
 
 pub use backend::acp_driver::{
     AcpAgentCommand, AcpAgentHooks, AcpDriver, AcpSession, AcpStopReason, AcpToolStatus,
@@ -39,7 +39,7 @@ pub use backend::headless_driver::{
 };
 pub use backend::{
     kill_running_turns, recipe_cli_name_from_selection_label, spawn_codex_oauth_login_on,
-    toml_route_overrides, workflow_recipe_selection_question, AgentOutputSink,
+    stub_shared_backend, toml_route_overrides, workflow_recipe_selection_question, AgentOutputSink,
     ClarificationQuestion, CodingBackend, InMemoryToolExecutor, InvokeRequest, InvokeResponse,
     MockBackend, ProcessToolExecutor, QuestionOption, RemoteToolEnv, RunningGroup, SessionMode,
     SharedBackend, StubBackend, ToolExecutor, CODEX_DEFAULT_CLI_BINARY,

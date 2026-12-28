@@ -8,11 +8,12 @@ pub mod workflow;
 
 // The backend, changeset, storage layer and tool-call channels the engine runs over, named at the
 // `crate::` paths these modules used inside `tddy-core`.
-use tddy_agent_backend::{backend, SharedBackend};
+use backend::SharedBackend;
+use tddy_agent_backend_api::api::backend;
 use tddy_changeset_api::api::{changeset, session_lifecycle, store};
 use tddy_session_store_api::api::error;
 use tddy_session_store_api::api::error::{ParseError, WorkflowError};
-use tddy_toolcall::toolcall;
+use tddy_toolcall_api::api as toolcall;
 
 pub use workflow::{
     engine::WorkflowEngine,

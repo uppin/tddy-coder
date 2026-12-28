@@ -7,12 +7,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::backend::CodingBackend;
+use crate::backend::{CodingBackend, InvokeRequest, InvokeResponse};
 use crate::workflow::graph::{Graph, GraphBuilder};
 use crate::workflow::hooks::RunnerHooks;
 use crate::workflow::ids::{GoalId, WorkflowState};
 use crate::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
 use tddy_graph::task::EndTask;
+use tddy_session_store_api::api::error::BackendError;
 
 /// A minimal linear recipe: `a -> b -> c -> end`. `goal_instructions` returns distinctive text.
 #[derive(Debug, Clone, Copy, Default)]
@@ -98,5 +99,46 @@ impl WorkflowRecipe for LinearTestRecipe {
         _session_dir: &Path,
     ) -> Result<(), String> {
         Ok(())
+    }
+}
+
+/// A backend whose every turn performs the scripted `(to, provisional)` transitions through the
+/// process-global transition handler, as a real agent would via `tddy-tools transition`.
+pub struct ScriptedBackend {
+    name: &'static str,
+    output: &'static str,
+    transitions: Vec<(String, bool)>,
+}
+
+impl ScriptedBackend {
+    pub fn new(name: &'static str, output: &'static str, transitions: Vec<(String, bool)>) -> Self {
+        Self {
+            name,
+            output,
+            transitions,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl CodingBackend for ScriptedBackend {
+    async fn invoke(&self, _request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
+        if let Some(handler) = crate::toolcall::transition_handler() {
+            for (to, provisional) in &self.transitions {
+                let _ = handler.handle_transition(to, *provisional);
+            }
+        }
+        Ok(InvokeResponse {
+            output: self.output.to_string(),
+            exit_code: 0,
+            session_id: None,
+            questions: vec![],
+            raw_stream: None,
+            stderr: None,
+        })
+    }
+
+    fn name(&self) -> &str {
+        self.name
     }
 }

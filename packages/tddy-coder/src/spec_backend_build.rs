@@ -17,7 +17,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_actions::tool::ToolHost;
 use tddy_coding_agent_specs::{routed_agent, CodingAgentRegistry};
 use tddy_core::provider_route::HarnessRoute;
-use tddy_core::{SharedBackend, SpecAcpBackend, SpecBackend, SpecTransport};
+use tddy_core::{stub_shared_backend, SharedBackend, SpecAcpBackend, SpecBackend, SpecTransport};
 
 use crate::agent_registry_cli::{backend_agent_ids, STUB_BACKEND_ID};
 
@@ -100,7 +100,7 @@ pub fn build_spec_backend(
             request.provider_route.is_none(),
             "the stub backend cannot run on a provider account: it makes no provider call"
         );
-        return Ok(SharedBackend::stub());
+        return Ok(stub_shared_backend());
     }
     let backend = spec_backend_for(git, fs, tools_dir, id, host, request.transport)?;
     let backend = match request.provider_route {
