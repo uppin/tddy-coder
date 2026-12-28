@@ -12,7 +12,7 @@ use std::time::Instant;
 use async_trait::async_trait;
 use tddy_credentials::{AccountId, ProviderId};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::accounts::{
+use tddy_service_interface::proto::accounts::{
     AccountsService, BeginLinkAccountRequest, BeginLinkAccountResponse, ConnectCoderAccountRequest,
     ConnectCoderAccountResponse, ConnectProviderAccountRequest, ConnectProviderAccountResponse,
     LinkState, ListAccountsRequest, ListAccountsResponse, ListProviderAccountModelsRequest,
@@ -412,7 +412,7 @@ pub fn build_accounts_entry<S>(service: Arc<AccountsServiceImpl<S>>) -> tddy_rpc
 where
     S: AccountStore + 'static,
 {
-    use tddy_service::proto::accounts::AccountsServiceServer;
+    use tddy_service_interface::proto::accounts::AccountsServiceServer;
 
     tddy_rpc::ServiceEntry {
         name: "accounts.AccountsService",

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use prost::Message as _;
 use tddy_room_client::{RoomAuth, RoomConnectError, RoomConnector, RoomDuplex, RoomJoin};
-use tddy_service::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
+use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
 
 use crate::credentials::{Credentials, DaemonToken};
 use crate::daemon_rpc::{DaemonRpc, DaemonRpcError};

@@ -8,7 +8,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects::project_storage::ProjectData;
 use tddy_rpc::Status;
-use tddy_service::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 use crate::work_queue_parent::SpawnWorkQueueParent;
@@ -967,9 +967,11 @@ mod remote_cut_tests {
         // Then the start reported its worktree ready with the base it was cut from
         let mut ready = None;
         while let Ok(event) = rx.try_recv() {
-            if let Some(tddy_service::proto::session::start_session_event::Event::WorktreeReady(
-                worktree_ready,
-            )) = event.expect("no failure").event
+            if let Some(
+                tddy_service_interface::proto::session::start_session_event::Event::WorktreeReady(
+                    worktree_ready,
+                ),
+            ) = event.expect("no failure").event
             {
                 ready = Some((worktree_ready.base_commit, worktree_ready.base_behind));
             }
@@ -1249,7 +1251,7 @@ mod recorded_start_shell_tests {
     use std::sync::Arc;
 
     use tddy_remote_shell::{ExecOutput, ExecRequest, InMemoryShell, RemoteShell};
-    use tddy_service::proto::session::start_session_event::Event;
+    use tddy_service_interface::proto::session::start_session_event::Event;
     use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
     use super::recorded_by;
@@ -1314,7 +1316,7 @@ mod recorded_start_shell_tests {
         target: Arc<dyn RemoteShell>,
         progress: AttachmentProgressSink,
     ) -> Result<(), tddy_rpc::Status> {
-        use tddy_service::proto::session::start_phase::Step;
+        use tddy_service_interface::proto::session::start_phase::Step;
         progress.begin_phase(Step::Worktree);
         let shell = recorded_by(target, &progress);
         let _ = shell
@@ -1349,7 +1351,7 @@ mod recorded_start_shell_tests {
                 _ => None,
             })
             .collect();
-        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
         let told: Vec<String> = activity
             .iter()
             .map(|event| match &event.activity {

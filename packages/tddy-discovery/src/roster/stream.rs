@@ -15,7 +15,9 @@
 use std::time::{Duration, Instant};
 
 use prost::Message;
-use tddy_service::proto::session_agents_svc::{SessionAgentRoster, StreamSessionAgentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
+    SessionAgentRoster, StreamSessionAgentsRequest,
+};
 
 use tddy_session_tool_client::{
     detect_session_tool_transport, SessionToolEnvelope, SessionToolTransport,
@@ -70,7 +72,7 @@ const RECONNECT_BACKOFF_CEILING: Duration = Duration::from_secs(30);
 /// this module reconnects by it. Re-exported rather than restated — two spellings of one duration
 /// would drift silently, and the symptom would be a working cross-host subscription parked at the
 /// backoff ceiling.
-pub use tddy_service::session_agents::PASS_LONG_ENOUGH_TO_BE_SERVICE;
+pub use tddy_service_interface::session_agents::PASS_LONG_ENOUGH_TO_BE_SERVICE;
 
 /// Consecutive failures before the roster is declared unavailable and subagent calls are refused.
 ///
@@ -512,7 +514,7 @@ async fn open_roster_stream(
         daemon_instance_id: envelope.daemon_instance_id,
     };
     let call = client.call_server_stream(
-        tddy_service::session_agents::SESSION_AGENT_SERVICE,
+        tddy_service_interface::session_agents::SESSION_AGENT_SERVICE,
         "StreamSessionAgents",
         request.encode_to_vec(),
     );

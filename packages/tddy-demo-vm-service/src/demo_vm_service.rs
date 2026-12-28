@@ -1,7 +1,7 @@
 use crate::activity_hub;
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::demo_vm::{
+use tddy_service_interface::proto::demo_vm::{
     DemoVmService, GetDemoVmStatusRequest, GetDemoVmStatusResponse, StartDemoVmRequest,
     StartDemoVmResponse, StopDemoVmRequest, StopDemoVmResponse,
 };

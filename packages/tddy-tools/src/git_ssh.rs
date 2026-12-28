@@ -94,7 +94,7 @@ pub async fn request_ssh_key_over_the_daemon(
     use prost::Message as _;
 
     let refused = |reason: String| tddy_core::toolcall::SshKeyResponse::Refused { reason };
-    let request = tddy_service::proto::activity::SettleOwnSshKeyRequest {
+    let request = tddy_service_interface::proto::activity::SettleOwnSshKeyRequest {
         session_id: session.session_id.clone(),
         hook_token: session.hook_token.clone(),
         os_user: session.os_user.clone(),
@@ -113,26 +113,29 @@ pub async fn request_ssh_key_over_the_daemon(
             ));
         }
     };
-    let answer =
-        match tddy_service::proto::activity::SettleOwnSshKeyResponse::decode(encoded.as_slice()) {
-            Ok(answer) => answer,
-            Err(error) => {
-                return refused(format!(
-                    "could not ask the session's daemon to unlock the SSH key: {error}"
-                ));
-            }
-        };
-    match tddy_service::proto::activity::OwnSshKeyOutcome::try_from(answer.outcome) {
-        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Ready) => {
+    let answer = match tddy_service_interface::proto::activity::SettleOwnSshKeyResponse::decode(
+        encoded.as_slice(),
+    ) {
+        Ok(answer) => answer,
+        Err(error) => {
+            return refused(format!(
+                "could not ask the session's daemon to unlock the SSH key: {error}"
+            ));
+        }
+    };
+    match tddy_service_interface::proto::activity::OwnSshKeyOutcome::try_from(answer.outcome) {
+        Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Ready) => {
             tddy_core::toolcall::SshKeyResponse::Ready {
                 agent_socket: Some(answer.agent_socket).filter(|socket| !socket.is_empty()),
             }
         }
-        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Refused) => refused(answer.reason),
-        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Expired) => {
+        Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Refused) => {
+            refused(answer.reason)
+        }
+        Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Expired) => {
             tddy_core::toolcall::SshKeyResponse::Expired
         }
-        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Cancelled) => {
+        Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Cancelled) => {
             tddy_core::toolcall::SshKeyResponse::Cancelled
         }
         _ => refused("the daemon answered without a usable outcome".to_string()),

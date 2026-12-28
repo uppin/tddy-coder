@@ -12,7 +12,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::{write_session_metadata_on, SessionAgentRecord, SessionMetadata};
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::{ResumeSessionRequest, ResumeSessionResponse};
+use tddy_service_interface::proto::session::{ResumeSessionRequest, ResumeSessionResponse};
 use tddy_session_agents::agent_roster;
 
 use crate::cli_agent_steps::conversation::ConversationStart;

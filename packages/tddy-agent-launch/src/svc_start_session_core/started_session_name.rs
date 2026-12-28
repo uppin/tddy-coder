@@ -2,7 +2,7 @@ use crate::launch_ports::LaunchSessions;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Response;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 impl LaunchSessions {
     /// Record `display_name` in the `.session.yaml` of the session `started` names, once the start

@@ -9,7 +9,7 @@ mod support;
 
 use serial_test::serial;
 use support::{a_session_reaching_its_daemon_over_http, ADaemonOnARealPort, ExecToolsDaemon};
-use tddy_service::proto::exec_tools::ExecuteToolResponse;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_session_tool_client::{session_exec_tool_answer, SessionExecToolAnswer};
 
 #[tokio::test]

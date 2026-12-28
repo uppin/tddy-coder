@@ -513,46 +513,59 @@ const REQUEST_ID: &str = "req-7f3a";
 /// The daemon's end of a target session whose orchestrator answers: a permission or a question is
 /// recorded under [`REQUEST_ID`], and the orchestrator's answer to it is `answer`.
 struct AnOrchestrator {
-    answer: tddy_service::proto::activity::AwaitQuestionAnswerResponse,
-    asked: std::sync::Mutex<Vec<tddy_service::proto::activity::AwaitQuestionAnswerRequest>>,
+    answer: tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse,
+    asked:
+        std::sync::Mutex<Vec<tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest>>,
     /// How long the orchestrator takes to answer once it is asked.
     takes: Duration,
 }
 
 impl AnOrchestrator {
     fn answering(option_id: &str, message: &str) -> Arc<Self> {
-        Self::with(tddy_service::proto::activity::AwaitQuestionAnswerResponse {
-            outcome: tddy_service::proto::activity::AwaitQuestionOutcome::Answered as i32,
-            option_id: option_id.to_string(),
-            message: message.to_string(),
-            answered_by: "home-session".to_string(),
-            ..Default::default()
-        })
+        Self::with(
+            tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse {
+                outcome: tddy_service_interface::proto::activity::AwaitQuestionOutcome::Answered
+                    as i32,
+                option_id: option_id.to_string(),
+                message: message.to_string(),
+                answered_by: "home-session".to_string(),
+                ..Default::default()
+            },
+        )
     }
 
     /// No orchestrator is there to answer: the daemon says so at once.
     fn absent() -> Arc<Self> {
-        Self::with(tddy_service::proto::activity::AwaitQuestionAnswerResponse {
-            outcome: tddy_service::proto::activity::AwaitQuestionOutcome::NoOrchestrator as i32,
-            ..Default::default()
-        })
+        Self::with(
+            tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse {
+                outcome:
+                    tddy_service_interface::proto::activity::AwaitQuestionOutcome::NoOrchestrator
+                        as i32,
+                ..Default::default()
+            },
+        )
     }
 
     /// The orchestrator answers the agent's question `question_index` with `selected`.
     fn choosing(question_index: u32, selected: &str) -> Arc<Self> {
-        Self::with(tddy_service::proto::activity::AwaitQuestionAnswerResponse {
-            outcome: tddy_service::proto::activity::AwaitQuestionOutcome::Answered as i32,
-            answered_by: "home-session".to_string(),
-            answers: vec![tddy_service::proto::activity::QuestionAnswer {
-                question_index,
-                selected: vec![selected.to_string()],
+        Self::with(
+            tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse {
+                outcome: tddy_service_interface::proto::activity::AwaitQuestionOutcome::Answered
+                    as i32,
+                answered_by: "home-session".to_string(),
+                answers: vec![tddy_service_interface::proto::activity::QuestionAnswer {
+                    question_index,
+                    selected: vec![selected.to_string()],
+                    ..Default::default()
+                }],
                 ..Default::default()
-            }],
-            ..Default::default()
-        })
+            },
+        )
     }
 
-    fn with(answer: tddy_service::proto::activity::AwaitQuestionAnswerResponse) -> Arc<Self> {
+    fn with(
+        answer: tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse,
+    ) -> Arc<Self> {
         Arc::new(Self {
             answer,
             asked: std::sync::Mutex::new(Vec::new()),
@@ -585,34 +598,36 @@ impl AnOrchestrator {
 impl tddy_agent_launch::remote_hook_follower::HookReportDelivery for AnOrchestrator {
     async fn report_session_status(
         &self,
-        request: tddy_service::proto::activity::ReportSessionStatusRequest,
+        request: tddy_service_interface::proto::activity::ReportSessionStatusRequest,
     ) -> Result<
-        tddy_service::proto::activity::ReportSessionStatusResponse,
+        tddy_service_interface::proto::activity::ReportSessionStatusResponse,
         tddy_agent_launch::remote_hook_follower::HookDeliveryError,
     > {
         let asks = !request.tool_name.is_empty();
-        Ok(tddy_service::proto::activity::ReportSessionStatusResponse {
-            ok: true,
-            request_id: if asks {
-                REQUEST_ID.to_string()
-            } else {
-                String::new()
+        Ok(
+            tddy_service_interface::proto::activity::ReportSessionStatusResponse {
+                ok: true,
+                request_id: if asks {
+                    REQUEST_ID.to_string()
+                } else {
+                    String::new()
+                },
             },
-        })
+        )
     }
 
     async fn report_agent_activity(
         &self,
-        _request: tddy_service::proto::activity::ReportAgentActivityRequest,
+        _request: tddy_service_interface::proto::activity::ReportAgentActivityRequest,
     ) -> Result<(), tddy_agent_launch::remote_hook_follower::HookDeliveryError> {
         Ok(())
     }
 
     async fn await_question_answer(
         &self,
-        request: tddy_service::proto::activity::AwaitQuestionAnswerRequest,
+        request: tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest,
     ) -> Result<
-        tddy_service::proto::activity::AwaitQuestionAnswerResponse,
+        tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse,
         tddy_agent_launch::remote_hook_follower::HookDeliveryError,
     > {
         self.asked.lock().unwrap().push(request);

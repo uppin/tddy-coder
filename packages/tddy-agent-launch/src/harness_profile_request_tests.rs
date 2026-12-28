@@ -9,7 +9,7 @@ use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_discovery::harness_profile::HarnessProfile;
 use tddy_rpc::Code;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::harness_profile_request::request_on_profile;
 use crate::session_acting_identity::SessionAccountAccess;

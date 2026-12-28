@@ -304,11 +304,11 @@ pub fn session_environment(session: &ResolvedSession) -> Vec<(String, String)> {
     env
 }
 
-/// What a pointer's `notify` may set: [`tddy_service::session_activity::notify_env`]'s names.
+/// What a pointer's `notify` may set: [`tddy_service_interface::session_activity::notify_env`]'s names.
 const NOTIFY_VARIABLES: [&str; 5] = [
-    tddy_service::session_activity::notify_env::SESSION_ID,
-    tddy_service::session_activity::notify_env::OS_USER,
-    tddy_service::session_activity::notify_env::HOOK_TOKEN,
-    tddy_service::session_activity::notify_env::DAEMON_URL,
-    tddy_service::session_activity::notify_env::DAEMON_SOCKET,
+    tddy_service_interface::session_activity::notify_env::SESSION_ID,
+    tddy_service_interface::session_activity::notify_env::OS_USER,
+    tddy_service_interface::session_activity::notify_env::HOOK_TOKEN,
+    tddy_service_interface::session_activity::notify_env::DAEMON_URL,
+    tddy_service_interface::session_activity::notify_env::DAEMON_SOCKET,
 ];

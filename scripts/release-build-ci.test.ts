@@ -98,7 +98,7 @@ describe("the release build", () => {
 
   test("the echo_server example is a Bazel target", () => {
     // When
-    const build = read("packages/tddy-livekit/BUILD.bazel");
+    const build = read("packages/tddy-livekit-compat-tests/BUILD.bazel");
 
     // Then
     expect(build).toMatch(/examples = \{[^}]*"echo_server": "examples\/echo_server\.rs"/);

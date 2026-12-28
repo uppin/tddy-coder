@@ -1,12 +1,12 @@
 use super::HostServiceImpl;
 
-use tddy_service::proto::host::{HostDiskStats, HostStatsEvent};
+use tddy_service_interface::proto::host::{HostDiskStats, HostStatsEvent};
 
-use tddy_service::proto::host::HostLoadStats;
+use tddy_service_interface::proto::host::HostLoadStats;
 
-use tddy_service::proto::host::HostMemoryStats;
+use tddy_service_interface::proto::host::HostMemoryStats;
 
-use tddy_service::proto::host::HostCpuStats;
+use tddy_service_interface::proto::host::HostCpuStats;
 
 use crate::host_stats::HostStats;
 
@@ -18,7 +18,7 @@ use crate::stream::MpscHostStatsStream;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::host::StreamHostStatsRequest;
+use tddy_service_interface::proto::host::StreamHostStatsRequest;
 
 use tddy_rpc::Request;
 

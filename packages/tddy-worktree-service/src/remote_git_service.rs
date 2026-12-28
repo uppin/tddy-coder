@@ -32,7 +32,7 @@ use tddy_git_exec_contract::GitProgram;
 use tokio::sync::{mpsc, oneshot, Mutex, OwnedSemaphorePermit, Semaphore};
 
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
+use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
 
 use crate::remote_git_service::request::GitChildCommand;
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -325,7 +325,7 @@ impl futures_util::stream::Stream for GitServerFrameStream {
 impl Unpin for GitServerFrameStream {}
 
 #[async_trait::async_trait]
-impl tddy_service::proto::remote_git::RemoteGitService for RemoteGitServiceImpl {
+impl tddy_service_interface::proto::remote_git::RemoteGitService for RemoteGitServiceImpl {
     type ServeStream = GitServerFrameStream;
 
     async fn serve(

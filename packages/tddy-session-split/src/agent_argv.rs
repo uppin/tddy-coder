@@ -24,7 +24,7 @@ use std::path::Path;
 /// catalog spells it, or the allowlist this feeds would filter on a name that is not in it and drop
 /// nothing.
 pub fn wire_roster_withdrawals(
-    agents: &[tddy_service::proto::session_agents_svc::SessionAgentEntry],
+    agents: &[tddy_service_interface::proto::session_agents_svc::SessionAgentEntry],
 ) -> Vec<(String, Vec<String>)> {
     agents
         .iter()
@@ -46,7 +46,7 @@ pub fn wire_roster_withdrawals(
 /// daemon — its host may not reach the model at all, and a def would export the provider credential
 /// into the agent's environment. The entries are what it lacks: who is attached, what each took over.
 pub fn roster_seed_env_pairs(
-    roster: &tddy_service::proto::session_agents_svc::SessionAgentRoster,
+    roster: &tddy_service_interface::proto::session_agents_svc::SessionAgentRoster,
 ) -> Vec<(String, String)> {
     if roster.agents.is_empty() {
         return Vec::new();

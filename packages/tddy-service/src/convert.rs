@@ -16,6 +16,10 @@ use crate::gen::{
     ViewSessionDocument, WorkflowComplete,
 };
 
+// The pure wire-message constructor moved to `tddy-service-interface` with the protocol; this
+// re-export keeps `tddy_service::convert::session_document_approval_to_server_message` resolving.
+pub use tddy_service_interface::convert::session_document_approval_to_server_message;
+
 /// Convert ClientMessage to UserIntent. Returns None if the message has no intent.
 pub fn client_message_to_intent(msg: ClientMessage) -> Option<UserIntent> {
     use client_message::Intent;
@@ -91,20 +95,6 @@ pub fn workflow_event_to_server_message(event: WorkflowEvent) -> Option<ServerMe
         | WorkflowEvent::AwaitingFeatureInput => return None,
     };
     Some(ServerMessage { event: Some(event) })
-}
-
-/// Build ServerMessage for session-document approval elicitation (ModeChanged with DocumentReview).
-pub fn session_document_approval_to_server_message(content: String) -> ServerMessage {
-    use server_message::Event;
-    ServerMessage {
-        event: Some(Event::ModeChanged(ModeChanged {
-            mode: Some(AppModeProto {
-                variant: Some(app_mode_proto::Variant::DocumentReview(
-                    AppModeDocumentReview { content },
-                )),
-            }),
-        })),
-    }
 }
 
 /// Convert PresenterEvent to ServerMessage.

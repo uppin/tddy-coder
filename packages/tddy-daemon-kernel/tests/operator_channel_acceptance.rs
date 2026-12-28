@@ -16,9 +16,9 @@ use tddy_daemon_kernel::operator_channel::{
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_service::gen::app_mode_proto::Variant;
-use tddy_service::gen::server_message::Event;
-use tddy_service::gen::{
+use tddy_service_interface::gen::app_mode_proto::Variant;
+use tddy_service_interface::gen::server_message::Event;
+use tddy_service_interface::gen::{
     AppModeDocumentReview, AppModeDone, AppModeFeatureInput, AppModeMarkdownViewer,
     AppModeMultiSelect, AppModeProto, AppModeRunning, AppModeSelect, AppModeTextInput, ModeChanged,
     ServerMessage,

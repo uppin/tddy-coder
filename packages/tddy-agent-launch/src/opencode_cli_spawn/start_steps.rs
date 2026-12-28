@@ -11,7 +11,7 @@ use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 use crate::cli_agent_steps::host_launch_slots::write_slot_files_on_target;
 use crate::cli_agent_steps::host_launch_slots::write_slot_files_through_shell;

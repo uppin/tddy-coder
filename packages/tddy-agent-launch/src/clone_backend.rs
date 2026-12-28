@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitResolver;
 
-use tddy_service::proto::session::CloneProgress;
+use tddy_service_interface::proto::session::CloneProgress;
 use tddy_spawn::clone_run::CloneHandle;
 use tddy_spawn::git_progress::GitProgress;
 use tddy_spawn::spawn_worker::WorkerEvent;

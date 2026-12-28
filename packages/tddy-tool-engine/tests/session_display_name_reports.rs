@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use futures_util::stream;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     start_session_event::Event, StartSessionEvent, StartSessionResponse, StartTaskStarted,
 };
 use tddy_tool_engine::project_home_tools::ListedSession;

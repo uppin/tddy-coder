@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 /// Where a split session's codebase half lives: the other daemon, and its session there.
 pub(crate) struct CodebasePairing<'a> {

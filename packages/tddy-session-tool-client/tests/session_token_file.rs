@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serial_test::serial;
 use tddy_rpc::{Request, Response, Status, Streaming};
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ApprovalRequest, ApprovalResponse, ConversationWorktreeRequest, ConversationWorktreeResponse,
     ExecToolService, ExecToolServiceServer, ExecuteToolChunk, ExecuteToolRequest,
     ExecuteToolResponse, ListExecToolsRequest, ListExecToolsResponse, ListSessionToolCallsRequest,

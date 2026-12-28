@@ -15,14 +15,14 @@ use tokio_stream::StreamExt;
 use tonic::transport::Server;
 use tonic::{Request, Response, Status, Streaming};
 
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
-use tddy_service::proto::sandbox::{
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
+use tddy_service_interface::proto::sandbox::{
     EchoRequest, EchoResponse, EchoStreamFrame, EgressRequest, EgressResponse,
     SandboxTerminalOutput, SandboxTerminalResized, SessionEnded, SessionFrame, TunnelClose,
     TunnelData, TunnelOpen, TunnelOpenAck,
 };
-use tddy_service::tonic_sandbox::sandbox_service_server::{
+use tddy_service_interface::tonic_sandbox::sandbox_service_server::{
     SandboxService as TonicSandboxService, SandboxServiceServer as TonicSandboxServiceServer,
 };
 
@@ -70,15 +70,15 @@ use crate::egress_policy::EgressGuard;
 const MAIN_TERMINAL_ID: &str = "main";
 
 /// Whether the in-jail tool-IPC socket relays `service`/`method` to the facilitating daemon: the
-/// roster and conversation RPCs (`tddy_service::session_agents::IN_JAIL_RELAYABLE`), the
+/// roster and conversation RPCs (`tddy_service_interface::session_agents::IN_JAIL_RELAYABLE`), the
 /// conversation-worktree exec tools (`tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS`), and the
-/// hook reports (`tddy_service::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS`,
+/// hook reports (`tddy_service_interface::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS`,
 /// `#agent-tools 7/12`). Anything else is answered `not_found` in the jail.
 pub fn relays_to_the_host(service: &str, method: &str) -> bool {
-    tddy_service::session_agents::IN_JAIL_RELAYABLE
+    tddy_service_interface::session_agents::IN_JAIL_RELAYABLE
         .iter()
         .chain(tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS.iter())
-        .chain(tddy_service::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS.iter())
+        .chain(tddy_service_interface::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS.iter())
         .any(|(s, m)| *s == service && *m == method)
 }
 
@@ -89,7 +89,7 @@ pub fn relays_to_the_host(service: &str, method: &str) -> bool {
 /// Also forwards the roster and conversation RPCs — `StreamSessionAgents`,
 /// `OpenAgentConversation`, `PromptAgentConversation`, `ResumeAgentConversation`,
 /// `CancelAgentConversation` and `ReportAgentConversationState`, the six
-/// `tddy_service::session_agents::IN_JAIL_RELAYABLE` names — to the
+/// `tddy_service_interface::session_agents::IN_JAIL_RELAYABLE` names — to the
 /// facilitating daemon over the `SessionChannel`, multiplexed by `request_id` so a
 /// lifetime-long `StreamSessionAgents` shares the channel with the tool calls behind it. The
 /// host side (`run_host_relay_with_rpc`) dispatches them to its `HostRpcHandler`, which the
@@ -596,7 +596,7 @@ impl SandboxSessionRelay {
         };
         let frame = SessionFrame {
             payload: Some(SessionPayload::RpcRequest(
-                tddy_service::proto::sandbox::RpcRequest {
+                tddy_service_interface::proto::sandbox::RpcRequest {
                     request_id: request_id.clone(),
                     service: service.to_string(),
                     method: method.to_string(),
@@ -615,7 +615,10 @@ impl SandboxSessionRelay {
     /// `request_id`. A frame with `end_of_stream` or a non-empty `error` is terminal: the entry
     /// is removed after the delivery, so a later frame for the same id (a duplicate the host
     /// cannot produce, but a reconnecting stream might) finds no sender and is dropped.
-    fn deliver_rpc_stream_frame(&self, frame: tddy_service::proto::sandbox::RpcStreamFrame) {
+    fn deliver_rpc_stream_frame(
+        &self,
+        frame: tddy_service_interface::proto::sandbox::RpcStreamFrame,
+    ) {
         let terminal = frame.end_of_stream || !frame.error.is_empty();
         let entry = if terminal {
             self.rpc_streams.lock().unwrap().remove(&frame.request_id)
@@ -948,7 +951,7 @@ fn tonic_status_to_rpc(status: Status) -> tddy_rpc::Status {
 /// in `tddy_rpc::{Request, Response, Streaming, Status}` instead of `tonic::{Request, Response,
 /// Status}` (duplicated, not delegated — same dual-transport pattern as every other service here).
 #[async_trait::async_trait]
-impl tddy_service::proto::sandbox::SandboxService for SandboxRunnerService {
+impl tddy_service_interface::proto::sandbox::SandboxService for SandboxRunnerService {
     type SessionChannelStream =
         tokio_stream::wrappers::UnboundedReceiverStream<Result<SessionFrame, tddy_rpc::Status>>;
 
@@ -1704,7 +1707,7 @@ async fn serve_over_stdio(service: SandboxRunnerService, ready_marker: &Path) ->
         .inspect_err(|e| boot_log_error("write_ready_marker", format!("{e:#}")))?;
     sandbox_log_line("INFO", "SandboxService serving over stdio");
     let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_process_stdio(
-        tddy_service::proto::sandbox::SandboxServiceServer::new(service),
+        tddy_service_interface::proto::sandbox::SandboxServiceServer::new(service),
     );
     endpoint.run().await;
     Ok(())
@@ -2223,9 +2226,10 @@ async fn serve_over_loopback_grpc(
 }
 
 /// gRPC client for the in-jail `SandboxService`, over either a TCP or an AF_UNIX `Channel`.
-pub type SandboxClient = tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
-    tonic::transport::Channel,
->;
+pub type SandboxClient =
+    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
+        tonic::transport::Channel,
+    >;
 
 /// Build a tonic [`Channel`](tonic::transport::Channel) connected over an AF_UNIX socket (Linux;
 /// survives a jail/daemon network namespace). The HTTP authority is a required-but-ignored
@@ -2252,7 +2256,11 @@ pub async fn connect_uds_channel(uds_path: &Path) -> Result<tonic::transport::Ch
 /// jail's network namespace).
 pub async fn connect_sandbox_client_uds(uds_path: &Path) -> Result<SandboxClient> {
     let channel = connect_uds_channel(uds_path).await?;
-    Ok(tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient::new(channel))
+    Ok(
+        tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient::new(
+            channel,
+        ),
+    )
 }
 
 /// Connect a tonic client to the sandbox gRPC endpoint (port read from ready marker).
@@ -2260,7 +2268,7 @@ pub async fn connect_sandbox_client(
     fs: &dyn Fs,
     ready_marker: &Path,
 ) -> Result<
-    tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
+    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
         tonic::transport::Channel,
     >,
 > {
@@ -2270,9 +2278,11 @@ pub async fn connect_sandbox_client(
     let port: u16 = port_str.trim().parse().context("parse grpc port")?;
     let endpoint = format!("http://127.0.0.1:{port}");
     // Prefer 127.0.0.1 for host-side dial; server may bind localhost (same loopback on macOS).
-    tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient::connect(endpoint)
-        .await
-        .context("connect sandbox grpc")
+    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient::connect(
+        endpoint,
+    )
+    .await
+    .context("connect sandbox grpc")
 }
 
 #[cfg(test)]
@@ -3041,7 +3051,7 @@ mod tests {
     // Feature: docs/ft/daemon/session-agent-roster.md (§ Prompting an agent)
     // Changeset: docs/dev/changesets/2026-09-09-unbundle-session-agent-services.md
     //
-    // `tddy_service::session_agents::IN_JAIL_RELAYABLE` is the list of operations an in-jail agent
+    // `tddy_service_interface::session_agents::IN_JAIL_RELAYABLE` is the list of operations an in-jail agent
     // may perform against its host, and `tddy-session-agents` already pins what is *on* it. What
     // nothing pinned is the boundary itself: that a tuple which is not on the list gets no further
     // than this function. `in_jail_conversation_acceptance.rs` drives the permitting half through a
@@ -3122,7 +3132,7 @@ mod tests {
         // serves, addressed at the service family the jail may reach, but not one of the five
         let result = service
             .handle_rpc(
-                tddy_service::session_agents::SESSION_AGENT_SERVICE,
+                tddy_service_interface::session_agents::SESSION_AGENT_SERVICE,
                 "AttachSessionAgent",
                 &tddy_rpc::RpcMessage {
                     payload: Vec::new(),
@@ -3159,7 +3169,8 @@ mod tests {
         let service = ToolExecService {
             relay: Arc::clone(&relay),
         };
-        let (allowed_service, allowed_method) = tddy_service::session_agents::IN_JAIL_RELAYABLE[0];
+        let (allowed_service, allowed_method) =
+            tddy_service_interface::session_agents::IN_JAIL_RELAYABLE[0];
 
         // When
         let _stream = service

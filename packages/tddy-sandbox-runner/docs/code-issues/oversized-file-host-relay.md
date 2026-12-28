@@ -17,6 +17,7 @@
 | 2026-10-25 | 1,033 | **worse** by 62 in PR #762 (`#term-snapshot` 3/4): `HostRelayConfig::terminal_events` / `with_terminal_events`, the `HostTerminalEvent` enum and the private `JailTerminalRoute` that delivers the jail's output and size changes in order. Split deferred with the developer's consent (code issues may be deferred in `#term-snapshot`) |
 | 2026-11-02 | 1,062 | **worse** by 29 in PR #792 (`#agent-tools` 3/12): `HostRelayConfig::egress` / `with_egress` and the `TunnelOpen` refusal (`EgressGuard::check_wire_port`, a failed `TunnelOpenAck`). Not split: stack-shared with every later `#agent-tools` node, deferred to after the stack lands |
 | 2026-12-25 | 1,062 | unchanged in #1374 (`#flat-deps` 4/15): `StdioSandboxClient` takes the `tddy-stdio-contract` client |
+| 2026-12-28 | 1062 → 1062 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
 
 ## What the tool found
 

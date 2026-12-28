@@ -7,7 +7,7 @@
 //! not tested here and are not faked here; see the crate README's Status table.
 
 use pretty_assertions::assert_eq;
-use tddy_service::proto::session::SessionEntry;
+use tddy_service_interface::proto::session::SessionEntry;
 use tddy_session_sync::{
     daemon_identity, resolve_session, session_room_name, syncer_identity, AttachError,
     SessionAddress,
@@ -198,13 +198,13 @@ fn joins_under_an_identity_outside_the_prefix_the_token_service_reserves_for_dae
     let identity = syncer_identity("1780828020298-abc", "1780828020298-4242");
 
     // Then the identity says which program joined, and is not one every peer would address as a
-    // daemon — `tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX` is exactly that prefix.
+    // daemon — `tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX` is exactly that prefix.
     assert_eq!(
         identity,
         "session-sync-1780828020298-abc-1780828020298-4242"
     );
     assert!(
-        !identity.starts_with(tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX),
+        !identity.starts_with(tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX),
         "the syncer must not join under the reserved daemon prefix, got {identity}"
     );
 }
@@ -258,11 +258,11 @@ async fn asks_the_daemon_to_open_the_session_room_through_the_room_service() {
     let sent = daemon.requests_to(OPEN_SESSION_ROOM);
     assert_eq!(daemon.paths(), vec![OPEN_SESSION_ROOM.to_string()]);
     assert_eq!(
-        <tddy_service::proto::session_room::OpenSessionRoomRequest as prost::Message>::decode(
+        <tddy_service_interface::proto::session_room::OpenSessionRoomRequest as prost::Message>::decode(
             sent[0].body.as_bytes()
         )
         .expect("the request body is an OpenSessionRoomRequest"),
-        tddy_service::proto::session_room::OpenSessionRoomRequest {
+        tddy_service_interface::proto::session_room::OpenSessionRoomRequest {
             session_token: "an-access-token".to_string(),
             session_id: "1780828020298-abc".to_string(),
         }

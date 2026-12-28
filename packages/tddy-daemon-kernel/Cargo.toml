@@ -41,7 +41,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-metrics = { path = "../tddy-metrics" }
 # `PeerForwarder`: the transport `CommonRoom` forwards through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tokio = { version = "1", features = ["rt", "macros", "fs", "sync", "net", "time", "process", "io-util"] }
 tddy-task-idle = { path = "../tddy-task/idle" }
 # `AgentToolSockets` serves the daemon's roster over each user's socket, one endpoint per

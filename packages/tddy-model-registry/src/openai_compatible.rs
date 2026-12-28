@@ -9,7 +9,7 @@
 
 use async_trait::async_trait;
 use serde::Deserialize;
-use tddy_service::proto::models::{ModelEntry, ModelLoadState};
+use tddy_service_interface::proto::models::{ModelEntry, ModelLoadState};
 
 use crate::error::ModelRegistryError;
 use crate::labels::reported_capabilities_to_labels;

@@ -2,7 +2,7 @@ use std::fmt;
 use std::sync::Arc;
 use tddy_core::SessionTarget;
 use tddy_remote_shell::{RemoteShell, SshShell};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     session_target::Kind as ProtoTargetKind, SessionTarget as ProtoSessionTarget, SshTarget,
 };
 
@@ -107,7 +107,7 @@ pub fn proto_of_session_target(target: &SessionTarget) -> ProtoSessionTarget {
             ..
         } => ProtoSessionTarget {
             kind: Some(ProtoTargetKind::Coder(
-                tddy_service::proto::session::CoderTarget {
+                tddy_service_interface::proto::session::CoderTarget {
                     account_id: account_id.clone(),
                     owner: owner.clone(),
                     workspace: workspace.clone(),

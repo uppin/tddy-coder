@@ -14,7 +14,7 @@
 
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::Status;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, SessionEntry, SessionStartEntry,
     UnreachableSessionHost,
 };

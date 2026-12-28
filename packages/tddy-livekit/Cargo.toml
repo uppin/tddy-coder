@@ -17,7 +17,7 @@ tddy-room-client = { path = "../tddy-room-client" }
 tddy-changeset = { path = "../tddy-changeset" }
 prost = "0.13"
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # TLS for the signal websocket, so `wss://` servers connect; feature unification gives every crate
 # in the workspace that uses `livekit` the same backend. Native roots: the OS trust store decides.
 livekit = { version = "0.12", features = ["rustls-tls-native-roots"] }
@@ -36,7 +36,7 @@ serde_yaml = "0.9"
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The workspace's polling waits: `docs/dev/guides/testing.md` mandates them over hand-rolled
 # sleep-poll loops, so a timeout reports what it last observed instead of only that it gave up.

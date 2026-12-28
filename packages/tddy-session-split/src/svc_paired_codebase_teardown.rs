@@ -10,7 +10,7 @@ use std::path::Path;
 
 use tddy_session_agents::peer_session_answer::peer_has_no_such_session;
 
-use tddy_service::proto::session::DeleteSessionRequest;
+use tddy_service_interface::proto::session::DeleteSessionRequest;
 
 use crate::split_ports::SplitSessions;
 use crate::split_start::SplitStartFailure;

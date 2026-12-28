@@ -2,14 +2,14 @@
 use std::sync::Arc;
 
 use tddy_rpc::Request;
-use tddy_service::proto::host::*;
+use tddy_service_interface::proto::host::*;
 
 use crate::host_registry::{FileHostRegistry, HostRegistry, HostSighting};
 use crate::multi_host::EligibleDaemonSource;
 use crate::multi_host::{DaemonInstanceId, EligibleDaemonInfo};
 use crate::service::HostServiceImpl;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_service::proto::host::HostService;
+use tddy_service_interface::proto::host::HostService;
 
 /// A host that is emphatically **not** the machine running the suite: every assertion about
 /// `is_local` and about the roster join needs one, and a plausible hostname would make the

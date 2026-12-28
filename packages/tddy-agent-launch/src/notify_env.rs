@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_hook_urls;
 use tddy_rpc::Status;
-use tddy_service::session_activity::notify_env;
+use tddy_service_interface::session_activity::notify_env;
 
 /// The paragraph a claude-cli agent's system prompt is given about `tddy-tools notify`.
 pub const AGENT_NOTIFY_GUIDANCE: &str = include_str!("agent_notify_guidance.md");
@@ -27,7 +27,7 @@ pub const AGENT_NOTIFY_GUIDANCE: &str = include_str!("agent_notify_guidance.md")
 const NOTIFY_SYSTEM_PROMPT_FILE: &str = "agent-system-prompt.md";
 
 /// The `(name, value)` pairs `tddy-tools notify` reads its session from
-/// ([`tddy_service::session_activity::notify_env`]).
+/// ([`tddy_service_interface::session_activity::notify_env`]).
 ///
 /// The daemon is named by exactly one of two variables: `TDDY_DAEMON_SOCKET` when `daemon_socket`
 /// is given — an embedded daemon serves no HTTP RPC, so a URL there would reach nothing — and

@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use tonic::transport::Channel;
 
 /// The coordinate the web addresses this service at: `package code_navigation` +
-/// `service CodeNavigationService` in `tddy-service/proto/code_navigation.proto`.
+/// `service CodeNavigationService` in `tddy-service-interface/proto/code_navigation.proto`.
 pub const CODE_NAVIGATION_SERVICE: &str = "code_navigation.CodeNavigationService";
 
 /// The error a source reports when it cannot hand out a channel; only its `Display` is surfaced.

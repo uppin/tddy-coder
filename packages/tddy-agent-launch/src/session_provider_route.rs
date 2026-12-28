@@ -22,7 +22,7 @@ use tddy_core::{
     read_session_provider_account_on, write_session_provider_account_on, SessionProviderAccount,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::session_acting_identity::{SessionAccountAccess, SessionIdentityRefusal};
 use crate::spec_launch::HostCodingAgents;

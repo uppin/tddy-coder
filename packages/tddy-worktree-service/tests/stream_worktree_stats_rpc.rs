@@ -17,7 +17,7 @@ use futures_util::{Stream, StreamExt};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::worktree::*;
+use tddy_service_interface::proto::worktree::*;
 use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::worktrees::WorktreeSizeCalculator;

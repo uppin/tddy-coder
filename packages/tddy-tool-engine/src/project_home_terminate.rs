@@ -7,7 +7,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
 use serde_json::json;
-use tddy_service::proto::session::StopOutcome;
+use tddy_service_interface::proto::session::StopOutcome;
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID};

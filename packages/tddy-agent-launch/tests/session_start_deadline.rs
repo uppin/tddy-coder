@@ -14,9 +14,9 @@ use std::time::Duration;
 
 use tddy_agent_launch::start_deadline::StartDeadline;
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::session::start_phase::Step as StartStep;
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::StartSessionEvent;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::StartSessionEvent;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_task::CancellationToken;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};

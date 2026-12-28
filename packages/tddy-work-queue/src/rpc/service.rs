@@ -3,104 +3,104 @@ use std::sync::Arc;
 
 use super::WORK_QUEUE_SERVICE;
 
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     AttachWorkItemFileRequest, DetachWorkItemFileRequest, LandWorkQueueResponse,
     PullBaseIntoBranchRequest, PullBaseIntoBranchResponse, QueryBranchRequest, QueryBranchResponse,
     ReorderWorkItemRequest, ReorderWorkItemResponse, RepointWorkItemRequest,
     RepointWorkItemResponse,
 };
 
-use tddy_service::proto::work_queue::LandWorkQueueRequest;
+use tddy_service_interface::proto::work_queue::LandWorkQueueRequest;
 
-use tddy_service::proto::work_queue::PropagateWorkItemResponse;
+use tddy_service_interface::proto::work_queue::PropagateWorkItemResponse;
 
-use tddy_service::proto::work_queue::PropagateWorkItemRequest;
+use tddy_service_interface::proto::work_queue::PropagateWorkItemRequest;
 
-use tddy_service::proto::work_queue::ListWorkQueueSchedulesRequest;
+use tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesRequest;
 
-use tddy_service::proto::work_queue::UnscheduleWorkItemRequest;
+use tddy_service_interface::proto::work_queue::UnscheduleWorkItemRequest;
 
-use tddy_service::proto::work_queue::ListWorkQueueSchedulesResponse;
+use tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesResponse;
 
-use tddy_service::proto::work_queue::ScheduleWorkQueueWaveRequest;
+use tddy_service_interface::proto::work_queue::ScheduleWorkQueueWaveRequest;
 
-use tddy_service::proto::work_queue::ScheduleWorkItemResponse;
+use tddy_service_interface::proto::work_queue::ScheduleWorkItemResponse;
 
-use tddy_service::proto::work_queue::ScheduleWorkItemRequest;
+use tddy_service_interface::proto::work_queue::ScheduleWorkItemRequest;
 
-use tddy_service::proto::work_queue::WorkQueueCommitCountsResponse;
+use tddy_service_interface::proto::work_queue::WorkQueueCommitCountsResponse;
 
-use tddy_service::proto::work_queue::WorkItemOutboxResponse;
+use tddy_service_interface::proto::work_queue::WorkItemOutboxResponse;
 
-use tddy_service::proto::work_queue::WorkItemInboxResponse;
+use tddy_service_interface::proto::work_queue::WorkItemInboxResponse;
 
-use tddy_service::proto::work_queue::GetWorkItemCommitFlowRequest;
+use tddy_service_interface::proto::work_queue::GetWorkItemCommitFlowRequest;
 
-use tddy_service::proto::work_queue::WorkQueueWavesResponse;
+use tddy_service_interface::proto::work_queue::WorkQueueWavesResponse;
 
-use tddy_service::proto::work_queue::GetWorkQueueWavesRequest;
+use tddy_service_interface::proto::work_queue::GetWorkQueueWavesRequest;
 
-use tddy_service::proto::work_queue::WorkQueueGraphResponse;
+use tddy_service_interface::proto::work_queue::WorkQueueGraphResponse;
 
-use tddy_service::proto::work_queue::GetWorkQueueGraphRequest;
+use tddy_service_interface::proto::work_queue::GetWorkQueueGraphRequest;
 
-use tddy_service::proto::work_queue::SetWorkQueueDependenciesRequest;
+use tddy_service_interface::proto::work_queue::SetWorkQueueDependenciesRequest;
 
-use tddy_service::proto::work_queue::ClearWorkItemBadgeRequest;
+use tddy_service_interface::proto::work_queue::ClearWorkItemBadgeRequest;
 
-use tddy_service::proto::work_queue::SetWorkItemBadgeRequest;
+use tddy_service_interface::proto::work_queue::SetWorkItemBadgeRequest;
 
-use tddy_service::proto::work_queue::SetWorkItemLabelsRequest;
+use tddy_service_interface::proto::work_queue::SetWorkItemLabelsRequest;
 
-use tddy_service::proto::work_queue::SetWorkItemStatusRequest;
+use tddy_service_interface::proto::work_queue::SetWorkItemStatusRequest;
 
-use tddy_service::proto::work_queue::UnlinkWorkItemSessionRequest;
+use tddy_service_interface::proto::work_queue::UnlinkWorkItemSessionRequest;
 
-use tddy_service::proto::work_queue::LinkWorkItemSessionRequest;
+use tddy_service_interface::proto::work_queue::LinkWorkItemSessionRequest;
 
-use tddy_service::proto::work_queue::UnassignWorkItemPrRequest;
+use tddy_service_interface::proto::work_queue::UnassignWorkItemPrRequest;
 
-use tddy_service::proto::work_queue::WorkItemLinksResponse;
+use tddy_service_interface::proto::work_queue::WorkItemLinksResponse;
 
-use tddy_service::proto::work_queue::AssignWorkItemPrRequest;
+use tddy_service_interface::proto::work_queue::AssignWorkItemPrRequest;
 
-use tddy_service::proto::work_queue::GetWorkQueueResponse;
+use tddy_service_interface::proto::work_queue::GetWorkQueueResponse;
 
-use tddy_service::proto::work_queue::GetWorkQueueRequest;
+use tddy_service_interface::proto::work_queue::GetWorkQueueRequest;
 
-use tddy_service::proto::work_queue::ListProjectWorkQueuesResponse;
+use tddy_service_interface::proto::work_queue::ListProjectWorkQueuesResponse;
 
-use tddy_service::proto::work_queue::ListProjectWorkQueuesRequest;
+use tddy_service_interface::proto::work_queue::ListProjectWorkQueuesRequest;
 
-use tddy_service::proto::work_queue::LinkWorkItemResponse;
+use tddy_service_interface::proto::work_queue::LinkWorkItemResponse;
 
-use tddy_service::proto::work_queue::LinkWorkItemRequest;
+use tddy_service_interface::proto::work_queue::LinkWorkItemRequest;
 
-use tddy_service::proto::work_queue::ResolveWorkItemBaseResponse;
+use tddy_service_interface::proto::work_queue::ResolveWorkItemBaseResponse;
 
-use tddy_service::proto::work_queue::ResolveWorkItemBaseRequest;
+use tddy_service_interface::proto::work_queue::ResolveWorkItemBaseRequest;
 
-use tddy_service::proto::work_queue::GetPrStatusResponse;
+use tddy_service_interface::proto::work_queue::GetPrStatusResponse;
 
-use tddy_service::proto::work_queue::GetPrStatusRequest;
+use tddy_service_interface::proto::work_queue::GetPrStatusRequest;
 
-use tddy_service::proto::work_queue::AddWorkItemResponse;
+use tddy_service_interface::proto::work_queue::AddWorkItemResponse;
 
-use tddy_service::proto::work_queue::AddWorkItemRequest;
+use tddy_service_interface::proto::work_queue::AddWorkItemRequest;
 
 use tddy_rpc::Status;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::work_queue::StreamWorkQueueStatusRequest;
+use tddy_service_interface::proto::work_queue::StreamWorkQueueStatusRequest;
 
 use tddy_rpc::Request;
 
 use super::{WorkQueueStatusStream, WorkQueueWatchStream};
 
-use tddy_service::proto::work_queue::WatchWorkQueueRequest;
+use tddy_service_interface::proto::work_queue::WatchWorkQueueRequest;
 
-use tddy_service::proto::work_queue::WorkQueueService;
+use tddy_service_interface::proto::work_queue::WorkQueueService;
 
 use super::WorkQueueHandler;
 
@@ -368,7 +368,7 @@ where
 {
     use std::sync::Arc as StdArc;
     use tddy_rpc::RpcService;
-    use tddy_service::proto::work_queue::WorkQueueServiceServer;
+    use tddy_service_interface::proto::work_queue::WorkQueueServiceServer;
 
     tddy_rpc::ServiceEntry {
         name: WORK_QUEUE_SERVICE,

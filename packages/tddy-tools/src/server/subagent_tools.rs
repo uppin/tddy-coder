@@ -162,7 +162,7 @@ pub(crate) async fn subagent_new_session_tool(
             // roster row can stop reporting UNSPECIFIED.
             report_local_conversation_state(
                 &agent_id,
-                tddy_service::proto::types::SessionAgentStatus::Idle,
+                tddy_service_interface::proto::types::SessionAgentStatus::Idle,
                 "conversation opened",
             )
             .await;

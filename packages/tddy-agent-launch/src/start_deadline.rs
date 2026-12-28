@@ -18,9 +18,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_rpc::Status;
-use tddy_service::proto::session::start_phase::{Boundary, Step as StartStep};
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::{StartPhase, StartSessionEvent};
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step as StartStep};
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::{StartPhase, StartSessionEvent};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_task::CancellationToken;
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -285,7 +285,7 @@ impl Relay<'_> {
             event: Some(Event::RemoteCallActivity(activity)),
         }) = &item
         {
-            use tddy_service::proto::session::start_remote_call_activity::Activity;
+            use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
             match &activity.activity {
                 Some(Activity::Started(started)) => self.in_flight.push(InFlight {
                     id: activity.call_id,

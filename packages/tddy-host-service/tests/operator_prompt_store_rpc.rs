@@ -25,9 +25,9 @@ use tddy_host_service::host_registry::now_unix_ms;
 use tddy_host_service::service::HostServiceImpl;
 use tddy_host_service::test_util::{test_config, TEST_USER};
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport};
-use tddy_service::proto::host::{HostPromptKind, HostPromptOperation};
-use tddy_service::proto::operator_prompts::operator_prompt_update::Update;
-use tddy_service::proto::operator_prompts::{
+use tddy_service_interface::proto::host::{HostPromptKind, HostPromptOperation};
+use tddy_service_interface::proto::operator_prompts::operator_prompt_update::Update;
+use tddy_service_interface::proto::operator_prompts::{
     AnswerOperatorPromptRequest, DeclineOperatorPromptRequest, OperatorPrompt,
     OperatorPromptResolution, OperatorPromptService, OperatorPromptUpdate,
     StreamOperatorPromptsRequest,

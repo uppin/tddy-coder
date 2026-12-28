@@ -462,8 +462,8 @@ impl tddy_ssh_key::OperatorPassphrase for NobodyAsked {
 }
 
 /// A start on a target, as the New-session form sends it: no orchestrating session.
-fn a_form_start() -> tddy_service::proto::session::StartSessionRequest {
-    tddy_service::proto::session::StartSessionRequest {
+fn a_form_start() -> tddy_service_interface::proto::session::StartSessionRequest {
+    tddy_service_interface::proto::session::StartSessionRequest {
         session_token: "session-token-for-ada".to_string(),
         project_id: "project-1".to_string(),
         ..Default::default()
@@ -476,7 +476,7 @@ fn a_form_start() -> tddy_service::proto::session::StartSessionRequest {
 fn a_start_by_an_agent_tool_asks_the_orchestrators_owner() {
     // Given a start the StartSession tool made on behalf of its orchestrating session, whose owner
     // is ada
-    let req = tddy_service::proto::session::StartSessionRequest {
+    let req = tddy_service_interface::proto::session::StartSessionRequest {
         orchestrator_session_id: "home-1".to_string(),
         ..a_form_start()
     };
@@ -535,7 +535,7 @@ fn the_prompts_session(prompting: &KeyPrompting<'_>) -> Option<Option<String>> {
 #[test]
 fn an_agent_tools_start_ties_its_prompt_to_the_orchestrating_session() {
     // Given a start the StartSession tool made on behalf of the orchestrating session home-1
-    let req = tddy_service::proto::session::StartSessionRequest {
+    let req = tddy_service_interface::proto::session::StartSessionRequest {
         orchestrator_session_id: "home-1".to_string(),
         ..a_form_start()
     };

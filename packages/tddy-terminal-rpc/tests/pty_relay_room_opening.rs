@@ -8,7 +8,7 @@
 
 use pretty_assertions::assert_eq;
 use prost::Message as _;
-use tddy_service::proto::session_room::OpenSessionRoomRequest;
+use tddy_service_interface::proto::session_room::OpenSessionRoomRequest;
 use tddy_terminal_rpc::pty_relay::open_session_room_over_http;
 use tddy_testing_commons::stub_http_routed::a_stub_http_endpoint_routing;
 

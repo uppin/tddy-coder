@@ -10,7 +10,7 @@ use crate::task_view::task_status_to_proto;
 use async_trait::async_trait;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::tasks::{
+use tddy_service_interface::proto::tasks::{
     task_list_event, CancelTaskRequest, CancelTaskResponse, GetTaskRequest, GetTaskResponse,
     GrepTaskOutputRequest, GrepTaskOutputResponse, ListTasksRequest, ListTasksResponse,
     ReadTaskOutputRequest, ReadTaskOutputResponse, SendInputRequest, SendInputResponse,

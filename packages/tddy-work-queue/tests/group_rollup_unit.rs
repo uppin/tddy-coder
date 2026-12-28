@@ -2,7 +2,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_core::changeset::{GithubPrStatus, PrInternalStatus, WorkItem};
-use tddy_service::proto::work_queue::{GroupAttentionView, PrStatusView, WorkItemStatus};
+use tddy_service_interface::proto::work_queue::{GroupAttentionView, PrStatusView, WorkItemStatus};
 use tddy_work_queue::group_rollup::{
     member_facts, rollup, rollup_view, AttentionReason, CheckCounts, MemberAttention, MemberFacts,
     MemberPhase, RollupPhase,

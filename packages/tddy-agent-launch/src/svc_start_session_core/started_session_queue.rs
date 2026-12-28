@@ -6,7 +6,7 @@ use tddy_core::session_work_queue::{
 use tddy_core::SESSION_METADATA_FILENAME;
 use tddy_rpc::Response;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 /// Give the session at `session_dir` its work queue when it starts with one — asked for
 /// (`with_work_queue`) or an orchestrator-role session (`#workqueue` 5/14, the one role-aware rule) —

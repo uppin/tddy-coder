@@ -11,8 +11,8 @@ use tddy_git_exec_contract::GitProgram;
 
 use serde_json::{json, Value};
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::conversation_worktree_request::Op;
-use tddy_service::proto::exec_tools::{DiffOp, PullRangeOp, ResetOp};
+use tddy_service_interface::proto::exec_tools::conversation_worktree_request::Op;
+use tddy_service_interface::proto::exec_tools::{DiffOp, PullRangeOp, ResetOp};
 use tddy_subagent_worktree::{
     ConversationId, ConversationWorktree, ConversationWorktrees, PullRange, ResetTarget,
     SyncOutcome, WorktreeError, WorktreeSync, SYNC_NOTICE_PATHS,

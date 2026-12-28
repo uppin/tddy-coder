@@ -1,6 +1,6 @@
 //! The published coordinates are the ones their schema declares.
 //!
-//! [`tddy_service::SESSION_FILES_SERVICE`] is a routing address two crates consume: one registers a
+//! [`tddy_service_interface::SESSION_FILES_SERVICE`] is a routing address two crates consume: one registers a
 //! service entry under it, the other addresses a forward at it. Both now read the same constant, so
 //! they cannot disagree with *each other* — what is still free to drift is the constant against the
 //! `.proto` every other client is generated from. A rename there and not here would leave the
@@ -46,9 +46,9 @@ fn the_session_files_coordinate_is_the_one_its_schema_declares() {
     // Then it is the coordinate this crate publishes for both ends of the wire to consume
     assert_eq!(
         declared,
-        tddy_service::SESSION_FILES_SERVICE,
+        tddy_service_interface::SESSION_FILES_SERVICE,
         "session_files.proto declares {declared}, which is not the coordinate \
-         tddy_service::SESSION_FILES_SERVICE publishes — the hosts serving it and the forwarders \
+         tddy_service_interface::SESSION_FILES_SERVICE publishes — the hosts serving it and the forwarders \
          addressing it would both be one rename behind the schema"
     );
 }

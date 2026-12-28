@@ -11,10 +11,10 @@ use std::sync::Mutex;
 use tokio::sync::watch;
 
 use tddy_core::session_agent::AgentId;
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentCloneState, SessionAgentEntry, SessionAgentRoster,
 };
-use tddy_service::proto::types::SessionAgentStatus;
+use tddy_service_interface::proto::types::SessionAgentStatus;
 
 use crate::agent_def::SpecializedAgentDef;
 use crate::subagent::normalize_replaced_tools;
@@ -64,7 +64,7 @@ fn seed_entry(
         status: SessionAgentStatus::Unspecified as i32,
         last_activity: None,
         // A seed is always a def: coding agents are never seeded into the jail.
-        kind: tddy_service::proto::types::AgentKind::Model as i32,
+        kind: tddy_service_interface::proto::types::AgentKind::Model as i32,
         harness: String::new(),
         placement: 0,
         transport: String::new(),

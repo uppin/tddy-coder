@@ -15,7 +15,7 @@ const SCRIPT = join(import.meta.dir, "bazel-bins.sh");
 
 const ASKPASS = "//packages/tddy-askpass:bin-tddy-askpass";
 const TOOLS = "//packages/tddy-tools-cli:tddy-tools-cli";
-const ECHO_SERVER = "//packages/tddy-livekit:example-echo_server";
+const ECHO_SERVER = "//packages/tddy-livekit-compat-tests:example-echo_server";
 
 /** A Bazel whose build of `label → output path` succeeds; each file holds its own label. */
 function aBazelThatBuilds(outputs: Record<string, string>): FakeBazel {
@@ -90,7 +90,7 @@ describe("bazel-bins.sh", () => {
   test("an example is staged under examples/", () => {
     // Given
     const bazel = aBazelThatBuilds({
-      [ECHO_SERVER]: "bazel-out/k8-fastbuild/bin/packages/tddy-livekit/example-echo_server",
+      [ECHO_SERVER]: "bazel-out/k8-fastbuild/bin/packages/tddy-livekit-compat-tests/example-echo_server",
     });
 
     // When

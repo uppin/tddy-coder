@@ -52,7 +52,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
 use tddy_sandbox::{ContextEntry, ContextManifest, ContextReach};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry,
 };
 

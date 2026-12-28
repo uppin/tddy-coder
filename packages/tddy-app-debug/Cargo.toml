@@ -23,7 +23,7 @@ tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-github = { path = "../tddy-github" }
 tddy-projects = { path = "../tddy-projects" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 
 [dev-dependencies]
 tddy-fs-testing = { path = "../tddy-fs-testing" }

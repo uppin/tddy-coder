@@ -18,7 +18,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use prost::Message as _;
 use tddy_rpc::{RpcClientTransport, RpcMessage, RpcResult, RpcService, Status};
-use tddy_service::proto::exec_tools::ExecuteToolChunk;
+use tddy_service_interface::proto::exec_tools::ExecuteToolChunk;
 use tddy_tools::session_tool_client::{dispatch_via_streaming_rpc, SessionToolEnvelope};
 use tokio::sync::mpsc;
 use tokio::time::{timeout, Duration};

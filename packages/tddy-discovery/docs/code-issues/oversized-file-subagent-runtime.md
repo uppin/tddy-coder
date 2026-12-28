@@ -17,6 +17,7 @@ subagent turn-control changeset
 | 2026-09-26 | 557 | first detection — 57 lines over |
 | 2026-09-26 | 595 | after `DeferredTurn` took a `TurnRequest` instead of a `prompt_text`, `prompt_outcome_json` grew `messages`/`clampedMaxTurns`, and `TurnEnd::took_a_turn` was removed |
 | 2026-09-27 | 716 | after the provider dimension: `PendingTurns` gained `provider` + `provider_queue_position` / `provider_queue_size` / `provider_of`, `SubagentConversation` gained `provider`, and `pending_turn_json` moved in from `tddy-tools`' `server.rs` (which lost the same ~25 lines). The provider queue itself went to a submodule, `subagent_runtime/provider_queue.rs`, rather than in here |
+| 2026-12-28 | 825 → 825 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
 
 ## What the tool found
 

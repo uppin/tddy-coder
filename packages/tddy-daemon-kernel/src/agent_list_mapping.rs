@@ -1,6 +1,6 @@
 //! Daemon-facing adapter over [`tddy_discovery::agent_list_mapping`].
 
-use tddy_service::proto::models::AssistantEntry;
+use tddy_service_interface::proto::models::AssistantEntry;
 
 use crate::config::DaemonConfig;
 

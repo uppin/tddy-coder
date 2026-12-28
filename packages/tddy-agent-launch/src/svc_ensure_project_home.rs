@@ -37,9 +37,9 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::start_phase::Step as StartStep;
-use tddy_service::proto::session::ResumeMode;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::ResumeMode;
+use tddy_service_interface::proto::session::{
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, ListSessionsRequest,
     ResumeSessionRequest, SessionEntry, StartSessionRequest,
 };
@@ -117,7 +117,7 @@ impl LaunchSessions {
         &self,
         req: EnsureProjectHomeSessionRequest,
         progress_tx: tokio::sync::mpsc::UnboundedSender<
-            Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+            Result<tddy_service_interface::proto::session::StartSessionEvent, tddy_rpc::Status>,
         >,
     ) -> Result<
         tokio::task::JoinHandle<Result<Response<EnsureProjectHomeSessionResponse>, Status>>,

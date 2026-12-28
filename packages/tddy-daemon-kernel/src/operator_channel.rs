@@ -21,8 +21,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_service::gen::app_mode_proto::Variant;
-use tddy_service::gen::{ModeChanged, ServerMessage};
+use tddy_service_interface::gen::app_mode_proto::Variant;
+use tddy_service_interface::gen::{ModeChanged, ServerMessage};
 
 use crate::session_notification::SessionNotification;
 

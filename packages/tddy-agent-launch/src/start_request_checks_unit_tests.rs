@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use tddy_projects::project_storage::ProjectData;
-use tddy_service::proto::session::{GithubSource, StartSessionRequest};
+use tddy_service_interface::proto::session::{GithubSource, StartSessionRequest};
 
 use crate::spec_launch::HostCodingAgents;
 use crate::start_request_checks::{
@@ -272,12 +272,14 @@ fn a_target_claude_start(run_in_tmux: Option<bool>) -> StartSessionRequest {
     StartSessionRequest {
         session_type: "claude-cli".to_string(),
         run_in_tmux,
-        target: Some(tddy_service::proto::session::SessionTarget {
-            kind: Some(tddy_service::proto::session::session_target::Kind::Ssh(
-                tddy_service::proto::session::SshTarget {
-                    config_host: "builder".to_string(),
-                },
-            )),
+        target: Some(tddy_service_interface::proto::session::SessionTarget {
+            kind: Some(
+                tddy_service_interface::proto::session::session_target::Kind::Ssh(
+                    tddy_service_interface::proto::session::SshTarget {
+                        config_host: "builder".to_string(),
+                    },
+                ),
+            ),
         }),
         ..Default::default()
     }
@@ -424,7 +426,7 @@ fn a_split_placement_without_tmux_is_not_refused_here() {
 mod effort {
     use pretty_assertions::assert_eq;
     use tddy_rpc::Code;
-    use tddy_service::proto::session::StartSessionRequest;
+    use tddy_service_interface::proto::session::StartSessionRequest;
 
     use super::the_builtin_coding_agents;
     use crate::start_request_checks::refuse_an_effort_the_agent_cannot_take;

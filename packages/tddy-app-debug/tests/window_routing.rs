@@ -10,7 +10,7 @@ use support::{
 };
 use tddy_app_debug::{AppDebugServiceImpl, AuditOutcome, ToolCall};
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport};
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     app_debug_frame::Frame, AppDebugService, AttachWindowRequest, Availability, WindowTarget,
 };
 use tokio_stream::StreamExt;

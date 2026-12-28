@@ -15,7 +15,9 @@ use tddy_git_exec_contract::GitResolver;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::Status;
-use tddy_service::proto::session::{ListSessionsRequest, ListSessionsResponse, SessionEntry};
+use tddy_service_interface::proto::session::{
+    ListSessionsRequest, ListSessionsResponse, SessionEntry,
+};
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
 
 use crate::launch_ports::LaunchSessions;

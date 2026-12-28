@@ -12,7 +12,7 @@ use tddy_sandbox_runner::{
     run_host_relay, run_host_relay_with_rpc, ExecuteToolResponse, HostRelayConfig, HostRpcHandler,
     HostToolHandler,
 };
-use tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
+use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 

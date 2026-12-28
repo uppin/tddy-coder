@@ -11,11 +11,11 @@
 use std::collections::BTreeMap;
 
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::session::start_phase::{Boundary, Step};
-use tddy_service::proto::session::start_remote_call::Outcome;
-use tddy_service::proto::session::start_remote_call_activity::Activity;
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::{StartSessionEvent, StartSessionResponse};
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+use tddy_service_interface::proto::session::start_remote_call::Outcome;
+use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::{StartSessionEvent, StartSessionResponse};
 use tddy_task::{LogStream, LogTag};
 
 /// A step of the start began or ended: `step`, `boundary` (`begin`|`end`), `detail` when waiting.
@@ -99,7 +99,7 @@ impl StartLogRenderer {
 
     fn clone_line(
         &mut self,
-        progress: &tddy_service::proto::session::CloneProgress,
+        progress: &tddy_service_interface::proto::session::CloneProgress,
     ) -> Option<StartLogLine> {
         let bucket = progress.percent / 5;
         let stage_changed = self.last_clone_stage.as_deref() != Some(progress.stage.as_str());
@@ -149,7 +149,7 @@ fn step_name_and_label(step: Step) -> Option<(&'static str, &'static str)> {
     }
 }
 
-fn step_line(phase: &tddy_service::proto::session::StartPhase) -> Option<StartLogLine> {
+fn step_line(phase: &tddy_service_interface::proto::session::StartPhase) -> Option<StartLogLine> {
     let (step, label) = step_name_and_label(Step::try_from(phase.step).ok()?)?;
     let boundary = match Boundary::try_from(phase.boundary).ok()? {
         Boundary::Begin => "begin",
@@ -175,7 +175,7 @@ fn step_line(phase: &tddy_service::proto::session::StartPhase) -> Option<StartLo
 }
 
 fn call_activity_line(
-    activity: &tddy_service::proto::session::StartRemoteCallActivity,
+    activity: &tddy_service_interface::proto::session::StartRemoteCallActivity,
 ) -> Option<StartLogLine> {
     match &activity.activity {
         Some(Activity::Started(started)) => Some(StartLogLine {
@@ -205,7 +205,7 @@ fn call_activity_line(
     }
 }
 
-fn call_ended_line(call: &tddy_service::proto::session::StartRemoteCall) -> StartLogLine {
+fn call_ended_line(call: &tddy_service_interface::proto::session::StartRemoteCall) -> StartLogLine {
     let outcome = Outcome::try_from(call.outcome).unwrap_or(Outcome::Unspecified);
     let (outcome_name, text) = match outcome {
         Outcome::Exited if call.exit_code == 0 => (

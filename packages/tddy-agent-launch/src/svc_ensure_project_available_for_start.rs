@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use tddy_daemon_kernel::user_paths::repos_base_for_user;
 use tddy_projects::project_storage::{self, ProjectLifecycle};
 use tddy_rpc::Status;
-use tddy_service::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_spawn::spawn_worker;
 
@@ -28,7 +28,7 @@ pub(super) struct ProjectClone {
     os_user_owned: String,
     projects_dir_owned: PathBuf,
     project_id_owned: String,
-    peer_entries: Vec<tddy_service::proto::project::ProjectEntry>,
+    peer_entries: Vec<tddy_service_interface::proto::project::ProjectEntry>,
     spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice,
     runtime: tokio::runtime::Handle,
     planner: ClonePlanner,
@@ -201,7 +201,7 @@ impl LaunchSessions {
         projects_dir: &Path,
         project_id: &str,
         session_token: &str,
-        agent_clone: Option<&tddy_service::proto::session::AgentClonePlacement>,
+        agent_clone: Option<&tddy_service_interface::proto::session::AgentClonePlacement>,
         start: StartHandles<'_>,
     ) -> Result<project_storage::ProjectData, Status> {
         // Resolved lazily: only a peer-provisioned clone needs a base path. A locally-registered

@@ -30,7 +30,7 @@ use tddy_host_service::test_util::{test_config, test_user_resolver, TEST_TOKEN};
 use tddy_host_service::HostServiceImpl;
 use tddy_remote_shell::CoderWorkspaceRef;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     GetHostLifecycleRequest, GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleState,
     HostPowerState, HostService,
 };

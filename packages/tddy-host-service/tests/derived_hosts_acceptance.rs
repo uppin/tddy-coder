@@ -16,11 +16,11 @@ use tddy_host_service::host_private_key::HostUserFiles;
 use tddy_host_service::test_util::{test_service, TEST_TOKEN};
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::Request;
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     DerivedHost, DerivedHostKind, HostService, ListDerivedHostsRequest, ListDerivedHostsResponse,
     ListKnownHostsRequest, ProbeOutcome,
 };
-use tddy_service::proto::session::{session_target, SessionTarget, SshTarget};
+use tddy_service_interface::proto::session::{session_target, SessionTarget, SshTarget};
 
 /// An empty `daemon_instance_id` is the protocol's spelling for "the daemon serving this call".
 const THIS_DAEMON: &str = "";

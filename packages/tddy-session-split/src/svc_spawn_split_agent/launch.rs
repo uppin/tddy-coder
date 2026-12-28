@@ -7,7 +7,7 @@ use crate::svc_spawn_split_agent::SplitAgentProcess;
 use std::path::Path;
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use uuid::Uuid;
 
 /// What a split agent spawn needs: the launch's session and the pointer it places. A struct, so

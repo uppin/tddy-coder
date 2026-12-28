@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use tddy_service::proto::operator_prompts::HostKeyStanding;
+use tddy_service_interface::proto::operator_prompts::HostKeyStanding;
 
 /// The pin file, under the tddy data directory.
 const PIN_FILE_NAME: &str = "peer_prompt_key_pins.json";

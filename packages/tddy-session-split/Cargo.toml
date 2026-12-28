@@ -32,7 +32,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-session-agents = { path = "../tddy-session-agents" }
 tddy-session-files = { path = "../tddy-session-files" }

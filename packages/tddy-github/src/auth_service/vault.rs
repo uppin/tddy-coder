@@ -11,7 +11,7 @@ use tddy_credentials::{
     MIN_PASSPHRASE_CHARS,
 };
 use tddy_rpc::{require_this_machine, Code, RequestMetadata, Status};
-use tddy_service::proto::auth::{
+use tddy_service_interface::proto::auth::{
     LogoutRequest, ResetVaultRequest, ResetVaultResponse, UnlockVaultRequest, UnlockVaultResponse,
     VaultState as ProtoVaultState,
 };

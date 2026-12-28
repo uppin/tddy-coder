@@ -20,7 +20,7 @@ use tddy_host_service::test_util::{a_deadline, test_config, test_user_resolver, 
 use tddy_host_service::HostServiceImpl;
 use tddy_remote_shell::CoderWorkspaceRef;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostService, SetHostShutdownRequest,
 };
 

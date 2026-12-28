@@ -8,7 +8,7 @@ tddy_rust_crate(
         "//packages/tddy-discovery",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
-        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
         "//packages/tddy-task",
         "//packages/tddy-tool-engine",
     ],

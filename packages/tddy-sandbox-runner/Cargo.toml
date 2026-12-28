@@ -20,7 +20,7 @@ tddy-core = { path = "../tddy-core" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 # The in-jail half of a sandboxed `workspace` session's tool call: `--workspace-tools` runs the

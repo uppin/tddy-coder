@@ -6,7 +6,7 @@
 //! PRD: `docs/ft/daemon/1-WIP/PRD-2026-11-10-conversation-rotation.md`.
 
 use pretty_assertions::assert_eq;
-use tddy_service::proto::activity::ReportSessionStatusRequest;
+use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
 use tddy_tools::session_hook::{session_status_request, SessionHookArgs};
 
 const THE_SESSION: &str = "01900000-0000-7000-8000-0000000006a1";

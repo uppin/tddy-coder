@@ -9,8 +9,8 @@ use tddy_session_split::service_util;
 use tddy_coding_agent_specs::{Capability, CodingAgentSpec, LaunchKind};
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::{BranchConflict, StartSessionResponse};
-use tddy_service::proto::session::{GithubSource, StartSessionRequest};
+use tddy_service_interface::proto::session::{BranchConflict, StartSessionResponse};
+use tddy_service_interface::proto::session::{GithubSource, StartSessionRequest};
 
 use crate::launch_ports::LaunchSessions;
 use crate::start_keepalive::{with_keepalive, START_KEEPALIVE_INTERVAL};
@@ -168,7 +168,7 @@ pub(crate) fn effective_run_in_tmux(req: &StartSessionRequest) -> bool {
 /// refused as malformed by [`refuse_a_target_combination`] before anything is created, so its
 /// tmux resolution reads it as naming no target and the target's own refusal is what the caller
 /// sees.
-fn names_a_target(target: Option<&tddy_service::proto::session::SessionTarget>) -> bool {
+fn names_a_target(target: Option<&tddy_service_interface::proto::session::SessionTarget>) -> bool {
     crate::remote_agent_launch::session_target_of_proto(target)
         .map(|target| target.is_some())
         .unwrap_or(false)

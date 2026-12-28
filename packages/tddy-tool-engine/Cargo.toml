@@ -33,7 +33,7 @@ tddy-task = { path = "../tddy-task" }
 # `PermissionAnswer`, the answer `AnswerSessionPermission` delivers (`#home-inbox` 6/8). Already in
 # this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `agent_notification_limits`: `NotifyOperator` refuses what `tddy-tools notify` refuses
 # (`#home-inbox` 11/11). Already in this crate's tree (through `tddy-task`), so no crate is added.

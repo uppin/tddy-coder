@@ -31,10 +31,10 @@ use std::time::Duration;
 use tddy_room_client::{
     RoomAuth, RoomConnectError, RoomConnector, RoomJoin, RoomSession as JoinedRoom,
 };
-use tddy_service::proto::session::SessionEntry;
-use tddy_service::proto::session_room::OpenSessionRoomResponse;
-use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
-use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
+use tddy_service_interface::proto::session::SessionEntry;
+use tddy_service_interface::proto::session_room::OpenSessionRoomResponse;
+use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
+use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
 use tokio::sync::mpsc;
 
 use crate::attach::daemon_http::DaemonHttp;
@@ -45,7 +45,7 @@ use crate::credentials::{Credentials, DaemonToken};
 pub const SESSION_ROOM_PREFIX: &str = "session-";
 
 /// The identity prefix `tddy-service`'s token service reserves for daemons
-/// ([`tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX`]). A client that minted itself an identity
+/// ([`tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX`]). A client that minted itself an identity
 /// under it would be addressable as a daemon by every peer in the room.
 const DAEMON_IDENTITY_PREFIX: &str = "daemon-";
 

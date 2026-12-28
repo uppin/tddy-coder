@@ -14,7 +14,7 @@ use crate::BridgeStarted;
 use tddy_daemon_kernel::config::{resolve_x11vnc_binary_path, DaemonConfig, ScreenSharingConfig};
 use tddy_host_service::host_desktop_targets::HostDesktopTarget;
 use tddy_rpc::{Code, Request, Response, Status};
-use tddy_service::proto::screen_sharing::{
+use tddy_service_interface::proto::screen_sharing::{
     AddHostTargetRequest, AddHostTargetResponse, DesktopAuthMethod, DesktopCredentialAnswer,
     ListHostTargetsRequest, ListHostTargetsResponse, Protocol, StartHostStreamRequest,
     StartStreamResponse, StopHostStreamRequest, StopHostStreamResponse,

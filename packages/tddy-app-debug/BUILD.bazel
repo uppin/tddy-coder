@@ -10,7 +10,7 @@ tddy_rust_crate(
         "//packages/tddy-github",
         "//packages/tddy-projects",
         "//packages/tddy-rpc",
-        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
     ],
     dev_deps = ["//packages/tddy-fs-testing"],
 )

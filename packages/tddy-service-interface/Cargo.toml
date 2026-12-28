@@ -1,0 +1,29 @@
+[package]
+name = "tddy-service-interface"
+version = "0.1.0"
+edition = "2021"
+description = "The generated protocol of tddy-service — protobuf, connect-rpc and tonic types, descriptor and wire constants (interface class)"
+
+[lib]
+name = "tddy_service_interface"
+path = "src/lib.rs"
+
+[dependencies]
+tddy-rpc = { path = "../tddy-rpc" }
+async-trait = "0.1"
+futures-util = "0.3"
+log = "0.4"
+prost = "0.13"
+prost-types = "0.13"
+serde = { version = "1", features = ["derive"] }
+# The generated server traits and adapters (`tokio::sync::mpsc`, `log`, `async_trait`) — the same
+# set `tddy-service`'s `[dependencies]` carried for its generated code before the move.
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "net", "fs", "time"] }
+tokio-stream = "0.1"
+tonic = "0.12"
+url = "2"
+
+[build-dependencies]
+prost-build = "0.13"
+tddy-codegen = { path = "../tddy-codegen", features = ["tonic"] }
+tonic-build = "0.12"

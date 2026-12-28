@@ -18,7 +18,7 @@ use tddy_core::tab_roster::{
     TMUX_ATTACH_KIND, TMUX_KIND,
 };
 use tddy_daemon_sandbox::tab_jails::{TabJailSpawn, TabJails};
-use tddy_service::proto::session::{RestoredTab, RestoredTabOutcome};
+use tddy_service_interface::proto::session::{RestoredTab, RestoredTabOutcome};
 
 use super::new_tab::agent_tab_argv;
 use super::plan::{restore_plan, tmux_names, LiveTabs, TabRestore};

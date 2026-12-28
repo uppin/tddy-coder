@@ -7,12 +7,12 @@ use tempfile::TempDir;
 
 use tddy_bsp::BspServiceImpl;
 use tddy_rpc::{RequestMetadata, ResponseBody, RpcBridge, RpcMessage};
-use tddy_service::proto::bsp::{
+use tddy_service_interface::proto::bsp::{
     BuildTarget, BuildTargetActionRequest, BuildTargetActionResponse, BuildTargetIdentifier,
     BuildTargetSourcesRequest, BuildTargetSourcesResponse, WorkspaceBuildTargetsRequest,
     WorkspaceBuildTargetsResponse, WorkspaceReloadRequest, WorkspaceReloadResponse,
 };
-use tddy_service::BspServiceServer;
+use tddy_service_interface::BspServiceServer;
 
 const SERVICE: &str = "bsp.BspService";
 

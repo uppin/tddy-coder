@@ -26,8 +26,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message as _;
-use tddy_service::proto::activity::{AgentActivityDeltaChunk, AgentActivityRecord, DeltaScope};
-use tddy_service::proto::worktree_activity::WorktreeActivityEvent;
+use tddy_service_interface::proto::activity::{
+    AgentActivityDeltaChunk, AgentActivityRecord, DeltaScope,
+};
+use tddy_service_interface::proto::worktree_activity::WorktreeActivityEvent;
 
 use crate::apply::{ApplyOutcome, Delta};
 use crate::attach::{AttachedSession, SessionAddress};
@@ -37,7 +39,7 @@ use crate::mirror::{Mirror, MirrorError, MirrorMarker};
 /// The service the delta stream is served by, in the session's room.
 /// The coordinate `StreamAgentActivityDelta` is served at, read from `tddy-service` so this
 /// subscriber and the daemon serving it cannot disagree about the name.
-const ACTIVITY_SERVICE: &str = tddy_service::session_activity::ACTIVITY_SERVICE;
+const ACTIVITY_SERVICE: &str = tddy_service_interface::session_activity::ACTIVITY_SERVICE;
 
 /// The method this subscriber calls to read a session's deltas.
 ///
@@ -309,7 +311,7 @@ impl Syncer {
 
     async fn on_activity(&mut self, payload: &[u8]) -> Result<(), SyncError> {
         let record = AgentActivityRecord::decode(payload).map_err(|e| SyncError::Undecodable {
-            topic: tddy_service::session_activity::SESSION_ACTIVITY_TOPIC,
+            topic: tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC,
             reason: e.to_string(),
         })?;
 
@@ -346,7 +348,7 @@ impl Syncer {
 
     async fn on_worktree(&mut self, payload: &[u8]) -> Result<(), SyncError> {
         let event = WorktreeActivityEvent::decode(payload).map_err(|e| SyncError::Undecodable {
-            topic: tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC,
+            topic: tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC,
             reason: e.to_string(),
         })?;
 

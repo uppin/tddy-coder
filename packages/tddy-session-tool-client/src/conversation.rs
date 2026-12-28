@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use prost::Message as _;
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     conversation_worktree_request::Op, ConversationWorktreeRequest, ConversationWorktreeResponse,
     DiffOp, ExecuteToolRequest, PullOp, PullRangeOp, RemoveOp, ResetOp, SyncOp,
 };

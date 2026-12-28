@@ -507,7 +507,7 @@ fn an_ordinary_session_writes_nothing_before_the_spawn() {
 // ---------------------------------------------------------------------------
 
 use std::collections::BTreeMap;
-use tddy_service::session_activity::notify_env;
+use tddy_service_interface::session_activity::notify_env;
 
 const A_NOTIFYING_SESSION: &str = "01a19c2e-55d0-7a41-9b3e-4f1d2c3b4a59";
 const ITS_OS_USER: &str = "ada";

@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use prost::Message;
 use tddy_discovery::subagent::{StopReason, SubagentSession};
 use tddy_rpc::{RpcClientTransport, Status};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, CancelAgentConversationRequest, OpenAgentConversationRequest,
     OpenAgentConversationResponse, PromptAgentConversationRequest, ResumeAgentConversationRequest,
 };

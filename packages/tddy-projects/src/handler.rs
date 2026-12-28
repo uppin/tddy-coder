@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     AddProjectToHostRequest, AddProjectToHostResponse, CancelPendingWaitRequest,
     CancelPendingWaitResponse, CreateProjectRequest, CreateProjectResponse,
     ListPendingWaitsRequest, ListPendingWaitsResponse, ListProjectBranchesRequest,
@@ -11,7 +11,7 @@ use tddy_service::proto::project::{
     SetProjectDefaultBranchResponse, SetProjectOrchestratorDefaultsRequest,
     SetProjectOrchestratorDefaultsResponse,
 };
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     DeleteProjectRequest, DeleteProjectResponse, RestoreProjectRequest, RestoreProjectResponse,
     UpdateProjectRequest, UpdateProjectResponse,
 };
@@ -95,6 +95,9 @@ pub trait ProjectHandler: Send + Sync {
     /// The project's automations on this host, for the caller's OS user (`#automations` 4/4).
     async fn list_project_automations(
         &self,
-        request: Request<tddy_service::proto::project::ListProjectAutomationsRequest>,
-    ) -> Result<Response<tddy_service::proto::project::ListProjectAutomationsResponse>, Status>;
+        request: Request<tddy_service_interface::proto::project::ListProjectAutomationsRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::project::ListProjectAutomationsResponse>,
+        Status,
+    >;
 }

@@ -29,4 +29,4 @@ pub use runner::{
 
 /// Re-exported so host-relay callers can implement [`HostToolHandler`] without depending on
 /// `tddy-service` directly.
-pub use tddy_service::proto::exec_tools::ExecuteToolResponse;
+pub use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;

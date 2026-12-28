@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use tddy_rpc::RpcService;
-use tddy_service::proto::catalog::{CatalogService, CatalogServiceServer};
+use tddy_service_interface::proto::catalog::{CatalogService, CatalogServiceServer};
 
 /// The coordinate `catalog.proto`'s four methods are served at.
 pub const CATALOG_SERVICE: &str = "catalog.CatalogService";

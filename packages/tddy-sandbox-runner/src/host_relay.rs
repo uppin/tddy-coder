@@ -21,9 +21,9 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio_stream::{wrappers::ReceiverStream, StreamExt};
 
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
-use tddy_service::proto::sandbox::{
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
+use tddy_service_interface::proto::sandbox::{
     EgressRequest, EgressResponse, HostPoll, SandboxInput, SessionFrame, SubscribeTerminal,
     TunnelClose, TunnelData, TunnelOpen, TunnelOpenAck,
 };
@@ -207,8 +207,8 @@ pub trait HostToolHandler: Send + Sync + 'static {
 /// the implementation that calls its `DaemonSessionHost`; the standalone app and tests supply
 /// [`NullRpcHandler`], which refuses every call the way a daemon-less session should.
 ///
-/// [`RpcRequest`]: tddy_service::proto::sandbox::RpcRequest
-/// [`RpcStreamFrame`]: tddy_service::proto::sandbox::RpcStreamFrame
+/// [`RpcRequest`]: tddy_service_interface::proto::sandbox::RpcRequest
+/// [`RpcStreamFrame`]: tddy_service_interface::proto::sandbox::RpcStreamFrame
 #[async_trait]
 pub trait HostRpcHandler: Send + Sync + 'static {
     /// Dispatch `service`/`method` with the encoded request `payload`, returning either a single
@@ -698,7 +698,7 @@ async fn run_host_relay_inner<H: HostToolHandler, C: SessionChannelClient>(
                                 let _ = tx
                                     .send(SessionFrame {
                                         payload: Some(SessionPayload::RpcStreamFrame(
-                                            tddy_service::proto::sandbox::RpcStreamFrame {
+                                            tddy_service_interface::proto::sandbox::RpcStreamFrame {
                                                 request_id,
                                                 payload: body,
                                                 end_of_stream: true,
@@ -712,7 +712,7 @@ async fn run_host_relay_inner<H: HostToolHandler, C: SessionChannelClient>(
                                 let _ = tx
                                     .send(SessionFrame {
                                         payload: Some(SessionPayload::RpcStreamFrame(
-                                            tddy_service::proto::sandbox::RpcStreamFrame {
+                                            tddy_service_interface::proto::sandbox::RpcStreamFrame {
                                                 request_id,
                                                 payload: Vec::new(),
                                                 end_of_stream: true,
@@ -733,7 +733,7 @@ async fn run_host_relay_inner<H: HostToolHandler, C: SessionChannelClient>(
                                         if tx
                                             .send(SessionFrame {
                                                 payload: Some(SessionPayload::RpcStreamFrame(
-                                                    tddy_service::proto::sandbox::RpcStreamFrame {
+                                                    tddy_service_interface::proto::sandbox::RpcStreamFrame {
                                                         request_id: request_id.clone(),
                                                         payload,
                                                         end_of_stream: is_end,
@@ -756,7 +756,7 @@ async fn run_host_relay_inner<H: HostToolHandler, C: SessionChannelClient>(
                                     let _ = tx
                                         .send(SessionFrame {
                                             payload: Some(SessionPayload::RpcStreamFrame(
-                                                tddy_service::proto::sandbox::RpcStreamFrame {
+                                                tddy_service_interface::proto::sandbox::RpcStreamFrame {
                                                     request_id,
                                                     payload: Vec::new(),
                                                     end_of_stream: true,
@@ -771,7 +771,7 @@ async fn run_host_relay_inner<H: HostToolHandler, C: SessionChannelClient>(
                                 let _ = tx
                                     .send(SessionFrame {
                                         payload: Some(SessionPayload::RpcStreamFrame(
-                                            tddy_service::proto::sandbox::RpcStreamFrame {
+                                            tddy_service_interface::proto::sandbox::RpcStreamFrame {
                                                 request_id,
                                                 payload: Vec::new(),
                                                 end_of_stream: true,

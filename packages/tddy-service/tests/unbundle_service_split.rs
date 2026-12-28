@@ -13,7 +13,7 @@
 use std::path::{Path, PathBuf};
 
 fn connection_proto_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("proto/connection.proto")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-service-interface/proto/connection.proto")
 }
 
 /// Node 9 deleted `connection.proto`; tests that used to read it now pin that deletion instead.
@@ -36,7 +36,7 @@ fn service_block(proto: &str, service: &str) -> String {
 
 fn read(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("proto")
+        .join("../tddy-service-interface/proto")
         .join(name);
     std::fs::read_to_string(path).unwrap_or_else(|_| panic!("{name} is readable"))
 }
@@ -684,7 +684,7 @@ fn work_queue_service_declares_every_work_queue_method() {
 /// a work queue and its entries are work items, with no aliases kept.
 #[test]
 fn no_service_is_named_for_stacks_or_planned_prs() {
-    let proto_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("proto");
+    let proto_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-service-interface/proto");
     let mut named = Vec::new();
     for entry in std::fs::read_dir(&proto_dir).expect("the proto directory") {
         let path = entry.expect("a proto entry").path();

@@ -3,9 +3,9 @@ use prost::Message as _;
 
 use tddy_rpc::ResponseBody;
 
-use tddy_service::proto::terminal::TerminalInput;
+use tddy_service_interface::proto::terminal::TerminalInput;
 
-use tddy_service::proto::terminal::TerminalOutput;
+use tddy_service_interface::proto::terminal::TerminalOutput;
 
 use tddy_rpc::BidiStreamOutput;
 

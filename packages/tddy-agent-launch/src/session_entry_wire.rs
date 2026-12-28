@@ -2,8 +2,8 @@
 
 pub(crate) fn orchestration_mark_proto(
     mark: tddy_core::OrchestrationMark,
-) -> tddy_service::proto::session::OrchestrationMark {
-    tddy_service::proto::session::OrchestrationMark {
+) -> tddy_service_interface::proto::session::OrchestrationMark {
+    tddy_service_interface::proto::session::OrchestrationMark {
         mark: mark.mark.as_str().to_string(),
         note: mark.note.unwrap_or_default(),
         set_by_session_id: mark.set_by_session_id,
@@ -14,8 +14,8 @@ pub(crate) fn orchestration_mark_proto(
 /// `liveness` as `SessionEntry` carries it (`#live-truth` 3/5).
 pub(crate) fn liveness_on_the_wire(
     liveness: tddy_session_activity::session_reader::SessionLiveness,
-) -> tddy_service::proto::session::SessionLiveness {
-    use tddy_service::proto::session::SessionLiveness as Wire;
+) -> tddy_service_interface::proto::session::SessionLiveness {
+    use tddy_service_interface::proto::session::SessionLiveness as Wire;
     use tddy_session_activity::session_reader::SessionLiveness;
     match liveness {
         SessionLiveness::Live => Wire::Live,

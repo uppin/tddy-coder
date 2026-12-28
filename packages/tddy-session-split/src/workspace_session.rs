@@ -9,7 +9,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 /// The branch a workspace session's worktree is cut on, as asked for by the request that created it.
 ///

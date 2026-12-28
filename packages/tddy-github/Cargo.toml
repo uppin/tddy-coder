@@ -22,7 +22,7 @@ sha2 = "0.10"
 tddy-credentials = { path = "../tddy-credentials" }
 tddy-core = { path = "../tddy-core" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # github_pr.rs stages the REST request body in a temp file for `curl --data-binary`.
 tempfile = "3"
 # `sync` for the unlock semaphore; `rt` for `spawn_blocking`, which keeps Argon2id off RPC workers.

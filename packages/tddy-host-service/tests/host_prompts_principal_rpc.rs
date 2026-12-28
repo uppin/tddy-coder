@@ -22,7 +22,7 @@ use tddy_host_service::host_registry::now_unix_ms;
 use tddy_host_service::service::HostServiceImpl;
 use tddy_host_service::test_util::{test_config, TEST_USER};
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     AddHostKeyRequest, AnswerHostPromptRequest, HostService, StreamHostPromptsRequest,
 };
 use tempfile::TempDir;

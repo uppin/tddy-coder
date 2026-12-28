@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use tddy_service::proto::acp::AcpAgentMessage;
+use tddy_service_interface::proto::acp::AcpAgentMessage;
 use tokio::sync::broadcast;
 
 /// One frame of a conversation's transcript, and where in it the frame sits.
@@ -72,7 +72,7 @@ impl ConversationFrames {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_service::acp_replay::agent_text_frame;
+    use tddy_service_interface::acp_replay::agent_text_frame;
 
     fn frame(seq: u64, text: &str) -> ConversationFrame {
         ConversationFrame {

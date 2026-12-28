@@ -290,7 +290,7 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
             return;
         }
         let (callback_port, state) =
-            tddy_service::codex_oauth_scan::codex_oauth_from_authorize_url_only(&url)
+            tddy_service_interface::codex_oauth_scan::codex_oauth_from_authorize_url_only(&url)
                 .map(|d| (d.callback_port, d.state))
                 .unwrap_or((1455, String::new()));
         let update = serde_json::json!({

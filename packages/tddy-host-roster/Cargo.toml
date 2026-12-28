@@ -20,7 +20,7 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-task = { path = "../tddy-task" }
 # `filesystem_space`: `df -Pk` parsing and the low-free-space threshold, shared with the worktree UI.
 tddy-worktree-service = { path = "../tddy-worktree-service" }

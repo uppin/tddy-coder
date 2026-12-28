@@ -86,7 +86,7 @@ pub(crate) async fn signal_process_tab(
 
 /// The OS signal a `Signal` proto value names.
 pub(crate) fn os_signal_of(signal: i32) -> Result<i32, Status> {
-    use tddy_service::proto::session::Signal;
+    use tddy_service_interface::proto::session::Signal;
 
     match Signal::try_from(signal) {
         Ok(Signal::Sigint) => Ok(libc::SIGINT),

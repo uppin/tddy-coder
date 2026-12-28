@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message;
-use tddy_service::proto::exec_tools::{ListExecToolsRequest, ListExecToolsResponse};
+use tddy_service_interface::proto::exec_tools::{ListExecToolsRequest, ListExecToolsResponse};
 
 use crate::daemon_http_rpc::DaemonHttpRpcClient;
 use crate::room_transport::LiveKitRoomKey;
@@ -154,7 +154,7 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
     use tddy_rpc::Status;
-    use tddy_service::proto::exec_tools::ToolDef;
+    use tddy_service_interface::proto::exec_tools::ToolDef;
     use tokio::sync::mpsc;
 
     /// A peer that records the one unary call it receives and answers it with `tools`.

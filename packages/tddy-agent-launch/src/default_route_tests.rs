@@ -14,7 +14,7 @@ use crate::session_provider_route::{
     pty_route_env, resolve_session_route, session_route_sources_with_default,
 };
 use tddy_rpc::Code;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 const ADA: &str = "ada";
 const ADAS_SESSION: &str = "session-token-for-ada";

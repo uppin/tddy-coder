@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     answer_request_request::Answer, eval_result::Outcome, window_request::Body, ApproveEval,
     EvalApproval, EvalResult, RunApprovedEval, WindowRequest,
 };

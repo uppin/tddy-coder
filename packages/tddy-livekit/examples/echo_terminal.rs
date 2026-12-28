@@ -13,8 +13,8 @@ use async_trait::async_trait;
 use std::io::Write;
 use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_rpc::{Request, Response, Status, Streaming};
-use tddy_service::proto::terminal::{TerminalInput, TerminalOutput, TerminalService};
-use tddy_service::TerminalServiceServer;
+use tddy_service_interface::proto::terminal::{TerminalInput, TerminalOutput, TerminalService};
+use tddy_service_interface::TerminalServiceServer;
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 

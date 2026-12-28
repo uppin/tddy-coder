@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::host::*;
+use tddy_service_interface::proto::host::*;
 use tokio_stream::StreamExt;
 
 use crate::host_keypair::FileHostKeypair;
@@ -22,7 +22,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
 };
-use tddy_service::proto::host::HostService;
+use tddy_service_interface::proto::host::HostService;
 
 /// Distinctive, and used nowhere else in the workspace, so
 /// [`the_passphrase_never_appears_in_captured_logs`] cannot be fooled by another test's output

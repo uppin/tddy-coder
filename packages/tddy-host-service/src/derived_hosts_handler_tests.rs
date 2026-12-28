@@ -3,7 +3,7 @@
 //! `tests/derived_hosts_acceptance.rs`.
 
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{HostService, ListDerivedHostsRequest};
+use tddy_service_interface::proto::host::{HostService, ListDerivedHostsRequest};
 
 use crate::test_util::{test_service, TEST_TOKEN};
 

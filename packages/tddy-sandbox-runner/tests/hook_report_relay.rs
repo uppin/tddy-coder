@@ -4,7 +4,7 @@
 //! daemon from inside one.
 
 use tddy_sandbox_runner::relays_to_the_host;
-use tddy_service::session_activity::{ACTIVITY_SERVICE, IN_JAIL_RELAYABLE_HOOK_REPORTS};
+use tddy_service_interface::session_activity::{ACTIVITY_SERVICE, IN_JAIL_RELAYABLE_HOOK_REPORTS};
 
 #[test]
 fn both_hook_reports_are_relayed_to_the_host() {
@@ -21,7 +21,7 @@ fn both_hook_reports_are_relayed_to_the_host() {
 #[test]
 fn the_roster_rpcs_are_still_relayed_beside_them() {
     // When
-    let relayed: Vec<bool> = tddy_service::session_agents::IN_JAIL_RELAYABLE
+    let relayed: Vec<bool> = tddy_service_interface::session_agents::IN_JAIL_RELAYABLE
         .iter()
         .map(|(service, method)| relays_to_the_host(service, method))
         .collect();

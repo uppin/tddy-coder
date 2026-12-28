@@ -6,7 +6,7 @@
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-coder-lifecycle.md
 
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     GetHostLifecycleRequest, GetHostLifecycleResponse,
     HostLifecycleCapabilities as ProtoCapabilities, HostLifecycleOpRequest,
     HostLifecycleOpResponse, HostLifecycleState as ProtoState, HostPowerState,

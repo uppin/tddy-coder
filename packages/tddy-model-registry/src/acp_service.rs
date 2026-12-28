@@ -1,6 +1,6 @@
 //! `ModelAcpService` — the daemon-hosted, model-addressed `acp.AcpService`.
 //!
-//! The other `AcpService` in this workspace (`tddy_service::service_acp::TddyAcpService`) is mounted
+//! The other `AcpService` in this workspace (`tddy_service_interface::service_acp::TddyAcpService`) is mounted
 //! **per session** and speaks for that session's workflow. This one is mounted **per daemon**,
 //! alongside `ModelRegistryService`, and speaks for any model or assistant in this daemon's
 //! registry: a browser opening the Models & Agents chat addresses `daemon-{instanceId}` and names
@@ -27,8 +27,8 @@ use agent_client_protocol::{self as acp, Agent as _};
 use futures_util::StreamExt;
 use tddy_acp::provider_agent::{ProviderAcpAgent, ProviderAgentConfig};
 use tddy_rpc::{Request, Response, Status, Streaming};
-use tddy_service::convert_acp::{prompt_response, prompt_text, session_update_message};
-use tddy_service::proto::acp::{
+use tddy_service_interface::convert_acp::{prompt_response, prompt_text, session_update_message};
+use tddy_service_interface::proto::acp::{
     acp_agent_message, acp_client_message, AcpAgentMessage, AcpClientMessage, AcpError,
     AcpService as AcpServiceTrait, AgentCapabilities, AuthenticateResponse, ContentChunk,
     Implementation, InitializeResponse, ModelInfo, ModelSessionTarget, NewSessionRequest,
@@ -272,7 +272,7 @@ async fn await_in_flight(in_flight: Option<tokio::task::JoinHandle<()>>) {
 /// One turn, answered on the stream it came in on.
 async fn run_prompt(
     agent: Rc<ProviderAcpAgent>,
-    request: tddy_service::proto::acp::PromptRequest,
+    request: tddy_service_interface::proto::acp::PromptRequest,
     id: u64,
     session_id: String,
     out: OutboundSender,
@@ -382,7 +382,7 @@ async fn open_session(
 /// streamed through the sink by the time this returns.
 async fn prompt(
     agent: &ProviderAcpAgent,
-    request: tddy_service::proto::acp::PromptRequest,
+    request: tddy_service_interface::proto::acp::PromptRequest,
     id: u64,
     session_id: &str,
 ) -> Result<AcpAgentMessage, AcpFailure> {
@@ -456,9 +456,9 @@ async fn resolve_target(
 /// this refusal goes away. Enumeration already speaks Anthropic
 /// (`openai_compatible::CredentialStyle::AnthropicApiKey`).
 fn reject_a_kind_this_chat_cannot_speak(
-    provider: &tddy_service::proto::models::ProviderEntry,
+    provider: &tddy_service_interface::proto::models::ProviderEntry,
 ) -> Result<(), ModelRegistryError> {
-    if provider.kind == tddy_service::proto::models::ProviderKind::Anthropic as i32 {
+    if provider.kind == tddy_service_interface::proto::models::ProviderKind::Anthropic as i32 {
         return Err(ModelRegistryError::UnsupportedOperation(format!(
             "provider {} is an Anthropic endpoint; this daemon's chat speaks the \
              OpenAI-compatible completions api, which Anthropic does not serve",
@@ -475,7 +475,7 @@ fn reject_a_kind_this_chat_cannot_speak(
 /// The proto form of a session update the provider agent emitted, or `None` for a variant this
 /// agent never produces.
 fn to_proto_update(update: acp::SessionUpdate) -> Option<SessionUpdate> {
-    use tddy_service::proto::acp::session_update::Update;
+    use tddy_service_interface::proto::acp::session_update::Update;
     let update = match update {
         acp::SessionUpdate::AgentMessageChunk(chunk) => Update::AgentMessageChunk(ContentChunk {
             content: Some(to_proto_content(chunk.content)),
@@ -514,15 +514,15 @@ fn to_proto_update(update: acp::SessionUpdate) -> Option<SessionUpdate> {
     })
 }
 
-fn to_proto_content(block: acp::ContentBlock) -> tddy_service::proto::acp::ContentBlock {
-    use tddy_service::proto::acp::{content_block, TextContent};
+fn to_proto_content(block: acp::ContentBlock) -> tddy_service_interface::proto::acp::ContentBlock {
+    use tddy_service_interface::proto::acp::{content_block, TextContent};
     let text = match block {
         acp::ContentBlock::Text(text) => text.text,
         // Only text is produced by this agent; anything else is reported as its debug form rather
         // than dropped, so a future block type is visible instead of silently missing.
         other => format!("{other:?}"),
     };
-    tddy_service::proto::acp::ContentBlock {
+    tddy_service_interface::proto::acp::ContentBlock {
         block: Some(content_block::Block::Text(TextContent { text })),
     }
 }

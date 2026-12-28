@@ -53,7 +53,7 @@ pub use x11vnc::{X11vncServers, X11vncStarted, DEFAULT_X11VNC_ACCEPT_TIMEOUT};
 /// serves the session-scoped target calls — and flattening the builder into this signature would
 /// turn two optional collaborators into required arguments.
 pub fn build_screen_sharing_entry(service: ScreenSharingServiceImpl) -> tddy_rpc::ServiceEntry {
-    let server = tddy_service::ScreenSharingServiceServer::new(service);
+    let server = tddy_service_interface::ScreenSharingServiceServer::new(service);
     tddy_rpc::ServiceEntry {
         name: "screen_sharing.ScreenSharingService",
         service: Arc::new(server) as Arc<dyn tddy_rpc::RpcService>,

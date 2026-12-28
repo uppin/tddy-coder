@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::vm::{
+use tddy_service_interface::proto::vm::{
     build_tddy_host_image_progress::Stage as TddyHostStage, BuildTddyHostImageProgress,
     BuildTddyHostImageRequest, BuildVmImageProgress, BuildVmImageRequest,
     CreateVmFromPreparedBaseRequest, CreateVmFromPreparedBaseResponse, DefineVmRequest,

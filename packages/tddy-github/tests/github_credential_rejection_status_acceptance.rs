@@ -20,7 +20,7 @@ use tddy_github::{
     SessionTokenVerifier,
 };
 use tddy_rpc::Request;
-use tddy_service::proto::auth::{
+use tddy_service_interface::proto::auth::{
     AuthService, ExchangeCodeRequest, GetAuthStatusRequest, GetAuthStatusResponse,
     GitHubCredentialState,
 };

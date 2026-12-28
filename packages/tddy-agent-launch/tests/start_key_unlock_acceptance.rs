@@ -19,9 +19,9 @@ use tddy_agent_launch::start_deadline::StartDeadline;
 use tddy_agent_launch::start_key_unlock::StartKeyAsker;
 use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::session::start_phase::{Boundary, Step};
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::StartSessionEvent;
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::StartSessionEvent;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_ssh_key::{
     AskpassOutcome, KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeySite,

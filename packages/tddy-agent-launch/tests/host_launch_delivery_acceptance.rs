@@ -14,7 +14,7 @@ use tddy_agent_launch::remote_hook_follower::{
 };
 use tddy_agent_launch::target_messages::TargetInboxSubscriber;
 use tddy_remote_shell::LocalShell;
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse, ReportAgentActivityRequest,
     ReportSessionStatusRequest, ReportSessionStatusResponse,
 };

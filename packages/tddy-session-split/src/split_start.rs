@@ -3,7 +3,7 @@ pub use crate::split_claude_cli_start;
 use tddy_coding_agent_specs::{is_no_agent_session_type, NO_AGENT_SESSION_TYPE};
 use tddy_core::session_lifecycle::validate_session_id_segment;
 
-use tddy_service::proto::session::SplitAgentPlacement;
+use tddy_service_interface::proto::session::SplitAgentPlacement;
 
 use tddy_daemon_kernel::peer_calls::ForwardedStartFailure;
 use tddy_rpc::Status;

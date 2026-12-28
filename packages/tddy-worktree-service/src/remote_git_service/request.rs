@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use tddy_core::shell_single_quote;
 use tddy_daemon_kernel::privilege_drop::ResolvedPtyUser;
 use tddy_rpc::Status;
-use tddy_service::proto::remote_git::{GitClientFrame, GitOpen};
+use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen};
 
 /// The git pack verbs this service will run. A closed set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

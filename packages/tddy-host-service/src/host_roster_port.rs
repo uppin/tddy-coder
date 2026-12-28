@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use tddy_rpc::Status;
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     HostLaunchScript, HostRosterEvent, RosterHost, RosterHostKindProto,
 };
 use tokio::sync::mpsc;

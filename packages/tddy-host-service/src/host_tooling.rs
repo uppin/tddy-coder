@@ -144,7 +144,7 @@ pub struct HostTooling {
     pub coder_cli: CoderCliStatus,
     /// One channel per booted iOS Simulator on this host ([`crate::ios_simulators`]); empty where
     /// none can be listed.
-    pub ios_simulators: Vec<tddy_service::proto::host::HostRemoteDesktop>,
+    pub ios_simulators: Vec<tddy_service_interface::proto::host::HostRemoteDesktop>,
 }
 
 /// Probes a host for what it has installed and configured.
@@ -373,7 +373,9 @@ impl SubprocessHostToolingProbe {
     }
 
     /// The booted simulators' channels, when this probe lists them.
-    fn ios_simulator_channels(&self) -> Vec<tddy_service::proto::host::HostRemoteDesktop> {
+    fn ios_simulator_channels(
+        &self,
+    ) -> Vec<tddy_service_interface::proto::host::HostRemoteDesktop> {
         match &self.ios_simulators {
             None => Vec::new(),
             Some(listing) => crate::ios_simulators::ios_simulator_channels(

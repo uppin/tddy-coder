@@ -14,8 +14,10 @@ use std::sync::Mutex;
 
 use tddy_daemon_kernel::peer_calls::{self, ForwardedStartFailure};
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
-use tddy_service::proto::session::start_session_event::Event as StartEvent;
-use tddy_service::proto::session::{StartSessionRequest, StartSessionResponse, StartTaskStarted};
+use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;
+use tddy_service_interface::proto::session::{
+    StartSessionRequest, StartSessionResponse, StartTaskStarted,
+};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 /// The task the codebase host runs its half of a split start as, once it has said so.

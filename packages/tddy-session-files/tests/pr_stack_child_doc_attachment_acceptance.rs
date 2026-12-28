@@ -14,10 +14,10 @@
 use std::fs;
 use std::path::Path;
 
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     session_attachment::Source, HostDocumentRef, SessionAttachment,
 };
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_session_files::stack_doc_attachments::stack_doc_attachments;
 
 const ORCHESTRATOR_ID: &str = "018f1111-aaaa-7000-1111-000000000001";

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 /// Where a session's git worktree lives relative to the daemon running its agent.
 ///

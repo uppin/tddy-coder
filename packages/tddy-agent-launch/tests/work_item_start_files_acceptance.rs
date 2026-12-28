@@ -17,9 +17,9 @@ use tddy_changeset::changeset::{WorkItem, WorkItemFile, WorkQueue};
 use tddy_changeset::session_work_queue::SessionWorkQueues;
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{session_attachment::Source, StartSessionRequest};
-use tddy_service::proto::types::HostDocumentScope;
-use tddy_service::proto::work_queue::{GetWorkQueueRequest, GetWorkQueueResponse};
+use tddy_service_interface::proto::session::{session_attachment::Source, StartSessionRequest};
+use tddy_service_interface::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::work_queue::{GetWorkQueueRequest, GetWorkQueueResponse};
 use tddy_work_queue::rpc::WorkQueueHandler;
 
 const PROJECT: &str = "proj-spawn-files";
@@ -119,104 +119,121 @@ impl WorkQueueHandler for QueueOverStore {
 
     async fn add_work_item(
         &self,
-        _: Request<tddy_service::proto::work_queue::AddWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::AddWorkItemResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::AddWorkItemRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::AddWorkItemResponse>, Status>
+    {
         Err(Status::unimplemented("add_work_item"))
     }
 
     async fn get_pr_status(
         &self,
-        _: Request<tddy_service::proto::work_queue::GetPrStatusRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::GetPrStatusResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::GetPrStatusRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::GetPrStatusResponse>, Status>
+    {
         Err(Status::unimplemented("get_pr_status"))
     }
 
     async fn query_branch(
         &self,
-        _: Request<tddy_service::proto::work_queue::QueryBranchRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::QueryBranchResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::QueryBranchRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::QueryBranchResponse>, Status>
+    {
         Err(Status::unimplemented("query_branch"))
     }
 
     async fn resolve_work_item_base(
         &self,
-        _: Request<tddy_service::proto::work_queue::ResolveWorkItemBaseRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ResolveWorkItemBaseResponse>, Status>
-    {
+        _: Request<tddy_service_interface::proto::work_queue::ResolveWorkItemBaseRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ResolveWorkItemBaseResponse>,
+        Status,
+    > {
         Err(Status::unimplemented("resolve_work_item_base"))
     }
 
     async fn link_work_item(
         &self,
-        _: Request<tddy_service::proto::work_queue::LinkWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::LinkWorkItemResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::LinkWorkItemRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::LinkWorkItemResponse>, Status>
+    {
         Err(Status::unimplemented("link_work_item"))
     }
 
     async fn repoint_work_item(
         &self,
-        _: Request<tddy_service::proto::work_queue::RepointWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::RepointWorkItemResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::RepointWorkItemRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::RepointWorkItemResponse>, Status>
+    {
         Err(Status::unimplemented("repoint_work_item"))
     }
 
     async fn reorder_work_item(
         &self,
-        _: Request<tddy_service::proto::work_queue::ReorderWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ReorderWorkItemResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::ReorderWorkItemRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::ReorderWorkItemResponse>, Status>
+    {
         Err(Status::unimplemented("reorder_work_item"))
     }
 
     async fn pull_base_into_branch(
         &self,
-        _: Request<tddy_service::proto::work_queue::PullBaseIntoBranchRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::PullBaseIntoBranchResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::PullBaseIntoBranchRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::PullBaseIntoBranchResponse>,
+        Status,
+    > {
         Err(Status::unimplemented("pull_base_into_branch"))
     }
 
     async fn list_project_work_queues(
         &self,
-        _: Request<tddy_service::proto::work_queue::ListProjectWorkQueuesRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ListProjectWorkQueuesResponse>, Status>
-    {
+        _: Request<tddy_service_interface::proto::work_queue::ListProjectWorkQueuesRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ListProjectWorkQueuesResponse>,
+        Status,
+    > {
         Err(Status::unimplemented("list_project_work_queues"))
     }
 
     async fn assign_work_item_pr(
         &self,
-        _: Request<tddy_service::proto::work_queue::AssignWorkItemPrRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::AssignWorkItemPrRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         Err(Status::unimplemented("assign_work_item_pr"))
     }
 
     async fn unassign_work_item_pr(
         &self,
-        _: Request<tddy_service::proto::work_queue::UnassignWorkItemPrRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::UnassignWorkItemPrRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         Err(Status::unimplemented("unassign_work_item_pr"))
     }
 
     async fn link_work_item_session(
         &self,
-        _: Request<tddy_service::proto::work_queue::LinkWorkItemSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::LinkWorkItemSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         Err(Status::unimplemented("link_work_item_session"))
     }
 
     async fn unlink_work_item_session(
         &self,
-        _: Request<tddy_service::proto::work_queue::UnlinkWorkItemSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        _: Request<tddy_service_interface::proto::work_queue::UnlinkWorkItemSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         Err(Status::unimplemented("unlink_work_item_session"))
     }
 
     async fn stream_work_queue_status(
         &self,
-        _: Request<tddy_service::proto::work_queue::StreamWorkQueueStatusRequest>,
+        _: Request<tddy_service_interface::proto::work_queue::StreamWorkQueueStatusRequest>,
     ) -> Result<
         Response<
             tddy_work_queue::rpc::ChannelStream<
-                tddy_service::proto::work_queue::WorkQueueStatusView,
+                tddy_service_interface::proto::work_queue::WorkQueueStatusView,
             >,
         >,
         Status,
@@ -226,10 +243,12 @@ impl WorkQueueHandler for QueueOverStore {
 
     async fn watch_work_queue(
         &self,
-        _: Request<tddy_service::proto::work_queue::WatchWorkQueueRequest>,
+        _: Request<tddy_service_interface::proto::work_queue::WatchWorkQueueRequest>,
     ) -> Result<
         Response<
-            tddy_work_queue::rpc::ChannelStream<tddy_service::proto::work_queue::WorkQueueSnapshot>,
+            tddy_work_queue::rpc::ChannelStream<
+                tddy_service_interface::proto::work_queue::WorkQueueSnapshot,
+            >,
         >,
         Status,
     > {

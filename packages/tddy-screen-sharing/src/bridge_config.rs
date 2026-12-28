@@ -7,7 +7,7 @@ use tddy_daemon_kernel::config::{
 };
 use tddy_host_service::host_desktop_targets::HostDesktopTarget;
 use tddy_rpc::Status;
-use tddy_service::proto::screen_sharing::{
+use tddy_service_interface::proto::screen_sharing::{
     DesktopCredentialAnswer, Protocol, ScreenSharingTarget as ProtoScreenSharingTarget,
 };
 
@@ -157,7 +157,7 @@ pub(crate) fn host_bridge_key(daemon_instance_id: &str, target_id: &str) -> Stri
 pub(crate) fn host_bridge_identity(daemon_instance_id: &str, target_id: &str) -> String {
     format!(
         "{}{}-{}",
-        tddy_service::SCREEN_SHARE_HOST_IDENTITY_PREFIX,
+        tddy_service_interface::SCREEN_SHARE_HOST_IDENTITY_PREFIX,
         daemon_instance_id,
         target_id
     )

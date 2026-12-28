@@ -1,4 +1,4 @@
-use tddy_service::proto::session::ResumeMode;
+use tddy_service_interface::proto::session::ResumeMode;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util;
 
@@ -21,11 +21,11 @@ use tddy_core::session_lifecycle::validate_session_id_segment;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::ResumeSessionResponse;
+use tddy_service_interface::proto::session::ResumeSessionResponse;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::session::ResumeSessionRequest;
+use tddy_service_interface::proto::session::ResumeSessionRequest;
 
 use crate::launch_ports::LaunchSessions;
 use crate::tool_session_route::resumed_tool_session_route_json;
@@ -324,7 +324,7 @@ impl LaunchSessions {
         req: ResumeSessionRequest,
         mode: ResumeMode,
         progress_tx: tokio::sync::mpsc::UnboundedSender<
-            Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+            Result<tddy_service_interface::proto::session::StartSessionEvent, tddy_rpc::Status>,
         >,
     ) -> tokio::task::JoinHandle<Result<Response<ResumeSessionResponse>, tddy_rpc::Status>> {
         let service = self.clone();

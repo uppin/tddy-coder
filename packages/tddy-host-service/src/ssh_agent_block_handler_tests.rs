@@ -2,12 +2,12 @@
 use std::sync::Arc;
 
 use tddy_rpc::Request;
-use tddy_service::proto::host::ProbeOutcome as WireProbeOutcome;
-use tddy_service::proto::host::*;
+use tddy_service_interface::proto::host::ProbeOutcome as WireProbeOutcome;
+use tddy_service_interface::proto::host::*;
 
 use crate::service::HostServiceImpl;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_service::proto::host::HostService;
+use tddy_service_interface::proto::host::HostService;
 // Reached through `use super::*` until the proto converters moved to `host_messages`, whose
 // facade cannot re-export a name the module merely imports. Bound here instead.
 use crate::host_tooling::{

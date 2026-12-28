@@ -18,7 +18,7 @@ use tddy_agent_launch::start_task_log::{
     START_END_TAG, START_LABEL_AGENT, START_LABEL_DISPLAY_NAME, START_LABEL_OS_USER,
     START_LABEL_PROJECT_ID, START_LABEL_SESSION_TYPE, START_STEP_TAG,
 };
-use tddy_service::proto::session::{SessionEntry, SessionStartEntry, SessionStartState};
+use tddy_service_interface::proto::session::{SessionEntry, SessionStartEntry, SessionStartState};
 use tddy_task::{
     LogStream, LogTag, Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry,
     TaskSpec, TaskStatus,

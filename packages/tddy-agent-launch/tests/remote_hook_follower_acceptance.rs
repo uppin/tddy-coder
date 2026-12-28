@@ -553,8 +553,11 @@ impl RegisteringLate {
 impl HookReportDelivery for RegisteringLate {
     async fn report_session_status(
         &self,
-        request: tddy_service::proto::activity::ReportSessionStatusRequest,
-    ) -> Result<tddy_service::proto::activity::ReportSessionStatusResponse, HookDeliveryError> {
+        request: tddy_service_interface::proto::activity::ReportSessionStatusRequest,
+    ) -> Result<
+        tddy_service_interface::proto::activity::ReportSessionStatusResponse,
+        HookDeliveryError,
+    > {
         if !self.is_registered() {
             return Err(HookDeliveryError::session_not_registered_yet());
         }
@@ -567,14 +570,17 @@ impl HookReportDelivery for RegisteringLate {
 
     async fn await_question_answer(
         &self,
-        _: tddy_service::proto::activity::AwaitQuestionAnswerRequest,
-    ) -> Result<tddy_service::proto::activity::AwaitQuestionAnswerResponse, HookDeliveryError> {
+        _: tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest,
+    ) -> Result<
+        tddy_service_interface::proto::activity::AwaitQuestionAnswerResponse,
+        HookDeliveryError,
+    > {
         Ok(Default::default())
     }
 
     async fn report_agent_activity(
         &self,
-        request: tddy_service::proto::activity::ReportAgentActivityRequest,
+        request: tddy_service_interface::proto::activity::ReportAgentActivityRequest,
     ) -> Result<(), HookDeliveryError> {
         if !self.is_registered() {
             return Err(HookDeliveryError::session_not_registered_yet());

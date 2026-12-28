@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tddy_rpc::Status;
-use tddy_service::proto::session::{SessionEntry, SessionStartEntry, SessionStartState};
+use tddy_service_interface::proto::session::{SessionEntry, SessionStartEntry, SessionStartState};
 use tddy_task::{TaskHandle, TaskRegistry, TaskRegistryEvent, TaskStatus};
 use tokio::sync::broadcast::error::RecvError;
 

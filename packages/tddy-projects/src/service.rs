@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     AddProjectToHostRequest, AddProjectToHostResponse, CancelPendingWaitRequest,
     CancelPendingWaitResponse, CreateProjectRequest, CreateProjectResponse,
     ListPendingWaitsRequest, ListPendingWaitsResponse, ListProjectBranchesRequest,
@@ -14,7 +14,7 @@ use tddy_service::proto::project::{
     SetProjectOrchestratorDefaultsResponse,
 };
 
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     DeleteProjectRequest, DeleteProjectResponse, RestoreProjectRequest, RestoreProjectResponse,
     UpdateProjectRequest, UpdateProjectResponse,
 };
@@ -121,9 +121,11 @@ impl<H: ProjectHandler + 'static> ProjectService for ProjectServiceImpl<H> {
 
     async fn list_project_automations(
         &self,
-        request: Request<tddy_service::proto::project::ListProjectAutomationsRequest>,
-    ) -> Result<Response<tddy_service::proto::project::ListProjectAutomationsResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::project::ListProjectAutomationsRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::project::ListProjectAutomationsResponse>,
+        Status,
+    > {
         self.host.list_project_automations(request).await
     }
 }
@@ -134,7 +136,7 @@ pub fn build_project_entry<H>(service: ProjectServiceImpl<H>) -> tddy_rpc::Servi
 where
     H: ProjectHandler + 'static,
 {
-    use tddy_service::proto::project::ProjectServiceServer;
+    use tddy_service_interface::proto::project::ProjectServiceServer;
 
     tddy_rpc::ServiceEntry {
         name: "project.ProjectService",
