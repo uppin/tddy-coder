@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use tokio::sync::oneshot;
 
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::subagent::{
     AnsweredBy, PermissionAnswer, PermissionAnswering, PermissionRequestView,
 };
 

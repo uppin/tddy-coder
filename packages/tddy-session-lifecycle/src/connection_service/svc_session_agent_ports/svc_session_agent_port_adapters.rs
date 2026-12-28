@@ -11,7 +11,7 @@ use tddy_service::proto::session_agents_svc::OpenAgentConversationRequest;
 
 use tddy_session_agents::ports::AgentConversationPeers;
 
-use tddy_discovery::subagent::{AnsweredBy, SubagentSession};
+use tddy_discovery_api::api::subagent::{AnsweredBy, SubagentSession};
 
 use tddy_session_agents::ports::AgentSessions;
 

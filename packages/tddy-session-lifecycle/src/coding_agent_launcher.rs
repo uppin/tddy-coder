@@ -51,7 +51,7 @@ use tddy_core::provider_route::{HarnessRoute, RouteChoice, RouteSources};
 use tddy_core::{AcpAgentCommand, HeadlessCommand, McpServerSpec};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
-use tddy_discovery::subagent::SubagentError;
+use tddy_discovery_api::api::subagent::SubagentError;
 
 use crate::coding_agent_as_user::{run_as_session_user, AsUserRefusal, DropContext};
 use crate::coding_agent_relay::{start_relayed, RelayEndpoint};

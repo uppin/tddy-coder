@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::subagent::{
     AnsweredBy, PermissionAnswer, PermissionAnswering, PermissionRequestView, PermissionToolCall,
 };
 use tddy_session_activity::pending_answers::{

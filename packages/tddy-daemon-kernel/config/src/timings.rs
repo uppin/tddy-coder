@@ -15,7 +15,7 @@ fn default_agent_warmup_request_timeout_secs() -> u64 {
 
 /// Timing budget for the specialized-subagent warm-up gate (`agent_warmup:` YAML section).
 ///
-/// The defaults reproduce `tddy_discovery::warmup::WarmupOptions::default()` exactly — this
+/// The defaults reproduce `tddy_discovery_api::api::warmup::WarmupOptions::default()` exactly — this
 /// section exists so a host whose agents live somewhere faster (or slower) than a cold local
 /// model server can say so, without any code path branching on how it was started.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]

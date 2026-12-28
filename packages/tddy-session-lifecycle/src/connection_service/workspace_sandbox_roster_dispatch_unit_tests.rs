@@ -173,7 +173,7 @@ impl SeededWorkspace {
     }
 
     /// How a roster agent this daemon serves locally reaches the session's files.
-    fn agent_codebase_access(&self) -> tddy_discovery::subagent::CodebaseAccess {
+    fn agent_codebase_access(&self) -> tddy_discovery_api::api::subagent::CodebaseAccess {
         self.service.agent_roster().local_agent_codebase_access(
             &self.session_id,
             &self.session_dir,

@@ -22,7 +22,6 @@ tddy-discovery-roster-seed = { path = "../tddy-discovery/roster-seed" }
 tddy-daemon-auth = { path = "../tddy-daemon-auth" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
-tddy-discovery = { path = "../tddy-discovery" }
 # `#fs-port`: registrations, context dirs and session dirs go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-git = { path = "../tddy-git" }
