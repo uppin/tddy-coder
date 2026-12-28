@@ -14395,6 +14395,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-sandbox-contract",
  "tddy-sandbox-rules",
  "tddy-workspace-bins",
  "tempfile",
@@ -14461,6 +14462,16 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-sandbox",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-sandbox-contract"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tddy-fs-contract",
+ "tddy-git-exec-contract",
+ "tddy-sandbox-rules",
 ]
 
 [[package]]
@@ -14595,6 +14606,20 @@ dependencies = [
  "tokio-stream",
  "tonic 0.12.3",
  "tower 0.4.13",
+]
+
+[[package]]
+name = "tddy-sandbox-testing"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-git-exec-contract",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-rules",
+ "tempfile",
 ]
 
 [[package]]

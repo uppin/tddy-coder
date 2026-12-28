@@ -38,9 +38,6 @@ pub use crate::materialize::{
 pub use crate::ports_impl::SandboxEffects;
 
 // The `:api`'s host-effect ports, at the root where this crate's own code and tests name them.
-pub use api::ports::{
-    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
-};
 pub use api::{
     allow_listed_link, builder, could_contain_matches, diff_manifests, egress_log_path,
     followed_preamble_target, is_excluded, is_preamble_path, is_reached_through_link,
@@ -55,6 +52,9 @@ pub use api::{
     SymlinkSpec, ALLOW_MATCH_OPTIONS, CONTEXT_EXCLUDE_GLOBS, CONTEXT_SECRET_GLOBS,
     MANAGED_CODEBASE_PREAMBLE, SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG,
     SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG, SANDBOX_SPAWN_MANIFEST,
+};
+pub use tddy_sandbox_contract::ports::{
+    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
 };
 
 /// Exec tool names served by the daemon `ExecuteTool` RPC for workspace/sandbox sessions.

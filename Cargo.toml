@@ -128,6 +128,8 @@ members = [
     "packages/tddy-daemon-rpc",
     "packages/tddy-daemon-rpc/whole/wiring-tests",
     "packages/tddy-sandbox-darwin/whole/wiring-tests",
+    "packages/tddy-sandbox/contract",
+    "packages/tddy-sandbox/testing",
     "packages/tddy-actions",
     "packages/tddy-actions/contract",
     "packages/tddy-actions/testing",

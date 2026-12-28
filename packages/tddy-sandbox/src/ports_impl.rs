@@ -8,9 +8,6 @@ use std::sync::Arc;
 
 use tddy_git_exec_contract::GitProgram;
 
-use crate::api::ports::{
-    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
-};
 use crate::context_dir::{
     clear_context_stale_on, copy_tree_on, fill_context_dir_on, mark_context_stale_on,
 };
@@ -19,6 +16,9 @@ use crate::context_manifest::links::{create_context_link_on, prepare_context_wri
 use crate::context_manifest::walk::context_reach_on;
 use crate::exec_reads::{binary_exec_reads, process_exec_reads};
 use crate::materialize::{materialize_copies_on, materialize_secrets_on, materialize_symlinks_on};
+use tddy_sandbox_contract::ports::{
+    ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
+};
 
 /// The sandbox's host effects: the one implementation of every port in
 /// [`crate::api::ports`](crate::api::ports), injected by a wiring crate (`tddy-daemon`,

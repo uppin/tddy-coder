@@ -1,17 +1,13 @@
-//! The sandbox's host-effect ports: what a caller that assembles or drives a jail needs from the
-//! host, named here so a deep module reaches them without depending on the crate that implements
-//! them. Each trait is implemented by `tddy-sandbox`'s implementation (`SandboxEffects`) and
-//! injected by a wiring crate (`tddy-daemon`, `tddy-sandbox-app`); a caller takes the trait, never
-//! the implementation.
+//! The sandbox's host-effect port traits and the handle a wiring crate injects them through.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_fs_contract::Fs;
 use tddy_git_exec_contract::GitProgram;
+use tddy_sandbox_rules::{ContextManifest, ContextReach, ReadSpec, SubagentReplacement};
 
-use super::builder::{CopySpec, SecretSpec, SymlinkSpec};
-use super::{ContextManifest, ContextReach, ReadSpec, SubagentReplacement};
+use crate::{CopySpec, SecretSpec, SymlinkSpec};
 
 /// Materialises a plan's [`CopySpec`]s, [`SymlinkSpec`]s and secrets into the jail tree just
 /// before spawn. Both platform backends run it; the wiring that drives a spawn injects it.

@@ -5,10 +5,10 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 # implementation of — and the pure rules of `tddy-sandbox-rules`, re-exported.
 tddy_rust_api(
     crate_name = "tddy_sandbox",
-    crates = ["anyhow"],
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
         "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
     ],
 )
