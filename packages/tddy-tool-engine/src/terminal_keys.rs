@@ -2,7 +2,7 @@
 //! (`#home-inbox` 5/8).
 //!
 //! Pure: no terminal, no lease. The tool reads whether the target has enabled bracketed paste
-//! (`tddy_task::TextGrid::bracketed_paste`, `#home-inbox` 2/8) and hands it in, so a multi-line
+//! ([`TextGrid::bracketed_paste`](tddy_task_terminal::TextGrid), `#home-inbox` 2/8) and hands it in, so a multi-line
 //! text arrives as one paste rather than as a series of Enter presses.
 //!
 //! **Key names:** `Enter`, `Escape`, `Tab`, `BTab`, `Backspace`, `Delete`, `Up`, `Down`, `Left`,

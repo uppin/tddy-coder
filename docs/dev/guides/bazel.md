@@ -336,6 +336,19 @@ groups to the shards of `Web test shard`. The Cypress program is the one of `MOD
 (`aspect_rules_cypress`, with the checksum of each platform given by hand). Every target carries the
 tags `web` and `component`; the check `Web tests` leaves them out.
 
+**Tests that start a Rust program** name it as an input, so Bazel builds it from the same checkout, and carry the tag
+`web-rust`, which the checks of `bazel-web.yml` leave out of their tests and of their builds.
+`scripts/bazel-web-rust.sh` runs them, all built with `-c opt`; the check
+[`Web tests with Rust programs`](ci.md#what-runs-today) uses it.
+
+- A component test takes `data`, `env` and `tags`: the program in `data`, its path in `env` as `$(rootpath …)`.
+  With the tag `requires-network` it is not tagged `block-network`, so it reaches a server on the host's loopback.
+  tddy-livekit-rpc-web finds the echo server through `TDDY_ECHO_SERVER` and the LiveKit server through
+  `LIVEKIT_TESTKIT_WS_URL`.
+- `:unit` takes `unit_paths`, an environment variable per target that makes one file or directory, and `unit_tags`.
+  tddy-rust-typescript-tests finds `tddy-coder` and the dashboard bundle through `TDDY_CODER_BIN` and
+  `TDDY_WEB_BUNDLE`. Its sources are `gen/` (`source_dirs`).
+
 Ten specs in a group is a measured choice: the 25 specs of tddy-hosts-web, one group at a time, on a shared
 16-core host with a load of 30 to 40.
 
@@ -380,8 +393,24 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
   `//packages/tddy-web:dist` beside the binaries and uploads it as the `tddy-web-dist` artifact the
   packaging jobs and the publisher read.
 
+`tddy_storybook_bundle` (also `bazel/web.bzl`) builds the static Storybook,
+`//packages/tddy-storybook:static`: one action with declared inputs and one output directory, through the driver
+`packages/tddy-storybook/bundle/driver.mjs`, which runs Storybook's own `build`.
+
+- **Its inputs are declared**: the `:code` of tddy-storybook and of every web package the stories reach, directly
+  or not, the story files, `.storybook/`, what the config imports from outside the package, and the build tools'
+  node_modules links.
+- **It reaches no vendor and writes only for itself.** `.storybook/main.ts` sets `disableTelemetry`, and HOME and
+  the caches are folders below the action's temporary folder.
+- **The same sources give the same site** in both compilation modes. The driver deletes `project.json`, which holds
+  the time of the run and which the site does not read. It also preloads `manager-entries.cjs`, beside it:
+  Storybook imports each manager entry by its absolute path, which changes the names its minifier picks.
+- **`//packages/tddy-storybook:every_story_is_in_it`** compares the story files with the built `index.json`, and names a
+  missing one. A story lives in this package only (`scripts/story-placement.test.ts`).
+
 `node_modules/<web package>` holds that package's `:declarations`, so an import resolves to its `.d.ts` files. A new web
-package calls the macro and joins `WEB_PACKAGES` in the root `BUILD.bazel`, which `//tools/web-dependencies:guard_test`
+package calls the macro and joins `MORE_WEB_PACKAGES` in `tools/web-dependencies/BUILD.bazel` (not the older list in
+the root `BUILD.bazel`, whose change makes CI build every Rust target), which `//tools/web-dependencies:guard_test`
 reads. Scripts that tests import from `scripts/` have targets in `scripts/BUILD.bazel`.
 
 The npm packages come from `pnpm-lock.yaml`. It is derived from `bun.lock`, which decides the versions because

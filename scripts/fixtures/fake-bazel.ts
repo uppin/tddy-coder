@@ -24,12 +24,14 @@ type Answers = {
   failing?: string[];
   /** What a call naming the argument prints, besides `prints`: `{ "//pkg:target": "error: …" }`. */
   says?: Record<string, string>;
+  /** What a command writes to the file `--execution_log_json_file=` names: one entry per program Bazel ran or took from a cache. */
+  ran?: Record<string, { mnemonic: string; cacheHit?: boolean }[]>;
   /** Files Bazel "built", by their path under its execution root. */
   built?: Record<string, string>;
 };
 export type { Answers };
 
-export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, built = {} }: Answers = {}): FakeBazel {
+export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, built = {}, ran = {} }: Answers = {}): FakeBazel {
   const dir = mkdtempSync(join(tmpdir(), "fake-bazel-"));
   const log = join(dir, "calls");
   const execroot = join(dir, "execroot");
@@ -40,6 +42,10 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, b
   }
   for (const [command, status] of Object.entries(exits)) {
     writeFileSync(join(dir, `${command}.exit`), String(status));
+  }
+  // Bazel's own format: pretty-printed objects, one after another.
+  for (const [command, entries] of Object.entries(ran)) {
+    writeFileSync(join(dir, `${command}.log`), entries.map((entry) => JSON.stringify(entry, null, 2)).join(""));
   }
   for (const [path, content] of Object.entries(built)) {
     const file = join(execroot, path);
@@ -65,6 +71,7 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, b
       `{ for a in "$@"; do case "$a" in --query_file=*) a="$(<"\${a#*=}")" ;; esac; printf '%s\\x1f' "$a"; done; printf '\\x1e'; } >> '${log}'`,
       'for a in "$@"; do case "$a" in --*) ;; *) command="$a"; break ;; esac; done',
       `[ -f '${dir}'/"$command.out" ] && cat '${dir}'/"$command.out"`,
+      `for a in "$@"; do case "$a" in --execution_log_json_file=*) [ -f '${dir}'/"$command.log" ] && cp '${dir}'/"$command.log" "\${a#*=}" ;; esac; done`,
       // One process per answer, not per argument: a lint names thousands.
       `while IFS=$'\\t' read -r argument text; do printf '%s\\n' "$@" | grep -qxF -- "$argument" && printf '%b\\n' "$text"; done < '${dir}/says'`,
       `printf '%s\\n' "$@" | grep -qxFf '${dir}/failing' && exit 1`,

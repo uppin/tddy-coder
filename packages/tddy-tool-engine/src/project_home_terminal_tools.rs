@@ -2,7 +2,7 @@
 //! project-home agent (`#home-inbox` 2/8).
 //!
 //! The answer is the target's **main** terminal's screen model as the daemon holds it
-//! ([`tddy_task::TerminalCapture::text_grid`]) — the active buffer's visible rows, the cursor, the
+//! ([`TerminalCapture::text_grid`](tddy_task_terminal::TerminalCapture)) — the active buffer's visible rows, the cursor, the
 //! grid size and the stream offset — the same screen a reconnecting browser is repainted with.
 //! Reading writes nothing and takes no control lease.
 //!
@@ -20,7 +20,7 @@
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tddy_task::{crop, highlighted_rows, GridRegion, RowStyles, StyleRun, TextGrid};
+use tddy_task_terminal::{crop, highlighted_rows, GridRegion, RowStyles, StyleRun, TextGrid};
 use tddy_worktree_service::session_target::{HomeCaller, SessionTarget};
 
 use crate::catalog::ToolDef;

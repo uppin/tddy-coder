@@ -683,3 +683,17 @@ Newest last. Each: what happened, the fix, the PR.
     load to "Failed to fetch dynamically imported module", and no server had seen an error. Both times a container joined or left
     docker's bridge during the run, in the logged one in the same second (Chromium's `ERR_NETWORK_CHANGED`). Start and stop
     containers before and after browser tests, never beside them, and look at `docker events` before calling it a race. (#1525)
+110. **A Vite config needs `server.fs.allow` for the folder above its package.** In a test's runfiles the sources are links to
+    files outside the package's folder, and Vite hands a file it may not serve to the browser untransformed: the run fails with
+    a `SyntaxError` on a type, or an unresolved bare import, and names no file. (#1526)
+111. **Say which Rust a web job may compile by action, not by Bazel's summary line.** The line counts programs by where they ran;
+    the execution log (`--execution_log_json_file`) gives each one its mnemonic and `cacheHit` (`scripts/bazel-prebuilt.sh`).
+    Pass `--noexecution_log_sort` with it: Bazel sorts the log in memory after the build, and with 3,400 entries it died of
+    `OutOfMemoryError` on a runner, right after "Build completed successfully". (#1526)
+112. **A tool that writes a wrapper with an absolute import changes its output with the sandbox.** Storybook's manager
+    bundle differed only in minified names between two builds: the minifier counts the characters of its sources, the
+    wrapper's path among them. Compare the whole output of two compilation modes byte for byte, and write such an
+    import as a relative one. (#1527)
+113. **A program that loads plugins by name from its own place in the store does not find them.** Storybook's package
+    does not depend on the framework it loads. `NODE_PATH` on the bundling package's `node_modules` gives it the
+    hoisting it expects. (#1527)

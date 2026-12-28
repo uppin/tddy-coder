@@ -1,4 +1,5 @@
-//! PTY action runtime — spawns interactive tools as [`tddy_task::Task`] entries.
+//! PTY action runtime — spawns interactive tools as bodies on the [`Tasks`](tddy_task_api::api::Tasks)
+//! port.
 //!
 //! The transport-agnostic PTY core (spawn + I/O pump + master registry) lives in [`tddy_pty`].
 //! This module keeps the daemon-only concern of **OS-user impersonation**: it resolves a target
@@ -34,7 +35,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_task::{TaskBody, TaskContext, TaskHandle, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{
+    TaskBody, TaskChannel, TaskContext, TaskHandle, TaskSpec, TaskStatus, Tasks,
+};
 use tokio::sync::oneshot;
 
 use tddy_pty::PtyRegistry;
@@ -73,19 +76,19 @@ pub struct PtyRuntime;
 impl PtyRuntime {
     pub async fn spawn(
         fs: &dyn tddy_fs_contract::Fs,
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         pty_registry: &PtyRegistry,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
     ) -> Arc<TaskHandle> {
-        Self::spawn_with_exit_hook(fs, registry, pty_registry, spec, ready_tx, None).await
+        Self::spawn_with_exit_hook(fs, tasks, pty_registry, spec, ready_tx, None).await
     }
 
     /// [`spawn`](Self::spawn), running `exit_hook` when the process has exited, before the terminal
     /// leaves the PTY registry (see [`tddy_pty::PtyExitHook`]).
     pub async fn spawn_with_exit_hook(
         fs: &dyn tddy_fs_contract::Fs,
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         pty_registry: &PtyRegistry,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
@@ -104,7 +107,7 @@ impl PtyRuntime {
                     exit_code_in_output: spec.exit_code_in_output,
                 };
                 tddy_pty::PtyRuntime::spawn_with_exit_hook(
-                    registry,
+                    tasks,
                     pty_registry,
                     core,
                     ready_tx,
@@ -114,14 +117,15 @@ impl PtyRuntime {
             }
             Err(msg) => {
                 let _ = ready_tx.send(Err(msg.clone()));
-                let (channel, _stdin_rx) = tddy_task::TaskChannel::pty("0", "pty");
-                registry
-                    .spawn(
-                        FailedSpawnBody { message: msg },
-                        spec.kind,
-                        spec.session_id,
-                        vec![channel],
-                    )
+                let (channel, _stdin_rx) = TaskChannel::pty("0", "pty");
+                let task_spec = TaskSpec {
+                    kind: spec.kind,
+                    session_id: spec.session_id,
+                    channels: vec![channel],
+                    ..TaskSpec::default()
+                };
+                tasks
+                    .spawn_with(Box::new(FailedSpawnBody { message: msg }), task_spec)
                     .await
             }
         }

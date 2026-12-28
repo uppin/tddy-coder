@@ -67,6 +67,7 @@ async fn a_session_participant_serves_once_under_its_session_identity_with_its_t
         }],
         executor: Arc::new(EchoExecutor),
         worktree: tool_calls.path().to_path_buf(),
+        tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
     };
     let (_metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
 

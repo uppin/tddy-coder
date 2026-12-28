@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Web CI is one workflow (`web.yml`: build, three test shards) plus `storybook.yml`, and the Bazel
- * check `Web lint` (bazel-web.yml). Packages are discovered from the root `workspaces` by
+ * Web CI is one workflow (`web.yml`: build, three test shards), and the Bazel checks of
+ * bazel-web.yml. Packages are discovered from the root `workspaces` by
  * scripts/web-ci.ts, so no per-package workflow exists.
  */
 
@@ -58,28 +58,17 @@ describe("web workflows", () => {
     expect(reportName).toContain("report");
   });
 
-  test("storybook.yml builds the Storybook as its own check", () => {
+  test("web.yml runs on PRs, master and dispatch, behind the build gate", () => {
     // Given
-    const storybook = read("storybook.yml");
+    const body = read("web.yml");
 
     // Then
-    expect(storybook).toMatch(/^\s+name: Storybook build$/m);
-    expect(storybook).toContain("build-storybook");
-  });
-
-  test("both web workflows run on PRs, master and dispatch, behind the build gate", () => {
-    for (const file of ["web.yml", "storybook.yml"]) {
-      // Given
-      const body = read(file);
-
-      // Then
-      expect(body).toMatch(/types: \[opened, synchronize, reopened, ready_for_review\]/);
-      expect(body).toMatch(/branches: \[master\]/);
-      expect(body).toMatch(/^\s+workflow_dispatch:/m);
-      expect(body).toContain("uses: ./.github/workflows/build-gate.yml");
-      expect(body).toMatch(/^concurrency:\s*$/m);
-      expect(body).toMatch(/^\s+pull-requests: read\b/m);
-    }
+    expect(body).toMatch(/types: \[opened, synchronize, reopened, ready_for_review\]/);
+    expect(body).toMatch(/branches: \[master\]/);
+    expect(body).toMatch(/^\s+workflow_dispatch:/m);
+    expect(body).toContain("uses: ./.github/workflows/build-gate.yml");
+    expect(body).toMatch(/^concurrency:\s*$/m);
+    expect(body).toMatch(/^\s+pull-requests: read\b/m);
   });
 
   test("ci.yml does not run the web suites", () => {

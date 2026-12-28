@@ -156,15 +156,15 @@ describe("bazel-e2e.sh test", () => {
   });
 
   describe("--prebuilt", () => {
-    const summary = (text: string) => ({ says: ALL_KINDS, prints: { build: `${text}\n` } });
+    const hit = (mnemonic: string) => ({ mnemonic, cacheHit: true });
+    const built = (...entries: { mnemonic: string; cacheHit?: boolean }[]) => ({ says: ALL_KINDS, ran: { build: entries } });
 
     test.each([
-      ["everything came from the cache", "INFO: 812 processes: 700 remote cache hit, 112 internal."],
-      ["in colour, as on CI", "\u001b[32mINFO: \u001b[0m1812 processes: 1700 remote cache hit, 112 internal."],
-      ["everything was there already", "INFO: 1 process: 1 internal."],
-    ])("%s: builds all of it first, runfiles included, and runs the tests", (_, text) => {
+      ["everything came from the cache", [hit("Rustc"), hit("CargoBuildScriptRun")]],
+      ["everything was there already", []],
+    ])("%s: builds all of it first, runfiles included, and runs the tests", (_, entries) => {
       // Given
-      const bazel = aFakeBazel(summary(text));
+      const bazel = aFakeBazel(built(...entries));
 
       // When
       const { status } = runTests(bazel, "--prebuilt");
@@ -180,12 +180,11 @@ describe("bazel-e2e.sh test", () => {
     });
 
     test.each([
-      ["something was built", "INFO: 812 processes: 700 remote cache hit, 100 internal, 12 processwrapper-sandbox.", "12 processwrapper-sandbox"],
-      ["everything was built", "INFO: 3 processes: 1 internal, 2 local.", "2 local"],
-      ["Bazel did not say", "INFO: Build completed successfully.", "did not say"],
-    ])("%s: fails, says what, and runs no test", (_, text, says) => {
+      ["something was built", [hit("Rustc"), { mnemonic: "Rustc" }, { mnemonic: "Rustc", cacheHit: false }], "2 Rustc"],
+      ["a program of another kind ran", [{ mnemonic: "CppLink" }, { mnemonic: "Rustc" }], "1 CppLink,1 Rustc"],
+    ])("%s: fails, says what, and runs no test", (_, entries, says) => {
       // Given
-      const bazel = aFakeBazel(summary(text));
+      const bazel = aFakeBazel(built(...entries));
 
       // When
       const { status, stderr } = runTests(bazel, "--prebuilt");
@@ -196,8 +195,18 @@ describe("bazel-e2e.sh test", () => {
       expect(bazel.callsOf("test")).toEqual([]);
     });
 
+    test("Bazel did not say what it ran: fails and runs no test", () => {
+      const bazel = aFakeBazel({ says: ALL_KINDS });
+
+      const { status, stderr } = runTests(bazel, "--prebuilt");
+
+      expect(status).toBe(1);
+      expect(stderr).toContain("no execution log");
+      expect(bazel.callsOf("test")).toEqual([]);
+    });
+
     test("a failed build fails, and runs no test", () => {
-      const bazel = aFakeBazel({ ...summary("INFO: 2 processes: 2 internal."), exits: { build: 1 } });
+      const bazel = aFakeBazel({ ...built(), exits: { build: 1 } });
 
       expect(runTests(bazel, "--prebuilt").status).toBe(1);
       expect(bazel.callsOf("test")).toEqual([]);

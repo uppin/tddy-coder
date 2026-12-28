@@ -49,12 +49,11 @@ impl DaemonSessionHost {
         // Declared tools resolve from `<tddyhome>/tools` at each jail start (`#agent-tools 1/12`).
         let HostStores {
             workspace_sandbox_provisioner,
-            task_registry,
             demo_vm_state,
             host_session_sockets,
             session_agent_clones,
             worktree_size_calculator,
-        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir, &cli_manager);
+        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir);
         let user_runner =
             std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 spawn_backend.clone(),
@@ -77,7 +76,7 @@ impl DaemonSessionHost {
                 tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry::new(),
             ),
             workspace_sandbox_provisioner: Arc::new(workspace_sandbox_provisioner),
-            task_registry,
+            task_registry: TaskRegistry::new(),
             roster_keepalive_interval: ROSTER_KEEPALIVE_INTERVAL,
             demo_vm_state,
             host_session_sockets,
@@ -356,6 +355,15 @@ impl DaemonSessionHost {
     /// `AwaitQuestionAnswer` and the project-home `AnswerSessionPermission` tool (`#home-inbox` 6/8).
     pub fn pending_answers(&self) -> Arc<tddy_session_activity::pending_answers::PendingAnswers> {
         Arc::clone(&self.registries.pending_answers)
+    }
+
+    /// Share `registry` — the daemon's one task registry, the same one the session manager
+    /// holds as its `Tasks` port. Only the registry does what the port does not: keep the
+    /// kept-task store a restart restores, and `forget` a dismissed start.
+    #[must_use]
+    pub fn with_task_registry(mut self, registry: TaskRegistry) -> Self {
+        self.task_registry = registry;
+        self
     }
 
     /// Return the shared `TaskRegistry` so `main.rs` can pass it to other services.

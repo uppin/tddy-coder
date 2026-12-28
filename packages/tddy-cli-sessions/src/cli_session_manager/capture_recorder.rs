@@ -10,12 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_task::{CaptureRecording, TaskId, TerminalCapture};
+use tddy_task_api::api::TaskId;
+use tddy_task_terminal::{CaptureRecording, TerminalCapture};
 use tokio::sync::{Mutex, RwLock};
 
 use super::{CliSessionManager, TerminalIndex, MAIN_TERMINAL_ID};
 
-pub use tddy_task::RECORDING_INTERVAL;
+pub use tddy_task_terminal::RECORDING_INTERVAL;
 
 /// Where, relative to a session directory, its `main` terminal is recorded.
 pub const MAIN_CAPTURE_RECORDING: &str = "terminals/main.capture";

@@ -17,8 +17,16 @@ name: Release and e2e
 # it had to do itself fails the check. A change that reaches only a rig builds the release
 # binaries too, because the rigs run against them (scripts/release-scope.ts).
 #
+# The check `Web tests with Rust programs` waits for the release build and runs the web suites that
+# start one of the shipped programs (scripts/bazel-web-rust.sh --prebuilt): on `master` always, on
+# a pull request when the change reaches their packages, a web package those depend on, the two
+# programs or what runs them. It restores the release entry the build saved, as `E2E tests` does,
+# and builds no Rust: web actions run, and a Rust action Bazel had to run itself fails the check. A
+# change that reaches only these suites builds the release binaries too.
+#
 #   gate           build-gate.yml: a draft skips the work, as every other check does
-#   select         on master writes release=true and e2e=true; elsewhere asks Bazel what the change reaches
+#   select         on master writes release=true, e2e=true and web_rust=true; elsewhere asks Bazel what
+#                  the change reaches
 #   build          the shipped binaries and, on a release run, the desktop app beside them — one
 #                  job per platform, cached like the changed-code jobs
 #   rigs           the e2e rigs and the git stand-in they start, cached like `build`
@@ -27,6 +35,8 @@ name: Release and e2e
 #   release-build  the result the check `Release build` reports
 #   e2e-rig-build  the result the check `E2E rig build` reports
 #   e2e-tests      the result the check `E2E tests` reports
+#   web-rust       the web suites that start a Rust program, run with what `build` of the same run built
+#   web-rust-tests the result the check `Web tests with Rust programs` reports
 #   Snapshot package, Snapshot desktop   the rest of what the `snapshot` pre-release holds
 #
 # See docs/dev/guides/ci.md.
@@ -73,6 +83,7 @@ jobs:
     outputs:
       release: ${{ steps.scope.outputs.release }}
       e2e: ${{ steps.scope.outputs.e2e }}
+      web_rust: ${{ steps.scope.outputs.web_rust }}
     steps:
       - uses: actions/checkout@v7
         if: github.ref != 'refs/heads/master'
@@ -104,6 +115,7 @@ jobs:
             # Every commit of master is built: the runs of the pull requests start from its results.
             echo "release=true" >> "$GITHUB_OUTPUT"
             echo "e2e=true" >> "$GITHUB_OUTPUT"
+            echo "web_rust=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           bun scripts/release-scope.ts --master origin/master --head "$HEAD" \
@@ -426,6 +438,76 @@ jobs:
             scripts/bazel-e2e.sh test
           fi
 
+  # The web suites that start a Rust program, run with the programs `build` of this run made. It
+  # restores what that build saved, and on a branch the entry of master the build started from, the
+  # way `e2e` does, and saves nothing. The web targets are built here: scripts/bazel-web-rust.sh
+  # --prebuilt fails when Bazel had to run a Rust action itself.
+  web-rust:
+    name: Run the web tests with Rust programs
+    needs: [select, build]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.select.outputs.web_rust == 'true' &&
+        needs.build.result == 'success'
+      }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *setup-bun
+      - *bazel-setup
+
+      # Cypress drives a bundled Electron, which needs these at runtime.
+      - name: Install Cypress runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-0 libgbm1 libnotify4 libnss3 libxss1 libasound2t64 libxtst6 xauth xvfb
+
+      - name: Take the entry of master the release build started from
+        id: release-of-master
+        if: needs.build.outputs.x64-of-master != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ needs.build.outputs.x64-of-master }}
+          restore-keys: ${{ needs.build.outputs.x64-master }}
+
+      - name: Put it aside
+        run: |
+          mkdir -p ~/.cache/bazel-changed
+          mv ~/.cache/bazel-changed ~/.cache/bazel-changed-of-release-of-master
+
+      - name: Take what the release build saved
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ needs.build.outputs.x64 }}
+          fail-on-cache-miss: true
+
+      - name: Serve them to Bazel
+        run: |
+          set -euo pipefail
+          nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 \
+            --read ~/.cache/bazel-changed-of-release-of-master > "$RUNNER_TEMP/results-cache.log" 2>&1 &
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
+          echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
+          echo 'common --remote_download_outputs=all' >> user.bazelrc # or the tests find no program to run
+
+      # An entry of master may be gone when a push to master has replaced it since the build. Then this
+      # job builds what the newest one lacks, rather than fail for it.
+      - name: Run the suites
+        env:
+          WHOLE: ${{ steps.release-of-master.outputs.cache-matched-key == needs.build.outputs.x64-of-master }}
+        run: |
+          if [ "$WHOLE" = true ]; then
+            scripts/bazel-web-rust.sh --prebuilt
+          else
+            echo "::notice::master's entry has been replaced since the build: what the new one lacks is built here"
+            scripts/bazel-web-rust.sh
+          fi
+
   # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. The entries
   # of the two jobs above are not small, so what this run's entries supersede goes at once.
   results-retention:
@@ -505,6 +587,35 @@ jobs:
           fi
           if [ "$E2E" = false ]; then exit 0; fi
           echo "::error::the selection gave no answer whether the change reaches the e2e tests"
+          exit 1
+
+  # The result the check reports. Success when the selection said no (or was skipped with nothing
+  # selected), or the suites passed; red when a needed build did not happen or a suite failed.
+  web-rust-tests:
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Web tests with Rust programs (cancelled run)' || 'Web tests with Rust programs' }}
+    needs: [gate, select, build, web-rust]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SELECTED: ${{ needs.select.result }}
+      WEB_RUST: ${{ needs.select.outputs.web_rust }}
+      OUTCOME: ${{ needs.web-rust.result }}
+    steps:
+      - name: Take the result of the jobs
+        run: |
+          echo "selected=$SELECTED web_rust=$WEB_RUST outcome=$OUTCOME"
+          if [ "$SELECTED" != success ]; then
+            echo "::error::selecting what to build ended '${SELECTED:-without a result}'"
+            exit 1
+          fi
+          if [ "$WEB_RUST" = true ]; then
+            if [ "$OUTCOME" = success ]; then exit 0; fi
+            echo "::error::the change reaches the web tests with Rust programs, and running them ended '${OUTCOME:-without a result}'"
+            exit 1
+          fi
+          if [ "$WEB_RUST" = false ]; then exit 0; fi
+          echo "::error::the selection gave no answer whether the change reaches the web tests with Rust programs"
           exit 1
 
   # The result the check reports. Success when the selection said no (or was skipped with nothing
@@ -875,6 +986,14 @@ jobs:
           name: tddy-desktop-x86_64-unknown-linux-gnu
           path: target/release
 
+      # linuxdeploy, its AppRun and its GTK plugin. The script downloads what is not there, and checks
+      # each file against the sha256 it pins, one from here too.
+      - name: Take the AppImage tools from the cache
+        uses: actions/cache@v6
+        with:
+          path: target/release/bundle/.tools
+          key: desktop-bundle-tools-${{ runner.arch }}-${{ hashFiles('scripts/bundle-desktop.sh') }}
+
       # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.
       - name: Bundle the app
@@ -935,6 +1054,14 @@ jobs:
         with:
           name: tddy-desktop-aarch64-unknown-linux-gnu
           path: target/release
+
+      # linuxdeploy, its AppRun and its GTK plugin. The script downloads what is not there, and checks
+      # each file against the sha256 it pins, one from here too.
+      - name: Take the AppImage tools from the cache
+        uses: actions/cache@v6
+        with:
+          path: target/release/bundle/.tools
+          key: desktop-bundle-tools-${{ runner.arch }}-${{ hashFiles('scripts/bundle-desktop.sh') }}
 
       # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.

@@ -227,7 +227,10 @@ impl TaskHandle {
         let mut s = self.status.lock().unwrap();
         if *s == TaskStatus::Pending {
             *s = TaskStatus::Running;
-            let _ = self.status_tx.send(TaskStatus::Running);
+            // `send_replace`, not `send`: the watched value must track the status even when no
+            // one holds a receiver yet — `send` refuses when the receiver count is zero, and a
+            // watcher that subscribes afterwards would read a status the task left behind.
+            self.status_tx.send_replace(TaskStatus::Running);
         }
     }
 
@@ -239,7 +242,12 @@ impl TaskHandle {
         let mut s = self.status.lock().unwrap();
         if !s.is_terminal() {
             *s = status.clone();
-            let _ = self.status_tx.send(status);
+            // `send_replace`, not `send`: the watched value must track the status even when no
+            // one holds a receiver yet — `send` refuses when the receiver count is zero, and a
+            // task that ends before its first watcher subscribes would stay `Running` on the
+            // watch forever (the registry's own exit monitor holds a receiver, so only the
+            // in-memory fake and future keepers without one ever saw this).
+            self.status_tx.send_replace(status);
             drop(s);
             let mut finished = self.finished_unix_ms.lock().unwrap();
             if finished.is_none() {

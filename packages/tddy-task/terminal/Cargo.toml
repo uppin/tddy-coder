@@ -1,0 +1,19 @@
+[package]
+name = "tddy-task-terminal"
+version = "0.1.0"
+edition = "2021"
+description = "The terminal capture of a background task: the bounded replay ring, its screen model, the text grid and its crop, and the recording of a capture's window on disk"
+
+[lib]
+name = "tddy_task_terminal"
+path = "src/lib.rs"
+
+[dependencies]
+# The read-side of a recording goes through the filesystem port; the capture itself holds no
+# disk I/O of its own.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+# The screen model behind `TerminalCapture::snapshot`: `Vt::dump()` reproduces both buffers, the
+# alternate screen, scroll region, saved cursor and charsets as one repaint.
+avt = "0.18"
+# `CaptureRecording::record_on` writes on a blocking thread.
+tokio = { version = "1", features = ["rt"] }

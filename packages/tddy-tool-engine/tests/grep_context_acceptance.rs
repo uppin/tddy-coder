@@ -9,7 +9,7 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § Tool set (Grep context)
 
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 use tempfile::TempDir;
 
@@ -31,7 +31,7 @@ async fn a_grep(args: serde_json::Value) -> serde_json::Value {
         a_worktree().path(),
         "Grep",
         &args.to_string(),
-        &TaskRegistry::default(),
+        &MemTasks::new(),
         "grep-context-test",
     )
     .await;

@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_package")
 
 tddy_web_package(
     name = "tddy-livekit-rpc-web",
@@ -12,4 +12,27 @@ tddy_web_package(
     # The tsconfig type-checks the production sources only: its `include` names `src/**/*.ts` and
     # excludes the tests and the Cypress specs, so there is no test-side type check here.
     tests_not_in_tsconfig = True,
+)
+
+# The specs start the echo server of the same build and join it in a LiveKit room. The server is
+# named by LIVEKIT_TESTKIT_WS_URL: scripts/bazel-web-rust.sh runs these through
+# scripts/bazel-livekit.sh. `web-rust` keeps them out of the checks that build no Rust.
+tddy_component_tests(
+    name = "tddy-livekit-rpc-web",
+    deps = ["//packages/tddy-rpc-web"],
+    npm_deps = [
+        "@vitejs/plugin-react",
+        "livekit-server-sdk",
+        "react",
+        "react-dom",
+        "vite",
+    ],
+    data = ["//packages/tddy-livekit-compat-tests:example-echo_server"],
+    env = {"TDDY_ECHO_SERVER": "$(rootpath //packages/tddy-livekit-compat-tests:example-echo_server)"},
+    tags = [
+        "external",
+        "livekit",
+        "requires-network",
+        "web-rust",
+    ],
 )

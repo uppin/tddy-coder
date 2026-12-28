@@ -29,15 +29,20 @@ def a_web_package(name, *inputs):
     ]
 
 
+def files(variable):
+    """The files an environment variable names, one for each list of packages."""
+    return [Path(name) for name in os.environ[variable].split()]
+
+
 class Repository(unittest.TestCase):
     def test_no_web_package_ships_with_a_dependency_on_anothers_code(self):
-        lines = Path(os.environ["RULES"]).read_text().splitlines()
+        lines = [line for file in files("RULES") for line in file.read_text().splitlines()]
 
         self.assertEqual(guard.problems(lines), [])
 
     def test_the_guard_reads_every_web_package(self):
-        lines = Path(os.environ["RULES"]).read_text().splitlines()
-        with_bazel = json.loads(Path(os.environ["WEB_PACKAGES"]).read_text())
+        lines = [line for file in files("RULES") for line in file.read_text().splitlines()]
+        with_bazel = [name for file in files("WEB_PACKAGES") for name in json.loads(file.read_text())]
 
         self.assertEqual(sorted(guard.web_packages(lines)), sorted(with_bazel))
 

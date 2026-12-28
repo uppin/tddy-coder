@@ -1,7 +1,7 @@
 //! Transport- and host-agnostic PTY core shared by `tddy-daemon` and `tddy-coder`.
 //!
 //! Provides the PTY spawn spec, the I/O pump that plumbs a `portable_pty` master through a
-//! [`tddy_task::Task`], and the master registry used for resize/SIGWINCH. Host-specific concerns —
+//! a body on the [`Tasks`](tddy_task_api::api::Tasks) port, and the master registry used for resize/SIGWINCH. Host-specific concerns —
 //! OS-user impersonation, privilege drops, per-user `PATH`/`HOME` — live in the daemon, which
 //! pre-computes the final `argv`/`env` and passes them in via [`PtySpawnSpec`]. This crate has no
 //! notion of an `os_user`.

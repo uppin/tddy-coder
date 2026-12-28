@@ -158,7 +158,7 @@ impl BuildContext {
                     host_service,
                     vaults,
                     Arc::clone(user_resolver),
-                    self.registries.shared_cli_manager.task_registry(),
+                    self.registries.shared_cli_manager.tasks(),
                     tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
                 );
             }
@@ -178,7 +178,7 @@ impl BuildContext {
                         .map(|handles| Arc::clone(&handles.common_room_livekit_room)),
                     credential_vaults: self.identity.credential_vaults.clone(),
                     host_registry: Arc::clone(host_registry),
-                    task_registry: self.registries.shared_cli_manager.task_registry(),
+                    task_registry: self.registries.task_registry.clone(),
                     vm_manager: Arc::clone(&vm_manager),
                     session_notification_bus: Arc::clone(&shared.session_notification_bus),
                 },
@@ -232,7 +232,6 @@ impl BuildContext {
     }
 
     pub(super) fn manage_index_daemon(&mut self, config_arc: &Arc<DaemonConfig>) {
-        let shared_cli_manager = &self.registries.shared_cli_manager;
         // The warm code-intelligence index, when this daemon was configured to manage one. Its
         // lifecycle is owned here and its *index* is owned by the process itself — the two are
         // split because rust-analyzer's handshake is fixed at spawn and this daemon's registry
@@ -244,7 +243,7 @@ impl BuildContext {
             let configured = &config_arc.index_daemon.clone().unwrap_or_default();
             let index_daemon = crate::index_daemon::IndexDaemonRegistry::new(
                 crate::index_daemon::IndexDaemonSpawn::from_config(configured),
-                shared_cli_manager.task_registry(),
+                self.registries.task_registry.clone(),
             );
             log::info!(
                 target: "tddy_daemon::index_daemon",
@@ -439,6 +438,10 @@ impl BuildContext {
             Arc::clone(shared_cli_manager),
             coding_agents,
         )
+        // The daemon's one shared task registry — the same one the session manager holds as its
+        // `Tasks` port, handed to the host concretely for what only the registry does (the
+        // kept-task store, a start's `forget`).
+        .with_task_registry(self.registries.task_registry.clone())
     }
 
     pub(super) fn install_session_host(
@@ -486,8 +489,6 @@ impl BuildContext {
             Arc::clone(&connection_arc),
             connection_arc.config().freeze_watchdog.clone(),
         ));
-        // Get the shared TaskRegistry before handing the impl to the servers.
-        let task_registry = connection_arc.task_registry();
         // The admission registry is shared with the SessionAdmissionService served on the
         // common room (PRD § "What attach does" step 3); capture it before `connection_arc`
         // moves into the ConnectionServiceServer below.
@@ -495,7 +496,7 @@ impl BuildContext {
         Hosted {
             connection_arc,
             rpc_handlers,
-            task_registry,
+            task_registry: self.registries.task_registry.clone(),
             session_admissions,
         }
     }

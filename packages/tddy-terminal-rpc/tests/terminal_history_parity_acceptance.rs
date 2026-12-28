@@ -166,7 +166,7 @@ async fn honours_the_requests_own_frame_budget_as_the_old_coordinate_did() {
 #[tokio::test]
 async fn clamps_a_from_offset_below_the_rings_oldest_byte_as_the_old_coordinate_did() {
     // Given a terminal whose oldest bytes have been evicted, and a client asking below the ring
-    let evicted = vec![b'x'; tddy_task::TerminalCapture::CAPTURE_LIMIT_BYTES];
+    let evicted = vec![b'x'; tddy_task_terminal::TerminalCapture::CAPTURE_LIMIT_BYTES];
     let (host, oracle) = a_terminal_holding(&evicted);
     host.terminal().write(b"0123456789");
     let request = a_history_request();

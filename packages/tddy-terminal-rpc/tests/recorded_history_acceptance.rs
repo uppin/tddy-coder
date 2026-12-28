@@ -6,7 +6,7 @@
 mod support;
 
 use support::{a_history_request, TerminalServiceHost};
-use tddy_task::CaptureRecording;
+use tddy_task_terminal::CaptureRecording;
 use tddy_terminal_rpc::proto::terminal_session::{GetTerminalHistoryRequest, TerminalHistoryChunk};
 
 /// What a stopped agent terminal left behind: ten bytes, the first 100 already evicted.

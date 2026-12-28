@@ -15,13 +15,15 @@ function dedupeLogs(logs: string[]): string[] {
 describe("LiveKitTransport", () => {
   let serverUrl: string;
   let clientToken: string;
+  let serverIdentity: string;
 
   before(() => {
     return cy
       .task("startEchoServer")
-      .then((result: { url: string; clientToken: string }) => {
+      .then((result: { url: string; clientToken: string; serverIdentity: string }) => {
         serverUrl = result.url;
         clientToken = result.clientToken;
+        serverIdentity = result.serverIdentity;
       });
   });
 
@@ -34,6 +36,7 @@ describe("LiveKitTransport", () => {
       <TransportTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="server-stream"
         message="streaming"
       />
@@ -54,6 +57,7 @@ describe("LiveKitTransport", () => {
       <TransportTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="unary"
         message="hello world"
       />
@@ -71,6 +75,7 @@ describe("LiveKitTransport", () => {
       <TransportTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="client-stream"
         message="hello world"
       />
@@ -88,6 +93,7 @@ describe("LiveKitTransport", () => {
       <TransportTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="bidi-stream"
         message="a b c"
       />
@@ -108,6 +114,7 @@ describe("LiveKitTransport", () => {
       <TransportTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="error"
         message=""
       />
@@ -130,6 +137,7 @@ describe("LiveKitTransport", () => {
       <TransportTestHarness
         url={serverUrl}
         token={clientToken}
+        serverIdentity={serverIdentity}
         action="abort"
         message="abort-me"
       />

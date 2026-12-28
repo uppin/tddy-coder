@@ -7,7 +7,7 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § Turn control (result summaries)
 
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_tool_engine::execute_tool;
 use tempfile::TempDir;
 
@@ -24,8 +24,8 @@ fn a_worktree_holding(body: &str) -> TempDir {
 
 /// A registry the tool's background jobs can land in, the same shape every engine test hands
 /// `execute_tool`.
-fn a_task_registry() -> TaskRegistry {
-    TaskRegistry::default()
+fn a_task_registry() -> MemTasks {
+    MemTasks::new()
 }
 
 #[tokio::test]

@@ -13,7 +13,10 @@ use pretty_assertions::assert_eq;
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostPower, HOST_START_TASK_KIND,
 };
-use tddy_task::{LogStream, Retention, TaskHandle, TaskRegistry, TaskStatus, LABEL_HOST};
+use tddy_task_api::api::Tasks;
+use tddy_task_api::api::{Retention, TaskHandle, TaskStatus, LABEL_HOST};
+use tddy_task_contract::MemTasks;
+use tddy_task_handle::LogStream;
 use tddy_vm::host_lifecycle::{vm_host_id, VmHostLifecycle};
 use tddy_vm::ProcessProbe;
 use vm_host_support::*;
@@ -62,7 +65,7 @@ async fn starting_a_vm_host_returns_a_task_whose_log_shows_boot_progress_and_end
     let dir = tempfile::tempdir().unwrap();
     let processes = TheProcesses::default();
     let build_box = the_build_box(a_manager(&dir, &processes, None), &processes);
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When
     let started = build_box
@@ -103,7 +106,7 @@ async fn a_failed_boot_fails_the_task_with_the_boot_error() {
         a_manager(&dir, &processes, Some("qemu: could not open disk image")),
         &processes,
     );
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When
     let started = build_box
@@ -133,7 +136,7 @@ async fn stopping_a_vm_host_returns_a_task_that_ends_when_its_process_is_gone() 
     let manager = a_manager(&dir, &processes, None);
     manager.start(VM).await.expect("boots");
     let build_box = the_build_box(manager, &processes);
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
 
     // When
     let stopped = build_box

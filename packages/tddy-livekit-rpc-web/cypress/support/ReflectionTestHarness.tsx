@@ -18,8 +18,6 @@ import {
   ServerReflectionRequestSchema,
 } from "../../src/gen/grpc/reflection/v1/reflection_pb.js";
 
-const SERVER_IDENTITY = "server";
-
 function logReflection(msg: string): void {
   console.log(`[REFLECTION] ${msg}`);
 }
@@ -113,6 +111,8 @@ export interface ReflectionTestHarnessProps {
     | "dynamic-invoke-bidi-stream";
   /** Input message text for invoke actions. */
   message?: string;
+  /** The echo server's identity in the room. */
+  serverIdentity: string;
 }
 
 export function ReflectionTestHarness({
@@ -120,6 +120,7 @@ export function ReflectionTestHarness({
   token,
   action,
   message = "hello",
+  serverIdentity,
 }: ReflectionTestHarnessProps) {
   const [status, setStatus] = useState<
     "connecting" | "waiting" | "done" | "error"
@@ -134,13 +135,13 @@ export function ReflectionTestHarness({
         room = new Room();
         await room.connect(url, token);
         await waitForConnected(room);
-        await waitForParticipant(room, SERVER_IDENTITY);
+        await waitForParticipant(room, serverIdentity);
         await waitForDataChannelReady(room);
         setStatus("waiting");
 
         const transport = createLiveKitTransport({
           room,
-          targetIdentity: SERVER_IDENTITY,
+          targetIdentity: serverIdentity,
           debug: true,
         });
         const reflectionClient = createClient(ServerReflection, transport);

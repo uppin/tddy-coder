@@ -118,7 +118,7 @@ describe("what is built, and when", () => {
 
   test("on master always, with nothing to ask Bazel first", () => {
     // `bun` and Bazel are not on this PATH, so the step fails if it asks either
-    expect(runStep(decide(), { REF: "refs/heads/master" })).toEqual({ status: 0, output: "release=true\ne2e=true\n" });
+    expect(runStep(decide(), { REF: "refs/heads/master" })).toEqual({ status: 0, output: "release=true\ne2e=true\nweb_rust=true\n" });
     for (const step of stepsOf(job("select")).filter((step) => /bazel-run\.sh/.test(step.run ?? ""))) {
       expect(step.if).toContain("github.ref != 'refs/heads/master'");
     }
@@ -126,7 +126,7 @@ describe("what is built, and when", () => {
 
   test("on a pull request only when the change reaches a shipped binary", () => {
     expect(decide()?.run).toContain("scripts/release-scope.ts --master origin/master --head");
-    expect(job("select").outputs).toEqual({ release: "${{ steps.scope.outputs.release }}", e2e: "${{ steps.scope.outputs.e2e }}" });
+    expect(job("select").outputs).toEqual({ release: "${{ steps.scope.outputs.release }}", e2e: "${{ steps.scope.outputs.e2e }}", web_rust: "${{ steps.scope.outputs.web_rust }}" });
     expect(job("select").if).toBe("needs.gate.outputs.build == 'true'");
   });
 
@@ -422,6 +422,85 @@ describe("the check `E2E tests`", () => {
   test("a cancelled run leaves the check to the other run of the commit", () => {
     expect(evaluate(check().name, { results: ["success", "success", "cancelled"] })).toBe("E2E tests (cancelled run)");
     expect(evaluate(check().name, { results: ["success", "success", "success"] })).toBe("E2E tests");
+  });
+});
+
+describe("the check `Web tests with Rust programs`", () => {
+  const check = () => job("web-rust-tests");
+  const tests = () => job("web-rust");
+  const restores = () => usesOf(tests(), "actions/cache/restore").filter((step) => step.with?.path === "~/.cache/bazel-changed");
+
+  test("waits for the release build of its run, and runs only when that succeeded", () => {
+    const starts = (build: string, web_rust = "true") =>
+      evaluate(tests().if?.replace(/\s+/g, " ").replace("!cancelled()", "true"), { needs: { select: { outputs: { web_rust } }, build: { result: build } } });
+
+    expect(needsOf(tests())).toEqual(["select", "build"]);
+    expect(tests().if).toContain("!cancelled()");
+    expect([starts("success"), starts("failure"), starts("skipped"), starts("success", "false")]).toEqual([true, false, false, false]);
+  });
+
+  test("starts from the entry its run's release build saved, and from the one of master that build started from", () => {
+    expect(restores().map((step) => [step.with?.key, step.with?.["restore-keys"], step.with?.["fail-on-cache-miss"]])).toEqual([
+      ["${{ needs.build.outputs.x64-of-master }}", "${{ needs.build.outputs.x64-master }}", undefined],
+      ["${{ needs.build.outputs.x64 }}", undefined, true],
+    ]);
+    expect(servedBy(stepsOf(tests()).find((step) => step.run?.includes("bazel-results-cache.ts")), {})).toBe(
+      "bun scripts/bazel-results-cache.ts --dir /h/.cache/bazel-changed --port 8917 --read /h/.cache/bazel-changed-of-release-of-master",
+    );
+    expect(usesOf(tests(), "actions/cache/save")).toEqual([]);
+  });
+
+  test.each([
+    ["the entry of master is the one the build started from", "a-1", "a-1", "--prebuilt"],
+    ["on master, which needs none", "", "", "--prebuilt"],
+    ["the entry of master is gone", "a-1", "a-2", ""],
+  ])("builds Rust only when %s", (_, builtFrom, restored, argument) => {
+    // Given
+    const running = stepsOf(tests()).find((step) => step.run?.includes("bazel-web-rust.sh"));
+    const context = { needs: { build: { outputs: { "x64-of-master": builtFrom } } }, steps: { "release-of-master": { outputs: { "cache-matched-key": restored } } } };
+    const whole = evaluate(running?.env?.WHOLE?.replace(/\.([a-z0-9]+(?:-[a-z0-9]+)+)/g, "['$1']"), context);
+    const dir = mkdtempSync(join(tmpdir(), "release-web-rust-"));
+
+    // When
+    mkdirSync(join(dir, "scripts"));
+    writeFileSync(join(dir, "scripts/bazel-web-rust.sh"), 'echo "ran $*"\n', { mode: 0o755 });
+    const { stdout } = spawnSync("bash", ["-e", "-c", (running?.run ?? "").replaceAll("scripts/bazel-web-rust.sh", "bash scripts/bazel-web-rust.sh")], { cwd: dir, env: { PATH: "/usr/bin:/bin", WHOLE: String(whole) }, encoding: "utf8" });
+    rmSync(dir, { recursive: true, force: true });
+
+    // Then
+    expect(stdout.trim().split("\n").at(-1)?.trim()).toBe(`ran ${argument}`.trim());
+  });
+
+  test("takes its result from the job that does the work, and no other job has its name", () => {
+    const named = readdirSync(WORKFLOWS)
+      .filter((file) => file.endsWith(".yml"))
+      .flatMap((file) => Object.entries(workflow(file).jobs).map(([key, of]) => [`${file}:${key}`, of.name ?? ""]))
+      .filter(([, name]) => name === "Web tests with Rust programs" || name.includes("'Web tests with Rust programs'"));
+
+    expect(named.map(([id]) => id)).toEqual([`${FILE}:web-rust-tests`]);
+    expect(needsOf(check())).toEqual(["gate", "select", "build", "web-rust"]);
+    expect(check().if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(check().env).toEqual({
+      SELECTED: "${{ needs.select.result }}",
+      WEB_RUST: "${{ needs.select.outputs.web_rust }}",
+      OUTCOME: "${{ needs.web-rust.result }}",
+    });
+  });
+
+  test.each([
+    ["the suites passed", "success", "true", "success", 0],
+    ["the change reaches no suite", "success", "false", "skipped", 0],
+    ["a suite failed", "success", "true", "failure", 1],
+    ["the build failed, so no suite ran", "success", "true", "skipped", 1],
+    ["the selection failed", "failure", "", "skipped", 1],
+    ["the selection gave no answer", "success", "", "skipped", 1],
+  ])("%s: exit status as expected", (_, SELECTED, WEB_RUST, OUTCOME, status) => {
+    expect(runStep(stepsOf(check())[0], { SELECTED, WEB_RUST, OUTCOME }).status).toBe(status);
+  });
+
+  test("a cancelled run leaves the check to the other run of the commit", () => {
+    expect(evaluate(check().name, { results: ["success", "cancelled"] })).toBe("Web tests with Rust programs (cancelled run)");
+    expect(evaluate(check().name, { results: ["success", "success"] })).toBe("Web tests with Rust programs");
   });
 });
 

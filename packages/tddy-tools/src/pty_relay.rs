@@ -137,8 +137,9 @@ pub struct PtyRelayArgs {
 pub async fn run_pty_relay(
     args: PtyRelayArgs,
     connector: std::sync::Arc<dyn tddy_room_client::RoomConnector>,
+    tasks: std::sync::Arc<dyn tddy_task_contract::TasksFactory>,
 ) -> Result<()> {
-    tddy_terminal_rpc::pty_relay::run_pty_relay(args.into_config(), connector).await
+    tddy_terminal_rpc::pty_relay::run_pty_relay(args.into_config(), connector, tasks).await
 }
 
 impl PtyRelayArgs {

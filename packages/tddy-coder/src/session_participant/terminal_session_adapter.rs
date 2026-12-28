@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use tddy_pty::Bytes;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, watch};
 
 use crate::session_participant::terminal_manager::{PtyHandle, TerminalManager};

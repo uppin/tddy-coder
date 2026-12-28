@@ -5,9 +5,9 @@ use tddy_pty::runtime::DEFAULT_TERM_COLS;
 use tddy_pty::runtime::DEFAULT_TERM_ROWS;
 
 use portable_pty::PtySize;
-use tddy_task::{TaskChannel, TaskId, TaskStatus};
+use tddy_task_api::api::{TaskChannel, TaskId, TaskStatus};
 
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, mpsc, watch};
 
 use std::sync::Arc;

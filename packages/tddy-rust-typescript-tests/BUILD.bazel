@@ -1,0 +1,19 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+# The TypeScript client of the protobuf contract against a running tddy-coder. `:unit` starts the
+# program of the same build, serving the dashboard bundle of the same build; `web-rust` keeps it
+# out of the checks that build no Rust (scripts/bazel-web-rust.sh runs it).
+tddy_web_package(
+    name = "tddy-rust-typescript-tests",
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@connectrpc/connect-node",
+    ],
+    source_dirs = ["gen"],
+    unit_paths = {
+        "TDDY_CODER_BIN": "//packages/tddy-coder-cli:bin-tddy-coder",
+        "TDDY_WEB_BUNDLE": "//packages/tddy-web:dist",
+    },
+    unit_tags = ["web-rust"],
+)

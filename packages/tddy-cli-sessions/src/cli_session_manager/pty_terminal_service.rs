@@ -14,7 +14,7 @@ use tddy_rpc::RpcResult;
 use tddy_rpc::RpcMessage;
 
 use tddy_rpc::RpcService;
-use tddy_task::ScreenSnapshot;
+use tddy_task_terminal::ScreenSnapshot;
 use tokio::sync::{broadcast, mpsc, Notify};
 
 use std::sync::Arc;

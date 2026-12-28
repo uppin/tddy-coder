@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { spawn } from "child_process";
+import { randomUUID } from "crypto";
 import { AccessToken } from "livekit-server-sdk";
 import createDebug from "debug";
 import { LivekitDockerTestkit } from "./cypress/support/livekitDockerTestkit.js";
@@ -14,16 +15,36 @@ const repoRoot = path.resolve(__dirname, "../..");
 
 const DEV_API_KEY = "devkey";
 const DEV_API_SECRET = "secret";
-const SERVER_IDENTITY = "server";
-const CLIENT_IDENTITY = "client";
-const ROOM_NAME = "echo-cypress-test";
 
-function getEchoServerPath(): string {
-  // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
-  // checkout's target/debug (where `scripts/bazel-bins.sh --out target/debug` stages them).
-  const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${repoRoot}/target/debug`;
-  return path.join(binDir, "examples", "echo_server");
+/**
+ * The room and the identities of one echo server and its client. Each start has its own, so two specs
+ * or two runs that share a LiveKit server never meet in one room.
+ */
+function newRoom() {
+  const id = randomUUID();
+  return { roomName: `echo-cypress-test-${id}`, serverIdentity: `server-${id}`, clientIdentity: `client-${id}` };
 }
+
+/**
+ * The echo server the run starts, named by TDDY_ECHO_SERVER: the Bazel target sets it to the
+ * program of the same build, relative to the repository root.
+ */
+function getEchoServerPath(): string {
+  const named = process.env.TDDY_ECHO_SERVER;
+  if (!named) {
+    throw new Error(
+      "TDDY_ECHO_SERVER names no echo server. Run the specs as Bazel tests (scripts/bazel-web-rust.sh), " +
+        "or set it to the one scripts/bazel-bins.sh --profile debug --bin examples/echo_server --out <dir> builds"
+    );
+  }
+  const binaryPath = path.resolve(repoRoot, named);
+  if (!fs.existsSync(binaryPath)) {
+    throw new Error(`Echo server binary not found at ${binaryPath} (TDDY_ECHO_SERVER=${named})`);
+  }
+  return binaryPath;
+}
+
+type EchoServer = { url: string; roomName: string; clientToken: string; serverIdentity: string };
 
 const testkit = new LivekitDockerTestkit();
 
@@ -37,7 +58,6 @@ export default defineConfig({
     specPattern: "cypress/component/**/*.cy.{ts,tsx}",
     supportFile: "cypress/support/component.ts",
     setupNodeEvents(on, config) {
-      const logFile = path.join(__dirname, "cypress-debug.log");
       let echoServerProcess: ReturnType<typeof spawn> | null = null;
 
       const stopEchoServer = () => {
@@ -49,35 +69,30 @@ export default defineConfig({
 
       const startEchoServerImpl = async (
         withReflection: boolean
-      ): Promise<{ url: string; roomName: string; clientToken: string }> => {
+      ): Promise<EchoServer> => {
+        const { roomName, serverIdentity, clientIdentity } = newRoom();
         log(`startEchoServer(withReflection=${withReflection}): starting the LiveKit testkit`);
         const wsUrl = await testkit.start();
         log(`testkit ready at ${wsUrl}`);
 
         const serverToken = new AccessToken(DEV_API_KEY, DEV_API_SECRET, {
-          identity: SERVER_IDENTITY,
+          identity: serverIdentity,
         });
         serverToken.addGrant({
           roomJoin: true,
-          room: ROOM_NAME,
+          room: roomName,
           canPublish: true,
           canSubscribe: true,
         });
         const token = await serverToken.toJwt();
 
         const binaryPath = getEchoServerPath();
-        if (!fs.existsSync(binaryPath)) {
-          throw new Error(
-            `Echo server binary not found at ${binaryPath}. Run: scripts/bazel-bins.sh --profile debug --bin examples/echo_server --out target/debug`
-          );
-        }
-
         const spawnArgs = ["--url", wsUrl, "--token", token];
         if (withReflection) {
           spawnArgs.push("--reflection");
         }
 
-        return new Promise<{ url: string; roomName: string; clientToken: string }>(
+        return new Promise<EchoServer>(
           (resolve, reject) => {
             log(`spawning ${binaryPath}`);
             echoServerProcess = spawn(binaryPath, spawnArgs, {
@@ -94,19 +109,20 @@ export default defineConfig({
                 resolved = true;
                 clearTimeout(timeout);
                 const clientToken = new AccessToken(DEV_API_KEY, DEV_API_SECRET, {
-                  identity: CLIENT_IDENTITY,
+                  identity: clientIdentity,
                 });
                 clientToken.addGrant({
                   roomJoin: true,
-                  room: ROOM_NAME,
+                  room: roomName,
                   canPublish: true,
                   canSubscribe: true,
                 });
                 clientToken.toJwt().then((clientJwt) => {
                   resolve({
                     url: wsUrl,
-                    roomName: ROOM_NAME,
+                    roomName,
                     clientToken: clientJwt,
+                    serverIdentity,
                   });
                 });
               }
@@ -115,7 +131,6 @@ export default defineConfig({
             echoServerProcess.stderr?.on("data", (data) => {
               const msg = data.toString();
               console.error("[echo_server]", msg);
-              fs.appendFileSync(logFile, `[echo_server] ${msg}`);
             });
 
             echoServerProcess.on("error", reject);
@@ -138,7 +153,6 @@ export default defineConfig({
       on("task", {
         log(message: string) {
           console.log(message);
-          fs.appendFileSync(logFile, message + "\n");
           return null;
         },
         async startEchoServer() {
