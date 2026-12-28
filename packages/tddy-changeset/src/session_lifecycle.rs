@@ -14,7 +14,7 @@ pub use tddy_changeset_format::session_lifecycle::{
 use std::path::{Path, PathBuf};
 
 use crate::error::WorkflowError;
-use crate::session_dir::{create_session_dir_with_id_on, SESSIONS_SUBDIR};
+use crate::session_dir::create_session_dir_with_id_on;
 
 /// Create or ensure the unified session directory: `{session_base}/sessions/{session_id}/`.
 pub fn materialize_unified_session_directory(

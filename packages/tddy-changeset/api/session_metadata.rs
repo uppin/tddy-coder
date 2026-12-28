@@ -3,14 +3,13 @@
 //! live in the format library (`tddy_changeset_format::session_metadata`); `tddy-changeset`
 //! re-exports both at `session_metadata`'s old path.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tddy_session_store_api::api::error::WorkflowError;
 
 pub use tddy_changeset_format::session_metadata::{
     InitialToolSessionMetadataOpts, SessionMetadata, SESSION_METADATA_FILENAME,
 };
-
 
 /// Writes `.session.yaml` for a newly created session directory.
 ///
@@ -47,8 +46,8 @@ pub fn write_session_metadata_on(
     metadata: &SessionMetadata,
 ) -> Result<(), WorkflowError> {
     let path = session_dir.join(SESSION_METADATA_FILENAME);
-    let contents = serde_yaml::to_string(metadata)
-        .map_err(|e| WorkflowError::WriteFailed(e.to_string()))?;
+    let contents =
+        serde_yaml::to_string(metadata).map_err(|e| WorkflowError::WriteFailed(e.to_string()))?;
     fs.write_atomic(&path, contents.as_bytes(), None)
         .map_err(|e| WorkflowError::WriteFailed(e.to_string()))
 }
