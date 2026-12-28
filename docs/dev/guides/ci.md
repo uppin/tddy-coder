@@ -471,7 +471,7 @@ without one) and a second run installs nothing.
 
 bun is the only package manager here: `scripts/no-npm-no-yarn.test.ts` fails when
 a script, a workflow, a `package.json`, a Bazel file or a Rust program calls
-`npm`, `npx`, `yarn` or `corepack`. Run a package's program with `bunx`.
+`npm`, `npx`, `yarn` or `corepack`. Run a package's program with `bun x`.
 
 `buf` and `protoc-gen-es` come from `node_modules/.bin`, pinned by `bun.lock`.
 The nix shell also carries a `buf`, deliberately not used: a second version would

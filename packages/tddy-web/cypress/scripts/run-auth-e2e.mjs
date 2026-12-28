@@ -82,7 +82,7 @@ try {
   console.log(`Server ready at ${baseUrl}`);
 
   // Run Cypress
-  const cypress = spawn("bunx", [
+  const cypress = spawn("bun", ["x",
     "cypress", "run", "--e2e",
     "--spec", "cypress/e2e/github-auth-flow.cy.ts",
     "--config", `baseUrl=${baseUrl},screenshotOnRunFailure=true`,
