@@ -13,8 +13,8 @@
   reader. Registered in the root `BUILD.bazel` `//:workspace-cargo-files` filegroup.
 - `agent_list_mapping` moved to `tddy-daemon-kernel` (the mapping is the daemon's own ListAgents
   vocabulary); the module is gone from this crate.
-- Allowlist rows `P107`, `P231`, `P250`, `P292`, `P323`, `P367` and `T38` — the seven callers'
-  edges into this crate — are cut with their `MAY_STAY` lines; the callers now reach this crate
+- Allowlist rows `P107`, `P231`, `P250`, `P292`, `P323`, `P367` and `T38` — the callers' edges
+  into this crate — are cut with their `MAY_STAY` lines; the callers now reach this crate
   through the interface, and the guard is green without the rows.
 - No behaviour change: every suite kept its assertions and passed unchanged.
 - File-length gate (measured): `subagent.rs` measures 1,836 production lines, down from 2,107 —

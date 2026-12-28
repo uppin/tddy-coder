@@ -24,13 +24,13 @@
   `tddy-daemon-kernel`'s own module (the mapping is the daemon's ListAgents vocabulary — its
   config entries and its model registry's assistants), re-exported through
   `tddy-session-lifecycle`; the copy in `tddy-discovery` is gone.
-- Seven allowlist rows are cut and their `MAY_STAY` lines with them — `P107`
+- Allowlist rows are cut and their `MAY_STAY` lines with them — `P107`
   (`tddy-daemon-kernel`), `P231` (`tddy-sandbox-runner`), `P250` (`tddy-session-activity`),
   `P292` (`tddy-session-lifecycle`), `P323` (`tddy-session-split`), `P367` (`tddy-tool-engine`),
   `T38` (`tddy-spawn`) — and the flat-dependency guard is green with the rows deleted. `P231`
   was stale: only a comment in `host_relay.rs` named `tddy-discovery`, and the BUILD and Cargo
   dependency is deleted outright.
-- The seven callers depend on the discovery interface alone
+- The callers depend on the discovery interface alone
   (`//packages/tddy-discovery/api:api` in Bazel, the re-exported `tddy_discovery::api` paths in
   Cargo); their tests changed only their `use` paths, the targets they depend on, and the
   fakes they are given.
