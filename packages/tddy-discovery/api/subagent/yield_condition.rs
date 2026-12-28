@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn an_outcome_condition_fires_when_the_fact_matches_the_summary() {
-        let summary = super::result_summary::ResultSummary::StrReplace {
+        let summary = ResultSummary::StrReplace {
             replaced: false,
             matched_lines: 0,
             bytes_written: 0,
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn an_outcome_condition_does_not_fire_when_the_fact_differs() {
-        let summary = super::result_summary::ResultSummary::StrReplace {
+        let summary = ResultSummary::StrReplace {
             replaced: true,
             matched_lines: 1,
             bytes_written: 128,
@@ -347,7 +347,7 @@ mod tests {
                 &condition,
                 "GREP",
                 &args,
-                Some(&super::result_summary::ResultSummary::Grep {
+                Some(&ResultSummary::Grep {
                     match_count: 0,
                     truncated: false,
                     total_matches: 0
@@ -422,5 +422,5 @@ mod tests {
         );
     }
 
-    use super::StopReason;
+    use super::super::StopReason;
 }
