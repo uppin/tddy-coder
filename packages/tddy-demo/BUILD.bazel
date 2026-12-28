@@ -8,7 +8,10 @@ tddy_rust_crate(
         "//packages/tddy-stdio",
         "//packages/tddy-core",
         "//packages/tddy-coder",
+        "//packages/tddy-build",
+        "//packages/tddy-coder-cli",
         "//packages/tddy-fs",
         "//packages/tddy-git-exec",
+        "//packages/tddy-task",
     ],
 )

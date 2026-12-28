@@ -24,8 +24,7 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use tddy_actions::tool::{Egress, ResolvedTool};
 use tddy_actions::{ActionSpec, OutputKind};
-use tddy_build::executor::ActionOutcome;
-use tddy_build::{ActionSandbox, BuildError};
+use tddy_build_api::api::{ActionOutcome, ActionSandbox, BuildError};
 use tddy_sandbox::{
     process_jail_env, EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan,
 };

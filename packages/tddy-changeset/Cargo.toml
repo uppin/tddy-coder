@@ -44,3 +44,6 @@ tempfile = "3"
 tddy-changeset = { path = ".", features = ["testing"] }
 # The sessions layout a PR stack lives in, for this crate's stack tests.
 tddy-changeset-fixtures = { path = "fixtures" }
+# The shared test helpers (`temp_session_dir`) of the merge tests that moved here from
+# `tddy-workflow-engine` — their subject, `merge_persisted_workflow_into_context`, is this crate's.
+tddy-testing-commons = { path = "../tddy-testing-commons" }

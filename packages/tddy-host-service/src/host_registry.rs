@@ -17,7 +17,7 @@
 //! # Identity
 //!
 //! Entries are keyed by the **durable host id** — the un-suffixed
-//! [`tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config`], not the per-process
+//! [`tddy_daemon_kernel_api::api::daemon_identity::local_base_instance_id_for_config`], not the per-process
 //! instance id LiveKit routes on. A daemon configured with
 //! `daemon_instance_id_append_startup_timestamp` gets a fresh instance id on every restart, and
 //! "never delete a host" would otherwise turn every restart into a permanent extra offline row.
@@ -47,8 +47,8 @@ use serde::{Deserialize, Serialize};
 use crate::host_registry::sightings::apply_departure;
 use crate::host_registry::sightings::apply_sighting;
 use crate::multi_host::{DaemonInstanceId, EligibleDaemonInfo};
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_base_instance_id_for_config;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// Basename of the registry file inside the storage directory.
 const REGISTRY_FILE: &str = "known-hosts.json";
@@ -443,7 +443,7 @@ pub fn local_host_sighting(config: &DaemonConfig) -> HostSighting {
 
 /// Milliseconds since the Unix epoch as the `i64` a sighting row is stamped with.
 ///
-/// The value itself comes from [`tddy_daemon_kernel::now_unix_ms`]; only the two things the shared
+/// The value itself comes from [`tddy_daemon_kernel_api::api::now_unix_ms`]; only the two things the shared
 /// helper deliberately does not carry are here. The registry's rows are `i64`, not `u64` — so a
 /// clock past `i64::MAX` saturates rather than wrapping into a negative "last seen". And the
 /// pre-1970 refusal stays at this call site because it is a *diagnostic*, not a value: a clock
@@ -457,7 +457,7 @@ pub fn now_unix_ms() -> i64 {
         log::warn!("host registry: the system clock is before the Unix epoch ({e}); stamping 0");
         return 0;
     }
-    i64::try_from(tddy_daemon_kernel::now_unix_ms()).unwrap_or(i64::MAX)
+    i64::try_from(tddy_daemon_kernel_api::api::now_unix_ms()).unwrap_or(i64::MAX)
 }
 
 #[cfg(test)]

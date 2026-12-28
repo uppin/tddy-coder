@@ -10,7 +10,7 @@
 //!
 //! `daemon_instance_id` routing is **not** implemented in this crate. Forwarding a call to the peer
 //! that holds the bytes needs the common room slot, the peer registry and the per-method
-//! `tddy_daemon_kernel::peer_calls::forward_*` clients, all of which are the daemon's transport layer — a session-file
+//! `tddy_daemon_kernel_api::api::peer_calls::forward_*` clients, all of which are the daemon's transport layer — a session-file
 //! reader that reached for them would be back inside the module this crate was extracted from.
 //! The daemon wraps this entry in its own routing layer
 //! (`tddy-daemon`'s `PeerRoutedSessionFiles`), which is where forwarding lives.
@@ -40,7 +40,7 @@ use crate::HostDocumentScope;
 
 /// Resolves a session token to the OS user that owns it, or to the refusal.
 ///
-/// A `Result` rather than the kernel's `Option`-returning [`tddy_daemon_kernel::SessionUserResolver`]
+/// A `Result` rather than the kernel's `Option`-returning [`tddy_daemon_kernel_api::api::SessionUserResolver`]
 /// because the two refusals here send a caller to different remedies and must not collapse into
 /// one: an unknown or expired token is `UNAUTHENTICATED` and the caller re-authenticates, while a
 /// known GitHub user with no OS-user mapping is `PERMISSION_DENIED` and only an operator can fix
@@ -87,8 +87,8 @@ pub struct SessionFilesPorts {
     /// Session token to the OS user that owns it. The staging root and every host-document scope
     /// root is resolved under this user, never under the referencing client's.
     pub os_users: OsUserResolver,
-    /// The daemon's data dir. `projects/` under it answers the `PROJECT_REPO` scope, and
-    /// `user_paths::sessions_base_for_user` derives a user's sessions base from it.
+    /// The daemon's data dir. `projects/` under it answers the `PROJECT_REPO` scope, and the
+    /// sessions base a token's owner reads under is the root itself (`<data root>/sessions`).
     pub tddy_data_dir: PathBuf,
     /// The restart-cleared pre-session staging base
     /// ([`crate::session_attachment_staging::default_staging_base_dir`]).
@@ -135,16 +135,15 @@ impl SessionFilesServiceImpl {
 
     /// The base directory a token's owner keeps its sessions under.
     ///
-    /// Derived from the OS user rather than injected as a second resolver: a session directory and
-    /// a staging root that disagreed about which user a token belongs to would be a confused
-    /// deputy, and one resolver cannot disagree with itself.
+    /// The token must resolve to an OS user before anything under the data root is served — the
+    /// same check every handler runs — and the base itself is the configured data root: the
+    /// session directories sit at `<data root>/sessions`, which is also what
+    /// `user_paths::sessions_base_for_user` returned for the root passed as the config dir. There
+    /// is no second resolver to inject, so a session directory and a staging root cannot disagree
+    /// about which user a token belongs to.
     fn sessions_base(&self, session_token: &str) -> Result<PathBuf, Status> {
-        let os_user = self.os_user(session_token)?;
-        tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            &os_user,
-            Some(&self.ports.tddy_data_dir),
-        )
-        .ok_or_else(|| Status::internal("could not resolve sessions path"))
+        self.os_user(session_token)?;
+        Ok(self.ports.tddy_data_dir.clone())
     }
 
     /// The session directory a request addresses, with its id validated as one path segment first —

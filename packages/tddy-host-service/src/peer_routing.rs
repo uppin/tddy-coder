@@ -9,9 +9,9 @@
 use std::sync::Arc;
 
 use prost::Message;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::peer_forwarding::{classify_peer_route, CommonRoom, PeerRoute};
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::peer_forwarding::{classify_peer_route, CommonRoom, PeerRoute};
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Status;
 
 use crate::multi_host::{DaemonInstanceId, EligibleDaemonSource};
@@ -155,7 +155,7 @@ impl PeerRouting {
     /// lists it, else the routing id the live host filed under it answers on.
     ///
     /// A record that outlives a process — a child's changeset naming its orchestrator's host above
-    /// all — holds the **durable** id (`tddy_daemon_kernel::daemon_identity::
+    /// all — holds the **durable** id (`tddy_daemon_kernel_api::api::daemon_identity::
     /// local_base_instance_id_for_config`), while a call is
     /// addressed at the **routing** id the host's current run answers under
     /// (`local_instance_id_for_config`, suffixed when the config mints one per run). The roster

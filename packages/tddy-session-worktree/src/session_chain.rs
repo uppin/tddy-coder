@@ -7,9 +7,9 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use crate::changeset::read_changeset_on;
-use crate::changeset::WorkQueueGraph;
 use crate::session_lifecycle::unified_session_dir_path;
+use crate::store::read_changeset_on;
+use crate::store::WorkQueueGraph;
 use crate::worktree::{detect_default_remote_name, validate_chain_pr_integration_base_ref};
 use crate::WorkflowError;
 
@@ -129,7 +129,7 @@ pub fn parent_owns_a_work_queue(
 ) -> bool {
     let parent_dir = unified_session_dir_path(sessions_base, parent_session_id);
     matches!(
-        tddy_changeset::read_session_stack(fs, &parent_dir),
+        crate::store::read_session_stack(fs, &parent_dir),
         Ok(Some(_))
     )
 }
@@ -168,7 +168,7 @@ pub fn work_item_for_spawn(
     }
     let parent_dir = unified_session_dir_path(sessions_base, work_queue_parent);
     let stack =
-        crate::changeset::read_stack_with_resolved_branches(fs, sessions_base, work_queue_parent)
+        crate::store::read_stack_with_resolved_branches(fs, sessions_base, work_queue_parent)
             .ok()??;
     if !node_id.is_empty() {
         let named = stack.node(node_id).map(|n| n.node_id.clone())?;
@@ -410,8 +410,9 @@ pub fn integrate_chain_base_into_session_worktree_bootstrap(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::changeset::{write_changeset_on, Changeset, ChangesetState};
+    use crate::changeset::{Changeset, ChangesetState};
     use crate::session_lifecycle::unified_session_dir_path;
+    use crate::store::write_changeset_on;
     use std::fs;
     use tddy_workflow::ids::WorkflowState;
     use tddy_workspace_bins::git_stub::git_program;

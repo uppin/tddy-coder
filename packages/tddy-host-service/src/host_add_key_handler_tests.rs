@@ -18,10 +18,10 @@ use log::{Level, LevelFilter, Log, Metadata, Record};
 use ssh_key::PrivateKey;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, Once};
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::{
+use tddy_daemon_kernel_api::api::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
 };
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_service_interface::proto::host::HostService;
 
 /// Distinctive, and used nowhere else in the workspace, so

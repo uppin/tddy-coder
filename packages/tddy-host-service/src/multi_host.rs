@@ -2,10 +2,10 @@
 
 use tddy_service_interface::proto::project::ProjectEntry;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_identity::{
+use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// Stable identifier for a daemon instance in a shared LiveKit common room (from config).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -64,11 +64,13 @@ pub trait EligibleDaemonSource: Send + Sync {
 
 /// Returns the local machine’s default daemon instance id (short hostname when available).
 ///
-/// The hostname lookup itself lives in [`tddy_daemon_kernel::daemon_identity`], because the config
+/// The hostname lookup itself lives in [`tddy_daemon_kernel_api::api::daemon_identity`], because the config
 /// fallback that uses it is read by the spawn layer as well as by this one, and two derivations of
 /// "what is this machine called" is one too many.
 pub fn local_daemon_instance_id() -> DaemonInstanceId {
-    DaemonInstanceId(tddy_daemon_kernel::daemon_identity::local_daemon_instance_id_string())
+    DaemonInstanceId(
+        tddy_daemon_kernel_api::api::daemon_identity::local_daemon_instance_id_string(),
+    )
 }
 
 /// The eligible row for a daemon named `instance_id`, labelled the way every daemon labels itself.

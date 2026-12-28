@@ -1,17 +1,51 @@
-//! In one process: drive the real `TddyLspExecutor` (target discovery → registry → LSP client)
+//! In one process: drive the real `TddyLspExecutor` (target resolution → registry → LSP client)
 //! against the deterministic `fake_lsp` server, over a two-target Rust workspace. Proves the
 //! headline contract: two targets in one workspace share a single reused server, and queries
-//! resolve through it.
+//! resolve through it. Build-target listing is a stand-in that reads the fixture's `BUILD.yaml`
+//! and summarizes it — the engine part this contract does not exercise.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use tddy_build_api::api::{load_build_manifest, BuildError, BuildListQuery, BuildTargetLister};
 use tddy_core::toolcall::lsp::{LspExecutor, LspQuery};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList};
 use tddy_lsp_executor::TddyLspExecutor;
 use tddy_task_contract::MemTasks;
+
+/// A stand-in for the real build lister: reads the repo's `BUILD.yaml` and summarizes its
+/// targets, the part of the engine this contract does not exercise.
+struct YamlTargetLister;
+
+impl BuildTargetLister for YamlTargetLister {
+    fn list(
+        &self,
+        repo_root: &Path,
+        _query: &BuildListQuery,
+    ) -> Result<serde_json::Value, BuildError> {
+        let yaml = std::fs::read_to_string(repo_root.join("BUILD.yaml"))
+            .map_err(|e| BuildError::Io(e.to_string()))?;
+        let manifest = load_build_manifest(&yaml)?;
+        Ok(serde_json::json!({
+            "targets": manifest
+                .targets
+                .iter()
+                .map(|t| {
+                    serde_json::json!({
+                        "id": t.id,
+                        "name": t.name,
+                        "type": t.config.as_ref().map(|c| c.r#type.clone()).unwrap_or_default(),
+                    })
+                })
+                .collect::<Vec<_>>(),
+            "total": manifest.targets.len(),
+            "offset": 0,
+            "limit": serde_json::Value::Null,
+        }))
+    }
+}
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -80,6 +114,7 @@ async fn two_targets_in_one_workspace_share_one_server_and_resolve_queries() {
         tasks.clone(),
         Duration::from_secs(60),
         tddy_fs_testing::disk_fs(),
+        Arc::new(YamlTargetLister),
     ));
 
     // When one target asks for references and the other for a definition

@@ -8,6 +8,7 @@ tddy_rust_api(
         "serde",
         "serde_json",
         "serde_yaml",
+        "uuid",
     ],
     deps = [
         "//packages/tddy-changeset/format:tddy-changeset-format",

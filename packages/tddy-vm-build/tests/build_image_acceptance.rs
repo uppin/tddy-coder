@@ -1,6 +1,8 @@
 //! build_vm_image acceptance test — gated on qemu-img availability.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use tddy_build::TddyBuildEngine;
 use tddy_vm::build::build_vm_image;
 use tempfile::tempdir;
 
@@ -34,7 +36,11 @@ async fn build_vm_image_produces_qcow2() {
     std::fs::write(repo_root.join("BUILD.yaml"), build_yaml).unwrap();
 
     // When — build_vm_image is called with the staged target
-    let result = build_vm_image(tddy_fs_testing::disk_fs(), repo_root, "qemu-minimal:qcow2").await;
+    let engine = Arc::new(TddyBuildEngine::plain(
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+    ));
+    let result = build_vm_image(engine, repo_root, "qemu-minimal:qcow2").await;
 
     // Then — a valid qcow2 image is produced
     assert!(

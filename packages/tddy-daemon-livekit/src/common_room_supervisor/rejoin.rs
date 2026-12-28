@@ -86,7 +86,7 @@ pub(super) async fn serve_rpc_participant_until_shutdown(
     token_generator: tddy_livekit::TokenGenerator,
     entries: Vec<tddy_rpc::ServiceEntry>,
     shutdown: Arc<AtomicBool>,
-    ice_gathering: tddy_daemon_kernel::config::IceGathering,
+    ice_gathering: tddy_daemon_kernel_config::IceGathering,
     metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
     open_rooms: Option<Arc<crate::connection_counters::OpenRooms>>,
 ) {

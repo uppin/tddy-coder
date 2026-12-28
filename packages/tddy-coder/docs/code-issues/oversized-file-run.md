@@ -3,10 +3,10 @@
 **Location:** `packages/tddy-coder/src/run.rs`
 **Category:** oversized-file
 **Detected:** 2026-09-19 — `/pr-wrap` step 3.5 file-length gate
-**Metrics:** **2,707 production lines** (2026-09-24; 2,682 at detection, 5,083 total then) · budget 500 · **5.4× over** · residue `run_daemon` is **620 lines** (not re-measured 2026-09-24)
-**Thresholds breached:** length 2682 > 500; `run_daemon` 620 > 60; `run_with_args` ~196 > 60; `run_main` ~153 > 60
+**Metrics:** **2,301 production lines** (2026-12-28, #1484; 2,682 at detection, 5,083 total then) · budget 500 · **4.6× over** · residue `run_daemon` is **620 lines** (not re-measured 2026-09-24)
+**Thresholds breached:** length 2301 > 500; `run_daemon` 620 > 60; `run_with_args` ~196 > 60; `run_main` ~153 > 60
 **Restructure:** five `extract_module --to_file` seams **plus** function splitting — designed, not applied
-**Status:** Open — regressed 2026-09-24 (2,682 → 2,707 in #509, `#keyring` 2/9; split deferred with consent) — **unclaimed**
+**Status:** Open — improved 2026-12-28 (2,302 → 2,301 in #1484, `#flat-ports` 12/16), still over budget — **unclaimed**
 
 ## Measurement history
 
@@ -30,6 +30,7 @@
 | 2026-12-26 | 2291 | **better** by 37 (2328 → 2291): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 | 2026-12-27 | 2291 → 2291 | unchanged in #1450 (`#e2e-rigs` 1/6): `run_full_workflow_tui`, below the first `#[cfg(test)]`, serves gRPC from the view factory and is 3 lines shorter (file 5,006 → 5,003 total). Touched, not grown |
 | 2026-12-28 | 2302 | **worse** by 12 (2290 → 2302) in #1479 (`#flat-ports` 9/16): the session-actions task source is injected in `run_main` and the `TasksFactory` port is handed to the build executor and the BSP service in `run_daemon`. Split deferred: #1487 (`#flat-ports` 15/16) also modifies this file |
+| 2026-12-28 | 2302 → 2301 | **better, not clean** by 1 in #1484 (`#flat-ports 12/16`): `run_main`, `run_with_args`, `run_daemon` and `run_full_workflow_tui` take the injected build engine (parameter lines), and the two build-executor registrations left for the binary's wiring. Still over budget, stays open |
 
 ## What would close it — designed seams
 

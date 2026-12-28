@@ -15,6 +15,9 @@ tddy-agent-skills = { path = "../tddy-agent-skills" }
 # The store interface's path layout (`SESSIONS_SUBDIR`); Bazel wires the interface itself
 # (`api:api`), which is no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }
+# The changeset record values and the store's reads and writes the presenter names; the
+# interface itself (`api:api`) is no Cargo package of its own, so the implementation's package
+# stands in for it in this manifest.
 tddy-changeset = { path = "../tddy-changeset" }
 tddy-session-worktree = { path = "../tddy-session-worktree" }
 tddy-toolcall = { path = "../tddy-toolcall" }

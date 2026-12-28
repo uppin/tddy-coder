@@ -15,7 +15,7 @@ scripts/bazel-run.sh build //packages/tddy-workflow-engine:all
 |---|---|
 | `tddy-agent-backend` | `CodingBackend`, the backends a task invokes |
 | `tddy-toolcall` | submit results and transitions |
-| `tddy-changeset` | the stored changeset a run reads and updates |
+| the changeset store's `:api` | the stored changeset a run reads and updates |
 | `tddy-graph` | the graph primitives |
 | `tddy-workflow`, `tddy-session-store` | vocabulary, errors, atomic writes |
 

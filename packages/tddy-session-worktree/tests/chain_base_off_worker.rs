@@ -13,9 +13,9 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 use tddy_workspace_bins::git_stub::git_program;
 
-use tddy_changeset::changeset::{WorkItem, WorkQueue};
-use tddy_changeset::session_lifecycle::unified_session_dir_path;
-use tddy_changeset::Changeset;
+use tddy_changeset_api::api::changeset::Changeset;
+use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
 use tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack;
 use tddy_session_worktree::resolve_chain_base_ref_off_worker;
 

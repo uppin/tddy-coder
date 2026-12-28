@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use livekit::Room;
 use tddy_daemon_extensions::PeerForwarder;
-use tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity;
+use tddy_daemon_kernel_api::api::peer_forwarding::daemon_rpc_identity;
 use tddy_livekit::{LiveKitRpcClientFactory, RpcClient};
 use tddy_rpc::Status;
 use tokio::sync::{mpsc, RwLock};
@@ -56,7 +56,7 @@ impl LiveKitPeerForwarder {
         let Some(watcher) = &self.codebase_watcher else {
             return;
         };
-        let now = tddy_daemon_kernel::now_unix_ms();
+        let now = tddy_daemon_kernel_api::api::now_unix_ms();
         match answered {
             Ok(()) => {
                 let _ = watcher.on_answered(peer_id, now);

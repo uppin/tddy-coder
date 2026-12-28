@@ -4,10 +4,10 @@
 **Category:** oversized-file
 **Detected:** 2026-12-09 — `/pr-wrap` step 3.5 file-length gate over PR #1187 (`#key-unlock` 1/7);
 measured to the first `#[cfg(test)]`
-**Metrics:** **511 production lines** · budget 500 · 1.02× over
+**Metrics:** **569 production lines** (2026-12-28, #1484) · budget 500 · 1.14× over
 **Restructure:** not designed — the runtime mount's per-subsystem `bind_*`/`build_*` helpers are the
 obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mechanical one
-**Status:** Open — regressed 2026-12-28 (553 → 556 → 558, still over budget); split deferred by the operator, 2026-12-19 (PR #1253 wrap), and again 2026-12-28 (PR #1463 wrap: open `#flat-api`/`#flat-ports` nodes share the file); **unclaimed**
+**Status:** Open — regressed 2026-12-28 (553 → 556 → 558 → 569, still over budget); split deferred by the operator, 2026-12-19 (PR #1253 wrap), and again 2026-12-28 (PR #1463 wrap: open `#flat-api`/`#flat-ports` nodes share the file); **unclaimed**
 
 ## Measurement history
 
@@ -28,6 +28,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-28 | 553 | **unchanged** (553): touched by #1471 (`#flat-ports` 1/16) — the LSP executor wiring line now hands the registry over as `Arc<dyn tddy_task::Tasks>` — not grown. Still over budget; stays open |
 | 2026-12-28 | 553 → 556 (+3) | #1463 (`#flat-api` 8/9): +3 — the `SettlingGitKeyGate` re-export (moved in from `tddy-daemon-rpc`) and the comment naming why it lives here. Not split: open `#flat-api`/`#flat-ports` nodes (`fs-entry-points`, `build-engine-port`, `discovery-ports`, `kernel-users`, `task-jobs`, `task-port`) also touch this file, so a rename here would cascade into every one of their diffs; the split stays deferred |
 | 2026-12-28 | 556 → 558 | **worse** by 2: #1481 (`#flat-ports` 10/16) — the wiring builds `OsUserDirs` and the daemon's routing id and hands them to `mount_app_debug`'s sources and the host build. Not split: stacked #1488 (kernel-peers) shares the file; deferred to the stack sweep |
+| 2026-12-28 | 558 → 569 | **worse** by 11 in #1484 (`#flat-ports 12/16`): the wiring hands the lsp executor and the BSP service the injected build engine (two `TddyBuildEngine::plain` constructions, each with its task-registry factory). Split deferred, see the PR |
 
 ## What would close it
 

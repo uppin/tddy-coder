@@ -16,8 +16,9 @@ use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use crate::changeset::{read_changeset_on, update_state, write_changeset_atomic_on};
+use crate::changeset::update_state;
 use crate::error::WorkflowError;
+use crate::store::{read_changeset_on, write_changeset_atomic_on};
 use crate::workflow::ids::GoalId;
 use crate::workflow::ids::WorkflowState;
 use crate::workflow::recipe::WorkflowRecipe;

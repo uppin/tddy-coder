@@ -74,6 +74,7 @@ tddy-metrics-store = { path = "../tddy-metrics-store" }
 # The agent-facing tool socket wraps a UnixStream as a tddy-rpc endpoint (`StdioEndpoint::from_duplex`).
 tddy-service = { path = "../tddy-service" }
 tddy-actions = { path = "../tddy-actions" }
+tddy-build = { path = "../tddy-build" }
 tddy-task = { path = "../tddy-task" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }

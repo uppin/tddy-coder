@@ -1,7 +1,12 @@
 //! Typed RPCs forwarded to a peer daemon over [`CommonRoom`]: encode the request, forward it, decode
 //! the answer. Transport-neutral — the room forwards through whatever `PeerForwarder` it was built
 //! with — so they live here rather than in the LiveKit plugin, which re-exports them under their old
-//! `*_via_livekit` names until its last caller moves.
+//! `*_via_livekit` names until its last caller moves. The port a caller that may name only this
+//! interface holds — [`PeerCalls`], the object-safe form of the room's forwards — lives in
+//! [`crate::api::peer_calls_port`] and is re-exported here, so every path that named it keeps doing
+//! so.
+//!
+//! [`PeerCalls`]: crate::api::peer_calls_port::PeerCalls
 
 use prost::Message;
 use tddy_rpc::Status;
@@ -29,8 +34,10 @@ use tddy_service_interface::proto::session_files::{
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::peer_forwarding::CommonRoom;
-use crate::stream_relay::RelayFailure;
+use crate::api::peer_forwarding::CommonRoom;
+use crate::api::stream_relay::RelayFailure;
+
+pub use crate::api::peer_calls_port::PeerCalls;
 
 /// Encode `request`, forward it to `service`/`method` on the peer, and decode the answer as `Resp`;
 /// an undecodable answer is `Internal`, naming the response type.
@@ -80,7 +87,8 @@ pub enum ForwardedStartFailure {
     /// The peer answered with this status — whatever its code, including `DEADLINE_EXCEEDED` from
     /// the peer's own deadlines. The peer has said what happened.
     PeerAnswered(Status),
-    /// The peer sent nothing for [`crate::peer_forwarding::PEER_FORWARD_STREAM_IDLE_TIMEOUT`]: it
+    /// The peer sent nothing for
+    /// [`crate::api::peer_forwarding::PEER_FORWARD_STREAM_IDLE_TIMEOUT`]: it
     /// may still be working, so whatever it was building may still appear.
     PeerSilent(Status),
 }

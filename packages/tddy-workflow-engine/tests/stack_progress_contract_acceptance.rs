@@ -4,11 +4,13 @@
 use std::fs;
 use std::path::PathBuf;
 
-use tddy_changeset::changeset::{
-    sync_stack_node_from_child, update_stack_atomic, write_changeset_on, Changeset, ChangesetState,
-    ChangesetWorkflow, GithubPrStatus, WorkItem, WorkQueue,
+use tddy_changeset_api::api::changeset::{
+    Changeset, ChangesetState, ChangesetWorkflow, GithubPrStatus, WorkItem, WorkQueue,
 };
-use tddy_changeset::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::store::{
+    sync_stack_node_from_child, update_stack_atomic, write_changeset_on,
+};
 use tddy_workflow_engine::workflow::ids::WorkflowState;
 
 fn scratch(label: &str) -> PathBuf {

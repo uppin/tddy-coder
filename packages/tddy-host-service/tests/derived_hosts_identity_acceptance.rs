@@ -16,10 +16,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_identity::{
+use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::host_private_key::HostUserFiles;
 use tddy_host_service::host_registry::{
     host_registry_dir, now_unix_ms, FileHostRegistry, HostRegistry, HostSighting,

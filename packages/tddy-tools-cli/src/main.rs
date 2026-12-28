@@ -15,6 +15,10 @@ use tddy_tools::{
     send_cli, session_hook,
 };
 
+mod build_engine;
+
+use build_engine::local_build_engine;
+
 #[derive(Parser)]
 #[command(name = "tddy-tools")]
 #[command(
@@ -346,16 +350,10 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::ListActions(s)) => cli::run_list_actions(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::BuildList(s)) => {
-            tddy_bsp::build_cli::run_build_list(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+            tddy_bsp::build_cli::run_build_list(local_build_engine()?, s).await?
         }
         Some(Subcommand::Build(s)) => {
-            tddy_bsp::build_cli::run_build(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-                    as std::sync::Arc<dyn tddy_task::TasksFactory>,
-                s,
-            )
-            .await?
+            tddy_bsp::build_cli::run_build(local_build_engine()?, s).await?
         }
         Some(Subcommand::PtyRelay(s)) => pty_relay::run_pty_relay(*s, connector).await?,
         Some(Subcommand::Remote(s)) => remote_cli::run_remote(&tddy_fs::DiskFs, s).await?,

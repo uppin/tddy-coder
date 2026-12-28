@@ -7,8 +7,8 @@ use serde_yaml::Value;
 use tddy_changeset::changeset::{
     merge_persisted_workflow_into_context, read_changeset_on, write_changeset_on, Changeset,
 };
+use tddy_graph::context::Context;
 use tddy_testing_commons::fs::temp_session_dir;
-use tddy_workflow_engine::workflow::context::Context;
 
 /// PRD: round-trip — `workflow` block in YAML must survive load/save once serde schema exists.
 #[test]

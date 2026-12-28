@@ -6,7 +6,7 @@ use livekit::prelude::{Room, RoomError, RoomEvent};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 
 /// Validates `livekit` + `common_room` URL/key/secret strings for discovery, returning
 /// `(room_name, url, api_key, api_secret)`.
@@ -73,7 +73,7 @@ pub(super) async fn connect_common_room_publish_metadata(
     token: &str,
     advertisement: &DaemonAdvertisement,
     host_id: &str,
-    ice_gathering: tddy_daemon_kernel::config::IceGathering,
+    ice_gathering: tddy_daemon_kernel_config::IceGathering,
 ) -> anyhow::Result<(
     Arc<Room>,
     tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,

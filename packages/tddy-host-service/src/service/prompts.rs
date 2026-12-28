@@ -4,7 +4,7 @@ use tddy_service_interface::proto::host::{AnswerHostPromptResponse, StreamHostPr
 
 use tddy_service_interface::proto::host::AnswerHostPromptRequest;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use std::sync::Arc;
 

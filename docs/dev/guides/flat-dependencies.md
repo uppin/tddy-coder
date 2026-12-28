@@ -301,6 +301,15 @@ python3 -c "import json, pathlib; rows = [json.loads(p.read_text()) for p in \
 to `tddy-daemon-rpc/whole/wiring-tests` with the implementation dep. `tddy-sandbox`'s remaining rows (`P422`,
 `P466`, `P497`, `P499`, `P504`, `P507`, `P525`) are p11's, `#flat-ports` sandbox-ports.
 
+`#flat-ports 16/16` (`#1488`) deleted the rows `P114`, `P190`, `P273` — the kernel→caller forwarding
+edges of `tddy-daemon-livekit`, `tddy-host-service` and `tddy-session-files`. The whole
+peer-forwarding surface moved into the kernel's `:api`: `CommonRoom`, the typed peer calls and the
+new `PeerCalls` port, the stream relay, the routing vocabulary and the daemon's two ids
+(`daemon_identity`), beside the interface values p2 and p10 already put there. The three callers
+depend on the `:api` (and the `tddy-daemon-kernel-config` / `-privilege` libraries) instead of the
+kernel; no new part was needed, and no test moved — every test stayed in its crate and follows its
+crate's new `use` paths.
+
 ### Edges no row may hold
 
 Edges no row may hold, all cut before `#1357` (`#1359`, then `#1358`; then `#1357` → wave-3 rebase). The table is the

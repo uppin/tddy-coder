@@ -55,7 +55,7 @@ fn a_forward_whose_deadline_elapsed_is_recorded_as_unanswered_by_the_codebase_wa
     forwarder.on_deadline_elapsed(UDOO, &Status::deadline_exceeded(THE_TIMEOUT));
 
     // Then, once the debounce has passed, udoo is announced as not answering, with the timeout
-    let settled = watcher.settle(tddy_daemon_kernel::now_unix_ms() + 2 * DEBOUNCE_MS);
+    let settled = watcher.settle(tddy_daemon_kernel_api::api::now_unix_ms() + 2 * DEBOUNCE_MS);
     assert_eq!(
         settled,
         vec![CodebaseHostTransition::Disconnected {

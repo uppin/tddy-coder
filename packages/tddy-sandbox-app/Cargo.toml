@@ -35,6 +35,7 @@ uuid = { version = "1", features = ["v7"] }
 tddy-core = { path = "../tddy-core" }
 # `--agent <spec id>` (`#agent-tools 10/12`): the registry and the spec renderers the daemon uses.
 tddy-actions = { path = "../tddy-actions" }
+tddy-build = { path = "../tddy-build" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # The sandbox subsystem only. `tddy-daemon` itself left this manifest with `#unbundle`
 # node 3: the Linux path talks to a running daemon over gRPC and never linked it, and the

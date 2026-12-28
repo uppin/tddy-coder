@@ -2,15 +2,15 @@ use super::HostServiceImpl;
 
 use super::SERVICE_NAME;
 
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
-use tddy_daemon_kernel::peer_forwarding::classify_peer_route;
+use tddy_daemon_kernel_api::api::peer_forwarding::classify_peer_route;
 
 use tddy_rpc::Status;
 
-use tddy_daemon_kernel::peer_forwarding::PeerRoute;
+use tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute;
 
 impl HostServiceImpl {
     pub(crate) fn record_rpc_activity(&self) {

@@ -12,7 +12,7 @@ use tddy_service_interface::proto::host::ListKnownHostsRequest;
 
 use tddy_service_interface::proto::host::EligibleDaemonEntry;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use tddy_rpc::Status;
 

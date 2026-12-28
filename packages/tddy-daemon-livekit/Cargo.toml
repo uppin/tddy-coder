@@ -23,9 +23,11 @@ prost = "0.13"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tddy-core = { path = "../tddy-core" }
-# `DaemonConfig`, `SessionUserResolver`, the two daemon ids and the split-agent identity prefix —
-# everything this crate needs from the daemon it left, and nothing of the daemon itself.
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# `DaemonConfig` and the config values: a value library of its own. The interface values (the
+# resolvers, the frame constant, the two daemon ids, the common room and the peer calls) are the
+# kernel's `:api` — a Bazel-only target with no manifest of its own, which the kernel re-exports
+# (`#flat-ports` p16) — so this crate names no deep module's implementation.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 # The extension ports this crate implements (`session_reach`): the core reaches LiveKit through them.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 # `workspace_sandbox_platform_support` — the one answer to "can this host hold a workspace jail",

@@ -26,17 +26,17 @@ production lines.
 
 | Part | Class | Owns |
 |---|---|---|
-| `api/` | interface (`tddy_changeset_api`) | what a caller needs without the deep behaviour: the changeset and work-queue models, the agent-activity record types, `PendingQuestion`, the participant metadata, the tab-roster types, the session path layout, and the `.session.yaml` reads and writes through the filesystem port; re-exported here at every old module path |
-| `format` | library (`tddy-changeset-format`) | the record values and their file codecs (`changeset.yaml` and its work queue, the work-queue records and their on-disk store, `.session.yaml`'s record, the agent-activity records, the tab roster, the participant metadata), every disk reach through the filesystem port |
+| `api/` | interface (`tddy_changeset_api`) | what a caller needs without the deep behaviour: the changeset and work-queue models, the agent-activity record types, `PendingQuestion`, the participant metadata, the tab-roster types, the session path layout, the `.session.yaml` reads and writes through the filesystem port, and the store itself — the changeset and work-queue reads and writes, the session-directory creators, the work-queue graph decisions (`WorkQueueGraph`) and the lifecycle bootstrap (`SessionLifecycleBootstrap`) (`store`); re-exported here at every old module path |
+| `format` | library (`tddy-changeset-format`) | the record values and their file codecs (`changeset.yaml` and its work queue, the work-queue records and their on-disk store, `.session.yaml`'s record, the agent-activity records, the tab roster, the participant metadata), the branch-intent validation, every disk reach through the filesystem port |
 | `fixtures` | library for tests (`tddy-changeset-fixtures`) | the sessions layout a PR stack lives in, for the tests of the crates that read or write one, written through the filesystem port over the format records; replaces the removed `test-support` feature |
 
 ## Module layout
 
 | Module | Owns |
 |---|---|
-| `changeset` | `changeset.yaml`: the model and work-queue records from the format library; the atomic IO, the merge into a run, and the on-disk stack (`session_stack`) here, with the graph decisions (`WorkQueueGraph`: `topo_order`, `base_ref_for_spawn`) as a trait of this crate |
-| `branch_worktree_intent` | new branch from a base, or work on a selected branch |
-| `session_lifecycle` | the unified session directory's creators and bootstrap; its pure path layout and id validation live in the format library |
+| `changeset` | `changeset.yaml`: the model and work-queue records from the format library; the merge into a run here — the atomic IO and the on-disk stack are the `api`'s `store` (re-exported at the old paths), and the graph decisions (`WorkQueueGraph`: `topo_order`, `base_ref_for_spawn`) are a trait of the `store`, implemented here over the format library's type |
+| `branch_worktree_intent` | new branch from a base, or work on a selected branch; the persisted intent's field validation lives in the format library, re-exported here |
+| `session_lifecycle` | the unified session directory's bootstrap (its `SessionLifecycleBootstrap` trait is the `api`'s `store`'s; the production default `UnifiedSessionTreeBootstrap` here); its pure path layout and id validation live in the format library |
 | `session_metadata`, `session_agent`, `session_activity`, `session_label`, `session_participant_metadata`, `session_context` | the per-session files beside the changeset; `.session.yaml`'s `harness_resume_token` is the handle a CLI harness printed on exit for resuming its conversation ([architecture](docs/architecture.md#harness-resume-token-session_metadata)) |
 | `agent_activity` | the per-session agent tool-call log |
 | `elapsed_format`, `source_path` | small helpers |

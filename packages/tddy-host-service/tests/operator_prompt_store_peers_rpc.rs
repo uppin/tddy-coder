@@ -24,11 +24,11 @@ use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use prost::Message;
 use tddy_daemon_extensions::PeerForwarder;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::peer_forwarding::{CommonRoom, PEER_FORWARD_STREAM_IDLE_TIMEOUT};
-use tddy_daemon_kernel::{
+use tddy_daemon_kernel_api::api::peer_forwarding::{CommonRoom, PEER_FORWARD_STREAM_IDLE_TIMEOUT};
+use tddy_daemon_kernel_api::api::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
 };
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::host_key_pins::HostKeyPins;
 use tddy_host_service::host_keypair::{FileHostKeypair, HostKeypair};
 use tddy_host_service::host_prompts::{

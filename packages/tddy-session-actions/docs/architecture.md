@@ -4,11 +4,11 @@
 
 Session actions run against **one session**: listing and invoking them from a session directory,
 the background jobs that run them, and the pipeline that validates and chains their results. Each
-of these reads the session's `changeset.yaml`, which is why they sit **above**
-[`tddy-changeset`](../../tddy-changeset/docs/architecture.md). The declarative action store itself
+of these reads the session's `changeset.yaml`, which is why they sit **above** the changeset store's
+[`:api`](../../tddy-changeset/docs/architecture.md). The declarative action store itself
 lives in [`tddy-session-store`](../../tddy-session-store/docs/architecture.md), beneath both.
 
-Workspace dependencies: `tddy-changeset`, `tddy-session-store`, and `tddy-task`'s `:api`
+Workspace dependencies: the changeset store's `:api`, `tddy-session-store`, and `tddy-task`'s `:api`
 (`tddy-task/api`, for the `TaskStatus` a job reports). `jsonschema` is a
 dependency here because of `session_action_pipeline`'s output transforms.
 

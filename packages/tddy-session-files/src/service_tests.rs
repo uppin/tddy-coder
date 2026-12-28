@@ -432,7 +432,7 @@ fn serves_a_staged_file_once_its_upload_completed() {
 #[tokio::test]
 async fn frames_a_document_at_the_kernels_host_document_size() {
     // Given a document two and a half frames long
-    let frame_bytes = tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+    let frame_bytes = tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
     let total = frame_bytes * 2 + frame_bytes / 2;
     let root = tempfile::tempdir().expect("a temp dir");
     let path = root.path().join("attachment.bin");

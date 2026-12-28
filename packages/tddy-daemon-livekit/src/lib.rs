@@ -12,7 +12,7 @@
 //!
 //! | Edge | Cut |
 //! |---|---|
-//! | `livekit_peer_discovery` → `split_session::SPLIT_AGENT_IDENTITY_PREFIX` | the constant lifted to [`tddy_daemon_kernel::daemon_identity`]; `split_session` re-exports it |
+//! | `livekit_peer_discovery` → `split_session::SPLIT_AGENT_IDENTITY_PREFIX` | the constant lifted to [`tddy_daemon_kernel_api::api::daemon_identity`]; `split_session` re-exports it |
 //! | `common_room_supervisor` → `daemon_config_service` → `livekit_peer_discovery` | the `CommonRoomSupervisor` trait moved to [`common_room_supervisor`], beside its one implementation |
 //! | `session_room` → `session_attachments::list_session_attachments` | `session_room` composes `tddy_workflow::session_attachments_from` over `tddy_fs_contract::regular_files_in` |
 //! | `livekit_peer_discovery` → `oauth_loopback_tunnel` | node 1 moved the tunnel to `tddy-daemon-auth`; the satellite stack brings it back here, where it is a LiveKit feature (it follows room participants) and where its own metadata parser now lives |
@@ -88,16 +88,16 @@ pub use tddy_livekit::room_connector::LiveKitRoomConnector;
 
 /// The ICE gathering policy the operator's `livekit.ice_gathering` selects.
 ///
-/// The config side stays in [`tddy_daemon_kernel::config::IceGathering`] (the kernel does not
+/// The config side stays in [`tddy_daemon_kernel_config::IceGathering`] (the kernel does not
 /// depend on the livekit crate), so this is the one place the operator's value becomes the SDK's.
 pub fn ice_gathering_policy(
-    ice_gathering: tddy_daemon_kernel::config::IceGathering,
+    ice_gathering: tddy_daemon_kernel_config::IceGathering,
 ) -> tddy_livekit::ContinualGatheringPolicy {
     match ice_gathering {
-        tddy_daemon_kernel::config::IceGathering::GatherOnce => {
+        tddy_daemon_kernel_config::IceGathering::GatherOnce => {
             tddy_livekit::ContinualGatheringPolicy::GatherOnce
         }
-        tddy_daemon_kernel::config::IceGathering::GatherContinually => {
+        tddy_daemon_kernel_config::IceGathering::GatherContinually => {
             tddy_livekit::ContinualGatheringPolicy::GatherContinually
         }
     }
@@ -124,7 +124,7 @@ const FRAME_ENVELOPE_HEADROOM: usize = 8 * 1024;
 /// uses. 8 KiB against a path bounded by `PATH_MAX` leaves that comfortable today — this is a note
 /// for whoever narrows the headroom or adds a frame field, not a live risk.
 const _: () = assert!(
-    tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES + FRAME_ENVELOPE_HEADROOM
+    tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES + FRAME_ENVELOPE_HEADROOM
         <= tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES,
     "HOST_DOCUMENT_FRAME_BYTES must fit in one LiveKit data packet with envelope headroom"
 );
@@ -134,7 +134,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use tddy_daemon_kernel::SessionUserResolver;
+    use tddy_daemon_kernel_api::api::SessionUserResolver;
     use tddy_rpc::Code;
 
     /// A roster that answers nothing, for the tests below that never read one.
@@ -222,11 +222,11 @@ mod tests {
         // Given / When / Then — the config side lives in the kernel, which does not depend on the
         // livekit crate, so this mapping is the bridge between the two vocabularies.
         assert_eq!(
-            ice_gathering_policy(tddy_daemon_kernel::config::IceGathering::GatherOnce),
+            ice_gathering_policy(tddy_daemon_kernel_config::IceGathering::GatherOnce),
             tddy_livekit::ContinualGatheringPolicy::GatherOnce
         );
         assert_eq!(
-            ice_gathering_policy(tddy_daemon_kernel::config::IceGathering::GatherContinually),
+            ice_gathering_policy(tddy_daemon_kernel_config::IceGathering::GatherContinually),
             tddy_livekit::ContinualGatheringPolicy::GatherContinually
         );
     }

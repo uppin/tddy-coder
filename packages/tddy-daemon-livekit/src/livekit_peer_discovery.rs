@@ -87,9 +87,9 @@ use tddy_service::proto::project::ProjectEntry as ProtoProjectEntry;
 #[cfg(test)]
 use tddy_daemon_extensions::IntegrationState;
 #[cfg(test)]
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 #[cfg(test)]
-use tddy_daemon_kernel::config::LiveKitConfig;
+use tddy_daemon_kernel_config::LiveKitConfig;
 #[cfg(test)]
 use tddy_host_service::host_registry::HostRegistry;
 #[cfg(test)]
@@ -124,12 +124,12 @@ pub use crate::livekit_peer_discovery::advertisement::{
     parse_peer_daemon_json, sandboxed_codebase_support, AdvertisedSigningKey, DaemonAdvertisement,
 };
 
-/// Peer routing and peer forwarding, derived in [`tddy_daemon_kernel::peer_forwarding`].
+/// Peer routing and peer forwarding, derived in [`tddy_daemon_kernel_api::api::peer_forwarding`].
 ///
 /// They moved to the kernel because the subsystems that *route* — hosts first — are leaving this
 /// crate, while the common-room connection they route over stays in it. Re-exported so every
 /// caller's path is unchanged and there stays one implementation of each.
-pub use tddy_daemon_kernel::peer_forwarding::{
+pub use tddy_daemon_kernel_api::api::peer_forwarding::{
     classify_peer_route, daemon_rpc_identity, CommonRoom, PeerRoute,
     PEER_FORWARD_STREAM_IDLE_TIMEOUT, PEER_FORWARD_TIMEOUT,
 };
@@ -138,10 +138,10 @@ pub use crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry;
 
 /// This daemon's own two ids.
 ///
-/// They are derived in [`tddy_daemon_kernel::daemon_identity`] rather than here because the spawn
+/// They are derived in [`tddy_daemon_kernel_api::api::daemon_identity`] rather than here because the spawn
 /// layer and the host subsystem need them too, and those now live in other crates. Re-exported so
 /// every caller's path is unchanged, and so there stays exactly one derivation of each.
-pub use tddy_daemon_kernel::daemon_identity::{
+pub use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
 
@@ -150,23 +150,6 @@ pub use crate::livekit_peer_discovery::peer_registry::{
 };
 
 pub use crate::livekit_peer_discovery::discovery_loop::spawn_common_room_discovery_loop;
-
-// The typed peer calls moved to the kernel as `tddy_daemon_kernel::peer_calls`, under the same names
-// without the `_via_livekit` suffix. They are re-exported under the old names so the session
-// forwarding callers that still use them compile unchanged until node 11 moves them.
-pub use tddy_daemon_kernel::peer_calls::{
-    forward_add_project_to_host as forward_add_project_to_host_via_livekit,
-    forward_delete_session as forward_delete_session_via_livekit,
-    forward_delete_staged_attachment as forward_delete_staged_attachment_via_livekit,
-    forward_list_staged_attachments as forward_list_staged_attachments_via_livekit,
-    forward_read_host_document as forward_read_host_document_via_livekit,
-    forward_set_project_accounts as forward_set_project_accounts_via_livekit,
-    forward_set_project_default_branch as forward_set_project_default_branch_via_livekit,
-    forward_stream_execute_tool as forward_stream_execute_tool_via_livekit,
-    forward_stream_read_host_document as forward_stream_read_host_document_via_livekit,
-    forward_stream_start_session as forward_stream_start_session_via_livekit,
-    forward_upload_staged_attachment_chunk as forward_upload_staged_attachment_chunk_via_livekit,
-};
 
 #[cfg(test)]
 mod tests {

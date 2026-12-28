@@ -9,8 +9,8 @@
 //!   catalog.
 //! - [`plugins::plugin_registry`] — the build-plugin set (`tddy-build` knows no target types; this
 //!   crate chooses them), used both for source/output derivation and compile/test/run execution.
-//! - [`build_cli`] — the `tddy-tools build` / `build-list` dispatch, which used to carry a second,
-//!   verbatim copy of that registry.
+//! - [`build_cli`] — the `tddy-tools build` / `build-list` dispatch, which runs the engine the
+//!   binary's wiring resolves.
 //!
 //! `tddy-coder` and the daemon depend on this crate, register the provider on worktree-open, and mount
 //! the service. Feature: `docs/ft/coder/bsp-build-server.md`.
@@ -22,7 +22,7 @@ pub mod provider;
 pub mod service;
 
 pub use plugins::plugin_registry;
-pub use provider::register_catalog_provider;
+pub use provider::{build_catalog_provider, register_catalog_provider};
 pub use service::BspServiceImpl;
 
 /// The `bsp.BspService` entry the daemon's wiring layer registers.
@@ -36,12 +36,14 @@ pub use service::BspServiceImpl;
 /// behaviour.
 pub fn build_bsp_service_entry(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
     session_paths: bsp_service::SessionPathsResolver,
     tddy_data_dir: std::path::PathBuf,
     tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) -> tddy_rpc::ServiceEntry {
     let server = tddy_service_interface::BspServiceServer::new(bsp_service::DaemonBspService::new(
         fs,
+        engine,
         session_paths,
         tddy_data_dir,
         tasks,
@@ -54,6 +56,7 @@ pub fn build_bsp_service_entry(
 
 #[cfg(test)]
 mod unbundle_service_entry_tests {
+    use std::path::Path;
     use std::sync::Arc;
 
     /// A resolver no test here calls: the entry's name is decided at construction, not per request.
@@ -67,9 +70,53 @@ mod unbundle_service_entry_tests {
 
     #[test]
     fn names_the_service_the_wiring_layer_registers() {
-        // Given — the entry the daemon's wiring layer builds
+        // Given — the entry the daemon's wiring layer builds, over an engine the entry's
+        // construction never calls (the name is decided at construction, not per request).
+        struct AnUnusedEngine;
+
+        impl tddy_build_api::api::BuildTargetLister for AnUnusedEngine {
+            fn list(
+                &self,
+                _repo_root: &Path,
+                _query: &tddy_build_api::api::BuildListQuery,
+            ) -> Result<serde_json::Value, tddy_build_api::api::BuildError> {
+                unreachable!("the entry's name is decided at construction")
+            }
+        }
+
+        #[async_trait::async_trait]
+        impl tddy_build_api::api::BuildEngine for AnUnusedEngine {
+            fn discover(
+                &self,
+                _repo_root: &Path,
+            ) -> Result<
+                Vec<(std::path::PathBuf, tddy_build_api::api::BuildManifest)>,
+                tddy_build_api::api::BuildError,
+            > {
+                unreachable!("the entry's name is decided at construction")
+            }
+
+            fn lower(
+                &self,
+                _target: &tddy_build_api::api::BuildTarget,
+                _mode: tddy_build_api::api::BuildMode,
+                _registry: &tddy_build_api::api::PluginRegistry,
+            ) -> Result<Vec<tddy_build_api::api::BuildAction>, tddy_build_api::api::BuildError>
+            {
+                unreachable!("the entry's name is decided at construction")
+            }
+
+            async fn build(
+                &self,
+                _request: tddy_build_api::api::BuildRequest,
+            ) -> Result<serde_json::Value, tddy_build_api::api::BuildError> {
+                unreachable!("the entry's name is decided at construction")
+            }
+        }
+
         let entry = super::build_bsp_service_entry(
             tddy_fs_testing::disk_fs(),
+            Arc::new(AnUnusedEngine),
             an_unused_session_path_resolver(),
             std::path::PathBuf::from("/unused"),
             std::sync::Arc::new(tddy_task_contract::MemTasks::new()),

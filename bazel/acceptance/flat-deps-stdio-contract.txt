@@ -104,7 +104,7 @@ test //packages/tddy-coder:test-prompt_slash_skills_acceptance
 test //packages/tddy-coder:test-prompt_slash_skills_lower
 test //packages/tddy-coder:test-remote_bootstrap_acceptance
 test //packages/tddy-coder:test-remote_run_acceptance
-test //packages/tddy-coder:test-session_catalog_populate
+test //packages/tddy-bsp/whole:test-session_catalog_populate
 test //packages/tddy-coder:test-session_tool_path_recording
 test //packages/tddy-coder:test-spec_backend_build
 test //packages/tddy-coder:test-spec_headless_backend

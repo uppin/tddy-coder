@@ -1,6 +1,6 @@
 //! The relay loop behind a forwarded server stream.
 //!
-//! Split out of [`crate::peer_forwarding`] so the idle policy can be exercised without a LiveKit
+//! Split out of [`crate::api::peer_forwarding`] so the idle policy can be exercised without a LiveKit
 //! room: the clock is the only thing the policy depends on.
 
 use std::time::Duration;

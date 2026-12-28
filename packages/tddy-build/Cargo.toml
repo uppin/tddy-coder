@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 libc = "0.2"
+async-trait = "0.1"
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"

@@ -13,6 +13,8 @@ serde_json = "1"
 thiserror = "2"
 # `open(2)` for a child process's capture files, without naming `std::fs` (see `open_truncate_for_child`).
 libc = "0.2"
+# The changeset reader the actions run against; the interface itself (`api:api`) is no Cargo
+# package of its own, so the implementation's package stands in for it in this manifest.
 tddy-changeset = { path = "../tddy-changeset" }
 # `#fs-port`: job layout, job records and channel manifests go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }

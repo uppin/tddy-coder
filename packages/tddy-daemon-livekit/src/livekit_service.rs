@@ -52,13 +52,13 @@ pub struct LiveKitServiceImpl {
     /// Resolves a `session_token` to a GitHub login, or refuses it. The daemon's identity boundary
     /// is `tddy-daemon-auth`; this service is handed the resolver rather than reaching for it, so
     /// the LiveKit surface never learns how a token is verified.
-    user_resolver: tddy_daemon_kernel::SessionUserResolver,
+    user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
 }
 
 impl LiveKitServiceImpl {
     pub fn new(
         room_roster: Arc<dyn RoomRoster>,
-        user_resolver: tddy_daemon_kernel::SessionUserResolver,
+        user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
     ) -> Self {
         Self {
             room_roster,
@@ -110,7 +110,7 @@ impl LiveKitService for LiveKitServiceImpl {
 /// Assembled service handle for `livekit.LiveKitService`.
 pub fn build_livekit_service(
     room_roster: Arc<dyn RoomRoster>,
-    user_resolver: tddy_daemon_kernel::SessionUserResolver,
+    user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
 ) -> Arc<LiveKitServiceImpl> {
     Arc::new(LiveKitServiceImpl::new(room_roster, user_resolver))
 }

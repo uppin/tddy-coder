@@ -6,7 +6,7 @@ use tddy_service_interface::proto::host::ProbeOutcome as WireProbeOutcome;
 use tddy_service_interface::proto::host::*;
 
 use crate::service::HostServiceImpl;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_service_interface::proto::host::HostService;
 // Reached through `use super::*` until the proto converters moved to `host_messages`, whose
 // facade cannot re-export a name the module merely imports. Bound here instead.
@@ -77,7 +77,7 @@ fn a_key(key_type: &str, comment: &str) -> AgentKey {
     }
 }
 
-fn a_config_mapping_ada() -> tddy_daemon_kernel::config::DaemonConfig {
+fn a_config_mapping_ada() -> tddy_daemon_kernel_config::DaemonConfig {
     let yaml = "";
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.yaml");
@@ -87,7 +87,7 @@ fn a_config_mapping_ada() -> tddy_daemon_kernel::config::DaemonConfig {
         format!("- github_user: \"{GITHUB_USER}\"\n  os_user: \"{OS_USER}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
+    tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// A service whose tooling probe reports `tooling`, plus the probe itself, so a test can ask

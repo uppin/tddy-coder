@@ -15,6 +15,13 @@ fn main() {
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
         .expect("the stdio framing is installed once, at startup");
+    // The build engine this binary runs: the relayed `build`/`build-list` toolcalls and the
+    // session's build-catalog provider serve through it.
+    let build_engine = std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+    ));
+    tddy_coder_cli::build_executor::register(build_engine.clone());
     let mut cli_args: Vec<String> = env::args().collect();
     let has_agent = cli_args
         .iter()
@@ -58,5 +65,6 @@ fn main() {
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(NoParticipantHost),
+        build_engine,
     );
 }
