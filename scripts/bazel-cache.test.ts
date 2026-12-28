@@ -37,6 +37,29 @@ describe("the retention of compiled results", () => {
     expect(resultsToDelete(caches, { openPullRequests: [7, 70], branches: [MASTER] }).map((c) => c.id).sort()).toEqual([1, 3]);
   });
 
+  describe("an entry of master that a newer one replaced", () => {
+    // Given: replaced at 11:00 and at 12:00
+    const caches = [
+      entry(1, `${RESULTS}master-10-1`, MASTER, "2026-12-27T10:00:00Z"),
+      entry(2, `${RESULTS}master-20-1`, MASTER, "2026-12-27T11:00:00Z"),
+      entry(3, `${RESULTS}master-30-1`, MASTER, "2026-12-27T12:00:00Z"),
+      entry(4, `${RESULTS}pr-7-40-1`, pull(7), "2026-12-27T10:00:00Z"),
+      entry(5, `${RESULTS}pr-7-50-1`, pull(7), "2026-12-27T11:00:00Z"),
+    ];
+    const deleted = (pullRequestRunSince?: string) =>
+      resultsToDelete(caches, { openPullRequests: [7], branches: [MASTER], pullRequestRunSince: pullRequestRunSince === undefined ? undefined : Date.parse(pullRequestRunSince) }).map(({ id }) => id).sort();
+
+    test("stays while a pull request's run is going that may have started from it", () => {
+      expect(deleted("2026-12-27T11:30:00Z")).toEqual([1, 4]);
+      expect(deleted("2026-12-27T10:30:00Z")).toEqual([4]);
+    });
+
+    test("goes when there is no such run", () => {
+      expect(deleted("2026-12-27T12:30:00Z")).toEqual([1, 2, 4]);
+      expect(deleted()).toEqual([1, 2, 4]);
+    });
+  });
+
   test("keeps none of a pull request that is closed, and touches no other cache", () => {
     // Given
     const caches = [
@@ -93,6 +116,13 @@ describe("the retention of compiled results", () => {
 
     test("what master saved stays, and so does any other cache, even when they alone are too large", () => {
       expect(dropped(1)).toEqual([4, 3, 5]);
+    });
+
+    test("an entry of master that a newer one replaced goes before any of a pull request", () => {
+      const replaced = entry(7, `${RESULTS}master-10-1`, MASTER, "2026-12-20T10:30:00Z");
+
+      expect(overTheLimit([...caches, replaced], { limit: 18 * GIB, isRunning: () => true }).map(({ id }) => id)).toEqual([7]);
+      expect(overTheLimit([...caches, replaced], { limit: 17 * GIB, isRunning: () => false }).map(({ id }) => id)).toEqual([7, 4]);
     });
 
     test("the entry of a run that is not finished stays: its later jobs start from it", () => {

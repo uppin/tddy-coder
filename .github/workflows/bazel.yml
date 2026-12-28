@@ -385,6 +385,8 @@ jobs:
       scope: ${{ steps.scope.outputs.scope }}
       since: ${{ steps.scope.outputs.since }}
       compiled: ${{ steps.compiled.outputs.key }}
+      # The entry of master that `compiled` is to be read together with. None on master, whose own is whole.
+      of-master: ${{ env.ON_MASTER != 'true' && steps.of-master.outputs.cache-matched-key || '' }}
       entries: ${{ steps.compiled.outputs.entries }}
       of: ${{ steps.compiled.outputs.of }}
       test-shards: ${{ steps.shards.outputs.test-shards }}
@@ -474,7 +476,8 @@ jobs:
           df -h /
 
       # One entry per run. Each holds everything the one before it held, so the newest of a pull request is the sum
-      # of its runs. Master's hold everything the workspace needs, and nothing else.
+      # of its runs, without what the entry of master holds that they started from. Master's hold everything the
+      # workspace needs, and nothing else.
       - name: Name the cache entries
         id: compiled
         if: steps.scope.outputs.scope != 'none'
@@ -501,6 +504,7 @@ jobs:
       # Bazel looks a result up by everything it is made from, so an older entry misses what changed and is never wrong.
       # The second key is the name before 2026-12-27, for the time until a push to master has saved under the new one.
       - name: Take what master compiled last
+        id: of-master
         if: steps.scope.outputs.scope != 'none'
         uses: actions/cache/restore@v6
         with:
@@ -510,7 +514,7 @@ jobs:
             ${{ steps.compiled.outputs.master }}
             ${{ steps.compiled.outputs.before }}
 
-      # An entry is restored only to the directory it was saved from. Only what this run uses of it goes into its own.
+      # An entry is restored only to the directory it was saved from.
       - name: Put it aside
         if: steps.scope.outputs.scope != 'none'
         run: |
@@ -525,12 +529,16 @@ jobs:
           key: ${{ steps.compiled.outputs.key }}
           restore-keys: ${{ steps.compiled.outputs.own }}
 
+      # On master what this run uses of the entry before goes into its own, which is then whole. On a branch it does not:
+      # that would make a copy of master's entry for every pull request.
       - name: Serve both to Bazel, and collect what Bazel compiles
         if: steps.scope.outputs.scope != 'none'
         run: |
           set -euo pipefail
+          master=--read
+          if [ "$ON_MASTER" = true ]; then master=--from; fi
           nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 \
-            --from ~/.cache/bazel-changed-of-master > "$RUNNER_TEMP/results-cache.log" 2>&1 &
+            "$master" ~/.cache/bazel-changed-of-master > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
           echo 'common --remote_download_outputs=all' >> user.bazelrc # or files the next jobs need stay with master's
@@ -621,6 +629,23 @@ jobs:
 
       - *prepare-host
 
+      # On a branch, what was compiled lacks what this entry of master holds. It may be gone when a push to master has
+      # replaced it since. Then Bazel compiles what the newest one lacks.
+      - &compiled-of-master
+        name: Take the entry of master the compile job started from
+        if: needs.bazel-changed.outputs.of-master != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ needs.bazel-changed.outputs.of-master }}
+          restore-keys: ${{ needs.bazel-changed.outputs.entries }}-master-
+
+      - &compiled-aside
+        name: Put that aside
+        run: |
+          mkdir -p ~/.cache/bazel-changed
+          mv ~/.cache/bazel-changed ~/.cache/bazel-changed-of-master
+
       - &compiled
         name: Take what was compiled
         uses: actions/cache/restore@v6
@@ -657,7 +682,8 @@ jobs:
         name: Serve all of it to Bazel, and collect the new results
         run: |
           set -euo pipefail
-          serve=(--dir ~/.cache/bazel-results --from ~/.cache/bazel-results-of-master --read ~/.cache/bazel-changed)
+          serve=(--dir ~/.cache/bazel-results --from ~/.cache/bazel-results-of-master)
+          serve+=(--read ~/.cache/bazel-changed --read ~/.cache/bazel-changed-of-master)
           if [[ "$KIND" = tests-* ]]; then serve+=(--tests --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"); fi
           nohup bun scripts/bazel-results-cache.ts --port 8917 "${serve[@]}" > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
@@ -756,6 +782,8 @@ jobs:
       - *cache-restore
       - *ci-config
       - *prepare-host
+      - *compiled-of-master
+      - *compiled-aside
       - *compiled
       - *results-of-master
       - *results-aside

@@ -47,8 +47,10 @@ being an ordinary dependent of the program — or one of the check's own files. 
 required checks.
 
 **The check `E2E tests`** waits for both builds and runs the e2e tests with what they built
-(`scripts/bazel-e2e.sh test --prebuilt`): it restores exactly the two cache entries the build jobs saved and
-compiles nothing — Bazel naming work it had to do itself fails the check. On `master` it always runs. On a pull
+(`scripts/bazel-e2e.sh test --prebuilt`): it restores exactly the two cache entries the build jobs saved,
+on a pull request with the two of `master` they started from, and
+compiles nothing — Bazel naming work it had to do itself fails the check. Only when a push to `master` has replaced one
+of those two and it is gone does the job build what is missing. On `master` it always runs. On a pull
 request it runs when the rig build does: when the change reaches a rig or the program the rigs start. Such a
 change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
 required checks.
@@ -104,16 +106,22 @@ two of them, and compiles only what neither holds:
 | Entry | Holds | Who reads it |
 |---|---|---|
 | the newest one of `master` | what the whole workspace needs | every run |
-| the newest one of this pull request | everything its runs compiled, and what they used of `master`'s | its own runs only: GitHub shows it to no other |
+| the newest one of this pull request | everything its runs compiled, and nothing of `master`'s | its own runs only: GitHub shows it to no other |
 
-- **A pull request's newest entry is the sum of its runs.** Each run saves what it started from together with what it
-  compiled, also when the compilation fails or a push cancels it. A run cancelled before it compiles saves nothing.
+- **A pull request's newest entry is the sum of its runs.** Each run saves what it took from the entry before together
+  with what it compiled, also when the compilation fails or a push cancels it. A run cancelled before it compiles saves
+  nothing.
+- **It is read together with `master`'s,** and a copy of that in every pull request's would fill the 10 GB. The jobs
+  after the compile job restore both: the pull request's of this run, and the one of `master` that this run started from.
+- **When `master`'s entry changes between two runs,** the next run starts from the new one, compiles what is gone from
+  it and keeps that in its own. When it changes during a run, the clean-up leaves the old one until the run is finished.
+  Should it be gone all the same, the later jobs take the newest and compile the rest. No job fails for it.
 - **A push to `master` compiles everything**, most of it from the entry before, so that its entry is whole. It saves
   only when that succeeds.
 - **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
   missing.
-- **Size.** The whole workspace is 6.3 GB, 1.6 GB in the Actions cache. Above 8 GB a pull request's entry drops what was
-  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
+- **Size.** What the whole workspace needs is 4.4 GB, 1.1 GB in the Actions cache. A pull request's entry holds only
+  what its change made Bazel compile. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
   to 8.5 GB in all ([below](#superseded-entries)).
 
 **The lint and the tests keep their results too** (one entry for each shard, such as
@@ -134,15 +142,15 @@ what failed or changed:
   push to `master` runs the test again, because a pull request's results are not `master`'s.
 
 The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
-only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.
+only read. On `master`, what a run uses of the entry before is added to its own, which is then whole. A `--disk_cache` would keep a second copy of every test program.
 
 **The check `Release build` keeps a cache of its own** (entries `bazel-changed-v2-…-release-…`), one per run like
 the ones above. Its build job starts from the newest entry of `master` and, on a pull request, from its own branch's
-newest one, saves what it used or built — a failed or cancelled pull-request run saves too, on `master` only a whole
+newest one, saves what it built — a failed or cancelled pull-request run saves too, on `master` only a whole
 build — and drops the oldest results above 8 GB. Nothing reads these entries but the release build.
 
 **The e2e rigs keep a cache of their own** beside it (entries `bazel-changed-v2-…-rigs-…`), the same way: the `rigs`
-job of the check starts from `master`'s and its branch's newest entry, saves what it used or built, and drops the
+job of the check starts from `master`'s and its branch's newest entry, saves what it built, and drops the
 oldest results above 8 GB. Nothing reads these entries but the rig build.
 
 <a id="superseded-entries"></a>
@@ -151,7 +159,9 @@ a pull request closes (`closed-pull-request.yml`), by `scripts/bazel-cache.ts re
 each kind stays for `master`, for every open pull request and for every branch. A closed pull request or a deleted
 branch keeps none. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
 that rebuild everything come to more. So above 8.5 GB the oldest entries of pull requests and branches go too, never
-one of `master` or of a run that is not finished. The next run of such a pull request starts from `master`'s entry.
+the newest of `master` or one of a run that is not finished. The next run of such a pull request starts from
+`master`'s entry. An entry of `master` that a newer one replaced stays while a pull request's run that may have started
+from it is going, and is the first to go above 8.5 GB.
 
 **The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
@@ -430,8 +440,8 @@ It has a workflow of its own, on the same GitHub-hosted runners as every other c
 queue with the Rust checks, and may hold six of the account's twenty concurrent jobs at most
 (`scripts/bazel-web.test.ts`).
 
-A run starts from the newest cache entry of `master` and the newest one of its own branch. It saves both and its own
-results as the next entry, also when a test failed. `scripts/bazel-cache.ts results-retention` deletes the entries that
+A run starts from the newest cache entry of `master` and the newest one of its own branch. It saves its
+own results and those of the branch as the next entry, without what `master`'s holds, also when a test failed. `scripts/bazel-cache.ts results-retention` deletes the entries that
 a newer one replaces.
 
 ## Generated code

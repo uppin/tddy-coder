@@ -122,11 +122,85 @@ describe("the results cache", () => {
     // Given
     const compiled = aCache();
     await compiled.put(`/cas/${HASH}`, "a compiled crate");
-    const cache = aCache(undefined, { read: compiled.dir });
+    const cache = aCache(undefined, { read: [aCache().dir, compiled.dir] });
 
     // Then
     expect(await (await cache.get(`/cas/${HASH}`)).text()).toBe("a compiled crate");
     expect(readdirSync(join(cache.dir, "cas"))).toEqual([]);
+  });
+});
+
+describe("the entry of a pull request, which is saved without what master's holds", () => {
+  const [LOG, CORE, WEB, CLI] = ["b", "c", "d", "e"].map((digit) => digit.repeat(64));
+
+  /** A run that needs `crates`, from master's entry and its own: what it had to compile. */
+  const aRun = async (own: string, master: string, crates: string[]) => {
+    const cache = aCache(own, { read: [master] });
+    const compiled: string[] = [];
+    for (const crate of crates) {
+      if ((await cache.get(`/ac/${crate}`)).ok) continue;
+      await cache.put(`/cas/${crate}`, "a compiled crate");
+      await cache.put(`/ac/${crate}`, `its file is ${crate}`);
+      compiled.push(crate);
+    }
+    await cache.finish(1_000_000);
+    return compiled;
+  };
+  const anEntry = async (...crates: string[]) => {
+    const { dir } = aCache();
+    await aRun(dir, aCache().dir, crates);
+    return dir;
+  };
+  const heldBy = (entry: string) => ["ac", "cas"].map((kind) => readdirSync(join(entry, kind)).sort());
+
+  test("a second run compiles nothing the first one compiled, and the entry holds nothing of master's", async () => {
+    // Given
+    const [master, own] = [await anEntry(LOG, CORE), await anEntry()];
+
+    // When
+    const first = await aRun(own, master, [LOG, CORE, WEB]);
+    const second = await aRun(own, master, [LOG, CORE, WEB]);
+
+    // Then
+    expect([first, second]).toEqual([[WEB], []]);
+    expect(heldBy(own)).toEqual([[WEB], [WEB]]);
+  });
+
+  test("what a run compiled before it failed is there for the next, and still after that one", async () => {
+    // Given: the first run stops before CLI
+    const [master, own] = [await anEntry(LOG), await anEntry()];
+    await aRun(own, master, [LOG, WEB]);
+
+    // When
+    const second = await aRun(own, master, [LOG, CLI]);
+    const third = await aRun(own, master, [LOG, WEB, CLI]);
+
+    // Then
+    expect([second, third]).toEqual([[CLI], []]);
+    expect(heldBy(own)).toEqual([[WEB, CLI], [WEB, CLI]]);
+  });
+
+  test("when master's entry has changed, the next run compiles what is gone from it, and keeps that too", async () => {
+    // Given
+    const own = await anEntry();
+    await aRun(own, await anEntry(LOG, CORE), [LOG, CORE, WEB]);
+    const changed = await anEntry(CORE);
+
+    // When
+    const runs = [await aRun(own, changed, [LOG, CORE, WEB]), await aRun(own, changed, [LOG, CORE, WEB])];
+
+    // Then
+    expect(runs).toEqual([[LOG], []]);
+    expect(heldBy(own)).toEqual([[LOG, WEB], [LOG, WEB]]);
+  });
+
+  test("without any entry of master's a run compiles everything, and the next one nothing", async () => {
+    // Given
+    const [none, own] = [await anEntry(), await anEntry()];
+
+    // Then
+    expect(await aRun(own, none, [LOG, WEB])).toEqual([LOG, WEB]);
+    expect(await aRun(own, none, [LOG, WEB])).toEqual([]);
   });
 });
 
