@@ -49,9 +49,10 @@ use tddy_rpc::{Response, Status};
 use tddy_service::proto::activity::AgentActivityDeltaChunk;
 use tddy_worktree_service::stream::MpscResultStream;
 
+pub use crate::api::session_labels::SessionLabels;
 pub use crate::service::ports::{
     ActivityPorts, DeltaLookup, DeltaScope, MeasuredDelta, NoSessionDeltaStores,
-    SessionDeltaStores, SessionLabels, WantsSessionActivity,
+    SessionDeltaStores, WantsSessionActivity,
 };
 
 /// The `NOT_FOUND` message a hook report carries when its session's `.session.yaml` is not on

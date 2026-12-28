@@ -132,6 +132,17 @@ impl SessionNotificationBus {
     }
 }
 
+/// The bus as the interface's [`NotificationPublisher`] port, so a leaf crate publishes through
+/// the port the wiring links this bus behind, and the types unify at the link.
+#[async_trait]
+impl tddy_session_activity_api::api::notification_publisher::NotificationPublisher<SessionNotification>
+    for SessionNotificationBus
+{
+    async fn publish(&self, notification: SessionNotification) {
+        SessionNotificationBus::publish(self, notification).await
+    }
+}
+
 /// An operator channel on the bus: it wants what the channel wants, and delivers through it.
 ///
 /// The channel is the kernel's port ([`tddy_daemon_kernel::operator_channel::OperatorChannel`]), so

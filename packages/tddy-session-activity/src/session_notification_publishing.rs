@@ -108,3 +108,32 @@ impl SessionNotificationPublishing {
         }
     }
 }
+
+/// The shared label rule as the interface's [`SessionLabels`] port, so a leaf crate resolves a
+/// session's label through the port the wiring links this rule behind, and the types unify at
+/// the link.
+///
+/// `agents` is carried exactly as [`resolve_session_label`] takes it: a wiring that knows the
+/// host's coding agents passes them, and one that does not passes `None` — a label is display
+/// text either way.
+pub struct SessionLabelRule {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    agents: Option<std::sync::Arc<tddy_coding_agent_specs::CodingAgentRegistry>>,
+}
+
+impl SessionLabelRule {
+    /// The rule reading session metadata through `fs`, with the host's coding agents when it
+    /// knows them.
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        agents: Option<std::sync::Arc<tddy_coding_agent_specs::CodingAgentRegistry>>,
+    ) -> Self {
+        Self { fs, agents }
+    }
+}
+
+impl crate::SessionLabels for SessionLabelRule {
+    fn label_for(&self, sessions_base: &std::path::Path, session_id: &str) -> String {
+        resolve_session_label(&self.fs, self.agents.as_deref(), sessions_base, session_id)
+    }
+}
