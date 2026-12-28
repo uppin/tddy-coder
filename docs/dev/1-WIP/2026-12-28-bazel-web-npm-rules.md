@@ -6,7 +6,7 @@
 **Complexity**: 4 — new rules and lockfile, a host setup script, a workflow; two registries
 **Snapshot mode:** full
 **Streak:** `#bazel-web` 1/7
-**PR title:** `build(web): build, type-check and test react-commons with Bazel, npm packages included (#bazel-web 1/7)`
+**PR:** [#1521](https://github.com/uppin/tddy-coder/pull/1521), `build(web): build, type-check and test react-commons with Bazel, npm packages included (#bazel-web 1/7)`
 
 ## Initial Discovery
 
@@ -26,10 +26,10 @@
 - [x] Record initial discovery
 - [x] Create/update PRD documentation
 - [x] Create changeset
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] Implement production code making tests pass
 - [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
@@ -48,8 +48,8 @@ Bazel builds all Rust since 2026-12-27. The operator asked for the web packages 
 This PR owns:
 
 - `MODULE.bazel`: `aspect_rules_js` 3.6.1, `aspect_rules_ts` 3.10.1, TypeScript 5.9.3, bun 1.3.11 by checksum; `common --repo_env=DO_NOT_TRACK=1` in `.bazelrc`
-- `pnpm-lock.yaml`, `pnpm-workspace.yaml` (public registry; no package may run install scripts, and each one that has a script is listed there with how it is covered) and `scripts/web-lockfile.ts write|check`, which derives the lock from `bun.lock`
-- `scripts/bazel-host-registry.sh`: writes the host's override into `~/.bazelrc` from `~/.npmrc`
+- `pnpm-lock.yaml`, `pnpm-workspace.yaml` (public registry; no package may run install scripts), `scripts/web-install-scripts.json` (each package that has one, and how it is covered) and `scripts/web-lockfile.ts write|check`, which derives the lock from `bun.lock`
+- `scripts/bazel-host-registry.sh`: writes the host's override from `~/.npmrc` into `~/.config/bazel/tddy.bazelrc`, which `~/.bazelrc` imports and `scripts/bazel-run.sh` passes on
 - `bazel/web.bzl`: `tddy_web_package` → `:types`, `:code`, `:unit`; every target tagged `web`
 - `packages/tddy-react-commons/BUILD.bazel`
 - `.github/workflows/bazel-web.yml`, a workflow of its own for the job group `Web tests`: its own jobs, concurrency group and cache keys (master's results, plus one set per PR that a failed run saves too)
@@ -88,7 +88,7 @@ The first push carries the surface under *Responsibility* and the failing tests 
 
 The streak's dependency edges (all behaviour needs):
 
-    n1 npm-rules ⇒ n2, n3, n4
+    n1 npm-rules (#1521) ⇒ n2, n3, n4
     n2 library-packages ⇒ n3, n4, n5, n6
     n3 app-bundle ⇒ n5, n6, n7
     n4 component-tests ⇒ n5, n7
@@ -151,6 +151,7 @@ See *Responsibility*.
 
 - the registry in ~/.npmrc becomes the host's override
 - running it twice changes nothing
+- every worktree of the host has it, in a plain bazel and in the repository's scripts
 - an override also blocks the public registry, so nothing falls back to it
 - a host without a private registry is told so and nothing is written
 - the crates redirect a host already has is kept
@@ -171,7 +172,7 @@ See *Responsibility*.
 
 ## Decisions & Trade-offs
 
-- **Registry:** public by default, pinned by checksum. A host that cannot reach it sets an override in its own `~/.bazelrc`; there is no fallback.
+- **Registry:** public by default, pinned by checksum. A host that cannot reach it runs `scripts/bazel-host-registry.sh` once; there is no fallback. The setting is a file in the home directory, so every worktree has it. It cannot be in `~/.bazelrc` alone, because the repository's scripts ignore that file.
 - **One source for versions:** `bun.lock` stays the source because `bun install` stays for development; the pnpm lock is derived and checked. The alternative, moving everyone to pnpm, changes every dev script for no gain in the build.
 - **Vendor reporting is off** in the repository, not left to each host.
 - **bun test stays the test runner.** Aspect's own runner is Node's; the suites use `bun:test`.

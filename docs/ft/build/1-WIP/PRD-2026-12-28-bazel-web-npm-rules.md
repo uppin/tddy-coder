@@ -19,8 +19,8 @@ Nothing web is known to Bazel. `web.yml` is switched off, so no check runs a web
 ## Proposed Changes
 
 - `MODULE.bazel`: `aspect_rules_js` 3.6.1, `aspect_rules_ts` 3.10.1, TypeScript 5.9.3, bun 1.3.11 by checksum; `common --repo_env=DO_NOT_TRACK=1` in `.bazelrc`
-- `pnpm-lock.yaml`, `pnpm-workspace.yaml` (public registry; no package may run install scripts, and each one that has a script is listed there with how it is covered) and `scripts/web-lockfile.ts write|check`, which derives the lock from `bun.lock`
-- `scripts/bazel-host-registry.sh`: writes the host's override into `~/.bazelrc` from `~/.npmrc`
+- `pnpm-lock.yaml`, `pnpm-workspace.yaml` (public registry; no package may run install scripts), `scripts/web-install-scripts.json` (each package that has one, and how it is covered) and `scripts/web-lockfile.ts write|check`, which derives the lock from `bun.lock`
+- `scripts/bazel-host-registry.sh`: writes the host's override from `~/.npmrc` into `~/.config/bazel/tddy.bazelrc`, which `~/.bazelrc` imports and `scripts/bazel-run.sh` passes on
 - `bazel/web.bzl`: `tddy_web_package` → `:types`, `:code`, `:unit`; every target tagged `web`
 - `packages/tddy-react-commons/BUILD.bazel`
 - `.github/workflows/bazel-web.yml`, a workflow of its own for the job group `Web tests`: its own jobs, concurrency group and cache keys (master's results, plus one set per PR that a failed run saves too)
@@ -51,6 +51,7 @@ Nothing web is known to Bazel. `web.yml` is switched off, so no check runs a web
 - [ ] the lock holds no registry address
 - [ ] the registry in ~/.npmrc becomes the host's override
 - [ ] running it twice changes nothing
+- [ ] every worktree of the host has it, in a plain bazel and in the repository's scripts
 - [ ] an override also blocks the public registry, so nothing falls back to it
 - [ ] a host without a private registry is told so and nothing is written
 - [ ] the crates redirect a host already has is kept

@@ -1,0 +1,18 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-react-commons",
+    npm_deps = [
+        "@types/react",
+        "dequal",
+        "react",
+        "react-dom",
+        "rxjs",
+    ],
+    npm_test_deps = [
+        "@happy-dom/global-registrator",
+        "@testing-library/react",
+        "@types/bun",
+        "@types/react-dom",
+    ],
+)
