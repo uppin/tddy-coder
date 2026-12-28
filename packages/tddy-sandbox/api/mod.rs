@@ -14,7 +14,8 @@ pub mod network;
 
 pub use crate::api::builder::{
     CgroupConfig, CopySpec, EnvSpec, MachPolicy, MountSpec, NetworkSpec, PolicySpec,
-    ResourceLimits, SandboxBuilder, SandboxPlan, SandboxSpec, SecretSource, SecretSpec, SymlinkSpec,
+    ResourceLimits, SandboxBuilder, SandboxPlan, SandboxSpec, SecretSource, SecretSpec,
+    SymlinkSpec,
 };
 pub use crate::api::error::SandboxError;
 pub use crate::api::network::{EgressPolicy, EgressPolicyArgError, HostPattern};
