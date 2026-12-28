@@ -55,7 +55,7 @@ use crate::participant::publisher::spawn_response_drain_reconnectable;
 use crate::participant::publisher::SharedPublisher;
 /// Shallow-merge two JSON objects for [`LocalParticipant::set_metadata`]; the helper lives in
 /// `tddy-changeset` (re-exported by `tddy-core`) so a consumer need not depend on this crate to reach it.
-pub use tddy_changeset::session_participant_metadata::merge_participant_metadata_json;
+pub use tddy_changeset_format::session_participant_metadata::merge_participant_metadata_json;
 
 /// Applies [`watch::Receiver`] updates to LiveKit participant metadata via [`LocalParticipant::set_metadata`],
 /// shallow-merging each payload into the current wire metadata so other keys (e.g. [`OWNED_PROJECT_COUNT_METADATA_KEY`]) stay intact.

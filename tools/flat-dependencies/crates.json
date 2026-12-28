@@ -124,6 +124,16 @@
       "class": "deep_module",
       "note": "The changeset manifest, the PR-stack model, the unified session directory and per-session metadata"
     },
+    "tddy-changeset-fixtures": {
+      "path": "packages/tddy-changeset/fixtures",
+      "class": "library_for_tests",
+      "note": "The sessions layout a PR stack lives in, for the tests of the crates that read or write one, written through the Fs port over tddy-changeset-format's records"
+    },
+    "tddy-changeset-format": {
+      "path": "packages/tddy-changeset/format",
+      "class": "library",
+      "note": "The changeset record values and their file codecs (changeset.yaml and its work queue, the work-queue records and their on-disk store, .session.yaml's record, the agent-activity records, the tab roster, the participant metadata), every disk reach through the Fs port. Corrected from the planned no-I/O codec scope: the fixtures part may depend on libraries only, so the on-disk stores the fixtures lay out live here \u2014 see the PR's Decisions"
+    },
     "tddy-cli-sessions": {
       "path": "packages/tddy-cli-sessions",
       "class": "deep_module",

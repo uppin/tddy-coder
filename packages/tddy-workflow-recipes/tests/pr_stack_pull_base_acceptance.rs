@@ -98,13 +98,13 @@ fn write_file(path: &Path, contents: &str) {
 /// the subject, in which case the commit is made from [`StackedRepo::another_clone`] and the local
 /// remote-tracking ref is deliberately left stale.
 struct StackedRepo {
-    tmp: tddy_changeset::work_queue_fixtures::ASessionDir,
+    tmp: tddy_changeset_fixtures::work_queue_fixtures::ASessionDir,
 }
 
 fn a_stacked_repo() -> StackedRepo {
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs_testing::DiskFs,
-    ));
+    let tmp = tddy_changeset_fixtures::work_queue_fixtures::a_stack_session_dir(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+    );
     let repo = StackedRepo { tmp };
 
     fs::create_dir_all(repo.session_dir()).unwrap();

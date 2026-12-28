@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use tddy_core::changeset::WorkQueue;
+use tddy_core::changeset::WorkQueueGraph;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_fs_contract::Fs;
 

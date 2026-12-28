@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use tddy_core::changeset::PrInternalStatus;
+use tddy_core::changeset::WorkQueueGraph;
 
 use std::path::PathBuf;
 

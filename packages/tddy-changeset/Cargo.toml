@@ -5,8 +5,6 @@ edition = "2021"
 description = "The changeset manifest, the PR-stack model, the unified session directory and per-session metadata"
 
 [features]
-# `work_queue_fixtures`: the sessions layout a PR stack needs, for other crates' tests.
-test-support = ["dep:tempfile"]
 # `testing`: the `SessionMetadata` / `Changeset` builders, for other crates' tests (`tddy_core::testing` re-exports them).
 testing = []
 
@@ -20,8 +18,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 thiserror = "2"
-# Only for `work_queue_fixtures` (feature `test-support`), and this crate's own tests.
-tempfile = { version = "3", optional = true }
 # Stack ids are UUIDv7 (time-ordered), the version the rest of the workspace mints ids with.
 uuid = { version = "1", features = ["v7"] }
 tddy-workflow = { path = "../tddy-workflow" }
@@ -32,6 +28,8 @@ tddy-session-store = { path = "../tddy-session-store" }
 # The graph `Context` and `Session` the manifest is merged into.
 tddy-graph = { path = "../tddy-graph" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The changeset record values and their file codecs this crate stores; its `:api` re-exports them.
+tddy-changeset-format = { path = "format" }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
@@ -41,3 +39,5 @@ rstest = { workspace = true }
 tempfile = "3"
 # The crate itself with `testing`, so `testing` (`session_repo_root_resolution_acceptance`) is built by a plain `cargo test -p tddy-changeset`.
 tddy-changeset = { path = ".", features = ["testing"] }
+# The sessions layout a PR stack lives in, for this crate's stack tests.
+tddy-changeset-fixtures = { path = "fixtures" }

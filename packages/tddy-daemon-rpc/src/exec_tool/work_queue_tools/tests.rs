@@ -1,5 +1,5 @@
 use pretty_assertions::assert_eq;
-use tddy_changeset::work_queue_fixtures::{a_stack_host, A_PROJECT};
+use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, A_PROJECT};
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 
 use super::ops;
@@ -186,7 +186,7 @@ impl GithubPrInsightApi for APrSeven {
 /// A host whose project is vault-backed (not Local gh), assigned to Ada's account, and whose
 /// fixture queue `owner` owns.
 struct VaultBackedHost {
-    host: tddy_changeset::work_queue_fixtures::AStackHost,
+    host: tddy_changeset_fixtures::work_queue_fixtures::AStackHost,
     _vault_dir: tempfile::TempDir,
     vaults: Arc<SessionVaults>,
     access: SessionAccountAccess,

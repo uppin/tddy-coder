@@ -73,7 +73,7 @@ pub fn a_planned_node(node_id: &str, parents: &[&str]) -> WorkItem {
 /// `dir` (a session directory in the project layout, see `a_stack_session_dir`) is a pr-stack
 /// orchestrator whose project holds `nodes`.
 pub fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
         tddy_fs_testing::disk_fs(),
         dir,
         Changeset {
@@ -88,7 +88,7 @@ pub fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
 }
 
 pub fn stack_of(dir: &Path) -> WorkQueue {
-    tddy_changeset::work_queue_fixtures::stack_on_disk(tddy_fs_testing::disk_fs(), dir)
+    tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(tddy_fs_testing::disk_fs(), dir)
 }
 
 pub fn node_ids(dir: &Path) -> Vec<String> {

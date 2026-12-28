@@ -1,0 +1,10 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-changeset-fixtures",
+    testonly = True,
+    deps = [
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+    ],
+)
