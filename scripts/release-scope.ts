@@ -1,10 +1,12 @@
 /**
- * Which runs build what, for the two checks of .github/workflows/release-e2e.yml. On `master`
- * both always do; on a pull request only when the change reaches what the check builds, or the
- * check itself:
+ * Which runs build what, for the checks of .github/workflows/release-e2e.yml. On `master` they all
+ * always do; on a pull request only when the change reaches what the check builds, or the check
+ * itself:
  *
  *   Release build    the binaries the rolling `snapshot` pre-release packs (releaseScope)
  *   E2E rig build    the e2e rigs, which start the shipped program from outside (e2eScope)
+ *   E2E tests        the e2e tests, run with what the two builds made (e2eScope); they build the
+ *                    release binaries too, because the rigs run against them (selection)
  */
 
 import { readFileSync } from "node:fs";
@@ -30,6 +32,10 @@ export const RIG_FILES: readonly string[] = [
   ".github/actions/bazel-setup/action.yml",
   "scripts/release-scope.ts",
   "scripts/bazel-e2e.sh",
+  "scripts/bazel-livekit.sh",
+  "scripts/livekit-ci-server.sh",
+  "scripts/dev-livekit.sh",
+  ".config/livekit-server.image",
   "scripts/bazel-results-cache.ts",
 ];
 
@@ -84,6 +90,21 @@ function decidedBy(changes: Change[], graph: Graph, wanted: ReadonlySet<string>,
   return { builds: false, reason: `${reason}: ${nothing}` };
 }
 
+/** What the checks of the run build: `release` is true also when only `e2e` asks for it, because the rigs run against the release binaries. */
+export function selection(changes: Change[], graph: Graph, programs: readonly string[]): { release: boolean; releaseReason: string; e2e: boolean; e2eReason: string } {
+  const e2e = decidedBy(changes, graph, e2eRigs(graph), RIG_FILES, "no e2e rig");
+  const release = decidedBy(changes, graph, new Set(programs), OWN_FILES, "no shipped binary");
+  return {
+    e2e: e2e.builds,
+    e2eReason: e2e.reason,
+    release: release.builds || e2e.builds,
+    releaseReason:
+      release.builds || !e2e.builds
+        ? release.reason
+        : `${e2e.reason}: the rigs run against the release binaries, so they are built for them to run against`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // CLI — the thin face the `select` job of release-e2e.yml calls: the changes of
 // the cumulative diff from the merge-base with master, `release=true|false`
@@ -107,16 +128,6 @@ function parseCliArgs(argv: readonly string[]): { master: string; head: string; 
   return { master, head, query };
 }
 
-/** Why the release decision came out as it did: the first branch of `releaseScope` that held. */
-function reasonFor(changes: Change[], graph: Graph, programs: readonly string[]): string {
-  return decidedBy(changes, graph, new Set(programs), OWN_FILES, "no shipped binary").reason;
-}
-
-/** Why the e2e decision came out as it did: the first branch of `e2eScope` that held. */
-function e2eReasonFor(changes: Change[], graph: Graph): string {
-  return decidedBy(changes, graph, e2eRigs(graph), RIG_FILES, "no e2e rig").reason;
-}
-
 if (import.meta.main) {
   let args: { master: string; head: string; query: string };
   try {
@@ -131,6 +142,7 @@ if (import.meta.main) {
   const base = git(["merge-base", args.master, args.head], root).trim();
   const changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", base, args.head], root));
   const programs = releasePrograms(readFileSync(join(root, "bazel/binaries.tsv"), "utf8"));
-  process.stderr.write(`release-scope: ${reasonFor(changes, graph, programs)}\ne2e-scope: ${e2eReasonFor(changes, graph)}\n`);
-  process.stdout.write(`release=${releaseScope(changes, graph, programs)}\ne2e=${e2eScope(changes, graph)}\n`);
+  const chosen = selection(changes, graph, programs);
+  process.stderr.write(`release-scope: ${chosen.releaseReason}\ne2e-scope: ${chosen.e2eReason}\n`);
+  process.stdout.write(`release=${chosen.release}\ne2e=${chosen.e2e}\n`);
 }
