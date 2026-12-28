@@ -109,8 +109,8 @@ two of them, and compiles only what neither holds:
 - **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
   missing.
 - **Size.** The whole workspace is 6.3 GB, 1.6 GB in the Actions cache. Above 8 GB a pull request's entry drops what was
-  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request. If
-  the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
+  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
+  to 8.5 GB in all ([below](#superseded-entries)).
 
 **The lint and the tests keep their results too** (one entry for each shard, such as
 `bazel-changed-v2-…-lint-3of6-…` and `-tests-3of6-…`), added up over the runs
@@ -141,9 +141,13 @@ build — and drops the oldest results above 8 GB. Nothing reads these entries b
 job of the check starts from `master`'s and its branch's newest entry, saves what it used or built, and drops the
 oldest results above 8 GB. Nothing reads these entries but the rig build.
 
-**Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one
-(`scripts/bazel-cache.ts results-retention`): the newest entry of each kind stays for `master`, for every open pull
-request and for every branch, and a closed pull request or a deleted branch keeps none.
+<a id="superseded-entries"></a>
+**Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one, and when
+a pull request closes (`closed-pull-request.yml`), by `scripts/bazel-cache.ts results-retention`. The newest entry of
+each kind stays for `master`, for every open pull request and for every branch. A closed pull request or a deleted
+branch keeps none. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
+that rebuild everything come to more. So above 8.5 GB the oldest entries of pull requests and branches go too, never
+one of `master` or of a run that is not finished. The next run of such a pull request starts from `master`'s entry.
 
 **The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
