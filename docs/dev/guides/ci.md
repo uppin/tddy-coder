@@ -39,6 +39,13 @@ when the change reaches a shipped binary: `scripts/release-scope.ts` asks `chang
 target, reaches a program of the sets `release` or `dist` of `bazel/binaries.tsv` or the `echo_server` example, or
 is one of the check's own files. The build keeps a cache of its own ([What a run keeps](#what-a-run-keeps)).
 
+**The check `E2E rig build`** runs beside `Release build`, and neither waits for the other: it builds the e2e
+rigs (packages/tddy-e2e/{coder,livekit,screen}), the test programs that start the shipped program `tddy-coder`
+from outside, the same way (`-c opt`, `scripts/bazel-e2e.sh`). On `master` it always builds. On a pull request it
+builds only when the change reaches a rig or the program the rigs start — the same `changedScope` selection, a rig
+being an ordinary dependent of the program — or one of the check's own files. It is not one of the ruleset's
+required checks.
+
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
 compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
@@ -115,6 +122,10 @@ the ones above. Its build job starts from the newest entry of `master` and, on a
 newest one, saves what it used or built — a failed or cancelled pull-request run saves too, on `master` only a whole
 build — and drops the oldest results above 8 GB. Nothing reads these entries but the release build.
 
+**The e2e rigs keep a cache of their own** beside it (entries `bazel-changed-v2-…-rigs-…`), the same way: the `rigs`
+job of the check starts from `master`'s and its branch's newest entry, saves what it used or built, and drops the
+oldest results above 8 GB. Nothing reads these entries but the rig build.
+
 **The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
 result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.
@@ -144,6 +155,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust build`, `Rust tests`, `Rust lint` | the results of the jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
 | `Rust tests (all shards)` | off: the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`; see [Bazel check](#bazel-check) | |
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
+| `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |

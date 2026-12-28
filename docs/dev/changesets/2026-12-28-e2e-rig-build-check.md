@@ -1,0 +1,8 @@
+# 2026-12-28 — The check `E2E rig build` builds the e2e rigs
+
+**Type:** CI
+
+- **Now** the check `E2E rig build` (`.github/workflows/release-e2e.yml`, beside `Release build`, neither waits) builds the e2e rigs of packages/tddy-e2e/{coder,livekit,screen} with `-c opt` (`scripts/bazel-e2e.sh`): on every push to `master`, and on a pull request when the change reaches a rig or the program they start (`scripts/release-scope.ts`, `e2eScope`).
+- The rigs start the shipped `tddy-coder` from outside and link none of its code, so the build withholds Bazel's hidden top-level output group — the program's runfiles stay to `Release build`.
+- The rigs job keeps a cache of its own (`bazel-changed-v2-…-rigs-…`), the same way the release build does.
+- `ci.yml` runs `scripts/bazel-e2e.test.ts` with the other script tests.

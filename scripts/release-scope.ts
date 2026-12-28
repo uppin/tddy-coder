@@ -1,7 +1,10 @@
 /**
- * Which runs build the shipped binaries: the check `Release build`
- * (.github/workflows/release-e2e.yml) builds on `master` always, and on a pull request only when
- * the change reaches one of the programs the rolling `snapshot` pre-release packs, or the check itself.
+ * Which runs build what, for the two checks of .github/workflows/release-e2e.yml. On `master`
+ * both always do; on a pull request only when the change reaches what the check builds, or the
+ * check itself:
+ *
+ *   Release build    the binaries the rolling `snapshot` pre-release packs (releaseScope)
+ *   E2E rig build    the e2e rigs, which start the shipped program from outside (e2eScope)
  */
 
 import { readFileSync } from "node:fs";
@@ -9,7 +12,7 @@ import { join, resolve } from "node:path";
 import { type Change, type Graph, changedScope, parseNameStatus, parseQueryJsonl } from "./bazel-affected";
 import { git } from "./real-git";
 
-/** The files the check is made of: a change to one of them builds the release binaries. */
+/** The files the release check is made of: a change to one of them builds the release binaries. */
 export const OWN_FILES: readonly string[] = [
   ".github/workflows/release-e2e.yml",
   ".github/actions/bazel-setup/action.yml",
@@ -18,6 +21,15 @@ export const OWN_FILES: readonly string[] = [
   "scripts/release-scope.ts",
   "scripts/bazel-bins.sh",
   "scripts/stage-release-set.sh",
+  "scripts/bazel-results-cache.ts",
+];
+
+/** The files the rig check is made of: a change to one of them builds the e2e rigs. */
+export const RIG_FILES: readonly string[] = [
+  ".github/workflows/release-e2e.yml",
+  ".github/actions/bazel-setup/action.yml",
+  "scripts/release-scope.ts",
+  "scripts/bazel-e2e.sh",
   "scripts/bazel-results-cache.ts",
 ];
 
@@ -43,17 +55,39 @@ export function releasePrograms(table: string): string[] {
  * one of the `programs` (what the change built or linked), or is one of the check's own files.
  */
 export function releaseScope(changes: Change[], graph: Graph, programs: readonly string[]): boolean {
-  const { scope, build, link } = changedScope(changes, graph);
-  if (scope === "everything") return true;
-  const reached = new Set([...build, ...link]);
-  if (programs.some((program) => reached.has(program))) return true;
-  return changes.some(({ path }) => OWN_FILES.includes(path));
+  return decidedBy(changes, graph, new Set(programs), OWN_FILES, "no shipped binary").builds;
+}
+
+/** The labels of the rules tagged `e2e`: the e2e rigs' tests. */
+const e2eRigs = (graph: Graph) =>
+  new Set(graph.rules.filter((rule) => rule.tags.includes("e2e")).map((rule) => rule.label));
+
+/**
+ * Whether the e2e rigs are built: the change can alter how every target builds, reaches a rule
+ * tagged `e2e` — among them the non-hermetic LiveKit rig, which is linked, not run — or is one of
+ * the check's own files.
+ */
+export function e2eScope(changes: Change[], graph: Graph): boolean {
+  return decidedBy(changes, graph, e2eRigs(graph), RIG_FILES, "no e2e rig").builds;
+}
+
+/** Whether a check builds, and the first reason that decided: the two scope questions share it. */
+function decidedBy(changes: Change[], graph: Graph, wanted: ReadonlySet<string>, own: readonly string[], nothing: string): { builds: boolean; reason: string } {
+  const { scope, reason, build, tests, link } = changedScope(changes, graph);
+  if (scope === "everything") return { builds: true, reason: `the change can alter how every target builds: ${reason}` };
+  // What the change built, what it runs, and what it only links: a rig that needs something of
+  // the host, the LiveKit one among them, is linked rather than run.
+  const reached = [...build, ...tests, ...link].filter((label) => wanted.has(label));
+  if (reached.length > 0) return { builds: true, reason: `${reason}: it reaches ${reached.join(", ")}` };
+  const file = changes.find(({ path }) => own.includes(path))?.path;
+  if (file) return { builds: true, reason: `${file} is one of the files the check is made of` };
+  return { builds: false, reason: `${reason}: ${nothing}` };
 }
 
 // ---------------------------------------------------------------------------
 // CLI — the thin face the `select` job of release-e2e.yml calls: the changes of
-// the cumulative diff from the merge-base with master, `release=true|false` on
-// stdout, the reason on stderr.
+// the cumulative diff from the merge-base with master, `release=true|false`
+// and `e2e=true|false` on stdout, one reason for each on stderr.
 // ---------------------------------------------------------------------------
 
 const USAGE = `usage: bun scripts/release-scope.ts --master <ref> --head <sha> --query <jsonl>`;
@@ -73,15 +107,14 @@ function parseCliArgs(argv: readonly string[]): { master: string; head: string; 
   return { master, head, query };
 }
 
-/** Why the decision came out as it did: the first branch of `releaseScope` that held. */
+/** Why the release decision came out as it did: the first branch of `releaseScope` that held. */
 function reasonFor(changes: Change[], graph: Graph, programs: readonly string[]): string {
-  const { scope, reason, build, link } = changedScope(changes, graph);
-  if (scope === "everything") return `the change can alter how every target builds: ${reason}`;
-  const reached = [...build, ...link].filter((label) => programs.includes(label));
-  if (reached.length > 0) return `${reason}: it reaches ${reached.join(", ")}`;
-  const own = changes.find(({ path }) => OWN_FILES.includes(path))?.path;
-  if (own) return `${own} is one of the files the check is made of`;
-  return `${reason}: no shipped binary`;
+  return decidedBy(changes, graph, new Set(programs), OWN_FILES, "no shipped binary").reason;
+}
+
+/** Why the e2e decision came out as it did: the first branch of `e2eScope` that held. */
+function e2eReasonFor(changes: Change[], graph: Graph): string {
+  return decidedBy(changes, graph, e2eRigs(graph), RIG_FILES, "no e2e rig").reason;
 }
 
 if (import.meta.main) {
@@ -98,6 +131,6 @@ if (import.meta.main) {
   const base = git(["merge-base", args.master, args.head], root).trim();
   const changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", base, args.head], root));
   const programs = releasePrograms(readFileSync(join(root, "bazel/binaries.tsv"), "utf8"));
-  process.stderr.write(`release-scope: ${reasonFor(changes, graph, programs)}\n`);
-  process.stdout.write(`release=${releaseScope(changes, graph, programs)}\n`);
+  process.stderr.write(`release-scope: ${reasonFor(changes, graph, programs)}\ne2e-scope: ${e2eReasonFor(changes, graph)}\n`);
+  process.stdout.write(`release=${releaseScope(changes, graph, programs)}\ne2e=${e2eScope(changes, graph)}\n`);
 }
