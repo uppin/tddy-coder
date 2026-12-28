@@ -74,8 +74,8 @@ its prefix before `:`, and a manifest's package is the parent directory of its p
 
 ### Populate (`populate`)
 
-**`PopulateCatalogTask`** is a `tddy_task::TaskBody`, so it is observable and cancellable through a
-`TaskRegistry` (`POPULATE_TASK_KIND` = `session_catalog_populate`). It scans the session's action
+**`PopulateCatalogTask`** is a `TaskBody`, so it is observable and cancellable through the `Tasks`
+port (`POPULATE_TASK_KIND` = `session_catalog_populate`). It scans the session's action
 manifests and, through the injected provider, the repository's build targets. Then it rebuilds the
 store in one transaction.
 
@@ -83,9 +83,9 @@ store in one transaction.
 
 **`SessionCatalog`** holds the pool and, optionally, the populate task's handle.
 
-- **open_and_populate_on(session_dir, repo_root, tddy_data_dir, registry, session_id, provider)**
-  opens `<session_dir>/catalog.db`, spawns the populate task on `registry`, and registers the
-  catalog in a process-global map keyed by the canonical session directory.
+- **open_and_populate_on(session_dir, repo_root, tddy_data_dir, tasks, session_id, provider)**
+  opens `<session_dir>/catalog.db`, spawns the populate task on the passed `Tasks` port, and
+  registers the catalog in a process-global map keyed by the canonical session directory.
 - **session_catalog_on(session_dir)** looks a registered catalog up, canonicalising the path the same
   way.
 - **list**, **list_for_package**, **list_build_targets** and **list_build_targets_for_package**
