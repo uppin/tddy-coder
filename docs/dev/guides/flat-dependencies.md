@@ -283,15 +283,6 @@ python3 -c "import json; r = json.load(open('tools/flat-dependencies/allowlist.j
   print(len(r), 'rows:', sum(x['row'][0] == 'P' for x in r), 'P,', sum(x['row'][0] == 'T' for x in r), 'T')"
 ```
 
-`#flat-api 5/9` (this PR, `#1460`) deleted 5 rows onto `tddy-actions` (`P502`, `P460`, `P526`, `T58`, `T66`): 491 → 488
-`P` rows and 53 → 51 `T` rows. It added the `:api` `tddy-actions/api`, the contract part `tddy-actions-contract` (the
-`ToolHost` port, so the library for tests may implement it) and the library for tests `tddy-actions-testing` (the
-`a_tool_host` builder, over the `Fs` port). `tddy-sandbox-recipes`, `tddy-daemon-rpc`, `tddy-session-lifecycle`,
-`tddy-coding-subagent` and `tddy-telegram-control` now depend on the interface (and their tests on the testing library)
-and take nothing else of `tddy-actions`; `tddy-actions`' fan-in from other deep modules' production edges went 10 → 7.
-The injected-host rows (`P417`, `P426`, `P441`), the loader-port row (`P446`) and the runner-port rows (`P428`, `P464`,
-`P537`) stay for tranche 3.
-
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

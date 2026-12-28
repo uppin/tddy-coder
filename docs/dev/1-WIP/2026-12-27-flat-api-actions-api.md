@@ -104,7 +104,7 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 - [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
 - [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
 - [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Guide § Metrics / § Allowlist numbers update dropped by orchestrator decision — row counts live in `tools/flat-dependencies/allowlist.json`, not in docs; cut rows are named by id only
 
 ## Technical Changes
 
