@@ -49,12 +49,27 @@ describe("the web packages under Bazel", () => {
     expect(entries.filter((entry) => !existsSync(join(ROOT, entry)))).toEqual([]);
   });
 
+  test("one package keeps its tests out of its tsconfig, and no other", () => {
+    expect(webPackages().filter((name) => buildFile(name).includes("tests_not_in_tsconfig"))).toEqual(["tddy-livekit-rpc-web"]);
+  });
+
   test("no Cypress suite is among the sources a package ships", () => {
     expect(existsSync(join(ROOT, "packages/tddy-terminal-web/src/engine/terminalEngineAttachContract.ts"))).toBe(false);
   });
 });
 
 describe("Web lint", () => {
+  test("builds every type check, which it finds by its tag", () => {
+    // Given
+    const typeChecks = text("bazel/web.bzl").split(/^ +ts_project\($/m).slice(1).map((body) => body.split(/^ +\)$/m)[0]);
+
+    // Then
+    expect(typeChecks.length).toBeGreaterThan(0);
+    expect(typeChecks.filter((body) => !/^ +tags = _TYPE_CHECK,$/m.test(body))).toEqual([]);
+    expect(text("bazel/web.bzl")).toContain('_TYPE_CHECK = ["web", "types"]');
+    expect(text(".github/workflows/bazel-web.yml")).toContain("--build_tag_filters=types");
+  });
+
   test("is a check of the web workflow, and of no other", () => {
     const names = (file: string) => Object.values((Bun.YAML.parse(text(`.github/workflows/${file}`)) as { jobs: Record<string, { name?: string }> }).jobs).map((job) => job.name);
 

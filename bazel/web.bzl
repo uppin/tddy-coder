@@ -58,6 +58,9 @@ _TEST_TYPE_PACKAGES = {
     "cypress": "cypress",
 }
 
+# The tags of a type check. The check `Web lint` builds every target that has `types`.
+_TYPE_CHECK = ["web", "types"]
+
 # The packages that bundle the code of the others. They are the only ones `:code` is visible to
 # beside its own package.
 _WIRING = ["//packages/tddy-storybook:__pkg__", "//packages/tddy-web:__pkg__"]
@@ -166,7 +169,7 @@ def tddy_web_package(
         test_types = ["bun"],
         tests_not_type_checked = None,
         tests_not_in_tsconfig = False,
-        types_not_checked = None):
+        dev_scripts = []):
     """Declares the targets of one web package: `:types`, `:code`, `:code_for_tests`, `:types_tests` and `:unit`. Each carries the tag `web`.
 
     Args:
@@ -182,8 +185,8 @@ def tddy_web_package(
         today; it gets no `:types_tests`.
       tests_not_in_tsconfig: the package's tsconfig does not include its tests (they are not
         type-checked today), so it gets no `:types_tests`.
-      types_not_checked: the `docs/dev/todo/` record of a package whose production code is not
-        type-clean today; it gets no `:types` and no `:declarations`.
+      dev_scripts: command-line tools of the package that a developer runs with bun. They ship with
+        nothing and use bun's types, so they are type-checked with the tests.
     """
     npm_link_all_packages(name = "node_modules")
     web_package_json(name = "package_json", src = "package.json", bun = _BUN, tags = ["web"])
@@ -201,30 +204,29 @@ def tddy_web_package(
     ]
     sources = native.glob(
         ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "scripts/**/*.tsx"],
-        exclude = only_tests + ["src/**/*.stories.ts", "src/**/*.stories.tsx"],
+        exclude = only_tests + dev_scripts + ["src/**/*.stories.ts", "src/**/*.stories.tsx"],
         allow_empty = True,
     )
 
-    if types_not_checked == None:
-        ts_project(
-            name = "types",
-            srcs = sources,
-            declaration = True,
-            emit_declaration_only = True,
-            supports_workers = 0,
-            tags = ["web"],
-            tsconfig = _TYPESCRIPT,
-            visibility = ["//visibility:public"],
-            deps = _without_duplicates(links + npm_links(npm_deps)),
-        )
+    ts_project(
+        name = "types",
+        srcs = sources,
+        declaration = True,
+        emit_declaration_only = True,
+        supports_workers = 0,
+        tags = _TYPE_CHECK,
+        tsconfig = _TYPESCRIPT,
+        visibility = ["//visibility:public"],
+        deps = _without_duplicates(links + npm_links(npm_deps)),
+    )
 
-        js_library(
-            name = "declarations",
-            srcs = [":package_json"],
-            tags = ["web"],
-            visibility = ["//visibility:public"],
-            deps = [":types"],
-        )
+    js_library(
+        name = "declarations",
+        srcs = [":package_json"],
+        tags = ["web"],
+        visibility = ["//visibility:public"],
+        deps = [":types"],
+    )
 
     # The code, and what only the tests of the packages that use this one may reach: `:code` of the
     # packages in `deps` is for the bundlers alone, `:code_for_tests` is for tests.
@@ -253,7 +255,7 @@ def tddy_web_package(
         type_test_npm = npm_links(npm_deps + npm_test_deps + _npm_type_packages(test_types))
         ts_project(
             name = "types_tests",
-            srcs = sources + tests + native.glob(
+            srcs = sources + tests + dev_scripts + native.glob(
                 [
                     "src/**/*.stories.ts",
                     "src/**/*.stories.tsx",
@@ -266,7 +268,7 @@ def tddy_web_package(
             ),
             no_emit = True,
             supports_workers = 0,
-            tags = ["web"],
+            tags = _TYPE_CHECK,
             testonly = True,
             tsconfig = {"compilerOptions": _test_compiler_options(test_types)},
             visibility = ["//visibility:public"],

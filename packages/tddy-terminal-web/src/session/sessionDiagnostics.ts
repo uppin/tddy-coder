@@ -1,12 +1,6 @@
 import { tddyDebug } from "tddy-client-web";
+import type { TddyDebug } from "../terminal/terminalLoggers";
 import type { TerminalViewHandle } from "../terminal/types";
-
-/** The logger `tddyDebug` hands out, as these diagnostics use it. Named here because the package
- *  carries no `@types/debug` for the declaration the logger's type would otherwise be read from. */
-interface TddyDebug {
-  (formatter: string, ...args: unknown[]): void;
-  enabled: boolean;
-}
 
 // `[tddy]` diagnostics for the terminal byte stream (enabled by the DEBUG mask).
 // The 220-col garbling on reconnect lived here, so log incoming bytes / buffering / resize.

@@ -5,7 +5,7 @@ name: Bazel web
 #   gate        build-gate.yml: a draft skips the work, as every other check does, and so does a pull
 #               request that changes documents only
 #   Web lint    the declaration of every package (`:types`), the type check of its tests where the
-#               package has one (`:types_tests_typecheck`), and the guard over the whole graph
+#               package has one (`:types_tests`), and the guard over the whole graph
 #               (//tools/web-dependencies:guard_test). No Rust is compiled
 #   Web tests   every target tagged `web`, of the packages that declare them. No Rust is compiled
 #   Drop superseded results
@@ -60,23 +60,15 @@ jobs:
           key: bazel-changed-web-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelversion') }}-master-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-changed-web-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelversion') }}-master-
 
-      # The declaration of every package (`:types`), the type check of its tests where the package
-      # has one (`:types_tests_typecheck`), and the guard over the whole graph. The type checks are
-      # what the targets are for; the guard names a hand-written target that reaches another
-      # package's code.
+      # Every target with the tag `types` of the packages that call tddy_web_package (bazel/web.bzl).
+      # The guard names a target that reaches another package's code.
       - name: Type-check the web packages and run the guard
         run: |
           set -euo pipefail
           mapfile -t files < <(git grep -l '^tddy_web_package(' -- 'packages/*/BUILD.bazel')
           targets=()
-          for file in "${files[@]}"; do
-            pkg="${file%/BUILD.bazel}"
-            targets+=("//$pkg:types")
-            if ! grep -q 'tests_not_type_checked\|tests_not_in_tsconfig' "$file" && ls "$pkg"/src/*.test.* >/dev/null 2>&1; then
-              targets+=("//$pkg:types_tests_typecheck")
-            fi
-          done
-          scripts/bazel-run.sh build --keep_going --build_tag_filters=web "${targets[@]}"
+          for file in "${files[@]}"; do targets+=("//${file%/BUILD.bazel}:all"); done
+          scripts/bazel-run.sh build --keep_going --build_tag_filters=types "${targets[@]}"
           scripts/bazel-run.sh test --run_under=/usr/bin/env //tools/web-dependencies:guard_test
 
   web-tests:

@@ -1,8 +1,8 @@
 import { tddyDebug } from "tddy-client-web";
 
-/** The logger `tddyDebug` hands out, as this module's exported one uses it. Named here because the
+/** The logger `tddyDebug` hands out, as this package uses it. Named here because the
  *  package carries no `@types/debug` for the declaration the logger's type would otherwise be read from. */
-interface TddyDebug {
+export interface TddyDebug {
   (formatter: string, ...args: unknown[]): void;
   enabled: boolean;
   namespace: string;
