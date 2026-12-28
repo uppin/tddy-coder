@@ -34,7 +34,7 @@ describe("the retention of compiled results", () => {
     ];
 
     // Then
-    expect(resultsToDelete(caches, [7, 70]).map((c) => c.id).sort()).toEqual([1, 3]);
+    expect(resultsToDelete(caches, { openPullRequests: [7, 70], branches: [MASTER] }).map((c) => c.id).sort()).toEqual([1, 3]);
   });
 
   test("keeps none of a pull request that is closed, and touches no other cache", () => {
@@ -47,7 +47,19 @@ describe("the retention of compiled results", () => {
     ];
 
     // Then
-    expect(resultsToDelete(caches, [8]).map((c) => c.id)).toEqual([1]);
+    expect(resultsToDelete(caches, { openPullRequests: [8], branches: [MASTER] }).map((c) => c.id)).toEqual([1]);
+  });
+
+  test("keeps the newest entry of a branch, and none of a branch that is deleted", () => {
+    // Given
+    const caches = [
+      entry(1, `${RESULTS}branch-ci-kept-10-1`, "refs/heads/ci/kept", "2026-12-27T10:00:00Z"),
+      entry(2, `${RESULTS}branch-ci-kept-20-1`, "refs/heads/ci/kept", "2026-12-27T11:00:00Z"),
+      entry(3, `${RESULTS}branch-ci-gone-30-1`, "refs/heads/ci/gone", "2026-12-27T12:00:00Z"),
+    ];
+
+    // Then
+    expect(resultsToDelete(caches, { openPullRequests: [], branches: [MASTER, "refs/heads/ci/kept"] }).map((c) => c.id).sort()).toEqual([1, 3]);
   });
 
   test("the retention of the downloads leaves them alone", () => {

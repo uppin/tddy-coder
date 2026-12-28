@@ -275,6 +275,24 @@ describe.each([
   });
 });
 
+test("every run that saved an entry drops the ones it supersedes, unless it is a fork's, which may not", () => {
+  // When
+  const retention = job("results-retention") as Job & { permissions?: Record<string, string> };
+
+  // Then
+  const runs = (build: string, rigs: string, event = "pull_request", from = "uppin/tddy-coder") =>
+    evaluate(retention.if?.replace(/\s+/g, " ").replace("!cancelled()", "true"), {
+      needs: { build: { result: build }, rigs: { result: rigs } },
+      github: { event_name: event, repository: "uppin/tddy-coder", event: { pull_request: { head: { repo: { full_name: from } } } } },
+    });
+  expect(needsOf(retention)).toEqual(["build", "rigs"]);
+  expect(retention.if).toContain("!cancelled()");
+  expect([runs("success", "skipped"), runs("skipped", "failure"), runs("success", "success", "push")]).toEqual([true, true, true]);
+  expect([runs("skipped", "skipped"), runs("success", "success", "pull_request", "someone/tddy-coder")]).toEqual([false, false]);
+  expect(commandsOf(retention)).toContain("bun scripts/bazel-cache.ts results-retention");
+  expect(retention.permissions).toEqual({ actions: "write", contents: "read", "pull-requests": "read" });
+});
+
 describe("what master hands to the snapshot", () => {
   test("the binaries of the check, one artifact per platform, on a release run only", () => {
     const uploads = usesOf(job("build"), "actions/upload-artifact");
