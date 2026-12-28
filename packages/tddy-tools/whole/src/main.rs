@@ -16,7 +16,7 @@
 use async_trait::async_trait;
 use prost::Message;
 use tddy_rpc::{RpcClientTransport, RpcMessage, RpcResult, RpcService};
-use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 
 struct FakeExecuteToolService;
 
