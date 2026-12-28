@@ -5,9 +5,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell::{
-    ExecOutput, ExecRequest, InMemoryShell, RecordedShell, RemoteCallId, RemoteCallOutcome,
-    RemoteCallReport, RemoteCallSink, RemoteCallStart, RemoteShell,
+use tddy_remote_shell::{RecordedShell, RemoteShell};
+use tddy_remote_shell_testing::{
+    ExecOutput, ExecRequest, InMemoryShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport,
+    RemoteCallSink, RemoteCallStart,
 };
 
 /// A clone that waits on Coder's external auth, as `coder gitaskpass` makes it wait.

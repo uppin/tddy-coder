@@ -15,7 +15,7 @@
 mod target_login_support;
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell::InMemoryShell;
+use tddy_remote_shell_testing::InMemoryShell;
 use tddy_rpc::Code;
 use tddy_ssh_key::{settle_git_key, GitKey, KeyLoading, KeyPrompting, KeyRefusal, KeySite};
 

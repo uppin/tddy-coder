@@ -14,7 +14,7 @@ use tddy_agent_launch::supervised_signal::{
     signal_user_process_via_shell, SupervisedSignalClient,
 };
 use tddy_cli_sessions::process_start::{process_start, ProcessStart};
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_rpc::Code;
 use tddy_spawn::supervisor_client::SupervisedSignalOutcome;
 

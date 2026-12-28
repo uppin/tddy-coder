@@ -20,12 +20,8 @@ use async_trait::async_trait;
 
 use crate::{
     AgentForwarding, ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCall,
-    InteractiveCommand, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
+    InteractiveCommand, RemoteShell, RemoteShellError, ShellAddress, StreamedExec, TDDY_AGENT_LINK,
 };
-
-/// The stable path of the target's own ssh agent, as a word for the **target's** shell to expand:
-/// `$HOME` is the target login's home, never this host's.
-pub const TDDY_AGENT_LINK: &str = "\"$HOME/.ssh/tddy-agent.sock\"";
 
 /// `command`, told that the ssh agent is at [`TDDY_AGENT_LINK`]:
 ///

@@ -588,8 +588,8 @@ const MANTAS_SESSION_HOME: &str = "/home/mantas/.tddy/sessions/s1";
 
 /// `mantas`'s shell on this host, as the supervisor relays it: directory, permission and removal
 /// commands succeed, and every call is recorded.
-fn mantas_shell() -> tddy_remote_shell::InMemoryShell {
-    let shell = tddy_remote_shell::InMemoryShell::new("os-user:mantas");
+fn mantas_shell() -> tddy_remote_shell_testing::InMemoryShell {
+    let shell = tddy_remote_shell_testing::InMemoryShell::new("os-user:mantas");
     shell.answers_when(|request| {
         let command = &request.command;
         (command.contains("mkdir") || command.contains("chmod") || command.contains("rm -f"))
@@ -598,7 +598,7 @@ fn mantas_shell() -> tddy_remote_shell::InMemoryShell {
     shell
 }
 
-fn as_mantas(shell: &tddy_remote_shell::InMemoryShell) -> PointerHost {
+fn as_mantas(shell: &tddy_remote_shell_testing::InMemoryShell) -> PointerHost {
     PointerHost::AsUser(crate::agent_session_home::UserSessionHome::new(
         Arc::new(shell.clone()) as Arc<dyn tddy_remote_shell::RemoteShell>,
         Path::new("/home/mantas"),

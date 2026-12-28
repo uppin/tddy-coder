@@ -198,7 +198,7 @@ impl CutBranch {
 mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
-    use tddy_remote_shell::{ExecOutput, InMemoryShell};
+    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 
     const THE_USERS_REPO: &str = "/mnt/data/Code/tddy-coder";
 

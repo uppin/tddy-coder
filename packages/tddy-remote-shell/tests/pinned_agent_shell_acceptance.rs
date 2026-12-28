@@ -8,10 +8,8 @@
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell::{
-    AgentForwarding, ExecRequest, FileMode, InMemoryShell, LocalShell, PinnedAgentShell,
-    RemoteShell, ShellAddress, ShellCall,
-};
+use tddy_remote_shell::{AgentForwarding, LocalShell, PinnedAgentShell, RemoteShell};
+use tddy_remote_shell_testing::{ExecRequest, FileMode, InMemoryShell, ShellAddress, ShellCall};
 
 /// What `$SSH_AUTH_SOCK` must read as on a target whose login home is `home`.
 fn the_stable_link_under(home: &str) -> String {

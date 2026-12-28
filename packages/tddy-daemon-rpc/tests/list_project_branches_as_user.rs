@@ -7,7 +7,7 @@ use std::path::Path;
 
 use pretty_assertions::assert_eq;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_session_lifecycle::connection_service::as_user_project_git::{
     effective_remote_name_for_project_via_shell, list_project_branches_via_shell,
 };

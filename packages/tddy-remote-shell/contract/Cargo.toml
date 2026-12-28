@@ -1,0 +1,15 @@
+[package]
+name = "tddy-remote-shell-contract"
+version = "0.1.0"
+edition = "2021"
+description = "The remote-shell port: the RemoteShell trait, its value types, the recorded-call values and the sink that hears of a call, with no transport."
+
+[dependencies]
+# The port's `exec`/`exec_streamed` are async methods on one object-safe trait.
+async-trait = "0.1"
+# The trait objects of a streamed command's three pipes: `AsyncRead`/`AsyncWrite` and their
+# extension methods.
+tokio = { version = "1", features = ["io-util"] }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }

@@ -6,7 +6,7 @@ mod support;
 use std::os::unix::fs::PermissionsExt as _;
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell::contract::{
+use tddy_remote_shell_testing::contract::{
     an_in_memory_shell_for_the_contract, assert_behaves_like_a_remote_shell,
 };
 use tddy_remote_shell::{FileMode, LocalShell, RemoteShell};

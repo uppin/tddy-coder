@@ -9,7 +9,8 @@ use tddy_agent_launch::launch_manifest::{
     unframe_manifest, LaunchManifest, LaunchScriptResult, LaunchStartError, LegacyTargetLaunch,
     ManifestFile,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShell as _, ShellCall};
+use tddy_remote_shell::RemoteShell as _;
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, ShellCall};
 
 fn a_manifest() -> LaunchManifest {
     LaunchManifest {

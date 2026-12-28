@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::start_deadline::StartDeadline;
 use tddy_agent_launch::start_key_unlock::StartKeyAsker;
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
 use tddy_service_interface::proto::session::start_session_event::Event;

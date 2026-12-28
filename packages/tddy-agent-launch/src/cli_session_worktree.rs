@@ -643,7 +643,7 @@ mod remote_cut_tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use tddy_remote_shell::{ExecOutput, InMemoryShell};
+    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 
     use super::{cut_worktree, remote_worktree_through, CliWorktreeStart, CutHost};
 
@@ -1250,7 +1250,8 @@ mod recorded_start_shell_tests {
 
     use std::sync::Arc;
 
-    use tddy_remote_shell::{ExecOutput, ExecRequest, InMemoryShell, RemoteShell};
+    use tddy_remote_shell::{ExecRequest, RemoteShell};
+    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
     use tddy_service_interface::proto::session::start_session_event::Event;
     use tddy_session_files::attachment_progress::AttachmentProgressSink;
 

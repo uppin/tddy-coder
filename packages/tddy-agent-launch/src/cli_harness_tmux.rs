@@ -429,7 +429,7 @@ pub(crate) async fn recorded_host_tmux_agent_state(
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt as _;
-    use tddy_remote_shell::{ExecOutput, InMemoryShell};
+    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 
     /// The session's user's shell on a supervised host. It stops the start at the pane's
     /// environment file, so no tmux runs in a test: what matters is who writes that file.

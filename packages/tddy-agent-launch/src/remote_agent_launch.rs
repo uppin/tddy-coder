@@ -745,7 +745,7 @@ mod tests {
     #[test]
     fn the_transport_client_is_not_given_the_daemons_agent_when_the_shell_does_not_forward() {
         // Given a target shell that does not forward the operator's agent
-        let shell = tddy_remote_shell::InMemoryShell::new("devbox");
+        let shell = tddy_remote_shell_testing::InMemoryShell::new("devbox");
 
         // When its client is built on a daemon that has an agent
         let client = transport_client_from(&shell, "exec claude", &a_daemon_with_an_agent);
@@ -758,7 +758,7 @@ mod tests {
     #[test]
     fn the_transport_client_is_given_the_daemons_agent_when_the_shell_forwards() {
         // Given a target shell whose session forwards the operator's agent
-        let shell = tddy_remote_shell::InMemoryShell::new("devbox");
+        let shell = tddy_remote_shell_testing::InMemoryShell::new("devbox");
         shell.forwarding_agent(tddy_remote_shell::AgentForwarding::On);
 
         // When its client is built

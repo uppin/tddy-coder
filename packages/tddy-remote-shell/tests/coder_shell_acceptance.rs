@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell::contract::assert_behaves_like_a_remote_shell;
+use tddy_remote_shell_testing::contract::assert_behaves_like_a_remote_shell;
 use tddy_remote_shell::{
     AgentForwarding, CoderShell, CoderWorkspaceRef, ExecOutput, ExecRequest, FileMode,
     InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError, ShellAddress,
