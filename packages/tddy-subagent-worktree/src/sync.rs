@@ -9,7 +9,7 @@
 //! conversation took in. The subagent's own work is therefore always the branch's first-parent line
 //! without merges ([`crate::ConversationWorktree::subagent_commits`]).
 
-use crate::change_facts::{count_change, FileCounts, LineCounts};
+use crate::change_facts::count_change;
 use crate::git::{git, git_raw};
 use crate::inherit;
 use crate::serialise;

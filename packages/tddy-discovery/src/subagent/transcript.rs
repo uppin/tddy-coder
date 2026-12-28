@@ -147,7 +147,7 @@ impl Transcript {
             .find_map(|entry| entry.worktree_change.as_ref()?.commit.clone());
         Ok(commit.map_or(
             crate::api::subagent::worktree_reset::ResetTarget::Base,
-            |commit| crate::api::subagent::worktree_reset::ResetTarget::Commit(commit),
+            crate::api::subagent::worktree_reset::ResetTarget::Commit,
         ))
     }
 

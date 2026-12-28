@@ -42,7 +42,6 @@ fn decode_hex(hex: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use prost::Message as _;
 
     /// The smallest message a round-trip can run over: one field, wired as a varint.
     #[derive(Clone, PartialEq, prost::Message)]
