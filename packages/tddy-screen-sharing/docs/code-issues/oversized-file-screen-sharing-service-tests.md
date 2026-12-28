@@ -16,6 +16,7 @@ territory only if the harness moves code; otherwise ordinary work
 | 2026-12-26 | 1399 | **worse** by 2 (1397 → 1399): `#flat-deps` 9/15 (#1379), the tests build the service with the `Fs` port |
 | 2026-12-26 | 1400 | **worse** by 1 (1399 → 1400): `#flat-deps` 13/15 (#1383), the two stores share one disk port in a test. A test file: not decomposed here |
 | 2026-12-28 | 1400 → 1401 | #1456 (`#flat-api` 1/9): touched by it and grown by 1 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
+| 2026-12-28 | 1401 → 1401 | #1472 (`#flat-ports` 2/16): touched and **unchanged** by it — `use` paths switch to the kernel's `:api` and the config library. Not split (same reason as before). Still over budget, stays open |
 
 ## What the tool found
 

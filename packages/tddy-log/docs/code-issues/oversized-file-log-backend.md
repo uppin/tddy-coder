@@ -6,7 +6,7 @@
 **Metrics:** **862 production lines** of 1,055 total (`#[cfg(test)]` at line 863; 193 test lines) · budget 500 · **1.7× over**
 **Thresholds breached:** length 862 > 500
 **Restructure:** not designed
-**Status:** Open — **unclaimed**
+**Status:** Open — partially fixed 2026-12-28 by #1472 (`#flat-ports` 2/16): seam A done (867 → 659, still over). Remains: seams B (policy matching) and C (rotation)
 **Moved:** 2026-09-23 — from `packages/tddy-core/src/log_backend.rs` by `#carve` 12/14 (PR #522), with `git mv`
 **Verified:** ⚠ **not hand-verified** — the line count is machine-measured; the seam table is a first reading of the item list
 
@@ -16,8 +16,12 @@
 |---|---|---|
 | 2026-09-23 | 862 | first detection, at the file's new home. The size is inherited from `tddy-core`, not grown: no line of the file changed |
 | 2026-12-26 | 867 | **better** by 17 (884 → 867): `#flat-deps` 1/15 (#1371) removes `set_log_fs`/`log_fs`. Still over budget |
+| 2026-12-28 | 867 → 659 (−208) | **better** by 208 in #1472 (`#flat-ports` 2/16): `LogConfig` and the selectors, policies, outputs and rotation values move to the new `tddy-log-config` library — seam A below, done. Still over budget; what remains are seams B and C |
 
 ## What would close it — candidate seams (not proven)
+
+Seam A is done (2026-12-28, #1472): the config types live in the `tddy-log-config` library. What
+remains:
 
 | Seam | Items | Out |
 |---|---|---|

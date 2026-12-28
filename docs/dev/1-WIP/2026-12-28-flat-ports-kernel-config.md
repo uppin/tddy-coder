@@ -1,7 +1,7 @@
 # Changeset: refactor(daemon-kernel): give the daemon config a library and the kernel an api of its values
 
 **Date**: 2026-12-28
-**Status**: 🚧 In Progress
+**Status**: ✅ Complete
 **Type**: Refactor
 **Complexity**: 4
 **Snapshot mode:** full
@@ -115,7 +115,7 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 - [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
 - [x] Ports injected by wiring; moved tests green in their new package
 - [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] Guide § Metrics / § Allowlist numbers updated — n/a, nothing to update: the guide copies no counts by its own rule (§ Allowlist: "this guide does not copy counts"; `allowlist.json` and `MAY_STAY` are the record), and the operator's 2026-12-28 no-row-counts rule forbids carrying totals into docs or PR bodies — decided and recorded in the PR's `## Decisions`
 
 ## Technical Changes
 
@@ -160,5 +160,72 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [x] TDD Green — cut every edge
-- [ ] Validate changes
-- [ ] Wrap docs
+- [x] Validate changes
+- [x] Wrap docs
+
+## Validation Results
+
+### Change Validation (@validate-changes)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Passed
+
+**Summary**:
+- Files changed: 118 (merge-base `f83d49c2e` → HEAD `0ac705864`)
+- Stack gate: ✅ clean — `origin/master..HEAD` is this PR's own commits only (all `#flat-ports 2/16`); no rebase run here (the orchestrator owns the landing rebase)
+- Stack boundary: ✅ clean — every § Responsibility item in code, `## Dependencies` is empty, no § Boundaries item crept in, no unplanned deletion
+- Snapshot mode: full (off) — matches the header
+- Risk assessment: Low (mechanical re-pointing; no behaviour change)
+
+**Build validation** (scoped, Bazel with `--disk_cache=`, `TDDY_BAZEL` set):
+- `//packages/tddy-daemon-kernel:all` ✅ · `//packages/tddy-log:all` ✅ (the two packages owning new parts)
+- Library targets only, per the callers-are-library-only rule: `tddy-daemon-auth`, `tddy-demo-vm-service`, `tddy-model-registry`, `tddy-screen-sharing`, `tddy-telegram`, `tddy-telegram-control`, `tddy-tool-engine`, `tddy-agent-launch`, `tddy-daemon`, `tddy-session-lifecycle`, `tddy-session-split` — all ✅; the callers' tests run on CI
+- Tests: `//packages/tddy-daemon-kernel/...` 22/22 ✅ · `//packages/tddy-log/...` 4/4 ✅ · `guard_test` + `lines_test` ✅ · `test-livekit_is_a_satellite` + `test-dependency_boundary_unit` (the workspace-cargo-files canaries) ✅
+- `rustfmt --edition 2021 --check` over all 85 changed `.rs` files: ✅ clean
+- Not run locally (per the operator's local/CI split): lint (CI's Rust lint check), the full acceptance list, and any caller's `:all` — CI covers them; the orchestrator posts the `#forcebuild`
+
+**Checks**:
+- No `tddy-daemon-kernel` implementation dep or `use tddy_daemon_kernel::` left in the six cut callers
+- No `TODO(`/`unimplemented!(`/`todo!(` in the new parts
+- No CI-script/manifest reference to any moved path (grepped `scripts/`, `.github/`, `bazel/`, every `*.manifest`)
+- `bash scripts/run-ci-script-checks.sh` exit 0: script tests 68 passed / 0 failed / 1 not run (`vite-prebundle.test.ts`, host-only); generated code up to date
+
+**Issues found and resolved here**:
+- 🆕 `tddy-telegram-control/tests/telegram_mode_gate_acceptance.rs` (moved from `tddy-telegram`'s unit tests, plus the `rstest` dev-dependency naming its cases) — found during validation, verified as the changeset's moved-tests plan
+
+### Test Validation (@validate-tests)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Passed
+
+**Summary**:
+- Tests analyzed: the moved and re-pointed suites of the six callers, the kernel's 22 test targets, the two new part unit targets
+- Anti-patterns found: 0
+- The moved mode-gate acceptance test keeps its assertion (line presence ⇔ `awaits_operator`) and gains a `Given/When/Then` body in its new package; every other test change is a `use`-path, target or fake switch only — assertions untouched (the § Boundaries contract)
+- The `unwrap`/`expect` additions the diff shows are config-loading unit tests, not production paths
+
+### Production Readiness (@prod-ready)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Ready
+
+**Summary**:
+- Mock code in production: 0
+- Fallbacks added: 0
+- Unimplemented features: 0 — the config library reads no process environment and names no deep type; the environment reads and config-to-crate mappings deliberately stayed in the kernel (documented in both READMEs and `daemon-kernel.md`)
+- TODO/FIXME markers added by this PR: none
+
+### Code Quality (@analyze-clean-code)
+
+**Last Run**: 2026-12-28
+**Overall Score**: 8/10 ⭐
+
+**Summary**:
+- Critical issues: 0
+- Major issues: 0
+- Minor issues: 4 oversized-file records re-measured (below)
+
+**File-length gate (≥ 500 production lines)**: no file was pushed past 500 by this PR; 5 files at or over were re-measured — `log_backend.rs` 867 → 659 (**better**: seam A done by this PR's config move), `auth.rs` 579 → 579, `acp_service.rs` 662 → 662, `screen_sharing_service_tests.rs` 1401 → 1401 (all touched and unchanged; rows added to their records), `guard_test.py` 1073 → 1067. No decomposition owed; no file shared with #1481 was split.
+
+**Recommendations**:
+- The remaining `log_backend` seams (policy matching, rotation) are recorded, narrowed, in `packages/tddy-log/docs/code-issues/oversized-file-log-backend.md`
