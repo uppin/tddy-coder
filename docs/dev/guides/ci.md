@@ -126,6 +126,10 @@ build — and drops the oldest results above 8 GB. Nothing reads these entries b
 job of the check starts from `master`'s and its branch's newest entry, saves what it used or built, and drops the
 oldest results above 8 GB. Nothing reads these entries but the rig build.
 
+**Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one
+(`scripts/bazel-cache.ts results-retention`): the newest entry of each kind stays for `master`, for every open pull
+request and for every branch, and a closed pull request or a deleted branch keeps none.
+
 **The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
 result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.

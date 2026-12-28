@@ -292,6 +292,29 @@ jobs:
       - *cache-drop
       - *cache-save
 
+  # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. The entries
+  # of the two jobs above are not small, so what this run's entries supersede goes at once.
+  results-retention:
+    name: Drop superseded results
+    needs: [build, rigs]
+    if: >-
+      ${{ !cancelled() && (needs.build.result != 'skipped' || needs.rigs.result != 'skipped')
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # gh cache delete
+      contents: read
+      pull-requests: read # which are open
+    steps:
+      - *checkout
+      - *setup-bun
+      - name: Delete the superseded entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bun scripts/bazel-cache.ts results-retention
+
   # The result the check reports. Success when the selection said no (or was skipped with nothing
   # selected), or the rigs were built; red when a needed build did not happen or failed.
   e2e-rig-build:

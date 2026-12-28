@@ -6,3 +6,4 @@
 - The rigs start the shipped `tddy-coder` from outside and link none of its code, so the build withholds Bazel's hidden top-level output group — the program's runfiles stay to `Release build`.
 - The rigs job keeps a cache of its own (`bazel-changed-v2-…-rigs-…`), the same way the release build does.
 - `ci.yml` runs `scripts/bazel-e2e.test.ts` with the other script tests.
+- Each release run also drops the cache entries its own supersede, and those of deleted branches (`scripts/bazel-cache.ts results-retention`). Before, only `bazel.yml` cleaned up, and never after a deleted branch.
