@@ -2,10 +2,10 @@
 //!
 //! Only `BuildAction` (the engine↔plugin contract) and the cache types are proto.
 //! The `BUILD.yaml` manifest schema (`BuildManifest`/`BuildTarget`/`TargetConfig`)
-//! lives in `src/manifest.rs` as open serde structs so target `config` is plugin-
-//! extensible. serde derives are attached to the generated messages; per-message
-//! `default` + `deny_unknown_fields` and string↔i32 enum converters complete the
-//! mapping for `BuildAction` fields authored in `BUILD.yaml`.
+//! lives in the `:api` (`api/manifest.rs`) as open serde structs so target `config`
+//! is plugin-extensible. serde derives are attached to the generated messages;
+//! per-message `default` + `deny_unknown_fields` and string↔i32 enum converters
+//! complete the mapping for `BuildAction` fields authored in `BUILD.yaml`.
 
 fn main() {
     let mut cfg = prost_build::Config::new();
@@ -40,13 +40,10 @@ fn main() {
     );
 
     cfg.compile_protos(
-        &[
-            "proto/tddy/build/v1/actions.proto",
-            "proto/tddy/build/v1/cache.proto",
-        ],
-        &["proto"],
+        &["tddy/build/v1/actions.proto", "tddy/build/v1/cache.proto"],
+        &["."],
     )
     .expect("prost-build failed");
 
-    println!("cargo:rerun-if-changed=proto");
+    println!("cargo:rerun-if-changed=tddy");
 }

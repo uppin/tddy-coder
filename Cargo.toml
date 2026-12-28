@@ -7,6 +7,7 @@ members = [
     "packages/tddy-askpass",
     "packages/tddy-automations",
     "packages/tddy-build",
+    "packages/tddy-build/proto",
     "packages/tddy-build-rust",
     "packages/tddy-build-typescript",
     "packages/tddy-build-docker",

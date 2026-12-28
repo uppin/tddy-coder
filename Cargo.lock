@@ -12400,8 +12400,6 @@ dependencies = [
  "libc",
  "log",
  "pretty_assertions",
- "prost 0.13.5",
- "prost-build 0.13.5",
  "rstest 0.24.0",
  "serde",
  "serde_json",
@@ -12446,6 +12444,16 @@ dependencies = [
  "tddy-testing-commons",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "tddy-build-proto"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
+ "prost-build 0.13.5",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

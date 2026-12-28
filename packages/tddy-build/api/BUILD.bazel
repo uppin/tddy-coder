@@ -1,0 +1,15 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+# The interface of `tddy-build`: the plugin vocabulary (`BuildPlugin`, `LowerContext`,
+# `PluginRegistry`), the target metadata resolution, the open `BUILD.yaml` manifest
+# types, `BuildError` and the srcs/outputs helpers, with the build protocol re-exported
+# from the contract part that owns the build script.
+tddy_rust_api(
+    crate_name = "tddy_build",
+    crates = [
+        "serde",
+        "serde_yaml",
+        "thiserror-2.0.18",
+    ],
+    deps = ["//packages/tddy-build/proto:tddy-build-proto"],
+)

@@ -83,6 +83,12 @@
       "class": "deep_module",
       "note": "Bazel-inspired, content-addressed build engine + plugin wiring point (open BUILD.yaml config \u2192 BuildPlugin). Depends only on tddy-actions and tddy-task \u2014 no sandbox crates (hermetic actions go through the ActionSandbox port), no target-type knowledge."
     },
+    "tddy-build-proto": {
+      "path": "packages/tddy-build/proto",
+      "class": "contract",
+      "note": "The build protocol of tddy-build: the generated proto types (BuildAction, FileSet, OutputDecl and the cache types) and their serde converters \u2014 the contract part that owns the build script, which an :api cannot have."
+    },
+
     "tddy-build-buildroot": {
       "path": "packages/tddy-build-buildroot",
       "class": "deep_module",
