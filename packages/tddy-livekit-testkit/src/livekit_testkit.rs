@@ -164,6 +164,42 @@ fn parse_ws_url(ws_url: &str) -> Result<(String, u16)> {
     Ok((host.to_string(), port))
 }
 
+/// The host ports a LiveKit container is published on.
+#[derive(Clone, Copy, Debug)]
+pub struct HostPorts {
+    pub ws: u16,
+    pub ice_tcp: u16,
+    pub ice_udp: u16,
+}
+
+impl HostPorts {
+    /// Three free ports that no recent container used, recorded for the next starter.
+    pub fn free() -> Self {
+        // Recently handed-out ports are skipped and these are claimed at once: the pick is
+        // the race with a previous container's still-releasing proxy (see PORT_QUARANTINE_SECS).
+        let now = now_secs();
+        let quarantine = quarantine_file();
+        let quarantined = quarantined_ports(now, &quarantine);
+        let mut used = std::collections::HashSet::new();
+        let ports = Self {
+            ws: fresh_port(true, &quarantined, &mut used),
+            ice_tcp: fresh_port(true, &quarantined, &mut used),
+            ice_udp: fresh_port(false, &quarantined, &mut used),
+        };
+        claim_ports(
+            now,
+            &quarantine,
+            &[('t', ports.ws), ('t', ports.ice_tcp), ('u', ports.ice_udp)],
+        );
+        ports
+    }
+
+    /// What the name of a container published on these ports starts with; a `-` and more follow.
+    pub fn container_name_stem(&self) -> String {
+        format!("testkit-livekit-{}", self.ws)
+    }
+}
+
 /// Manages a LiveKit server Docker container for use in tests.
 ///
 /// When `LIVEKIT_TESTKIT_WS_URL` is set, uses that instance (no container lifecycle).
@@ -196,6 +232,16 @@ impl LiveKitTestkit {
             }
         }
 
+        Self::start_on(HostPorts::free()).await
+    }
+
+    /// Start a LiveKit server container published on `ports`, whatever `LIVEKIT_TESTKIT_WS_URL` says.
+    pub async fn start_on(ports: HostPorts) -> Result<Self> {
+        let HostPorts {
+            ws: port_ws,
+            ice_tcp: port_ice_tcp,
+            ice_udp: port_ice_udp,
+        } = ports;
         let (image_name, image_tag) = LIVEKIT_IMAGE_REF
             .trim()
             .split_once(':')
@@ -206,25 +252,9 @@ impl LiveKitTestkit {
             image_tag
         );
 
-        // Find three free ports on the host. LiveKit embeds its internal (container) port
-        // numbers in ICE candidates, so the host port MUST equal the container port for
-        // WebRTC to be reachable. We solve this by telling LiveKit to listen on the same
-        // free port numbers we select, then mapping host:N → container:N for each.
-        // Recently handed-out ports are skipped and these are claimed at once: the pick is
-        // the race with a previous container's still-releasing proxy (see PORT_QUARANTINE_SECS).
-        let now = now_secs();
-        let quarantine = quarantine_file();
-        let quarantined = quarantined_ports(now, &quarantine);
-        let mut used = std::collections::HashSet::new();
-        let port_ws = fresh_port(true, &quarantined, &mut used);
-        let port_ice_tcp = fresh_port(true, &quarantined, &mut used);
-        let port_ice_udp = fresh_port(false, &quarantined, &mut used);
-        claim_ports(
-            now,
-            &quarantine,
-            &[('t', port_ws), ('t', port_ice_tcp), ('u', port_ice_udp)],
-        );
-
+        // LiveKit embeds its internal (container) port numbers in ICE candidates, so the host
+        // port MUST equal the container port for WebRTC to be reachable. We solve this by telling
+        // LiveKit to listen on the same port numbers, then mapping host:N → container:N for each.
         // Configure LiveKit ports via --config-body (inline YAML) for HTTP+ICE/TCP,
         // and via UDP_PORT env var for ICE/UDP (which does not accept a YAML key here).
         let config_body = format!("port: {port_ws}\nrtc:\n  tcp_port: {port_ice_tcp}\n");
@@ -244,6 +274,7 @@ impl LiveKitTestkit {
                 "--config-body",
                 &config_body,
             ])
+            .with_container_name(Self::unique_room(&ports.container_name_stem()))
             .with_env_var("UDP_PORT", port_ice_udp.to_string())
             .with_mapped_port(port_ws, port_ws.tcp())
             .with_mapped_port(port_ice_tcp, port_ice_tcp.tcp())
