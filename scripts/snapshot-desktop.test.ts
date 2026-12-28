@@ -89,26 +89,21 @@ describe("desktop snapshot assets", () => {
 });
 
 describe("desktop snapshot workflows", () => {
-  test("each platform has a desktop job on release runs that builds the deb and AppImage bundles", () => {
+  test("each platform has a desktop job on release runs that wraps the app in the deb and AppImage bundles", () => {
     for (const { triple } of PLATFORMS) {
       // When
       const job = desktopJob(triple);
 
       // Then
       expect(job?.if ?? "").toContain("needs.gate.outputs.profile == 'release'");
-      expect(text(job)).toContain("tddy-web-dist");
-      // The app is built the way every other shipped binary is (bazel/binaries.tsv, set
-      // `desktop`), and the bundles are wrapped from the built binary — the job compiles nothing
-      // of its own and runs no tauri build.
-      expect(text(job)).toContain("scripts/bazel-bins.sh");
+      // The job that builds every shipped binary builds the app too; this one compiles nothing and
+      // runs no tauri build.
+      expect(text(job)).toContain(`tddy-desktop-${triple}`);
+      expect(text(job)).not.toContain("scripts/bazel-bins.sh");
       expect(text(job)).toMatch(/--bundles deb,appimage/);
       expect(text(job)).toContain("scripts/bundle-desktop.sh");
-      // Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
-      // development libraries and pkg-config for the build, so no Rust toolchain is installed and
-      // none of the compile-time tools the old cargo build probed the host for (clang, cmake,
-      // protoc, the app's own -dev packages). What stays is the WebKitGTK stack the AppImage
-      // bundles: linuxdeploy walks the binary's shared libraries on the host.
-      expect(text(job)).toContain("./.github/actions/bazel-setup");
+      // What it needs of the host is the WebKitGTK stack the AppImage bundles: linuxdeploy walks the
+      // binary's shared libraries there.
       expect(text(job)).toContain("libwebkit2gtk-4.1-dev");
       expect(text(job)).toContain("pkg-config");
       expect(text(job)).not.toMatch(/dtolnay\/rust-toolchain|webrtc-prebuilt/);

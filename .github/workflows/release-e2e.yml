@@ -1,17 +1,16 @@
 name: Release and e2e
 
 # The check `Release build`: the binaries that ship, built the way they ship (`-c opt`), plus the
-# packaging and desktop jobs of a manual release run. On `master` it always builds. On a pull request
-# it builds only when the change reaches a shipped binary (scripts/release-scope.ts).
+# packaging and desktop jobs of a release run. On `master` it always builds, and a push builds
+# everything the `snapshot` pre-release holds. On a pull request it builds only when the change
+# reaches a shipped binary (scripts/release-scope.ts).
 #
 #   gate           build-gate.yml: a draft skips the work, as every other check does
 #   select         on master writes release=true; elsewhere asks Bazel what the change reaches
-#   build          the shipped binaries, one job per platform, cached like the changed-code jobs
+#   build          the shipped binaries and, on a release run, the desktop app beside them — one
+#                  job per platform, cached like the changed-code jobs
 #   release-build  the result the check reports
 #   web-bundle, Snapshot package, Snapshot desktop   the rest of what the `snapshot` pre-release holds
-#
-# TODO(re-enable): that rest is built only in a manual release run. It joins the runs of `master` when the
-# snapshot is published from them again: docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md.
 #
 # See docs/dev/guides/ci.md.
 
@@ -91,12 +90,15 @@ jobs:
             --query "$RUNNER_TEMP/bazel-query.jsonl" >> "$GITHUB_OUTPUT"
 
   # The shipped binaries, with `-c opt` whatever the gate's profile decided: on a pull request
-  # whose change reaches them, debug is not what ships. Both platforms on master; on a pull
-  # request only x86_64, the platform the suites and the packaging start from.
+  # whose change reaches them, debug is not what ships. On a release run the desktop app joins
+  # them — one command, so it shares their compiled crates and their cache. Both platforms on
+  # master; on a pull request only x86_64, the platform the suites and the packaging start from.
   build:
     name: Build the release binaries (${{ matrix.platform.triple }})
-    needs: [gate, select]
-    if: needs.select.outputs.release == 'true'
+    needs: [gate, select, web-bundle]
+    # A skipped web bundle (a pull request's, or a debug-profile run's) must not skip this job;
+    # a failed one would leave the desktop app without the bundle it embeds.
+    if: ${{ !cancelled() && needs.select.outputs.release == 'true' && needs.web-bundle.result != 'failure' }}
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 150
     strategy:
@@ -165,11 +167,25 @@ jobs:
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
           echo 'common --remote_download_outputs=all' >> user.bazelrc # or the staging below finds nothing to copy
 
+      # The desktop app embeds the web bundle at build time (tauri.conf.json's frontendDist reads
+      # packages/tddy-web/dist), so a release run takes the one `web-bundle` built of this commit
+      # before building.
+      - name: Download the web bundle
+        if: needs.gate.outputs.profile == 'release'
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          path: packages/tddy-web/dist
+
+      # One command builds everything that ships: on a release run the desktop app is built beside
+      # the `release` and `dist` sets, so it shares their compiled crates and their cache.
       - name: Build the binaries
         id: build
+        env:
+          DESKTOP: ${{ needs.gate.outputs.profile == 'release' && '--set desktop' || '' }}
         run: >-
           scripts/bazel-bins.sh --profile release
-          --set release --set dist --bin examples/echo_server
+          --set release --set dist ${DESKTOP} --bin examples/echo_server
           --out target/release
 
       # From here on also after a failed or a cancelled build: the next run of the branch starts from
@@ -215,6 +231,16 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # The desktop app the snapshot's desktop jobs wrap into the .deb and the AppImage.
+      - name: Upload the desktop binary
+        if: needs.gate.outputs.profile == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-desktop-${{ matrix.platform.triple }}
+          path: target/release/tddy-desktop
+          if-no-files-found: error
+          retention-days: 1
+
   # The result the check reports. Success when the selection said no (or was skipped with nothing
   # selected), or the binaries were built; red when a needed build did not happen or failed.
   release-build:
@@ -244,13 +270,13 @@ jobs:
           echo "::error::the selection gave no answer whether the change reaches a shipped binary"
           exit 1
 
-  # The dashboard bundle the snapshot packs beside the binaries: one per commit, on manual release runs
-  # only — the packaging and desktop jobs of this run download it, and the publisher ships it as
-  # tddy-web-snapshot.tar.gz.
+  # The dashboard bundle the snapshot packs beside the binaries: one per commit, on release runs —
+  # the build job embeds it in the desktop app, the packaging jobs of this run download it, and
+  # the publisher ships it as tddy-web-snapshot.tar.gz.
   web-bundle:
     name: Web bundle for the snapshot
     needs: gate
-    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    if: needs.gate.outputs.profile == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -274,7 +300,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Packaging the release set into the snapshot's per-platform assets. Manual release runs only: the set
+  # Packaging the release set into the snapshot's per-platform assets. The set
   # it packages is this run's own release build. Each job downloads its platform's
   # `tddy-release-<triple>`, checks that the binaries are portable (they need no nix and no
   # rewriting), builds the tarball, smoke-runs every binary out of it on stock Ubuntu 22.04 and
@@ -290,7 +316,7 @@ jobs:
   snapshot-package-x86_64:
     name: Snapshot package (x86_64-unknown-linux-gnu)
     needs: [gate, build, web-bundle]
-    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    if: needs.gate.outputs.profile == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -442,7 +468,7 @@ jobs:
   snapshot-package-aarch64:
     name: Snapshot package (aarch64-unknown-linux-gnu)
     needs: [gate, build, web-bundle]
-    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    if: needs.gate.outputs.profile == 'release'
     # The arm64 packaging is native, like the arm64 release build: the smoke images are the arm64
     # ports of the same Ubuntu releases, and package-deb.sh builds the arm64 .deb.
     runs-on: ubuntu-24.04-arm
@@ -578,39 +604,27 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Linux desktop app. Release runs only, like the packaging jobs above — and like them it
-  # builds OUTSIDE the nix shell on the runner's stock Ubuntu 22.04, the changeset's decided build
-  # environment (option A): the app links WebKitGTK/GTK, and a binary linked against nix's
-  # WebKitGTK would make the .deb depend on the host's libwebkit2gtk-4.1-0 matching nix's ABI and
-  # have the AppImage bundle nix-store libraries beside the host glibc. With apt's
-  # libwebkit2gtk-4.1-dev the .deb depends on the distro's own 4.1 package, the AppImage bundles a
-  # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. The Rust toolchain is Bazel's
-  # (MODULE.bazel). The publisher (scripts/snapshot-release.ts's DESKTOP_CHECKS) requires these
-  # checks beside the packaging ones.
+  # The Linux desktop app's bundles. The build job compiled the app beside the release binaries and
+  # uploaded it; this job only wraps it — no Rust toolchain, no Bazel, no tauri build. The AppImage
+  # is the one artifact whose tooling is not hermetic: linuxdeploy walks the binary's shared
+  # libraries on this host, so the runtime WebKitGTK/GTK stack is installed. The publisher
+  # (scripts/snapshot-release.ts's DESKTOP_CHECKS) requires these checks beside the packaging ones.
   snapshot-desktop-x86_64:
     name: Snapshot desktop (x86_64-unknown-linux-gnu)
-    needs: [gate, web-bundle]
-    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
+    needs: [gate, build]
+    if: needs.gate.outputs.profile == 'release'
     runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    timeout-minutes: 30
     env:
       TRIPLE: x86_64-unknown-linux-gnu
       DEB_ARCH: amd64
     steps:
       - uses: actions/checkout@v7
 
-      - name: Reclaim runner disk
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
-          df -h /
-
-      # Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
-      # development libraries and pkg-config for the build itself. The AppImage is the one artifact
-      # whose tooling is not hermetic: linuxdeploy walks the binary's shared libraries on this host
-      # and its GTK plugin reads the GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack
-      # is installed — no Rust toolchain, and none of the compile-time tools the old cargo build
-      # probed the host for (clang, cmake, protoc, the -dev packages of the app's own dependencies).
+      # linuxdeploy walks the app's libraries on this host and its GTK plugin reads the
+      # GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack is installed — no Rust
+      # toolchain, and none of the compile-time tools the old cargo build probed the host for
+      # (clang, cmake, protoc, the -dev packages of the app's own dependencies).
       - name: Install the WebKitGTK stack the AppImage bundles
         run: |
           sudo apt-get update -q
@@ -618,27 +632,19 @@ jobs:
             libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
             pkg-config file xdg-utils
 
-      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
-      # production target, and scripts/bundle-desktop.sh wraps it, compiling nothing.
-      - uses: ./.github/actions/bazel-setup
-
-      # The app embeds the web bundle at build time — tauri.conf.json's frontendDist reads
-      # packages/tddy-web/dist — and one coherent commit per snapshot is the contract: the
-      # dashboard inside the desktop app is the same bundle the publisher ships as
-      # tddy-web-snapshot.tar.gz. It is this run's own `Web bundle for the snapshot` job that
-      # built it, so the download needs no run id and no waiting on another workflow.
-      - name: Download the web bundle
+      - name: Download the app binary
         uses: actions/download-artifact@v7
         with:
-          name: tddy-web-dist
-          path: packages/tddy-web/dist
+          name: tddy-desktop-x86_64-unknown-linux-gnu
+          path: target/release
 
       # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.
-      - name: Build the production binary and bundle it
+      - name: Bundle the app
         run: |
           set -euo pipefail
-          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          # The artifact download restores no file mode.
+          chmod 0755 target/release/tddy-desktop
           if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
                  --bundles deb,appimage --out target/release/bundle \
               > /tmp/bundle-desktop.log 2>&1; then
@@ -665,29 +671,21 @@ jobs:
 
   snapshot-desktop-aarch64:
     name: Snapshot desktop (aarch64-unknown-linux-gnu)
-    needs: [gate, web-bundle]
-    if: needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'
-    # Native arm64, like the arm64 release build: the bundles are the arm64 ports of the same two assets.
+    needs: [gate, build]
+    if: needs.gate.outputs.profile == 'release'
+    # Native arm64: the bundles are the arm64 ports of the same two assets.
     runs-on: ubuntu-22.04-arm
-    timeout-minutes: 150
+    timeout-minutes: 30
     env:
       TRIPLE: aarch64-unknown-linux-gnu
       DEB_ARCH: arm64
     steps:
       - uses: actions/checkout@v7
 
-      - name: Reclaim runner disk
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
-          df -h /
-
-      # Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
-      # development libraries and pkg-config for the build itself. The AppImage is the one artifact
-      # whose tooling is not hermetic: linuxdeploy walks the binary's shared libraries on this host
-      # and its GTK plugin reads the GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack
-      # is installed — no Rust toolchain, and none of the compile-time tools the old cargo build
-      # probed the host for (clang, cmake, protoc, the -dev packages of the app's own dependencies).
+      # linuxdeploy walks the app's libraries on this host and its GTK plugin reads the
+      # GLib/introspection .pc data, so the runtime WebKitGTK/GTK stack is installed — no Rust
+      # toolchain, and none of the compile-time tools the old cargo build probed the host for
+      # (clang, cmake, protoc, the -dev packages of the app's own dependencies).
       - name: Install the WebKitGTK stack the AppImage bundles
         run: |
           sudo apt-get update -q
@@ -695,27 +693,19 @@ jobs:
             libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
             pkg-config file xdg-utils
 
-      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
-      # production target, and scripts/bundle-desktop.sh wraps it, compiling nothing.
-      - uses: ./.github/actions/bazel-setup
-
-      # The app embeds the web bundle at build time — tauri.conf.json's frontendDist reads
-      # packages/tddy-web/dist — and one coherent commit per snapshot is the contract: the
-      # dashboard inside the desktop app is the same bundle the publisher ships as
-      # tddy-web-snapshot.tar.gz. It is this run's own `Web bundle for the snapshot` job that
-      # built it, so the download needs no run id and no waiting on another workflow.
-      - name: Download the web bundle
+      - name: Download the app binary
         uses: actions/download-artifact@v7
         with:
-          name: tddy-web-dist
-          path: packages/tddy-web/dist
+          name: tddy-desktop-aarch64-unknown-linux-gnu
+          path: target/release
 
       # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.
-      - name: Build the production binary and bundle it
+      - name: Bundle the app
         run: |
           set -euo pipefail
-          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          # The artifact download restores no file mode.
+          chmod 0755 target/release/tddy-desktop
           if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
                  --bundles deb,appimage --out target/release/bundle \
               > /tmp/bundle-desktop.log 2>&1; then

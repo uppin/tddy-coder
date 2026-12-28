@@ -79,8 +79,8 @@ describe("snapshot publisher workflow", () => {
     expect(condition).toContain("github.event.workflow_run.head_repository.full_name == github.repository");
   });
 
-  test("a push to master publishes nothing yet: the release run packs nothing after a push", () => {
-    expect(workflow("snapshot.yml").jobs.publish?.if).toMatch(/\(\s*false &&\s*github\.event\.workflow_run\.conclusion == 'success'/);
+  test("a push to master publishes: no part of the condition is switched off", () => {
+    expect(workflow("snapshot.yml").jobs.publish?.if).not.toMatch(/\bfalse\b/);
   });
 
   test("every asset comes from the release run of the commit it publishes", () => {

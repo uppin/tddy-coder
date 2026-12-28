@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLATFORMS } from "./snapshot-release";
@@ -113,7 +113,20 @@ describe("what is built, and when", () => {
     expect(decide()?.run).toContain("scripts/release-scope.ts --master origin/master --head");
     expect(job("select").outputs?.release).toBe("${{ steps.scope.outputs.release }}");
     expect(job("select").if).toBe("needs.gate.outputs.build == 'true'");
-    expect(job("build").if).toBe("needs.select.outputs.release == 'true'");
+  });
+
+  test.each([
+    ["on master, with the web bundle built", "true", "success", true],
+    ["on a pull request, which builds no web bundle", "true", "skipped", true],
+    ["not without the web bundle the desktop app embeds", "true", "failure", false],
+    ["not when the change reaches no shipped binary", "false", "skipped", false],
+  ])("the build runs %s", (_, release, bundle, runs) => {
+    const context = { cancelled: () => false, needs: { select: { outputs: { release } }, "web-bundle": { result: bundle } } };
+    const condition = job("build").if?.replaceAll("needs.web-bundle", "needs['web-bundle']");
+
+    expect(needsOf(job("build"))).toEqual(["gate", "select", "web-bundle"]);
+    expect(evaluate(condition, context)).toBe(runs);
+    expect(evaluate(condition, { ...context, cancelled: () => true })).toBe(false);
   });
 
   test("x86_64 on a pull request, and both platforms on master, each on its own kind of runner", () => {
@@ -131,10 +144,30 @@ describe("what is built, and when", () => {
     expect(job("build").strategy?.["fail-fast"]).toBe(false);
   });
 
-  test("everything the snapshot packs is built once, with -c opt, whatever the gate's profile", () => {
-    expect(commandsOf(job("build"))).toMatch(/scripts\/bazel-bins\.sh --profile release\s+--set release --set dist --bin examples\/echo_server\s+--out target\/release/);
-    const builds = Object.values(workflow().jobs).filter((of) => /bazel-bins\.sh[^|]*--set (release|dist)/.test(commandsOf(of)));
-    expect(builds).toHaveLength(1);
+  test.each([
+    ["release", ["--set", "release", "--set", "dist", "--set", "desktop", "--bin", "examples/echo_server"]],
+    ["debug", ["--set", "release", "--set", "dist", "--bin", "examples/echo_server"]],
+  ])("with the %s profile everything needed is built by one command, with -c opt, so the desktop app shares the crates", (profile, programs) => {
+    // Given
+    const step = stepsOf(job("build")).find((step) => step.id === "build");
+    const env = Object.fromEntries(Object.entries(step?.env ?? {}).map(([name, value]) => [name, evaluate(value, { needs: { gate: { outputs: { profile } } } }) as string]));
+
+    // When: a stand-in for the script prints what it is asked to build
+    const dir = mkdtempSync(join(tmpdir(), "release-build-"));
+    try {
+      mkdirSync(join(dir, "scripts"));
+      writeFileSync(join(dir, "scripts/bazel-bins.sh"), '#!/bin/bash\necho "$@"\n', { mode: 0o755 });
+      const { stdout } = spawnSync("bash", ["-e", "-c", step?.run ?? "exit 99"], { cwd: dir, env: { PATH: "/usr/bin:/bin", ...env }, encoding: "utf8" });
+
+      // Then
+      expect(stdout.trim().split(/\s+/)).toEqual(["--profile", "release", ...programs, "--out", "target/release"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("no other job of the workflow builds a program", () => {
+    expect(Object.entries(workflow().jobs).filter(([, of]) => commandsOf(of).includes("bazel-bins.sh")).map(([key]) => key)).toEqual(["build"]);
   });
 
   test("a new push to a pull request cancels its older run, and a push to master waits for the one before it", () => {
@@ -189,9 +222,11 @@ describe("what master hands to the snapshot", () => {
   test("the binaries of the check, one artifact per platform, on a release run only", () => {
     const uploads = usesOf(job("build"), "actions/upload-artifact");
 
-    expect(uploads).toHaveLength(1);
-    expect(uploads[0].with).toEqual({ name: "tddy-release-${{ matrix.platform.triple }}", path: "release-set", "if-no-files-found": "error", "retention-days": 1 });
-    expect(uploads[0].if).toBe("needs.gate.outputs.profile == 'release'");
+    expect(uploads.map((step) => step.with)).toEqual([
+      { name: "tddy-release-${{ matrix.platform.triple }}", path: "release-set", "if-no-files-found": "error", "retention-days": 1 },
+      { name: "tddy-desktop-${{ matrix.platform.triple }}", path: "target/release/tddy-desktop", "if-no-files-found": "error", "retention-days": 1 },
+    ]);
+    expect(uploads.map((step) => step.if)).toEqual(uploads.map(() => "needs.gate.outputs.profile == 'release'"));
     expect(commandsOf(job("build"))).toContain("bash scripts/stage-release-set.sh target/release release-set");
     expect(commandsOf(job("build"))).toContain("release-set/examples/echo_server");
   });
@@ -218,19 +253,32 @@ describe("what master hands to the snapshot", () => {
     expect(usesOf(bundle, "actions/upload-artifact").map((step) => step.with)).toEqual([
       { name: "tddy-web-dist", path: "packages/tddy-web/dist", "if-no-files-found": "error", "retention-days": 1 },
     ]);
+    // The desktop app embeds the bundle when it is compiled.
+    const [download, ...others] = usesOf(job("build"), "actions/download-artifact");
+    expect(others).toEqual([]);
+    expect(download.with).toEqual({ name: "tddy-web-dist", path: "packages/tddy-web/dist" });
+    expect(download.if).toBe("needs.gate.outputs.profile == 'release'");
+    const order = stepsOf(job("build"));
+    expect(order.indexOf(order.find((step) => step.uses === download.uses)!)).toBeLessThan(order.findIndex((step) => step.id === "build"));
+  });
+
+  test("the desktop jobs take the app from the same run, and only wrap it", () => {
     for (const { triple } of PLATFORMS) {
       const desktop = Object.values(workflow().jobs).find((of) => of.name === `Snapshot desktop (${triple})`) ?? {};
-      expect(needsOf(desktop)).toEqual(["gate", "web-bundle"]);
-      expect(usesOf(desktop, "actions/download-artifact").map((step) => step.with)).toEqual([{ name: "tddy-web-dist", path: "packages/tddy-web/dist" }]);
+      expect(needsOf(desktop)).toEqual(["gate", "build"]);
+      expect(usesOf(desktop, "actions/download-artifact").map((step) => step.with)).toEqual([{ name: `tddy-desktop-${triple}`, path: "target/release" }]);
+      // The download restores no file mode.
+      expect(commandsOf(desktop)).toMatch(/chmod 0755 target\/release\/tddy-desktop[\s\S]*scripts\/bundle-desktop\.sh/);
+      expect(usesOf(desktop, "./.github/actions/bazel-setup")).toEqual([]);
     }
   });
 
-  test("until the snapshot is published from here, the bundle, the packages and the desktop app are built only in a manual release run", () => {
+  test("the bundle, the packages and the desktop app are built in every release run, so on every push to master", () => {
     const packing = Object.values(workflow().jobs).filter((of) => /^(Web bundle|Snapshot) /.test(of.name ?? ""));
 
     expect(packing).toHaveLength(1 + 2 * PLATFORMS.length);
     for (const { name, if: condition } of packing) {
-      expect([name, condition]).toEqual([name, "needs.gate.outputs.profile == 'release' && github.event_name == 'workflow_dispatch'"]);
+      expect([name, condition]).toEqual([name, "needs.gate.outputs.profile == 'release'"]);
     }
   });
 

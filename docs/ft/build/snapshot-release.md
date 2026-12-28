@@ -48,21 +48,24 @@ of them ran on stock Ubuntu 22.04 and 24.04 — and that the desktop bundles nee
 - The check `Release build` (`release-e2e.yml`) builds the shipped binaries with
   Bazel (`scripts/bazel-bins.sh`, `-c opt`), the same way `./release` does, on
   both platforms, and only the final binaries leave the job. They link against
-  the system loader, so none of them needs a nix store path.
+  the system loader, so none of them needs a nix store path. On a release run
+  — every push to `master` — the same command builds the desktop app beside
+  them, sharing their compiled crates and their cache.
 - `Rust build (shipped)` (ci.yml) builds the deployment set (`dist`) the VM
   tests install, in the gate's profile.
 - `Snapshot package (<triple>)` checks that the binaries are portable
   (`scripts/check-portable-binary.sh`, no rewriting, no nix), packs them and
-  smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` builds the desktop bundles.
+  smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` downloads the
+  desktop app and wraps it in the bundles.
 
 ## The desktop bundles
 
-The desktop app is built the way every other shipped binary is: Bazel builds the production target
+The desktop app is built the way every other shipped binary is: the `Release
+build` job has Bazel build the production target
 (`//packages/tddy-desktop/src-tauri:tddy-desktop-production`, the `custom-protocol` build that
 embeds the dashboard) against its own sysroot of pinned Ubuntu 22.04 packages with WebKitGTK 4.1
-(`bazel/linux_desktop_sysroot.bzl`), so the job installs no Rust toolchain, no `-dev` packages and
-none of the protoc / cmake the old cargo build probed the host for. The glibc floor of the desktop
-assets is the sysroot's 2.35, as before. `scripts/bundle-desktop.sh` then wraps the built binary in
+(`bazel/linux_desktop_sysroot.bzl`), in the same command and cache as the release binaries, and
+uploads it as a 1-day artifact. `scripts/bundle-desktop.sh` then wraps the downloaded binary in
 the `.deb` and the AppImage — `dpkg-deb`, `linuxdeploy` and its GTK plugin (downloaded on first
 use, the releases tauri's own bundler fetches) — and compiles nothing. The embedded dashboard is
 the release run's own `tddy-web-dist` bundle, built by its `Web bundle for the
