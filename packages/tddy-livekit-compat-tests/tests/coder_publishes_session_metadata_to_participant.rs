@@ -26,6 +26,7 @@ use tddy_coder::session_participant::{
 };
 use tddy_coder_cli::livekit_participant_host::LiveKitParticipantHost;
 use tddy_livekit_testkit::LiveKitTestkit;
+use tddy_task_contract::MemTasks;
 
 const SESSION_IDENTITY: &str = "daemon-local-coder-meta-aaaaaaaa-0000-4000-8000-000000000002";
 const CLIENT_IDENTITY: &str = "meta-client";
@@ -98,6 +99,7 @@ async fn coder_publishes_session_metadata_to_participant() -> Result<()> {
         }],
         executor: Arc::new(EchoExecutor),
         worktree: tool_calls_dir.path().to_path_buf(),
+        tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
     };
 
     let session_token = livekit.generate_token(room_name, SESSION_IDENTITY)?;

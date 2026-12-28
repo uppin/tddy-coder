@@ -51,5 +51,6 @@ tddy-tui-testkit = { path = "../tddy-tui-testkit" }
 tddy-coder = { path = "../tddy-coder" }
 tddy-coder-cli = { path = "../tddy-coder-cli" }
 tddy-task = { path = "../tddy-task" }
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }

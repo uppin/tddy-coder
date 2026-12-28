@@ -24,6 +24,7 @@ use tddy_coder_cli::livekit_participant_host::LiveKitParticipantHost;
 use tddy_livekit::RpcClient;
 use tddy_livekit_testkit::LiveKitTestkit;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ListExecToolsRequest};
+use tddy_task_contract::MemTasks;
 
 const EXEC_TOOL_SERVICE: &str = tddy_tool_engine::EXEC_TOOL_SERVICE;
 use tddy_terminal_rpc::proto::terminal_session::{
@@ -106,6 +107,7 @@ async fn coder_serves_connection_service_from_participant() -> Result<()> {
         }],
         executor: Arc::new(EchoExecutor),
         worktree: tool_calls_dir.path().to_path_buf(),
+        tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
     };
 
     // When — the coder session participant connects
@@ -250,6 +252,7 @@ async fn coder_session_participant_executes_a_real_read_against_its_worktree() -
             session_dir: worktree_root.clone(),
         }),
         worktree: worktree_root.clone(),
+        tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
     };
 
     let session_identity = "daemon-local-coder-real-aaaaaaaa-0000-4000-8000-000000000003";

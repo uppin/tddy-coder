@@ -11,7 +11,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use tddy_pty::{strip_resize, Bytes};
-use tddy_task::{TaskChannel, TaskId, TaskRegistry, TerminalCapture};
+use tddy_task_api::api::{TaskChannel, TaskId, Tasks};
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, mpsc, watch, RwLock};
 
 /// Reserved terminal id for a session's original (agent) terminal. It is not managed here — it is
@@ -79,22 +80,17 @@ impl PtyHandle {
 
 /// Manages a session's started bash terminals, keyed by `terminal_id`.
 pub struct TerminalManager {
-    task_registry: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
     pty_registry: tddy_pty::PtyRegistry,
     terminals: Arc<RwLock<HashMap<String, Arc<PtyHandle>>>>,
 }
 
-impl Default for TerminalManager {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl TerminalManager {
-    #[allow(clippy::new_without_default)]
-    pub fn new() -> Self {
+    /// A manager spawning its terminals on `tasks` — the task source the wiring hands the
+    /// session participant.
+    pub fn new(tasks: Arc<dyn Tasks>) -> Self {
         Self {
-            task_registry: TaskRegistry::new(),
+            tasks,
             pty_registry: tddy_pty::PtyRegistry::new(),
             terminals: Arc::new(RwLock::new(HashMap::new())),
         }
@@ -122,8 +118,7 @@ impl TerminalManager {
         };
 
         let task =
-            tddy_pty::PtyRuntime::spawn(&self.task_registry, &self.pty_registry, spec, ready_tx)
-                .await;
+            tddy_pty::PtyRuntime::spawn(&*self.tasks, &self.pty_registry, spec, ready_tx).await;
         let ready = ready_rx
             .await
             .map_err(|_| anyhow::anyhow!("PTY runtime did not signal ready"))?
@@ -162,7 +157,7 @@ impl TerminalManager {
     fn build_terminal_handle(
         &self,
         terminal_id: &str,
-        task: &Arc<tddy_task::TaskHandle>,
+        task: &Arc<tddy_task_api::api::TaskHandle>,
         ready: tddy_pty::PtyReady,
         channel: Arc<TaskChannel>,
         stdin_tx: mpsc::UnboundedSender<Bytes>,
@@ -197,7 +192,7 @@ impl TerminalManager {
         let handle = self.terminals.write().await.remove(terminal_id);
         match handle {
             Some(h) => {
-                self.task_registry.cancel_task(&h.task_id).await;
+                self.tasks.cancel_task(&h.task_id).await;
                 true
             }
             None => false,
@@ -208,9 +203,9 @@ impl TerminalManager {
     /// shell that exits on its own (e.g. `exit`) does not linger in the listing.
     fn spawn_terminal_cleanup(&self, terminal_id: String, task_id: TaskId) {
         let terminals = Arc::clone(&self.terminals);
-        let task_registry = self.task_registry.clone();
+        let tasks = Arc::clone(&self.tasks);
         tokio::spawn(async move {
-            let task = match task_registry.get(&task_id).await {
+            let task = match tasks.get(&task_id).await {
                 Some(t) => t,
                 None => return,
             };
@@ -231,7 +226,7 @@ impl TerminalManager {
     }
 }
 
-fn spawn_terminal_done_watch(task: &Arc<tddy_task::TaskHandle>) -> watch::Receiver<bool> {
+fn spawn_terminal_done_watch(task: &Arc<tddy_task_api::api::TaskHandle>) -> watch::Receiver<bool> {
     let (pty_done_tx, pty_done_rx) = watch::channel(false);
     let mut status_rx = task.status_watch();
     tokio::spawn(async move {

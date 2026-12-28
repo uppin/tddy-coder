@@ -7,6 +7,9 @@
 //! module doc.
 
 use super::{SessionConnectionService, ToolDef, ToolExecutor, ToolOutcome};
+use std::sync::Arc;
+
+use tddy_task_contract::MemTasks;
 
 /// Fake executor returning a canned success result.
 struct FakeExecutor;
@@ -48,7 +51,9 @@ fn a_service(tool_calls_path: &std::path::Path) -> SessionConnectionService {
         executor: std::sync::Arc::new(FakeExecutor),
         worktree: worktree.clone(),
         terminal_manager: std::sync::Arc::new(
-            crate::session_participant::terminal_manager::TerminalManager::new(),
+            crate::session_participant::terminal_manager::TerminalManager::new(Arc::new(
+                tddy_task_contract::MemTasks::new(),
+            )),
         ),
         agent_activity_dir: worktree,
         presenter_events: None,
@@ -123,7 +128,7 @@ async fn coder_session_tool_executor_runs_a_real_read_after_write_against_the_wo
     let executor = CoderSessionToolExecutor {
         fs: tddy_fs_testing::disk_fs(),
         worktree_root: root.clone(),
-        task_registry: tddy_task::TaskRegistry::new(),
+        tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
         session_id: "test-session".to_string(),
         toolcall_socket_path: None,
         session_dir: root.clone(),

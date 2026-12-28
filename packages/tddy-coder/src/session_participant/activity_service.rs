@@ -421,6 +421,7 @@ impl RpcService for CoderActivityRpc {
 mod tests {
     use super::*;
     use std::time::Duration;
+    use tddy_task_contract::MemTasks;
 
     use tokio::sync::broadcast;
 
@@ -496,7 +497,9 @@ mod tests {
                 tools: Vec::new(),
                 executor: Arc::new(UnusedExecutor),
                 worktree: dir.to_path_buf(),
-                terminal_manager: Arc::new(terminal_manager::TerminalManager::new()),
+                terminal_manager: Arc::new(terminal_manager::TerminalManager::new(Arc::new(
+                    tddy_task_contract::MemTasks::new(),
+                ))),
                 agent_activity_dir: dir.to_path_buf(),
                 presenter_events: Some(events),
             }),
@@ -525,7 +528,9 @@ mod tests {
             tools: Vec::new(),
             executor: Arc::new(UnusedExecutor),
             worktree: dir.to_path_buf(),
-            terminal_manager: Arc::new(terminal_manager::TerminalManager::new()),
+            terminal_manager: Arc::new(terminal_manager::TerminalManager::new(Arc::new(
+                tddy_task_contract::MemTasks::new(),
+            ))),
             agent_activity_dir: dir.to_path_buf(),
             presenter_events: None,
         }
