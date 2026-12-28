@@ -13510,8 +13510,10 @@ dependencies = [
  "tddy-credentials",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-github-session-token",
  "tddy-rpc",
  "tddy-service-interface",
+ "tddy-stdio-testing",
  "tempfile",
  "tokio",
  "uuid",
@@ -13527,6 +13529,18 @@ dependencies = [
  "serde_json",
  "tddy-github",
  "tokio",
+]
+
+[[package]]
+name = "tddy-github-session-token"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "ed25519-dalek 2.2.0",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]

@@ -80,6 +80,7 @@ members = [
     "packages/tddy-git-clone",
     "packages/tddy-git-stub",
     "packages/tddy-github",
+    "packages/tddy-github/session-token",
     "packages/tddy-github-inbox",
     "packages/tddy-daemon",
     "packages/tddy-daemon-kernel",

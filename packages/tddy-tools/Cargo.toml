@@ -35,6 +35,8 @@ tddy-lsp-executor = { path = "../tddy-lsp-executor" }
 # crate only puts them in MCP shape.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# The GitHub PR helpers stage the REST request body for `curl --data-binary`.
+tempfile = "3"
 log = "0.4"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

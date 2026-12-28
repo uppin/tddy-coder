@@ -22,6 +22,7 @@ use tddy_service_interface::proto::auth::{
 mod vault;
 
 pub use tddy_credentials::FREE_WRONG_PASSPHRASES;
+pub use tddy_github_api::api::auth_service::LoginAdmission;
 pub use vault::{AVATAR_URL_METADATA, GITHUB_ID_METADATA};
 
 fn to_proto_user(user: &GitHubUser) -> ProtoGitHubUser {
@@ -40,21 +41,6 @@ fn proto_user_from_claims(claims: &SessionClaims) -> ProtoGitHubUser {
         avatar_url: claims.avatar_url.clone(),
         name: claims.name.clone(),
     }
-}
-
-/// Whether this daemon admits a login GitHub has just vouched for.
-///
-/// Asked once per completed sign-in, whichever flow completed it, after GitHub has confirmed who
-/// the user is and before anything is retained or minted. `AuthServiceImpl` knows nothing about
-/// the daemon's `users:` map; this is the narrow seam through which the daemon that does may act
-/// on a login — enrol it, admit it, or refuse it — before a session exists for it. A refusal fails
-/// the login with the returned status, and nothing is retained for it.
-///
-/// `transport` is how the completing call reached this daemon, as the host that received it
-/// stamped it — never anything the caller wrote — so an admission may act differently for the
-/// person at the machine than for a caller in a LiveKit room or on a socket.
-pub trait LoginAdmission: Send + Sync {
-    fn admit(&self, github_login: &str, transport: RequestTransport) -> Result<(), Status>;
 }
 
 /// Auth service implementation. Delegates OAuth to a GitHubOAuthProvider and issues stateless

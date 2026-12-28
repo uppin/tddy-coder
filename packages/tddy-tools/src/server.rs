@@ -26,13 +26,13 @@ use tddy_tool_engine::work_queue_tools::is_stack_tool;
 // turns that outlived the calls that started them, and the accounting of both. It moved to
 // `tddy-discovery` with the roster at `#unbundle` node 5 — it is logic over that crate's own
 // session types — while the tool bodies, their schemas and the router stayed here.
+use crate::github_pr::{
+    create_pull_request_via_rest_api, update_pull_request_via_rest_api, CreatePullRequestParams,
+    UpdatePullRequestParams,
+};
 use tddy_discovery::subagent_runtime::{
     conversation_listing, pending_turn_json, report_local_conversation_state, run_turn,
     subagent_error_json, subagent_sessions, wait_for_turn, write_accounting_file, DeferredTurn,
-};
-use tddy_workflow_recipes::github_pr::{
-    create_pull_request_via_rest_api, update_pull_request_via_rest_api, CreatePullRequestParams,
-    UpdatePullRequestParams,
 };
 
 /// Unix socket for relaying approval prompts to the tddy-coder TUI. In `cfg(test)` builds this is

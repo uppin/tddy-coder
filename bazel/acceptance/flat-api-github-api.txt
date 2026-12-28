@@ -40,14 +40,14 @@ test //packages/tddy-github:test-fs_port
 test //packages/tddy-github:test-gh_stack_membership
 test //packages/tddy-github:test-git_plumbing_shape
 test //packages/tddy-github:test-github_credential_rejection_status_acceptance
-test //packages/tddy-github:test-github_pr_acceptance
 test //packages/tddy-github:test-github_qualified_head_acceptance
 test //packages/tddy-github:test-github_stack_read
 test //packages/tddy-github:test-github_token_retention_acceptance
 test //packages/tddy-github:test-pr_status_view_acceptance
 test //packages/tddy-github:test-real_provider_over_http
-test //packages/tddy-github:test-trunk_feed
+test //packages/tddy-github:test-github_rest_call_carries_the_session_hosts_token
 test //packages/tddy-github:test-user_api_over_http
+test //packages/tddy-github/session-token:tddy-github-session-token-unit
 test //packages/tddy-session-activity:tddy-session-activity-unit
 test //packages/tddy-session-activity:test-activity_watch_unit
 test //packages/tddy-session-activity:test-answer_refusal_messages
@@ -98,9 +98,11 @@ test //packages/tddy-session-activity:test-session_watch_stream_unit
 test //packages/tddy-session-activity:test-session_watch_wake_and_pick_unit
 test //packages/tddy-session-activity:test-session_watches_unit
 test //packages/tddy-session-activity:test-stack_plan_json_from_store
+test //packages/tddy-session-activity:test-trunk_feed
 test //packages/tddy-session-activity:test-trunk_watch_acceptance
 test //packages/tddy-session-activity:test-work_queue_activity_acceptance
 test //packages/tddy-session-activity:test-worktree_removal_eligibility
+test //packages/tddy-tools:test-github_pr_acceptance
 test //packages/tddy-session-agents:tddy-session-agents-unit
 test //packages/tddy-session-agents:test-agent_conversation_system_prompt
 test //packages/tddy-session-agents:test-agent_session_status_inference_unit
@@ -171,7 +173,6 @@ test //packages/tddy-workflow-recipes:test-free_prompting_activity_pane_hooks
 test //packages/tddy-workflow-recipes:test-free_prompting_agent_invoke
 test //packages/tddy-workflow-recipes:test-fs_port
 test //packages/tddy-workflow-recipes:test-generated_files_are_current
-test //packages/tddy-workflow-recipes:test-github_rest_call_carries_the_session_hosts_token
 test //packages/tddy-workflow-recipes:test-github_tools_recipe_prompt_acceptance
 test //packages/tddy-workflow-recipes:test-goals_contract
 test //packages/tddy-workflow-recipes:test-grill_me_repo_plan
