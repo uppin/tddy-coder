@@ -6,7 +6,8 @@
 # What Bazel ran is read from its execution log: one entry per program it ran or took from a cache,
 # each with the mnemonic of its action. An entry that is not a cache hit, of a mnemonic outside the
 # given list, is work Bazel did itself. What Bazel does without a program (writing a file, a symlink)
-# and what it had built already are not in the log.
+# and what it had built already are not in the log. Bazel leaves it unsorted: to sort it, Bazel holds
+# all of it in memory once the build is done, and a CI runner has run out of memory on that.
 #
 # Returns 1, naming the mnemonics and how often each ran, when the build fails, when Bazel wrote no
 # log, or when it did such work itself. The message is on stderr.
@@ -16,7 +17,7 @@ bazel_prebuilt() {
   shift
   dir="$(mktemp -d "${TMPDIR:-/tmp}/bazel-prebuilt.XXXXXX")" || return 1
   log="$dir/execution-log.json"
-  if ! "$BAZEL" build --execution_log_json_file="$log" "$@"; then
+  if ! "$BAZEL" build --execution_log_json_file="$log" --noexecution_log_sort "$@"; then
     echo "bazel-prebuilt: the build failed" >&2
     status=1
   elif [[ ! -f "$log" ]]; then

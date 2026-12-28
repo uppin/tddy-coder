@@ -96,6 +96,18 @@ describe("bazel-web-rust.sh", () => {
       expect(bazel.callsOf("test")).toHaveLength(2);
     });
 
+    test("Bazel does not sort the log it is judged by: sorting holds all of it in memory at once", () => {
+      // Given
+      const bazel = aFakeBazel(built());
+
+      // When
+      run(bazel, "--prebuilt");
+
+      // Then
+      expect(bazel.callsOf("build")).toHaveLength(1);
+      expect(bazel.callsOf("build")[0]).toContain("--noexecution_log_sort");
+    });
+
     test.each([["Rustc"], ["CargoBuildScriptRun"], ["CppCompile"], ["SomethingNew"]])("Bazel ran a %s action itself: fails, names it, and runs no test", (mnemonic) => {
       // Given
       const bazel = aFakeBazel(built({ mnemonic: "ViteBundle" }, { mnemonic }));

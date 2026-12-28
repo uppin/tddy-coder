@@ -688,4 +688,5 @@ Newest last. Each: what happened, the fix, the PR.
     a `SyntaxError` on a type, or an unresolved bare import, and names no file. (#1526)
 111. **Say which Rust a web job may compile by action, not by Bazel's summary line.** The line counts programs by where they ran;
     the execution log (`--execution_log_json_file`) gives each one its mnemonic and `cacheHit` (`scripts/bazel-prebuilt.sh`).
-    (#1526)
+    Pass `--noexecution_log_sort` with it: Bazel sorts the log in memory after the build, and with 3,400 entries it died of
+    `OutOfMemoryError` on a runner, right after "Build completed successfully". (#1526)
