@@ -12,6 +12,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-actions",
+        "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-core",
         "//packages/tddy-daemon-rpc",
         "//packages/tddy-fs-testing",

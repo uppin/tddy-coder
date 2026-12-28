@@ -47,7 +47,7 @@ fn session_action_manifest_round_trips_through_action_spec() {
 fn build_action_fields_produce_build_action_spec() {
     // Given
     let repo = PathBuf::from("/repo");
-    let fields = tddy_actions::convert::BuildActionFields {
+    let fields = tddy_actions::BuildActionFields {
         id: "compile".into(),
         command: vec!["cargo".into(), "build".into()],
         env: BTreeMap::new(),

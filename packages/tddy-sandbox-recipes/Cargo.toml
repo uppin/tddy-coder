@@ -11,8 +11,9 @@ path = "src/lib.rs"
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-# The declared-tool vocabulary `tool_grants` lowers (`#agent-tools 1/12`). The generic
-# `tddy-sandbox` never depends on it; only this recipes layer does.
+# The declared-tool vocabulary `tool_grants` lowers (`#agent-tools 1/12`) — the interface,
+# re-exported by this crate. The generic `tddy-sandbox` never depends on it; only this recipes
+# layer does.
 tddy-actions = { path = "../tddy-actions" }
 tddy-core = { path = "../tddy-core" }
 tddy-sandbox = { path = "../tddy-sandbox" }

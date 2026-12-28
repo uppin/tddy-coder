@@ -10,7 +10,7 @@ use tddy_task::{
 };
 
 use crate::result_kind::apply_result_kind;
-use crate::spec::{ActionSpec, ChannelMode};
+use tddy_actions_api::api::{ActionSpec, ChannelMode};
 
 /// Spawn a process action as a registered task.
 pub struct ProcessRuntime;

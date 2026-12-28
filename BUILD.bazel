@@ -243,6 +243,8 @@ filegroup(
         "//packages/tddy-e2e/install-config:tddy-e2e-install-config-cargo-files",
         "//packages/tddy-e2e/scripts:tddy-e2e-scripts-cargo-files",
         "//packages/tddy-e2e/vm:tddy-e2e-vm-cargo-files",
+        "//packages/tddy-actions/contract:tddy-actions-contract-cargo-files",
+        "//packages/tddy-actions/testing:tddy-actions-testing-cargo-files",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract-cargo-files",
         "//packages/tddy-fs/contract:tddy-fs-contract-cargo-files",
         "//packages/tddy-fs/mem:tddy-fs-mem-cargo-files",
@@ -264,6 +266,9 @@ filegroup(
 # the `api/` subpackages and the parts of crates (docs/dev/guides/flat-dependencies.md § Parts of a crate). A package
 # missing here is one the guard cannot see behind; it names an edge into one.
 FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
+    "tddy-actions/api",
+    "tddy-actions/contract",
+    "tddy-actions/testing",
     "tddy-automations/api",
     "tddy-credential-sync/api",
     "tddy-credentials/api",

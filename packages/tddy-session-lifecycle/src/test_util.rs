@@ -97,14 +97,14 @@ pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCoding
 ///
 /// `host_of` builds the host from the environment this maps (`(variable, value)` pairs): this
 /// production library names no test fixture, so the suite hands the factory in
-/// (`tddy_actions::testing::a_tool_host_with_envs_on`).
+/// (`tddy_actions_testing::a_tool_host_with_envs_on`).
 ///
 /// # Panics
 /// When the built-in specs do not load, or `binaries` names an id that is not a built-in tool or
 /// whose spec declares no `binary.env`.
 #[must_use]
 pub fn coding_agents_with_binaries(
-    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions::tool::ToolHost>,
+    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     coding_agents_with_binaries_over(
@@ -121,7 +121,7 @@ pub fn coding_agents_with_binaries(
 /// As [`coding_agents_with_binaries`], and when an override does not load.
 #[must_use]
 pub fn coding_agents_with_binaries_over(
-    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions::tool::ToolHost>,
+    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
     overrides_dir: &std::path::Path,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {

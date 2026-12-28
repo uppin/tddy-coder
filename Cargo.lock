@@ -12172,7 +12172,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-actions",
+ "tddy-actions-contract",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-task",
@@ -12180,6 +12180,24 @@ dependencies = [
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "tddy-actions-contract"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "tddy-actions-testing"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "tddy-actions-contract",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tempfile",
 ]
 
 [[package]]
@@ -12230,6 +12248,7 @@ dependencies = [
  "serde_yaml",
  "tddy-accounts",
  "tddy-actions",
+ "tddy-actions-testing",
  "tddy-changeset",
  "tddy-cli-sessions",
  "tddy-coding-agent-specs",
@@ -12838,6 +12857,7 @@ dependencies = [
  "serial_test",
  "tddy-accounts",
  "tddy-actions",
+ "tddy-actions-testing",
  "tddy-agent-launch",
  "tddy-app-debug",
  "tddy-bsp",
@@ -13050,6 +13070,7 @@ dependencies = [
  "serial_test",
  "tddy-accounts",
  "tddy-actions",
+ "tddy-actions-testing",
  "tddy-agent-launch",
  "tddy-app-debug",
  "tddy-automations",
@@ -14154,7 +14175,7 @@ dependencies = [
  "prost 0.13.5",
  "serde_json",
  "serial_test",
- "tddy-actions",
+ "tddy-actions-testing",
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -14740,6 +14761,7 @@ dependencies = [
  "sha2 0.10.9",
  "tddy-accounts",
  "tddy-actions",
+ "tddy-actions-testing",
  "tddy-agent-launch",
  "tddy-automations",
  "tddy-changeset",
@@ -14826,7 +14848,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-accounts",
- "tddy-actions",
+ "tddy-actions-testing",
  "tddy-agent-launch",
  "tddy-coder",
  "tddy-coding-agent-specs",

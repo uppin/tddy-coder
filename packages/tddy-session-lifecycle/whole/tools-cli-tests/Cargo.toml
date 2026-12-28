@@ -51,7 +51,7 @@ tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 # `agent_registry_support` (included by path) writes its stub through `write_executable_script`.
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
-tddy-actions = { path = "../../../tddy-actions", features = ["testing"] }
+tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
 tddy-github = { path = "../../../tddy-github" }
 tddy-host-service = { path = "../../../tddy-host-service" }

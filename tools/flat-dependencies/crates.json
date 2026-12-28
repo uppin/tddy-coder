@@ -33,6 +33,16 @@
       "class": "deep_module",
       "note": "Unified action spec and runtime primitives. Corrected from library: it runs actions as processes and tasks through tddy-fs and tddy-task, see \u00a7 Corrections"
     },
+    "tddy-actions-contract": {
+      "path": "packages/tddy-actions/contract",
+      "class": "contract",
+      "note": "The tool-host port: the ToolHost trait a tool's binary resolution is answered from, and the TargetBinary value its target question names; no resolution of its own."
+    },
+    "tddy-actions-testing": {
+      "path": "packages/tddy-actions/testing",
+      "class": "library_for_tests",
+      "note": "Test-only support for crates on the tool-host port: the one a_tool_host fixture builder, over the Fs port the test names; it depends on the contracts of the two ports only."
+    },
     "tddy-agent-backend": {
       "path": "packages/tddy-agent-backend",
       "class": "deep_module",

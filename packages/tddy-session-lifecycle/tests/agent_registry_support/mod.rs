@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_actions::testing::a_tool_host;
+use tddy_actions_testing::a_tool_host;
 
 use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
@@ -135,7 +135,7 @@ pub fn builtin_yaml_as(builtin: &str, id: &str) -> String {
         .into_iter()
         .find(|(path, _)| path.ends_with(&file_name))
         .unwrap_or_else(|| panic!("{builtin}.yaml is built in"));
-    let def: tddy_actions::tool::ToolDef =
+    let def: tddy_actions_api::api::tool::ToolDef =
         serde_yaml::from_str(yaml).expect("the built-in is a tool file");
     let swaps = [
         (format!("\nid: {builtin}\n"), format!("\nid: {id}\n")),
@@ -180,7 +180,7 @@ pub fn builtin_yaml_run_as_the_stub(builtin: &str) -> String {
         .into_iter()
         .find(|(path, _)| path.ends_with(&file_name))
         .unwrap_or_else(|| panic!("{builtin}.yaml is built in"));
-    let def: tddy_actions::tool::ToolDef =
+    let def: tddy_actions_api::api::tool::ToolDef =
         serde_yaml::from_str(yaml).expect("the built-in is a tool file");
     let command = format!("\n  command: {}\n", def.binary.command);
     assert!(yaml.contains(&command), "{builtin}.yaml holds {command:?}");

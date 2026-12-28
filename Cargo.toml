@@ -115,6 +115,8 @@ members = [
     "packages/tddy-daemon-rpc",
     "packages/tddy-daemon-rpc/whole/wiring-tests",
     "packages/tddy-actions",
+    "packages/tddy-actions/contract",
+    "packages/tddy-actions/testing",
     "packages/tddy-task",
     "packages/tddy-task/idle",
     "packages/tddy-lsp",

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use crate::spec::{
+use super::spec::{
     ActionInput, ActionOutput, ActionSpec, ChannelMode, OutputKind, SessionActionExtras,
 };
 

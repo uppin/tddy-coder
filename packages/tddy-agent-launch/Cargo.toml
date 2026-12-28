@@ -108,4 +108,4 @@ tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
 # The `ToolHost` a test declares, over the real filesystem.
-tddy-actions = { path = "../tddy-actions", features = ["testing"] }
+tddy-actions-testing = { path = "../tddy-actions/testing" }
