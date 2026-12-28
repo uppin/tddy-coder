@@ -21,7 +21,7 @@ pub const YIELD_CONDITION_LIMIT: usize = 8;
 /// request cannot ship a whole document as a "needle" into every tool call's arguments.
 pub const YIELD_CONTAINS_LIMIT: usize = 256;
 
-use crate::subagent::result_summary::ResultSummary;
+use super::result_summary::ResultSummary;
 
 /// One fact of a tool call's outcome, compared for equality — the `resultSummary` vocabulary
 /// (`result_summary::ResultSummary`) as a predicate can name it.
@@ -169,7 +169,7 @@ pub fn validate(conditions: &[YieldCondition]) -> Result<(), String> {
 }
 
 /// The tools a condition may watch — the same nine dispatches
-/// [`result_summary::summarize`](crate::subagent::result_summary::summarize) reads. A tool
+/// [`result_summary::summarize`](super::result_summary::summarize) reads. A tool
 /// outside this list has no summary the engine could ever produce, so a condition on it could
 /// never fire, and it is rejected rather than accepted as one that never does.
 const KNOWN_TOOLS: &[&str] = &[
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn an_outcome_condition_fires_when_the_fact_matches_the_summary() {
-        let summary = crate::subagent::result_summary::ResultSummary::StrReplace {
+        let summary = super::result_summary::ResultSummary::StrReplace {
             replaced: false,
             matched_lines: 0,
             bytes_written: 0,
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn an_outcome_condition_does_not_fire_when_the_fact_differs() {
-        let summary = crate::subagent::result_summary::ResultSummary::StrReplace {
+        let summary = super::result_summary::ResultSummary::StrReplace {
             replaced: true,
             matched_lines: 1,
             bytes_written: 128,
@@ -347,7 +347,7 @@ mod tests {
                 &condition,
                 "GREP",
                 &args,
-                Some(&crate::subagent::result_summary::ResultSummary::Grep {
+                Some(&super::result_summary::ResultSummary::Grep {
                     match_count: 0,
                     truncated: false,
                     total_matches: 0
@@ -422,5 +422,5 @@ mod tests {
         );
     }
 
-    use crate::subagent::StopReason;
+    use super::StopReason;
 }

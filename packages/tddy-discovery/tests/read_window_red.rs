@@ -8,7 +8,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use tddy_discovery::subagent::CodebaseAccess;
+use tddy_discovery::subagent::{CodebaseAccess, CodebaseAccessExt};
 
 fn numbered_lines_range(start: usize, end: usize) -> String {
     (start..end)

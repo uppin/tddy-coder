@@ -15,7 +15,7 @@
 //! written here. A validator with its own idea of what a tool takes would fault calls that
 //! honour what the model was told, which is worse than no validator at all.
 
-use crate::openai::{
+use crate::api::openai::{
     discovery_tool_definitions, engine_tool_definitions, mutation_tool_definitions,
 };
 
@@ -54,7 +54,7 @@ pub enum ArgumentProblem {
 
 impl ArgumentProblem {
     /// What the model is told about this problem, in the words it has to act on.
-    pub(crate) fn describe(&self) -> String {
+    pub fn describe(&self) -> String {
         match self {
             Self::Missing => {
                 "this tool requires the argument and the call did not supply it".to_string()
@@ -320,7 +320,7 @@ pub fn validate_tool_arguments(tool: &str, args: &serde_json::Value) -> Vec<Argu
 ///
 /// It never says "file not found". That reading is what sent session 01a0e200 round the same
 /// broken path twice: nothing was looked for, so nothing was missing.
-pub(crate) fn rejection_payload(tool: &str, violations: &[ArgumentViolation]) -> serde_json::Value {
+pub fn rejection_payload(tool: &str, violations: &[ArgumentViolation]) -> serde_json::Value {
     let named: Vec<&str> = violations
         .iter()
         .map(|violation| violation.argument.as_str())
@@ -340,7 +340,7 @@ pub(crate) fn rejection_payload(tool: &str, violations: &[ArgumentViolation]) ->
 }
 
 /// The one-line reason a rejected call produced no result, for the turn tally and the logs.
-pub(crate) fn rejection_reason(tool: &str, violations: &[ArgumentViolation]) -> String {
+pub fn rejection_reason(tool: &str, violations: &[ArgumentViolation]) -> String {
     let faults: Vec<String> = violations
         .iter()
         .map(|violation| format!("{}: {}", violation.argument, violation.problem.describe()))

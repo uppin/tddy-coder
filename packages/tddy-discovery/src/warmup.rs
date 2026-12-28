@@ -12,10 +12,15 @@
 //! and the default SGLang `:30000` endpoint. Ollama's `502` (a *cloud/upstream* reachability failure,
 //! not "model unloaded" — a local cold-load is a blocking `200`) is treated as a retryable transient,
 //! while a definitive `404` (model not found) fails fast.
+//!
+//! The gate's tunable timing ([`WarmupOptions`]) lives in the crate's interface
+//! ([`crate::api::warmup`]), re-exported here; the probes are this module's.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::agent_def::SpecializedAgentDef;
+
+pub use crate::api::warmup::WarmupOptions;
 
 /// Log target for the warm-up gate's step output.
 const LOG_TARGET: &str = "tddy_discovery::warmup";
@@ -23,28 +28,6 @@ const LOG_TARGET: &str = "tddy_discovery::warmup";
 /// Cap the transient error body captured for `last_error` so an oversized endpoint response does
 /// not bloat the eventual error message.
 const MAX_BODY_SNIPPET: usize = 200;
-
-/// Tunable timing for the warm-up gate. Production uses [`WarmupOptions::default`] (120s budget, to
-/// match the sandbox-ready timeout); tests inject sub-second values so the suite stays fast.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WarmupOptions {
-    /// Total time budget to get a single agent ready before giving up.
-    pub timeout: Duration,
-    /// Wait between transient-failure retries.
-    pub retry_interval: Duration,
-    /// Per-probe HTTP timeout (a cold model load must fit within this).
-    pub request_timeout: Duration,
-}
-
-impl Default for WarmupOptions {
-    fn default() -> Self {
-        Self {
-            timeout: Duration::from_secs(120),
-            retry_interval: Duration::from_secs(1),
-            request_timeout: Duration::from_secs(120),
-        }
-    }
-}
 
 /// A single agent's warm-up failure — carries everything needed for an actionable message: which
 /// agent, its endpoint, its model, and the last error observed before the budget elapsed.

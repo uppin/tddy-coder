@@ -1,5 +1,12 @@
 //! Discovery agent — OpenAI-compatible multi-turn codebase exploration, the specialized
 //! subagents built on it, and the session-scoped runtime that keeps track of both.
+//!
+//! The agent and subagent vocabulary lives in the crate's interface (`tddy_discovery_api`),
+//! re-exported here as [`api`] and again inside every module that used to own it; what runs —
+//! the turn loops, the OpenAI HTTP client, the codebase scanning, the roster, the warm-up probes
+//! and the provider queue — stays here.
+
+pub use tddy_discovery_api::api;
 
 pub mod agent_def;
 pub mod backend;

@@ -292,6 +292,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-daemon-rpc/api",
     "tddy-daemon-rpc/whole/wiring-tests",
     "tddy-desktop/src-tauri",
+    "tddy-discovery/api",
     "tddy-discovery/roster-seed",
     "tddy-e2e/coder",
     "tddy-e2e/livekit",

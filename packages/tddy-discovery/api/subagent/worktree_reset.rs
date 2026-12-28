@@ -9,7 +9,7 @@
 
 use async_trait::async_trait;
 
-pub use tddy_subagent_worktree::{ResetTarget, WorktreeReset};
+pub use tddy_subagent_worktree_api::api::reset::{ResetTarget, WorktreeReset};
 
 use super::SubagentError;
 

@@ -1,209 +1,15 @@
-//! The addressable history of one subagent conversation: every message it holds carries an id, so
-//! a caller can be told what a turn did and can name a point to send the conversation back to.
+//! The stateful history of one subagent conversation: every message it holds carries an id, so a
+//! caller can be told what a turn did and can name a point to send the conversation back to.
 //!
-//! Split out of `subagent.rs` rather than added to it — that file is already recorded as oversized
-//! (`packages/tddy-discovery/docs/code-issues/oversized-file-subagent.md`), and id minting, preview
-//! truncation and rewind boundary-snapping are a self-contained concern with its own invariants.
+//! The descriptor values a turn outcome reports live in the crate's interface
+//! ([`crate::api::subagent::transcript`]), re-exported here; the history itself — id minting,
+//! rewind boundary-snapping — is this module's.
 
-use crate::openai::{ChatMessage, ToolCall, ToolCallFunction};
-
-use super::result_summary::ResultSummary;
-
-/// How much of one message a [`MessageDescriptor`] carries.
-///
-/// A descriptor is a handle for choosing a rewind point, not a copy of the payload: one `Read`
-/// result in incident 2026-09-26 was 42 KB, and a turn outcome enumerating a handful of those
-/// would cost its reader more context than the turn itself did.
-pub const MESSAGE_PREVIEW_CHARS: usize = 240;
-
-/// A message's identity for the life of its conversation.
-///
-/// The spelling is deliberately opaque — callers compare, store and hand ids back, and nothing
-/// about how one is built is part of the contract. Two properties are: an id names exactly one
-/// message, and an id a rewind discarded is never minted again.
-#[derive(
-    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-pub struct MessageId(String);
-
-impl MessageId {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    /// The id of a conversation's `ordinal`-th message. Every conversation mints its ids this one
-    /// way, so an id handed back to any of them reads the same.
-    #[must_use]
-    pub fn from_ordinal(ordinal: u64) -> Self {
-        MessageId(format!("m{ordinal}"))
-    }
-}
-
-impl From<&str> for MessageId {
-    fn from(id: &str) -> Self {
-        MessageId(id.to_string())
-    }
-}
-
-impl From<String> for MessageId {
-    fn from(id: String) -> Self {
-        MessageId(id)
-    }
-}
-
-impl std::fmt::Display for MessageId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-/// Who a history message is from, as the chat protocol spells it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MessageRole {
-    /// The def's seed prompt. Present in the history and therefore addressable, but never part of
-    /// a turn's appended messages — it is written once, at construction, before any turn runs.
-    System,
-    User,
-    Assistant,
-    Tool,
-}
-
-impl MessageRole {
-    /// The role of a chat message, or `None` for a spelling this build does not model.
-    ///
-    /// `None` rather than a default: a message whose role is not one of these four is a message
-    /// this code cannot describe, and describing it as a user turn would misreport who said it.
-    fn of(message: &ChatMessage) -> Option<Self> {
-        match message.role.as_str() {
-            "system" => Some(MessageRole::System),
-            "user" => Some(MessageRole::User),
-            "assistant" => Some(MessageRole::Assistant),
-            "tool" => Some(MessageRole::Tool),
-            _ => None,
-        }
-    }
-}
-
-/// One tool call an assistant message made: which tool, and what it asked for.
-///
-/// The arguments are the half that was missing. In session 01a0e200 a main agent reading a
-/// subagent's turn could see that three `READ`s had failed but not that all three asked for the
-/// same path with a stray quote on the end — the one reader positioned to notice the subagent was
-/// emitting broken arguments was handed a tool name and an error string, and could only conclude
-/// "wrong file, try another".
-///
-/// Bounded for the reason [`MessageDescriptor::preview`] is: a `WRITE` carries a whole file in its
-/// arguments, and an outcome enumerating several of those would cost its reader more context than
-/// the turn it describes.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolCallDescriptor {
-    pub name: String,
-    /// The call's arguments as the model wrote them, cut to [`MESSAGE_PREVIEW_CHARS`].
-    pub arguments: String,
-}
-
-/// What one message in a conversation was, in the form a caller reads to decide what to do next.
-///
-/// `camelCase` on the wire, because this is serialized **inside** the MCP turn outcome, whose
-/// other fields are `stopReason`, `inputTokens`, `outputTokens`, `totalTokens` and
-/// `clampedMaxTurns`. Without the rename an agent reads `isError` in the tool description and
-/// `is_error` in the payload, which is a small lie of exactly the kind this surface exists to stop
-/// telling.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MessageDescriptor {
-    pub id: MessageId,
-    pub role: MessageRole,
-    /// The tool that produced a `tool`-role message, by name.
-    pub tool: Option<String>,
-    /// The tool calls an `assistant`-role message made, in the order it made them — each by name
-    /// and by what it asked for.
-    pub tool_calls: Vec<ToolCallDescriptor>,
-    /// Whether this message reports a tool call that produced no result.
-    ///
-    /// The field whose absence let incident 2026-09-26 run for 54 refused calls: a main agent
-    /// reading a subagent's turn could see how many messages went by, but not that every one of
-    /// them was a refusal.
-    pub is_error: bool,
-    /// The message's own text, cut to [`MESSAGE_PREVIEW_CHARS`].
-    pub preview: String,
-    /// The structured facts of a `tool`-role message's result — `None` for every other role and
-    /// for a dispatch that produced nothing (whose shape [`ResultSummary::Error`] names and
-    /// whose text the `preview` already carries).
-    ///
-    /// Serialized as an externally tagged object — `{"read": {…}}` — so a caller dispatches on
-    /// the same tool name it dispatches the tool call on. Absent rather than `null` when there
-    /// is nothing to say, matching the descriptor's other optional readings.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub result_summary: Option<super::result_summary::ResultSummary>,
-    /// What a mutating tool call did to the conversation's own worktree — files created, updated
-    /// and removed, lines added and removed, and the commit that recorded it. `None` for a read,
-    /// for every non-`tool` role, and for a call whose codebase has no conversation worktree.
-    ///
-    /// A sibling of `result_summary` rather than a field inside it: it describes the worktree, not
-    /// the tool's answer, and `SHELL` / `AWAIT` change files their own summaries never mention.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub worktree_change: Option<tddy_subagent_worktree::WorktreeChange>,
-}
-
-/// Cut `text` to [`MESSAGE_PREVIEW_CHARS`], marking that it was cut.
-///
-/// Counted in `char`s, not bytes: a byte slice through a multi-byte character panics.
-pub fn preview_of(text: &str) -> String {
-    let total = text.chars().count();
-    if total <= MESSAGE_PREVIEW_CHARS {
-        return text.to_string();
-    }
-    let kept: String = text.chars().take(MESSAGE_PREVIEW_CHARS - 1).collect();
-    format!("{kept}…")
-}
-
-impl Transcript {
-    /// Append a caller-provided tool call and its result as history: an `assistant` message
-    /// carrying the call, then a `tool` message carrying the caller's result, each with a minted
-    /// id — in the same shape a real call would have appeared in, so the model reading the
-    /// history cannot tell a replaced call from one it made.
-    ///
-    /// Append-only by design (the yielded conversation's own history is untouched — the failed
-    /// call stays, and the model sees both it and the operator's fix): nothing here rewrites or
-    /// removes what the conversation already holds.
-    ///
-    /// Returns the minted ids, the assistant message's then the tool message's — the anchors a
-    /// caller names to a later rewind.
-    pub(crate) fn append_replacement(
-        &mut self,
-        replacement: &super::replacement::Replacement,
-    ) -> (MessageId, MessageId) {
-        // The call's id is minted here, not taken from a provider: this call never reached one.
-        // It draws on the transcript's own rising ordinal — the uniqueness source `MessageId`
-        // documents — and the `call_replacement` spelling is not one a provider's `call_<n>`
-        // minting produces, so a later model-issued call cannot collide with it.
-        let call_id = format!("call_replacement_{}", self.next_ordinal);
-        let call_message_id = self.push(ChatMessage::assistant(
-            // No prose: the caller supplied the call, and there was no model turn to write any.
-            None,
-            Some(vec![ToolCall {
-                id: call_id.clone(),
-                call_type: "function".to_string(),
-                function: ToolCallFunction {
-                    name: replacement.tool.clone(),
-                    arguments: replacement.arguments.to_string(),
-                },
-            }]),
-        ));
-        // Recorded as history, not as a refusal — the caller's result is the answer the failed
-        // call should have produced, verbatim. `push` marks it non-error and leaves the summary
-        // empty: no dispatch ran, and the summary vocabulary is for the engine's own results.
-        let result_message_id = self.push(ChatMessage::tool_result(
-            replacement.result.clone(),
-            call_id,
-            replacement.tool.clone(),
-        ));
-        (call_message_id, result_message_id)
-    }
-}
+use crate::api::openai::{ChatMessage, ToolCall, ToolCallFunction};
+use crate::api::subagent::result_summary::ResultSummary;
+use crate::api::subagent::transcript::{
+    preview_of, MessageDescriptor, MessageId, MessageRole, ToolCallDescriptor,
+};
 
 /// One message, with the identity and the refusal flag the chat protocol has nowhere to put.
 struct TranscriptEntry {
@@ -285,7 +91,7 @@ impl Transcript {
     }
 
     /// Every message, oldest first — for the readers that summarize a conversation rather than
-    /// address it ([`crate::subagent::SubagentSession::tail`], the handoff brief).
+    /// address it ([`super::SubagentSession::tail`], the handoff brief).
     pub(crate) fn iter(&self) -> impl Iterator<Item = &ChatMessage> {
         self.entries.iter().map(|entry| &entry.message)
     }
@@ -333,17 +139,16 @@ impl Transcript {
     pub(crate) fn commit_kept_by(
         &self,
         id: &MessageId,
-    ) -> Result<super::worktree_reset::ResetTarget, RewindError> {
+    ) -> Result<crate::api::subagent::worktree_reset::ResetTarget, RewindError> {
         let keep_through = self.last_kept_by(id)?;
         let commit = self.entries[..=keep_through]
             .iter()
             .rev()
             .find_map(|entry| entry.worktree_change.as_ref()?.commit.clone());
-        Ok(
-            commit.map_or(super::worktree_reset::ResetTarget::Base, |commit| {
-                super::worktree_reset::ResetTarget::Commit(commit)
-            }),
-        )
+        Ok(commit.map_or(
+            crate::api::subagent::worktree_reset::ResetTarget::Base,
+            |commit| crate::api::subagent::worktree_reset::ResetTarget::Commit(commit),
+        ))
     }
 
     /// Discard every message after `id`, so the conversation continues from there.
@@ -383,6 +188,49 @@ impl Transcript {
         }
         Ok(keep_through)
     }
+
+    /// Append a caller-provided tool call and its result as history: an `assistant` message
+    /// carrying the call, then a `tool` message carrying the caller's result, each with a minted
+    /// id — in the same shape a real call would have appeared in, so the model reading the
+    /// history cannot tell a replaced call from one it made.
+    ///
+    /// Append-only by design (the yielded conversation's own history is untouched — the failed
+    /// call stays, and the model sees both it and the operator's fix): nothing here rewrites or
+    /// removes what the conversation already holds.
+    ///
+    /// Returns the minted ids, the assistant message's then the tool message's — the anchors a
+    /// caller names to a later rewind.
+    pub(crate) fn append_replacement(
+        &mut self,
+        replacement: &crate::api::subagent::replacement::Replacement,
+    ) -> (MessageId, MessageId) {
+        // The call's id is minted here, not taken from a provider: this call never reached one.
+        // It draws on the transcript's own rising ordinal — the uniqueness source `MessageId`
+        // documents — and the `call_replacement` spelling is not one a provider's `call_<n>`
+        // minting produces, so a later model-issued call cannot collide with it.
+        let call_id = format!("call_replacement_{}", self.next_ordinal);
+        let call_message_id = self.push(ChatMessage::assistant(
+            // No prose: the caller supplied the call, and there was no model turn to write any.
+            None,
+            Some(vec![ToolCall {
+                id: call_id.clone(),
+                call_type: "function".to_string(),
+                function: ToolCallFunction {
+                    name: replacement.tool.clone(),
+                    arguments: replacement.arguments.to_string(),
+                },
+            }]),
+        ));
+        // Recorded as history, not as a refusal — the caller's result is the answer the failed
+        // call should have produced, verbatim. `push` marks it non-error and leaves the summary
+        // empty: no dispatch ran, and the summary vocabulary is for the engine's own results.
+        let result_message_id = self.push(ChatMessage::tool_result(
+            replacement.result.clone(),
+            call_id,
+            replacement.tool.clone(),
+        ));
+        (call_message_id, result_message_id)
+    }
 }
 
 /// A rewind naming a message the conversation does not hold.
@@ -403,7 +251,8 @@ impl std::fmt::Display for RewindError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::openai::{ToolCall, ToolCallFunction};
+    use crate::api::openai::{ToolCall, ToolCallFunction};
+    use crate::api::subagent::transcript::MESSAGE_PREVIEW_CHARS;
 
     fn a_tool_call(name: &str) -> ToolCall {
         ToolCall {

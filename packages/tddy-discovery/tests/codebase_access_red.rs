@@ -7,7 +7,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use tddy_discovery::subagent::CodebaseAccess;
+use tddy_discovery::subagent::{CodebaseAccess, CodebaseAccessExt};
 
 type RecordedCalls = Arc<Mutex<Vec<(String, serde_json::Value)>>>;
 

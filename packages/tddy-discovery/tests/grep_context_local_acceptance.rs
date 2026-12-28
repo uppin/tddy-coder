@@ -7,7 +7,9 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § Tool set (Grep context)
 
-use tddy_discovery::subagent::{CodebaseAccess, GrepContext, GREP_CONTEXT_LINE_CEILING};
+use tddy_discovery::subagent::{
+    CodebaseAccess, CodebaseAccessExt, GrepContext, GREP_CONTEXT_LINE_CEILING,
+};
 use tempfile::TempDir;
 
 const A_FILE_BODY: &str = "line 1\nlet match_here = 1;\nline 3\nline 4\n";
