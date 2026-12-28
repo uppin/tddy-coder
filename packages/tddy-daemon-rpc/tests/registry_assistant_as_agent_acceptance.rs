@@ -213,6 +213,7 @@ async fn a_daemon_with_a_registry() -> Harness {
                 ),
             ),
             tddy_session_lifecycle::test_util::builtin_coding_agents(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_model_registry(Arc::clone(&store)),
     );

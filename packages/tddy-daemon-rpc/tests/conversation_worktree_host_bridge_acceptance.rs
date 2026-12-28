@@ -54,8 +54,6 @@ fn a_daemon_with_a_git_session() -> ADaemonWithAGitSession {
     let daemon = test_service(
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
     daemon.as_arc().install_sandbox_rpc_bridge();
     ADaemonWithAGitSession {

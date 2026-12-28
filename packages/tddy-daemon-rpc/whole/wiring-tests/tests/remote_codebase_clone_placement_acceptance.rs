@@ -157,6 +157,7 @@ fn a_daemon(
         Arc::new(NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     )
 }
 
@@ -412,8 +413,11 @@ async fn a_clone_coding_agent_of_a_remote_codebase_session_opens_on_its_conversa
     let launcher = Arc::new(ALauncherRecordingTheLaunches {
         launches: Mutex::new(Vec::new()),
     });
-    let service =
-        test_service_with_coding_agent_launcher(sessions.path().to_path_buf(), launcher.clone());
+    let service = test_service_with_coding_agent_launcher(
+        sessions.path().to_path_buf(),
+        launcher.clone(),
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+    );
     let agent = service
         .list_subagents(Request::direct(ListSubagentsRequest {}))
         .await

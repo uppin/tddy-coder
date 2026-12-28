@@ -143,8 +143,11 @@ fn a_session_with_a_git_worktree() -> ACloneSession {
     let launcher = Arc::new(RecordingLauncher {
         launches: Mutex::new(Vec::new()),
     });
-    let service =
-        test_service_with_coding_agent_launcher(sessions.path().to_path_buf(), launcher.clone());
+    let service = test_service_with_coding_agent_launcher(
+        sessions.path().to_path_buf(),
+        launcher.clone(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     ACloneSession {
         service,
         worktree,

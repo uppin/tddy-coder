@@ -160,6 +160,7 @@ fn test_service_with_gate(
                 ),
             ),
             tddy_session_lifecycle::test_util::builtin_coding_agents(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_git_key_gate(gate),
     )
@@ -186,7 +187,6 @@ fn a_host_with(gate: Arc<dyn GitKeyGate>) -> (TestDaemon, tempfile::TempDir, tem
         test_config(&os_user, repos_base.path()),
         data_dir.path().to_path_buf(),
         gate,
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
     (service, data_dir, repos_base)
 }

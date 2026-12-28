@@ -276,10 +276,10 @@ impl ASession {
             true => test_service_with_coding_agent_launcher(
                 sessions.path().to_path_buf(),
                 launcher.clone(),
+                tddy_sandbox_testing::a_sandbox_ports(),
             ),
             false => test_service(
                 sessions.path().to_path_buf(),
-                tddy_sandbox_testing::a_sandbox_ports(),
                 tddy_sandbox_testing::a_sandbox_ports(),
             ),
         };
@@ -540,6 +540,7 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
                 ),
             ),
             tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents()),
     );

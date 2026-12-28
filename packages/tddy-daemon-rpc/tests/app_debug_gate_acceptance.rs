@@ -50,11 +50,8 @@ fn a_daemon_hosting_tddy_coder() -> ADaemon {
     for session_id in [SESSION_A, SESSION_B] {
         seed_session(&data_dir, session_id, TDDY_CODER_PROJECT);
     }
-    let (host, credentials) = signing_test_host(
-        data_dir.clone(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let (host, credentials) =
+        signing_test_host(data_dir.clone(), tddy_sandbox_testing::a_sandbox_ports());
     let tools = the_app_debug_tools_of(&host, &data_dir, audit.path());
     let daemon = TestDaemon::from_host(host);
     daemon.handlers().attach_app_debug(Arc::clone(&tools));
@@ -406,7 +403,6 @@ async fn a_daemon_restart_leaves_no_session_granted() {
     // When the daemon restarts: the same data directory, its tools built again from nothing
     let (host, credentials) = signing_test_host(
         before.data_dir.clone(),
-        tddy_sandbox_testing::a_sandbox_ports(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
     let audit = tempfile::tempdir().expect("no temp dir");

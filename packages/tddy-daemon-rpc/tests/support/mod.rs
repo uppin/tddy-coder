@@ -497,6 +497,7 @@ fn daemon_over_with_host_service(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         terminals,
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     let daemon = match host_service {
         Some(host_service) => {

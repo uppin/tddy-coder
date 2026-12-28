@@ -224,6 +224,7 @@ fn a_daemon(sessions_base: PathBuf, discovery: Option<LiveKitDiscoveryHandles>) 
                 )),
                 &[("claude", Path::new("/bin/cat"))],
             ),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_session_tokens(this_daemons_session_tokens().clone()),
     )

@@ -29,8 +29,6 @@ async fn answer_agent_permission_is_refused_for_an_unauthenticated_caller() {
     let service = test_service(
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -50,8 +48,6 @@ async fn answer_agent_permission_is_refused_for_a_conversation_the_session_does_
     let sessions = tempfile::tempdir().expect("sessions");
     let service = test_service(
         sessions.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
 

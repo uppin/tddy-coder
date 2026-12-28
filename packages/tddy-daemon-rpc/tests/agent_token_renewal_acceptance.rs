@@ -16,7 +16,6 @@ fn a_signing_daemon() -> (TestDaemon, SignedTestCredentials, tempfile::TempDir) 
     let (host, credentials) = signing_test_host(
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
     (TestDaemon::from_host(host), credentials, sessions)
 }

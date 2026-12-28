@@ -21,8 +21,6 @@ async fn rows_offered_for(profiles: &[(&str, &str)]) -> Vec<SubagentInfo> {
     let service = test_service(
         home.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
     service
         .list_subagents(Request::direct(ListSubagentsRequest {}))

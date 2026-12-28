@@ -75,6 +75,7 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }
 
@@ -117,11 +118,7 @@ async fn set_project_default_branch_persists_the_ref_and_list_projects_reports_i
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When — the operator sets the project's default branch to a remote branch
     service
@@ -162,11 +159,7 @@ async fn set_project_default_branch_accepts_a_slash_containing_remote_branch() {
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When
     service
@@ -193,11 +186,7 @@ async fn set_project_default_branch_rejects_an_unsafe_ref_without_mutating_the_r
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When
     let result = service
@@ -224,11 +213,7 @@ async fn set_project_default_branch_rejects_an_unknown_project() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When — no project is registered
     let result = service

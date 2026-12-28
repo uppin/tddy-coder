@@ -33,8 +33,6 @@ async fn list_exec_tools_returns_non_empty_catalog_with_valid_schemas() {
     let service = test_service(
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -111,8 +109,6 @@ async fn execute_tool_path_traversal_returns_permission_denied_status() {
     let service = test_service(
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -148,8 +144,6 @@ async fn execute_tool_unknown_tool_name_returns_is_error_not_rpc_error() {
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
     let service = test_service(
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
 
@@ -187,8 +181,6 @@ async fn execute_tool_background_shell_then_await_round_trips() {
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
     let service = test_service(
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
 
@@ -313,8 +305,6 @@ async fn execute_tool_connect_by_id_works_on_cli_session_worktree() {
     tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
     let service = test_service(
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
         tddy_sandbox_testing::a_sandbox_ports(),
     );
 

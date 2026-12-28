@@ -111,6 +111,7 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }
 
@@ -138,8 +139,6 @@ async fn add_project_to_host_locally_clones_and_persists_the_row_reusing_the_giv
     let service = test_service(
         test_config(&os_user, repos_base.path()),
         data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -201,8 +200,6 @@ async fn add_project_to_host_is_idempotent_when_the_project_id_already_exists_on
     let service = test_service(
         test_config(&os_user, repos_base.path()),
         data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When — adding the same project_id again
@@ -241,8 +238,6 @@ async fn add_project_to_host_rejects_an_empty_project_id() {
     let service = test_service(
         test_config(&os_user, repos_base.path()),
         data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When

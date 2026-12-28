@@ -214,6 +214,7 @@ livekit:
                 )),
                 &[("claude", std::path::Path::new("/bin/cat"))],
             ),
+            tddy_sandbox_testing::a_sandbox_ports(),
         ), // A claude-cli start resolves its agent before it asks for its stack parent: the stub keeps
            // the host's own `claude` (or its absence, on CI) out of a test about the parent.,
     );

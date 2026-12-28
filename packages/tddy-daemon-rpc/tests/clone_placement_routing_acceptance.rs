@@ -176,8 +176,11 @@ fn a_session() -> ASession {
         launches: Mutex::new(Vec::new()),
     });
     std::fs::create_dir_all(&launcher.dir).expect("launcher dir");
-    let service =
-        test_service_with_coding_agent_launcher(sessions.path().to_path_buf(), launcher.clone());
+    let service = test_service_with_coding_agent_launcher(
+        sessions.path().to_path_buf(),
+        launcher.clone(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     ASession {
         service,
         worktree,

@@ -171,7 +171,6 @@ fn a_session_offering_a_headless_claude() -> AHeadlessSession {
         test_host(
             sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
-            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_approval_routes(Arc::clone(&routes))
         .with_coding_agent_launcher(launcher),

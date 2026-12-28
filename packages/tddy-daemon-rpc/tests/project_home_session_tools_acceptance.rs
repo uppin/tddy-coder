@@ -185,6 +185,7 @@ async fn a_claude_capable_project_home_world() -> World {
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", std::path::Path::new("/bin/cat"))],
         ),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     let service = TestDaemon::from_host(host);
     service.as_arc().install_sandbox_rpc_bridge();

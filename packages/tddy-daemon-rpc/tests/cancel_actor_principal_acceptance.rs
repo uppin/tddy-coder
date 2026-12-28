@@ -165,6 +165,7 @@ async fn a_conversation_paused_on_a_permission_request() -> PausedConversation {
     let (service, credentials) = signing_test_service_with_coding_agent_launcher(
         sessions.path().to_path_buf(),
         ScenarioLauncher::new(&launcher_dir),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     let agent_id = service

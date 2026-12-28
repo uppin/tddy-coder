@@ -88,6 +88,7 @@ fn test_service(
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }
 
@@ -154,7 +155,6 @@ async fn list_projects_awaits_an_async_peer_source_on_a_current_thread_runtime()
         tempfile::tempdir().unwrap().path().to_path_buf(),
         &os_user,
         Arc::new(AsyncPeerProjectsSource),
-        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When

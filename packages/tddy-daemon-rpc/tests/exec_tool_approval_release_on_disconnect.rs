@@ -60,7 +60,6 @@ async fn a_disconnected_clients_parked_approval_is_released_not_left_until_close
     let host = test_host(
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_approval_routes(Arc::clone(&routes));
     let service = Arc::new(ExecToolServiceImpl::new(Arc::new(

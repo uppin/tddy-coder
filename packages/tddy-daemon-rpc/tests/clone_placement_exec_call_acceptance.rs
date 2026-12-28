@@ -183,8 +183,11 @@ fn a_managed_session() -> AManagedSession {
     tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
         .expect("write metadata");
     let launcher = RecordingLauncher::new();
-    let service =
-        test_service_with_coding_agent_launcher(sessions.path().to_path_buf(), launcher.clone());
+    let service = test_service_with_coding_agent_launcher(
+        sessions.path().to_path_buf(),
+        launcher.clone(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     AManagedSession {
         service,
         worktree,

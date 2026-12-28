@@ -77,6 +77,7 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     ))
 }
 
@@ -138,11 +139,7 @@ async fn assigning_an_account_to_a_project_persists_it_and_list_projects_carries
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user, PROJECT_ID);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When
     let assigned = service
@@ -196,11 +193,7 @@ async fn a_project_nobody_assigned_an_account_to_is_listed_as_unassigned() {
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user, PROJECT_ID);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When
     let listed = service
@@ -228,11 +221,7 @@ async fn assigning_a_new_set_replaces_the_previous_assignments_rather_than_mergi
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user, PROJECT_ID);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
     service
         .set_project_accounts(Request::direct(a_set_request(vec![an_assignment(
             "github",
@@ -266,11 +255,7 @@ async fn two_accounts_at_one_provider_are_refused_and_the_stored_set_is_untouche
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user, PROJECT_ID);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
     service
         .set_project_accounts(Request::direct(a_set_request(vec![an_assignment(
             "github",
@@ -311,11 +296,7 @@ async fn assigning_accounts_to_one_project_leaves_every_other_project_unassigned
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user, PROJECT_ID);
     given_a_registered_project(data_dir.path(), &os_user, OTHER_PROJECT_ID);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When — only one of them is assigned an account
     service
@@ -338,11 +319,7 @@ async fn assigning_accounts_to_a_project_this_daemon_does_not_know_is_not_found(
     // Given — no project is registered
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When
     let result = service
@@ -363,11 +340,7 @@ async fn assigning_accounts_without_a_valid_session_is_unauthenticated() {
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     given_a_registered_project(data_dir.path(), &os_user, PROJECT_ID);
-    let service = test_service(
-        test_config(&os_user),
-        data_dir.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    let service = test_service(test_config(&os_user), data_dir.path().to_path_buf());
 
     // When
     let result = service
