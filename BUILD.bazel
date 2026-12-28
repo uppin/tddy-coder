@@ -279,6 +279,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-actions/api",
     "tddy-actions/contract",
     "tddy-actions/testing",
+    "tddy-agent-backend/api",
     "tddy-automations/api",
     "tddy-build/api",
     "tddy-build/proto",
