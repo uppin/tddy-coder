@@ -20,7 +20,7 @@ use std::sync::Mutex;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::Status;
-use tddy_sandbox::{ContextEntry, ContextManifest};
+use tddy_sandbox_api::api::{ContextEntry, ContextManifest};
 use tddy_session_files::context_sync::{ContextSource, ContextSyncer};
 use tddy_session_lifecycle::split_session::build_split_context_dir_on;
 
@@ -145,14 +145,14 @@ impl ContextSource for ACodebaseHost {
         let links = self.links.lock().expect("lock");
         let file_entries = files.iter().map(|(rel_path, bytes)| ContextEntry {
             rel_path: rel_path.clone(),
-            sha256: tddy_sandbox::sha256_hex(bytes),
+            sha256: tddy_sandbox_api::api::sha256_hex(bytes),
             size_bytes: bytes.len() as u64,
             symlink_target: None,
         });
         // A link carries no bytes; its identity is where it points, so retargeting it moves its hash.
         let link_entries = links.iter().map(|(rel_path, target)| ContextEntry {
             rel_path: rel_path.clone(),
-            sha256: tddy_sandbox::sha256_hex(target.as_bytes()),
+            sha256: tddy_sandbox_api::api::sha256_hex(target.as_bytes()),
             size_bytes: 0,
             symlink_target: Some(target.clone()),
         });
@@ -259,7 +259,7 @@ fn the_populated_claude_md_still_opens_with_the_managed_codebase_preamble() {
     let claude_md = read(&context_dir, "CLAUDE.md");
     assert!(
         claude_md.starts_with(
-            tddy_sandbox::managed_codebase_preamble(
+            tddy_sandbox_api::api::managed_codebase_preamble(
                 &[],
                 &[
                     std::path::PathBuf::from("CLAUDE.md"),
@@ -949,7 +949,7 @@ fn a_guidance_file_served_under_a_redundant_dot_slash_still_leads_with_the_pream
     let claude_md = read(&context_dir, "CLAUDE.md");
     assert!(
         claude_md.starts_with(
-            tddy_sandbox::managed_codebase_preamble(
+            tddy_sandbox_api::api::managed_codebase_preamble(
                 &[],
                 &[
                     std::path::PathBuf::from("CLAUDE.md"),

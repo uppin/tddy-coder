@@ -27,7 +27,7 @@ test //packages/tddy-daemon-kernel:test-x11vnc_binary_resolution
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-approval_round_trip_through_the_tool_client
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_codebase_clone_placement_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-async_start_acceptance
-test //packages/tddy-daemon-rpc:nonhermetic-test-in_jail_conversation_acceptance
+test //packages/tddy-daemon-rpc/whole/wiring-tests:nonhermetic-test-in_jail_conversation_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-orchestrator_reach_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-sandboxed_codebase_seatbelt_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-settling_git_key_gate_acceptance

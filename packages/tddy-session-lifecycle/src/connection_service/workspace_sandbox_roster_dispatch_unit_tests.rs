@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
-use tddy_sandbox::SandboxError;
+use tddy_sandbox_api::api::SandboxError;
 use tddy_service::proto::exec_tools::ExecuteToolResponse;
 
 const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a44";

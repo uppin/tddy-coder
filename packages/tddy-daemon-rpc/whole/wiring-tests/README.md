@@ -8,4 +8,7 @@ edge to `tddy-session-tool-client`'s implementation (`P147` cut):
 - `approval_round_trip_through_the_tool_client.rs` drives `request_approval_via_rpc_transport`
   against an in-process `ExecToolService`.
 - `remote_codebase_clone_placement_acceptance.rs` drives `conversation_worktree` and
-  `diff_conversation_worktree` over the daemon's `/rpc` HTTP relay to a codebase host.
+  `diff_conversation_worktree` over the daemon's `/rpc` HTTP relay to a codebase host. `-in-jail-conversation-acceptance` drives an in-jail `tddy-sandbox-runner --stdio` and the
+  daemon's conversation RPCs through the jail's tool-IPC socket: it needs the sandbox
+  implementation (`SandboxHandle`, the egress-log diagnostics) and a real Seatbelt jail, which
+  `tddy-daemon-rpc` itself may not depend on (`T62` cut).

@@ -23,7 +23,7 @@ use tddy_remote_shell::{
     ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
     ShellAddress, StreamedExec,
 };
-use tddy_sandbox::SandboxError;
+use tddy_sandbox_api::api::SandboxError;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_task::TaskRegistry;
