@@ -30,7 +30,10 @@ tonic = "0.12"
 portable-pty = "0.9"
 # `pty_relay`'s connectrpc client: unary POSTs plus one envelope-framed streaming read.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# Becoming another OS user: account resolution, the privilege drop, and the per-user
+# `~/.tddy/config.yaml` read (`#flat-ports` p10). A library, so this subsystem crate names no
+# deep module's implementation.
+tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

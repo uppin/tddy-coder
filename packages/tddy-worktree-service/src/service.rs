@@ -11,9 +11,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::{SessionUserResolver, UserDirs};
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::worktree::{
     CalculateWorktreeSizeRequest, CalculateWorktreeSizeResponse, CleanWorktreeRequest,
@@ -92,6 +91,13 @@ pub struct WorktreeServiceImpl {
     pull_requests: Arc<OnceLock<Arc<dyn SessionPullRequests>>>,
     /// Settles a remote's SSH key before Pull and Push run git (`#key-unlock` 5/7).
     git_key_gate: Option<Arc<dyn crate::git_key_gate::GitKeyGate>>,
+    /// The per-user path layout (`#flat-ports` p10): the kernel's real resolver, built and
+    /// injected by the wiring crate.
+    user_dirs: Arc<dyn UserDirs>,
+    /// The daemon's own routing id, resolved once by the wiring that built this service
+    /// (`tddy_daemon_kernel::daemon_identity::local_instance_id_for_config`) — host-local paths
+    /// key on it.
+    daemon_instance_id: String,
 }
 
 mod git_key_gate;
@@ -105,6 +111,7 @@ mod host;
 /// project whose checkout is missing on disk is `InvalidArgument`.
 pub fn project_main_repo_on_host(
     fs: &dyn tddy_fs_contract::Fs,
+    user_dirs: &dyn UserDirs,
     tddy_data_dir: &std::path::Path,
     os_user: &str,
     local_id: &str,
@@ -113,7 +120,8 @@ pub fn project_main_repo_on_host(
     if project_id.is_empty() {
         return Err(Status::invalid_argument("project_id is required"));
     }
-    let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
+    let projects_dir = user_dirs
+        .projects_path_for_user(os_user, Some(tddy_data_dir))
         .ok_or_else(|| Status::internal("could not resolve projects path"))?;
     project_storage::find_project_on(fs, &projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?

@@ -19,7 +19,10 @@ tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 tokio-stream = "0.1"
 tddy-core = { path = "../tddy-core" }
 tddy-daemon-auth = { path = "../tddy-daemon-auth" }
-tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The config values (`AppDebugToolsConfig`, `LiveUsers`) and the per-user path layout
+# (`UserDirs`, Bazel-only target — no manifest) the sources read (`#flat-ports` p10). Both
+# library material, so this subsystem crate names no deep module's implementation.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
 tddy-projects = { path = "../tddy-projects" }
 tddy-rpc = { path = "../tddy-rpc" }

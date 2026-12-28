@@ -50,7 +50,7 @@ pub use windows::{AttachedWindowStream, PageDescription, Target, WindowInfo, Win
 /// Everything the app debug tools are built from — what the composition root hands over.
 pub struct AppDebugParts {
     /// The `app_debug_tools:` section the daemon was started with (or its default).
-    pub settings: tddy_daemon_kernel::config::AppDebugToolsConfig,
+    pub settings: tddy_daemon_kernel_config::AppDebugToolsConfig,
     /// This daemon's own projects.
     pub projects: Arc<dyn ProjectSource>,
     /// This daemon's sessions, read when the operator grants one.
@@ -176,8 +176,8 @@ impl AppDebug {
     pub async fn apply_settings(
         &self,
         caller: &Caller,
-        requested: tddy_daemon_kernel::config::AppDebugToolsConfig,
-    ) -> Result<tddy_daemon_kernel::config::AppDebugToolsConfig, Refusal> {
+        requested: tddy_daemon_kernel_config::AppDebugToolsConfig,
+    ) -> Result<tddy_daemon_kernel_config::AppDebugToolsConfig, Refusal> {
         let outcome = |phase| {
             AuditRecord::base(
                 crate::audit::mint_audit_id(),

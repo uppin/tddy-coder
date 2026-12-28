@@ -16,12 +16,12 @@ use std::sync::Arc;
 
 use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::worktree::*;
 use tddy_worktree_service::project_storage::{self, ProjectData};
+use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;
 
@@ -74,7 +74,9 @@ fn a_served_worktree_capped_at(cap: u64) -> ServedWorktree {
         ],
     );
 
-    let projects_dir = projects_path_for_user(&os_user, Some(data_dir.path())).expect("projects");
+    let projects_dir = TestDataDir
+        .projects_path_for_user(&os_user, Some(data_dir.path()))
+        .expect("projects");
     let project_id = uuid::Uuid::new_v4().to_string();
     project_storage::add_project_on(
         &tddy_fs_testing::DiskFs,
@@ -133,6 +135,8 @@ fn a_service(data_dir: PathBuf, os_user: &str, max_attachment_bytes: u64) -> Wor
         data_dir,
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string())),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(TestDataDir),
+        "test-daemon".to_string(),
     )
 }
 

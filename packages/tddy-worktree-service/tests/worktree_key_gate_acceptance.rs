@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::worktree::{SessionWorktreeRequest, WorktreeService};
 use tddy_ssh_key_api::api::{KeyOperation, PromptWait, SshDestination};
@@ -121,6 +121,8 @@ fn a_session_with(gate: Arc<dyn GitKeyGate>, remote_url: Option<&str>) -> ASessi
         data_dir,
         Arc::new(|token: &str| (token == TEST_TOKEN).then(|| "testuser".to_string())),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(TestDataDir),
+        "test-daemon".to_string(),
     )
     .with_git_key_gate(gate);
     ASession {

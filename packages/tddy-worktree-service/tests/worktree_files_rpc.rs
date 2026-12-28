@@ -7,11 +7,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::worktree::*;
 use tddy_worktree_service::project_storage::{self, ProjectData};
+use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;
 
@@ -52,6 +52,8 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
         tddy_data_dir,
         user_resolver,
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(TestDataDir),
+        "test-daemon".to_string(),
     )
 }
 
@@ -90,8 +92,9 @@ struct Fixture {
 fn a_project_with_worktree(os_user: &str) -> Fixture {
     let data_dir = tempfile::tempdir().unwrap();
     let service = test_service(data_dir.path().to_path_buf(), os_user);
-    let projects_dir =
-        projects_path_for_user(os_user, Some(data_dir.path())).expect("projects dir");
+    let projects_dir = TestDataDir
+        .projects_path_for_user(os_user, Some(data_dir.path()))
+        .expect("projects dir");
 
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("main");
@@ -221,7 +224,6 @@ async fn list_worktree_directory_rejects_invalid_session() {
 async fn list_worktree_directory_unknown_project_not_found() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    projects_path_for_user(&os_user, None).expect("projects path for current user");
     let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When

@@ -296,7 +296,7 @@ fn gives_the_git_child_the_project_owners_home_rather_than_the_daemons() {
     // rather than $HOME, since a sandboxed test runner like Bazel redirects the daemon's $HOME to
     // TEST_TMPDIR while the child must still receive the owner's passwd home)
     let own_user = std::env::var("USER").expect("USER must be set");
-    let own_home = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(&own_user)
+    let own_home = tddy_daemon_kernel_privilege::resolve_pty_os_user(&own_user)
         .expect("own user must exist in passwd")
         .home_dir;
 

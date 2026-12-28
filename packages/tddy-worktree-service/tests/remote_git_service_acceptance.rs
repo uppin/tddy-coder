@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::Code;
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen};
