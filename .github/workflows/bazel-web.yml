@@ -7,6 +7,9 @@ name: Bazel web
 #   Web lint    the declaration of every package (`:types`), the type check of its tests where the
 #               package has one (`:types_tests`), and the guard over the whole graph
 #               (//tools/web-dependencies:guard_test). No Rust is compiled
+#   Web build   the dashboard bundle (//packages/tddy-web:dist), which the production desktop app
+#               embeds and the releases ship; it checks that the bundle holds its entry document and
+#               its script and style. No Rust is compiled
 #   Web tests   every target tagged `web`, of the packages that declare them. No Rust is compiled
 #   Drop superseded results
 #               deletes the cache entries that a newer one replaces (scripts/bazel-cache.ts)
@@ -70,6 +73,36 @@ jobs:
           for file in "${files[@]}"; do targets+=("//${file%/BUILD.bazel}:all"); done
           scripts/bazel-run.sh build --keep_going --build_tag_filters=types "${targets[@]}"
           scripts/bazel-run.sh test --run_under=/usr/bin/env //tools/web-dependencies:guard_test
+
+  web-build:
+    name: Web build
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # The bundle build needs Bazel's downloads, not the results of other runs.
+      - name: Take the repository cache of master
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/bazel-disk-cache
+            ~/.cache/bazel-repository-cache
+          key: bazel-changed-web-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelversion') }}-master-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bazel-changed-web-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelversion') }}-master-
+
+      - name: Build the dashboard bundle
+        run: |
+          set -euo pipefail
+          scripts/bazel-run.sh build //packages/tddy-web:dist
+          built="$(scripts/bazel-run.sh cquery --output=starlark \
+            '--starlark:expr=[f.path for f in target.files.to_list()]' //packages/tddy-web:dist)"
+          bundle="$(scripts/bazel-run.sh info execution_root)/$built"
+          test -f "$bundle/index.html"
+          ls "$bundle"/assets/*.js >/dev/null
+          ls "$bundle"/assets/*.css >/dev/null
 
   web-tests:
     name: Web tests
