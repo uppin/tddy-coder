@@ -8,3 +8,8 @@ pub mod tmux_location;
 
 #[cfg(test)]
 mod tmux_location_tests;
+
+/// FIXME: only for the measuring run of #1509, never merged. It changes this library for everything that uses it.
+pub fn measuring_run() -> &'static str {
+    "reverse dependencies"
+}
