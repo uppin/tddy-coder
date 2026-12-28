@@ -7,7 +7,6 @@ exports_files([
     "dev.supervisor.yaml",
     ".config/livekit-server.image",
     "install",
-    "scripts/test-each.ts",
     "supervisor.yaml.production",
 ])
 
@@ -37,10 +36,10 @@ filegroup(
         "install",
         "publish.sh",
         "release",
-        "scripts/bazel-bins.sh",
-        "scripts/dev-livekit.sh",
-        "scripts/dev-process.sh",
-        "scripts/package-deb.sh",
+        "//scripts:bazel-bins.sh",
+        "//scripts:dev-livekit.sh",
+        "//scripts:dev-process.sh",
+        "//scripts:package-deb.sh",
         "supervisor.yaml.production",
         "test",
         "web-dev",
@@ -364,4 +363,51 @@ genquery(
     ],
     scope = ["//packages/%s:BUILD.bazel" % name for name in FLAT_DEPENDENCY_PACKAGES],
     visibility = ["//tools/flat-dependencies:__pkg__"],
+)
+
+# The web packages that call `tddy_web_package` (bazel/web.bzl). One list feeds both the guard's
+# genquery and its JSON, so a package cannot be missing from one of them.
+WEB_PACKAGES = [
+    "tddy-chat-web",
+    "tddy-client-web",
+    "tddy-connectrpc-testkit",
+    "tddy-hosts-web",
+    "tddy-livekit-rpc-web",
+    "tddy-livekit-web",
+    "tddy-react-commons",
+    "tddy-rpc-playground-web",
+    "tddy-rpc-web",
+    "tddy-session-create-web",
+    "tddy-session-web",
+    "tddy-storybook",
+    "tddy-tauri-web",
+    "tddy-terminal-web",
+    "tddy-ui-web",
+    "tddy-web",
+    "tddy-workqueue-web",
+    "tddy-workspace-web",
+]
+
+# Every rule of the web packages with its inputs, and the node_modules link of each one
+# (//:.aspect_rules_js/node_modules/<package>@<version>), for //tools/web-dependencies:guard_test.
+genquery(
+    name = "web_package_rules",
+    expression = "kind(rule, %s) union filter('node_modules/tddy-', kind('npm_package_store', siblings(//:BUILD.bazel)))" %
+                  " + ".join(["siblings(//packages/%s:BUILD.bazel)" % name for name in WEB_PACKAGES]),
+    opts = [
+        "--output=streamed_jsonproto",
+        "--noimplicit_deps",
+        "--noproto:locations",
+        "--noproto:default_values",
+        "--proto:output_rule_attrs=testonly,tags",
+    ],
+    scope = ["//packages/%s:BUILD.bazel" % name for name in WEB_PACKAGES] + ["//:BUILD.bazel"],
+    visibility = ["//tools/web-dependencies:__pkg__"],
+)
+
+genrule(
+    name = "web-packages",
+    outs = ["web-packages.json"],
+    cmd = "printf '%s\\n' '" + json.encode(WEB_PACKAGES) + "' > $@",
+    visibility = ["//tools/web-dependencies:__pkg__"],
 )

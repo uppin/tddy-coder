@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { realGitPath } from "../../../scripts/real-git";
+import { realGitPath } from "./real-git";
 import { join } from "node:path";
 
-const REPO_ROOT = join(import.meta.dir, "../../..");
+const REPO_ROOT = join(import.meta.dir, "..");
 
 function trackedStories(): string[] {
   try {

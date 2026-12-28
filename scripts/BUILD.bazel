@@ -1,0 +1,78 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+# The link of the ambient types the scripts are type-checked with, from the pinned npm lock. The
+# web packages get theirs from their package.json devDependencies; this package has none, so the
+# link names the lock's own target and a lockfile change that moves the version fails here loudly.
+load(
+    "@@aspect_rules_js++npm+npm__at_types_bun__1.4.4__links//:defs.bzl",
+    npm_link_imported_package = "npm_link_imported_package",
+)
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+
+exports_files(
+    [
+        "bazel-bins.sh",
+        "dev-livekit.sh",
+        "dev-process.sh",
+        "package-deb.sh",
+        "test-each.ts",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# The scripts the web packages' tests import from outside their package. The type declarations of
+# each land beside the script's place in the repository, where the test's import finds them, and the
+# `js_library` puts the script itself where the test's runfiles hold it.
+# The ambient types the scripts are type-checked with, linked beside this package (the root package
+# links them for the web packages, whose `node_modules` reaches them).
+npm_link_imported_package(
+    name = "node_modules",
+    dev = True,
+)
+
+ts_project(
+    name = "types",
+    srcs = [
+        "real-git.ts",
+        "vite-prebundle.ts",
+        "web-package-boundary.ts",
+    ],
+    declaration = True,
+    emit_declaration_only = True,
+    supports_workers = 0,
+    tsconfig = {
+        "compilerOptions": {
+            "esModuleInterop": True,
+            "isolatedModules": True,
+            "lib": ["ES2022"],
+            "module": "ESNext",
+            "moduleResolution": "bundler",
+            "skipLibCheck": True,
+            "strict": True,
+            "target": "ES2022",
+            "types": ["bun"],
+        },
+    },
+    visibility = ["//visibility:public"],
+    deps = [":node_modules/@types/bun"],
+)
+
+js_library(
+    name = "real-git",
+    srcs = ["real-git.ts"],
+    visibility = ["//visibility:public"],
+    deps = [":types"],
+)
+
+js_library(
+    name = "web-package-boundary",
+    srcs = ["web-package-boundary.ts"],
+    visibility = ["//visibility:public"],
+    deps = [":types"],
+)
+
+js_library(
+    name = "vite-prebundle",
+    srcs = ["vite-prebundle.ts"],
+    visibility = ["//visibility:public"],
+    deps = [":types"],
+)

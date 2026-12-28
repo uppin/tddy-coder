@@ -7,7 +7,14 @@
 - `:declarations` adds the `package.json` to them. It is what a package that uses this one finds in
   its `node_modules`: Bazel links it there, so the compiler gets no other file of this package.
 - `:code` holds the sources, the styles and a `package.json` whose exports carry a `types` entry per
-  TypeScript file, the way a consumer of the compiled package sees it.
+  TypeScript file, the way a consumer of the compiled package sees it. Only the two packages that
+  bundle the others may depend on it.
+- `:code_for_tests` is `:code` plus the `:code_for_tests` of every package in `deps`. It is
+  `testonly`, so Bazel refuses it to anything that ships.
+- `:types_tests` type-checks the tests, the helpers, the Cypress specs and the support files, with
+  the ambient types the package's tsconfig names. It emits nothing another target uses. A package
+  whose tests are not type-clean names its backlog entry with `tests_not_type_checked` and has no
+  such target.
 - `:unit` runs the package's tests with the pinned bun and without Node. It writes JUnit XML to
   `XML_OUTPUT_FILE`, and fails when one of the package's test files did not run.
 
@@ -44,6 +51,16 @@ _TYPESCRIPT = {
         "types": [],
     },
 }
+
+# The npm package that holds each ambient type the tsconfig of a package names for its tests.
+_TEST_TYPE_PACKAGES = {
+    "bun": "@types/bun",
+    "cypress": "cypress",
+}
+
+# The packages that bundle the code of the others. They are the only ones `:code` is visible to
+# beside its own package.
+_WIRING = ["//packages/tddy-storybook:__pkg__", "//packages/tddy-web:__pkg__"]
 
 def _package_json_impl(ctx):
     out = ctx.actions.declare_file("package.json")
@@ -114,7 +131,10 @@ def _unit_impl(ctx):
         include_transitive_types = False,
         include_npm_sources = True,
     )
-    runfiles = ctx.runfiles(files = [ctx.executable.bun, ctx.file.test_each], transitive_files = code)
+    runfiles = ctx.runfiles(
+        files = [ctx.executable.bun, ctx.file.test_each] + ctx.files.reads,
+        transitive_files = code,
+    )
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
     return [DefaultInfo(executable = runner, runfiles = runfiles)]
@@ -124,15 +144,30 @@ _bun_test = rule(
     test = True,
     attrs = {
         "data": attr.label_list(providers = [JsInfo]),
-        "test_each": attr.label(default = "//:scripts/test-each.ts", allow_single_file = True),
+        "reads": attr.label_list(allow_files = True),
+        "test_each": attr.label(default = "//scripts:test-each.ts", allow_single_file = True),
         "tests": attr.label_list(allow_files = True),
         "bun": attr.label(cfg = "exec", executable = True, allow_single_file = True),
         "_runner": attr.label(default = "//bazel:bun_test.sh.tpl", allow_single_file = True),
     },
 )
 
-def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_deps = [], test_data = []):
-    """Declares the targets of one web package: `:types`, `:code` and `:unit`. Each carries the tag `web`.
+def _node_modules_link(dep):
+    """The link target that puts a web package into this package's node_modules."""
+    return ":node_modules/" + native.package_relative_label(dep).package.removeprefix("packages/")
+
+def tddy_web_package(
+        name,
+        deps = [],
+        npm_deps = [],
+        test_deps = [],
+        npm_test_deps = [],
+        test_data = [],
+        test_types = ["bun"],
+        tests_not_type_checked = None,
+        tests_not_in_tsconfig = False,
+        types_not_checked = None):
+    """Declares the targets of one web package: `:types`, `:code`, `:code_for_tests`, `:types_tests` and `:unit`. Each carries the tag `web`.
 
     Args:
       name: the package's name in `package.json`.
@@ -140,67 +175,146 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
       npm_deps: the npm packages its code uses.
       test_deps: the web packages only its tests use, by label of their package.
       npm_test_deps: the npm packages only its tests use.
-      test_data: files its tests read that are outside the package.
+      test_data: files its tests read that are outside the package; the type check of the tests
+        reads them too.
+      test_types: the ambient types its tsconfig names for the tests; each maps to an npm package.
+      tests_not_type_checked: the `docs/dev/todo/` record of a package whose tests are not type-clean
+        today; it gets no `:types_tests`.
+      tests_not_in_tsconfig: the package's tsconfig does not include its tests (they are not
+        type-checked today), so it gets no `:types_tests`.
+      types_not_checked: the `docs/dev/todo/` record of a package whose production code is not
+        type-clean today; it gets no `:types` and no `:declarations`.
     """
     npm_link_all_packages(name = "node_modules")
     web_package_json(name = "package_json", src = "package.json", bun = _BUN, tags = ["web"])
 
-    npm = [":node_modules/" + dep for dep in npm_deps]
     # The link of another web package is its build directory. It holds the declarations, and the code
     # only where a target depends on `:code` as well.
-    links = [":node_modules/" + native.package_relative_label(dep).package.removeprefix("packages/") for dep in deps]
-    only_tests = ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-utils/**"]
+    links = [_node_modules_link(dep) for dep in deps]
+    test_links = [_node_modules_link(dep) for dep in test_deps]
+    only_tests = [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx",
+        "src/test-utils/**",
+        "scripts/**/*.test.ts",
+        "scripts/**/*.test.tsx",
+    ]
     sources = native.glob(
-        ["src/**/*.ts", "src/**/*.tsx"],
+        ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "scripts/**/*.tsx"],
         exclude = only_tests + ["src/**/*.stories.ts", "src/**/*.stories.tsx"],
         allow_empty = True,
     )
 
-    ts_project(
-        name = "types",
-        srcs = sources,
-        declaration = True,
-        emit_declaration_only = True,
-        supports_workers = 0,
-        tags = ["web"],
-        tsconfig = _TYPESCRIPT,
-        visibility = ["//visibility:public"],
-        deps = links + npm,
-    )
+    if types_not_checked == None:
+        ts_project(
+            name = "types",
+            srcs = sources,
+            declaration = True,
+            emit_declaration_only = True,
+            supports_workers = 0,
+            tags = ["web"],
+            tsconfig = _TYPESCRIPT,
+            visibility = ["//visibility:public"],
+            deps = _without_duplicates(links + npm_links(npm_deps)),
+        )
 
-    js_library(
-        name = "declarations",
-        srcs = [":package_json"],
-        tags = ["web"],
-        visibility = ["//visibility:public"],
-        deps = [":types"],
-    )
+        js_library(
+            name = "declarations",
+            srcs = [":package_json"],
+            tags = ["web"],
+            visibility = ["//visibility:public"],
+            deps = [":types"],
+        )
 
+    # The code, and what only the tests of the packages that use this one may reach: `:code` of the
+    # packages in `deps` is for the bundlers alone, `:code_for_tests` is for tests.
     js_library(
         name = "code",
         srcs = sources + native.glob(["src/**/*.css"], allow_empty = True) + [":package_json"],
         tags = ["web"],
-        visibility = ["//visibility:public"],
-        deps = [dep + ":code" for dep in deps] + links + npm,
+        visibility = _WIRING,
+        deps = _without_duplicates(links + npm_links(npm_deps)),
     )
 
-    # The tests, and what only they need, so that `:code` does not hand it to the packages that use this
-    # one. A `js_library` copies its files next to the package's node_modules. bun looks for a package
-    # there, and not beside the file in the checkout, where only `bun install` puts one.
+    js_library(
+        name = "code_for_tests",
+        testonly = True,
+        tags = ["web"],
+        visibility = ["//visibility:public"],
+        deps = [":code"] + [dep + ":code_for_tests" for dep in deps],
+    )
+
+    # The tests, and what only they need, so that `:code` does not hand it to the packages that use
+    # this one. A `js_library` copies its files next to the package's node_modules. bun looks for a
+    # package there, and not beside the file in the checkout, where only `bun install` puts one.
     tests = native.glob(only_tests + ["test-utils/**"], allow_empty = True)
+
+    if tests_not_type_checked == None and not tests_not_in_tsconfig and tests:
+        type_test_npm = npm_links(npm_deps + npm_test_deps + _npm_type_packages(test_types))
+        ts_project(
+            name = "types_tests",
+            srcs = sources + tests + native.glob(
+                [
+                    "src/**/*.stories.ts",
+                    "src/**/*.stories.tsx",
+                    "cypress/**/*.ts",
+                    "cypress/**/*.tsx",
+                    ".storybook/**/*.ts",
+                    ".storybook/**/*.tsx",
+                ],
+                allow_empty = True,
+            ),
+            no_emit = True,
+            supports_workers = 0,
+            tags = ["web"],
+            testonly = True,
+            tsconfig = {"compilerOptions": _test_compiler_options(test_types)},
+            visibility = ["//visibility:public"],
+            deps = _without_duplicates(links + test_links + test_data + type_test_npm),
+        )
+
+    if not tests:
+        return
+
     js_library(
         name = "unit_code",
         testonly = True,
-        srcs = tests + native.glob(["bunfig.toml"], allow_empty = True),
-        data = test_data,
+        srcs = tests + native.glob(
+            ["bunfig.toml", "cypress/**/*.ts", "cypress/**/*.tsx"],
+            allow_empty = True,
+        ),
         tags = ["web"],
-        deps = [dep + ":code" for dep in test_deps] + [":node_modules/" + dep for dep in npm_test_deps],
+        deps = _without_duplicates(npm_links(npm_test_deps) + test_links),
     )
 
+    # The one way code of another package reaches a test: `:code_for_tests` of this package and of
+    # the packages in `test_deps`.
     _bun_test(
         name = "unit",
         bun = _BUN,
-        data = [":code", ":unit_code"],
+        data = [":code_for_tests"] + [dep + ":code_for_tests" for dep in test_deps] + [":unit_code"],
+        reads = test_data,
         tags = ["web"],
         tests = tests,
     )
+
+def npm_links(names):
+    """The link targets of npm packages, by name in `package.json`."""
+    return [":node_modules/" + name for name in names]
+
+def _without_duplicates(labels):
+    """The labels once each: a package can be in `deps` and `npm_test_deps` at once."""
+    return list({label: None for label in labels}.keys())
+
+def _npm_type_packages(test_types):
+    """The npm packages of the ambient types the tests are type-checked with."""
+    unknown = [kind for kind in test_types if kind not in _TEST_TYPE_PACKAGES]
+    if unknown:
+        fail("tddy_web_package: unknown test type(s) %s; the known ones are %s" % (unknown, sorted(_TEST_TYPE_PACKAGES.keys())))
+    return [_TEST_TYPE_PACKAGES[kind] for kind in test_types]
+
+def _test_compiler_options(test_types):
+    """The production compiler options with the ambient types of the tests added."""
+    options = dict(_TYPESCRIPT["compilerOptions"])
+    options["types"] = list(test_types)
+    return options

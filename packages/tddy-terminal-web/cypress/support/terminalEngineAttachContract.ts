@@ -4,7 +4,7 @@
  * browser. Every scroll position asserted here counts from the top of the buffer.
  */
 
-import type { TerminalEngineFactory, TerminalEngineOptions } from "./TerminalEngine";
+import type { TerminalEngineFactory, TerminalEngineOptions } from "../../src/engine/TerminalEngine";
 import { DEFAULT_OPTIONS, OpenEngine, anOpenEngine, eventually, numberedLines } from "./terminalEngineContractHarness";
 
 /**

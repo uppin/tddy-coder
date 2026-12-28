@@ -12,8 +12,8 @@ too ([§ Lint](#lint)), and the required `Rust tests` and `Rust lint` checks are
 ([§ CI](#ci)). `Cargo.toml` and `Cargo.lock` stay the source of the crate graph (crate_universe reads
 them). Bazel needs no nix shell.
 
-**The web packages are joining it**: `tddy-react-commons` builds, type-checks and tests with Bazel
-([§ The web packages](#the-web-packages)); the rest of them, and the bundles, are still to come.
+**The web packages are on it**: every one of them builds, type-checks and tests with Bazel
+([§ The web packages](#the-web-packages)); the bundles are still to come.
 
 Writing a crate's `BUILD.bazel`, and every lesson learned doing it, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the

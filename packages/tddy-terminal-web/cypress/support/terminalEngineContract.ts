@@ -6,7 +6,7 @@
  * Every scroll position asserted here counts from the top of the buffer.
  */
 
-import type { TerminalEngineFactory, TerminalEngineOptions } from "./TerminalEngine";
+import type { TerminalEngineFactory, TerminalEngineOptions } from "../../src/engine/TerminalEngine";
 import { OpenEngine, anOpenEngine, eventually } from "./terminalEngineContractHarness";
 import { describeTerminalEngineAttach } from "./terminalEngineAttachContract";
 
