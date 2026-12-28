@@ -128,7 +128,7 @@ Wave 3 has a repoint step (3f) rather than a "verify the restack happened" step.
 restack; there isn't one.
 
 **2. The merge gate depends on whether the PR is in a registered stack.** `master` carries a ruleset
-requiring the Rust checks, so a PR is blocked until they pass. A **registered stack** lands with
+requiring the Rust checks and `Generated code`, so a PR is blocked until they pass. A **registered stack** lands with
 `gh stack merge <N>` (3d); the comment gate `.github/workflows/automerge.yml` is for a standalone PR or
 an unregistered chain and **fails on a stack member**. Both merge **squashed**.
 
@@ -588,10 +588,10 @@ report-and-stop unless it is a hard stop.
 
 | Check | Runs | Typical cause of red |
 |---|---|---|
-| `Rust lint` | `scripts/bazel-lint.sh` over everything | a formatting finding (mechanical), or a genuine clippy finding. Do not `#[allow]` past one without saying why |
-| `Rust build` | `scripts/bazel-bins.sh`: the shipped binaries, built with Bazel (`.github/workflows/ci.yml`) | a binary that does not build with `-c opt` |
-| `Rust tests` | the Bazel test shards (`.github/workflows/bazel.yml`) | change-caused failures; a test that cannot start the workspace binary it shells out to |
-| `web / <package> tests` (one per JS workspace package, only those the PR affects) | that package's `bun install --frozen-lockfile`, its build, `test:ci` and `cypress:component:ci` | a stale `bun.lock` under `--frozen-lockfile`; a component spec; a failed `changes` job (the check fails rather than skips) |
+| `Rust lint` | Clippy and rustfmt over the changed Rust targets (`.github/workflows/bazel.yml`) | a formatting finding (mechanical), or a genuine clippy finding. Do not `#[allow]` past one without saying why |
+| `Rust build` | the job that compiles what the lint and the tests need (`bazel.yml`) | code that does not compile |
+| `Rust tests` | the Bazel test shards (`bazel.yml`) | change-caused failures; a test that cannot start the workspace binary it shells out to |
+| `Generated code` | the tests of the CI scripts, and the committed `*_pb.ts` against their protos (`ci.yml`) | a `.proto` changed without `scripts/generated-code.sh write`; a stale `Cargo.lock` or `bun.lock`; a script test that reads a file the PR changed |
 
 The non-hermetic suites (LiveKit, QEMU, the jail capabilities) build hermetically in the Bazel run and run when their capability is named ([bazel.md § Non-hermetic tests](../../docs/dev/guides/bazel.md#non-hermetic-tests)). `VM boot control` (`.github/workflows/vm-tests.yml`) also runs but is **not required** — deliberately,
 because a QEMU flake would block every merge. Report a red one; do not treat it as a gate.

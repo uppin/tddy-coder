@@ -7,6 +7,8 @@ import { join } from "node:path";
  * Bazel is what the required Rust checks run. The `master` ruleset requires `Rust tests`, `Rust lint`
  * and `Rust build` by name, whichever workflow they come from: they are the results of the job that builds,
  * tests and lints the changed Rust code, in bazel.yml, and no workflow runs cargo.
+ *
+ * It requires `Generated code` too, which is the result of a job in ci.yml.
  */
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
@@ -250,5 +252,40 @@ describe("around the required Rust checks", () => {
 
     // Then
     expect(excluded).toEqual([]);
+  });
+});
+
+describe("the required check `Generated code`", () => {
+  const NAME = "Generated code";
+  const theCheck = () => theOnlyJobNamed(NAME)[1];
+  const resultWith = (outcome: string) => spawnSync("bash", ["-e", "-c", stepsOf(theCheck())[0].run ?? ""], { env: { PATH: process.env.PATH, OUTCOME: outcome } }).status;
+
+  test("it is one job, which takes its result from the job that does the work, and no other job has its name", () => {
+    // When: under the required name, the skipped job of a draft would pass for the check
+    const [id, check] = theOnlyJobNamed(NAME);
+
+    // Then
+    expect(id).toBe("ci.yml:generated-code-check");
+    expect(needsOf(check)).toEqual(["gate", "generated-code"]);
+    expect(check.if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(stepsOf(check)).toHaveLength(1);
+    expect(check.env).toEqual({ OUTCOME: "${{ needs.generated-code.result }}" });
+    expect(commandsOf(workflow("ci.yml").jobs["generated-code"])).toContain("scripts/generated-code.sh check");
+  });
+
+  test.each([
+    ["success", 0],
+    ["failure", 1],
+    ["skipped", 1],
+    ["", 1],
+  ])("a job that ended '%s' makes it exit %d", (outcome, status) => {
+    expect(resultWith(outcome)).toBe(status);
+  });
+
+  test.each([
+    ["before its gate answered", ["cancelled", "cancelled"]],
+    ["while the job ran", ["success", "cancelled"]],
+  ])("a run cancelled %s leaves the required check to the other run of the commit", (_, results) => {
+    expect(checkNameOf(theCheck(), results)).toBe("Generated code (cancelled run)");
   });
 });

@@ -73,7 +73,7 @@ publisher ships, not a rebuild.
 
 The publisher (`.github/workflows/snapshot.yml`) refuses to publish unless
 every check of the ruleset's required set (`Rust lint`, `Rust build`,
-`Rust tests`, `Web build`, `Web lint`, `Web tests shard 1/3..3/3`) plus the
+`Rust tests`, `Generated code`, `Web build`, `Web lint`, `Web tests shard 1/3..3/3`) plus the
 packaging checks (`Snapshot package (<triple>)` and `Snapshot desktop
 (<triple>)` per platform) concluded `success` on that SHA. A binary that does
 not load, or a desktop bundle that does not build, fails the run and nothing is

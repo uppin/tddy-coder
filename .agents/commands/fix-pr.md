@@ -125,7 +125,8 @@ Scope rules:
 
 ## Step 3: Collect workstream B — checks, without waiting for the full run
 
-Every PR that is built gets four required checks, all defined in `.github/workflows/ci.yml`
+Every PR that is built gets four required checks: `Rust build`, `Rust lint` and `Rust tests` from
+`.github/workflows/bazel.yml`, and `Generated code` from `.github/workflows/ci.yml`
 (see [`docs/dev/guides/ci.md`](../../docs/dev/guides/ci.md)).
 
 **A draft is not built** unless it carries a `#forcebuild` comment — its checks report *skipped*,
