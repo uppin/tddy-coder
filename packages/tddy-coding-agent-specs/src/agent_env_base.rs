@@ -17,12 +17,9 @@ use thiserror::Error;
 
 use crate::CodingAgentSpec;
 
-/// `specs/agent-env.yaml`, embedded: the approved base set (developer, 2026-11-06).
-pub const AGENT_ENV_BASE_YAML: &str = include_str!("../specs/agent-env.yaml");
-
-/// The path [`AGENT_ENV_BASE_YAML`] is reported under.
-pub const AGENT_ENV_BASE_EMBEDDED_PATH: &str =
-    "packages/tddy-coding-agent-specs/specs/agent-env.yaml";
+// `specs/agent-env.yaml`: the embedded text lives in the `files` library, re-exported under the
+// paths every caller of this crate already uses.
+pub use tddy_coding_agent_specs_files::{AGENT_ENV_BASE_EMBEDDED_PATH, AGENT_ENV_BASE_YAML};
 
 /// Where an operator's override of the base set lives, relative to `<tddyhome>/tools`.
 pub const AGENT_ENV_BASE_OVERRIDE: &str = "agent-env/base.yaml";

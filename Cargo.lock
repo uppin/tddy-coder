@@ -12710,6 +12710,7 @@ dependencies = [
  "serde_yaml",
  "tddy-actions",
  "tddy-agent-backend",
+ "tddy-coding-agent-specs-files",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-usage",
@@ -12717,6 +12718,10 @@ dependencies = [
  "tempfile",
  "thiserror 1.0.69",
 ]
+
+[[package]]
+name = "tddy-coding-agent-specs-files"
+version = "0.1.0"
 
 [[package]]
 name = "tddy-coding-subagent"
@@ -13175,7 +13180,7 @@ dependencies = [
  "serde_json",
  "tddy-actions",
  "tddy-build",
- "tddy-coding-agent-specs",
+ "tddy-coding-agent-specs-files",
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -15447,7 +15452,7 @@ dependencies = [
  "serde_json",
  "serial_test",
  "tddy-code-restructuring",
- "tddy-coding-agent-specs",
+ "tddy-coding-agent-specs-files",
  "tddy-core",
  "tddy-discovery",
  "tddy-fs-contract",

@@ -148,6 +148,11 @@
       "class": "deep_module",
       "note": "Coding agents as declared tools: the embedded agent specs, the coding_agent extension and its slot renderers"
     },
+    "tddy-coding-agent-specs-files": {
+      "path": "packages/tddy-coding-agent-specs/files",
+      "class": "library",
+      "note": "The coding-agent spec YAML files, embedded, and the exec tool-name lists: text only, no I/O; the spec crate re-exports it"
+    },
     "tddy-coding-subagent": {
       "path": "packages/tddy-coding-subagent",
       "class": "deep_module",

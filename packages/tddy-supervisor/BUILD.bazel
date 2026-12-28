@@ -13,11 +13,11 @@ tddy_rust_crate(
     build_script = True,
     build_deps = ["//packages/tddy-codegen"],
     protoc = True,
-    # Reads the agent spec file names (`tddy-coding-agent-specs/specs`) and the supervisor configs at the root.
+    # Reads the agent spec file names (`tddy-coding-agent-specs/files/specs`) and the supervisor configs at the root.
     test_data = [
         "//:dev.supervisor.yaml",
         "//:supervisor.yaml.production",
-        "//packages/tddy-coding-agent-specs:specs",
+        "//packages/tddy-coding-agent-specs/files:specs",
     ],
     test_bins = {"tddy-supervisor": ":bin-tddy-supervisor"},
     # Real OS ancestor-ownership checks walk up to `/` expecting uid 0 or euid. Bazel's

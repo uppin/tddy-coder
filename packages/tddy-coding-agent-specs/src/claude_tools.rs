@@ -5,23 +5,9 @@
 //! serves, and the native tools a session withdraws. They are Claude's vocabulary, so they live
 //! with Claude's spec rather than in the jail crates, which name no agent (`#agent-tools 10/12`).
 
-/// Exec tool names served by the daemon `ExecuteTool` RPC for workspace/sandbox sessions.
-///
-/// Must stay in sync with `tddy_tool_engine::tool_catalog`.
-pub fn workspace_exec_tool_names() -> &'static [&'static str] {
-    &[
-        "Read",
-        "Write",
-        "StrReplace",
-        "Delete",
-        "Grep",
-        "Glob",
-        "Shell",
-        "Await",
-        "ReadLints",
-        "SemanticSearch",
-    ]
-}
+// The exec vocabulary a Claude launch is given: the list lives in the `files` library with the
+// spec files, re-exported under the path every caller of this crate already uses.
+pub use tddy_coding_agent_specs_files::claude_tools::workspace_exec_tool_names;
 
 /// `mcp__tddy-tools__<tool>` for each of `discovered_tools`, then `AskUserQuestion`: the allow-list
 /// of an agent whose exec tools are served by `tddy-tools`.

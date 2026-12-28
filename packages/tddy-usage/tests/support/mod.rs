@@ -155,6 +155,7 @@ pub fn the_builtin_binding(spec_file: &str) -> UsageSection {
         .parent()
         .expect("tddy-usage lives under packages/")
         .join("tddy-coding-agent-specs")
+        .join("files")
         .join("specs")
         .join(spec_file);
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));

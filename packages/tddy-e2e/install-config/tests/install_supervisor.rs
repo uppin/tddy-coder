@@ -1156,7 +1156,7 @@ fn install_migrates_the_old_spawn_policy_keys_once() {
 
 /// Every word an agent's spec file name is made of (`claude-acp` → `claude`, `acp`).
 fn coding_agent_names() -> Vec<String> {
-    let specs = repo_root().join("packages/tddy-coding-agent-specs/specs");
+    let specs = repo_root().join("packages/tddy-coding-agent-specs/files/specs");
     let mut names: Vec<String> = fs::read_dir(&specs)
         .unwrap_or_else(|error| panic!("read {}: {error}", specs.display()))
         .map(|entry| entry.expect("a spec directory entry").path())

@@ -587,7 +587,7 @@ mod placement_tests {
     #[test]
     fn a_spec_that_declares_no_placements_runs_on_the_host_and_in_a_jail() {
         // Given — claude.yaml declares no `placements`
-        let claude = the_builtin_spec("claude", include_str!("../specs/claude.yaml"));
+        let claude = the_builtin_spec("claude", crate::CLAUDE_SPEC_YAML);
 
         // When
         let admitted = (
