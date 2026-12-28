@@ -26,7 +26,7 @@ a test, run. It is not linted.** The dependents follow from the changed targets,
 that only reads a crate's files is not one of them. A crate's tests, its documentation and its Markdown outside `src/`
 have no dependents. Everything is selected when the module, the flags, `bazel/`, the root manifests
 or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
-the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
+the last commit whose own run passed, so it also covers the commits whose runs were cancelled for a newer one.
 
 **An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built
 and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it.
@@ -58,6 +58,12 @@ commit, and one cancels the other. The cancelled run reports `Rust build (cancel
 required names, in red, and they block nothing: the other run decides. A commit that has only a cancelled run cannot
 merge, because its required checks are missing. Start its run again (`gh run rerun <id>`). A job that ran into its time limit
 may count as cancelled too. The required check `Generated code` (`ci.yml`) behaves the same way.
+
+**On `master` a newer commit takes over from the one being tested.** Its run starts at once and compiles after the older
+run's compile job, which is never cancelled, because only a finished one saves the cache. Then each of its test and lint
+shards cancels the same shard of the older run and starts from the results that shard saved. The older run ends as
+cancelled, not red. **A red run on `master` can be about any commit since the last one whose own run passed.** The
+summary of the red check links that range and lists its commits.
 
 On a draft that is not built, the jobs of the required checks are skipped, and GitHub shows the name of a skipped job unevaluated: the
 checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
@@ -387,13 +393,13 @@ blocks a merge. The other jobs in this table are switched off.
   filled the runner's disk (108 GB free after the reclaim, full at action 12,172 of 12,751), so every run compiles
   every action it selects. The logs print `df -h /` before and after each build.
 - **Concurrency**: a new push to a pull request cancels the run in flight — the older result is worthless once the
-  branch moves. `master` runs queue instead, since each is the one that saves.
+  branch moves. On `master` a newer commit takes over from the one being tested ([What runs today](#what-runs-today)).
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
 `scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/rust-tests-ci.test.ts`,
-`scripts/ci-status.test.ts`, `scripts/bazel-release-check.test.ts` and `scripts/bazel-lint.test.ts`; the
-splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
-*CI script tests*.
+`scripts/superseded-master-ci.test.ts`, `scripts/ci-status.test.ts`, `scripts/bazel-release-check.test.ts` and
+`scripts/bazel-lint.test.ts`; the splitter and the report by `scripts/bazel-shards.test.ts` and
+`scripts/bazel-junit.test.ts`. All run in *CI script tests*.
 
 ## Generated code
 
