@@ -21,7 +21,7 @@ use tddy_host_service::host_lifecycle::{
 };
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_remote_shell_testing::{InMemoryShell, RemoteShell};
-use tddy_task::TaskRegistry;
+use tddy_task::{TaskRegistry, Tasks};
 
 pub const SESSION: &str = "orchestrator-1";
 pub const LAPTOP: &str = "laptop";
@@ -214,17 +214,13 @@ impl HostLifecycle for OneLifecycle {
 
     async fn start(
         &self,
-        _tasks: &TaskRegistry,
+        _tasks: &dyn Tasks,
         _by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         panic!("the roster never starts a host")
     }
 
-    async fn stop(
-        &self,
-        _tasks: &TaskRegistry,
-        _by: &str,
-    ) -> Result<StartedTask, HostLifecycleError> {
+    async fn stop(&self, _tasks: &dyn Tasks, _by: &str) -> Result<StartedTask, HostLifecycleError> {
         panic!("the roster never stops a host")
     }
 }
