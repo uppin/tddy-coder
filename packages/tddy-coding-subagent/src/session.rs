@@ -465,7 +465,8 @@ async fn open_under_hooks(
 /// Wait until the prompt ends, or until the agent asks for a permission request that no caller
 /// has answered yet — the point at which the turn yields it. The request named `deferred` is not
 /// yielded: while it is pending the turn waits for it to be answered, by the user or the caller,
-/// and then carries on as usual.
+/// and then carries on as usual. Its answer is recorded before anything that followed from it is
+/// returned: the agent may have finished, or asked for the next request, before this looks again.
 async fn settle(
     flight: &mut InFlightPrompt,
     permissions: &ParkedPermissions,
@@ -477,20 +478,134 @@ async fn settle(
     // The deferred request this turn waits on. Once its answer is recorded it is waited on no longer.
     let mut awaited = deferred;
     loop {
+        record_awaited_answer(&flight.sink, permissions, &mut awaited);
         if let Some(pending) = permissions.pending() {
             if awaited != Some(pending.request_id.as_str()) {
                 return Settled::Paused(pending);
             }
         }
         tokio::select! {
-            ended = flight.ended.as_mut() => return Settled::Ended(ended),
-            () = permissions.parked() => {}
-            () = permissions.resolved() => {
-                if let Some(request_id) = awaited.filter(|id| permissions.answered(id).is_some()) {
-                    record_answer(&flight.sink, permissions, request_id);
-                    awaited = None;
-                }
+            ended = flight.ended.as_mut() => {
+                record_awaited_answer(&flight.sink, permissions, &mut awaited);
+                return Settled::Ended(ended);
             }
+            () = permissions.parked() => {}
+            () = permissions.resolved() => {}
         }
+    }
+}
+
+/// Record the answer to the `awaited` request once it has one, and await it no longer.
+fn record_awaited_answer(
+    sink: &AcpUpdateSink,
+    permissions: &ParkedPermissions,
+    awaited: &mut Option<&str>,
+) {
+    if let Some(request_id) = awaited.filter(|id| permissions.answered(id).is_some()) {
+        record_answer(sink, permissions, request_id);
+        *awaited = None;
+    }
+}
+
+#[cfg(test)]
+mod settle_tests {
+    //! What a turn holding a deferred request records, when everything it waits for has happened before it looks
+    //! again. That is how it goes on a busy machine: the agent is faster than the waiting turn.
+
+    use super::*;
+    use tddy_agent_backend::{
+        AcpStopReason, AcpToolStatus, PermissionHandler, PermissionOptionView, PermissionRequest,
+    };
+    use tddy_discovery::subagent::PermissionAnswer;
+
+    /// A turn waits on several things at once and takes any that is ready, so one try proves nothing.
+    const TRIES: usize = 50;
+
+    fn a_request(title: &str) -> PermissionRequest {
+        PermissionRequest {
+            session_id: "session".to_string(),
+            tool_call_id: title.to_string(),
+            title: Some(title.to_string()),
+            raw_input: None,
+            kind: None,
+            options: vec![PermissionOptionView {
+                option_id: "allow-once".to_string(),
+                name: "Allow once".to_string(),
+                kind: "allow_once".to_string(),
+            }],
+        }
+    }
+
+    /// Requests of which the first was handed to the user and answered by them; returns its id too.
+    fn a_request_answered_by_the_user() -> (ParkedPermissions, String) {
+        let permissions = ParkedPermissions::default();
+        let (request_id, _decision) = permissions.park(a_request("Run cargo test"));
+        permissions.defer_to_user(&request_id);
+        let answer = PermissionAnswer::Selected {
+            request_id: request_id.clone(),
+            option_id: "allow-once".to_string(),
+        };
+        // The agent is not waiting here, which is all an error would say: the answer is recorded.
+        let _ = permissions.answer_recording(&answer, AnsweredBy::User("alice".to_string()));
+        (permissions, request_id)
+    }
+
+    /// A prompt whose result is `ended`.
+    fn a_prompt(
+        ended: impl Future<Output = Result<AcpTurnEnd, SubagentError>> + Send + 'static,
+    ) -> InFlightPrompt {
+        let updates = Arc::new(Mutex::new(Vec::new()));
+        let written = Arc::clone(&updates);
+        InFlightPrompt {
+            prompt: "Run the tests".to_string(),
+            updates,
+            sink: Arc::new(move |update| written.lock().expect("updates").push(update)),
+            ended: Box::pin(ended),
+            result: None,
+        }
+    }
+
+    fn completed_records(flight: &InFlightPrompt) -> usize {
+        let updates = flight.updates.lock().expect("updates");
+        updates
+            .iter()
+            .filter(|update| {
+                matches!(update, AcpUpdate::ToolCallRecord { status, .. } if *status == AcpToolStatus::Completed)
+            })
+            .count()
+    }
+
+    #[tokio::test]
+    async fn the_users_answer_is_recorded_when_the_agent_finished_before_the_turn_looked() {
+        for _ in 0..TRIES {
+            // Given
+            let (permissions, request_id) = a_request_answered_by_the_user();
+            let mut flight = a_prompt(std::future::ready(Ok(AcpTurnEnd {
+                stop_reason: AcpStopReason::EndTurn,
+                text: "tests pass".to_string(),
+            })));
+
+            // When
+            let settled = settle(&mut flight, &permissions, Some(&request_id)).await;
+
+            // Then
+            assert!(matches!(settled, Settled::Ended(Ok(_))));
+            assert_eq!(completed_records(&flight), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_users_answer_is_recorded_when_the_agent_asked_again_before_the_turn_looked() {
+        // Given
+        let (permissions, request_id) = a_request_answered_by_the_user();
+        let (next_id, _decision) = permissions.park(a_request("Run cargo clippy"));
+        let mut flight = a_prompt(std::future::pending());
+
+        // When
+        let settled = settle(&mut flight, &permissions, Some(&request_id)).await;
+
+        // Then
+        assert!(matches!(settled, Settled::Paused(pending) if pending.request_id == next_id));
+        assert_eq!(completed_records(&flight), 1);
     }
 }
