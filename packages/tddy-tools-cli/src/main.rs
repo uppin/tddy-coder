@@ -15,6 +15,10 @@ use tddy_tools::{
     send_cli, session_hook,
 };
 
+mod build_engine;
+
+use build_engine::local_build_engine;
+
 #[derive(Parser)]
 #[command(name = "tddy-tools")]
 #[command(
@@ -487,59 +491,4 @@ fn agent_models_catalog(
             AgentModels { names, source }
         })
         .collect())
-}
-
-/// The engine the `build` / `build-list` subcommands run on: the built-ins with
-/// `<tddyhome>/tools` overrides, read against this process, resolving against the host's
-/// `ProcessToolHost`. A `sandbox: true` action, or every action of a `--hermetic` run, is
-/// jailed under `<tddyhome>/build-jails` by the daemon sandbox's `DaemonActionSandbox`.
-fn local_build_engine() -> Result<std::sync::Arc<dyn tddy_build::BuildEngine>> {
-    use tddy_build::{BuildEngine as _, TddyBuildEngine};
-
-    let fs = std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>;
-    let tools = local_build_tools(Arc::clone(&fs))?;
-    Ok(std::sync::Arc::new(TddyBuildEngine::with_tools(fs, tools)))
-}
-
-/// The tools a local build resolves against: the built-ins with `<tddyhome>/tools` overrides,
-/// read against this process. A `sandbox: true` action, or every action of a `--hermetic` run,
-/// is jailed under `<tddyhome>/build-jails`.
-fn local_build_tools(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
-) -> Result<tddy_build::executor::BuildTools> {
-    let home = tddy_home()?;
-    let tools = tddy_build::executor::BuildTools::load(
-        fs.as_ref(),
-        &home.join("tools"),
-        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(Arc::clone(&fs))),
-    )
-    .map_err(|e: tddy_build::BuildError| anyhow::anyhow!(e.to_string()))?;
-    Ok(tools.with_sandbox(std::sync::Arc::new(
-        tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            home.join("build-jails"),
-        ),
-    )))
-}
-
-/// The tddy home a local build reads from: `TDDY_DATA_DIR` when it is set, else the profile default,
-/// else `$HOME/.tddy` — the rule the daemon resolves its data directory by. Absolute, because a
-/// jail's directories must be.
-fn tddy_home() -> Result<std::path::PathBuf> {
-    let home = match std::env::var_os("TDDY_DATA_DIR").filter(|dir| !dir.is_empty()) {
-        Some(dir) => std::path::PathBuf::from(dir),
-        None => match tddy_core::output::default_tddy_data_dir() {
-            Some(dir) => dir,
-            None => std::path::PathBuf::from(
-                std::env::var_os("HOME")
-                    .ok_or_else(|| anyhow::anyhow!("neither TDDY_DATA_DIR nor HOME is set"))?,
-            )
-            .join(".tddy"),
-        },
-    };
-    if home.is_absolute() {
-        Ok(home)
-    } else {
-        Ok(std::env::current_dir()?.join(home))
-    }
 }

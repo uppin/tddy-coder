@@ -1,7 +1,7 @@
 # Changeset: refactor(build): put the build engine behind a port
 
 **Date**: 2026-12-28
-**Status**: 🚧 In Progress
+**Status**: ✅ Complete
 **Type**: Refactor
 **Complexity**: 4
 **Snapshot mode:** full
@@ -114,7 +114,7 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 - [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
 - [x] Ports injected by wiring; moved tests green in their new package
 - [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [x] Guide § Metrics / § Allowlist numbers updated — the guide's metric table carries targets, not counts, and the operator rule of 2026-12-28 (now in the guide) forbids row totals: the rows cut are named by id in this changeset and the PR
+- [ ] Guide § Metrics / § Allowlist numbers updated — **dropped**: nothing in the guide changed (the guide carries targets, not counts, and the operator rule of 2026-12-28 forbids row totals), so there was nothing to update; see `## Decisions`
 
 ## Technical Changes
 
@@ -154,6 +154,11 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
   - **Moved tests' homes**: `hermetic_build_action_acceptance.rs` → `tddy-build/whole` (the existing wiring-tests part of the engine it drives); `bsp_service_acceptance.rs`, the two catalog-provider tests, the daemon BSP service tests and `tddy-coder`'s `session_catalog_populate.rs` → the new `tddy-bsp/whole` (`wiring_tests_only`, crates.json row + workspace-cargo-files + FLAT_DEPENDENCY_PACKAGES); `build_image_acceptance.rs` → `tddy-vm-build/tests` (the vm wiring). The stale labels in the other acceptance lists (`session-crates.txt`, `vm-libs.txt`, `agent-launch.txt`, the `flat-api`/`flat-deps` lists) point at the new labels, the way #1474 updated `service-clients.txt` when it moved the plugin example tests.
   - **`run_main` carries the engine**: `tddy-coder`'s registration sites take the injected engine as a parameter (`run_main`/`run_with_args`/`run_daemon`/`run_full_workflow_tui` gain one), so `tddy-coder` names only the `:api`. `tddy-demo` constructs the same plain engine and registers the moved build executor beside it, so its relayed `build`/`build-list` toolcalls keep working — a wiring node may depend on another's wiring (`tddy-coder-cli`).
   - **The VM image build's flow keeps its error order through the port**: discover → find the target → lower for the output path → build; a duplicate-id or unknown-target repo still fails before anything executes (the graph is built inside `BuildEngine::build`, where the duplicate check always lived).
+- **Wrap-phase decisions** (this stage, 2026-12-28; recorded here and in the PR's `## Decisions`):
+  - **Scope box `Guide § Metrics / § Allowlist numbers updated` unticked and dropped**: nothing in the guide changed — the guide carries targets, not counts, and the operator rule of 2026-12-28 already forbids row totals. There was nothing to update.
+  - **File-length decomposition scope**: `tddy-tools-cli/src/main.rs` (482 → 537) was the one file this PR pushed past the 500-production-line budget; decomposed in this PR (`local_build_engine`, `local_build_tools` and `tddy_home` moved verbatim to `src/build_engine.rs`; 486 after; same green). The already-oversized files this PR touched grew only parameter/injection lines (`run.rs` +3, `mount_host.rs` +7, `sandbox-app/main.rs` +5, `vm/build.rs` +1; `executor.rs` −7) — measured rows added to their standing `oversized-file-*` records, splits deferred: each is a multi-thousand-line or 500-plus module whose split is designed in its record, and splitting them inside this refactor PR would bury the port change under a mechanical one and collide with the other open `#flat-ports` nodes.
+  - **No other open `#flat-ports` PR modifies the split file** (`packages/tddy-tools-cli/src/main.rs`, `build_engine.rs`) — checked against the 11 open sibling PRs' changed files, so no cascade is needed.
+  - **`docs/ft/build/tddy-build.md` still names `tddy-coder` as the relay host** (§ CLI, § wiring diagram): feature docs are outside this stage's wrap scope (`packages/*/docs` + the cross-package entry only), so the stale sentence is left for a docs/ft-touching changeset.
 
 
 ## TODO
@@ -164,5 +169,22 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [x] TDD Green — cut every edge
-- [ ] Validate changes
-- [ ] Wrap docs
+- [x] Validate changes
+- [x] Wrap docs
+
+## Validation Results
+
+### Change Validation (@validate-changes)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Passed
+
+- Stack gate: base `master` (orchestrator restack, 623e405); `origin/master..HEAD` is this PR's 8 commits only — leak check clean; no rebase run in this stage (orchestrator exception (b)).
+- Snapshot mode: full (off) — matches the header.
+- Diff contains only this PR's files; every deleted path maps to a changeset item (the deleted `build_executor.rs`, `action_sandbox.rs` and the seven moved tests); no parent-owned file removed.
+- `## Responsibility` delivered (engine port, lister, `ActionSandbox`/`ActionOutcome` in the `:api`; rows cut); nothing from `## Dependencies` implemented here; no dependent's behaviour.
+- Builds (scoped): the six wiring callers' library targets and `tddy-build`/`tddy-build/whole` `:all` — all green. Nested-crate sentinels (`tddy-bsp/whole`): `tddy-daemon-auth:test-dependency_boundary_unit` and `tddy-daemon-extensions:test-livekit_is_a_satellite` pass.
+- Tests (scoped): `guard_test`, `lines_test` — green.
+- `rustfmt --check` on all 35 changed `.rs` files — clean. `scripts/run-ci-script-checks.sh` — exit 0 (68 script tests pass, the host-only vite-prebundle skip, generated code up to date).
+- File-length gate: `tddy-tools-cli/src/main.rs` crossed the 500-production-line budget in this PR (482 → 537) and was decomposed — the local build engine moved to `src/build_engine.rs` (486 lines after; same green). The already-oversized files this PR touched grew only parameter/injection lines (`run.rs` +3, `mount_host.rs` +7, `sandbox-app/main.rs` +5, `vm/build.rs` +1; `executor.rs` −7) — measured rows added to their standing `oversized-file-*` records, splits deferred (see `## Decisions`).
+- Known, not this PR's: the zsh case in `tddy-agent-launch`'s `target_back_channel_shell_acceptance` fails on this host only; `test-permission_frames_acceptance` is the known master race another session owns; `build_image_acceptance` is qemu-class and cannot run on this host.
