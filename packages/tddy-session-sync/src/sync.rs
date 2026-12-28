@@ -478,10 +478,9 @@ async fn run_git(
     dest: &Path,
     invocation: &GitInvocation,
 ) -> Result<(), SyncError> {
-    let mut command = git.tokio_command().map_err(|e| SyncError::GitUnavailable {
-        command: invocation.command_line(),
-        reason: e.to_string(),
-    })?;
+    // A resolved program cannot fail to name its command: the failure a `GitUnavailable` used to
+    // report was the resolution, which the wiring that handed this program over already did.
+    let mut command = git.tokio_command();
     command.args(&invocation.args).current_dir(dest);
     for (key, value) in &invocation.env {
         command.env(key, value);
