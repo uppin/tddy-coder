@@ -3,9 +3,13 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-ssh-key",
     deps = [
-        "//packages/tddy-core",
         "//packages/tddy-remote-shell/api:api",
+        "//packages/tddy-ssh-key/login-run:tddy-ssh-key-login-run",
+    ],
+    dev_deps = [
+        "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
+        # `tddy_rpc::Code` — the tests name the refusal's status code.
         "//packages/tddy-rpc",
     ],
-    dev_deps = ["//packages/tddy-remote-shell/testing:tddy-remote-shell-testing"],
+    has_api = True,
 )

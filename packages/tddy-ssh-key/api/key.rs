@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use tddy_remote_shell_api::api::ShellAddress;
 use tddy_rpc::Status;
 
-use crate::lifetime::KeyLifetime;
+use super::lifetime::KeyLifetime;
 
 /// Where ssh is going, as the operation's own ssh will be invoked: the host and the options placed
 /// before it (`-p 2222`, `-i <key>`, `-o IdentityFile=…`, `-F <config>`).
@@ -150,7 +150,7 @@ pub enum KeyRefusal {
         key: String,
         reason: String,
     },
-    /// [`crate::MAX_PASSPHRASE_TRIES`] passphrases in a row did not unlock `key`.
+    /// [`super::MAX_PASSPHRASE_TRIES`] passphrases in a row did not unlock `key`.
     WrongPassphrases {
         shell: ShellAddress,
         ssh_host: String,

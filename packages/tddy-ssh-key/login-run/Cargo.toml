@@ -1,0 +1,9 @@
+[package]
+name = "tddy-ssh-key-login-run"
+version = "0.1.0"
+edition = "2021"
+description = "The command line that runs a command by a target's login shell, with the POSIX shell quoting it needs (part of tddy-ssh-key)"
+
+[lib]
+name = "tddy_ssh_key_login_run"
+path = "src/lib.rs"

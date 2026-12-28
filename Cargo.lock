@@ -13503,6 +13503,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-remote-shell-testing",
+ "tddy-ssh-key-login-run",
  "tddy-workspace-bins",
  "tokio",
 ]
@@ -15216,11 +15217,15 @@ dependencies = [
  "async-trait",
  "log",
  "pretty_assertions",
- "tddy-core",
  "tddy-remote-shell-testing",
  "tddy-rpc",
+ "tddy-ssh-key-login-run",
  "tokio",
 ]
+
+[[package]]
+name = "tddy-ssh-key-login-run"
+version = "0.1.0"
 
 [[package]]
 name = "tddy-stdio"

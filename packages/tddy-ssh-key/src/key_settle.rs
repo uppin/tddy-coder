@@ -1,12 +1,9 @@
 use std::path::Path;
 
-use crate::outcome::Passphrase;
-use tddy_core::ssh_exec::shell_single_quote;
+use crate::api::Passphrase;
 use tddy_remote_shell_api::api::{ExecRequest, FileMode, RemoteShell, ShellOutput, StreamedExec};
+use tddy_ssh_key_login_run::shell_single_quote;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-
-/// How many passphrases the operator is asked for before the start is refused.
-pub const MAX_PASSPHRASE_TRIES: usize = 3;
 
 /// Why `ssh-add` did not load the key.
 #[derive(Debug, Clone, PartialEq, Eq)]

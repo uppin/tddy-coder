@@ -15,19 +15,21 @@
 //!
 //! PRD: docs/dev/1-WIP/2026-12-09-key-unlock-agent-key-loader-prd.md
 
-mod key;
-pub mod key_settle;
-mod lifetime;
-pub mod login_run;
-mod outcome;
-mod prompt;
+mod key_settle;
 mod settle;
-pub mod target_git_key;
+mod target_git_key;
 
-pub use key::{GitKey, KeyLoading, KeyRefusal, KeySite, SshDestination};
-pub use lifetime::KeyLifetime;
-pub use outcome::{AskpassOutcome, Passphrase};
-pub use prompt::{
-    KeyOperation, KeyPrompting, OperatorPassphrase, PassphraseRequest, PromptContext, PromptWait,
+// The interface: the `tddy_ssh_key_api` crate, built from the `api/` directory beside this
+// file. The implementation depends on it and re-exports it.
+pub use api::{
+    AskpassOutcome, GitKey, KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
+    KeySettler, KeySite, OperatorPassphrase, Passphrase, PassphraseRequest, PromptContext,
+    PromptWait, SshDestination, MAX_PASSPHRASE_TRIES,
 };
-pub use settle::{settle_git_key, settle_key_for_ssh_host, MAX_PASSPHRASE_TRIES};
+pub use tddy_ssh_key_api::api;
+
+// The login-run library is the crate's own part (`tddy-ssh-key-login-run`); the crate keeps the
+// `login_run::` path its callers use.
+pub use tddy_ssh_key_login_run as login_run;
+
+pub use settle::{settle_git_key, settle_key_for_ssh_host};
