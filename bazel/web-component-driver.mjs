@@ -17,6 +17,7 @@ import { createRequire } from "node:module";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { claimPort } from "./web-component-port.mjs";
 
 const started = [];
 let scratch = null;
@@ -94,13 +95,15 @@ if (process.platform === "linux" && !process.env.DISPLAY) {
   process.env.DISPLAY = `:${display}`;
 }
 
-// No port is chosen here: one that is found free and released can be taken before it is used. Cypress
-// lets the system give its server one, and Vite takes the next when its own is held by another run.
+// The port of the Vite dev server the specs load from, claimed until this process ends.
+const { port } = await claimPort();
+
 const result = await cypress.run({
   testingType: "component",
   spec: specs.join(","),
   config: {
     video: false,
+    port,
     // A failure is a failure.
     retries: 0,
   },

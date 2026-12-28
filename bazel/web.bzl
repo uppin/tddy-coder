@@ -395,7 +395,7 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
             chdir = native.package_name(),
             # `cypress` is in `data` twice when the package names it in `npm_deps`: once as the
             # link, once as the program the test rule brings. A label list refuses duplicates.
-            data = _without_duplicates([":" + files] + scripts + code + links + extra_npm + helpers + npm_links(npm_deps) + ["//bazel:bun"]),
+            data = _without_duplicates([":" + files] + scripts + code + links + extra_npm + helpers + npm_links(npm_deps) + ["//bazel:bun", "//bazel:web-component-port"]),
             disable_sandbox = False,
             env = dict(
                 _COMPONENT_ENV,

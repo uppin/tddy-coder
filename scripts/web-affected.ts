@@ -63,6 +63,7 @@ export const COMPONENT_TEST_INPUTS: readonly string[] = [
   "bazel/web.bzl",
   "bazel/web-bundle-driver.mjs",
   "bazel/web-component-driver.mjs",
+  "bazel/web-component-port.mjs",
   ".github/workflows/bazel-web.yml",
   // It deals the specs to groups and shards.
   "scripts/web-component-groups.ts",

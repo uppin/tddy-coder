@@ -6,7 +6,7 @@
   ten specs in one Cypress process. Twelve packages have 50 of them, with 426 specs and 2,436 tests. The specs of
   `tddy-livekit-rpc-web` start Rust programs and stay in `web.yml`.
 - `aspect_rules_cypress` 0.8.0 brings Cypress 14.5.4, the version of the lock, pinned by a checksum for each platform.
-- `bazel/web-component-driver.mjs` runs a group: a home, a cache and a display of its own, no retries, one JUnit file.
+- `bazel/web-component-driver.mjs` runs a group: a home, a cache, a port and a display of its own, no retries, one JUnit file.
   A spec that did not run or held no test is a failure.
 - `bazel-web.yml` runs the groups in the jobs `Web test shard 1 of 4` to `4 of 4`. A plan job starts only the shards that
   hold a group of an affected package. Each shard starts from the results of `master` and its own earlier ones, and keeps

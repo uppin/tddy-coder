@@ -671,3 +671,6 @@ Newest last. Each: what happened, the fix, the PR.
 106. **A component test that waits for something already true waits for nothing.** Two sign-in specs expected an empty text and
     then moved the clock, before the page had set its timer. Bazel ran them beside others on a busy host and one went red. Hold
     back the answer the page waits for: that shows such a race every time, where repeats only may. (#1525)
+107. **A server that steps to the next free port is of no use when its client is not told.** With 5173 taken, Vite moved to 5174 and
+    Cypress waited at the first until the time limit; one group alone always passed. A run claims its port for as long as it
+    lives (`bazel/web-component-port.mjs`). Try browser tests several at a time before trusting them. (#1525)

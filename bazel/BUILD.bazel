@@ -48,6 +48,14 @@ js_library(
     visibility = ["//visibility:public"],
 )
 
+# What the driver imports. The test rule takes one file as its runner, so this one is data.
+js_library(
+    name = "web-component-port",
+    srcs = ["web-component-port.mjs"],
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+)
+
 # The prebuilt cmake of the execution platform, for a third-party build script that spawns `cmake` from `PATH`.
 cmake(
     name = "cmake",

@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { createServer } from "node:net";
 import { join } from "node:path";
+import { claimPort } from "../bazel/web-component-port.mjs";
 import { COMPONENT_SHARDS, componentTestGroups, dealToShards, GROUP_SIZE, shardsToRun } from "./web-component-groups";
 
 /**
@@ -63,6 +65,32 @@ describe("the groups of component specs", () => {
     });
 
     expect(without).toEqual([]);
+  });
+});
+
+describe("the port of a component run", () => {
+  test("is its own while the run lives: another run that starts at the same place gets another one", async () => {
+    const first = await claimPort(1200);
+    const second = await claimPort(1200);
+    try {
+      expect(second.port).not.toBe(first.port);
+    } finally {
+      await Promise.all([first.release(), second.release()]);
+    }
+  });
+
+  test("is one that nothing listens on", async () => {
+    const free = await claimPort(1300);
+    await free.release();
+    const other = createServer();
+    await new Promise<void>((resolve) => other.listen(free.port, "127.0.0.1", () => resolve()));
+    try {
+      const claimed = await claimPort((free.port - 20000) / 2);
+      await claimed.release();
+      expect(claimed.port).not.toBe(free.port);
+    } finally {
+      other.close();
+    }
   });
 });
 
