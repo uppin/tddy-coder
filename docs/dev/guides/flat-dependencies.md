@@ -301,6 +301,12 @@ python3 -c "import json, pathlib; rows = [json.loads(p.read_text()) for p in \
 to `tddy-daemon-rpc/whole/wiring-tests` with the implementation dep. `tddy-sandbox`'s remaining rows (`P422`,
 `P466`, `P497`, `P499`, `P504`, `P507`, `P525`) are p11's, `#flat-ports` sandbox-ports.
 
+`#flat-ports 11/16` (`#1483`) deleted the rows `P422`, `P466`, `P497`, `P499`, `P504`, `P507`, `P525`. The
+sandbox's host effects are ports in `tddy-sandbox/contract`, re-exported by the `:api`, implemented by
+`tddy-sandbox`'s `SandboxEffects` and injected by the wiring crates; `tddy-sandbox/testing` is the fixture.
+The runner env and egress-log helpers live in `tddy-sandbox-runner`, and the suites that need the real
+implementation are in wiring-tests packages.
+
 `#flat-ports 16/16` (`#1488`) deleted the rows `P114`, `P190`, `P273` — the kernel→caller forwarding
 edges of `tddy-daemon-livekit`, `tddy-host-service` and `tddy-session-files`. The whole
 peer-forwarding surface moved into the kernel's `:api`: `CommonRoom`, the typed peer calls and the

@@ -4,18 +4,27 @@ Platform-agnostic sandbox abstraction for confined agent sessions.
 
 ## Crates
 
-The crate is three parts. The deep module `tddy-sandbox` decides what a jail may reach and launches
-the platform runner; its values and its pure rules are the parts beside it, both re-exported at the
-crate root (and through the interface), so every `tddy_sandbox::…` path a caller had keeps working.
+The crate is five parts. The deep module `tddy-sandbox` decides what a jail may reach and launches
+the platform runner; its values and its pure rules are parts beside it, both re-exported at the
+crate root (and through the interface), so `tddy_sandbox::…` paths reach them. The host effects a
+caller needs are ports in a contract part, with one fixture for tests.
 
 | Crate | Class | Role |
 |-------|------|------|
 | `tddy-sandbox/api` (`tddy_sandbox_api`) | `:api` | The interface: the plan and spec values a caller assembles a jail from (`SandboxBuilder`, `SandboxPlan`, `SandboxSpec`, the mount/read/copy/symlink/secret/policy/network/limits sub-specs), the egress policy (`network.rs`), `SandboxError`, the log-name constants — and `tddy-sandbox-rules` re-exported, so a caller that may not depend on the implementation reaches everything from one crate. Values and pure rules only: no I/O, no spawn, no deep-module edge. |
+| `tddy-sandbox/contract` | `contract` | The host-effect ports: `PlanMaterializer` (copies, symlinks, secrets), `ExecReadProbe`, `ContextDirBuilder`, `ContextTree`, the `SandboxPorts` handle that carries them and the copy, symlink and secret values they name. Re-exported by the `:api`. |
+| `tddy-sandbox/testing` | `library_for_tests` | `a_sandbox_ports()`, the fixture over the ports for suites that may not depend on the implementation. An operation it does not answer panics, naming the operation. |
 | `tddy-sandbox-rules` | `library` | The pure rules: the context glob and path matching, the context manifest and its diff, the link rules, the managed-codebase preamble, the read baseline (`system_baseline_reads`, `ReadSpec`), `sha256_hex`, `egress_log_path`, `session_id_from(lookup)`, and `SandboxHandle` (it owns the `std::process::Child`; the deep module's spawn code wraps and drives it). No I/O of its own and no jail decision. |
-| `tddy-sandbox` | `deep_module` | `SandboxContextDir`, the context-dir I/O, the log reading and appending, the spec validation and the socket-path lookup (`short_ipc_socket_path_on`), the spawn facade |
-| `tddy-sandbox-runner` | Platform-agnostic in-jail runner (gRPC `SessionChannel` server + `claude` PTY + `HTTPS_PROXY` CONNECT egress shim) **and** the host-side relay (`run_host_relay`, `run_host_relay_with_in_jail_tools`). Ships the `tddy-sandbox-runner` binary, which serves either an agent or — under `--workspace-tools` — a checkout with no agent in the jail at all. |
+| `tddy-sandbox` | `deep_module` | `SandboxContextDir`, the context-dir I/O, `SandboxEffects` (the implementation of the ports), the spec validation and the socket-path lookup (`short_ipc_socket_path_on`), the spawn facade |
+| `tddy-sandbox-runner` | Platform-agnostic in-jail runner (gRPC `SessionChannel` server + `claude` PTY + `HTTPS_PROXY` CONNECT egress shim), the runner env (`process_jail_env`, `scratch_runner_env`, `session_id_from_env`), the egress-log reading and appending, **and** the host-side relay (`run_host_relay`, `run_host_relay_with_in_jail_tools`). Ships the `tddy-sandbox-runner` binary, which serves either an agent or — under `--workspace-tools` — a checkout with no agent in the jail at all. |
 | `tddy-sandbox-darwin` | macOS Seatbelt: SBPL template render + `sandbox-exec` spawn (re-exports the runner) |
 | `tddy-sandbox-cgroups` | Linux rootless jail: unprivileged user namespace + network namespace (loopback-only) + private mount namespace + cgroup v2 limits |
+
+The ports are injected by the wiring crates (`tddy-daemon`, `tddy-sandbox-app`, `tddy-tools-cli`),
+which construct `SandboxEffects`; a deep module takes `SandboxPorts` and never names the
+implementation. Suites that assert the real context walk or a real jail live in wiring-tests
+packages (`tddy-sandbox-darwin`, `tddy-session-files`, `tddy-session-split` and `tddy-daemon-rpc`,
+each under `whole/wiring-tests`).
 
 ## Platform spawn
 
