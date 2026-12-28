@@ -1,4 +1,5 @@
-load("//bazel:web.bzl", "tddy_web_package")
+load("//bazel:python_test.bzl", "python_test")
+load("//bazel:web.bzl", "tddy_storybook_bundle", "tddy_web_package")
 
 tddy_web_package(
     name = "tddy-storybook",
@@ -36,4 +37,64 @@ tddy_web_package(
     # (scripts/vite-prebundle).
     test_data = ["//scripts:vite-prebundle"],
     test_types = ["bun"],
+)
+
+# The static Storybook. `code` names the `:code` of every web package the stories reach, directly or
+# not: `:code` does not hand on the `:code` of others, and a missing one fails the build.
+tddy_storybook_bundle(
+    name = "static",
+    code = [
+        ":code",
+        "//packages/tddy-chat-web:code",
+        "//packages/tddy-client-web:code",
+        "//packages/tddy-connectrpc-testkit:code",
+        "//packages/tddy-hosts-web:code",
+        "//packages/tddy-livekit-rpc-web:code",
+        "//packages/tddy-livekit-web:code",
+        "//packages/tddy-react-commons:code",
+        "//packages/tddy-rpc-playground-web:code",
+        "//packages/tddy-rpc-web:code",
+        "//packages/tddy-session-create-web:code",
+        "//packages/tddy-session-web:code",
+        "//packages/tddy-tauri-web:code",
+        "//packages/tddy-terminal-web:code",
+        "//packages/tddy-ui-web:code",
+        "//packages/tddy-workqueue-web:code",
+        "//packages/tddy-workspace-web:code",
+    ],
+    npm = [
+        # The build tools the Storybook configuration imports, which `:code` does not carry.
+        ":node_modules/@storybook/react-vite",
+        ":node_modules/@tailwindcss/vite",
+        ":node_modules/storybook",
+        # The theme's `shadcn/tailwind.css`; tddy-ui-web's `:code` does not carry it.
+        "//packages/tddy-ui-web:node_modules/shadcn",
+    ],
+    srcs = glob([".storybook/**"]) + glob(
+        [
+            "src/**/*.stories.ts",
+            "src/**/*.stories.tsx",
+        ],
+        # No story is a `.ts` file, and a glob fails on a pattern that matches nothing.
+        allow_empty = True,
+    ) + [
+        # The Storybook configuration imports it by a path relative to its own place in the build tree.
+        "//scripts:vite-prebundle",
+    ],
+)
+
+# The index of the built Storybook holds every story file of the web packages.
+python_test(
+    name = "every_story_is_in_it",
+    size = "small",
+    main = "test-utils/every_story_is_in_it.py",
+    data = [
+        ":static",
+        "//:story_files",
+    ],
+    env = {
+        "STATIC": "$(rootpath :static)",
+        "STORY_FILES": "$(rootpaths //:story_files)",
+    },
+    tags = ["web"],
 )

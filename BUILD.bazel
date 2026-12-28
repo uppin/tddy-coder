@@ -395,6 +395,14 @@ WEB_PACKAGES = [
     "tddy-workspace-web",
 ]
 
+# Every story file of the web packages, for //packages/tddy-storybook:every_story_is_in_it.
+filegroup(
+    name = "story_files",
+    srcs = ["//packages/%s:stories" % name for name in WEB_PACKAGES],
+    tags = ["web"],
+    visibility = ["//packages/tddy-storybook:__pkg__"],
+)
+
 # Every rule of the web packages with its inputs, and the node_modules link of each one
 # (//:.aspect_rules_js/node_modules/<package>@<version>), for //tools/web-dependencies:guard_test.
 genquery(

@@ -25,6 +25,9 @@ app embeds and the releases ship. The build id is served by the driver (bazel/we
 from a hash over the declared sources, so the same sources give the same bundle and two builds share
 their results.
 
+`tddy_storybook_bundle` declares the static Storybook of the package that holds the stories:
+`//packages/tddy-storybook:static`, one action of bazel/storybook-bundle-driver.mjs.
+
 Every target carries the tag `web`, which the Rust checks leave out and the `Web tests` check selects.
 """
 
@@ -233,6 +236,15 @@ def tddy_web_package(
     npm_link_all_packages(name = "node_modules")
     web_package_json(name = "package_json", src = "package.json", bun = _BUN, tags = ["web"])
 
+    # The story files of the package, which //:story_files collects for the Storybook's check that
+    # it holds every one of them.
+    native.filegroup(
+        name = "stories",
+        srcs = native.glob(["**/*.stories.%s" % kind for kind in ["js", "jsx", "ts", "tsx"]], exclude = ["node_modules/**"], allow_empty = True),
+        tags = ["web"],
+        visibility = ["//:__pkg__"],
+    )
+
     # The link of another web package is its build directory. It holds the declarations, and the code
     # only where a target depends on `:code` as well.
     links = [_node_modules_link(dep) for dep in deps]
@@ -439,16 +451,15 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
             timeout = "long",
         )
 
-def _web_bundle_impl(ctx):
-    dist = ctx.actions.declare_directory(ctx.label.name)
-    manifest = ctx.actions.declare_file(ctx.label.name + "-inputs.txt")
+def _bundle_inputs(ctx):
+    """The declared files of a bundle action."""
 
     # Everything the `:code` targets make and carry: the sources and declarations Vite reads, and
     # the node_modules they put next to them. A file under a node_modules directory is an npm or a
     # linked workspace package, not a source: it is an input of the action, and the build id does
     # not hash it — the lock pins its content, and a lock change is a change of the build, not of
     # the sources.
-    everything = depset(ctx.files.srcs + list(ctx.files.code), transitive = [
+    return depset(ctx.files.srcs + list(ctx.files.code), transitive = [
         js_lib_helpers.gather_files_from_js_infos(
             targets = ctx.attr.code,
             include_sources = True,
@@ -459,6 +470,12 @@ def _web_bundle_impl(ctx):
         ),
         depset(ctx.files.npm),
     ]).to_list()
+
+def _web_bundle_impl(ctx):
+    dist = ctx.actions.declare_directory(ctx.label.name)
+    manifest = ctx.actions.declare_file(ctx.label.name + "-inputs.txt")
+
+    everything = _bundle_inputs(ctx)
     hashed = sorted([file for file in everything if "node_modules" not in file.path.split("/")], key = lambda file: (file.short_path, file.path))
     ctx.actions.write(manifest, "".join(["%s\t%s\n" % (file.short_path, file.path) for file in hashed]))
 
@@ -523,6 +540,67 @@ def tddy_web_bundle(name, code, srcs = [], npm = [], tags = ["web"], visibility 
         code = code,
         npm = npm,
         srcs = [src for src in srcs if src not in beside] + [":" + name + "_config"],
+        tags = tags,
+        visibility = visibility,
+    )
+
+def _storybook_bundle_impl(ctx):
+    static = ctx.actions.declare_directory(ctx.label.name)
+    args = ctx.actions.args()
+    args.add("--root", "%s/%s" % (ctx.bin_dir.path, ctx.label.package))
+    args.add("--out", static.path)
+    js_binary_lib.run_binary_action(
+        ctx,
+        arguments = [args],
+        env = {"NODE_ENV": "production"},
+        executable = ctx.attr.driver[DefaultInfo].files_to_run,
+        execution_requirements = {"block-network": "1"},
+        inputs = depset(_bundle_inputs(ctx)),
+        mnemonic = "StorybookBuild",
+        outputs = [static],
+        progress_message = "Building the Storybook %s" % ctx.label,
+        tools = [ctx.attr.driver[DefaultInfo].files_to_run],
+    )
+    return [DefaultInfo(files = depset([static]))]
+
+_storybook_bundle = rule(
+    implementation = _storybook_bundle_impl,
+    attrs = {
+        "code": attr.label_list(providers = [JsInfo], mandatory = True),
+        "driver": attr.label(
+            cfg = "exec",
+            default = "//bazel:storybook-bundle-driver",
+            executable = True,
+        ),
+        "npm": attr.label_list(allow_files = True),
+        "srcs": attr.label_list(allow_files = True),
+    },
+)
+
+def tddy_storybook_bundle(name, code, srcs, npm = [], tags = ["web"], visibility = ["//visibility:public"]):
+    """Declares the static Storybook of the package that holds the stories, as one output directory.
+
+    Args:
+      name: the target name; the output directory is named after it.
+      code: the `:code` of the package and of every web package its stories reach, directly or not.
+      srcs: the files beside the sources that the build reads: the stories, the Storybook
+        configuration and everything it imports from outside the packages.
+      npm: the node_modules links the build tools need that the packages' `:code` does not carry.
+      tags: the tags of the target; `web` always, so the Rust checks leave it out.
+      visibility: who may name the target.
+    """
+    # The build reads copies in the output tree. A library makes them with the same action as every
+    # other copy of these files, so it does not conflict with the unit tests that take them.
+    js_library(
+        name = name + "_sources",
+        srcs = srcs,
+        tags = tags,
+    )
+    _storybook_bundle(
+        name = name,
+        code = code,
+        npm = npm,
+        srcs = [":" + name + "_sources"],
         tags = tags,
         visibility = visibility,
     )
