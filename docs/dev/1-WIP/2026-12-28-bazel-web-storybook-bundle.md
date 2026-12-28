@@ -6,7 +6,7 @@
 **Complexity**: 3 — one package, one bundler, one job
 **Snapshot mode:** full
 **Streak:** `#bazel-web` 6/7
-**PR:** not open yet, `build(web): Bazel builds the static Storybook (#bazel-web 6/7)`
+**PR:** [#1527](https://github.com/uppin/tddy-coder/pull/1527), `build(web): Bazel builds the static Storybook (#bazel-web 6/7)`
 
 ## Initial Discovery
 
@@ -26,10 +26,10 @@
 - [x] Record initial discovery
 - [x] Create/update PRD documentation
 - [x] Create changeset
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] Implement production code making tests pass
 - [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
