@@ -111,6 +111,22 @@ describe("desktop snapshot workflows", () => {
     }
   });
 
+  test.each(PLATFORMS.map(({ triple }) => triple))("the AppImage tools come from the cache, so a file server that is down fails no run: %s", (triple) => {
+    // Given
+    const steps = desktopJob(triple)?.steps ?? [];
+
+    // When
+    const cached = steps.findIndex((step) => (step.uses ?? "").startsWith("actions/cache@"));
+    const bundled = steps.findIndex((step) => (step.run ?? "").includes("scripts/bundle-desktop.sh"));
+
+    // Then: where the script looks before it downloads, under a key that changes with the versions and checksums it pins.
+    expect(steps[cached]?.with).toEqual({
+      path: "target/release/bundle/.tools",
+      key: "desktop-bundle-tools-${{ runner.arch }}-${{ hashFiles('scripts/bundle-desktop.sh') }}",
+    });
+    expect(cached).toBeLessThan(bundled);
+  });
+
   test("desktop jobs upload one artifact per platform for one day", () => {
     for (const { triple } of PLATFORMS) {
       // When

@@ -67,7 +67,7 @@ embeds the dashboard) against its own sysroot of pinned Ubuntu 22.04 packages wi
 (`bazel/linux_desktop_sysroot.bzl`), in the same command and cache as the release binaries, and
 uploads it as a 1-day artifact. `scripts/bundle-desktop.sh` then wraps the downloaded binary in
 the `.deb` and the AppImage — `dpkg-deb`, `linuxdeploy` and its GTK plugin (downloaded on first
-use, the releases tauri's own bundler fetches) — and compiles nothing. The embedded dashboard is
+use, the releases tauri's own bundler fetches; CI keeps them in its cache) — and compiles nothing. The embedded dashboard is
 the Bazel target `//packages/tddy-web:dist`, which the same build job uploads as the `tddy-web-dist`
 artifact — the app carries the bundle the publisher ships, not a rebuild.
 
