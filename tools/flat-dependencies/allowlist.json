@@ -1708,11 +1708,6 @@
       "to": "tddy-lsp"
     },
     {
-      "row": "P413",
-      "from": "tddy-actions",
-      "to": "tddy-task"
-    },
-    {
       "row": "P417",
       "from": "tddy-agent-launch",
       "to": "tddy-actions"
@@ -1738,19 +1733,9 @@
       "to": "tddy-actions"
     },
     {
-      "row": "P427",
-      "from": "tddy-bsp",
-      "to": "tddy-task"
-    },
-    {
       "row": "P428",
       "from": "tddy-build",
       "to": "tddy-actions"
-    },
-    {
-      "row": "P430",
-      "from": "tddy-build",
-      "to": "tddy-task"
     },
     {
       "row": "P434",
@@ -1908,11 +1893,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P511",
-      "from": "tddy-semantic-index",
-      "to": "tddy-task"
-    },
-    {
       "row": "P514",
       "from": "tddy-session-actions",
       "to": "tddy-session-store"
@@ -1921,11 +1901,6 @@
       "row": "P521",
       "from": "tddy-session-catalog",
       "to": "tddy-session-store"
-    },
-    {
-      "row": "P522",
-      "from": "tddy-session-catalog",
-      "to": "tddy-task"
     },
     {
       "row": "P525",
@@ -1976,11 +1951,6 @@
       "row": "P537",
       "from": "tddy-session-store",
       "to": "tddy-actions"
-    },
-    {
-      "row": "P539",
-      "from": "tddy-session-store",
-      "to": "tddy-task"
     },
     {
       "row": "P541",
