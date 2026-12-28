@@ -15502,7 +15502,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-github",

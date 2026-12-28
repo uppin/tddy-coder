@@ -18,7 +18,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
-    collect_outbound_messages, read_changeset_routing_snapshot, telegram_model_choices,
+    collect_outbound_messages, read_changeset_routing_snapshot_on, telegram_model_choices,
     StartClaudeCommand, TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };
 
@@ -111,6 +111,7 @@ fn build_harness(
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
         cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+        fs: tddy_fs_testing::disk_fs(),
     });
     let harness = TelegramSessionControlHarness::with_workflow_spawn(
         vec![AUTHORIZED_CHAT],
@@ -118,6 +119,7 @@ fn build_harness(
         sender.clone(),
         Some(workflow_spawn),
         None,
+        tddy_fs_testing::disk_fs(),
     )
     .with_coding_agents(the_builtin_agents())
     .with_session_starter(Arc::new(AStarterAnswering {
@@ -161,8 +163,8 @@ async fn start_claude_creates_session_with_initial_prompt_and_marker() {
         session_dir.exists(),
         "session directory must be created under sessions_base"
     );
-    let snap =
-        read_changeset_routing_snapshot(&session_dir).expect("changeset.yaml must be readable");
+    let snap = read_changeset_routing_snapshot_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("changeset.yaml must be readable");
     assert_eq!(
         (snap.initial_prompt.as_deref(), snap.session_type.as_deref()),
         (Some("build a hello world CLI tool"), Some("claude-cli"))
@@ -251,8 +253,8 @@ async fn start_claude_project_then_branch_routes_to_model_keyboard() {
 
     // Then — the changeset keeps session_type=claude-cli and has the branch intent written.
     let session_dir = unified_session_dir_path(sessions_tmp.path(), &session_id);
-    let snap = read_changeset_routing_snapshot(&session_dir).unwrap();
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let snap = read_changeset_routing_snapshot_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
+    let cs = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     assert_eq!(
         (
             snap.session_type.as_deref(),

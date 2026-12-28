@@ -25,10 +25,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 "handle_chain_workflow: github link required; mapping_path={}",
                 map_path.display()
             );
-            let store = TelegramGithubMappingStore::open_on(
-                map_path,
-                std::sync::Arc::new(tddy_fs::DiskFs),
-            )?;
+            let store = TelegramGithubMappingStore::open_on(map_path, self.fs.clone())?;
             if store.get_github_login(cmd.user_id).is_none() {
                 log::info!(
                     target: "tddy_daemon::telegram_session_control",
@@ -53,7 +50,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         );
 
         let parent_page =
-            parent_candidates_page_for_chain_picker(&self.sessions_base, &session_id)?;
+            parent_candidates_page_for_chain_picker(&*self.fs, &self.sessions_base, &session_id)?;
 
         let chain_intro = if parent_page.is_empty() {
             format!(
@@ -145,7 +142,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::anyhow!("invalid child session id in tcp: callback: {}", e.message())
         })?;
 
-        let parent_page = parent_candidates_page_for_chain_picker(&self.sessions_base, &child_id)?;
+        let parent_page =
+            parent_candidates_page_for_chain_picker(&*self.fs, &self.sessions_base, &child_id)?;
 
         let Some(parent_entry) = parent_page
             .iter()
@@ -166,11 +164,11 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             );
         }
 
-        let mut meta = match read_session_metadata_on(&tddy_fs::DiskFs, child_session_dir) {
+        let mut meta = match read_session_metadata_on(&*self.fs, child_session_dir) {
             Ok(m) => m,
             Err(_) => {
                 write_initial_tool_session_metadata_on(
-                    &tddy_fs::DiskFs,
+                    &*self.fs,
                     child_session_dir,
                     InitialToolSessionMetadataOpts {
                         project_id: "pending-project-selection".to_string(),
@@ -178,14 +176,14 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                     },
                 )
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
-                read_session_metadata_on(&tddy_fs::DiskFs, child_session_dir)
+                read_session_metadata_on(&*self.fs, child_session_dir)
                     .map_err(|e| anyhow::anyhow!("{e}"))?
             }
         };
 
         meta.previous_session_id = Some(parent_id.to_string());
         meta.updated_at = Utc::now().to_rfc3339();
-        write_session_metadata_on(&tddy_fs::DiskFs, child_session_dir, &meta)
+        write_session_metadata_on(&*self.fs, child_session_dir, &meta)
             .map_err(|e| anyhow::anyhow!("{e}"))?;
 
         log::info!(
@@ -326,7 +324,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
 
         let live = self.held_sessions.live_sessions().await;
         let mut sessions = tddy_session_lifecycle::session_reader::list_sessions_in_dir_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.sessions_base,
             &live,
         )?;
@@ -357,7 +355,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
 
         for se in page_slice {
             let session_dir = sessions_root.join(&se.session_id);
-            let enrich = session_list_status_or_placeholders(&self.coding_agents, &session_dir);
+            let enrich =
+                session_list_status_or_placeholders(&self.fs, &self.coding_agents, &session_dir);
             let label = telegram_label_for_session_id(&se.session_id);
             let entry = TelegramSessionEntry {
                 session_id: se.session_id.clone(),
@@ -425,7 +424,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let git = (tddy_session_lifecycle::connection_service::git_resolver())()?;
         tddy_session_lifecycle::session_deletion::delete_session_directory_on(
             &git,
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.sessions_base,
             session_id,
             None,
@@ -477,14 +476,15 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("session not found: {}", session_id);
         }
 
-        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = read_session_metadata_on(&*self.fs, &session_dir)
             .map_err(|e| anyhow::anyhow!("{e}"))?;
         if let Ok(mut g) = self.telegram_tracked.lock() {
             g.bind_chat_to_session_for_telegram_tracking(chat_id, session_id);
             let _replay_scheduled =
                 g.notify_enter_session_elicitation_replay_skeleton(chat_id, session_id);
         }
-        let enrich = session_list_status_or_placeholders(&self.coding_agents, &session_dir);
+        let enrich =
+            session_list_status_or_placeholders(&self.fs, &self.coding_agents, &session_dir);
         let label = telegram_label_for_session_id(session_id);
         let text = format!(
             "Session {} ({}): status {} · workflow {} · elapsed {}",

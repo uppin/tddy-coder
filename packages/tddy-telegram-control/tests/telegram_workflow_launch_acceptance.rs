@@ -110,6 +110,7 @@ impl ADaemonWithOneProject {
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
+            fs: tddy_fs_testing::disk_fs(),
         });
         let harness = TelegramSessionControlHarness::with_workflow_spawn(
             vec![OPERATOR_CHAT],
@@ -117,6 +118,7 @@ impl ADaemonWithOneProject {
             sender.clone(),
             Some(workflow_spawn),
             None,
+            tddy_fs_testing::disk_fs(),
         );
         (harness, sender)
     }

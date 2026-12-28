@@ -29,6 +29,7 @@ pub fn session_chaining_phase2_chain_base_merge_ready() -> bool {
 ///    [`integrate_chain_base_into_session_worktree_bootstrap`] so worktree bootstrap matches [`session_chain_acceptance`].
 pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_root: &Path,
     parent_session_id: &str,
     child_session_dir: &Path,
@@ -59,7 +60,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
 
     let resolved = resolve_chain_integration_base_ref_from_parent_session_on(
         git,
-        &tddy_fs::DiskFs,
+        fs,
         sessions_root,
         parent_session_id,
         child_project_repo,
@@ -75,7 +76,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     if child_session_dir.is_dir() && child_project_repo.exists() {
         integrate_chain_base_into_session_worktree_bootstrap(
             git,
-            &tddy_fs::DiskFs,
+            fs,
             sessions_root,
             parent_session_id,
             child_session_dir,
@@ -116,7 +117,7 @@ pub(super) fn sorted_projects_for_workflow_spawn(
     let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
     // A soft-deleted project is offered by no picker.
     let mut projects: Vec<ProjectData> =
-        project_storage::read_projects_on(&tddy_fs::DiskFs, &projects_dir)?
+        project_storage::read_projects_on(&*deps.fs, &projects_dir)?
             .into_iter()
             .filter(|p| !p.is_deleted())
             .collect();
@@ -126,12 +127,13 @@ pub(super) fn sorted_projects_for_workflow_spawn(
 
 /// [`read_recipe_from_changeset`] through the filesystem port.
 pub(super) fn read_recipe_from_changeset_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> anyhow::Result<Option<String>> {
     let path = session_dir.join("changeset.yaml");
     // `is_file` as `Path::is_file` answers it: through a final symlink.
-    let is_file = matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs::FsKind::File);
+    let is_file =
+        matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs_contract::FsKind::File);
     if !is_file {
         return Ok(None);
     }
@@ -163,6 +165,9 @@ pub struct TelegramWorkflowSpawn {
     pub elicitation_multi_select_meta: ElicitationMultiSelectMetaCache,
     /// Chat id → session id (full) when the user tapped "Other" and we await a free-text follow-up message.
     pub pending_elicitation_other: Arc<Mutex<HashMap<i64, String>>>,
+    /// The filesystem port every project-registry and spawn-file read of this workflow runs through,
+    /// resolved once by the wiring that built this spawn.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// Shared registry of active Claude Code CLI sessions, injected so Telegram-launched sessions
     /// are attachable via the terminal-stream RPCs (same `Arc` as `DaemonSessionHost`).
     pub cli_manager: Arc<tddy_session_lifecycle::cli_session_manager::CliSessionManager>,
@@ -195,9 +200,8 @@ impl TelegramWorkflowSpawn {
             .ok_or_else(|| anyhow::anyhow!("LiveKit not configured"))?;
         let projects_dir = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| anyhow::anyhow!("could not resolve projects path"))?;
-        let project =
-            project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)?
-                .ok_or_else(|| anyhow::anyhow!("project not found"))?;
+        let project = project_storage::find_project_on(&*self.fs, &projects_dir, project_id)?
+            .ok_or_else(|| anyhow::anyhow!("project not found"))?;
         project_storage::refuse_if_deleted(&project).map_err(|s| anyhow::anyhow!(s.message))?;
         let repo_path = PathBuf::from(&project.main_repo_path);
         if !repo_path.exists() {
@@ -231,9 +235,7 @@ impl TelegramWorkflowSpawn {
             git_environment: telegram_git_environment(
                 &project,
                 &self.os_user,
-                &tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
-                    tddy_fs::DiskFs,
-                )),
+                &tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::clone(&self.fs)),
             ),
         })
     }
@@ -248,10 +250,8 @@ impl TelegramWorkflowSpawn {
     ) -> anyhow::Result<spawner::SpawnResult> {
         let inputs = self.resolve_spawn_inputs(project_id, agent, recipe)?;
         let opts = telegram_spawn_options(&inputs, project_id, new_session_id);
-        let coder_log_yaml = spawner::coder_log_config_yaml_on(
-            &tddy_fs::DiskFs,
-            self.config.coder_config_path.as_deref(),
-        );
+        let coder_log_yaml =
+            spawner::coder_log_config_yaml_on(&*self.fs, self.config.coder_config_path.as_deref());
         if let Some(ref client) = self.spawn_client {
             let req = spawn_worker::build_spawn_request(
                 &self.os_user,
@@ -269,7 +269,7 @@ impl TelegramWorkflowSpawn {
             let (child_log_level, child_log_format) =
                 spawner::child_log_yaml_tuning(self.config.log.as_ref());
             spawner::spawn_as_user(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &self.os_user,
                 &inputs.tool_path,
                 &self.tddy_data_dir,
@@ -308,7 +308,7 @@ impl TelegramWorkflowSpawn {
                     telegram_spawn_options(&inputs, project_id, new_session_id),
                     self.config.log.as_ref(),
                     spawner::coder_log_config_yaml_on(
-                        &tddy_fs::DiskFs,
+                        &*self.fs,
                         self.config.coder_config_path.as_deref(),
                     ),
                     spawner::StartupWatch::from_config(&self.config),
@@ -316,7 +316,7 @@ impl TelegramWorkflowSpawn {
                 match tokio::time::timeout(
                     timeout,
                     tddy_spawn::supervisor_spawn::spawn_session_via_supervisor(
-                        &tddy_fs::DiskFs,
+                        &*self.fs,
                         &socket_path,
                         &req,
                     ),

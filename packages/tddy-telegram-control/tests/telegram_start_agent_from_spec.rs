@@ -377,6 +377,7 @@ impl AWorldBuilder {
             elicitation_multi_select_meta: Default::default(),
             pending_elicitation_other: Default::default(),
             cli_manager: manager,
+            fs: tddy_fs_testing::disk_fs(),
         });
         let registry = coding_agents
             .as_ref()
@@ -388,6 +389,7 @@ impl AWorldBuilder {
             Arc::clone(&sender),
             Some(workflow_spawn),
             None,
+            tddy_fs_testing::disk_fs(),
         )
         .with_coding_agents(registry)
         .with_session_starter(Arc::new(HostSessionStarter::new(Arc::clone(&host))));
@@ -523,7 +525,7 @@ impl World {
             std::fs::read_dir(self.sessions_base.join(SESSIONS_SUBDIR))
                 .unwrap()
                 .map(|entry| entry.unwrap().path())
-                .filter_map(|dir| read_session_metadata_on(&tddy_fs::DiskFs, &dir).ok())
+                .filter_map(|dir| read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).ok())
                 .collect();
         started.sort_by(|a, b| a.session_id.cmp(&b.session_id));
         started
@@ -555,7 +557,7 @@ impl World {
         let dir = self.sessions_base.join(SESSIONS_SUBDIR).join(session_id);
         std::fs::create_dir_all(&dir).unwrap();
         tddy_core::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             &Changeset {
                 branch: Some(branch.to_string()),
@@ -569,7 +571,7 @@ impl World {
             // The test process is the only pid guaranteed alive, so it is what makes it active.
             .with_pid(std::process::id())
             .build();
-        write_session_yaml(&tddy_fs::DiskFs, &dir, &meta);
+        write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &meta);
     }
 }
 

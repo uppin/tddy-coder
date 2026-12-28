@@ -106,7 +106,7 @@ fn write_claude_cli_session(session_dir: &std::path::Path, initial_activity_stat
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta).unwrap();
 }
 
 fn tracked_with_bound_chat() -> SharedTelegramTrackedSessionCoordinator {

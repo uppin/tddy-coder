@@ -89,7 +89,7 @@ fn write_claude_cli_session(
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta).unwrap();
 }
 
 /// Build a `DaemonSessionHost` wired with:

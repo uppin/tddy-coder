@@ -51,6 +51,7 @@ fn build_harness(
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
         cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+        fs: tddy_fs_testing::disk_fs(),
     });
     let harness = TelegramSessionControlHarness::with_workflow_spawn(
         vec![AUTHORIZED_CHAT],
@@ -58,6 +59,7 @@ fn build_harness(
         sender.clone(),
         Some(workflow_spawn),
         None,
+        tddy_fs_testing::disk_fs(),
     )
     .with_coding_agents(Arc::new(
         CodingAgentRegistry::builtin().expect("the built-in agents load"),
