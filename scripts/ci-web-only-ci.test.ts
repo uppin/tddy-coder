@@ -27,7 +27,6 @@ const text = (file: string) => readFileSync(join(WORKFLOWS, file), "utf8");
 const RUST_JOBS = [
   "rust-livekit-e2e",
   "rust-build",
-  "rust-build-arm64",
 ];
 
 describe("web-only CI wiring", () => {
@@ -61,9 +60,9 @@ describe("web-only CI wiring", () => {
     expect(web).toContain("outputs.mode");
   });
 
-  test("the snapshot staging in ci.yml includes examples/echo_server", () => {
+  test("the snapshot staging includes examples/echo_server", () => {
     // Given
-    const ci = text("ci.yml");
+    const ci = text("release-e2e.yml");
 
     // Then
     expect(ci).toContain("examples/echo_server");

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serial_test::serial;
 use tddy_rpc::{Request, Response, Status, Streaming};
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ApprovalRequest, ApprovalResponse, ConversationWorktreeRequest, ConversationWorktreeResponse,
     ExecToolService, ExecToolServiceServer, ExecuteToolChunk, ExecuteToolRequest,
     ExecuteToolResponse, ListExecToolsRequest, ListExecToolsResponse, ListSessionToolCallsRequest,
@@ -220,8 +220,8 @@ fn a_fresher_token_in_the_file_beats_an_older_in_memory_or_env_token() {
 
 /// Real signed agent tokens issued `issued_ago` ago and valid for `ttl`, so their expiries differ.
 fn an_agent_token(issued_ago: std::time::Duration, ttl: std::time::Duration) -> String {
-    use tddy_github::session_token_v2::{Ed25519SigningKey, SessionTokenSigner};
-    use tddy_github::GitHubUser;
+    use tddy_github_session_token::GitHubUser;
+    use tddy_github_session_token::{Ed25519SigningKey, SessionTokenSigner};
     let signer = SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[7u8; 32]));
     let operator = GitHubUser {
         id: 7,

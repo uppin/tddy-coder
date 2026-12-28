@@ -17,7 +17,7 @@ tddy-session-worktree = { path = "../tddy-session-worktree" }
 tddy-workflow = { path = "../tddy-workflow" }
 # `rpc` holds the `work_queue.WorkQueueService` handler trait, adapter and transport entry.
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 log = "0.4"
 async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }

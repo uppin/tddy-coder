@@ -1,6 +1,6 @@
 //! The REST paths the inbox reads — one place, so a scripted GitHub in tests answers the same paths.
 
-use tddy_github::trunk_feed::RepoSlug;
+use tddy_github_api::api::trunk_feed::RepoSlug;
 
 fn repo_path(repo: &RepoSlug) -> String {
     format!("repos/{}/{}", repo.owner, repo.name)

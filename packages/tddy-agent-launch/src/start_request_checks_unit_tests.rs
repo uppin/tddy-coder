@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use tddy_projects::project_storage::ProjectData;
-use tddy_service::proto::session::{GithubSource, StartSessionRequest};
+use tddy_service_interface::proto::session::{GithubSource, StartSessionRequest};
 
 use crate::spec_launch::HostCodingAgents;
 use crate::start_request_checks::{
@@ -22,7 +22,7 @@ fn the_builtin_coding_agents() -> HostCodingAgents {
         tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, no_overrides.path())
             .expect("the built-in coding agents load"),
         Arc::new(tddy_actions::tool::ProcessToolHost::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
     )
 }
@@ -130,12 +130,12 @@ fn a_start_that_carried_a_source_records_it_in_the_sessions_github_source_file()
     let req = a_start_naming(GithubSource::LocalGh);
 
     // When the start's source is recorded
-    record_requested_github_source(&tddy_fs::DiskFs, &req, &session_dir).unwrap();
+    record_requested_github_source(&tddy_fs_testing::DiskFs, &req, &session_dir).unwrap();
 
     // Then the sidecar file exists and reads back as Local gh
     assert!(session_dir.join("github-source.yaml").is_file());
     assert_eq!(
-        tddy_core::read_session_github_source_on(&tddy_fs::DiskFs, &session_dir).unwrap(),
+        tddy_core::read_session_github_source_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap(),
         Some(tddy_core::SessionGithubSource::LocalGh)
     );
 }
@@ -147,7 +147,7 @@ fn a_start_that_named_no_source_writes_no_github_source_file() {
     let req = a_start_naming(GithubSource::Unspecified);
 
     // When the start's source is recorded
-    record_requested_github_source(&tddy_fs::DiskFs, &req, scratch.path()).unwrap();
+    record_requested_github_source(&tddy_fs_testing::DiskFs, &req, scratch.path()).unwrap();
 
     // Then nothing is written: resumes read this host's row again
     assert!(!scratch.path().join("github-source.yaml").exists());
@@ -272,12 +272,14 @@ fn a_target_claude_start(run_in_tmux: Option<bool>) -> StartSessionRequest {
     StartSessionRequest {
         session_type: "claude-cli".to_string(),
         run_in_tmux,
-        target: Some(tddy_service::proto::session::SessionTarget {
-            kind: Some(tddy_service::proto::session::session_target::Kind::Ssh(
-                tddy_service::proto::session::SshTarget {
-                    config_host: "builder".to_string(),
-                },
-            )),
+        target: Some(tddy_service_interface::proto::session::SessionTarget {
+            kind: Some(
+                tddy_service_interface::proto::session::session_target::Kind::Ssh(
+                    tddy_service_interface::proto::session::SshTarget {
+                        config_host: "builder".to_string(),
+                    },
+                ),
+            ),
         }),
         ..Default::default()
     }
@@ -424,7 +426,7 @@ fn a_split_placement_without_tmux_is_not_refused_here() {
 mod effort {
     use pretty_assertions::assert_eq;
     use tddy_rpc::Code;
-    use tddy_service::proto::session::StartSessionRequest;
+    use tddy_service_interface::proto::session::StartSessionRequest;
 
     use super::the_builtin_coding_agents;
     use crate::start_request_checks::refuse_an_effort_the_agent_cannot_take;

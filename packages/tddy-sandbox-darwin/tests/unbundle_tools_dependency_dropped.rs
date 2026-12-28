@@ -5,7 +5,7 @@
 //! `session_agents::PASS_LONG_ENOUGH_TO_BE_SERVICE`. The two client functions moved to the new
 //! **`tddy-session-tool-client`** crate — `tddy-service` could not hold them, because
 //! `tddy-livekit` already depends on it and the LiveKit transport arm would close a Cargo cycle —
-//! and the constant moved to `tddy_service::session_agents`. Between them the three surfaces leave
+//! and the constant moved to `tddy_service_interface::session_agents`. Between them the three surfaces leave
 //! the dependency with nothing to justify it.
 //!
 //! Asserted against the manifest because a dropped dependency is exactly the kind of claim that

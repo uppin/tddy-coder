@@ -6,10 +6,10 @@
 use async_trait::async_trait;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, SessionEntry, StartSessionRequest,
 };
-use tddy_service::proto::tasks::CancelTaskRequest;
+use tddy_service_interface::proto::tasks::CancelTaskRequest;
 use tddy_tool_engine::start_ledger::{
     begin_recorded_start_with, StartHandle, StartLedger, StartState, StartedSessionDetails,
     StartedSessionListing,

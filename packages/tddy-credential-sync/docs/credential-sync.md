@@ -4,8 +4,10 @@
 wrapped per recipient, admitted by two independent checks, reconciled last-writer-wins with
 tombstones, and journaled on both sides so every daemon knows where it stands.
 
-It depends on `tddy-credentials` and nothing else in this workspace — not `tddy-daemon-livekit`, not
-`tddy-daemon-auth`. `PeerTransport` and `IdentityVerifier` are the two ports that keep it that way:
+It depends on `tddy-credentials`' interface — the credential values, reached through the
+`tddy_credentials_api` crate — and nothing else in this workspace: not `tddy-daemon-livekit`, not
+`tddy-daemon-auth`. The vaults, the throttle and the store stay in the implementation; this crate
+names none of them (`#flat-api` 3/9, #1458). `PeerTransport` and `IdentityVerifier` are the two ports that keep it that way:
 `tddy-daemon-livekit` implements the first (`LiveKitPeerTransport`), and `tddy-daemon` bridges the
 second to `#keyring` 1/9's `KeyDirectory`. An engine that reached for LiveKit directly would repeat
 `heavy-dependency-livekit-peer-forwarding` exactly — one misplaced dependency, several crates paying

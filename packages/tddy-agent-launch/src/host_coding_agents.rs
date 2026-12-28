@@ -15,14 +15,15 @@ const TDDY_TOOLS_BINARY_ENV: &str = "TDDY_TOOLS_BINARY";
 
 /// The coding agents of a daemon whose data directory is `tddy_data_dir`. A tool file under
 /// `<tddyhome>/tools` that does not load refuses the daemon's start, naming the file.
-pub fn host_coding_agents(tddy_data_dir: &Path) -> anyhow::Result<Arc<HostCodingAgents>> {
-    let registry = load_agent_registry(&tddy_fs::DiskFs, &tddy_data_dir.join("tools"))
+pub fn host_coding_agents(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tddy_data_dir: &Path,
+) -> anyhow::Result<Arc<HostCodingAgents>> {
+    let registry = load_agent_registry(&**fs, &tddy_data_dir.join("tools"))
         .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
     let agents = HostCodingAgents::try_new(
         registry,
-        daemon_tool_host(Arc::new(ProcessToolHost::new(std::sync::Arc::new(
-            tddy_fs::DiskFs,
-        )))),
+        daemon_tool_host(Arc::new(ProcessToolHost::new(fs.clone()))),
     )
     .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
     Ok(Arc::new(agents))
@@ -34,16 +35,14 @@ pub fn host_coding_agents(tddy_data_dir: &Path) -> anyhow::Result<Arc<HostCoding
 /// It still holds the built-in tool files that declare a session type without being a coding
 /// agent ([`tddy_coding_agent_specs::builtin_session_tools`] — `tddy-coder.yaml`'s `tool`): those
 /// sessions never depended on an agent being installed.
-pub fn no_coding_agents() -> Arc<HostCodingAgents> {
+pub fn no_coding_agents(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Arc<HostCodingAgents> {
     let session_tools = tddy_actions::tool::ToolRegistry::from_embedded(
         &tddy_coding_agent_specs::builtin_session_tools(),
     )
     .expect("the built-in session tool files load");
     Arc::new(HostCodingAgents::new(
         session_tools,
-        daemon_tool_host(Arc::new(ProcessToolHost::new(std::sync::Arc::new(
-            tddy_fs::DiskFs,
-        )))),
+        daemon_tool_host(Arc::new(ProcessToolHost::new(fs.clone()))),
     ))
 }
 

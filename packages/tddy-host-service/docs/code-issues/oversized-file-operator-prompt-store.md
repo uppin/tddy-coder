@@ -15,6 +15,7 @@ peer-answer module; the feed pump (`pump_operator_prompts`, `as_shown`) stays
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-21 | 285 → 573 | first detection, at the gate; #1276 adds `spawn_peer_follows`, the peer answer and decline forwards, and `ConfirmPeerHostKey` (+288 lines of this PR's own feature code) |
+| 2026-12-28 | 594 → 594 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
 
 ## What the tool found
 

@@ -20,7 +20,7 @@ pub(crate) struct ManagedLaunch {
 /// claude-cli spawn logic ([`spawn_claude_cli_session_inner`]) — which has no `self` — can reuse it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare_managed_workflow_inner(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,
     session_id: &str,
     recipe: Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>,
@@ -35,7 +35,7 @@ pub(crate) fn prepare_managed_workflow_inner(
 ) -> Result<ManagedLaunch, Status> {
     let mw = match resume_at {
         Some(goal) => tddy_cli_sessions::session_toolcall::resume_managed_workflow(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            fs.clone(),
             session_id,
             recipe,
             session_dir,
@@ -48,7 +48,7 @@ pub(crate) fn prepare_managed_workflow_inner(
             ssh_key_handler,
         ),
         None => tddy_cli_sessions::session_toolcall::set_up_managed_workflow(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            fs.clone(),
             session_id,
             recipe,
             session_dir,

@@ -41,9 +41,12 @@ pub(crate) struct RoleWiring {
 
 impl RoleWiring {
     /// What a role adds to its agent's launch: a main's [`MainLaunchPlan`] carried out, or nothing.
-    pub(crate) fn of(main: Option<MainLaunchPlan<'_>>) -> Result<Self, Status> {
+    pub(crate) fn of(
+        fs: &dyn tddy_fs_contract::Fs,
+        main: Option<MainLaunchPlan<'_>>,
+    ) -> Result<Self, Status> {
         Ok(main
-            .map(|plan| plan.launch())
+            .map(|plan| plan.launch(fs))
             .transpose()?
             .unwrap_or_default())
     }
@@ -171,36 +174,28 @@ pub(crate) struct MainLaunchPlan<'a> {
 impl MainLaunchPlan<'_> {
     /// The main's wiring ([`project_home_wiring`]) under the toolchain's `tddy-tools`, its prompt
     /// written into its session dir.
-    fn launch(self) -> Result<RoleWiring, Status> {
-        project_home_wiring(ProjectHomeLaunch {
-            role: self.role,
-            config: self.config,
-            agent_tool_socket: &self.agent_tool_socket,
-            session_dir: &self.session_dir,
-            session_id: self.session_id,
-            agent_session_token: &self.agent_session_token,
-            tddy_tools_path:
-                &tddy_session_split::svc_resolve_tddy_tools_path::resolve_tddy_tools_path(
-                    self.config,
-                )?,
-        })
+    fn launch(self, fs: &dyn tddy_fs_contract::Fs) -> Result<RoleWiring, Status> {
+        project_home_wiring_on(
+            fs,
+            ProjectHomeLaunch {
+                role: self.role,
+                config: self.config,
+                agent_tool_socket: &self.agent_tool_socket,
+                session_dir: &self.session_dir,
+                session_id: self.session_id,
+                agent_session_token: &self.agent_session_token,
+                tddy_tools_path:
+                    &tddy_session_split::svc_resolve_tddy_tools_path::resolve_tddy_tools_path(
+                        self.config,
+                    )?,
+            },
+        )
     }
-}
-
-/// A main's wiring: `tddy-tools --mcp` as its only MCP server, reaching this daemon as the main
-/// (over its OS user's agent-tool socket), every native filesystem and shell tool
-/// withdrawn, its tool set pre-approved, and the role prompt appended ([`MainAgentFlags`]). The
-/// role prompt is written now.
-///
-/// No `--permission-prompt-tool`: a main is an interactive terminal, so a call outside its
-/// pre-approved set prompts its operator there.
-pub(crate) fn project_home_wiring(launch: ProjectHomeLaunch<'_>) -> Result<RoleWiring, Status> {
-    project_home_wiring_on(&tddy_fs::DiskFs, launch)
 }
 
 /// [`project_home_wiring`] through the filesystem port.
 pub(crate) fn project_home_wiring_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     launch: ProjectHomeLaunch<'_>,
 ) -> Result<RoleWiring, Status> {
     let ProjectHomeLaunch {
@@ -303,13 +298,16 @@ impl LaunchSessions {
         agent_tool_socket: &Path,
     ) -> Result<RoleWiring, Status> {
         let role = meta.session_role.as_deref();
-        RoleWiring::of(self.main_plan(
-            role,
-            session_id,
-            session_dir.to_path_buf(),
-            session_token,
-            agent_tool_socket,
-        )?)
+        RoleWiring::of(
+            &*self.fs,
+            self.main_plan(
+                role,
+                session_id,
+                session_dir.to_path_buf(),
+                session_token,
+                agent_tool_socket,
+            )?,
+        )
     }
 
     /// For a main, the plan of its launch ([`project_home_wiring`]) under a credential of its own,

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 /// Where a session's git worktree lives relative to the daemon running its agent.
 ///
@@ -195,6 +195,7 @@ pub(crate) fn classify_start_placement(
 
 pub(crate) fn managed_recipe_for(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     req: &StartSessionRequest,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe + 'static>>, Status> {
     let managed_recipe: Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>> =
@@ -203,7 +204,7 @@ pub(crate) fn managed_recipe_for(
                 tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
                     git,
                     req.recipe.trim(),
-                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    fs.clone(),
                 )
                 .map_err(Status::invalid_argument)?,
             )

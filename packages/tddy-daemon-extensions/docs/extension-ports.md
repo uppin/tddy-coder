@@ -255,7 +255,7 @@ The lists, in the test file:
   `tddy-livekit-testkit`, `tddy-daemon-livekit`, `tddy-livekit-screen-capture`, `tddy-screenshare`.
 - `WIRING` (binaries' composition roots and the end-to-end harness): `tddy-daemon`,
   `tddy-coder-cli`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`,
-  `tddy-rdp`, `tddy-vnc`, `tddy-e2e`. `tddy-coder-cli` builds the `tddy-coder` binary and wires `LiveKitParticipantHost` into
+  `tddy-rdp`, `tddy-vnc`, `tddy-e2e-livekit`. `tddy-coder-cli` builds the `tddy-coder` binary and wires `LiveKitParticipantHost` into
   the library ([participant host](../../tddy-coder/docs/participant-host.md)). The three client
   wiring crates build the `tddy-remote-git-repo`, `tddy-session-sync` and `tddy-tools` binaries and
   hand `LiveKitRoomConnector` to their libraries' `RoomConnector` entry points (`tddy-tools-cli`

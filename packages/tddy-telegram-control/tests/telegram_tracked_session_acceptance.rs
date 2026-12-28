@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex, Once};
 use log::{LevelFilter, Log, Metadata, Record};
 use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
-use tddy_service::gen::app_mode_proto::Variant;
-use tddy_service::gen::server_message::Event;
-use tddy_service::gen::{
+use tddy_service_interface::gen::app_mode_proto::Variant;
+use tddy_service_interface::gen::server_message::Event;
+use tddy_service_interface::gen::{
     AppModeProto, AppModeSelect, ClarificationQuestionProto, ModeChanged, QuestionOptionProto,
     ServerMessage,
 };

@@ -17,7 +17,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tddy_remote_shell::RemoteShell;
 use tddy_rpc::Status;
-use tddy_service::proto::worktree::{WorktreeRow, WorktreeSizeStatus, WorktreeStatsEvent};
+use tddy_service_interface::proto::worktree::{
+    WorktreeRow, WorktreeSizeStatus, WorktreeStatsEvent,
+};
 use tokio::sync::broadcast;
 use tokio::sync::mpsc::UnboundedSender;
 

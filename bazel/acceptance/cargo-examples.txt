@@ -2,6 +2,6 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/cargo-examples.txt
 # The Cargo examples (`tddy_rust_crate(examples = …)`); `echo_server` ships and is a web fixture.
 build //packages/tddy-discovery:example-discover
-build //packages/tddy-e2e:example-rpc_demo
-build //packages/tddy-livekit:example-echo_server
+build //packages/tddy-livekit-compat-tests:example-echo_server
+build //packages/tddy-livekit-compat-tests:example-rpc_demo
 build //packages/tddy-livekit:example-echo_terminal

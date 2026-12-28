@@ -5,8 +5,8 @@ use crate::session_list_feed::SessionListFeed;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_service::proto::session::session_list_event::Event;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::session_list_event::Event;
+use tddy_service_interface::proto::session::{
     SessionEntry, SessionListEvent, SessionRemoved, SessionStartEntry, SessionStartRemoved,
     UnreachableSessionHost, UnreachableSessionHosts,
 };

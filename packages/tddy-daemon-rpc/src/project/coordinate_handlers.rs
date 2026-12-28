@@ -481,6 +481,7 @@ impl ProjectRpcHandler {
         let timeout = self.config.spawn_worker_request_timeout();
         let (branches, remote) = as_user_project_git::list_project_branches_as_user(
             &crate::resolved_git()?,
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             os_user,
             timeout,
             &projects_dir,

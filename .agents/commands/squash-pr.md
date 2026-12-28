@@ -72,9 +72,9 @@ the golden-rule-2 hazard Step 4 exists to prevent, moved earlier than you can in
 true and this PR has open successors, **repoint the successors first** (Step 4a, before the merge)
 rather than after, and say in the report that the order was forced by the repo setting.
 
-### The merge gate: `#automerge`
+### The merge gate
 
-> **Standalone PRs only.** `#automerge` (and a direct `gh pr merge`) lands a PR that is **not** a member
+> **Standalone PRs only.** `gh pr merge` (and the `#automerge` comment) lands a PR that is **not** a member
 > of a registered `gh stack` and whose base is `master`. On a registered-stack member — bottom, middle or
 > top — GitHub rejects the merge (*"part of a stack and must be merged using the asynchronous merge REST
 > API"*) and the workflow reacts 😕 (measured: [ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)).
@@ -82,10 +82,16 @@ rather than after, and say in the report that the order was forced by the repo s
 > `gh stack merge <N>`, which the orchestrator runs (see `/merge-pr-stack`). Detect it first
 > (`gh stack view`).
 
-`master` carries a ruleset requiring the Rust checks (`Rust lint`, `Rust build`, `Rust tests`) and the
-web checks (`Web build`, `Web lint`, `Web tests shard 1/3`…`3/3`, see `docs/dev/guides/ci.md` § Web checks), so a PR is not mergeable until they pass. The repo's own mechanism for landing one is
-a **comment trigger**, handled by `.github/workflows/automerge.yml`
-([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)):
+`master` carries a ruleset requiring four checks: `Rust lint`, `Rust build`, `Rust tests` and `Generated code`
+(`docs/dev/guides/ci.md` § Making the checks required). A PR is not mergeable until they pass. Land one with GitHub's auto-merge, armed under your own login:
+
+```bash
+gh pr merge <N> --auto --squash
+```
+
+Do not post the `#automerge` comment for this: `master` gets no run for a PR it merges
+([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)). It is one of three comments
+`.github/workflows/automerge.yml` handles:
 
 | Comment | Effect | Reaction it leaves |
 |---|---|---|
@@ -113,13 +119,13 @@ mis-set repo makes the trigger fail rather than merge:
   quoting the full check state at that moment. That trace is permanent.
 
 **Never post `#forcemerge`** — the repo's hard safety rules forbid it from any agent ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
-It merges past the gate; it is not a way to get around a slow build. `#automerge` is the default path and is
+It merges past the gate; it is not a way to get around a slow build. `gh pr merge --auto --squash` is the default path and is
 what "squash-land" means here — it is the same squash the direct call below performs.
 
 A **direct** `gh pr merge <N> --squash` is equivalent and synchronous, and is the right call when
 you hold write access and the required checks are already green. Prefer it when you need to observe
 the merge complete before touching the next branch (that is what `/merge-pr-stack` does); prefer
-`#automerge` when the checks are still running and you want the merge to happen when they settle.
+`--auto` when the checks are still running and you want the merge to happen when they settle.
 Either way the method is **squash** — never merge-commit, never rebase-merge.
 
 ## Step 3: Choose behavior by base
@@ -131,7 +137,7 @@ Squash-land straight to master:
 ```bash
 gh pr merge <N> --squash            # no --delete-branch here — successors + deletion are handled in Step 4
 # or, when the checks have not settled yet:
-gh pr comment <N> --body '#automerge'
+gh pr merge <N> --auto --squash
 ```
 
 **Golden rule:** do **not** `--delete-branch` in this call. Successors (Step 1) may base on this
@@ -251,7 +257,7 @@ resolved.
 ## Step 5: Report
 
 State the CI status that was verified (and the scope of `scripts/ci-status.sh` you ran), which merge
-path was used — a direct `gh pr merge --squash`, or `#automerge` (never `#forcemerge`) — and that the PR reached a mergeable state; which case ran (A or B); the squash
+path was used — a direct `gh pr merge --squash`, or with `--auto` (never `#forcemerge`) — and that the PR reached a mergeable state; which case ran (A or B); the squash
 target (master or the base PR); which stack model applied (planned / ad-hoc); which successors were
 offered and which were repointed (`/repoint`); whether
 the branch was deleted, kept by request, or kept because it is still referenced; whether

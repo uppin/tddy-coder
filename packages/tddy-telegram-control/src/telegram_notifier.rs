@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use tddy_daemon_kernel::operator_channel::awaits_operator;
-use tddy_service::gen::server_message::Event;
-use tddy_service::gen::{ModeChanged, ServerMessage};
+use tddy_service_interface::gen::server_message::Event;
+use tddy_service_interface::gen::{ModeChanged, ServerMessage};
 
 use crate::telegram_session_control::{chunk_telegram_text, CB_ENTER};
 use tddy_session_lifecycle::config::DaemonConfig;
@@ -333,9 +333,9 @@ impl TelegramSessionWatcher {
     fn cache_select_options_for_select_mode(
         &self,
         session_id: &str,
-        mc: &tddy_service::gen::ModeChanged,
+        mc: &tddy_service_interface::gen::ModeChanged,
     ) {
-        use tddy_service::gen::app_mode_proto::Variant;
+        use tddy_service_interface::gen::app_mode_proto::Variant;
         if let Some(Variant::Select(s)) = mc.mode.as_ref().and_then(|m| m.variant.as_ref()) {
             if let Some(q) = s.question.as_ref() {
                 let labels: Vec<String> = q
@@ -359,7 +359,7 @@ impl TelegramSessionWatcher {
     }
 
     fn cache_multi_select_meta_for_multi_select_mode(&self, session_id: &str, mc: &ModeChanged) {
-        use tddy_service::gen::app_mode_proto::Variant;
+        use tddy_service_interface::gen::app_mode_proto::Variant;
         let Some(Variant::MultiSelect(m)) = mc.mode.as_ref().and_then(|mo| mo.variant.as_ref())
         else {
             return;
@@ -414,7 +414,7 @@ impl TelegramSessionWatcher {
         &self,
         sender: &S,
         chat_ids: &[i64],
-        mc: &tddy_service::gen::ModeChanged,
+        mc: &tddy_service_interface::gen::ModeChanged,
         label: &str,
     ) -> anyhow::Result<()> {
         if let Some(body) = document_body_for_mode_changed(mc) {
@@ -646,7 +646,7 @@ impl TelegramSessionWatcher {
         chat_ids: &[i64],
         session_id: &str,
         label: &str,
-        mc: &tddy_service::gen::ModeChanged,
+        mc: &tddy_service_interface::gen::ModeChanged,
         action_line: &str,
         dispatch: TelegramElicitationDispatch,
     ) -> anyhow::Result<()> {
@@ -705,7 +705,7 @@ impl TelegramSessionWatcher {
         sender: &S,
         session_id: &str,
         label: &str,
-        mc: &tddy_service::gen::ModeChanged,
+        mc: &tddy_service_interface::gen::ModeChanged,
         dispatch: TelegramElicitationDispatch,
     ) -> anyhow::Result<()> {
         let Some(tg) = config.telegram.as_ref() else {
@@ -1043,9 +1043,9 @@ impl TelegramSessionWatcher {
 /// Inline keyboard for session-document review / markdown viewer (matches Virtual TUI affordances).
 fn document_review_keyboard(
     session_id: &str,
-    mc: &tddy_service::gen::ModeChanged,
+    mc: &tddy_service_interface::gen::ModeChanged,
 ) -> Option<InlineKeyboardRows> {
-    use tddy_service::gen::app_mode_proto;
+    use tddy_service_interface::gen::app_mode_proto;
     let v = mc.mode.as_ref()?.variant.as_ref()?;
     let sid = session_id.to_string();
     match v {
@@ -1063,9 +1063,9 @@ fn document_review_keyboard(
     }
 }
 
-fn document_body_for_mode_changed(mc: &tddy_service::gen::ModeChanged) -> Option<String> {
+fn document_body_for_mode_changed(mc: &tddy_service_interface::gen::ModeChanged) -> Option<String> {
     let v = mc.mode.as_ref()?.variant.as_ref()?;
-    use tddy_service::gen::app_mode_proto::Variant;
+    use tddy_service_interface::gen::app_mode_proto::Variant;
     match v {
         Variant::DocumentReview(d) => Some(d.content.clone()),
         Variant::MarkdownViewer(d) => Some(d.content.clone()),
@@ -1074,7 +1074,9 @@ fn document_body_for_mode_changed(mc: &tddy_service::gen::ModeChanged) -> Option
 }
 
 /// Full text for the post-selection Telegram confirmation (label; description on the next line if present).
-fn question_option_full_confirmation_text(opt: &tddy_service::gen::QuestionOptionProto) -> String {
+fn question_option_full_confirmation_text(
+    opt: &tddy_service_interface::gen::QuestionOptionProto,
+) -> String {
     let label = opt.label.trim();
     let desc = opt.description.trim();
     if desc.is_empty() {
@@ -1085,7 +1087,9 @@ fn question_option_full_confirmation_text(opt: &tddy_service::gen::QuestionOptio
 }
 
 /// One line per option in the clarification message body (extended listing; buttons stay compact).
-fn select_options_extended_listing(q: &tddy_service::gen::ClarificationQuestionProto) -> String {
+fn select_options_extended_listing(
+    q: &tddy_service_interface::gen::ClarificationQuestionProto,
+) -> String {
     let mut out = String::from("\n\nOptions (tap a button below):\n");
     for (i, opt) in q.options.iter().enumerate() {
         out.push_str(&format!("{}. {}", i + 1, opt.label.trim()));
@@ -1107,10 +1111,10 @@ fn select_options_extended_listing(q: &tddy_service::gen::ClarificationQuestionP
 /// Question text and (for multi-select) index instructions, sent before the footer line.
 fn clarification_detail_body(
     session_label: &str,
-    mc: &tddy_service::gen::ModeChanged,
+    mc: &tddy_service_interface::gen::ModeChanged,
 ) -> Option<String> {
     let v = mc.mode.as_ref()?.variant.as_ref()?;
-    use tddy_service::gen::app_mode_proto::Variant;
+    use tddy_service_interface::gen::app_mode_proto::Variant;
     match v {
         Variant::Select(s) => {
             let q = s.question.as_ref()?;
@@ -1147,9 +1151,9 @@ fn clarification_detail_body(
 
 fn clarification_select_keyboard(
     session_id: &str,
-    mc: &tddy_service::gen::ModeChanged,
+    mc: &tddy_service_interface::gen::ModeChanged,
 ) -> Option<InlineKeyboardRows> {
-    use tddy_service::gen::app_mode_proto::Variant;
+    use tddy_service_interface::gen::app_mode_proto::Variant;
     let v = mc.mode.as_ref()?.variant.as_ref()?;
     let sel = match v {
         Variant::Select(s) => s,
@@ -1203,9 +1207,9 @@ fn clarification_select_keyboard(
 
 fn clarification_multi_select_shortcut_keyboard(
     session_id: &str,
-    mc: &tddy_service::gen::ModeChanged,
+    mc: &tddy_service_interface::gen::ModeChanged,
 ) -> Option<InlineKeyboardRows> {
-    use tddy_service::gen::app_mode_proto::Variant;
+    use tddy_service_interface::gen::app_mode_proto::Variant;
     let v = mc.mode.as_ref()?.variant.as_ref()?;
     let m = match v {
         Variant::MultiSelect(ms) => ms,
@@ -1224,7 +1228,7 @@ fn clarification_multi_select_shortcut_keyboard(
 
 fn mode_changed_keyboard(
     session_id: &str,
-    mc: &tddy_service::gen::ModeChanged,
+    mc: &tddy_service_interface::gen::ModeChanged,
 ) -> Option<InlineKeyboardRows> {
     document_review_keyboard(session_id, mc)
         .or_else(|| clarification_select_keyboard(session_id, mc))
@@ -1337,10 +1341,12 @@ mod acceptance_unit_tests {
         let mem = InMemoryTelegramSender::new();
         let sid = "018f1234-5678-7abc-8def-123456789abc";
         let m1 = ServerMessage {
-            event: Some(Event::StateChanged(tddy_service::gen::StateChanged {
-                from: "a".into(),
-                to: "b".into(),
-            })),
+            event: Some(Event::StateChanged(
+                tddy_service_interface::gen::StateChanged {
+                    from: "a".into(),
+                    to: "b".into(),
+                },
+            )),
         };
         watcher
             .on_server_message(&cfg, &mem, sid, &m1)
@@ -1382,7 +1388,7 @@ mod acceptance_unit_tests {
         let cfg = daemon_cfg_with_test_telegram();
         let mem = InMemoryTelegramSender::new();
         let sid = "018f1234-5678-7abc-8def-123456789abc";
-        let msg = tddy_service::convert::session_document_approval_to_server_message(
+        let msg = tddy_service_interface::convert::session_document_approval_to_server_message(
             "doc-preview".to_string(),
         );
         watcher.bind_telegram_tracked_session_for_chat(42, sid);
@@ -1434,7 +1440,7 @@ mod acceptance_unit_tests {
         let cfg = daemon_cfg_with_test_telegram();
         let mem = InMemoryTelegramSender::new();
         let sid = "018faaaa-1111-7abc-8def-123456789abc";
-        let msg = tddy_service::convert::session_document_approval_to_server_message(
+        let msg = tddy_service_interface::convert::session_document_approval_to_server_message(
             "same-doc".to_string(),
         );
         watcher
@@ -1455,9 +1461,9 @@ mod acceptance_unit_tests {
 
     #[tokio::test]
     async fn mode_changed_select_sends_question_and_option_keyboard() {
-        use tddy_service::gen::app_mode_proto::Variant;
-        use tddy_service::gen::server_message::Event;
-        use tddy_service::gen::{
+        use tddy_service_interface::gen::app_mode_proto::Variant;
+        use tddy_service_interface::gen::server_message::Event;
+        use tddy_service_interface::gen::{
             AppModeProto, AppModeSelect, ClarificationQuestionProto, ModeChanged,
             QuestionOptionProto, ServerMessage,
         };
@@ -1533,9 +1539,9 @@ mod acceptance_unit_tests {
 
     #[tokio::test]
     async fn mode_changed_select_includes_other_button_when_allow_other() {
-        use tddy_service::gen::app_mode_proto::Variant;
-        use tddy_service::gen::server_message::Event;
-        use tddy_service::gen::{
+        use tddy_service_interface::gen::app_mode_proto::Variant;
+        use tddy_service_interface::gen::server_message::Event;
+        use tddy_service_interface::gen::{
             AppModeProto, AppModeSelect, ClarificationQuestionProto, ModeChanged,
             QuestionOptionProto, ServerMessage,
         };
@@ -1601,9 +1607,9 @@ mod acceptance_unit_tests {
 
     #[tokio::test]
     async fn mode_changed_select_populates_shared_elicitation_cache() {
-        use tddy_service::gen::app_mode_proto::Variant;
-        use tddy_service::gen::server_message::Event;
-        use tddy_service::gen::{
+        use tddy_service_interface::gen::app_mode_proto::Variant;
+        use tddy_service_interface::gen::server_message::Event;
+        use tddy_service_interface::gen::{
             AppModeProto, AppModeSelect, ClarificationQuestionProto, ModeChanged,
             QuestionOptionProto, ServerMessage,
         };
@@ -1663,8 +1669,9 @@ mod acceptance_unit_tests {
         let mem = InMemoryTelegramSender::new();
         let sid = "018fbbbb-2222-7abc-8def-123456789abc";
         let body = "PRD_SECTION_A\nPRD_SECTION_B\nPRD_SECTION_C";
-        let msg =
-            tddy_service::convert::session_document_approval_to_server_message(body.to_string());
+        let msg = tddy_service_interface::convert::session_document_approval_to_server_message(
+            body.to_string(),
+        );
         watcher
             .on_server_message(&cfg, &mem, sid, &msg)
             .await
@@ -1683,9 +1690,11 @@ mod acceptance_unit_tests {
 
     #[tokio::test]
     async fn markdown_viewer_telegram_includes_full_presenter_body() {
-        use tddy_service::gen::app_mode_proto;
-        use tddy_service::gen::server_message::Event;
-        use tddy_service::gen::{AppModeMarkdownViewer, AppModeProto, ModeChanged, ServerMessage};
+        use tddy_service_interface::gen::app_mode_proto;
+        use tddy_service_interface::gen::server_message::Event;
+        use tddy_service_interface::gen::{
+            AppModeMarkdownViewer, AppModeProto, ModeChanged, ServerMessage,
+        };
 
         let mut watcher = TelegramSessionWatcher::new();
         let cfg = daemon_cfg_with_test_telegram();
@@ -1730,7 +1739,9 @@ mod acceptance_unit_tests {
         let mem = InMemoryTelegramSender::new();
         let sid = "018fdddd-4444-7abc-8def-123456789abc";
         let body = "Z".repeat(5000);
-        let msg = tddy_service::convert::session_document_approval_to_server_message(body.clone());
+        let msg = tddy_service_interface::convert::session_document_approval_to_server_message(
+            body.clone(),
+        );
         watcher
             .on_server_message(&cfg, &mem, sid, &msg)
             .await

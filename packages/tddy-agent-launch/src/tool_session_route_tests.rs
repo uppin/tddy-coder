@@ -24,7 +24,7 @@ fn ada_holding_a_meta_account() -> (tempfile::TempDir, SessionAccountAccess) {
     let dir = tempfile::tempdir().expect("dir");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir.path(), ADA),
         &passphrase,
         ADA,
@@ -44,11 +44,12 @@ fn ada_holding_a_meta_account() -> (tempfile::TempDir, SessionAccountAccess) {
         )
         .expect("stored");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir.path(),
     ));
     vaults.unlock(ADA, &passphrase).expect("unlocked");
     let access = SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
@@ -58,8 +59,11 @@ fn ada_holding_a_meta_account() -> (tempfile::TempDir, SessionAccountAccess) {
 
 /// The coding agents of a fixture host: every built-in spec, resolved as the daemon resolves them.
 fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
-    crate::host_coding_agents::host_coding_agents(std::path::Path::new("/nonexistent-tddy-home"))
-        .expect("the built-in coding agents load")
+    crate::host_coding_agents::host_coding_agents(
+        &tddy_fs_testing::disk_fs(),
+        std::path::Path::new("/nonexistent-tddy-home"),
+    )
+    .expect("the built-in coding agents load")
 }
 
 fn on_meta() -> RouteSources {

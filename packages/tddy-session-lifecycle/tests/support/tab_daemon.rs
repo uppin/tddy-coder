@@ -74,9 +74,7 @@ pub fn a_tab_daemon() -> TabDaemon {
     let (config_dir, config) = a_config_mapping_to_this_user();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-            tddy_fs_testing::DiskFs,
-        )),
+        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("muse", &muse), ("claude", &claude)],
     );
     let worktree_dir = tempfile::tempdir().unwrap();

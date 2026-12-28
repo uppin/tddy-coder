@@ -21,7 +21,7 @@ use common::{
 };
 use rstest::rstest;
 use std::path::Path;
-use tddy_github::pr_api::PrState;
+use tddy_github_api::api::pr_api::PrState;
 use tddy_work_queue::item_ops::{adopt_pr_as_work_item, SessionWorkQueue};
 
 /// The session stack at `dir`, read and written on disk.
@@ -76,7 +76,7 @@ fn an_adopted_node_records_the_prs_live_state_as_its_phase(
     ));
     let dir = tmp.path();
     write_stack(dir, vec![]);
-    let gh = an_insight_github().with_pr(tddy_github::pr_api::PrDetail {
+    let gh = an_insight_github().with_pr(tddy_github_api::api::pr_api::PrDetail {
         state: live_state,
         ..a_pr(PR, ADOPTED_BRANCH, BASE)
     });

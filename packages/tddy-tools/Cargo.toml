@@ -9,7 +9,7 @@ name = "tddy_tools"
 path = "src/lib.rs"
 
 [dependencies]
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The git a cold restructure runs, received from the wiring and handed on unopened.
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
@@ -37,6 +37,8 @@ tddy-lsp-executor = { path = "../tddy-lsp-executor" }
 # crate only puts them in MCP shape.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# The GitHub PR helpers stage the REST request body for `curl --data-binary`.
+tempfile = "3"
 log = "0.4"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
@@ -47,7 +49,7 @@ schemars = "1"
 tokio = { version = "1", features = ["full"] }
 bytes = "1"
 # daemon-rpc: Connect-protocol RPC client used by session-hook (default-on).
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # Reaching this session's daemon: transport detection and tool dispatch over the sandbox socket,
 # daemon HTTP or the installed room transport.
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
@@ -70,8 +72,9 @@ tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `github_credential`'s test-only client: the GitHub REST client a token is asked for on behalf of.
 tddy-github = { path = "../tddy-github" }
-# `workspace_exec_tool_names`: the exec vocabulary the router tests walk.
-tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
+# `workspace_exec_tool_names`: the exec vocabulary the router tests walk — the files library, all
+# the tests need of the spec crate.
+tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }
 serde_json = "1"
 serial_test = "3"
 tempfile = "3"

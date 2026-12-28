@@ -2,12 +2,28 @@
 
 ## Overview
 
-Session storage on disk: session directories, the workflow error type and
+Session storage on disk: the workflow error type, the session-directory layout and
 declarative session actions. Nothing here knows about the workflow engine, the backends or the
 presenter. The session-aware layer that reads a changeset sits above it, in
 [`tddy-session-actions`](../../tddy-session-actions/docs/architecture.md), and
 [`tddy-core`](../../tddy-core/docs/architecture.md) re-exports this crate's modules at their old
 paths with `pub use tddy_session_store::<module>::*;`.
+
+### The interface (`api/`)
+
+The crate's contract lives beside it in `api/`, built as its own crate `tddy_session_store_api`
+(`tddy_rust_api` in Bazel, target `api:api`): the error types every layer of the workflow reports
+through, the on-disk session-directory layout, and the value types a declarative session action
+names in its manifest, discovery result and invocation summary. The interface holds only value
+types and path shapes — no I/O, no engine — and depends on nothing but `tddy-workflow` and the
+third-party crates it names. This implementation depends on the interface and re-exports it
+(`pub use tddy_session_store_api::api;`), so every old path keeps resolving.
+
+A deep module that needs only the errors, the layout or the action values depends on `api:api`,
+never on this crate — that is the edge the flat-dependency rule permits. The session-directory
+creators (`create_session_dir_{in,under,with_id}_on`) moved to
+[`tddy-changeset`](../../tddy-changeset/docs/architecture.md), which the CLI, the daemon and the
+RPC layer reach through it or through the `tddy-core` facade.
 
 ### Dependency rule
 
@@ -29,13 +45,16 @@ crate reaches `tddy-core`, whether directly or through another workspace crate.
 
 ### Who builds on it
 
-- **`tddy_core::{error, output}`** are pure glob facades.
+- **`tddy_core::{error, output}`** are pure glob facades (`error` and the path layout of `output`
+  reach through the interface; the creators of `output` come from `tddy-changeset`).
 - **`tddy_session_actions::session_actions`** (reachable as `tddy_core::session_actions`)
   re-exports this crate's `session_actions` and adds `session_dir.rs`, with
   `list_actions_in_session_dir`, `invoke_action_in_session_dir_on` and `ListActionsResponse`. Those
   find the repo root through the session's `changeset.yaml` (`read_changeset_on`, matching
   `WorkflowError::ChangesetMissing`). The changeset lives in `tddy-changeset`, which depends on
-  this crate, so this crate cannot read it.
+  this crate's interface, so this crate cannot read it. (`tddy-session-actions` keeps its
+  implementation edge — it runs the actions engine on this crate's runtime — and is one of the two
+  rows left for tranche 3, with `tddy-session-catalog`.)
 - **`tddy_session_actions::session_action_jobs`** (the async job runner) sits there for the same
   reason, and reaches across the crate boundary into `session_actions::runtime`. See
   [Runtime](#runtime-session_actionsruntime--dochidden-not-api).
@@ -84,16 +103,19 @@ A caller that holds a `tddy-fs` dependency names `tddy_fs::write_atomic*`. In th
 
 ### Session directories (`output`)
 
-Goal-agnostic session directory and path helpers. Structured-response parsing and the TDD artifact
-writers live in `tddy-workflow-recipes`, not here.
+The on-disk layout and its values are the interface's (`api/output.rs`): `SESSIONS_SUBDIR`,
+`slugify_directory_name`, `plan_artifacts_root`, `default_tddy_data_dir(_for)`. The creators of a
+session directory live in `tddy-changeset` (`session_dir.rs`) — a path join and a `create_dir_all`
+through the port, which a caller that needs only a directory takes without this crate. What this
+module still owns is the files inside the directory. Structured-response parsing and the TDD
+artifact writers live in `tddy-workflow-recipes`, not here.
 
-- **create_session_dir_with_id(base, id)**: creates `{base}/sessions/{id}/`
-  (`SESSIONS_SUBDIR` = `sessions`). **create_session_dir_in_on(fs, base)** does the same with a fresh
-  UUIDv7 id. **create_session_dir_under_on** is an alias kept for call sites that once treated `base`
-  as the sessions folder; the contract is always `{base}/sessions/<id>/`.
-- **default_tddy_data_dir** / **default_tddy_data_dir_for(debug)**: the profile-aware data-dir
-  default. A debug build uses the repo-local `tmp/.tddy`, and a release build returns `None`, so
-  callers resolve the per-user `$HOME/.tddy`.
+- **`{base}/sessions/{id}/`** (`SESSIONS_SUBDIR` = `sessions`) is the unified layout; the creators
+  with that contract are `tddy-changeset`'s (`create_session_dir_with_id_on`, `…_in_on` with a
+  fresh UUIDv7, `…_under_on` kept for call sites that once treated `base` as the sessions folder).
+- **default_tddy_data_dir** / **default_tddy_data_dir_for(debug)** (interface): the profile-aware
+  data-dir default. A debug build uses the repo-local `tmp/.tddy`, and a release build returns
+  `None`, so callers resolve the per-user `$HOME/.tddy`.
 - **write_session_file_on** / **read_session_file_on** (`.session`), **write_impl_session_file_on** /
   **read_impl_session_file_on** (`.impl-session`): the session's recorded backend session ids,
   written through the port's atomic write.
@@ -182,7 +204,9 @@ runtime otherwise.
 
 ## Tests
 
-The in-module unit tests moved with the code (`output/writer.rs`,
-`session_actions/{authoring,tool_gate}.rs`). The integration suite lives in `tddy-session-actions`, where
+The in-module unit tests moved with the code (`output/mod.rs`, `output/writer.rs`,
+`session_actions/{authoring,tool_gate}.rs`); the session-directory layout's test moved with the
+creators to `tddy-changeset::session_dir`, and `tests/fs_port.rs` builds its session directory
+through the port directly. The integration suite lives in `tddy-session-actions`, where
 **`session_actions_acceptance`** exercises the code through that crate's `session_actions` module. The crate's dependency shape is pinned by
 **`tddy-core/tests/session_store_shape.rs`**.

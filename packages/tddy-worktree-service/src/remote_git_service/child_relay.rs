@@ -13,7 +13,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
-use tddy_service::proto::remote_git::GitServerFrame;
+use tddy_service_interface::proto::remote_git::GitServerFrame;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{mpsc, oneshot, Mutex};
 

@@ -18,13 +18,125 @@ use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use tddy_github::trunk_feed::{TrunkChange, TrunkPoller};
-
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_github_api::api::trunk_feed::{
+    Conditional, RepoSlug, TrunkCommit, TrunkFeed, DEFAULT_POLL_INTERVAL_MS, ERROR_BACKOFF_MS,
+    SWEEP_EVERY_MS,
+};
 
 use crate::session_notifications::SessionNotificationBus;
+
+/// What one poll found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrunkChange {
+    /// New commits, oldest first.
+    Landed(Vec<TrunkCommit>),
+    /// The tip no longer descends from the one last seen: a force-push.
+    Rewritten { from: String, to: TrunkCommit },
+}
+
+/// One poll's outcome: what changed, and when the next poll is due.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollOutcome {
+    pub changes: Vec<TrunkChange>,
+    pub next_poll_at_unix_ms: u64,
+}
+
+/// One repository branch's polling state.
+pub struct TrunkPoller {
+    feed: std::sync::Arc<dyn TrunkFeed>,
+    repo: RepoSlug,
+    branch: String,
+    etag: Option<String>,
+    last_tip: Option<String>,
+    last_unconditional_at: Option<u64>,
+}
+
+impl TrunkPoller {
+    pub fn new(feed: std::sync::Arc<dyn TrunkFeed>, repo: RepoSlug, branch: String) -> Self {
+        Self {
+            feed,
+            repo,
+            branch,
+            etag: None,
+            last_tip: None,
+            last_unconditional_at: None,
+        }
+    }
+
+    /// Fold an answer (newest first) into the last tip seen and say what changed.
+    ///
+    /// A last tip missing from the answer's window is read as a rewrite; a burst of more commits
+    /// than the window holds between two polls would read the same way.
+    fn absorb(&mut self, newest_first: Vec<TrunkCommit>) -> Vec<TrunkChange> {
+        let Some(tip) = newest_first.first().cloned() else {
+            return vec![];
+        };
+        let previous = self.last_tip.replace(tip.sha.clone());
+        let Some(previous) = previous else {
+            return vec![];
+        };
+        if previous == tip.sha {
+            return vec![];
+        }
+        match newest_first.iter().position(|c| c.sha == previous) {
+            Some(i) => vec![TrunkChange::Landed(
+                newest_first[..i].iter().rev().cloned().collect(),
+            )],
+            None => vec![TrunkChange::Rewritten {
+                from: previous,
+                to: tip,
+            }],
+        }
+    }
+
+    /// Poll once at `now_unix_ms` (call it no sooner than the last outcome's
+    /// `next_poll_at_unix_ms`).
+    pub async fn poll(&mut self, now_unix_ms: u64) -> PollOutcome {
+        let sweep = self
+            .last_unconditional_at
+            .is_none_or(|at| now_unix_ms.saturating_sub(at) >= SWEEP_EVERY_MS);
+        let etag = if sweep { None } else { self.etag.clone() };
+        if sweep {
+            self.last_unconditional_at = Some(now_unix_ms);
+        }
+        let answer = self
+            .feed
+            .newest_commits(&self.repo, &self.branch, etag.as_deref())
+            .await;
+        let (changes, wait_ms) = match answer {
+            Err(e) => {
+                log::warn!(
+                    "trunk poll of {}/{} failed: {e}",
+                    self.repo.owner,
+                    self.repo.name
+                );
+                (vec![], ERROR_BACKOFF_MS)
+            }
+            Ok(Conditional::NotModified { poll_interval_ms }) => {
+                (vec![], poll_interval_ms.unwrap_or(DEFAULT_POLL_INTERVAL_MS))
+            }
+            Ok(Conditional::Modified {
+                value,
+                etag,
+                poll_interval_ms,
+            }) => {
+                self.etag = etag;
+                let changes = self.absorb(value);
+                (
+                    changes,
+                    poll_interval_ms.unwrap_or(DEFAULT_POLL_INTERVAL_MS),
+                )
+            }
+        };
+        PollOutcome {
+            changes,
+            next_poll_at_unix_ms: now_unix_ms + wait_ms,
+        }
+    }
+}
 
 /// One orchestrator subscribed to its project's trunk.
 #[derive(Debug, Clone, PartialEq, Eq)]

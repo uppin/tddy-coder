@@ -11,7 +11,7 @@ use tddy_credentials::VaultEntry;
 use tddy_screen_sharing::screen_sharing_records::{
     account_for, record_for, screen_sharing_provider,
 };
-use tddy_service::proto::screen_sharing::{Protocol, ScreenSharingTarget};
+use tddy_service_interface::proto::screen_sharing::{Protocol, ScreenSharingTarget};
 
 const A_DESKTOP_PASSWORD: &str = "the-desktop-password";
 const AN_EARLIER_WRITE: u64 = 1_758_240_000;

@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use prost::Message;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_daemon_extensions::PeerForwarder;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
@@ -28,9 +28,9 @@ use tddy_host_service::host_lifecycle::{
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_host_service::test_util::{test_config, test_user_resolver, TEST_TOKEN};
 use tddy_host_service::HostServiceImpl;
-use tddy_remote_shell::CoderWorkspaceRef;
+use tddy_remote_shell_api::api::CoderWorkspaceRef;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     GetHostLifecycleRequest, GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleState,
     HostPowerState, HostService,
 };

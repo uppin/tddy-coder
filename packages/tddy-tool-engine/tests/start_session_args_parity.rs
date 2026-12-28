@@ -17,7 +17,7 @@ use tddy_tool_engine::start_session_args::{
 };
 
 fn start_session_request_fields() -> BTreeSet<String> {
-    let set = FileDescriptorSet::decode(tddy_service::SERVICE_DESCRIPTOR_BYTES)
+    let set = FileDescriptorSet::decode(tddy_service_interface::SERVICE_DESCRIPTOR_BYTES)
         .expect("the compiled-in descriptor set decodes");
     let message = set
         .file

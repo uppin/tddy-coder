@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_derived_hosts::{CoderAccountRef, CoderAccountSource};
 use tddy_host_service::coder_workspaces::{
     CoderCredentialSource, CoderCredentials, CoderWorkspaceListError,
@@ -29,11 +29,11 @@ use tddy_host_service::test_util::{
 };
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     DerivedHost, DerivedHostKind, HostService, ListDerivedHostsRequest, ListDerivedHostsResponse,
     ListKnownHostsRequest, ProbeOutcome as WireProbeOutcome,
 };
-use tddy_service::proto::session::{session_target, CoderTarget, SessionTarget};
+use tddy_service_interface::proto::session::{session_target, CoderTarget, SessionTarget};
 
 /// An empty `daemon_instance_id` is the protocol's spelling for "the daemon serving this call".
 const THIS_DAEMON: &str = "";

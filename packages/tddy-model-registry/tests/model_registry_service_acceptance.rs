@@ -17,7 +17,7 @@ use tddy_model_registry::{
     ProviderClientFactory,
 };
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::models::{
+use tddy_service_interface::proto::models::{
     CreateAssistantRequest, CreateProviderRequest, ListAssignableToolsRequest, ListModelsRequest,
     ListProvidersRequest, LoadModelRequest, ModelEntry, ModelLoadState,
     ModelRegistryService as ModelRegistryServiceTrait, ProviderEntry, ProviderKind,
@@ -657,7 +657,7 @@ async fn refuses_to_delete_a_provider_another_operator_added() {
     let result = harness
         .service
         .delete_provider(Request::direct(
-            tddy_service::proto::models::DeleteProviderRequest {
+            tddy_service_interface::proto::models::DeleteProviderRequest {
                 session_token: ANOTHER_OPERATORS_TOKEN.to_string(),
                 provider_id: provider.provider_id.clone(),
             },

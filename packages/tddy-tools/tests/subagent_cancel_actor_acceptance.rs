@@ -15,7 +15,7 @@ use serde_json::json;
 use serial_test::serial;
 use tddy_discovery::subagent_runtime::{subagent_sessions, SubagentConversation};
 use tddy_rpc::{RpcClientTransport, Status};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     CancelAgentConversationRequest, SessionAgentEntry, SessionAgentRoster,
 };
 use tddy_tools::server::subagent_cancel_tool;
@@ -140,7 +140,11 @@ async fn subagent_cancel_reaches_the_daemon_over_the_main_agents_token() {
 
     // When the main agent cancels it
     let reply: serde_json::Value = serde_json::from_str(
-        &subagent_cancel_tool(json!({ "sessionId": "sub-cancel-actor" })).await,
+        &subagent_cancel_tool(
+            &tddy_fs_testing::DiskFs,
+            json!({ "sessionId": "sub-cancel-actor" }),
+        )
+        .await,
     )
     .expect("subagent_cancel returns JSON");
 

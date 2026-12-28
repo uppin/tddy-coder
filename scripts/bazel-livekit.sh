@@ -4,7 +4,8 @@
 #   scripts/bazel-livekit.sh [<label>...]      default: every `livekit` test of bazel/acceptance/
 #
 # LIVEKIT_TESTKIT_WS_URL names a running server, which is used and left running. Without it the script
-# starts one (scripts/livekit-ci-server.sh) and stops it on every exit, a failed run included.
+# starts one of its own (scripts/livekit-ci-server.sh) and stops it on every exit, a failed run included.
+# Runs in several worktrees at once do not touch each other's server.
 #
 # Exit status: Bazel's; 1 when no server answers.
 set -euo pipefail

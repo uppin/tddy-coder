@@ -101,16 +101,17 @@ export function cachesToDelete(caches: CacheEntry[], options: { prefix: string; 
 /**
  * The entries of compiled results to delete. Each run saves one, with everything the one before it held, under a key
  * that ends in its run and attempt. So of a pull request, a branch or `master` only the newest is of use, and of a
- * pull request that is closed none.
+ * closed pull request or a deleted branch none. `branches` are full refs, `refs/heads/…`.
  */
-export function resultsToDelete(caches: CacheEntry[], openPullRequests: number[]): CacheEntry[] {
+export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: number[]; branches: string[] }): CacheEntry[] {
   const seen = new Set<string>();
   return caches
     .filter((cache) => cache.key.startsWith("bazel-changed-"))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     .filter(({ key, ref }) => {
       const pullRequest = /^refs\/pull\/(\d+)\//.exec(ref)?.[1];
-      if (pullRequest && !openPullRequests.includes(Number(pullRequest))) return true;
+      if (pullRequest && !live.openPullRequests.includes(Number(pullRequest))) return true;
+      if (ref.startsWith("refs/heads/") && !live.branches.includes(ref)) return true;
       const line = `${ref} ${key.replace(/-\d+-\d+$/, "")}`;
       const superseded = seen.has(line);
       seen.add(line);
@@ -204,7 +205,9 @@ function retention(args: Extract<CliArgs, { command: "retention" }>): void {
 function resultsRetention(): void {
   const open = JSON.parse(gh(["pr", "list", "--state", "open", "--limit", "1000", "--json", "number"])) as { number: number }[];
   const caches = cachesNamed("bazel-changed-");
-  deleteCaches(caches, resultsToDelete(caches, open.map(({ number }) => number)));
+  // Listed after the caches: a branch pushed in between is then not taken for a deleted one.
+  const branches = gh(["api", "--paginate", "repos/{owner}/{repo}/git/matching-refs/heads/?per_page=100", "--jq", ".[].ref"]).split("\n").filter(Boolean);
+  deleteCaches(caches, resultsToDelete(caches, { openPullRequests: open.map(({ number }) => number), branches }));
 }
 
 function deleteCaches(caches: CacheEntry[], doomed: CacheEntry[]): void {

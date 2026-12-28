@@ -357,7 +357,7 @@ The **Worktrees** product area includes a **`WorktreesScreen`** (side panel of w
 
 ## See also (development)
 
-- [LiveKit and gRPC terminal RPC E2E](../../dev/guides/livekit-terminal-rpc-e2e.md) — `tddy-e2e` tests, VirtualTui vs LiveKit bidi behavior, assertion patterns.
+- [LiveKit and gRPC terminal RPC E2E](../../dev/guides/testing.md#livekit-and-grpc-terminal-rpc-e2e) — where the terminal suites live and what they link.
 
 ## Future Scope
 

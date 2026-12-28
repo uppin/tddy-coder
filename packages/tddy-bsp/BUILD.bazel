@@ -14,7 +14,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
-        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
         "//packages/tddy-session-catalog",
         "//packages/tddy-task",
     ],

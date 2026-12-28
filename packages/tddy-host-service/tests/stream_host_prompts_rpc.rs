@@ -17,7 +17,7 @@ use futures_util::StreamExt;
 use std::time::Duration;
 use tddy_host_service::test_util::{test_service, TEST_TOKEN};
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{HostService, StreamHostPromptsRequest};
+use tddy_service_interface::proto::host::{HostService, StreamHostPromptsRequest};
 use tempfile::TempDir;
 
 /// How long a test gives the prompt pump to notice its subscriber left.
@@ -113,7 +113,7 @@ async fn a_prompt_issued_for_a_session_carries_its_session_and_operation() {
     };
     use tddy_host_service::host_registry::now_unix_ms;
     use tddy_host_service::test_util::TEST_USER;
-    use tddy_service::proto::host::HostPromptOperation;
+    use tddy_service_interface::proto::host::HostPromptOperation;
 
     let dir = TempDir::new().unwrap();
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());

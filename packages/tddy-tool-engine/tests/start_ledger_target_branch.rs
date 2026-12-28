@@ -13,7 +13,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures_util::stream;
 use pretty_assertions::assert_eq;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     start_session_event::Event, StartSessionEvent, StartSessionResponse, StartTaskStarted,
     StartWorktreeReady,
 };

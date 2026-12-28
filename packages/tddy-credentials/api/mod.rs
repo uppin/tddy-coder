@@ -1,10 +1,25 @@
-//! What identifies a record: the provider and the account. No crypto, no storage, no I/O.
+//! The interface of `tddy-credentials`: what identifies a credential, the values that hold one,
+//! and what it takes to read them. No crypto, no storage, no I/O.
 //!
 //! A provider is data, and an account is an identifier at one — both travel in advertisements,
 //! journal lines and RPC responses, so every crate that names a credential depends on this
 //! interface rather than on the vault that seals it.
 
 use serde::{Deserialize, Serialize};
+
+mod hex;
+mod record;
+mod secret;
+mod sessions;
+mod throttle;
+mod vault;
+
+pub use hex::{from_hex, to_hex};
+pub use record::{CredentialRecord, Tombstone, VaultEntry, FIRST_VERSION};
+pub use secret::{SecretBytes, SecretString};
+pub use sessions::{Clock, Reset, Retained, VaultState, PENDING_LOGIN_LIFETIME};
+pub use throttle::{ThrottleStopped, Throttled, FREE_WRONG_PASSPHRASES};
+pub use vault::{UnlockKey, VaultError, MAX_PASSPHRASE_CHARS};
 
 /// Which service a credential authenticates against — `github`, `cloudflare`, `screen-sharing`.
 ///

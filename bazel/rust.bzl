@@ -16,13 +16,6 @@ _NOT_PACKAGE_FILES = [
     "node_modules/**",
 ]
 
-def _e2e_tags(stem):
-    """The `e2e` tag for an end-to-end test: one of `tddy-e2e`, or one whose file name says so.
-
-    CI builds and lints a test with this tag and does not run it (scripts/bazel-changed.ts).
-    """
-    return ["e2e"] if native.package_name() == "packages/tddy-e2e" or "e2e" in stem.split("_") else []
-
 def _with_tags(attrs, tags):
     return dict(attrs, tags = (attrs.get("tags") or []) + tags)
 
@@ -119,7 +112,9 @@ def tddy_rust_crate(
         has_api = False,
         testonly = False,
         testonly_bins = [],
-        platform = None,
+        e2e_rig = False,
+        link_flags = [],
+        link_files = [],
         visibility = ["//visibility:public"]):
     """Declares the Bazel targets of the Cargo package in the calling BUILD.bazel's directory.
 
@@ -243,9 +238,12 @@ def tddy_rust_crate(
             the policy wants.
         testonly_bins: binary names (keys of `bins`) that are `testonly` while the rest of the
             crate is not (test fixtures living in a deep module, e.g. `fake_lsp` in `tddy-lsp`).
-        platform: the platform every binary and test is built for (rules_rust's `platform` transition),
-            dependencies included: a package whose link needs a sysroot of its own (`tddy-desktop`'s
-            `//bazel:desktop_x86_64`). The library takes no transition: compiling it links nothing.
+        e2e_rig: True for a package with the class `e2e_rig` (docs/dev/guides/flat-dependencies.md): its tests drive the
+            programs of `test_bins` from outside. Each gets the tag `e2e`, by which CI runs it when one of those programs
+            changed (scripts/bazel-affected.ts). The guard compares this with the class.
+        link_flags: `rustc_flags` of every binary and test: a package whose link needs a sysroot of its own (`tddy-desktop`'s
+            `bazel/linux_desktop_link.bzl`). The library takes none: compiling it links nothing.
+        link_files: the files those flags name.
         visibility: visibility of the library and binaries.
     """
     crate_name = name.replace("-", "_")
@@ -267,6 +265,7 @@ def tddy_rust_crate(
     )
 
     srcs = native.glob(["src/**/*.rs"], allow_empty = not lib and not bins)
+    e2e_tags = ["e2e"] if e2e_rig else []
     package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES) + api_files
     compile_data = _without(package_files, srcs) + lib_compile_data
 
@@ -381,7 +380,7 @@ def tddy_rust_crate(
         if unit_tests:
             rust_test(
                 name = name + "-unit",
-                tags = _e2e_tags(""),
+                tags = e2e_tags,
                 crate = ":" + name,
                 deps = test_deps + api_dep,
                 proc_macro_deps = test_proc_macros,
@@ -393,7 +392,8 @@ def tddy_rust_crate(
                 crate_features = crate_features,
                 rustc_env = test_env,
                 testonly = True,
-                platform = platform,
+                compile_data = link_files,
+                rustc_flags = link_flags,
             )
             if nonhermetic_unit_tests:
                 rust_test(
@@ -413,10 +413,11 @@ def tddy_rust_crate(
                         "no-sandbox",
                         "nonhermetic",
                         nonhermetic_tag,
-                    ],
+                    ] + e2e_tags,
                     timeout = "long",
                     testonly = True,
-                    platform = platform,
+                    compile_data = link_files,
+                    rustc_flags = link_flags,
                 )
         elif nonhermetic_unit_tests:
             fail("nonhermetic_unit_tests requires unit_tests = True")
@@ -440,12 +441,13 @@ def tddy_rust_crate(
             proc_macro_deps = normal_proc_macros,
             visibility = visibility,
             testonly = testonly or bin_name in testonly_bins,
-            platform = platform,
-            **common
+            rustc_flags = link_flags,
+            **dict(common, compile_data = compile_data + link_files)
         )
         if bin_name in bin_unit_tests:
             rust_test(
                 name = "bin-" + bin_name + "-unit",
+                tags = e2e_tags,
                 crate = ":" + (name if not lib else "bin-" + bin_name),
                 deps = test_deps,
                 proc_macro_deps = test_proc_macros,
@@ -456,7 +458,8 @@ def tddy_rust_crate(
                 crate_features = crate_features,
                 rustc_env = test_env,
                 testonly = True,
-                platform = platform,
+                compile_data = link_files,
+                rustc_flags = link_flags,
             )
 
     # Cargo builds an example against the library with the dev-dependencies too, so it is `testonly` like a test.
@@ -473,10 +476,10 @@ def tddy_rust_crate(
             edition = edition,
             version = _VERSION,
             crate_features = crate_features,
-            compile_data = _without(package_files, [example_src]) + lib_compile_data,
+            compile_data = _without(package_files, [example_src]) + lib_compile_data + link_files,
             rustc_env = rustc_env,
             testonly = True,
-            platform = platform,
+            rustc_flags = link_flags,
             visibility = visibility,
         )
 
@@ -515,11 +518,11 @@ def tddy_rust_crate(
             version = _VERSION,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
-            compile_data = _without(package_files, test_srcs) + test_compile_data,
+            compile_data = _without(package_files, test_srcs) + test_compile_data + link_files,
             rustc_env = test_env,
             testonly = True,
-            platform = platform,
-            **_with_tags(per_test_attrs.get(test_src, {}), _e2e_tags(stem))
+            rustc_flags = link_flags,
+            **_with_tags(per_test_attrs.get(test_src, {}), e2e_tags)
         )
 
     for excluded in excluded_tests:
@@ -548,14 +551,14 @@ def tddy_rust_crate(
             edition = edition,
             version = _VERSION,
             crate_features = crate_features,
-            compile_data = _without(package_files, test_srcs) + test_compile_data,
+            compile_data = _without(package_files, test_srcs) + test_compile_data + link_files,
             rustc_env = test_env,
             tags = [
                 "external",
                 "no-sandbox",
                 "nonhermetic",
-            ] + (capability if type(capability) == "list" else [capability]),
+            ] + (capability if type(capability) == "list" else [capability]) + e2e_tags,
             timeout = "long",
             testonly = True,
-            platform = platform,
+            rustc_flags = link_flags,
         )

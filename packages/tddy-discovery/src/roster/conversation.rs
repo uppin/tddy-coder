@@ -29,19 +29,19 @@ use crate::subagent::{
     SubagentError, SubagentSession, ToolCallDescriptor, TurnRequest,
 };
 use prost::Message;
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AgentMessageDescriptor, CancelAgentConversationRequest,
     CancelAgentConversationResponse, OpenAgentConversationRequest, OpenAgentConversationResponse,
     PromptAgentConversationRequest, ReportAgentConversationStateRequest,
     ResumeAgentConversationRequest,
 };
-use tddy_service::proto::types::SessionAgentStatus;
+use tddy_service_interface::proto::types::SessionAgentStatus;
 
 use tddy_session_tool_client::SessionToolEnvelope;
 
 /// The coordinate the four conversation RPCs are served at, read from `tddy-service` so this
 /// client and the daemon serving it cannot disagree about the name.
-const SESSION_AGENT_SERVICE: &str = tddy_service::session_agents::SESSION_AGENT_SERVICE;
+const SESSION_AGENT_SERVICE: &str = tddy_service_interface::session_agents::SESSION_AGENT_SERVICE;
 
 /// A connection to the session's facilitating daemon, plus the identity it authenticates.
 ///

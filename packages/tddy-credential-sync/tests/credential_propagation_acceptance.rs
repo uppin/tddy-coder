@@ -16,7 +16,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use support::*;
 use tddy_credential_sync::{PeerId, RefusalReason, SyncEngine, SyncStatus, VaultTransportKey};
-use tddy_credentials::{SecretBytes, VaultEntry};
+use tddy_credentials_api::api::{SecretBytes, VaultEntry};
 
 const AUTHORISED_KEY: &str = "authorised-peer-key";
 const AUTHORISED_SIGNATURE: &str = "the-authorised-peers-signature";
@@ -39,7 +39,7 @@ fn an_engine_over(group: Arc<AnInMemoryPeerGroup>) -> SyncEngine {
 
 /// The room: one daemon holding this deployment's secret, one holding another's.
 fn a_room_with_an_authorised_peer_and_an_outsider(
-    record: &tddy_credentials::CredentialRecord,
+    record: &tddy_credentials_api::api::CredentialRecord,
 ) -> Arc<AnInMemoryPeerGroup> {
     let authorised = signed_by(
         an_advertisement_from("authorised-daemon", AUTHORISED_KEY, &the_group_secret()),

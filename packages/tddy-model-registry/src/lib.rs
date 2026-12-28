@@ -62,11 +62,9 @@ pub fn build_model_registry_entry(
     clients: Arc<dyn ProviderClientFactory>,
     user_resolver: SessionUserResolver,
 ) -> tddy_rpc::ServiceEntry {
-    let server = tddy_service::ModelRegistryServiceServer::new(ModelRegistryServiceImpl::new(
-        store,
-        clients,
-        user_resolver,
-    ));
+    let server = tddy_service_interface::ModelRegistryServiceServer::new(
+        ModelRegistryServiceImpl::new(store, clients, user_resolver),
+    );
     tddy_rpc::ServiceEntry {
         name: "models.ModelRegistryService",
         service: Arc::new(server) as Arc<dyn tddy_rpc::RpcService>,
@@ -83,14 +81,14 @@ pub fn build_model_acp_entry(
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
 ) -> tddy_rpc::ServiceEntry {
-    let server = tddy_service::AcpServiceServer::new(ModelAcpService::new(
+    let server = tddy_service_interface::AcpServiceServer::new(ModelAcpService::new(
         store,
         tasks,
         user_resolver,
         workspace_roots,
     ));
     tddy_rpc::ServiceEntry {
-        name: tddy_service::AcpServiceServer::<ModelAcpService>::NAME,
+        name: tddy_service_interface::AcpServiceServer::<ModelAcpService>::NAME,
         service: Arc::new(server) as Arc<dyn tddy_rpc::RpcService>,
     }
 }

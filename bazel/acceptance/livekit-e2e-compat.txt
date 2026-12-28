@@ -1,31 +1,36 @@
 # build(bazel): build tddy-e2e and tddy-livekit-compat-tests (#bazel-rust-3 6/12)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/livekit-e2e-compat.txt
-build //packages/tddy-e2e:tddy-e2e
-test  //packages/tddy-e2e:tddy-e2e-unit
-test  //packages/tddy-e2e:test-askpass_helper_shipping
-test  //packages/tddy-e2e:test-clone_helper_shipping
-test  //packages/tddy-e2e:test-desktop_dev_script
-test  //packages/tddy-e2e:test-dev_livekit_script
-test  //packages/tddy-e2e:test-dev_process_script
-test  //packages/tddy-e2e:test-dev_runtime_binaries
-test  //packages/tddy-e2e:test-grpc_clarification
-test  //packages/tddy-e2e:test-grpc_concurrent_resize
-test  //packages/tddy-e2e:test-grpc_full_workflow
-test  //packages/tddy-e2e:test-grpc_reconnect_acceptance
-test  //packages/tddy-e2e:test-grpc_terminal_rpc
-test  //packages/tddy-e2e:test-install_script
-test  //packages/tddy-e2e:test-install_supervisor
-test  //packages/tddy-e2e:test-pty_clarification
-test  //packages/tddy-e2e:test-pty_full_workflow
-test  //packages/tddy-e2e:test-rpc_frontend_resize
-test  //packages/tddy-e2e:test-sandbox_runner_shipping_acceptance
-test  //packages/tddy-e2e:test-stdio_remote_control_acceptance
-test  //packages/tddy-e2e:test-virtual_tui_sessions
-test  //packages/tddy-e2e:test-virtual_tui_snapshot
-test  //packages/tddy-e2e:test-web_dev_script
-qemu-test //packages/tddy-e2e:nonhermetic-test-tddy_image_chain_acceptance
-qemu-test //packages/tddy-e2e:nonhermetic-test-vm_cgroups_acceptance
-qemu-test //packages/tddy-e2e:nonhermetic-test-vm_workspace_tool_sandbox_acceptance
+build //packages/tddy-e2e/wire:tddy-e2e-wire
+build //packages/tddy-e2e/screen:tddy-e2e-screen
+test  //packages/tddy-e2e/screen:tddy-e2e-screen-unit
+test  //packages/tddy-e2e/screen:test-resize_encoding
+build //packages/tddy-e2e/coder:tddy-e2e-coder
+test  //packages/tddy-e2e/coder:tddy-e2e-coder-unit
+test  //packages/tddy-e2e/coder:test-grpc_clarification
+test  //packages/tddy-e2e/coder:test-grpc_full_workflow
+test  //packages/tddy-e2e/coder:test-grpc_terminal_clients
+test  //packages/tddy-e2e/coder:test-grpc_terminal_rpc
+test  //packages/tddy-e2e/coder:test-grpc_terminal_snapshot
+test  //packages/tddy-e2e/coder:test-own_terminal
+test  //packages/tddy-e2e/coder:test-stdio_remote_control_acceptance
+build //packages/tddy-e2e/livekit:tddy-e2e-livekit
+test  //packages/tddy-e2e/livekit:tddy-e2e-livekit-unit
+nonhermetic-test livekit //packages/tddy-e2e/livekit:nonhermetic-test-livekit_terminal_rpc
+build //packages/tddy-e2e/scripts:tddy-e2e-scripts
+test  //packages/tddy-e2e/scripts:tddy-e2e-scripts-unit
+test  //packages/tddy-e2e/scripts:test-askpass_helper_shipping
+test  //packages/tddy-e2e/scripts:test-clone_helper_shipping
+test  //packages/tddy-e2e/scripts:test-desktop_dev_script
+test  //packages/tddy-e2e/scripts:test-dev_livekit_script
+test  //packages/tddy-e2e/scripts:test-dev_process_script
+test  //packages/tddy-e2e/scripts:test-dev_runtime_binaries
+test  //packages/tddy-e2e/scripts:test-install_script
+test  //packages/tddy-e2e/install-config:test-install_supervisor
+test  //packages/tddy-e2e/scripts:test-sandbox_runner_shipping_acceptance
+test  //packages/tddy-e2e/scripts:test-web_dev_script
+qemu-test //packages/tddy-e2e/vm:nonhermetic-test-tddy_image_chain_acceptance
+qemu-test //packages/tddy-e2e/vm:nonhermetic-test-vm_cgroups_acceptance
+qemu-test //packages/tddy-e2e/vm:nonhermetic-test-vm_workspace_tool_sandbox_acceptance
 build //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests
 test  //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests-unit
 test  //packages/tddy-livekit-compat-tests:test-livekit_test_placement
@@ -42,7 +47,6 @@ nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-f
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-forwarded_rpc_is_stamped_by_the_receiver
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-livekit_integration_status
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-livekit_peer_daemons_acceptance
-nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-livekit_terminal_rpc
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-participant_metadata_acceptance
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-room_connector
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-room_roster_livekit
@@ -50,7 +54,6 @@ nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-r
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-rpc_scenarios
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-rpc_three_participant_forward
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-session_room_livekit_acceptance
-nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-terminal_service_livekit
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-token_generation_livekit
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-token_service_livekit
 nonhermetic-test livekit //packages/tddy-livekit-compat-tests:nonhermetic-test-webrtc_runtime_bounded

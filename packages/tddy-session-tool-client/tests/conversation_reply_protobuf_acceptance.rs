@@ -8,7 +8,7 @@ mod support;
 
 use serial_test::serial;
 use support::{a_session_reaching_its_daemon_over_http, ADaemonOnARealPort, ExecToolsDaemon};
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     conversation_worktree_request::Op, ConversationWorktreeResponse, ResetOp,
 };
 use tddy_session_tool_client::reset_conversation_worktree;

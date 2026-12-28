@@ -5,9 +5,9 @@ use crate::start_ledger::InFlightRemoteCall;
 use crate::start_ledger::StartCloneProgress;
 use crate::start_ledger::StartLedgerRecord;
 use crate::start_ledger::StartStep;
-use tddy_service::proto::session::start_phase::{Boundary, Step};
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::{StartPhase, StartSessionEvent};
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::{StartPhase, StartSessionEvent};
 
 /// Fold one progress event into `record`; whether anything the record shows changed.
 pub(super) fn apply_progress(record: &mut StartLedgerRecord, event: StartSessionEvent) -> bool {
@@ -42,7 +42,7 @@ pub(super) fn apply_progress(record: &mut StartLedgerRecord, event: StartSession
             true
         }
         Some(Event::RemoteCallActivity(activity)) => {
-            use tddy_service::proto::session::start_remote_call_activity::Activity;
+            use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
             match &activity.activity {
                 Some(Activity::Started(started)) => {
                     record.in_flight_remote_calls.push(InFlightRemoteCall {

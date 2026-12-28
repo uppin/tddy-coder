@@ -80,7 +80,7 @@ pub fn daemon_rpc_identity(instance_id: &str) -> String {
     // admitted under a name that lands here.
     format!(
         "{}{}",
-        tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX,
+        tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX,
         instance_id.trim()
     )
 }

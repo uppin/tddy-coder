@@ -14,7 +14,7 @@
 
 use prost::Message;
 use tddy_core::spawn_env::env_non_empty;
-use tddy_service::proto::session_agents_svc::SessionAgentRoster;
+use tddy_service_interface::proto::session_agents_svc::SessionAgentRoster;
 
 /// The variable the roster seed travels in.
 pub const ROSTER_SEED_ENV: &str = "TDDY_SESSION_AGENT_ROSTER_SEED";
@@ -61,7 +61,7 @@ fn decode_hex(hex: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_service::proto::session_agents_svc::SessionAgentEntry;
+    use tddy_service_interface::proto::session_agents_svc::SessionAgentEntry;
 
     fn a_roster() -> SessionAgentRoster {
         SessionAgentRoster {

@@ -12,7 +12,7 @@ use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_agent_launch::start_request_checks::refuse_an_effort_the_agent_cannot_take;
 use tddy_rpc::Code;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 /// The coding agents of a host with no `<tddyhome>/tools` overrides: the built-in specs, on a host
 /// whose binaries are never resolved.
@@ -22,7 +22,7 @@ fn the_builtin_agents() -> HostCodingAgents {
         tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, no_overrides.path())
             .expect("the built-in coding agents load"),
         Arc::new(tddy_actions::tool::ProcessToolHost::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
     )
 }

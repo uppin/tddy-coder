@@ -6,7 +6,9 @@
 
 `tddy-coder` and `tddy-demo` support a `--grpc` flag that starts a gRPC server alongside the TUI. The gRPC server exposes a bidirectional streaming RPC that connects to the same Presenter instance as the TUI, enabling programmatic remote control of the application — sending `UserIntent`s and receiving `PresenterView` events — analogous to Selenium/Playwright for browser automation.
 
-They also support a `--stdio` flag serving the same remote-control surface (`tddy.v1.TddyRemote/Stream`) over the process's own stdin/stdout via `tddy-stdio`, instead of a TCP port. `--stdio` runs *concurrently* with `--grpc` when both are passed (they're independent transports onto the same `PresenterHandle`) but is exclusive with local TUI/plain-mode dispatch, since fd 1 can't be shared between RPC framing and terminal rendering — no local view is rendered under `--stdio`. See [Stdio transport](#stdio-transport) below.
+They also support a `--stdio` flag serving the same remote-control surface (`tddy.v1.TddyRemote/Stream`) over the process's own stdin/stdout via `tddy-stdio`, instead of a TCP port. `--stdio` runs *concurrently* with `--grpc` when both are passed (they're independent transports onto the same Presenter) but is exclusive with local TUI/plain-mode dispatch, since fd 1 can't be shared between RPC framing and terminal rendering — no local view is rendered under `--stdio`. See [Stdio transport](#stdio-transport) below.
+
+A client is sent the current state when it connects, so one that connects after a question was asked is told the question.
 
 ## Background
 
@@ -47,7 +49,7 @@ The workspace member that defines:
 - Proto service definitions (`.proto` files) including bidirectional streaming `TddyRemote`
 - Tonic-generated server and client code
 - `TddyRemoteService` / `DaemonService` implementations that bridge gRPC streams to the Presenter's event bus
-- Accepts a Presenter event bus handle in constructors (not the Presenter itself)
+- The programs construct `TddyRemoteService` from a view factory (`Presenter::connect_view`), not from the Presenter itself
 
 ### 2. Proto service definition
 
@@ -125,16 +127,17 @@ The `--daemon` flag starts a headless gRPC server (no TUI) suitable for systemd 
 2. A gRPC client can connect and send a `SubmitFeatureInput` intent
 3. The gRPC client receives `PresenterView` events (mode changes, activity log entries, etc.) as the workflow progresses. When a workflow completes with an empty inbox, clients receive `ModeChanged(FeatureInput)` and can immediately send a new `SubmitFeatureInput` to start another workflow
 4. The TUI and gRPC client see the same state — sending an intent from either side updates both
-5. Integration tests in `tddy-service` and end-to-end tests in `tddy-e2e` verify bidirectional event flow against a running gRPC server and presenter
-6. `cargo test -p tddy-service` and `cargo test -p tddy-e2e` cover the remote-control surface
+5. Integration tests in `tddy-service` and end-to-end tests in `packages/tddy-e2e/coder` verify bidirectional event flow against a running gRPC server and presenter
+6. `./test -p tddy-service` and the `packages/tddy-e2e/coder` suites cover the remote-control surface
 
 ### E2E Testing
 
-The `tddy-e2e` package provides end-to-end tests using this gRPC interface:
+`packages/tddy-e2e/coder` holds the end-to-end tests that use this gRPC interface:
 
-- **gRPC-driven tests**: Connect as a client, send intents, assert on presenter events (e.g. `grpc_clarification`, `grpc_full_workflow`)
-- **PTY tests**: Spawn the binary in a pseudo-terminal, assert on rendered screen output (`pty_clarification` with termwright, run with `--ignored`)
-- Uses `tddy-demo` with StubBackend for deterministic, fast tests
+- **gRPC-driven tests**: Connect as a client, send intents, assert on presenter events (e.g. `grpc_clarification`, `grpc_full_workflow` in `packages/tddy-e2e/coder/tests/`, which start `tddy-coder` through the `tddy-e2e-coder` rig)
+- **Terminal tests**: Read the terminal the program streams to a remote client and press its keys (`grpc_terminal_rpc`, `grpc_terminal_clients`, `grpc_terminal_snapshot`, in the same directory)
+- **Tests of the program's own terminal**: Start the program in a pseudo-terminal, assert on what it draws there (`own_terminal`)
+- The program runs with the stub agent (`--agent stub`) for deterministic, fast tests
 
 ## Affected Features
 

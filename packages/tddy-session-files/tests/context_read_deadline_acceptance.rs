@@ -25,7 +25,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     ContextManifestRequest, ReadContextFileBatchRequest, ReadContextFileRequest,
     SessionFilesService,
 };

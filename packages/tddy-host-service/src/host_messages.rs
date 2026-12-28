@@ -5,19 +5,19 @@
 //! different things to the operator reading them, and collapsing the pair is how a probe failure
 //! comes to read as a finding.
 
-use tddy_service::proto::host::DesktopChannelKind;
-use tddy_service::proto::host::HostRemoteDesktop;
+use tddy_service_interface::proto::host::DesktopChannelKind;
+use tddy_service_interface::proto::host::HostRemoteDesktop;
 
 use crate::remote_desktop_probe::{DesktopChannel, DesktopProtocol, DesktopReachability};
-use tddy_service::proto::host::ProbeOutcome as ProtoProbeOutcome;
+use tddy_service_interface::proto::host::ProbeOutcome as ProtoProbeOutcome;
 
-use tddy_service::proto::host::HostGithubCli;
+use tddy_service_interface::proto::host::HostGithubCli;
 
 use crate::ssh_agent_add::AgentAddFailure;
 
-use tddy_service::proto::host::AddHostKeyOutcome;
+use tddy_service_interface::proto::host::AddHostKeyOutcome;
 
-use tddy_service::proto::host::AddHostKeyResponse;
+use tddy_service_interface::proto::host::AddHostKeyResponse;
 
 use crate::ssh_agent_add::SshAgentKeyAdder;
 
@@ -25,11 +25,11 @@ use crate::host_keypair::HostKeypair;
 
 use crate::host_prompts::AnswerRejection;
 
-use tddy_service::proto::host::SshAgentKey;
+use tddy_service_interface::proto::host::SshAgentKey;
 
-use tddy_service::proto::host::HostSshAgent;
+use tddy_service_interface::proto::host::HostSshAgent;
 
-use tddy_service::proto::host::HostGitIdentity;
+use tddy_service_interface::proto::host::HostGitIdentity;
 
 /// Map a probe outcome to its wire enum, keeping "could not run" apart from any finding.
 fn proto_probe_outcome(outcome: &crate::host_tooling::ProbeOutcome) -> ProtoProbeOutcome {
@@ -259,8 +259,8 @@ pub(crate) fn github_cli_message(gh: &crate::host_tooling::GithubCliStatus) -> H
 /// Put a probed `coder` CLI state on the wire. No version is an empty string.
 pub(crate) fn coder_cli_message(
     coder: &crate::host_tooling::CoderCliStatus,
-) -> tddy_service::proto::host::HostCoderCli {
-    tddy_service::proto::host::HostCoderCli {
+) -> tddy_service_interface::proto::host::HostCoderCli {
+    tddy_service_interface::proto::host::HostCoderCli {
         installed: coder.installed,
         version: coder.version.clone().unwrap_or_default(),
     }
@@ -323,7 +323,7 @@ mod tests {
     use super::*;
     use crate::host_tooling::ProbeOutcome;
     use crate::remote_desktop_probe::{DesktopChannel, DesktopProtocol, DesktopReachability};
-    use tddy_service::proto::host::DesktopChannelKind;
+    use tddy_service_interface::proto::host::DesktopChannelKind;
 
     fn a_reading_for(channel: DesktopChannel, port: u16) -> DesktopReachability {
         DesktopReachability {

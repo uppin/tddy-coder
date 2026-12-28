@@ -4,7 +4,9 @@ use super::HostServiceImpl;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::host::{ListDerivedHostsRequest, ListDerivedHostsResponse, ProbeOutcome};
+use tddy_service_interface::proto::host::{
+    ListDerivedHostsRequest, ListDerivedHostsResponse, ProbeOutcome,
+};
 
 use crate::derived_hosts::{DerivedHostSource, SshConfigDerivedHosts};
 
@@ -19,7 +21,7 @@ impl HostServiceImpl {
     /// listed: the answer is `FAILED` with the first failure's reason and still carries the
     /// hosts that arrived.
     ///
-    /// [`HostService::list_derived_hosts`]: tddy_service::proto::host::HostService::list_derived_hosts
+    /// [`HostService::list_derived_hosts`]: tddy_service_interface::proto::host::HostService::list_derived_hosts
     pub(crate) async fn list_derived_hosts_impl(
         &self,
         request: Request<ListDerivedHostsRequest>,

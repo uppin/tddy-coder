@@ -25,12 +25,14 @@ beneath it, which is the reason to repoint.
 
 Beyond the globs, `tddy-core` keeps:
 
-- **Three facade modules**: `error` and `output` (each
-  `pub use tddy_session_store::<module>::*;`), and `changeset`
+- **Three facade modules**: `error` and `output` (each a glob over the session store's interface —
+  `tddy_session_store_api::api::{error,output}` — with `output` also re-exporting
+  `tddy_changeset::session_dir`'s creators, which own the session-directory layout's constructors
+  now), and `changeset`
   (`pub use tddy_changeset::changeset::*;` plus the engine's `start_goal_for_session_continue`, so
   that function still resolves at its old path).
 - **`ssh_exec`**, a facade over `tddy_git::ssh_exec`.
-- **Root re-exports** from `tddy-workflow` (session artifact paths), `tddy-session-store`
+- **Root re-exports** from `tddy-workflow` (session artifact paths), the session store's interface
   (the error types) and `ssh_exec`.
 - **The `workflow_decouple_acceptance` guard** in `lib.rs`, which keeps the legacy
   `plan_prd_path_for_session_dir` helper from being re-exported at the root. It reads `lib.rs`'s

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_workspaces::{
     CoderCredentialError, CoderCredentialSource, CoderCredentials, CoderWorkspace,
     CoderWorkspaceListError, CoderWorkspaceSource,
@@ -21,7 +21,7 @@ use tddy_host_service::ssh_agent::AgentStatus;
 use tddy_host_service::test_util::{test_service, TEST_TOKEN, TEST_USER};
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     CoderWorkspace as ListedWorkspace, GetHostToolingRequest, HostCoderCli, HostService,
     ListCoderWorkspacesRequest, ListCoderWorkspacesResponse, ProbeOutcome as WireProbeOutcome,
 };

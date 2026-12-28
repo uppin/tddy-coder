@@ -10,7 +10,7 @@
 //!
 //! What the jail actually *confines* is the kernel's claim, not the daemon's, and is proven
 //! against a real one: `workspace_tool_sandbox_seatbelt_acceptance.rs` (macOS Seatbelt) and
-//! `tddy-e2e/tests/vm_workspace_tool_sandbox_acceptance.rs` (Linux cgroups, VM-backed).
+//! `tddy-e2e/vm/tests/vm_workspace_tool_sandbox_acceptance.rs` (Linux cgroups, VM-backed).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};

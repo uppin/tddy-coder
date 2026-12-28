@@ -12,7 +12,6 @@ path = "src/lib.rs"
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 async-trait = "0.1"
 log = "0.4"
-tddy-remote-shell = { path = "../tddy-remote-shell" }
 # `setsid` and process-group kill for the bounded remote-git runner (`#deaf-peer` 1/5).
 libc = "0.2"
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
@@ -23,5 +22,5 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-# The remote checkout is driven through the in-memory shell the port ships for its consumers.
-tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+# The remote checkout is driven through the in-memory double of the port, from its testing part.
+tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }

@@ -13,9 +13,9 @@ After every push to `master` whose required checks are green, GitHub carries a
 notes name the commit, the build time and every checksum. The previous
 snapshot's assets are replaced in place, so the download URLs never change.
 
-To make that snapshot mean something, master CI itself switches to release: it
-builds the release binaries, and the Bazel checks run the Rust tests and lint
-on the same commit. PR CI keeps building debug.
+To make that snapshot mean something, master CI itself switches to release: the
+check `Release build` builds the release binaries, and the Bazel checks run the
+Rust tests and lint on the same commit. PR CI keeps building debug.
 
 ## Downloading
 
@@ -45,35 +45,38 @@ of them ran on stock Ubuntu 22.04 and 24.04 — and that the desktop bundles nee
 
 ## What master CI builds
 
-- `Rust build` / `Rust build (arm64)` build the shipped binaries with Bazel
-  (`scripts/bazel-bins.sh`, `-c opt`), the same way `./release` does, and only
-  the final binaries leave the job. They link against the system loader, so
-  none of them needs a nix store path.
-- `Rust tests` (the Bazel shards and the release build) and the web shards run
-  against release binaries; suites resolve workspace binaries by profile, never
-  by a literal `target/debug/` path.
+- The check `Release build` (`release-e2e.yml`) builds the shipped binaries with
+  Bazel (`scripts/bazel-bins.sh`, `-c opt`), the same way `./release` does, on
+  both platforms, and only the final binaries leave the job. They link against
+  the system loader, so none of them needs a nix store path. On a release run
+  — every push to `master` — the same command builds the desktop app beside
+  them, sharing their compiled crates and their cache.
+- `Rust build (shipped)` (ci.yml) builds the deployment set (`dist`) the VM
+  tests install, in the gate's profile.
 - `Snapshot package (<triple>)` checks that the binaries are portable
   (`scripts/check-portable-binary.sh`, no rewriting, no nix), packs them and
-  smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` builds the desktop bundles.
+  smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` downloads the
+  desktop app and wraps it in the bundles.
 
 ## The desktop bundles
 
-The desktop app is built the way every other shipped binary is: Bazel builds the production target
+The desktop app is built the way every other shipped binary is: the `Release
+build` job has Bazel build the production target
 (`//packages/tddy-desktop/src-tauri:tddy-desktop-production`, the `custom-protocol` build that
 embeds the dashboard) against its own sysroot of pinned Ubuntu 22.04 packages with WebKitGTK 4.1
-(`bazel/linux_desktop_sysroot.bzl`), so the job installs no Rust toolchain, no `-dev` packages and
-none of the protoc / cmake the old cargo build probed the host for. The glibc floor of the desktop
-assets is the sysroot's 2.35, as before. `scripts/bundle-desktop.sh` then wraps the built binary in
+(`bazel/linux_desktop_sysroot.bzl`), in the same command and cache as the release binaries, and
+uploads it as a 1-day artifact. `scripts/bundle-desktop.sh` then wraps the downloaded binary in
 the `.deb` and the AppImage — `dpkg-deb`, `linuxdeploy` and its GTK plugin (downloaded on first
 use, the releases tauri's own bundler fetches) — and compiles nothing. The embedded dashboard is
-the Web workflow's `tddy-web-dist` artifact for the same commit — the app carries the bundle the
+the release run's own `tddy-web-dist` bundle, built by its `Web bundle for the
+snapshot` job — the app carries the bundle the
 publisher ships, not a rebuild.
 
 ## What is checked before a publish
 
 The publisher (`.github/workflows/snapshot.yml`) refuses to publish unless
 every check of the ruleset's required set (`Rust lint`, `Rust build`,
-`Rust tests`, `Web build`, `Web lint`, `Web tests shard 1/3..3/3`) plus the
+`Rust tests`, `Generated code`), the check `Release build`, and the
 packaging checks (`Snapshot package (<triple>)` and `Snapshot desktop
 (<triple>)` per platform) concluded `success` on that SHA. A binary that does
 not load, or a desktop bundle that does not build, fails the run and nothing is
@@ -83,9 +86,10 @@ published. Every decision the workflow makes lives in
 
 ## Publisher behaviour
 
-Runs on `workflow_run` of CI, Web and Bazel (completed, master only — never a
-PR, a fork, or a dispatch on another branch); the run it publishes is the CI
-push run of the same commit. Serialised (`snapshot-release`
+Runs on `workflow_run` of CI, Bazel and Release and e2e (completed, master
+only — never a
+PR, a fork, or a dispatch on another branch); the run it publishes is the
+release run (`release-e2e.yml`) of the same commit. Serialised (`snapshot-release`
 concurrency, no cancellation). It force-moves the `snapshot` tag, uploads
 assets with the same names (`--clobber`), deletes assets no longer produced,
 rewrites the notes, and marks the release a pre-release. It never moves

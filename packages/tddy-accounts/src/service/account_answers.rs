@@ -7,7 +7,7 @@ use crate::sync_status::SyncStatusSource;
 use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{CredentialRecord, SecretString};
 use tddy_rpc::Status;
-use tddy_service::proto::accounts::{
+use tddy_service_interface::proto::accounts::{
     AccountSummary, ConnectProviderAccountRequest, ProviderAccounts, SyncStatus,
 };
 

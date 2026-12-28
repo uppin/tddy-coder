@@ -12,7 +12,7 @@ type Job = { name?: string; env?: Record<string, string>; steps?: Step[] };
 const ROOT = join(import.meta.dir, "..");
 const jobs = () =>
   Object.values(
-    (Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as { jobs: Record<string, Job> }).jobs,
+    (Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/release-e2e.yml"), "utf8")) as { jobs: Record<string, Job> }).jobs,
   );
 
 /** Writes `content` at `path` below `dir`, with the mode given. */

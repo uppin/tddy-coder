@@ -142,9 +142,10 @@ flight over starting a new one, and the nodes that unblock the most others first
 - **Priority.** Take items in the queue's priority order, top first, respecting dependencies (`work_queue_waves`):
   the next node of a stack already in flight before a new stack, and within a wave the node most others wait on.
 - **Land what is ready — no approval needed.** Once green and mergeable, you land it yourself: a standalone PR (base
-  master) with an `#automerge` comment, a stack bottom-up with `gh stack merge` up to its top ready PR (or
-  `work_queue_land`). Never `#forcemerge`. Report each landing; a stack still waiting on its predecessor's checks is
-  not ready yet.
+  master) with `gh pr merge <N> --auto --squash`, a stack bottom-up with `gh stack merge` up to its top ready PR
+  (or `work_queue_land`). After marking a draft ready, wait until its new run has started before you merge: GitHub
+  takes the draft's skipped checks as passed and would merge it untested. Never `#forcemerge`. Report each landing; a
+  stack still waiting on its predecessor's checks is not ready yet.
 - **Resources.** Watch resource health on every host you use: free disk (e.g. a 15 GiB floor; worktree sizes,
   `RefreshWorktreeDiskUsage`), memory, CI and rate limits. When short, ask sessions to wait or to remove the blocker,
   e.g. delete build artifacts and caches in finished or lower-priority worktrees per the repo's disk policy. Higher-

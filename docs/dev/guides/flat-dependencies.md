@@ -30,9 +30,22 @@ named `api` is an _Interface_, whatever the class of the package it is in.
 | **Deep module** (`deep_module`; a _behaviour crate_) | A crate that holds domain behaviour behind a small interface: it takes decisions, keeps state, does I/O or turns one kind of data into another. | Libraries, contracts and interfaces. **Never what implements another deep module.** |
 | **Wiring node** (`wiring`; a _composition root_) | A program or adapter host that builds the modules, fills each port with an adapter, attaches listeners and chooses which implementation is used. It holds composition and translation, and takes no domain decision. | Anything |
 | **Wiring node (tests only)** (`wiring_tests_only`) | A package that holds only tests which need several real modules together, or the `testonly` library that several such test programs share. | Anything; nothing but tests may depend on it |
+| **Wire-protocol target** (`wire_protocol`) | The client types of a program's wire protocol, generated from the `.proto` files of the program, which are data here. Every target is `testonly`. | Nothing of this repository |
+| **E2E rig** (`e2e_rig`) | A client of a program under test: it starts the program Bazel built and speaks its protocols, the way a remote client does. Every target is `testonly`. | Wire-protocol targets and other e2e rigs only. The program it drives is a runfile (`test_bins`), never an edge |
 
 Only a wiring node may depend on a wiring node. A library or contract never depends on an interface, a deep module or a
 wiring node: a type that a library needs belongs to a library.
+
+**The rule for e2e rigs (operator decision, 2026-12-27).** A rig links the wire protocol of the program it drives and
+other rigs, and no other crate of this repository. The program is a runfile, so a change in it rebuilds the program and
+relinks no rig. A test that needs a crate's `:api` is not an e2e rig: it is an **integration test**, and it is named and
+placed as one (`*_acceptance` next to the crates it joins). The guard refuses any other edge of a rig, and any edge of a
+wire-protocol target to a crate of this repository. In the other direction only the tests of a wiring node may use a rig,
+for a part of it that needs no program: `tddy-tui-testkit` reads its screens with the rig's `tddy-e2e-screen`.
+
+**The tests of a rig have the tag `e2e`, and no other test has.** `e2e_rig = True` on its `tddy_rust_crate` sets it, and
+the guard compares it with the class (`e2e_tag.py`). By the tag CI knows which tests to run when a program changed
+([ci.md](./ci.md#what-runs-today)).
 
 A library that starts to hold a domain decision, or a wiring node that starts to hold behaviour, moves to the class that
 fits it. **Changing a package's class to make a violation disappear is itself a violation.** A class that is wrong may be
@@ -261,68 +274,14 @@ break the rule. **The list may only shrink. A new row is forbidden.**
   edge from a deep module to a wiring node, or an edge of a program or library to a library for tests. Those are cut
   before the guard can pass.
 
-Baseline, 2026-12-25: **597 `P` rows** (110 waiting for `#1340`–`#1348`) and **74 `T` rows** (25 waiting). Split PR 2
-deleted the 4 `T` rows whose only edge was the tests' dev-dependency on `tddy-fs` (`T57`/`T65`/`T67`/`T68`, numbers never
-reused), so the baseline stands at **597 `P` and 70 `T` rows**. Split PR 1 deleted no rows: its 12 edges never had
-any. The proof
-split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefore has no row. `#flat-deps` 3/15 (dead
-edges) deleted 10 `P` and 12 `T` rows.
+**The rows themselves are the record.** `allowlist.json` and `MAY_STAY` are the only place the current rows, and so their
+number, are kept; this guide does not copy counts. Which rows a change deleted is in its PR and its changeset entry under
+[`docs/dev/changesets/`](../changesets/), and the starting point is the [Metrics](#metrics) baseline. To count them now:
 
-`#flat-deps 2/15` (`#1372`) deleted 7 rows (`P415`, `P471`, `P495`, `P545`, `P551`, `P579`, `T64`): 592 → 586 `P` rows and
-69 → 68 `T` rows. It added the contract part `tddy-git-exec-contract`, and `tddy-git-exec`'s fan-in from other deep
-modules' production edges went 21 → 15.
-
-`#flat-deps 1/15` (`#1371`) deleted 9 rows (`P425`, `P437`, `P451`, `P494`, `P550`, `P554`, `P588`, `P589`, `P596`):
-586 → 577 `P` rows; the `T` rows stay at 68. It added the contract part `tddy-fs-contract` and the library part
-`tddy-fs-mem`, and `tddy-fs`'s fan-in from other deep modules' production edges went 68 → 59.
-
-`#flat-deps 5/15` (`#1375`) deleted 6 rows (`P363`, `P420`, `P454`, `P459`, `P486`, `P591`): 563 → 557 `P` rows. It added
-`tddy-metrics/api` and `tddy-automations/api`, and the tests-only parts `tddy-metrics-store/whole` and
-`tddy-process-capture/whole`.
-
-`#flat-deps 6/15` (`#1376`) deleted 9 rows (`P412`, `P429`, `P450`, `P470`, `P481`, `P485`, `P496`, `P510`, `P538`):
-557 → 548 `P` rows; the `T` rows stay at 55. `tddy-fs`'s fan-in from other deep modules' production edges went
-58 → 49. `tddy-supervisor` keeps `P552`: it is its own program, so its row is cut by the node that moves program
-binaries into wiring parts.
-
-`#flat-deps 4/15` (`#1374`) deleted 9 rows onto `tddy-stdio` (`P423`, `P435`, `P444`, `P456`, `P467`, `P543`, `P563`,
-`P566`, `T69`): 548 → 540 `P` rows and 55 → 54 `T` rows. It added the contract part `tddy-stdio-contract`, the library
-for tests `tddy-stdio-testing` and the tests-only part `tddy-tools/whole`, and `tddy-stdio`'s fan-in from other deep
-modules' production edges went 12 → 4. `P553`, `P478` and `P508` stay: those crates are programs of their own.
-
-`#flat-deps 7/15` (`#1377`) deleted 12 rows (`P419`, `P492`, `P517`, `P519`, `P524`, `P534`, `P548`, `P560`, `P570`,
-`P574`, `P576`, `T63`): 540 → 529 `P` rows and 54 → 53 `T` rows. `tddy-git-exec`'s fan-in from other deep modules'
-production edges went 15 → 4 (`P439`, `P462`, `P528`, `P541`).
-
-`#flat-deps 8/15` (`#1378`) deleted 1 row (`P438`): 529 → 528 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in
-from other deep modules' production edges went 49 → 48.
-
-`#flat-deps 9/15` (`#1379`) deleted 6 rows (`P431`, `P513`, `P520`, `P544`, `P562`, `P578`): 528 → 522 `P` rows; the
-`T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 48 → 42.
-
-`#flat-deps 10/15` (`#1380`) deleted 11 rows (`P414`, `P447`, `P472`, `P480`, `P483`, `P489`, `P491`, `P503`, `P512`,
-`P540`, `P571`): 522 → 511 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production
-edges went 42 → 31. `tddy-index-daemon` keeps `P477`: its own binary builds the filesystem, so its row is cut by the
-node that moves program binaries into wiring parts.
-
-`#flat-deps 11/15` (`#1381`) deleted 3 rows (`P448`, `P469`, `P573`): 511 → 508 `P` rows; the `T` rows stay at 53.
-`tddy-fs`'s fan-in from other deep modules' production edges went 31 → 28. `tddy-workflow-recipes`, `tddy-discovery`
-and `tddy-coding-subagent` now depend on `tddy-fs-contract` alone and take the `Fs` from their caller.
-
-`#flat-deps 12/15` (`#1382`) deleted 6 rows (`P452`, `P453`, `P487`, `P547`, `P555`, `P567`): 508 → 502 `P` rows; the
-`T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 28 → 22. `tddy-sandbox-runner`
-keeps `P505`: its own binary builds the filesystem, as with `P477`.
-
-`#flat-deps 13/15` (`#1383`) deleted 4 rows (`P475`, `P523`, `P559`, `P575`): 502 → 498 `P` rows; the `T` rows stay
-at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 22 → 18. `tddy-worktree-service`,
-`tddy-host-service`, `tddy-tool-engine` and `tddy-session-files` now depend on `tddy-fs-contract` (the first two also on
-`tddy-fs-mem`, for their `test_util` modules) and take the `Fs` from their caller.
-
-`#flat-deps 14/15` (`#1384`) deleted 7 rows (`P433`, `P458`, `P465`, `P473`, `P498`, `P516`, `P518`): 498 → 491 `P`
-rows; the `T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 18 → 11.
-`tddy-sandbox-darwin`, `tddy-session-agents`, `tddy-daemon-sandbox`, `tddy-session-activity`, `tddy-cli-sessions`,
-`tddy-daemon-livekit` and `tddy-host-roster` now depend on `tddy-fs-contract` and take the `Fs` from their caller.
-`tddy-sandbox-qemu` keeps `P500`: its own binary builds the filesystem (its library takes the port).
+```sh
+python3 -c "import json; r = json.load(open('tools/flat-dependencies/allowlist.json'))['rows']; \
+  print(len(r), 'rows:', sum(x['row'][0] == 'P' for x in r), 'P,', sum(x['row'][0] == 'T' for x in r), 'T')"
+```
 
 ### Edges no row may hold
 
@@ -390,9 +349,10 @@ only.
   - `tddy-process-capture`: spawns external diagnostic commands, walks `ProcessTree` via `tddy-metrics`, and writes
     `summary.json` to disk.
 - **`tddy-tui-testkit`: library for tests → wiring node (tests only)** (operator decision, 2026-12-25). It wraps a real
-  `tddy_service::VirtualTuiSession`, and its only users are `tddy-e2e` and `tddy-livekit-compat-tests`, both tests-only
-  wiring nodes — the class's own definition ("the `testonly` library that several such test programs share"). This clears
-  3 of the original 11 edges no row may hold (`tddy-tui-testkit` → `tddy-service`, `tddy-core`, `tddy-workflow-recipes`).
+  `tddy_service::VirtualTuiSession`, and its only users were `tddy-e2e` and `tddy-livekit-compat-tests`, both tests-only
+  wiring nodes (`tddy-e2e` is gone since `#e2e-rigs`: its suites are e2e rigs) — the class's own definition ("the
+  `testonly` library that several such test programs share"). This clears 3 of the original 11 edges no row may hold
+  (`tddy-tui-testkit` → `tddy-service`, `tddy-core`, `tddy-workflow-recipes`).
 - **The class `testonly` is split in two**, as the source has it. `tddy-acp-stub`, `tddy-demo-tui`, `tddy-git-stub`,
   `tddy-livekit-testkit`, `tddy-sandbox-fixtures`, `tddy-test-hosts`, `tddy-testing-commons` and `tddy-workspace-bins`
   stand in for a module in the tests of others: **libraries for tests**. `tddy-e2e`, `tddy-integration-tests` and
@@ -471,8 +431,9 @@ packages of the root `BUILD.bazel`, so the test needs no shell), the classes fro
 is not on the allowlist, on a row whose edge is gone, on a row that is not in `MAY_STAY` or a `MAY_STAY` line with no row,
 and on an interface crate without a deep module. An `alias` is a target like any other, so it hides nothing. A target
 outside `packages/` is refused below a wiring node, because the guard does not see through it — except the files of the
-root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the build tools
-`//bazel:protoc` and `//bazel:rust-analyzer`, pinned downloads that hold no code of this repository.
+root package (`//:workspace-cargo-files`, the YAML configurations) and of `//docs`, which are texts, and the tools
+`//bazel:protoc`, `//bazel:ripgrep`, `//bazel:rust-analyzer` and `//bazel:zsh`, pinned downloads that hold no code
+of this repository.
 
 It cannot see behaviour in an interface or in a wiring node; reviewers do. Size is not its business either: it is
 [rule 10](#planning-rules).

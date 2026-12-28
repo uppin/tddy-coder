@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::worktree::{
+use tddy_service_interface::proto::worktree::{
     SessionPullRequestView, SessionWorktreeRequest, WorktreeSyncState,
 };
 

@@ -8,7 +8,11 @@ use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use zeroize::Zeroize;
 
-use crate::secret::SecretBytes;
+use crate::api::SecretBytes;
+
+// The hex encoding is the interface's: it names an unlock key's wire form. The derivation side of
+// this module uses it for the record ids and the file's salts and seals.
+pub(crate) use crate::api::{from_hex, to_hex};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -45,31 +49,6 @@ pub(crate) fn keyed_name(key: &SecretBytes, parts: &[&[u8]]) -> String {
     to_hex(hmac_sha256(key.expose(), parts).expose())
 }
 
-pub(crate) fn to_hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        out.push(DIGITS[usize::from(byte >> 4)] as char);
-        out.push(DIGITS[usize::from(byte & 0x0f)] as char);
-    }
-    out
-}
-
-/// `None` for anything that is not an even-length run of hex digits.
-pub(crate) fn from_hex(hex: &str) -> Option<Vec<u8>> {
-    if !hex.len().is_multiple_of(2) {
-        return None;
-    }
-    hex.as_bytes()
-        .chunks(2)
-        .map(|pair| {
-            let high = (pair[0] as char).to_digit(16)?;
-            let low = (pair[1] as char).to_digit(16)?;
-            u8::try_from(high * 16 + low).ok()
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,18 +65,6 @@ mod tests {
         assert_eq!(
             to_hex(okm.expose()),
             "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf"
-        );
-    }
-
-    #[test]
-    fn hex_round_trips_and_rejects_what_is_not_hex() {
-        assert_eq!(
-            (
-                from_hex(&to_hex(&[0x00, 0xab, 0xff])),
-                from_hex("abc"),
-                from_hex("zz")
-            ),
-            (Some(vec![0x00, 0xab, 0xff]), None, None)
         );
     }
 }

@@ -12,7 +12,7 @@ use pretty_assertions::assert_eq;
 use tddy_agent_launch::launch_manifest::{
     frame_manifest, start_via_launch_script, unframe_manifest, LaunchManifest, ManifestFile,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 
 fn a_manifest() -> LaunchManifest {
     LaunchManifest {

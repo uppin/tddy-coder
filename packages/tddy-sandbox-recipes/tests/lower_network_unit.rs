@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{Egress, HostPattern, NetworkSection, ResolvedTool};
+use tddy_actions_api::api::tool::{Egress, HostPattern, NetworkSection, ResolvedTool};
 use tddy_sandbox::EgressPolicy;
 use tddy_sandbox_recipes::lower_network;
 

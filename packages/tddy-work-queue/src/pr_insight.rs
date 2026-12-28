@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use tddy_core::changeset::WorkQueue;
 
-use tddy_github::pr_api::{
+use tddy_github_api::api::pr_api::{
     CheckRun, GithubPrInsightApi, PrFile, PrIssueComment, PrReview, PrReviewComment, PrSearchHit,
     PrSearchQuery, PrState,
 };

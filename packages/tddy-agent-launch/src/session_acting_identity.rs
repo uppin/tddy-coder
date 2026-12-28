@@ -33,6 +33,10 @@ use tddy_github::user_api::fetch_authenticated_user;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{AccountAssignment, ProjectData};
 
+mod local_gh;
+pub use local_gh::local_gh_github_token;
+use local_gh::LocalGhCredential;
+
 /// A session's answer to its tools' `github-token`, shared between the listener's connections.
 pub(crate) type SharedGithubCredential = Arc<dyn tddy_core::toolcall::GithubCredentialHandler>;
 
@@ -130,8 +134,11 @@ fn acting_token_for(
 pub type AccountIdentityProbe = Arc<dyn Fn(&str) -> Result<LinkedIdentity, String> + Send + Sync>;
 
 /// The production probe: `GET /user` at GitHub's own API root, asked with the account's token.
-fn default_account_identity_probe(token: &str) -> Result<LinkedIdentity, String> {
-    fetch_authenticated_user(&tddy_fs::DiskFs, GITHUB_API_BASE, token).map(|user| LinkedIdentity {
+fn default_account_identity_probe(
+    fs: &dyn tddy_fs_contract::Fs,
+    token: &str,
+) -> Result<LinkedIdentity, String> {
+    fetch_authenticated_user(fs, GITHUB_API_BASE, token).map(|user| LinkedIdentity {
         subject_id: user.id.to_string(),
         login: user.login,
     })
@@ -161,12 +168,13 @@ pub(crate) fn git_environment_for(
 /// `Err` carries the reason there is none, in the resolver's own words. The process environment is
 /// not consulted: with no resolvable account there is no token.
 pub fn project_github_token(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     vaults: Option<Arc<SessionVaults>>,
     subject_of: SessionSubjectResolver,
     session_token: &str,
     accounts: &[AccountAssignment],
 ) -> Result<String, String> {
-    SessionAccountAccess::new(vaults, subject_of, session_token)
+    SessionAccountAccess::new(fs, vaults, subject_of, session_token)
         .acting_token(accounts)
         .map(|acting| acting.token)
         .map_err(|refusal| refusal.to_string())
@@ -197,6 +205,7 @@ pub struct SessionAccountAccess {
 
 impl SessionAccountAccess {
     pub fn new(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         vaults: Option<Arc<SessionVaults>>,
         subject_of: SessionSubjectResolver,
         session_token: &str,
@@ -207,25 +216,32 @@ impl SessionAccountAccess {
             session_token: session_token.to_string(),
             vault_key: session_token.to_string(),
             vault_settle: None,
-            github_cli: GithubCli::on_spawn_child_path(std::sync::Arc::new(tddy_fs::DiskFs)),
-            user_probe: Arc::new(default_account_identity_probe),
+            github_cli: GithubCli::on_spawn_child_path(fs.clone()),
+            user_probe: {
+                let fs = fs.clone();
+                Arc::new(move |token: &str| default_account_identity_probe(&*fs, token))
+            },
         }
     }
 
     /// Access to the vault of the signed-in person `subject` names, for a start the daemon makes on
     /// their behalf with no session token in hand: the vault is found by the subject directly, and
     /// [`Self::session_token`] stays empty, as it is for [`Self::none`].
-    pub fn for_subject(vaults: Option<Arc<SessionVaults>>, subject: &str) -> Self {
+    pub fn for_subject(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        vaults: Option<Arc<SessionVaults>>,
+        subject: &str,
+    ) -> Self {
         let owner = subject.to_string();
         Self {
             vault_key: subject.to_string(),
-            ..Self::new(vaults, Arc::new(move |_| Some(owner.clone())), "")
+            ..Self::new(fs, vaults, Arc::new(move |_| Some(owner.clone())), "")
         }
     }
 
     /// For a start with no caller token to read a vault with.
-    pub fn none() -> Self {
-        Self::new(None, Arc::new(|_| None), "")
+    pub fn none(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self::new(fs, None, Arc::new(|_| None), "")
     }
 
     /// The token the session this access was built for started with; empty for [`Self::none`].
@@ -476,20 +492,6 @@ impl SessionIdentity {
     }
 }
 
-/// The token of the host's `gh` login, asked as `os_user` about the GitHub host `git_url` names —
-/// for an operation the daemon performs itself on behalf of a Local gh session (re-pointing a
-/// planned PR). `Err` carries the reason there is none, in `gh`'s or the resolver's own words.
-pub fn local_gh_github_token(
-    github_cli: &GithubCli,
-    os_user: &str,
-    git_url: &str,
-) -> Result<String, String> {
-    let hostname = github_hostname_of(git_url).map_err(|e| e.to_string())?;
-    github_cli
-        .auth_token(os_user, &hostname)
-        .map_err(|refusal| refusal.to_string())
-}
-
 impl SessionAccountAccess {
     /// The identity a session is launched with, over `accounts` — the project's assignments, or
     /// `None` when there is no project row to read them from (nothing is resolved then: no pairs,
@@ -614,6 +616,7 @@ impl SessionAccountAccess {
     /// session never silently takes the row's source in place of the one it was started with.
     pub fn session_identity_in(
         &self,
+        fs: &dyn tddy_fs_contract::Fs,
         session_id: &str,
         os_user: &str,
         session_dir: &Path,
@@ -622,7 +625,7 @@ impl SessionAccountAccess {
         let Some(project) = project else {
             return self.project_session_identity(session_id, None);
         };
-        let source = match read_session_github_source_on(&tddy_fs::DiskFs, session_dir) {
+        let source = match read_session_github_source_on(fs, session_dir) {
             Ok(recorded) => recorded.unwrap_or(if project.local_gh {
                 SessionGithubSource::LocalGh
             } else {
@@ -690,21 +693,6 @@ impl SessionAccountAccess {
             local_gh_hostname: Some(hostname),
             is_local_gh: true,
         }
-    }
-}
-
-/// The `github-token` answer of a Local gh session's host: a refusal. The token is `gh`'s, read by
-/// the process that needs it, as the session's OS user; it never crosses the session's socket.
-struct LocalGhCredential;
-
-#[async_trait::async_trait]
-impl tddy_core::toolcall::GithubCredentialHandler for LocalGhCredential {
-    async fn github_token(&self) -> Result<String, String> {
-        Err(
-            "this session's project uses local gh: its GitHub token is read from the host's gh \
-             login by the process that needs it, and is never handed out by the session host"
-                .to_string(),
-        )
     }
 }
 
@@ -812,13 +800,15 @@ mod subject_unit_tests {
     #[test]
     fn session_account_access_exposes_its_owners_subject() {
         // Given a subject-backed access, a token-backed access, and an empty access
-        let by_subject = SessionAccountAccess::for_subject(None, "ada");
+        let by_subject =
+            SessionAccountAccess::for_subject(&tddy_fs_testing::disk_fs(), None, "ada");
         let by_token = SessionAccountAccess::new(
+            &tddy_fs_testing::disk_fs(),
             None,
             Arc::new(|token: &str| (token == "tok-ada").then(|| "ada".to_string())),
             "tok-ada",
         );
-        let empty = SessionAccountAccess::none();
+        let empty = SessionAccountAccess::none(&tddy_fs_testing::disk_fs());
 
         // When asking each for its owner's subject
         // Then subject-backed and token-backed accesses return "ada" and empty returns None

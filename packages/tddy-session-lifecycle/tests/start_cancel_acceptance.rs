@@ -74,9 +74,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
             &tddy_fs_testing::disk_fs(),
-            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-                tddy_fs_testing::DiskFs,
-            )),
+            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", Path::new("/bin/cat"))],
         ),
     )
@@ -184,7 +182,10 @@ impl tddy_session_split::worktree_cut::WorktreeCut for SlowWorktreeCut {
         os_user: &str,
     ) -> Result<PathBuf, Status> {
         let wt = tddy_session_split::service_util::create_session_worktree(
-            &tddy_workspace_bins::git_stub::git_program(),
+            tddy_session_split::service_util::WorktreePorts {
+                git: &tddy_workspace_bins::git_stub::git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+            },
             timeout,
             op_label,
             repo_root,

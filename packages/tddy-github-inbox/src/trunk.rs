@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_github::trunk_feed::{Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkReadError};
+use tddy_github_api::api::trunk_feed::{
+    Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkReadError,
+};
 
 use crate::GithubInbox;
 

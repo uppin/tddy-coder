@@ -456,9 +456,9 @@ mod forwarded_start {
     use pretty_assertions::assert_eq;
     use prost::Message;
     use tddy_daemon_kernel::peer_calls::{forward_start_session_relaying, ForwardedStartFailure};
-    use tddy_service::proto::session::start_phase::{Boundary, Step};
-    use tddy_service::proto::session::start_session_event::Event;
-    use tddy_service::proto::session::{
+    use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+    use tddy_service_interface::proto::session::start_session_event::Event;
+    use tddy_service_interface::proto::session::{
         StartKeepAlive, StartPhase, StartSessionEvent, StartSessionRequest, StartSessionResponse,
     };
 

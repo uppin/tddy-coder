@@ -1,0 +1,18 @@
+[package]
+name = "tddy-e2e-install-config"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Integration test: the configuration ./install leaves is one the supervisor accepts"
+
+[dependencies]
+
+[dev-dependencies]
+# The installed supervisor.yaml goes through the supervisor's own parser and validator, so a rendered block is proved to be
+# one the supervisor accepts.
+tddy-supervisor = { path = "../../tddy-supervisor" }
+# The installed shutdown grace is sized against a session stop's worst case (`#hard-stop` 3/5).
+tddy-daemon-kernel = { path = "../../tddy-daemon-kernel" }
+tddy-e2e-scripts = { path = "../scripts" }
+pretty_assertions = { workspace = true }
+tempfile = "3"

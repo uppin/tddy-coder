@@ -10,7 +10,7 @@
 use prost::Message;
 use std::sync::Arc;
 use tddy_rpc::{Code, RequestMetadata, ResponseBody, RpcBridge, RpcMessage, Status};
-use tddy_service::proto::vm::{
+use tddy_service_interface::proto::vm::{
     build_tddy_host_image_progress, BuildTddyHostImageProgress, BuildTddyHostImageRequest,
     CreateVmFromPreparedBaseRequest, CreateVmFromPreparedBaseResponse, TddyHostLiveKit,
     VmRunPolicyProto, VmServiceServer,

@@ -15,7 +15,7 @@
 
 use clap::Args;
 use prost::Message as _;
-use tddy_service::proto::activity::{RenameOwnSessionRequest, RenameOwnSessionResponse};
+use tddy_service_interface::proto::activity::{RenameOwnSessionRequest, RenameOwnSessionResponse};
 
 use crate::notify_cli::NotifySession;
 

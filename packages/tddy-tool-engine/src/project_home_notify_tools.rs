@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::json;
 use tddy_daemon_kernel::agent_notification_limits::validate_agent_notification;
-use tddy_service::proto::activity::NotificationLevel;
+use tddy_service_interface::proto::activity::NotificationLevel;
 use tddy_worktree_service::session_target::HomeCaller;
 
 use crate::catalog::ToolDef;

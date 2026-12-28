@@ -105,11 +105,12 @@ impl TmuxLocation for TargetTmux {
 /// (a locked vault, a missing account) is [`ReattachSkip::TargetUnreachable`] naming the refusal,
 /// asked once here so the reason is the resolver's own.
 pub fn tmux_location_of(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     os_user: &str,
     shells: &Arc<dyn TabTargetShell>,
 ) -> Result<SharedTmuxLocation, ReattachSkip> {
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+    let metadata = tddy_core::read_session_metadata_on(fs, session_dir)
         .map_err(|_| ReattachSkip::UnreadableRecord)?;
     if metadata.target.is_none() {
         return Ok(Arc::new(HostTmux::new(os_user)));

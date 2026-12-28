@@ -22,7 +22,7 @@ use crate::host_prompts::{
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     HostPromptEvent, HostPromptKind, HostPromptOperation, HostPromptResolution,
 };
 use tokio::sync::broadcast::error::RecvError;

@@ -149,9 +149,10 @@ fn the_session_worktree_module_keeps_the_session_aware_layer() {
 
 /// AC4 — `tddy-github` owns the PR REST surface.
 ///
-/// Three modules moved: `github_pr`, `github_rest_common`, and `pr_api` — the renamed
-/// `orchestrate_pr_stack/github.rs`. Only a `pub mod` declaration counts; a comment naming the
-/// module does not.
+/// Three modules moved here: `github_rest_common` and `pr_api` — the renamed
+/// `orchestrate_pr_stack/github.rs` — and, at the carve, `github_pr`. `#flat-api` 7/9 later moved
+/// `github_pr` on to `tddy-tools`, the MCP server that serves it; the other two stay. Only a
+/// `pub mod` declaration counts; a comment naming the module does not.
 #[test]
 fn tddy_github_owns_the_pull_request_surface() {
     // Given the crate's own module root
@@ -160,15 +161,32 @@ fn tddy_github_owns_the_pull_request_surface() {
 
     // When its module declarations are read
     let declared = declared_modules(&lib);
-    let missing: Vec<&str> = ["github_pr", "github_rest_common", "pr_api"]
+    let missing: Vec<&str> = ["github_rest_common", "pr_api"]
         .into_iter()
         .filter(|module| !declared.iter().any(|name| name == module))
         .collect();
 
-    // Then it publishes all three moved modules
+    // Then it publishes the two modules of the REST client that stayed
     assert!(
         missing.is_empty(),
         "`tddy-github` does not publish these, so the REST client has not moved: {missing:?}"
+    );
+}
+
+/// AC4 — `tddy-tools`, the MCP server that serves the GitHub PR tools, owns `github_pr`.
+#[test]
+fn tddy_tools_owns_the_github_pr_helpers() {
+    // Given the MCP server crate's module root
+    let lib = std::fs::read_to_string(package("tddy-tools").join("src/lib.rs"))
+        .expect("tddy-tools/src/lib.rs");
+
+    // When its module declarations are read
+    let declared = declared_modules(&lib);
+
+    // Then the PR helpers are published there
+    assert!(
+        declared.iter().any(|name| name == "github_pr"),
+        "`tddy-tools` does not publish `github_pr`, so the PR helpers have not moved"
     );
 }
 

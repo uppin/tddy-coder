@@ -18,7 +18,7 @@ pub type SharedActiveElicitationCoordinator = Arc<StdMutex<ActiveElicitationCoor
 /// surface (full `eli:s:` inline keyboard where applicable).
 ///
 /// The same `session_id` may appear **multiple times** when the presenter emits several elicitation
-/// [`ModeChanged`](tddy_service::gen::ModeChanged) events in a row (multi-step clarification): each
+/// [`ModeChanged`](tddy_service_interface::gen::ModeChanged) events in a row (multi-step clarification): each
 /// outbound registration pushes one token; completing one step must not rotate the queue away from
 /// that session until all its tokens are drained when elicitation ends (see
 /// [`Self::drain_elicitation_completion_for_session`]).

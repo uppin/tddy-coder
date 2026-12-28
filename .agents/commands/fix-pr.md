@@ -125,7 +125,8 @@ Scope rules:
 
 ## Step 3: Collect workstream B — checks, without waiting for the full run
 
-Every PR that is built gets four required checks, all defined in `.github/workflows/ci.yml`
+Every PR that is built gets four required checks: `Rust build`, `Rust lint` and `Rust tests` from
+`.github/workflows/bazel.yml`, and `Generated code` from `.github/workflows/ci.yml`
 (see [`docs/dev/guides/ci.md`](../../docs/dev/guides/ci.md)).
 
 **A draft is not built** unless it carries a `#forcebuild` comment — its checks report *skipped*,
@@ -282,11 +283,11 @@ report — repeated red on the same target means the diagnosis is wrong or the f
 environmental, and more blind pushes only burn CI. Likewise stop and report (to your orchestrator
 when you have one) if a fix for one failure keeps causing another.
 
-**This command does not merge.** Landing the PR is `/squash-pr` (a standalone PR based on `master`, via the
-`#automerge` comment described in `docs/dev/guides/ci.md` § Automerge) or `/merge-pr-stack` (a whole
+**This command does not merge.** Landing the PR is `/squash-pr` (a standalone PR based on `master`, via
+`gh pr merge --auto --squash`, described in `docs/dev/guides/ci.md` § Automerge) or `/merge-pr-stack` (a whole
 registered stack, via `gh stack merge` — `#automerge` fails on a stack member,
 [ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)).
-Never post `#automerge` or run `gh stack merge` — and above all never `#forcemerge`, which merges past
+Never run `gh pr merge`, post `#automerge` or run `gh stack merge` — and above all never `#forcemerge`, which merges past
 red or still-running checks — from here.
 
 ## Report

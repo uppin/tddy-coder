@@ -16,7 +16,7 @@ use std::path::Path;
 use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use tddy_rpc::Request;
-use tddy_service::proto::worktree::*;
+use tddy_service_interface::proto::worktree::*;
 use tddy_testing_commons::remote_target::StandInSshTarget;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 

@@ -23,7 +23,7 @@ use tddy_agent_backend::session_pointer::{
 use tddy_agent_backend::stream::StreamResult;
 use tddy_agent_backend::turn_files::TurnFiles;
 use tddy_agent_backend::{CodingBackend, SpecHeadlessBackend};
-use tddy_session_store::error::BackendError;
+use tddy_session_store_api::api::error::BackendError;
 use tddy_workflow::{GoalHints, PermissionHint};
 
 fn params(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {

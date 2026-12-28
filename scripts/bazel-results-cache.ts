@@ -3,7 +3,8 @@
  * A Bazel HTTP cache in one directory: how a CI job starts from what earlier runs did, and hands what it did itself
  * to the jobs and the runs after it.
  *
- *   bun scripts/bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>] [--tests]
+ *   bun scripts/bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>]
+ *     [--tests --run <id>]
  *
  * `--from` and `--read` are further directories, which are only read. What Bazel takes from `--from` is added to
  * `--dir`, so `--dir` ends up with what it held, what this run did, and what this run used of the other one. What it
@@ -12,12 +13,12 @@
  * `--tests` is for the job that runs the tests:
  * - Files over 4 MB are not kept: they are the programs of the tests, about 73 GB. Their digests are, and with those
  *   Bazel finds the result of a test without its program. It links a program again when the test has to run.
- * - A test that passes with exactly the inputs it failed with before is flaky. Its result is never kept, so it runs
- *   each time, and the answer to `/finish` names it.
+ * - A test that passes with exactly the inputs it failed with in an earlier run is flaky. Its result is never kept, so
+ *   it runs each time, and the answer to `/finish` is an error that names it, that run and this one (`--run`).
  *
- * `POST /finish?above=<bytes>` drops the entries used longest ago until no more than that many bytes are left. With
- * `&failures=keep` it also remembers what failed. Leave that out when the run was cancelled: what was still running
- * has not failed.
+ * `POST /finish?above=<bytes>` drops the entries used longest ago until no more than that many bytes are left. Its
+ * body is the labels of the tests that failed, one a line, which are remembered for later runs. A test that only did
+ * not finish, because the run was cancelled or Bazel crashed, has not failed and is not in it.
  *
  * Not a `--disk_cache`: Bazel always writes to one, so the job that runs the tests would keep a second copy of every
  * test program.
@@ -49,17 +50,33 @@ function dropOldest(dir: string, above: number): string {
 /** Larger than any log of a passing test, smaller than nearly every program. */
 const PROGRAM_BYTES = 4_000_000;
 
-export type Options = { from?: string; read?: string; tests?: boolean };
+export type Options = { from?: string; read?: string; tests?: boolean; run?: string };
 
-export function serveResults(dir: string, port: number, { from, read, tests = false }: Options = {}): ReturnType<typeof Bun.serve> {
+/**
+ * A run in which tests failed: their labels, and the actions it did not finish, by the hash of all their inputs. Bazel
+ * does not say which action is which test, so a test failed with the inputs of an action if the run has both.
+ */
+type FailedRun = { run: string; tests: string[]; actions: string[] };
+
+const FAILED_RUNS = "failed-runs.jsonl";
+
+const failedRunsOf = (dir: string): FailedRun[] => {
+  const file = join(dir, FAILED_RUNS);
+  return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+};
+
+export function serveResults(dir: string, port: number, { from, read, tests = false, run = "?" }: Options = {}): ReturnType<typeof Bun.serve> {
   for (const kind of KINDS) mkdirSync(join(dir, kind), { recursive: true });
-  const failures = join(dir, "failures.txt");
-  /** Actions that failed in an earlier run, by the hash of all their inputs. */
-  const failedBefore = new Set(existsSync(failures) ? readFileSync(failures, "utf8").split("\n").filter(Boolean) : []);
-  /** Actions Bazel asked for in vain and has not stored since: at the end of a run, the ones that failed. */
+  const ownFailedRuns = failedRunsOf(dir);
+  const failedRuns = [...(from ? failedRunsOf(from) : []), ...ownFailedRuns];
+  /** The last run in which the test whose files are in `testlogs/<path>` failed as the action `hash`. */
+  const failedIn = (path: string, hash: string) =>
+    failedRuns.findLast(({ tests, actions }) => actions.includes(hash) && tests.some((label) => `${path}/`.startsWith(`${label.slice(2).replace(":", "/")}/`)))?.run;
+  /** Actions Bazel asked for in vain and has not stored since: at the end of a run, what failed or did not finish. */
   const unfinished = new Set<string>();
   const notKept = new Set<string>();
-  const flaky: string[] = [];
+  /** The flaky tests of this run, each with the run it failed in. */
+  const flaky = new Map<string, string>();
   let writes = 0;
 
   /** Where an entry is, taken over into `dir` if only `from` has it. */
@@ -92,8 +109,9 @@ export function serveResults(dir: string, port: number, { from, read, tests = fa
       // and its log by the digest alone. Bazel writes its test.xml in a step of its own.
       const result = body.toString("latin1");
       const test = /\/testlogs\/([^\0-\x1f]+)\/test\.(?:outputs|xml)/.exec(result)?.[1];
-      if (test && failedBefore.has(hash)) {
-        flaky.push(test);
+      const failed = test && failedIn(test, hash);
+      if (failed) {
+        flaky.set(test, failed);
         return;
       }
       if (test && (result.match(/[0-9a-f]{64}/g) ?? []).some((file) => notKept.has(file))) return;
@@ -115,9 +133,11 @@ export function serveResults(dir: string, port: number, { from, read, tests = fa
       if (request.method === "POST" && pathname === "/finish") {
         const above = searchParams.get("above") ?? "";
         if (!/^\d+$/.test(above)) return new Response("above=<bytes> is missing", { status: 400 });
-        if (searchParams.get("failures") === "keep") writeFileSync(failures, [...new Set([...failedBefore, ...unfinished])].join("\n"));
-        const warnings = flaky.map((test) => `::warning::flaky: ${test} passed, and failed before with the same inputs\n`);
-        return new Response(warnings.join("") + dropOldest(dir, Number(above)));
+        const failed = (await request.text()).split("\n").filter(Boolean);
+        const all = [...ownFailedRuns, ...(failed.length > 0 ? [{ run, tests: failed, actions: [...unfinished] }] : [])];
+        writeFileSync(join(dir, FAILED_RUNS), all.map((one) => `${JSON.stringify(one)}\n`).join(""));
+        const errors = [...flaky].map(([test, before]) => `::error::flaky: ${test} failed in run ${before} and passed in run ${run}, with the same inputs. Fix its race: it stays red until its inputs change.\n`);
+        return new Response(errors.join("") + dropOldest(dir, Number(above)), { status: flaky.size > 0 ? 409 : 200 });
       }
       const [, kind, hash] = ENTRY.exec(pathname) ?? [];
       if (!kind) return new Response("not a cache entry", { status: 400 });
@@ -135,12 +155,12 @@ export function serveResults(dir: string, port: number, { from, read, tests = fa
 
 if (import.meta.main) {
   const string = { type: "string" } as const;
-  const { values } = parseArgs({ options: { dir: string, port: string, from: string, read: string, tests: { type: "boolean" } } });
-  const { dir, port, from, read, tests } = values;
-  if (!dir || !/^\d+$/.test(port ?? "")) {
-    console.error("usage: bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>] [--tests]");
+  const { values } = parseArgs({ options: { dir: string, port: string, from: string, read: string, run: string, tests: { type: "boolean" } } });
+  const { dir, port, from, read, tests, run } = values;
+  if (!dir || !/^\d+$/.test(port ?? "") || Boolean(tests) !== Boolean(run)) {
+    console.error("usage: bazel-results-cache.ts --dir <directory> --port <port> [--from <directory>] [--read <directory>] [--tests --run <id>]");
     process.exit(2);
   }
-  const server = serveResults(resolve(dir), Number(port), { from: from && resolve(from), read: read && resolve(read), tests });
+  const server = serveResults(resolve(dir), Number(port), { from: from && resolve(from), read: read && resolve(read), tests, run });
   console.log(`bazel-results-cache: ${resolve(dir)} at ${server.url}`);
 }

@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::task::{Context, Poll};
 
 use tddy_rpc::{RequestTransport, Status};
-use tddy_service::proto::app_debug::AppDebugFrame;
+use tddy_service_interface::proto::app_debug::AppDebugFrame;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_stream::Stream;
 
@@ -46,8 +46,8 @@ impl Target {
 
     /// The target as the proto spells it.
     #[must_use]
-    pub fn to_wire(self) -> tddy_service::proto::app_debug::WindowTarget {
-        use tddy_service::proto::app_debug::WindowTarget;
+    pub fn to_wire(self) -> tddy_service_interface::proto::app_debug::WindowTarget {
+        use tddy_service_interface::proto::app_debug::WindowTarget;
         match self {
             Self::Browser => WindowTarget::Browser,
             Self::Desktop => WindowTarget::Desktop,
@@ -119,10 +119,10 @@ fn next_window_serial() -> u64 {
 }
 
 fn availability_frame(info: &WindowInfo, on: bool) -> AppDebugFrame {
-    use tddy_service::proto::app_debug::app_debug_frame::Frame;
+    use tddy_service_interface::proto::app_debug::app_debug_frame::Frame;
     AppDebugFrame {
         frame: Some(Frame::Availability(
-            tddy_service::proto::app_debug::Availability {
+            tddy_service_interface::proto::app_debug::Availability {
                 window_id: info.window_id.clone(),
                 target: info.target.to_wire() as i32,
                 on,

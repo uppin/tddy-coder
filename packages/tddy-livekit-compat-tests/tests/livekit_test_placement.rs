@@ -33,7 +33,7 @@ fn test_binaries_of(crate_name: &str) -> BTreeSet<String> {
 }
 
 /// Contract suites that live here, and the crate each one left.
-const MOVED_HERE: [(&str, &str); 24] = [
+const MOVED_HERE: [(&str, &str); 22] = [
     // The LiveKit RPC transport itself (`tddy-livekit`).
     ("tddy-livekit", "acp_session_livekit.rs"),
     ("tddy-livekit", "broadcast_and_room_metadata.rs"),
@@ -67,8 +67,6 @@ const MOVED_HERE: [(&str, &str); 24] = [
     ("tddy-daemon-livekit", "livekit_peer_daemons_acceptance.rs"),
     ("tddy-daemon-livekit", "session_room_livekit_acceptance.rs"),
     // End-to-end LiveKit pipelines that named no owning crate (`tddy-e2e`).
-    ("tddy-e2e", "livekit_terminal_rpc.rs"),
-    ("tddy-e2e", "terminal_service_livekit.rs"),
     ("tddy-e2e", "token_generation_livekit.rs"),
     ("tddy-e2e", "token_service_livekit.rs"),
     // A spawned participant's serving identity (`tddy-coder-cli`).

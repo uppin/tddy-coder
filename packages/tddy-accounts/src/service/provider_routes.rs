@@ -1,5 +1,5 @@
 use crate::provider_account::{ProviderAccount, RouteSupport, WireProtocol};
-use tddy_service::proto::accounts::ProviderRouteOption;
+use tddy_service_interface::proto::accounts::ProviderRouteOption;
 
 /// One account as `ListProviderRoutes` offers it for `harness`: the matrix's verdict verbatim, or the
 /// harness's own refusal when no account can run it.

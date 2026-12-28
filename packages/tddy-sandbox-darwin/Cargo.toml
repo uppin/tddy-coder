@@ -13,7 +13,7 @@ path = "src/lib.rs"
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 log = "0.4"
 env_logger = "0.11"
 anyhow = "1"

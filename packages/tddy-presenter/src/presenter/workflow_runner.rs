@@ -331,7 +331,7 @@ fn run_start_goal_without_output_dir(
     }
     let mut session_dir: Option<PathBuf> = match (&session_base_opt, session_id) {
         (Some(base), Some(sid)) => Some(
-            crate::output::create_session_dir_with_id_on(&**fs, base, sid)
+            crate::create_session_dir_with_id_on(&**fs, base, sid)
                 .unwrap_or_else(|_| base.join(crate::output::SESSIONS_SUBDIR).join(sid)),
         ),
         _ => None,
@@ -351,7 +351,7 @@ fn run_start_goal_without_output_dir(
                 serde_json::to_value(&base).unwrap(),
             );
         }
-        match crate::output::create_session_dir_in_on(&**fs, &base) {
+        match crate::create_session_dir_in_on(&**fs, &base) {
             Ok(dir) => {
                 let Some(sid) = dir
                     .file_name()
@@ -506,7 +506,7 @@ fn run_start_goal_without_output_dir(
                     "workflow_runner: session_dir missing; materializing from session_base {:?} and session_id",
                     base
                 );
-                match crate::output::create_session_dir_with_id_on(&**fs, &base, &sid) {
+                match crate::create_session_dir_with_id_on(&**fs, &base, &sid) {
                     Ok(p) => p,
                     Err(e) => {
                         let _ = event_tx.send(WorkflowEvent::WorkflowComplete(Err(e.to_string())));

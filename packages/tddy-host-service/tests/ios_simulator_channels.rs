@@ -4,7 +4,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_host_service::ios_simulators::{ios_simulator_channels, BootedSimulator, SimulatorLister};
-use tddy_service::proto::host::{DesktopChannelKind, HostRemoteDesktop, ProbeOutcome};
+use tddy_service_interface::proto::host::{DesktopChannelKind, HostRemoteDesktop, ProbeOutcome};
 
 const PROTOCOL_IOS_SIMULATOR: i32 = 3;
 const BRIDGE_PRESENT: bool = true;

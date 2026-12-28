@@ -8,8 +8,8 @@
 # fuser has no -k, so a daemon left by an earlier run kept its port and answered the readiness check
 # in the new one's place — with whatever config it was started with. Both failed silently.
 #
-# A held port is reported, never killed: what holds it may not be ours. tddy-e2e/tests/
-# dev_process_script.rs runs these under the system bash.
+# A held port is reported, never killed: what holds it may not be ours. tddy-e2e/scripts/
+# tests/dev_process_script.rs runs these under the system bash.
 
 # Fail, naming the port, what it is for and — where lsof can tell — the process holding it.
 # Probed by connecting (bash's /dev/tcp), so it needs neither lsof nor fuser to decide.

@@ -27,7 +27,7 @@ use tddy_credentials::{
     FIRST_VERSION,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::accounts::ConnectCoderAccountRequest;
+use tddy_service_interface::proto::accounts::ConnectCoderAccountRequest;
 
 use crate::service::AccountsServiceImpl;
 use crate::store::AccountsError;

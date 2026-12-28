@@ -19,7 +19,7 @@ use tddy_daemon_extensions::{
 };
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Status;
-use tddy_service::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
+use tddy_service_interface::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
 use tddy_session_files::context_sync::LocalWorktreeSource;
 use tddy_session_split::split_session::{
     prepare_split_agent_wiring, roster_seed_env_pairs, split_agent_spec, wire_roster_withdrawals,
@@ -225,7 +225,7 @@ impl AFacilitatingDaemon {
     fn new() -> Self {
         let identity = tempfile::tempdir().expect("identity dir");
         let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &identity.path().join(SIGNING_KEY_FILE),
         )
         .expect("the facilitating daemon generates its keypair");
@@ -247,13 +247,17 @@ impl AFacilitatingDaemon {
     fn wires_a_split_agent_with_an_explorer_attached(&self) -> SplitAgentWiring {
         let spec = the_split_agent();
         let roster = a_roster_with_an_explorer_replacing("Grep");
-        let caller_token = self.tokens.signer().mint_access(&tddy_github::GitHubUser {
-            id: 4242,
-            login: "operator".to_string(),
-            avatar_url: String::new(),
-            name: "Operator".to_string(),
-        });
+        let caller_token =
+            self.tokens
+                .signer()
+                .mint_access(&tddy_github_session_token::GitHubUser {
+                    id: 4242,
+                    login: "operator".to_string(),
+                    avatar_url: String::new(),
+                    name: "Operator".to_string(),
+                });
         prepare_split_agent_wiring(
+            &tddy_fs_testing::DiskFs,
             &spec,
             &self.rooms,
             &self.config,
@@ -295,7 +299,7 @@ fn a_codebase_with_no_guidance(root: &Path, spec: &CodingAgentSpec) -> LocalWork
         spec.agent.context_globs.clone(),
         spec.agent.instructions.files.clone(),
         64 * 1024 * 1024,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
 }
 

@@ -201,14 +201,15 @@ async fn connect_room_session(
 ///
 /// The room the tools are dispatched in is the room of the checkout they operate on, and the daemon
 /// that owns that checkout broadcasts what happens to it on
-/// [`WORKTREE_ACTIVITY_TOPIC`](tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC).
+/// [`WORKTREE_ACTIVITY_TOPIC`](tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC).
 /// Subscribing costs one task and yields one `DEBUG` line per event: nothing here derives state
 /// from an event or acts on one, which
 /// is deliberate — the log is what a `tddy-tools=debug` session leaves behind for someone asking
 /// whether the agent's picture of the worktree was current, and the first consumer that needs more
 /// than that will have this stream to read.
 fn spawn_worktree_activity_log(room: &Arc<dyn RoomSession>) {
-    let mut activity = room.subscribe(tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC);
+    let mut activity =
+        room.subscribe(tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC);
     tokio::spawn(async move {
         while let Some(payload) = activity.recv().await {
             match worktree_activity_line(&payload) {
@@ -230,10 +231,10 @@ fn spawn_worktree_activity_log(room: &Arc<dyn RoomSession>) {
 /// rather than as one more silent drop on a fire-and-forget topic.
 pub(crate) fn worktree_activity_line(payload: &[u8]) -> Result<String, prost::DecodeError> {
     use prost::Message as _;
-    use tddy_service::proto::worktree_activity::WorktreeActivityEvent;
+    use tddy_service_interface::proto::worktree_activity::WorktreeActivityEvent;
 
     let event = WorktreeActivityEvent::decode(payload)?;
-    Ok(tddy_service::worktree_activity::format_worktree_activity_for_log(&event))
+    Ok(tddy_service_interface::worktree_activity::format_worktree_activity_for_log(&event))
 }
 
 /// Forward a tool call to a remote daemon over LiveKit, addressed at its RPC-server participant.
@@ -258,7 +259,7 @@ pub async fn dispatch_via_livekit(
 /// [`dispatch_via_livekit`] for a request already built.
 pub(crate) async fn dispatch_request_via_livekit(
     key: &LiveKitRoomKey,
-    request: tddy_service::proto::exec_tools::ExecuteToolRequest,
+    request: tddy_service_interface::proto::exec_tools::ExecuteToolRequest,
 ) -> String {
     let tool_name = request.tool_name.as_str();
     let LiveKitRoomKey {

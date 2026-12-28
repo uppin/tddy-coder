@@ -4,7 +4,7 @@ use prost::Message;
 use serial_test::serial;
 use std::sync::Arc;
 use tddy_rpc::{Code, RequestMetadata, ResponseBody, RpcBridge, RpcMessage};
-use tddy_service::proto::vm::{
+use tddy_service_interface::proto::vm::{
     BuildVmImageProgress, BuildVmImageRequest, DefineVmRequest, DefineVmResponse,
     GetVmStatusRequest, GetVmStatusResponse, ListVmImagesRequest, ListVmImagesResponse,
     ListVmsRequest, ListVmsResponse, StartVmRequest, StartVmResponse, StopVmRequest,

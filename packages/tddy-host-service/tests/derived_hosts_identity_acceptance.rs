@@ -28,7 +28,7 @@ use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, Eligib
 use tddy_host_service::test_util::{test_config, test_user_resolver, TEST_TOKEN};
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::Request;
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     HostService, KnownHostEntry, ListDerivedHostsRequest, ListKnownHostsRequest,
 };
 

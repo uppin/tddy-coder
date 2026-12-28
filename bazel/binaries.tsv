@@ -26,5 +26,5 @@ tddy-demo	//packages/tddy-demo:tddy-demo	fixtures
 tddy-demo-tui	//packages/tddy-demo-tui:tddy-demo-tui	fixtures
 tddy-acp-stub	//packages/tddy-acp-stub:tddy-acp-stub	fixtures
 tddy-git-stub	//packages/tddy-git-stub:bin-tddy-git-stub	fixtures
-examples/echo_server	//packages/tddy-livekit:example-echo_server	fixtures
+examples/echo_server	//packages/tddy-livekit-compat-tests:example-echo_server	fixtures
 examples/echo_terminal	//packages/tddy-livekit:example-echo_terminal	fixtures

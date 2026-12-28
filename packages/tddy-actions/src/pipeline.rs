@@ -9,8 +9,8 @@ use tddy_task::{
     ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskRegistry, TaskStatus,
 };
 
-use crate::error::ActionError;
-use crate::spec::{ActionSpec, PipelineStage};
+use tddy_actions_api::api::ActionError;
+use tddy_actions_api::api::{ActionSpec, PipelineStage};
 
 /// Spawn a pipeline action as a registered task.
 pub struct PipelineRuntime;

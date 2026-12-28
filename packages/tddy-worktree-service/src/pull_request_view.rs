@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use tddy_github::pr_api::{CheckRun, CheckStatus, PrState};
+use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrState};
 use tddy_github_inbox::{
     EventKind, GithubInbox, InboxError, InboxEvent, PrConversation, RepoSlug, RowKey,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::session::SessionEntry;
-use tddy_service::proto::worktree::{
+use tddy_service_interface::proto::session::SessionEntry;
+use tddy_service_interface::proto::worktree::{
     PullRequestCheck, PullRequestComment, PullRequestCommit, SessionPullRequestView,
 };
 use tokio::sync::mpsc;

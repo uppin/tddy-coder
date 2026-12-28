@@ -4,6 +4,8 @@ load("@rules_rust//rust:defs.bzl", "rust_test")
 exports_files([
     "allowlist.json",
     "crates.json",
+    "e2e_tag.py",
+    "graph.py",
     "guard.py",
     "lines.py",
 ])
@@ -14,7 +16,11 @@ python_test(
     name = "guard_test",
     size = "small",
     main = "guard_test.py",
-    deps = ["guard.py"],
+    deps = [
+        "e2e_tag.py",
+        "graph.py",
+        "guard.py",
+    ],
     data = [
         "allowlist.json",
         "crates.json",

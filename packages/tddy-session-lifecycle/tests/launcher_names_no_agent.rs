@@ -84,7 +84,8 @@ fn the_daemon_acp_launcher_names_no_agent_and_no_agent_variable() {
 /// with the protocol suffix `acp` dropped (`codex-acp` → `codex`), and its `product` with the spaces
 /// removed (`Claude Code` → `claudecode`), lower-cased.
 fn every_shipped_agent_name() -> Vec<String> {
-    let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-coding-agent-specs/specs");
+    let specs =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-coding-agent-specs/files/specs");
     let mut names: Vec<String> = std::fs::read_dir(&specs)
         .unwrap_or_else(|e| panic!("{}: {e}", specs.display()))
         .map(|entry| entry.expect("a directory entry").path())

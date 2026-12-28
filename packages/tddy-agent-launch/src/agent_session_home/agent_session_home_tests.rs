@@ -5,7 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_remote_shell::{ExecOutput, FileMode, InMemoryShell, RemoteShell};
+use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_testing::{ExecOutput, FileMode, InMemoryShell};
 
 use super::{agent_session_home_for, AgentSessionHome, UserSessionHome};
 
@@ -215,9 +216,14 @@ fn a_session_running_as_this_daemons_own_user_keeps_its_agent_files_in_the_daemo
     let daemon_session_dir = Path::new("/var/lib/tddy/.tddy/sessions/01a2b3c4-radxa-smoke");
 
     // When its agent session home is resolved
-    let home = agent_session_home_for(&os_user, SESSION_ID, daemon_session_dir)
-        .map_err(|status| status.message)
-        .expect("this daemon's own user has an agent session home");
+    let home = agent_session_home_for(
+        &tddy_fs_testing::disk_fs(),
+        &os_user,
+        SESSION_ID,
+        daemon_session_dir,
+    )
+    .map_err(|status| status.message)
+    .expect("this daemon's own user has an agent session home");
 
     // Then it is the daemon's own session directory, exactly as before
     assert!(

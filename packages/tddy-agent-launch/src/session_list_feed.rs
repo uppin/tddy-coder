@@ -16,8 +16,8 @@ use crate::session_list_feed_task::{is_start_event, listing_task};
 use futures_util::stream::Stream;
 use futures_util::FutureExt as _;
 use tddy_rpc::Status;
-use tddy_service::proto::session::session_list_event::Event;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::session_list_event::Event;
+use tddy_service_interface::proto::session::{
     SessionEntry, SessionListEvent, SessionListSnapshot, SessionStartEntry, UnreachableSessionHost,
 };
 use tokio::sync::{broadcast, watch, Notify};
@@ -600,7 +600,7 @@ mod tests {
 
     use super::*;
     use futures_util::StreamExt as _;
-    use tddy_service::proto::session::SessionListSnapshot;
+    use tddy_service_interface::proto::session::SessionListSnapshot;
 
     const THIS_HOST: &str = "mac-studio";
 

@@ -17,14 +17,15 @@ name: Bazel
 #                         master ships (scripts/bazel-release-check.sh); in the sum
 #   Compile changed Rust code
 #                         compiles everything the lint and the tests of the changed crates need, and keeps all of
-#                         it in the Actions cache for the two jobs below (scripts/bazel-changed.ts)
-#   Test changed Rust code, Lint changed Rust code
+#                         it in the Actions cache for the jobs below (scripts/bazel-changed.ts); also lists
+#                         the changed targets and deals them to 6 shards (scripts/bazel-changed-shards.ts)
+#   Test changed Rust code (kof6), Lint changed Rust code (kof6)
 #                         start from that at the same time, each on a runner of its own, and keep their results,
 #                         so that a later run repeats only what failed or changed
 #   Drop superseded results
-#                         keeps the newest entry of each of the three for every open pull request and for master
+#                         keeps the newest entry of each of these jobs for every open pull request and for master
 #   Rust build, Rust tests, Rust lint
-#                         the checks the ruleset requires: the results of those three jobs
+#                         the checks the ruleset requires: the results of those jobs
 #   Rust tests (all shards)
 #                         the sum of the selection, the shards and the release build;
 #                         passes only when none of them failed or was cancelled
@@ -69,10 +70,10 @@ on:
 # One run per branch: a new push to a pull request cancels the run in flight — the older result is
 # worthless once the branch moves.
 #
-# A master push is never cancelled: each one is the run that saves the cache, and cancelling it for
-# the next push would leave a busy master never saving. Master runs queue instead.
+# Each push to master has a group of its own, so a newer commit does not wait until the older one is
+# tested. It takes over job by job: see the `concurrency` of the jobs that compile, test and lint.
 concurrency:
-  group: bazel-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: bazel-${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -225,18 +226,17 @@ jobs:
       # PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot (#1369), and webrtc-sys runs with
       # no host pkg-config. No WebKitGTK or GTK stack either: tddy-desktop builds against its own sysroot
       # (bazel/linux_desktop_sysroot.bzl). What is left:
-      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
-      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts; tmux, OpenSSH and
-      # ripgrep, which the host-tools tests run, and xorriso, which the qemu tests start to make the
-      # seed ISOs (the QEMU itself is //bazel:qemu, which Bazel builds — scripts/bazel-capabilities.sh
-      # names what each capability needs).
+      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host; tmux,
+      # OpenSSH and ripgrep, which the host-tools tests run, and xorriso, which the qemu tests start to
+      # make the seed ISOs (the QEMU itself is //bazel:qemu, which Bazel builds —
+      # scripts/bazel-capabilities.sh names what each capability needs).
       - &host-packages
-        name: Install pkg-config, zsh, tmux, OpenSSH, ripgrep and xorriso
+        name: Install pkg-config, tmux, OpenSSH, ripgrep and xorriso
         run: |
           set -euo pipefail
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
-            pkg-config zsh tmux openssh-client openssh-server ripgrep xorriso
+            pkg-config tmux openssh-client openssh-server ripgrep xorriso
 
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses;
       # without this they skip themselves, which the runner reports as a failure. It would also make
@@ -361,15 +361,21 @@ jobs:
         if: ${{ !cancelled() }}
         run: df -h /
 
-  # The changed Rust code, in three jobs: this one compiles everything the lint and the tests need, and hands it to
-  # the other two, which run at the same time (scripts/bazel-changed.ts).
+  # The changed Rust code: this job compiles everything the lint and the tests need, and hands it to the jobs of those,
+  # which run at the same time (scripts/bazel-changed.ts).
   # What changed is a crate whose production code changed, with its tests, or a changed test alone; a change that
   # can alter every target selects everything (`changedScope` in scripts/bazel-affected.ts). The three checks the
   # ruleset requires read the results of these jobs.
+  # The gate's `mode` does not decide here: it goes by file names, and only Bazel knows what a Rust target reads.
   bazel-changed:
     name: Compile changed Rust code
     needs: gate
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
+    if: needs.gate.outputs.build == 'true'
+    # On master one compiles after the other, and none is cancelled: only a finished one saves the cache.
+    # Of those that wait, GitHub keeps the newest.
+    concurrency:
+      group: bazel-changed-${{ github.event_name == 'push' && 'master' || github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -377,9 +383,12 @@ jobs:
       contents: read
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
+      since: ${{ steps.scope.outputs.since }}
       compiled: ${{ steps.compiled.outputs.key }}
       entries: ${{ steps.compiled.outputs.entries }}
       of: ${{ steps.compiled.outputs.of }}
+      test-shards: ${{ steps.shards.outputs.test-shards }}
+      lint-shards: ${{ steps.shards.outputs.lint-shards }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     steps:
@@ -395,8 +404,8 @@ jobs:
       - *query
 
       # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A push to
-      # master: from the last commit whose own run passed, since GitHub drops a waiting run when the next push comes,
-      # and what that one would have tested is then tested here. A dispatch on master: everything.
+      # master: from the last commit whose own run passed (`since`), so it also covers the commits whose runs were
+      # cancelled for a newer one. A dispatch on master: everything.
       - name: Select the changed Rust code
         id: scope
         env:
@@ -417,21 +426,50 @@ jobs:
           fi
           bun scripts/bazel-affected.ts "${range[@]}" --query "$RUNNER_TEMP/bazel-query.jsonl" \
             --changed-out "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = push ]; then
+            echo "since=$passed" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: No Rust code changed
         if: steps.scope.outputs.scope == 'none'
         run: echo "::notice::no Rust code changed, so nothing was built, tested or linted"
 
-      # pkg-config for the build scripts that probe the host, zsh for the login shell one test starts.
+      # Of these lists the jobs below work: the changed targets are linted, their tests and those that depend on them
+      # run, and the programs and host tests that depend on them are linked in the test jobs. Each target has a fixed
+      # shard, and only the shards that have a target are started.
+      - name: List the changed targets, and deal them to 6 shards
+        id: shards
+        if: steps.scope.outputs.scope != 'none'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/changed-targets"
+          cp "$RUNNER_TEMP/changed/check.txt" "$RUNNER_TEMP/changed-targets/changed-targets.txt"
+          cp "$RUNNER_TEMP/changed/tests.txt" "$RUNNER_TEMP/changed-targets/changed-tests.txt"
+          cp "$RUNNER_TEMP/changed/link.txt" "$RUNNER_TEMP/changed-targets/linked-dependents.txt"
+          cat "$RUNNER_TEMP/changed/tests.txt" "$RUNNER_TEMP/changed/link.txt" > "$RUNNER_TEMP/changed/test-jobs.txt"
+          bun scripts/bazel-changed-shards.ts --targets "$RUNNER_TEMP/changed/test-jobs.txt" --of 6 --output test-shards >> "$GITHUB_OUTPUT"
+          bun scripts/bazel-changed-shards.ts --targets "$RUNNER_TEMP/changed-targets/changed-targets.txt" --of 6 --output lint-shards >> "$GITHUB_OUTPUT"
+
+      - name: Keep the lists
+        if: steps.scope.outputs.scope != 'none'
+        uses: actions/upload-artifact@v7
+        with:
+          name: changed-targets
+          path: ${{ runner.temp }}/changed-targets
+          if-no-files-found: error
+          overwrite: true # a re-run of this job replaces its own lists
+          retention-days: 14
+
+      # pkg-config for the build scripts that probe the host.
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses.
-      # The same in all three jobs, so that each finds what the first one compiled.
+      # The same in all of these jobs, so that each finds what the first one compiled.
       - &prepare-host
         name: Prepare the host
-        if: steps.scope.outputs.scope != 'none' # always true in the other two, which only run for a change
+        if: steps.scope.outputs.scope != 'none' # always true in the others, which only run for a change
         run: |
           set -euo pipefail
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends pkg-config zsh
+          sudo apt-get install -y -q --no-install-recommends pkg-config
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           df -h /
 
@@ -532,7 +570,7 @@ jobs:
           key: ${{ steps.compiled.outputs.key }}
 
   # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. This keeps the newest entry
-  # of each of the three jobs above for every open pull request and for master, whose every run reads.
+  # of each of the jobs above for every open pull request and for master, whose every run reads.
   bazel-changed-retention:
     name: Drop superseded results
     needs: [bazel-changed, bazel-changed-tests, bazel-changed-lint]
@@ -554,14 +592,25 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bun scripts/bazel-cache.ts results-retention
 
+  # One job for each shard that has tests, all on what the first job compiled. Most of the time goes into linking the
+  # programs of the tests, so that is what the shards divide.
   bazel-changed-tests:
-    name: Test changed Rust code
+    name: Test changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
+    # On master a shard cancels the same shard of the run before it. Nothing is lost: this run covers the older
+    # one's changes too, and starts from the results the cancelled shard saved.
+    concurrency:
+      group: bazel-changed-tests-${{ matrix.shard }}-${{ github.event_name == 'push' && 'master' || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false # every shard reports its failures, and keeps its results
+      matrix:
+        shard: ${{ fromJSON(needs.bazel-changed.outputs.test-shards) }}
     env:
-      KIND: tests # names the cache entry of its results
+      KIND: tests-${{ matrix.shard }} # names the cache entry of its results: a shard starts from its own, and master's
     steps:
       - uses: actions/checkout@v7
       - *setup-bun
@@ -569,12 +618,6 @@ jobs:
       - *cache-key
       - *cache-restore
       - *ci-config
-
-      # Only everything needs the room: its test programs alone take about 73 GB.
-      - name: Reclaim runner disk
-        if: needs.bazel-changed.outputs.scope == 'everything'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
 
       - *prepare-host
 
@@ -615,7 +658,7 @@ jobs:
         run: |
           set -euo pipefail
           serve=(--dir ~/.cache/bazel-results --from ~/.cache/bazel-results-of-master --read ~/.cache/bazel-changed)
-          if [ "$KIND" = tests ]; then serve+=(--tests); fi
+          if [[ "$KIND" = tests-* ]]; then serve+=(--tests --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"); fi
           nohup bun scripts/bazel-results-cache.ts --port 8917 "${serve[@]}" > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
@@ -631,24 +674,28 @@ jobs:
             echo 'test --noremote_cache_async'
           } >> user.bazelrc
 
-      - name: Run the tests
+      - name: Run the tests of this shard
         id: work
-        run: bun scripts/bazel-changed.ts test --selection ~/.cache/bazel-changed/selection --discard-tested
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: >-
+          bun scripts/bazel-changed.ts test --selection ~/.cache/bazel-changed/selection --shard "$SHARD" --discard-tested
+          --failed-tests "$RUNNER_TEMP/failed-tests.txt"
 
       # The three steps below run after a red test run too, but not when the job never got to the tests.
       - name: Convert the test logs to JUnit
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
         run: >-
           bun scripts/bazel-junit.ts --output-path "$(scripts/bazel-run.sh info output_path)" --out junit.xml
-          --summary "$RUNNER_TEMP/bazel-report/changed.txt"
+          --summary "$RUNNER_TEMP/bazel-report/shard-${{ matrix.shard }}.txt"
 
       # The counts and the failed tests, which scripts/ci-status.sh reads.
       - name: Keep the test report
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
         uses: actions/upload-artifact@v7
         with:
-          name: bazel-report-changed
-          path: ${{ runner.temp }}/bazel-report/changed.txt
+          name: bazel-report-${{ matrix.shard }}
+          path: ${{ runner.temp }}/bazel-report/shard-${{ matrix.shard }}.txt
           if-no-files-found: error
           overwrite: true # a re-run of this job replaces its own report
           retention-days: 14
@@ -661,15 +708,15 @@ jobs:
           annotate_only: true
           detailed_summary: true
 
-      # After a failure and a cancellation too: the next run then repeats only what failed or changed. Of a cancelled
-      # run nobody knows what would have failed.
+      # After a failure and a cancellation too: the next run then repeats only what failed or changed.
+      # This step is red when a test passed with the inputs it failed with in an earlier run: a flaky test is red.
       - &finish-results
-        name: Drop the oldest results above 2 GB
+        name: Fail on a flaky test, and drop the oldest results above 2 GB
         if: ${{ always() && steps.work.outcome != 'skipped' }}
-        env:
-          FAILURES: ${{ steps.work.outcome != 'cancelled' && '&failures=keep' || '' }}
         run: |
-          curl --silent --show-error --fail -X POST "http://127.0.0.1:8917/finish?above=2000000000$FAILURES"
+          failed="$RUNNER_TEMP/failed-tests.txt"
+          touch "$failed" # the lint has none, and a cancelled run may have written none
+          curl --silent --show-error --fail-with-body -X POST --data-binary "@$failed" 'http://127.0.0.1:8917/finish?above=2000000000'
           du -sh ~/.cache/bazel-results
 
       - &save-results
@@ -686,13 +733,21 @@ jobs:
         run: df -h /
 
   bazel-changed-lint:
-    name: Lint changed Rust code
+    name: Lint changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
+    # As for the tests.
+    concurrency:
+      group: bazel-changed-lint-${{ matrix.shard }}-${{ github.event_name == 'push' && 'master' || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false # every shard reports its findings, and keeps its results
+      matrix:
+        shard: ${{ fromJSON(needs.bazel-changed.outputs.lint-shards) }}
     env:
-      KIND: lint # names the cache entry of its results
+      KIND: lint-${{ matrix.shard }} # names the cache entry of its results, as for the tests
     steps:
       - uses: actions/checkout@v7
       - *setup-bun
@@ -707,9 +762,11 @@ jobs:
       - *results-of-branch
       - *serve-results
 
-      - name: Lint
+      - name: Lint this shard
         id: work
-        run: bun scripts/bazel-changed.ts lint --selection ~/.cache/bazel-changed/selection
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: bun scripts/bazel-changed.ts lint --selection ~/.cache/bazel-changed/selection --shard "$SHARD"
 
       - *finish-results
       - *save-results
@@ -718,8 +775,16 @@ jobs:
   # The three checks the ruleset requires. Each is red unless its job succeeded, or no Rust code changed. No other
   # job may carry one of these names, not even one that is off: a skipped check satisfies the ruleset, and it would
   # do so while the job still runs, or after the gate failed.
+  #
+  # When a job it needs was cancelled, a check takes another name. A push and a `ready_for_review` at the same moment
+  # start two runs of one commit, and one cancels the other, not always the older. Under the required name the
+  # cancelled run would report a failure next to the other run's result and block the merge. Without a check of that
+  # name the other run alone decides, and a commit that has only the cancelled run waits for a result.
+  #
+  # On master the jobs of a newer commit's run cancel those of the older one. These checks then take the other name
+  # too, and pass, or the older run would be red though nothing failed. GitHub still ends it as cancelled.
   rust-build:
-    name: Rust build
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Rust build (cancelled run)' || 'Rust build' }}
     needs: [gate, bazel-changed]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest
@@ -730,19 +795,51 @@ jobs:
       - &required-check
         name: Take the result of the job
         env:
-          MODE: ${{ needs.gate.outputs.mode }}
           BUILD: ${{ needs.bazel-changed.result }}
           SCOPE: ${{ needs.bazel-changed.outputs.scope }}
+          SINCE: ${{ needs.bazel-changed.outputs.since }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "mode=$MODE build=$BUILD scope=$SCOPE outcome=$OUTCOME"
-          if [ "$MODE" = web-only ] || [ "$MODE" = docs-only ]; then exit 0; fi
+          echo "build=$BUILD scope=$SCOPE outcome=$OUTCOME"
           if [ "$SCOPE" = none ] && [ "$BUILD" = success ]; then exit 0; fi
           if [ "$OUTCOME" = success ]; then exit 0; fi
-          echo "::error::compiling the changed Rust code ended '$BUILD', and the job of this check '${OUTCOME:-without a result}'"
+
+          # On master, a run that a newer commit took over from is not red: the newer run tests the same changes.
+          # A red one can be about any commit since the last one whose own run passed, and says which.
+          about=""
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/master ]; then
+            if [ "$BUILD" = cancelled ] || [ "$OUTCOME" = cancelled ]; then
+              tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
+              if [ "$tip" != "$GITHUB_SHA" ]; then
+                echo "::notice::master has moved on to $tip, whose run tests these changes too"
+                exit 0
+              fi # on the newest commit a cancelled job ran into its time limit, and nothing tests it again
+            fi
+            if [ -n "$SINCE" ]; then
+              about=". The cause can be any commit in $SINCE..$GITHUB_SHA"
+            else
+              about=". The cause can be any commit: no earlier commit is known to have passed"
+            fi
+          fi
+
+          echo "::error::compiling the changed Rust code ended '$BUILD', and the job of this check '${OUTCOME:-without a result}'$about"
+          if [ -n "$about" ]; then
+            {
+              echo "### Which commit broke it?"
+              echo
+              if [ -n "$SINCE" ]; then
+                echo "Any commit in [\`$SINCE..$GITHUB_SHA\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA): \`master\` is tested from the last commit whose own run passed."
+                echo
+                gh api "repos/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA" --jq '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])'
+              else
+                echo "Any commit of \`master\`: no earlier commit is known to have passed, so everything was tested."
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit 1
 
   rust-tests:
-    name: Rust tests
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Rust tests (cancelled run)' || 'Rust tests' }}
     needs: [gate, bazel-changed, bazel-changed-tests]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest
@@ -753,7 +850,7 @@ jobs:
       - *required-check
 
   rust-lint:
-    name: Rust lint
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Rust lint (cancelled run)' || 'Rust lint' }}
     needs: [gate, bazel-changed, bazel-changed-lint]
     if: ${{ always() && needs.gate.outputs.build != 'false' }}
     runs-on: ubuntu-latest

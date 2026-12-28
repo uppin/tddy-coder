@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use tddy_remote_shell::ExecRequest;
+use tddy_remote_shell_api::api::ExecRequest;
 use tddy_rpc::{Code, Status};
 
 use crate::model::{HostDisk, RosterHostKind};

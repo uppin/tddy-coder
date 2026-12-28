@@ -26,7 +26,7 @@ use clap::Args;
 use prost::Message as _;
 use std::io::Read;
 use tddy_core::{parse_hook_event, ASK_USER_QUESTION_TOOL};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ReportAgentActivityRequest, ReportSessionStatusRequest, ReportSessionStatusResponse,
 };
 
@@ -37,7 +37,7 @@ use await_answer::{await_answer, await_question_decision};
 
 /// An orchestrator's answer to one question of an `AskUserQuestion` call, as the daemon hands it to
 /// the awaiting hook (`#home-inbox` 8/9).
-pub use tddy_service::proto::activity::QuestionAnswer;
+pub use tddy_service_interface::proto::activity::QuestionAnswer;
 
 /// The coordinate both reports are served at, read from `tddy-service` so this hook and the daemon
 /// serving it cannot disagree about the name.
@@ -48,7 +48,7 @@ pub use tddy_service::proto::activity::QuestionAnswer;
 /// refusal: session status, the attention alerts read off it and every agent-activity row would
 /// stop with nothing said. Hence the constant rather than a literal — the same reason
 /// `tddy-session-sync`'s delta subscriber reads it.
-const ACTIVITY_SERVICE: &str = tddy_service::session_activity::ACTIVITY_SERVICE;
+const ACTIVITY_SERVICE: &str = tddy_service_interface::session_activity::ACTIVITY_SERVICE;
 
 /// Output protocol for `tddy-tools session-hook`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]

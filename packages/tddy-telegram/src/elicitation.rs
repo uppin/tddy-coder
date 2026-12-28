@@ -1,7 +1,7 @@
 //! What Telegram says in a chat when a presenter gate asks the operator something.
 //!
 //! **Presenter stream**: [`telegram_elicitation_line_for_mode_changed`] gives the chat line for a
-//! [`ModeChanged`] whose presenter [`AppMode`](tddy_service::gen::app_mode_proto) requires user
+//! [`ModeChanged`] whose presenter [`AppMode`](tddy_service_interface::gen::app_mode_proto) requires user
 //! input or approval: document review, markdown viewer, feature input, clarification
 //! select/multi-select, and free-text input. Autonomous modes (`Running`, `Done`) get none.
 //!
@@ -11,8 +11,8 @@
 //! `mode_gate_tests`). The session list's `pending_elicitation` flag is read by
 //! `tddy_session_activity::pending_elicitation`.
 
-use tddy_service::gen::app_mode_proto;
-use tddy_service::gen::ModeChanged;
+use tddy_service_interface::gen::app_mode_proto;
+use tddy_service_interface::gen::ModeChanged;
 
 /// Stable dedupe key for identical [`ModeChanged`] payloads (Telegram anti-spam).
 pub fn elicitation_signature_for_mode_changed(mc: &ModeChanged) -> String {
@@ -151,8 +151,8 @@ mod mode_gate_tests {
     use super::*;
     use rstest::rstest;
     use tddy_daemon_kernel::operator_channel::awaits_operator;
-    use tddy_service::gen::app_mode_proto::Variant;
-    use tddy_service::gen::{
+    use tddy_service_interface::gen::app_mode_proto::Variant;
+    use tddy_service_interface::gen::{
         AppModeDocumentReview, AppModeDone, AppModeFeatureInput, AppModeMarkdownViewer,
         AppModeMultiSelect, AppModeProto, AppModeRunning, AppModeSelect, AppModeTextInput,
     };

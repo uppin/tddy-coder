@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_files::attachment_progress::{AttachmentMaterialization, AttachmentProgressSink};
 
 use tddy_session_files::attachment_prompt::{attachments_prompt_line, AttachmentHome};

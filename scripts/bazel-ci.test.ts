@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { shardsFor } from "./bazel-changed-shards";
 
 /**
  * The `Rust tests` and `Rust lint` checks: a workflow of its own that builds and tests the Bazel
@@ -105,13 +106,13 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("works on the changed Rust code whenever the gate builds and the change can reach Rust", () => {
+  test("asks Bazel what changed whenever the gate builds, whatever the changed files are called", () => {
     // When
     const changed = job("bazel-changed");
 
     // Then
     expect(changed.needs).toBe("gate");
-    expect(changed.if).toBe("needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'");
+    expect(changed.if).toBe("needs.gate.outputs.build == 'true'");
   });
 
   test("a run the gate does not build leaves the check skipped, not green", () => {
@@ -172,15 +173,17 @@ describe("the Bazel workflow", () => {
     }
   });
 
-  test("installs zsh, the login shell tddy-agent-launch's Coder back-channel test starts", () => {
+  test("installs no zsh in any job: the one test that starts it gets it from Bazel (//bazel:zsh)", () => {
     // When
-    const run = stepRunning(shardJob(), /apt-get install/)?.run ?? "";
+    const installs = allSteps().map((step) => step.run ?? "").filter((run) => run.includes("apt-get install"));
 
-    // Then: target_back_channel_shell_acceptance runs a report from a zsh login shell; the runner image has none
-    expect(run.split(/\s+/)).toContain("zsh");
+    // Then
+    expect(installs.length).toBeGreaterThan(1);
+    expect(installs.filter((run) => run.split(/\s+/).includes("zsh"))).toEqual([]);
   });
 
-  test.each(BUILDS)("%s reclaims runner disk before the build", (key, build) => {
+  // A shard of the changed tests links about 12 GB of programs and deletes each after its test, so it has the room.
+  test.each(BUILDS.filter(([key]) => key !== "bazel-changed-tests"))("%s reclaims runner disk before the build", (key, build) => {
     // Given
     const of = job(key);
 
@@ -317,8 +320,8 @@ describe("the Bazel workflow", () => {
   const resultsSteps = (of: Job, action: string) => steps(of).filter((step) => step.uses?.startsWith(`actions/cache/${action}@`) && step.with?.path === RESULTS);
 
   test.each([
-    ["bazel-changed-tests", "tests", " --tests"],
-    ["bazel-changed-lint", "lint", ""],
+    ["bazel-changed-tests", "tests-${{ matrix.shard }}", " --tests --run 7-2"],
+    ["bazel-changed-lint", "lint-${{ matrix.shard }}", ""],
   ])("%s starts from the results of master and of the branch's own runs, and adds to those", (key, kind, flags) => {
     // Given
     const follower = job(key);
@@ -327,11 +330,9 @@ describe("the Bazel workflow", () => {
     const dir = mkdtempSync(join(tmpdir(), "serve-"));
 
     // When
-    const { stdout } = spawnSync("bash", ["-c", `nohup() { echo "$@" >&3; }; curl() { :; }\n${serve}\nwait`], {
+    spawnSync("bash", ["-c", `nohup() { echo "$@" > served.txt; }; curl() { :; }\n${serve}\nwait`], {
       cwd: dir,
-      env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind },
-      stdio: ["ignore", "pipe", "pipe", 1],
-      encoding: "utf8",
+      env: { PATH: process.env.PATH, HOME: "/h", RUNNER_TEMP: dir, KIND: kind.replace("${{ matrix.shard }}", "3of6"), GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2" },
     });
 
     // Then
@@ -340,7 +341,7 @@ describe("the Bazel workflow", () => {
     expect(own.with?.["restore-keys"]).toBe("${{ needs.bazel-changed.outputs.entries }}-${{ env.KIND }}-${{ needs.bazel-changed.outputs.of }}-");
     const order = [steps(follower).indexOf(master), indexRunning(follower, /mv ~\/\.cache\/bazel-results ~\/\.cache\/bazel-results-of-master/), steps(follower).indexOf(own), indexRunning(follower, /bazel-results-cache\.ts/)];
     expect(order).toEqual(order.toSorted((a, b) => a - b));
-    expect(stdout.trim()).toBe(
+    expect(readFileSync(join(dir, "served.txt"), "utf8").trim()).toBe(
       `bun scripts/bazel-results-cache.ts --port 8917 --dir /h/.cache/bazel-results --from /h/.cache/bazel-results-of-master --read /h/.cache/bazel-changed${flags}`,
     );
   });
@@ -349,16 +350,95 @@ describe("the Bazel workflow", () => {
     // Given
     const follower = job(key);
     const work = steps(follower).findIndex((step) => step.id === "work");
-    const finish = indexRunning(follower, /finish\?above=2000000000\$FAILURES/);
+    const finish = indexRunning(follower, /finish\?above=2000000000/);
     const [saved] = resultsSteps(follower, "save");
 
-    // Then: of a cancelled run, what was still running has not failed
+    // Then
     expect(steps(follower)[work].run).toContain("scripts/bazel-changed.ts");
     expect(finish).toBeGreaterThan(work);
     expect(steps(follower).indexOf(saved)).toBeGreaterThan(finish);
     for (const step of [steps(follower)[finish], saved]) expect(step.if).toBe("${{ always() && steps.work.outcome != 'skipped' }}");
-    expect(steps(follower)[finish].env?.FAILURES).toBe("${{ steps.work.outcome != 'cancelled' && '&failures=keep' || '' }}");
     expect(saved.with?.key).toEndWith("-${{ github.run_id }}-${{ github.run_attempt }}");
+  });
+
+  test("the changed targets are listed in a file of the run and dealt to shards, and so is what the test jobs build", () => {
+    // Given
+    const compiles = job("bazel-changed");
+    const deal = stepRunning(compiles, /bazel-changed-shards\.ts/)?.run ?? "";
+    const temp = mkdtempSync(join(tmpdir(), "deal-"));
+    const tests = ["//p:a", "//p:b", "//p:c"];
+    mkdirSync(join(temp, "changed"));
+    writeFileSync(join(temp, "changed", "check.txt"), "//p:lib\n//p:a\n//p:b\n//p:c\n");
+    writeFileSync(join(temp, "changed", "tests.txt"), tests.map((label) => `${label}\n`).join(""));
+    writeFileSync(join(temp, "changed", "link.txt"), "//q:program\n");
+
+    // When
+    const { status } = spawnSync("bash", ["-c", deal], {
+      cwd: join(import.meta.dir, ".."),
+      env: { PATH: `${dirname(process.execPath)}:${process.env.PATH}`, RUNNER_TEMP: temp, GITHUB_OUTPUT: join(temp, "output") },
+    });
+
+    // Then
+    expect(status).toBe(0);
+    expect(readFileSync(join(temp, "output"), "utf8")).toBe(
+      `test-shards=${JSON.stringify(shardsFor([...tests, "//q:program"], 6))}\nlint-shards=${JSON.stringify(shardsFor(["//p:lib", ...tests], 6))}\n`,
+    );
+    const upload = steps(compiles).find((step) => step.with?.name === "changed-targets");
+    expect(upload?.uses).toStartWith("actions/upload-artifact@");
+    expect(readFileSync(join(temp, "changed-targets", "changed-targets.txt"), "utf8")).toBe("//p:lib\n//p:a\n//p:b\n//p:c\n");
+    expect(readFileSync(join(temp, "changed-targets", "changed-tests.txt"), "utf8")).toBe("//p:a\n//p:b\n//p:c\n");
+    expect(readFileSync(join(temp, "changed-targets", "linked-dependents.txt"), "utf8")).toBe("//q:program\n");
+  });
+
+  test.each([
+    ["bazel-changed-tests", "test-shards"],
+    ["bazel-changed-lint", "lint-shards"],
+  ])("each shard of %s is a job of its own, takes its own targets, and lets the others finish", (key, output) => {
+    // Given
+    const sharded = job(key) as Job & { strategy?: { "fail-fast"?: boolean; matrix?: { shard?: string } } };
+    const work = steps(sharded).find((step) => step.id === "work") as { run?: string; env?: Record<string, string> };
+
+    // Then
+    expect((job("bazel-changed") as { outputs?: Record<string, string> }).outputs?.[output]).toBe(`\${{ steps.shards.outputs.${output} }}`);
+    expect(sharded.strategy).toEqual({ "fail-fast": false, matrix: { shard: `\${{ fromJSON(needs.bazel-changed.outputs.${output}) }}` } });
+    expect(work.env?.SHARD).toBe("${{ matrix.shard }}");
+    expect(work.run).toContain('--shard "$SHARD"');
+  });
+
+  test("each shard of the tests leaves its report under the names scripts/ci-status.sh reads", () => {
+    // Given
+    const report = steps(job("bazel-changed-tests")).find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+
+    // Then
+    expect(report?.with?.name).toBe("bazel-report-${{ matrix.shard }}");
+    expect(report?.with?.path).toEndWith("/shard-${{ matrix.shard }}.txt");
+  });
+
+  test("a flaky test turns the check red, and its name is printed", async () => {
+    // Given: the tests hand over which of them failed, and the results cache answers that one is flaky
+    const follower = job("bazel-changed-tests");
+    const finish = stepRunning(follower, /finish\?above/)?.run ?? "";
+    const dir = mkdtempSync(join(tmpdir(), "finish-"));
+    writeFileSync(join(dir, "failed-tests.txt"), "//p:a\n");
+    let handedOver = "";
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        handedOver = await request.text();
+        return new Response("::error::flaky: p/b\n", { status: 409 });
+      },
+    });
+
+    // When
+    const step = Bun.spawn(["bash", "-e", "-c", finish.replace("127.0.0.1:8917", `127.0.0.1:${server.port}`)], { env: { PATH: process.env.PATH, HOME: dir, RUNNER_TEMP: dir }, stdout: "pipe", stderr: "pipe" });
+    const [exitCode, stdout] = [await step.exited, await new Response(step.stdout).text()];
+    server.stop(true);
+
+    // Then
+    expect(steps(follower).find((step) => step.id === "work")?.run).toContain('--failed-tests "$RUNNER_TEMP/failed-tests.txt"');
+    expect(handedOver).toBe("//p:a\n");
+    expect(stdout).toContain("::error::flaky: p/b\n");
+    expect(exitCode).not.toBe(0);
   });
 
   test("the tests' programs are not fetched, but linked again when a test has to run", () => {
@@ -438,15 +518,6 @@ describe("the Bazel workflow", () => {
     expect(select?.run).toContain("--master origin/master");
   });
 
-  test("keeps one run per branch: a new push to a pull request cancels the run in flight, a master push queues", () => {
-    // When
-    const { concurrency } = bazel();
-
-    // Then
-    expect(concurrency?.group).toContain("github.head_ref || github.ref_name");
-    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
-  });
-
   test("asks for no more than read access, and for actions write in the retention jobs alone", () => {
     // When
     const { permissions, jobs } = bazel();
@@ -489,7 +560,7 @@ describe("the Bazel workflow", () => {
 });
 
 describe("around the Bazel workflow", () => {
-  test("the snapshot release waits for it, and publishes the CI run of the same commit", () => {
+  test("the snapshot release waits for it", () => {
     // When
     const trigger = workflow("snapshot.yml").on.workflow_run as { workflows: string[] };
 
@@ -610,7 +681,6 @@ esac
       "khronos-egl-no-pkg-config.patch",
       "wayland-sys-no-pkg-config.patch",
       "libspa-sys-manifest-dir.patch",
-      "yeslogic-fontconfig-sys-no-pkg-config.patch",
     ]);
     for (const patch of patches) {
       expect(existsSync(join(ROOT, "bazel", patch))).toBe(true);

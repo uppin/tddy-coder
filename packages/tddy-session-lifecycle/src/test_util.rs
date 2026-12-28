@@ -82,9 +82,10 @@ fn new_connection_service(
 /// When the built-in specs do not load, which no build passes.
 #[must_use]
 pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
-    tddy_agent_launch::host_coding_agents::host_coding_agents(std::path::Path::new(
-        "/nonexistent-tddy-home",
-    ))
+    tddy_agent_launch::host_coding_agents::host_coding_agents(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        std::path::Path::new("/nonexistent-tddy-home"),
+    )
     .expect("the built-in coding agents load")
 }
 
@@ -98,7 +99,7 @@ pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCoding
 ///
 /// `host_of` builds the host from the environment this maps (`(variable, value)` pairs): this
 /// production library names no test fixture, so the suite hands the factory in
-/// (`tddy_actions::testing::a_tool_host_with_envs_on`).
+/// (`tddy_actions_testing::a_tool_host_with_envs_on`).
 ///
 /// # Panics
 /// When the built-in specs do not load, or `binaries` names an id that is not a built-in tool or
@@ -106,7 +107,7 @@ pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCoding
 #[must_use]
 pub fn coding_agents_with_binaries(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions::tool::ToolHost>,
+    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     coding_agents_with_binaries_over(
@@ -125,7 +126,7 @@ pub fn coding_agents_with_binaries(
 #[must_use]
 pub fn coding_agents_with_binaries_over(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions::tool::ToolHost>,
+    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
     overrides_dir: &std::path::Path,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {

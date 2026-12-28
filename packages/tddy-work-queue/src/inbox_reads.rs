@@ -8,9 +8,9 @@ use std::path::Path;
 
 use tddy_core::changeset::{resolve_stack_node_branch, WorkQueue};
 use tddy_fs_contract::Fs;
-use tddy_github::pr_api::{CheckRun, CheckStatus, PrState};
+use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrState};
 use tddy_github_inbox::{GithubInbox, InboxError, RepoSlug};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     PrStatusView, WorkItemCheck, WorkItemStatus, WorkQueueStatusView,
 };
 

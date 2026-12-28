@@ -40,7 +40,7 @@ use tddy_screen_sharing::screen_sharing_records::{
 use tddy_screen_sharing::{
     ScreenSharingServiceImpl, DEFAULT_BRIDGE_READY_TIMEOUT, DEFAULT_X11VNC_ACCEPT_TIMEOUT,
 };
-use tddy_service::proto::screen_sharing::{
+use tddy_service_interface::proto::screen_sharing::{
     AddHostTargetRequest, AddTargetRequest, DesktopAuthMethod, DesktopCredentialAnswer,
     InspectHostDesktopRequest, InspectHostDesktopResponse, ListHostTargetsRequest, Protocol,
     ScreenSharingService, ScreenSharingTarget as ProtoScreenSharingTarget, StartHostStreamRequest,

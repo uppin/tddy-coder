@@ -2,4 +2,5 @@
 root = "packages"
 # Polyfill minimal DOM APIs (e.g. KeyboardEvent) for unit tests running in
 # Bun's Node-like environment.
-preload = ["./packages/tddy-session-web/src/test-utils/dom-preload.ts"]
+# test-each.ts works around a bun bug: see the file.
+preload = ["./scripts/test-each.ts", "./packages/tddy-session-web/src/test-utils/dom-preload.ts"]

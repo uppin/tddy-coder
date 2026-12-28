@@ -30,6 +30,7 @@ impl UsageSubject {
 /// Write the usage context of the session in `session_dir`, running agent `spec_id` with its files
 /// under `agent_home` (a host path) in `worktree`, replacing any earlier one.
 pub(crate) fn record_usage_context(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     spec_id: &str,
     agent_home: Option<PathBuf>,
@@ -37,7 +38,7 @@ pub(crate) fn record_usage_context(
     worktree: &Path,
 ) -> Result<(), Status> {
     write_usage_context_on(
-        &tddy_fs::DiskFs,
+        fs,
         session_dir,
         &UsageContextFile {
             spec_id: spec_id.to_string(),

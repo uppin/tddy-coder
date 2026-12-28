@@ -8,7 +8,7 @@ use tddy_git::as_user_branches::{
     canonicalize_dir_via_shell, detect_default_remote_name_via_shell,
     list_recent_remote_branches_via_shell,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 
 const REPO: &str = "/home/alice/repos/app";
 

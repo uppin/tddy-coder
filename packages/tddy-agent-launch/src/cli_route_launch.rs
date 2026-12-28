@@ -12,7 +12,6 @@ use std::path::Path;
 use tddy_coding_agent_specs::{routed_agent, CodingAgentSpec};
 use tddy_core::provider_route::{choose_route, HarnessRoute, RouteSources};
 use tddy_core::{write_session_provider_account_on, SessionProviderAccount};
-use tddy_fs::write_atomic_with_mode;
 use tddy_rpc::Status;
 
 use crate::session_acting_identity::SessionAccountAccess;
@@ -81,6 +80,7 @@ pub(crate) fn routed_launch_model<'a>(
 /// Write `route`'s files into `session_dir` (mode 0600) and collect what the launch needs. An
 /// unrouted launch (`None`) adds nothing and writes nothing.
 pub fn cli_route_launch(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &CodingAgentSpec,
     route: Option<&HarnessRoute>,
     session_dir: &Path,
@@ -89,10 +89,10 @@ pub fn cli_route_launch(
         return Ok(CliRouteLaunch::default());
     };
     for file in &route.files {
-        write_atomic_with_mode(
+        fs.write_atomic(
             &session_dir.join(&file.name),
-            &file.contents,
-            ROUTE_FILE_MODE,
+            file.contents.as_ref(),
+            Some(ROUTE_FILE_MODE),
         )?;
     }
     let mut env = pty_route_env(route);
@@ -118,6 +118,7 @@ pub fn cli_route_launch(
 /// and records the account and model beside them (never the key), so a resume re-applies it. `None`
 /// — and nothing written — when no account was chosen, so the harness runs on the person's own setup.
 pub fn start_cli_route(
+    fs: &dyn tddy_fs_contract::Fs,
     access: &SessionAccountAccess,
     spec: &CodingAgentSpec,
     sources: &RouteSources,
@@ -128,9 +129,9 @@ pub fn start_cli_route(
         return Ok(None);
     };
     let route = route_on_account(access, &routed_agent(spec), &account_id, model)?;
-    let launch = write_cli_route(spec, &route, session_dir)?;
+    let launch = write_cli_route(fs, spec, &route, session_dir)?;
     write_session_provider_account_on(
-        &tddy_fs::DiskFs,
+        fs,
         session_dir,
         &SessionProviderAccount {
             account_id,
@@ -145,25 +146,27 @@ pub fn start_cli_route(
 /// start recorded, re-resolved against the owner's vault as it stands now, its files written again.
 /// Nothing for a session on the person's own setup.
 pub fn resume_cli_route(
+    fs: &dyn tddy_fs_contract::Fs,
     access: &SessionAccountAccess,
     spec: &CodingAgentSpec,
     session_dir: &Path,
 ) -> Result<CliRouteLaunch, Status> {
-    let (sources, model) = route_sources_on_resume(session_dir)?;
+    let (sources, model) = route_sources_on_resume(fs, session_dir)?;
     let Some(model) = model else {
         return Ok(CliRouteLaunch::default());
     };
     match resolve_session_route(access, &routed_agent(spec), &sources, &model)? {
-        Some(route) => write_cli_route(spec, &route, session_dir),
+        Some(route) => write_cli_route(fs, spec, &route, session_dir),
         None => Ok(CliRouteLaunch::default()),
     }
 }
 
 fn write_cli_route(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &CodingAgentSpec,
     route: &HarnessRoute,
     session_dir: &Path,
 ) -> Result<CliRouteLaunch, Status> {
-    cli_route_launch(spec, Some(route), session_dir)
+    cli_route_launch(fs, spec, Some(route), session_dir)
         .map_err(|e| Status::internal(format!("failed to write the provider route: {e}")))
 }

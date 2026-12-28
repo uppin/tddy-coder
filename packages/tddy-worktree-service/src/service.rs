@@ -15,7 +15,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::worktree::{
+use tddy_service_interface::proto::worktree::{
     CalculateWorktreeSizeRequest, CalculateWorktreeSizeResponse, CleanWorktreeRequest,
     CleanWorktreeResponse, ListWorktreeDirectoryRequest, ListWorktreeDirectoryResponse,
     ListWorktreesForProjectRequest, ListWorktreesForProjectResponse, ReadWorktreeFileRequest,
@@ -24,7 +24,7 @@ use tddy_service::proto::worktree::{
     SessionWorktreeRequest, StreamWorktreeStatsRequest, WorktreeDirEntry, WorktreeFileChunk,
     WorktreeRow, WorktreeService, WorktreeStatsEvent, WorktreeSyncState,
 };
-use tddy_task::IdleTimeoutTracker;
+use tddy_task_idle::IdleTimeoutTracker;
 
 use crate::project_storage;
 use crate::pull_request_view::SessionPullRequests;

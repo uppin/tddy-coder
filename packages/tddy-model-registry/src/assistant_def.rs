@@ -3,7 +3,7 @@
 //! `create_workflow_backend` resolves a named def before anything else.
 
 use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
-use tddy_service::proto::models::{AssistantEntry, ProviderEntry};
+use tddy_service_interface::proto::models::{AssistantEntry, ProviderEntry};
 
 use crate::error::ModelRegistryError;
 use crate::store::ModelRegistryStore;

@@ -28,9 +28,9 @@ use tddy_sandbox::{CgroupConfig, EgressPolicy, MountSpec, SandboxError, SandboxP
 // standalone app speak the same one-call-at-a-time protocol into the same jail, so a call still
 // legitimate on one of them must not already have been abandoned on the other.
 use tddy_sandbox_runner::{SessionChannelClient, IN_JAIL_TOOL_TIMEOUT};
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
-use tddy_service::proto::sandbox::SessionFrame;
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
+use tddy_service_interface::proto::sandbox::SessionFrame;
 use tokio::sync::{mpsc, Mutex};
 use tokio_stream::wrappers::ReceiverStream;
 

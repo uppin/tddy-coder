@@ -19,7 +19,6 @@ exports_files([
     "wayland-sys-no-pkg-config.patch",
     "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",
-    "yeslogic-fontconfig-sys-no-pkg-config.patch",
 ])
 
 # The prebuilt cmake of the execution platform, for a third-party build script that spawns `cmake` from `PATH`.
@@ -97,6 +96,39 @@ rust_analyzer_sysroot(
     visibility = ["//visibility:public"],
 )
 
+# The pinned ripgrep the tests bring their own (`TDDY_RG_BINARY`), for tests only — the product runs
+# the host's `rg`. The archive rules carry `testonly` (MODULE.bazel), so no production target links it;
+# there is no mac_x64 archive, and a host of that platform fails the select loudly.
+alias(
+    name = "ripgrep",
+    actual = select({
+        ":linux_arm64": "@ripgrep_aarch64-unknown-linux-musl//:binary",
+        ":linux_x64": "@ripgrep_x86_64-unknown-linux-musl//:binary",
+        ":mac_arm64": "@ripgrep_aarch64-apple-darwin//:binary",
+    }),
+    visibility = ["//visibility:public"],
+)
+
+# The zsh the tests bring their own (`TDDY_TEST_ZSH`), for tests only — the product runs the login shell it
+# finds. The Debian package rules carry `testonly` (MODULE.bazel), so no production target links it. macOS
+# ships zsh as part of the system, so there the target is the checked-in `macos-zsh.sh`, which execs
+# `/bin/zsh` (executable in git, and the exec bit travels with the runfile).
+filegroup(
+    name = "macos-zsh",
+    srcs = ["macos-zsh.sh"],
+    testonly = True,
+)
+
+alias(
+    name = "zsh",
+    actual = select({
+        ":linux_arm64": "@zsh_arm64//:binary",
+        ":linux_x64": "@zsh_amd64//:binary",
+        ":mac_arm64": ":macos-zsh",
+    }),
+    visibility = ["//visibility:public"],
+)
+
 # Pinned Linux sysroot (from `bazel_cc_hermetic`) supplying `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`,
 # `libX11`, and `libglib-2.0` headers/libraries without host `pkg-config`. Empty on macOS.
 linux_sysroot(
@@ -124,63 +156,6 @@ libclang_dir(
     }),
     visibility = ["//visibility:public"],
 )
-
-# `tddy-desktop`'s own Linux sysroot (`linux_desktop_sysroot.bzl`): the platforms that name its constraint are the
-# only ones its C/C++ toolchain is compatible with. Each also names the `cc.target`'s own constraint value, so the
-# Bullseye toolchain, which any platform of that os and cpu matches, is not a candidate on it.
-constraint_setting(name = "sysroot")
-
-constraint_value(
-    name = "ubuntu_desktop_sysroot",
-    constraint_setting = ":sysroot",
-    # The desktop toolchains, in `@cc_toolchains`, name it.
-    visibility = ["//visibility:public"],
-)
-
-platform(
-    name = "desktop_x86_64",
-    constraint_values = [
-        "@platforms//os:linux",
-        "@platforms//cpu:x86_64",
-        ":ubuntu_desktop_sysroot",
-        "@cc_toolchains//:target_linux_x86_64_desktop",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-platform(
-    name = "desktop_aarch64",
-    constraint_values = [
-        "@platforms//os:linux",
-        "@platforms//cpu:aarch64",
-        ":ubuntu_desktop_sysroot",
-        "@cc_toolchains//:target_linux_aarch64_desktop",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-# Bazel runs a test on an execution platform that has every constraint of the platform it was built for, unless a
-# toolchain of this type says otherwise. No execution platform has the desktop constraints: the tests run on the host,
-# of the same cpu. Registered in MODULE.bazel.
-[
-    toolchain(
-        name = "desktop_test_toolchain_" + cpu,
-        exec_compatible_with = [
-            "@platforms//os:linux",
-            "@platforms//cpu:" + cpu,
-        ],
-        target_compatible_with = [
-            "@platforms//cpu:" + cpu,
-            ":ubuntu_desktop_sysroot",
-        ],
-        toolchain = "@bazel_tools//tools/test:empty_toolchain",
-        toolchain_type = "@bazel_tools//tools/test:default_test_toolchain_type",
-    )
-    for cpu in [
-        "x86_64",
-        "aarch64",
-    ]
-]
 
 # The desktop sysroot's `pkg-config`, for the GTK and WebKit `-sys` build scripts. Empty on macOS.
 pkg_config(

@@ -343,7 +343,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_agent_launch::host_coding_agents::no_coding_agents(),
+            tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
         )
         .with_project_cloner(Arc::new(FacilitatorLocalCloner {
             source_repo: project.path().to_path_buf(),
@@ -491,7 +491,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         // coding agents, with the stub `cursor-agent` bound to the `cursor` tool's binary variable.
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
             &tddy_fs_testing::disk_fs(),
-            tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
+            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("cursor", &cursor_binary_a)],
         ),
     );

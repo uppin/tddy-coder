@@ -1,7 +1,7 @@
 #[cfg(test)]
 use std::time::Duration;
 
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextManifestEntry, ContextManifestRequest,
     ReadContextFileBatchRequest,
 };

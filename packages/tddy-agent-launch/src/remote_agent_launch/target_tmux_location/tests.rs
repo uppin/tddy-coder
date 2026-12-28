@@ -15,7 +15,8 @@ use tddy_cli_sessions::cli_session_manager::ReattachSkip;
 use tddy_cli_sessions::tmux_location::TmuxLocation;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_core::SessionTarget;
-use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShell};
+use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_rpc::Status;
 
 use super::super::target_tmux_tab::target_tmux_session_lives;
@@ -170,7 +171,7 @@ fn a_session_dir(
         .build();
     metadata.target = target;
     metadata.owner_subject = owner.map(str::to_string);
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
     (dir, session_dir)
 }
 
@@ -182,7 +183,7 @@ fn a_session_without_an_owner_subject_resolves_no_target_location() {
         FixedShells::reaching(Arc::new(InMemoryShell::new("buildbox")));
 
     // When its location is resolved
-    let location = tmux_location_of(&session_dir, "dev", &shells);
+    let location = tmux_location_of(&tddy_fs_testing::DiskFs, &session_dir, "dev", &shells);
 
     // Then it is left for Resume, with no guess at whose vault reaches it
     assert_eq!(location.map(|_| ()), Err(ReattachSkip::NoOwnerSubject));
@@ -196,7 +197,7 @@ fn a_locked_vault_resolves_as_unreachable_naming_the_vault() {
         FixedShells::refusing("the Coder vault of ada is locked; unlock it");
 
     // When
-    let location = tmux_location_of(&session_dir, "dev", &shells);
+    let location = tmux_location_of(&tddy_fs_testing::DiskFs, &session_dir, "dev", &shells);
 
     // Then the skip names the vault's refusal
     assert_eq!(
@@ -215,7 +216,8 @@ fn a_host_session_resolves_to_the_host_location() {
         FixedShells::reaching(Arc::new(InMemoryShell::new("buildbox")));
 
     // When
-    let location = tmux_location_of(&session_dir, "dev", &shells).expect("a location resolves");
+    let location = tmux_location_of(&tddy_fs_testing::DiskFs, &session_dir, "dev", &shells)
+        .expect("a location resolves");
 
     // Then it is the host's tmux, as its OS user
     assert_eq!(location.describe(), "the tmux of dev");

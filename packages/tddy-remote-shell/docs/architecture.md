@@ -9,6 +9,20 @@ other crate spawns `ssh` to run a command on a target (enforced by
 `tests/one_ssh_spawn_site.rs`, with two listed exemptions: a local `ssh -V` version probe and
 the QEMU guest path, neither of which runs a command on a session's target).
 
+The crate is three parts beside the transports:
+
+- **`contract`** (`tddy-remote-shell-contract`) — the port itself: the `RemoteShell` trait and
+  the values its signature names. A library for tests may depend on a contract (never on an
+  `:api`), so the double below lives on this part.
+- **`api`** (`tddy_remote_shell_api`, built from `api/`) — the interface callers depend on: the
+  contract re-exported, plus the Coder values (`CoderCredentials`, `CoderWorkspaceRef`) and
+  `TDDY_AGENT_LINK`. This crate depends on it and re-exports it.
+- **`redact`** (`tddy-remote-shell-redact`) — what a call may say about itself in an error or a
+  log: `command_head`, `scrub_credentials`, `tail`, `STDERR_TAIL_CHARS`.
+- **`testing`** (`tddy-remote-shell-testing`, `testonly`) — `InMemoryShell`, the scriptable
+  double of the port, and the contract suite every transport is held to. Callers' suites depend
+  on it directly; the crate's own `test-support` feature is gone.
+
 ## The port
 
 - **`RemoteShell`** — `address()`, `exec(ExecRequest)`, `exec_observed(request, observer)`,
@@ -54,7 +68,7 @@ failed carries the tail of its stderr (or what the transport said); one that exi
 none. Ids are unique among the process's calls and never `0`. `exec_streamed` and `interactive`
 pass through unrecorded.
 
-`redact.rs` is what a call may say about itself: `scrub_credentials` replaces the user-info of every
+The redaction library (`tddy-remote-shell-redact`) is what a call may say about itself: `scrub_credentials` replaces the user-info of every
 `scheme://user:password@host` URL with `***`; `command_head` scrubs and cuts a command to 200
 characters (`COMMAND_HEAD_CHARS`), and a report keeps the last 400 characters of stderr
 (`STDERR_TAIL_CHARS`). The transports' `TimedOut`, the recorder and the start ledger share them.
@@ -175,9 +189,9 @@ stdin closed — an EOF — by shutting the stream's stdin down.
 
 ## Test support
 
-Behind the `test-support` feature: `InMemoryShell`, a scriptable in-memory double, and
-`contract::assert_behaves_like_a_remote_shell`, the behaviour suite every transport is held
-to. The suite runs against `InMemoryShell`, `SshShell` driving a stand-in `ssh`
+The testing part (`tddy-remote-shell-testing`) holds `InMemoryShell`, a scriptable in-memory
+double, and `contract::assert_behaves_like_a_remote_shell`, the behaviour suite every transport
+is held to. The suite runs against `InMemoryShell`, `SshShell` driving a stand-in `ssh`
 executable, `LocalShell`, and `CoderShell` driving a stand-in `coder` executable; no real SSH server, no
 Coder deployment and no network are involved. The Coder suite's stand-ins also play the
 real CLI's pty: one merges stderr into stdout, one never ends the command's input (its
@@ -186,8 +200,12 @@ stand-in `stty -opost` turns that off.
 
 ## Consumers
 
+Every caller names the port through the api (`tddy_remote_shell_api`), never the implementation;
+a suite that needs the double names the testing part:
+
 - `tddy-tool-engine`: the exec catalog's `RemoteShell` wraps an `Arc<dyn RemoteShell>`;
-  `session_shell` builds an `SshShell` for a set `ssh_config_host`.
+  `session_shell` builds an `SshShell` for a set `ssh_config_host` (P368 kept: its suites still
+  build the transports; tranche 3).
 - `tddy-git`: `setup_remote_worktree` and `remote_checkout_root` take `&dyn RemoteShell`; a target's checkout is `$HOME/.tddy/repos/<repository>/.worktrees/<session>` on the target, resolved through its shell.
-- `tddy-agent-launch`: slot files and the session pointer are written through the port; a start on a target runs its calls through a `RecordedShell` reporting to the start's progress.
-- `tddy-worktree-service`: remote git pack verbs stream through `exec_streamed`.
+- `tddy-agent-launch`: slot files and the session pointer are written through the port; a start on a target runs its calls through a `RecordedShell` reporting to the start's progress (P21 kept for the `ShellFactory`; tranche 3).
+- `tddy-worktree-service`: remote git pack verbs stream through `exec_streamed` (P407 kept; tranche 3).

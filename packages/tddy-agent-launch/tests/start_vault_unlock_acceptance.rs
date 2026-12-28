@@ -36,15 +36,15 @@ use tddy_host_service::host_registry::now_unix_ms;
 use tddy_host_service::service::HostServiceImpl;
 use tddy_host_service::test_util::{test_config, TEST_USER};
 use tddy_rpc::{Code, Request, RequestMetadata, Status};
-use tddy_service::proto::host::{HostPromptKind, HostPromptOperation};
-use tddy_service::proto::operator_prompts::operator_prompt_update::Update;
-use tddy_service::proto::operator_prompts::{
+use tddy_service_interface::proto::host::{HostPromptKind, HostPromptOperation};
+use tddy_service_interface::proto::operator_prompts::operator_prompt_update::Update;
+use tddy_service_interface::proto::operator_prompts::{
     AnswerOperatorPromptRequest, DeclineOperatorPromptRequest, OperatorPrompt,
     OperatorPromptService, OperatorPromptUpdate, StreamOperatorPromptsRequest,
 };
-use tddy_service::proto::session::start_phase::{Boundary, Step};
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::{StartSessionEvent, StartSessionRequest};
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::{StartSessionEvent, StartSessionRequest};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_task::CancellationToken;
 use tempfile::TempDir;
@@ -94,8 +94,10 @@ fn a_github_record(token: &str) -> CredentialRecord {
 /// the vault is locked.
 fn a_daemon_whose_vault_is_locked() -> ADaemon {
     let daemon = a_daemon_with_no_vault();
-    let before_restart =
-        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), daemon.storage.path());
+    let before_restart = SessionVaults::new(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        daemon.storage.path(),
+    );
     before_restart
         .retain(OWNER, a_github_record("gho_from_the_sign_in"))
         .unwrap();
@@ -136,7 +138,7 @@ fn a_daemon_with_no_vault() -> ADaemon {
     .with_caller_resolver(callers)
     .with_host_prompts(prompts.clone());
     ADaemon {
-        vaults: SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path()),
+        vaults: SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path()),
         throttle: UnlockThrottle::default(),
         prompts,
         endpoint,
@@ -247,7 +249,7 @@ impl ADaemon {
     /// How many unlock slots the owner's vault file holds.
     fn unlock_slots_on_disk(&self) -> usize {
         CredentialStore::open_with_passphrase_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &CredentialStore::path_in(self.storage.path(), OWNER),
             &SecretString::new(THE_PASSPHRASE),
             OWNER,

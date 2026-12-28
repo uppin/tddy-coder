@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_lifecycle::CoderHostLifecycle;
 use tddy_host_service::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
 use tddy_host_service::coder_workspaces::CoderCredentials;
@@ -21,7 +21,7 @@ use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostPower, LifecycleOp,
     HOST_START_TASK_KIND,
 };
-use tddy_remote_shell::CoderWorkspaceRef;
+use tddy_remote_shell_api::api::CoderWorkspaceRef;
 use tddy_task::{LogStream, Retention, TaskHandle, TaskRegistry, TaskStatus, LABEL_HOST};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";

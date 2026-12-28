@@ -13,13 +13,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
-use tddy_service::proto::sandbox::{
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
+use tddy_service_interface::proto::sandbox::{
     EchoRequest, EchoResponse, EchoStreamFrame, RpcStreamFrame, SandboxTerminalOutput,
     SessionFrame, TunnelOpen, TunnelOpenAck,
 };
-use tddy_service::tonic_sandbox::sandbox_service_server::{SandboxService, SandboxServiceServer};
+use tddy_service_interface::tonic_sandbox::sandbox_service_server::{
+    SandboxService, SandboxServiceServer,
+};
 use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::{ReceiverStream, TcpListenerStream, UnixListenerStream};
@@ -156,7 +158,7 @@ impl SandboxService for FakeSandboxService {
                     let _ = tx
                         .send(Ok(SessionFrame {
                             payload: Some(SessionPayload::RpcRequest(
-                                tddy_service::proto::sandbox::RpcRequest {
+                                tddy_service_interface::proto::sandbox::RpcRequest {
                                     request_id: request_id.clone(),
                                     service: service.clone(),
                                     method: method.clone(),

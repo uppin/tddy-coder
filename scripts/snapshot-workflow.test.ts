@@ -6,10 +6,9 @@ import { PLATFORMS } from "./snapshot-release";
 /**
  * The workflows around the rolling `snapshot` pre-release, read as data (Bun.YAML):
  *
- * - ci.yml packages each platform's release set on release runs (portability check, smoke-run on stock
+ * - release-e2e.yml packages each platform's release set on release runs (portability check, smoke-run on stock
  *   Ubuntu, tarball, .deb) as `Snapshot package (<triple>)` — part of the gate a snapshot needs;
- * - web.yml's `Web build` hands its bundle on, on release runs;
- * - snapshot.yml publishes once CI or Web completes on master, after the decision script agrees.
+ * - snapshot.yml publishes once CI, Bazel and that workflow completed on master, after the decision script agrees.
  *
  * snapshot.yml runs on `workflow_run`, so GitHub always runs master's copy and a pull request can
  * never exercise it — these structural pins and `snapshot-release.test.ts` are what review it.
@@ -34,16 +33,16 @@ const workflow = (file: string): Workflow =>
 const RELEASE_ONLY = "needs.gate.outputs.profile == 'release'";
 const text = (value: unknown) => JSON.stringify(value ?? "");
 const uploadsOf = (job: Job) => (job.steps ?? []).filter((step) => (step.uses ?? "").startsWith("actions/upload-artifact"));
-const packagingJob = (triple: string) => Object.values(workflow("ci.yml").jobs).find((job) => job.name === `Snapshot package (${triple})`);
+const packagingJob = (triple: string) => Object.values(workflow("release-e2e.yml").jobs).find((job) => job.name === `Snapshot package (${triple})`);
 
 describe("snapshot publisher workflow", () => {
-  test("the publisher runs only after CI, Web or Bazel completes on master, or by hand", () => {
+  test("the publisher runs only after CI, Bazel or the release build completes on master, or by hand", () => {
     // Given
     const triggers = workflow("snapshot.yml").on;
 
     // Then
     expect(Object.keys(triggers).sort()).toEqual(["workflow_dispatch", "workflow_run"]);
-    expect(triggers.workflow_run).toEqual({ workflows: ["CI", "Web", "Bazel"], types: ["completed"], branches: ["master"] });
+    expect(triggers.workflow_run).toEqual({ workflows: ["CI", "Bazel", "Release and e2e"], types: ["completed"], branches: ["master"] });
   });
 
   test("the publisher is serialised and never cancels a publish in flight", () => {
@@ -78,6 +77,25 @@ describe("snapshot publisher workflow", () => {
     expect(condition).toContain("github.repository == 'uppin/tddy-coder'");
     expect(condition).toContain("github.event.workflow_run.event == 'push'");
     expect(condition).toContain("github.event.workflow_run.head_repository.full_name == github.repository");
+  });
+
+  test("a push to master publishes: no part of the condition is switched off", () => {
+    expect(workflow("snapshot.yml").jobs.publish?.if).not.toMatch(/\bfalse\b/);
+  });
+
+  test("every asset comes from the release run of the commit it publishes", () => {
+    // Given
+    const steps = workflow("snapshot.yml").jobs.publish?.steps ?? [];
+
+    // When
+    const resolve = steps.find((step) => step.name === "Resolve the release run to publish")?.run ?? "";
+    const downloads = steps.filter((step) => step.uses?.startsWith("actions/download-artifact"));
+
+    // Then: the run that finished last can be another workflow's
+    expect(resolve).toMatch(/gh run list --workflow release-e2e\.yml .*--commit "\$sha"/s);
+    expect(resolve).not.toContain('run_id="${{ github.event.workflow_run.id }}"');
+    expect(downloads.map((step) => step.with?.pattern ?? step.with?.name)).toEqual(["tddy-snapshot-*", "tddy-desktop-snapshot-*", "tddy-web-dist"]);
+    expect(new Set(downloads.map((step) => step.with?.["run-id"]))).toEqual(new Set(["${{ steps.release-run.outputs.run_id }}"]));
   });
 
   test("the publish job asks the decision script before touching the release", () => {
@@ -118,19 +136,6 @@ describe("snapshot packaging", () => {
       // Then
       expect(uploads).toEqual([{ name: `tddy-snapshot-${triple}`, retention: 1 }]);
     }
-  });
-
-  test("the web build hands its bundle on for release runs", () => {
-    // When
-    const uploads = uploadsOf(workflow("web.yml").jobs.build).map((step) => ({
-      name: step.with?.name,
-      path: step.with?.path,
-      retention: step.with?.["retention-days"],
-      releaseOnly: (step.if ?? "").includes(RELEASE_ONLY),
-    }));
-
-    // Then
-    expect(uploads).toEqual([{ name: "tddy-web-dist", path: "packages/tddy-web/dist", retention: 1, releaseOnly: true }]);
   });
 
   test("publish.sh builds its deb through the shared packaging script", () => {

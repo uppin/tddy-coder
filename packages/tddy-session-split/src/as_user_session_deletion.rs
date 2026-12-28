@@ -9,7 +9,7 @@ use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_projects::project_storage;
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 use tddy_session_activity::session_deletion::{
     self, is_daemon_managed_worktree, records_its_own_worktree, worktree_removal_applies_to,
@@ -24,6 +24,7 @@ use crate::service_util::supervised_shell_for_user;
 /// Remove the session's owned worktree through `shell`, delete the daemon-owned session directory,
 /// and prune any registration of a checkout that lived inside the session directory through `shell`.
 pub async fn delete_session_directory_via_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
     sessions_base: &Path,
     session_id: &str,
@@ -38,7 +39,7 @@ pub async fn delete_session_directory_via_shell(
         ));
     }
 
-    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).ok();
+    let metadata = read_session_metadata_on(fs, &session_dir).ok();
     let session_worktree = metadata
         .as_ref()
         .filter(|m| {
@@ -49,17 +50,11 @@ pub async fn delete_session_directory_via_shell(
                 )
         })
         .and_then(|m| m.repo_path.clone())
-        .filter(|worktree| {
-            records_its_own_worktree(&tddy_fs::DiskFs, &session_dir, Path::new(worktree))
-        });
+        .filter(|worktree| records_its_own_worktree(fs, &session_dir, Path::new(worktree)));
 
     let repo_root = projects_dir
         .zip(metadata.as_ref().map(|m| m.project_id.as_str()))
-        .and_then(|(pd, pid)| {
-            project_storage::find_project_on(&tddy_fs::DiskFs, pd, pid)
-                .ok()
-                .flatten()
-        })
+        .and_then(|(pd, pid)| project_storage::find_project_on(fs, pd, pid).ok().flatten())
         .map(|project| project.main_repo_path);
 
     let in_session_dir_worktree = session_worktree
@@ -107,11 +102,7 @@ pub async fn delete_session_directory_via_shell(
         }
     }
 
-    session_deletion::delete_session_directory_keeping_worktree(
-        &tddy_fs::DiskFs,
-        sessions_base,
-        session_id,
-    )?;
+    session_deletion::delete_session_directory_keeping_worktree(fs, sessions_base, session_id)?;
 
     if in_session_dir_worktree.is_some() {
         if let Some(repo) = repo_root.as_deref() {
@@ -131,15 +122,17 @@ pub async fn delete_session_directory_via_shell(
 /// `OsUserShell` on a supervised cross-user host, keeping the in-process path otherwise.
 pub async fn delete_session_directory_as_user(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     sessions_base: &Path,
     session_id: &str,
     projects_dir: Option<&Path>,
     agents: Option<&CodingAgentRegistry>,
 ) -> Result<(), Status> {
-    match supervised_shell_for_user(os_user) {
+    match supervised_shell_for_user(fs, os_user) {
         Some(shell) => {
             delete_session_directory_via_shell(
+                &**fs,
                 &shell,
                 sessions_base,
                 session_id,
@@ -150,7 +143,7 @@ pub async fn delete_session_directory_as_user(
         }
         None => session_deletion::delete_session_directory_on(
             git,
-            &tddy_fs::DiskFs,
+            &**fs,
             sessions_base,
             session_id,
             projects_dir,

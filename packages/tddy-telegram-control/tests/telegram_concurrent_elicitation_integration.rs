@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use tddy_service::gen::app_mode_proto::Variant;
-use tddy_service::gen::server_message::Event;
-use tddy_service::gen::{
+use tddy_service_interface::gen::app_mode_proto::Variant;
+use tddy_service_interface::gen::server_message::Event;
+use tddy_service_interface::gen::{
     AppModeMultiSelect, AppModeProto, AppModeRunning, AppModeSelect, ClarificationQuestionProto,
     ModeChanged, QuestionOptionProto, ServerMessage,
 };

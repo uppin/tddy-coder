@@ -20,7 +20,7 @@ function aHostWithDocker(options: { rmFails?: boolean } = {}) {
   const rmBody = options.rmFails
     ? `echo "Error response from daemon: cannot remove container: driver failure" >&2\nexit 1`
     : `echo "$*" >> '${log}'`;
-  writeFileSync(join(dir, "docker"), `#!/bin/bash\ncase "$1" in\n  rm) ${rmBody} ;;\n  *) echo "$*" >> '${log}' ;;\nesac\n`);
+  writeFileSync(join(dir, "docker"), `#!/bin/bash\ncase "$1" in\n  rm) ${rmBody} ;;\n  create) echo "$*" >> '${log}'; echo deadbeefcafe ;;\n  *) echo "$*" >> '${log}' ;;\nesac\n`);
   writeFileSync(join(dir, "curl"), "#!/bin/bash\nexit 0\n");
   chmodSync(join(dir, "docker"), 0o755);
   chmodSync(join(dir, "curl"), 0o755);
@@ -73,8 +73,8 @@ describe("bazel-livekit.sh", () => {
     expect(bazel.callsOf("test").flat()).toContainEqual(
       expect.stringMatching(/^--test_env=LIVEKIT_TESTKIT_WS_URL=ws:\/\/127\.0\.0\.1:\d+$/),
     );
-    expect(host.dockerCalls()[0]).toStartWith("run ");
-    expect(host.dockerCalls().at(-1)).toStartWith("rm ");
+    expect(host.dockerCalls()[0]).toStartWith("create ");
+    expect(host.dockerCalls().at(-1)).toBe("rm -f deadbeefcafe");
   });
 
   test("stops the server it started when a test fails, and returns the failure", () => {
@@ -87,7 +87,7 @@ describe("bazel-livekit.sh", () => {
 
     // Then
     expect(status).toBe(1);
-    expect(host.dockerCalls().at(-1)).toStartWith("rm ");
+    expect(host.dockerCalls().at(-1)).toBe("rm -f deadbeefcafe");
   });
 
   test("says when stopping the server it started failed, removes its temporary file, and still returns the run's failure", () => {
@@ -107,6 +107,15 @@ describe("bazel-livekit.sh", () => {
 });
 
 describe("the LiveKit suites", () => {
+  /** Every `livekit` test of the acceptance lists, once: a test may be in more than one list. */
+  const livekitSuites = () => [
+    ...new Set(
+      acceptanceLines()
+        .filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit")
+        .map(([, , label]) => label),
+    ),
+  ];
+
   test("are not left out of Bazel", () => {
     expect(
       excludedUnder(
@@ -121,12 +130,8 @@ describe("the LiveKit suites", () => {
     ).toEqual([]);
   });
 
-  test("are all 37 of them `livekit` tests", () => {
-    // When
-    const suites = acceptanceLines().filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit");
-
-    // Then
-    expect(suites).toHaveLength(37);
+  test("are all 36 of them `livekit` tests", () => {
+    expect(livekitSuites()).toHaveLength(36);
   });
 
   test("and no other suite are selected by the check's default, so every suite runs in one place", () => {
@@ -142,12 +147,9 @@ describe("the LiveKit suites", () => {
       { cwd: ROOT, encoding: "utf8" },
     ).stdout.trim().split("\n");
 
-    // Then it names exactly the 37 suites — no guard suite that needs no server, and no suite of
+    // Then it names exactly the 36 suites — no guard suite that needs no server, and no suite of
     // another package that a bare name would sweep in.
-    const expected = acceptanceLines()
-      .filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit")
-      .map(([, , label]) => label);
-    expect(selected.sort()).toEqual([...expected].sort());
+    expect(selected.sort()).toEqual(livekitSuites().sort());
   });
 });
 

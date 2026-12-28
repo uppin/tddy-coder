@@ -68,7 +68,7 @@ pub(crate) fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> D
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_agent_launch::host_coding_agents::no_coding_agents(),
+        tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
     )
 }
 
@@ -117,7 +117,7 @@ pub(crate) fn a_service_with_coding_agents(
 /// `PATH` or `TDDY_*_BINARY` variables reaches resolution.
 pub(crate) struct APathHost(Vec<PathBuf>);
 
-impl tddy_actions::tool::ToolHost for APathHost {
+impl tddy_actions_api::api::tool::ToolHost for APathHost {
     fn env_var(&self, _name: &str) -> Option<String> {
         None
     }

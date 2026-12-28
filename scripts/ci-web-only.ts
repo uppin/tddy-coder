@@ -2,11 +2,13 @@
  * Which CI a pull request needs, from its changed-file list — the decision behind skipping the
  * Rust jobs on a web-only PR (docs/dev/1-WIP/2026-12-12-ci-web-only-snapshot.md, #ci-web-only 1/1).
  *
+ * The three Rust checks do not read it: they ask Bazel what changed (scripts/bazel-affected.ts).
+ *
  * Modes:
  *   web-only   every changed path is a JS workspace package or a web CI input, and none is a file a
  *              Rust test reads (`RUST_TEST_INPUTS`) or a `BUILD.bazel`; Rust jobs skip and the web
  *              shards stage their Rust binaries from the rolling snapshot release
- *   docs-only  every changed path is documentation; only Generated code and Web lint run
+ *   docs-only  every changed path is documentation outside the Rust crates; only Generated code and Web lint run
  *   full       anything else — including an unknown path and an empty diff (fail-closed)
  *
  * CLI (the build gate; mirrors scripts/web-affected.ts):
@@ -95,12 +97,13 @@ function classifyPath(filePath: string, repository: Repository): PathKind {
   if (RUST_TEST_INPUTS.includes(filePath) || filePath.endsWith("/BUILD.bazel")) {
     return "rust";
   }
-  if (filePath === "docs" || filePath.startsWith("docs/") || filePath.endsWith(".md")) {
-    return "docs";
-  }
-  // A crate is Rust wherever it lies, a JS package included (`tddy-desktop/src-tauri`).
+  // A crate is Rust wherever it lies, a JS package included (`tddy-desktop/src-tauri`), and whatever the file is
+  // called: Bazel gives its targets every file of it, and some compile a `.md` in.
   if (repository.cargoMembers.some((member) => filePath.startsWith(`${member}/`))) {
     return "rust";
+  }
+  if (filePath === "docs" || filePath.startsWith("docs/") || filePath.endsWith(".md")) {
+    return "docs";
   }
   if (WEB_CI_INPUTS.includes(filePath) || WEB_LINT_RULE_TESTS.includes(filePath)) {
     return "web";

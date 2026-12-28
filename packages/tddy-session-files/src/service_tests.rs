@@ -10,17 +10,17 @@ use std::sync::Arc;
 
 use prost::Message as _;
 use tddy_rpc::{Code, RpcMessage, RpcResult, RpcService as _, Status};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     ListSessionWorkflowFilesRequest, ListSessionWorkflowFilesResponse,
 };
-use tddy_service::SessionFilesServiceServer;
+use tddy_service_interface::SessionFilesServiceServer;
 
 use crate::service::{SessionContextScope, SessionContextScopes, SessionFilesPorts};
 
 const OS_USER: &str = "tddy-test-user";
 const SESSION_ID: &str = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa";
 const TOKEN: &str = "a-valid-session-token";
-const SERVICE: &str = tddy_service::SESSION_FILES_SERVICE;
+const SERVICE: &str = tddy_service_interface::SESSION_FILES_SERVICE;
 
 /// The generated server over this crate's implementation — the thing that actually answers at
 /// a coordinate, and whose `NAME` comes from `session_files.proto` rather than from a caller.
@@ -139,7 +139,7 @@ fn names_the_service_families_i_j_r_and_s_move_to() {
 /// The name this crate serves under and the name a cross-host forward is addressed at have to
 /// be one value: a mismatch is not a type error but a runtime "unknown service" on the peer,
 /// which is how a forwarded session-file call already reached a host that did not serve it
-/// once. Both ends read `tddy_service::SESSION_FILES_SERVICE` — the server generated from
+/// once. Both ends read `tddy_service_interface::SESSION_FILES_SERVICE` — the server generated from
 /// `session_files.proto` and dispatched to here, and `tddy-daemon-livekit`'s five session-file
 /// forwarders — so this pins the serving end to it. The served name is the generated `NAME`,
 /// which the server checks every `handle_rpc` against, rather than a string this test chose.
@@ -149,7 +149,7 @@ fn serves_at_the_coordinate_a_cross_host_forward_is_addressed_at() {
     let coordinate = ServedCoordinate::NAME;
 
     // Then
-    assert_eq!(coordinate, tddy_service::SESSION_FILES_SERVICE);
+    assert_eq!(coordinate, tddy_service_interface::SESSION_FILES_SERVICE);
 }
 
 /// The name alone would be satisfied by a server with nothing behind it, so this dispatches a

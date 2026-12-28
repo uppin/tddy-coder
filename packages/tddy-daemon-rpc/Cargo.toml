@@ -28,8 +28,11 @@ tddy-metrics-store = { path = "../tddy-metrics-store" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 # The registry `ListAgents` reads each agent's kind and route support from (`#agent-tools 12/12`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
+# The vocabulary `orchestrator_reach` reads (`#agent-tools 12/12`) — the interface, re-exported
+# by this crate.
 tddy-actions = { path = "../tddy-actions" }
 tddy-core = { path = "../tddy-core" }
+tddy-fs = { path = "../tddy-fs" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # An orchestrator's own session files (`WriteSessionFile`, `#orchestra` 3/9).
@@ -91,9 +94,9 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
-# The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5).
-# Already in this crate's tree through `tddy-host-roster`; test-only.
-tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+# The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5):
+# the in-memory double of the port, from its testing part. Test-only.
+tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 # `#hard-stop` 2/5: the acceptance tests read the capture's summary.json.
 tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
@@ -128,7 +131,7 @@ serde_yaml = "0.9"
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The `ToolHost` factory `test_util::coding_agents_with_binaries` is handed.
-tddy-actions = { path = "../tddy-actions", features = ["testing"] }
+tddy-actions-testing = { path = "../tddy-actions/testing" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }

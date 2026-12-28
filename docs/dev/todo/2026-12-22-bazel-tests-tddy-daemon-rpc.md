@@ -29,7 +29,6 @@ Built by `scripts/bazel-acceptance.sh`, run with `bazel test --config=host-tools
 |---|---|
 | `tests/async_start_acceptance.rs` | `ssh-keygen`, `ssh` (a remote target's clone path) |
 | `tests/settling_git_key_gate_acceptance.rs` | `ssh-keygen`, `ssh-agent`, `ssh-add` |
-| `tests/orchestrator_reach_acceptance.rs` | `rg` (its `Grep` call) |
 
 ## What would close it
 

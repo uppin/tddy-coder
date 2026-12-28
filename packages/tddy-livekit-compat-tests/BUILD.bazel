@@ -5,10 +5,10 @@ tddy_rust_crate(
     # `wiring_tests_only`: nothing but tests depends on it.
     testonly = True,
     # `livekit_test_placement` is the one suite that needs no LiveKit server: it scans every crate's `tests/` and
-    # `Cargo.toml`. The other 25 join a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`), so they are `livekit` targets:
+    # `Cargo.toml`. The other 23 join a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`), so they are `livekit` targets:
     # run with `--config=livekit`, through `scripts/bazel-livekit.sh`.
     test_data = ["//:workspace-cargo-files"],
-    # Workspace crates the 25 suites import (crates.io dev-dependencies come from Cargo.toml). A suite that
+    # Workspace crates the 23 suites and the example import (crates.io dev-dependencies come from Cargo.toml). A suite that
     # imports no workspace crate gets no edge: `livekit_test_placement` reads the manifests as data.
     dev_deps = [
         "//packages/tddy-coder",
@@ -17,8 +17,8 @@ tddy_rust_crate(
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-livekit",
-        "//packages/tddy-e2e",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-git-exec",
         "//packages/tddy-host-service",
         "//packages/tddy-livekit",
         "//packages/tddy-livekit-testkit",
@@ -29,6 +29,7 @@ tddy_rust_crate(
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
+        "//packages/tddy-tui",
         "//packages/tddy-tui-testkit",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-workspace-bins",
@@ -47,7 +48,6 @@ tddy_rust_crate(
         "tests/forwarded_rpc_is_stamped_by_the_receiver.rs": "livekit",
         "tests/livekit_integration_status.rs": "livekit",
         "tests/livekit_peer_daemons_acceptance.rs": "livekit",
-        "tests/livekit_terminal_rpc.rs": "livekit",
         "tests/participant_metadata_acceptance.rs": "livekit",
         "tests/room_connector.rs": "livekit",
         "tests/room_roster_livekit.rs": "livekit",
@@ -55,13 +55,15 @@ tddy_rust_crate(
         "tests/rpc_scenarios.rs": "livekit",
         "tests/rpc_three_participant_forward.rs": "livekit",
         "tests/session_room_livekit_acceptance.rs": "livekit",
-        "tests/terminal_service_livekit.rs": "livekit",
         "tests/token_generation_livekit.rs": "livekit",
         "tests/token_service_livekit.rs": "livekit",
         "tests/webrtc_runtime_bounded.rs": "livekit",
     },
-    # `terminal_service_livekit` spawns the real `tddy-coder` binary (the daemon under test):
-    # a target not named like its binary, so one staged directory (lesson 72).
-    test_bins = {"tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder"},
-    stage_test_bins = True,
+    # `echo_server` ships in the snapshot tarball and is a web fixture (bazel/binaries.tsv): it connects to a LiveKit
+    # room and serves `EchoServiceImpl` over the data channel for the Cypress specs. It moved here from tddy-livekit —
+    # the implementation it serves keeps its dependency on `tddy-service`, and this wiring node may depend on one.
+    examples = {
+        "echo_server": "examples/echo_server.rs",
+        "rpc_demo": "examples/rpc_demo.rs",
+    },
 )

@@ -23,7 +23,7 @@ use tddy_agent_backend::{
     McpServerSpec,
 };
 use tddy_sandbox_fixtures::executable_script::write_executable_script;
-use tddy_session_store::error::BackendError;
+use tddy_session_store_api::api::error::BackendError;
 
 const TURN_DEADLINE: Duration = Duration::from_secs(10);
 

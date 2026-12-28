@@ -142,7 +142,7 @@ export const LiveKitEcho: StoryObj<typeof LiveKitConnectedStory> = {
 /**
  * Same LiveKit + echo_terminal path as LiveKitEcho, with a fixed viewport so xterm.js FitAddon
  * sizes the terminal predictably, and hidden `terminal-buffer-text` for E2E assertions (matches
- * Rust `grpc_terminal_rpc` large segmented echo scenario: line-based echo after Enter).
+ * Rust `large_echo_direct` large segmented echo scenario: line-based echo after Enter).
  */
 export const LiveKitEchoLargeSegmented: StoryObj<typeof LiveKitConnectedStory> = {
   render: (args: Parameters<typeof LiveKitConnectedStory>[0]) => (

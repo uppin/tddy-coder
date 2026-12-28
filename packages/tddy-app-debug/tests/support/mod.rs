@@ -210,7 +210,7 @@ pub struct RunningTools {
 impl RunningTools {
     /// The operator switches `session_id` on (or off) from their dashboard.
     pub async fn operator_sets_grant(&self, session_id: &str, enabled: bool) {
-        use tddy_service::proto::app_debug::{AppDebugService, SetSessionGrantRequest};
+        use tddy_service_interface::proto::app_debug::{AppDebugService, SetSessionGrantRequest};
         self.tools
             .service()
             .set_session_grant(tddy_rpc::Request::direct(SetSessionGrantRequest {

@@ -13,7 +13,7 @@ mod support;
 use pretty_assertions::assert_eq;
 use support::*;
 use tddy_credential_sync::{Reconciliation, SyncEngine};
-use tddy_credentials::VaultEntry;
+use tddy_credentials_api::api::VaultEntry;
 
 #[test]
 fn the_later_of_two_edits_to_one_account_wins() {

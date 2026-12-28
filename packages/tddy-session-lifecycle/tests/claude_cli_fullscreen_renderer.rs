@@ -204,7 +204,7 @@ fn a_session_host_serving(
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
-        tddy_agent_launch::host_coding_agents::no_coding_agents(),
+        tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
     );
     if coding_agents {
         let tools_dir = sessions_base_dir.join("stub-bin");
@@ -240,7 +240,7 @@ fn tddy_tools_binary() -> PathBuf {
 /// `PATH` or `TDDY_*_BINARY` variables reaches resolution.
 struct APathHost(Vec<PathBuf>);
 
-impl tddy_actions::tool::ToolHost for APathHost {
+impl tddy_actions_api::api::tool::ToolHost for APathHost {
     fn env_var(&self, _name: &str) -> Option<String> {
         None
     }

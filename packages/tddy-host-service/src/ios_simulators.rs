@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use tddy_service::proto::host::{DesktopChannelKind, HostRemoteDesktop, ProbeOutcome};
+use tddy_service_interface::proto::host::{DesktopChannelKind, HostRemoteDesktop, ProbeOutcome};
 
 /// `screen_sharing.proto`'s `PROTOCOL_IOS_SIMULATOR`.
 const PROTOCOL_IOS_SIMULATOR: i32 = 3;

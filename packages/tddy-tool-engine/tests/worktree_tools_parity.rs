@@ -16,7 +16,7 @@ use tddy_tool_engine::project_home_worktree_tools::{
 };
 
 fn worktree_row_fields() -> BTreeSet<String> {
-    let set = FileDescriptorSet::decode(tddy_service::SERVICE_DESCRIPTOR_BYTES)
+    let set = FileDescriptorSet::decode(tddy_service_interface::SERVICE_DESCRIPTOR_BYTES)
         .expect("the compiled-in descriptor set decodes");
     set.file
         .iter()

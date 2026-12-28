@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use crate::work_queue_parent;
 use tddy_session_split::service_util;
 
-use tddy_service::proto::types::BranchSession;
+use tddy_service_interface::proto::types::BranchSession;
 
-use tddy_service::proto::session::BranchConflict;
+use tddy_service_interface::proto::session::BranchConflict;
 
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::managed_launch::prepare_managed_workflow_inner;
 
@@ -15,9 +15,9 @@ use crate::managed_launch::ManagedLaunch;
 
 use std::sync::Arc;
 
-use tddy_service::proto::work_queue::LinkWorkItemRequest;
+use tddy_service_interface::proto::work_queue::LinkWorkItemRequest;
 
-use tddy_service::proto::work_queue::ResolveWorkItemBaseRequest;
+use tddy_service_interface::proto::work_queue::ResolveWorkItemBaseRequest;
 
 use tddy_rpc::Request;
 
@@ -60,6 +60,7 @@ impl LaunchSessions {
             tddy_core::WorkQueueParentRoute::Local => {
                 crate::supervised_start_checks::resolve_local_chain_base_ref(
                     &self.git_program()?,
+                    &self.fs,
                     lookup,
                 )
                 .await
@@ -111,6 +112,7 @@ impl LaunchSessions {
     /// conversation the orchestrator spawns. A spawn that *does* name one is routed to the owner instead
     /// ([`Self::record_spawn_on_stack_node`], D34/D35).
     pub fn link_work_item_to_spawned_branch(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         sessions_base: &std::path::Path,
         work_queue_parent: Option<&str>,
         new_branch_name: &str,
@@ -119,17 +121,13 @@ impl LaunchSessions {
         let Some(sp) = work_queue_parent else {
             return Ok(());
         };
-        let Some((parent_dir, _stack, node_id)) = tddy_core::work_item_for_spawn(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            sessions_base,
-            sp,
-            "",
-            new_branch_name,
-        ) else {
+        let Some((parent_dir, _stack, node_id)) =
+            tddy_core::work_item_for_spawn(fs.clone(), sessions_base, sp, "", new_branch_name)
+        else {
             return Ok(());
         };
         tddy_core::changeset::link_work_item_to_session(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            fs.clone(),
             &parent_dir,
             &node_id,
             child_session_id,
@@ -175,6 +173,7 @@ impl LaunchSessions {
         let node_id = link.node_id.trim();
         if node_id.is_empty() {
             return Self::link_work_item_to_spawned_branch(
+                &self.fs,
                 link.sessions_base,
                 Some(link.orchestrator_session_id),
                 link.branch,
@@ -207,10 +206,11 @@ impl LaunchSessions {
     /// falling back to the recipe's start goal when no meaningful state is recorded yet (empty or the
     /// default `Init`). Managed sessions persist a valid goal id on every committed transition.
     pub(crate) fn managed_resume_goal(
+        fs: &dyn tddy_fs_contract::Fs,
         session_dir: &Path,
         recipe: &Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>,
     ) -> tddy_core::workflow::ids::GoalId {
-        let persisted = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
+        let persisted = tddy_core::read_changeset_on(fs, session_dir)
             .ok()
             .map(|cs| cs.state.current.into_inner())
             .unwrap_or_default();
@@ -246,7 +246,7 @@ impl LaunchSessions {
         ssh_key_handler: Option<Arc<dyn tddy_core::toolcall::ssh_key::SshKeyHandler>>,
     ) -> Result<ManagedLaunch, Status> {
         prepare_managed_workflow_inner(
-            &*self.fs,
+            &self.fs,
             &self.tddy_data_dir,
             session_id,
             recipe,
@@ -297,14 +297,15 @@ impl LaunchSessions {
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let branch_for_scan = branch.clone();
         let live = self.live_sessions().await;
+        let fs = self.fs.clone();
         let owner = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "StartSession: scan sessions by branch",
             move || {
                 tddy_worktree_service::branch_owner::find_session_owning_branch(
-                    &tddy_fs::DiskFs,
+                    &*fs,
                     &tddy_session_activity::session_reader::DaemonSessionListing::new(
-                        std::sync::Arc::new(tddy_fs::DiskFs),
+                        fs.clone(),
                         live,
                     ),
                     &sessions_base,
@@ -318,6 +319,7 @@ impl LaunchSessions {
         };
 
         let (_, project) = service_util::find_registered_project(
+            &*self.fs,
             &self.tddy_data_dir,
             os_user,
             req.project_id.trim(),
@@ -397,56 +399,58 @@ impl LaunchSessions {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = os_user.to_string();
         let fs = Arc::clone(&self.fs);
-        let held_by = if let Some(shell) = service_util::supervised_shell_for_user(&os_user) {
-            crate::supervised_start_checks::find_held_primary_checkout_via_shell(
-                &shell,
-                &tddy_data_dir,
-                &projects_dir,
-                sessions_base,
-                &os_user,
-                &repo_path,
-                &intent,
-                &selected_branch,
-                &project_id,
-                cuts_on_this_host,
-                &live,
-            )
-            .await?
-        } else {
-            let git = self.git_program()?;
-            service_util::spawn_blocking_with_timeout(
-                self.config.spawn_worker_request_timeout(),
-                "StartSession: the primary checkout a start would work in, and who holds it",
-                move || {
-                    let Some(held) = crate::supervised_start_checks::the_primary_checkout_of(
-                        &git,
-                        &*fs,
-                        &tddy_data_dir,
-                        &os_user,
-                        &repo_path,
-                        &intent,
-                        &selected_branch,
-                        &project_id,
-                        cuts_on_this_host,
-                    ) else {
-                        return Ok(None);
-                    };
-                    let projects = tddy_projects::project_storage::read_projects_on(
-                        &tddy_fs::DiskFs,
-                        &projects_dir,
-                    )?;
-                    let listing =
-                        crate::supervised_start_checks::DiskSessionListing { sessions_base };
-                    Ok(
-                        tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
-                            &*fs, &projects, &live, &listing, &held,
+        let held_by =
+            if let Some(shell) = service_util::supervised_shell_for_user(&self.fs, &os_user) {
+                crate::supervised_start_checks::find_held_primary_checkout_via_shell(
+                    &self.fs,
+                    &shell,
+                    &tddy_data_dir,
+                    &projects_dir,
+                    sessions_base,
+                    &os_user,
+                    &repo_path,
+                    &intent,
+                    &selected_branch,
+                    &project_id,
+                    cuts_on_this_host,
+                    &live,
+                )
+                .await?
+            } else {
+                let git = self.git_program()?;
+                service_util::spawn_blocking_with_timeout(
+                    self.config.spawn_worker_request_timeout(),
+                    "StartSession: the primary checkout a start would work in, and who holds it",
+                    move || {
+                        let Some(held) = crate::supervised_start_checks::the_primary_checkout_of(
+                            &git,
+                            &*fs,
+                            &tddy_data_dir,
+                            &os_user,
+                            &repo_path,
+                            &intent,
+                            &selected_branch,
+                            &project_id,
+                            cuts_on_this_host,
+                        ) else {
+                            return Ok(None);
+                        };
+                        let projects =
+                            tddy_projects::project_storage::read_projects_on(&*fs, &projects_dir)?;
+                        let listing = crate::supervised_start_checks::DiskSessionListing {
+                            fs: fs.clone(),
+                            sessions_base,
+                        };
+                        Ok(
+                            tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
+                                &*fs, &projects, &live, &listing, &held,
+                            )
+                            .map(|holder| (held, holder)),
                         )
-                        .map(|holder| (held, holder)),
-                    )
-                },
-            )
-            .await?
-        };
+                    },
+                )
+                .await?
+            };
         if let Some((held, holder)) = held_by {
             log::info!(
                 "StartSession: refusing a start on the primary checkout {}: held by session {}",

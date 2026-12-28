@@ -4,6 +4,6 @@ tddy_rust_crate(
     name = "tddy-remote-git-repo",
     deps = [
         "//packages/tddy-room-client",
-        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
     ],
 )

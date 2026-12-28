@@ -9,8 +9,8 @@ use tddy_git_exec_contract::GitProgram;
 use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::ExecuteToolResponse;
-use tddy_service::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
+use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
 use tddy_task::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 

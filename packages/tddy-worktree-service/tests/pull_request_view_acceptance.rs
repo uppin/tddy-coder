@@ -7,11 +7,11 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
+use tddy_github_api::api::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
 use tddy_github_inbox::{paths, GithubInbox, InboxError, RepoReaders, RepoSlug};
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::session::SessionEntry;
-use tddy_service::proto::worktree::{SessionWorktreeRequest, WorktreeService};
+use tddy_service_interface::proto::session::SessionEntry;
+use tddy_service_interface::proto::worktree::{SessionWorktreeRequest, WorktreeService};
 use tddy_worktree_service::pull_request_view::{
     apply_cached_pull_request, pull_request_summary, pull_request_view, watch_pull_request,
     PullRequestSite, PullRequestSummary, SessionPullRequests,

@@ -14,7 +14,7 @@
 use std::error::Error;
 use std::time::Duration;
 
-use tddy_service::proto::auth::{
+use tddy_service_interface::proto::auth::{
     MintLiveKitTokenRequest, MintLiveKitTokenResponse, RefreshSessionRequest,
     RefreshSessionResponse,
 };

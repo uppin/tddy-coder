@@ -26,7 +26,7 @@ use crate::launch_ports::LaunchSessions;
 use crate::session_provider_route::session_route_sources;
 use crate::tool_process_tab::{SpawnedToolChild, ToolBackend};
 use crate::tool_session_route::tool_session_route_json;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 impl LaunchSessions {
     pub(super) async fn spawn_tool_session(
@@ -194,10 +194,8 @@ impl LaunchSessions {
         socket_path: std::path::PathBuf,
         plan: ToolSpawnPlan,
     ) -> Result<SpawnedToolChild, Status> {
-        let coder_log_yaml = spawner::coder_log_config_yaml_on(
-            &tddy_fs::DiskFs,
-            self.config.coder_config_path.as_deref(),
-        );
+        let coder_log_yaml =
+            spawner::coder_log_config_yaml_on(&*self.fs, self.config.coder_config_path.as_deref());
         let spawn_req = spawn_worker::build_spawn_request(
             &plan.os_user,
             &plan.tool_path,
@@ -212,11 +210,7 @@ impl LaunchSessions {
         let tool = service_util::await_supervised_with_timeout(
             self.config.spawn_worker_request_timeout(),
             plan.purpose.supervisor_label(),
-            tddy_spawn::child_exit::spawn_tool_via_supervisor(
-                &tddy_fs::DiskFs,
-                &socket_path,
-                &spawn_req,
-            ),
+            tddy_spawn::child_exit::spawn_tool_via_supervisor(&*self.fs, &socket_path, &spawn_req),
         )
         .await?;
         Ok(SpawnedToolChild {
@@ -238,6 +232,7 @@ impl LaunchSessions {
         let startup_watch = spawner::StartupWatch::from_config(&self.config);
         let coder_config_path = self.config.coder_config_path.clone();
         let purpose = plan.purpose;
+        let fs = self.fs.clone();
         let tool = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             purpose.worker_label(),
@@ -248,10 +243,8 @@ impl LaunchSessions {
                         spawn_client.is_some()
                     );
                 }
-                let coder_log_yaml = spawner::coder_log_config_yaml_on(
-                    &tddy_fs::DiskFs,
-                    coder_config_path.as_deref(),
-                );
+                let coder_log_yaml =
+                    spawner::coder_log_config_yaml_on(&*fs, coder_config_path.as_deref());
                 if let Some(ref client) = spawn_client {
                     let spawn_req = spawn_worker::build_spawn_request(
                         &plan.os_user,
@@ -269,7 +262,7 @@ impl LaunchSessions {
                     let (child_log_level, child_log_format) =
                         spawner::child_log_yaml_tuning(daemon_log.as_ref());
                     tddy_spawn::child_exit::spawn_tool_as_user(
-                        &tddy_fs::DiskFs,
+                        &*fs,
                         &plan.os_user,
                         &plan.tool_path,
                         &tddy_data_dir,

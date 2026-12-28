@@ -6,8 +6,8 @@
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_remote_shell::{InMemoryShell, ShellCall};
-use tddy_service::proto::remote_git::GitServerFrame;
+use tddy_remote_shell_testing::{InMemoryShell, ShellCall};
+use tddy_service_interface::proto::remote_git::GitServerFrame;
 use tddy_worktree_service::remote_git_service::{GitChildRelay, GitServerFrames};
 
 /// Bounds a relay that never closes its stream. Far above what an in-memory relay needs.

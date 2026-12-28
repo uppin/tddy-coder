@@ -12,7 +12,7 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tddy_actions::testing::a_tool_host;
+use tddy_actions_testing::a_tool_host;
 
 use pretty_assertions::assert_eq;
 use tddy_actions::tool::ToolError;
@@ -80,7 +80,7 @@ impl AMachine {
         HostCodingAgents::new(
             registry,
             daemon_tool_host(Arc::new(
-                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                     .with_home(&self.home)
                     .with_env("TDDY_TOOLS_BINARY", self.tddy_tools.to_string_lossy())
                     .with_path(self.path.clone())

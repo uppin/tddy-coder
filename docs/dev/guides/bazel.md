@@ -241,8 +241,9 @@ A version there that `Cargo.lock` does not name is one the lock file is missing.
   its repo contents cache in it (`contents/`, the *extracted* toolchain and crates, ~2 GB with the
   tddy-fs set), so a new worktree does not even re-extract them.
 - `--disk_cache=~/.cache/bazel-disk-cache` — action outputs and test results. A second worktree reuses
-  the first one's compiled crates. It is collected **by age**: an entry unused for **2 days** goes, and a
-  hit makes it fresh again (`--experimental_disk_cache_gc_max_age`).
+  the first one's compiled crates. It is collected **by age and size**: an entry unused for **2 days**
+  goes, and beyond **20 GB** the least recently used ones go first
+  (`--experimental_disk_cache_gc_max_age`, `--experimental_disk_cache_gc_max_size`).
 
 Each worktree still has its own **output base**, 10–65 GB, under
 `~/.cache/bazel/_bazel_$USER/<hash>` (`~/Library/Caches/bazel/…` on macOS). After a host toolchain
@@ -257,13 +258,14 @@ runs the action again.
 |---|---|
 | `release <worktree>` | the output base of a worktree that was removed or cleared (absolute path). Its idle Bazel server is stopped first; the output base of a running build is kept |
 | `sweep` | every output base whose workspace is gone and which no Bazel server uses. An existing worktree's is never touched |
-| `trim` | disk-cache entries unused for longer than the maximum age |
+| `trim` | disk-cache entries unused for longer than the maximum age; when the cache is over its size limit, also the least recently used ones, down to what the last 10 minutes used. Between two trims the cache can go over the limit; the daemon trims every hour |
 | `gc` | `sweep`, then `trim` |
 | `watch` | `gc` every five minutes, until stopped |
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `TDDY_BAZEL_DISK_CACHE_MAX_AGE_HOURS` | `48` | the disk cache's maximum age |
+| `TDDY_BAZEL_DISK_CACHE_MAX_SIZE_MB` | `20480` | the disk cache's size limit, the 20 GB of `.bazelrc` |
 | `TDDY_BAZEL_FREE_DISK_FLOOR_GB` | `20` | emergency backstop: with less than this free, `trim` keeps only what the last 10 minutes used. `0` turns it off |
 | `TDDY_BAZEL_DISK_CACHE` | `~/.cache/bazel-disk-cache` | the disk cache to trim, when `user.bazelrc` moves it |
 
@@ -342,8 +344,8 @@ runner (`ubuntu-24.04`, operator decision 2026-12-25), as a job that selects, fo
 job that builds with `-c opt`, and `Rust tests` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
 **no C toolchain and no `-dev` packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
 Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK package either: `tddy-desktop` builds
-against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the jobs that build add only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
-back-channel test starts. `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
+against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the jobs that build add only
+`pkg-config`; the zsh the Coder back-channel test of `tddy-agent-launch` starts comes from Bazel (`//bazel:zsh`). `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
 builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
 
@@ -418,8 +420,8 @@ nonhermetic_tests = {
 Such a target is listed once per capability (`nonhermetic-test <tag> <label>`), in the acceptance lists
 and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` config:
 
-- **`--config=livekit`** (`nonhermetic_tag = "livekit"`): the 37 suites that join a LiveKit server
-  (`tddy-livekit-compat-tests`, the testkit's own, and the daemon, session-lifecycle and
+- **`--config=livekit`** (`nonhermetic_tag = "livekit"`): the 36 suites that join a LiveKit server
+  (`tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own, and the daemon, session-lifecycle and
   worktree-service ones). The server is `LIVEKIT_TESTKIT_WS_URL`'s to name;
   `scripts/bazel-livekit.sh [<label>…]` starts or reuses one, runs the set (`--config=livekit`, four
   tests at a time against the server) and stops what it started — a failed run included. Run by hand
@@ -461,14 +463,17 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   Screen a crate for them with `grep -ln 'sandbox-exec\|sandbox_apply\|seatbelt' packages/<crate>/tests`, then
   let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
   case and stays `excluded` with its real cause in the TODO.
-- **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`,
-  `ssh-agent` or `rg` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
+- **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`
+  or `ssh-agent` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
   the whole list, not by grepping: a grep names files that never reach the tool and misses ones that do (lesson 74). The copy must
   keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`
   fails every target with `/usr/bin/env: 'bash': No such file or directory` before a test runs, proving nothing (lesson 76).
+  The ripgrep behind `Grep` is not one of these tools: Bazel brings a pinned one (`//bazel:ripgrep`), and
+  `TDDY_RG_BINARY` names it to the tests. Only the macOS half of `tddy-daemon-sandbox`'s
+  `declared_tools_workspace_jail_acceptance` still runs the host's `rg`.
 
 A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
 target hermetically. The runner then **runs** the capabilities the caller names, each in a
@@ -494,7 +499,7 @@ caller, on temporary directories.
 
 Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
 names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
-`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`; `qemu`: `xorriso`, `ssh-keygen` and `ssh`, plus the
+`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, and `rg` on macOS only; `qemu`: `xorriso`, `ssh-keygen` and `ssh`, plus the
 host's `qemu-img` on macOS only — on Linux the runner builds the QEMU of `//bazel:qemu` itself;
 `livekit`: `docker` and `curl`). `seatbelt`
 needs no naming: on macOS the runner runs those itself (they need no nix).
@@ -677,7 +682,7 @@ and cached under the output directory.
 ## The desktop sysroot
 
 The Debian Bullseye sysroot every Linux target builds against has no WebKitGTK 4.1 and cannot: Debian ships it from
-bookworm, against a newer glibc and GLib. `tddy-desktop` alone builds against a second sysroot, assembled from pinned
+bookworm, against a newer glibc and GLib. `tddy-desktop` alone is linked against a second sysroot, assembled from pinned
 Ubuntu 22.04 packages. Its glibc is 2.35, the floor the desktop bundles have already, because CI builds them on
 ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
 
@@ -693,25 +698,22 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
 - **Assembly**: `bazel/linux_desktop_sysroot.bzl` downloads and unpacks them into
   `linux_desktop_sysroot_{amd64,arm64}` (~425 MB, fetched only for the architecture being built; host `python3` runs
   `bazel/linux_desktop_sysroot_prune.py`, which keeps the headers and libraries and makes every symlink relative).
-- **Reaching it**: `MODULE.bazel` registers a second `cc.target` per architecture whose sysroot is that repository
-  (`override_repo` puts it in place of an archive that is never fetched). Those toolchains are compatible only with a
-  platform that names `//bazel:ubuntu_desktop_sysroot`: `//bazel:desktop_x86_64` and `:desktop_aarch64`.
-  `tddy_rust_crate(platform = …)` transitions `tddy-desktop`'s binary and tests to one, dependencies included, so the
-  whole program is compiled and linked against one glibc. The library takes no transition: compiling it links nothing.
+- **Reaching it**: only the link of `tddy-desktop`'s binaries and tests takes it. `bazel/linux_desktop_link.bzl` adds a
+  second `--sysroot` after the toolchain's own (clang takes the last one) and puts the files into the sandbox;
+  `tddy_rust_crate(link_flags = …, link_files = …)` passes both on. Every crate is compiled as for any other program, so
+  the app shares the compiled crates of the daemon it embeds. Code compiled against the older glibc links and runs with
+  the newer one.
 - **`pkg-config`**: the GTK and WebKit `-sys` build scripts run the sysroot's own `pkgconf`, over the sysroot's `.pc`
   files (`//bazel:desktop_pkg_config`, `PKG_CONFIG` in `MODULE.bazel`). The host's `pkg-config` and `.pc` files are
   never read, whether or not the host has GTK development packages. `x11-dl` gets no `pkg-config` at all: it `dlopen`s, and would compile the
   sandbox's `libdir` into the binary.
-- **Tests** run on the host: a toolchain of `default_test_toolchain_type` (`bazel/BUILD.bazel`) lets Bazel run what
-  was built for a desktop platform, which no execution platform matches constraint for constraint. None of the desktop
-  tests loads a GTK or WebKit library (the linker drops what a test binary does not reference), so they run on a host
-  with no such package. A test that opened a window would need WebKitGTK and a display on the host.
+- **Tests** run on the host. None of the desktop tests loads a GTK or WebKit library (the linker drops what a test
+  binary does not reference), so they run on a host with no such package. A test that opened a window would need
+  WebKitGTK and a display on the host.
 - **Running the built binary** takes the host's own WebKitGTK, as any local build does.
-- **Cost**: the transition compiles `tddy-desktop`'s dependency closure a second time, apart from the default one, in
-  the shard that holds the package and, with `-c opt`, in the release build. On 4 CPUs and 16 GB (a CI runner's size),
-  `--jobs=4`, no disk cache: `//packages/tddy-daemon:bin-tddy-daemon`, the default sysroot's closure, takes 15.4 min
-  from empty caches and leaves 3.8 GB of output; `//packages/tddy-desktop/src-tauri:all` with its tests then adds
-  13.1 min and 3.9 GB.
+- **Cost**: with the release binaries built, 1,220 of the 1,526 compile steps of the production app are done
+  (2026-12-28, x86_64). Left are the Tauri and GTK crates, the app and its link. As a target of a platform of its own,
+  as it was before, it shared none.
 - **Limit**: the `pkg-config` wrapper runs the sysroot's own `pkgconf`, a binary of the target architecture, so the
   desktop builds on a Linux host of that architecture and does not cross-compile.
 
@@ -723,7 +725,7 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
 (Bazel rejects a tree artifact holding a dangling link). Two more things are particular to this crate: `cxx`'s own `cxx_cc` library is overridden in the `crate.annotation` for `cxx`, because Bazel's include
 check rejects its compile whenever the active Xcode SDK is not the Command Line Tools one; and a macOS link needs `-ObjC`, which `tddy-livekit`'s `build.rs` emits.
 Without `LK_CUSTOM_WEBRTC` the script **downloads** the archive; the sandbox allows network by default, so that succeeds silently: `--sandbox_default_allow_network=false` turns it into a failure naming the URL.
-**On Linux**, `bazel_cc_hermetic` supplies Clang (**24** on `linux-x86_64`, **LLVM 21.1.8** on `linux-aarch64`) and the pinned Debian Bullseye sysroots (`//bazel:linux_sysroot`), so **no host `clang-21`, PipeWire/SPA/GLib dev packages, or `pkg-config` are required** (`.bazelrc` sets `common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`). In addition: (1) `MODULE.bazel` hands `webrtc-sys` `include/cxx.h` and `src/cxx.cc` from `cxx`'s annotation (`DEP_CXXBRIDGE1_HEADER` as a bare `$(execpath …)`, which rules_rust already makes absolute) because `crate_universe` replaces `cxx`'s build script with `cxx_cc`, and `cxx_cc`'s `srcs` are `[]` on Linux via `select()` so `webrtc-sys`'s `std::__Cr`-compiled `cxx.o` is the single runtime; (2) `bazel/webrtc-sys-linux-cxx-driver.patch` adds `--driver-mode=g++` to the Linux branch so the `.so.init.c` lazy-load shims compile as C++ when Bazel passes `clang` as `CXX` and drops the redundant host `pkg-config` loop (`add_gio_headers` supplies bundled glib headers), while `build_script_env` sets `PKG_CONFIG`, `CUDA_HOME`, and `LK_JETSON_MMAPI_DIR` to `/nonexistent`; (3) `bazel/webrtc-sys-out-dir.patch` sets `CARGO_TARGET_DIR` inside `OUT_DIR` before `cxx_build::bridges` so `cxx-build` does not try to write into `linux-sandbox`'s read-only `scratch` input directory (`os error 30`), then deletes that temp directory alongside the dangling symlinks. For `tddy-livekit-screen-capture` (`xcap`), `//bazel:linux_sysroot` + `//bazel:libclang` deliver `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`, and `libclang1-11` hermetically (with `bazel/libspa-sys-manifest-dir.patch`, `bazel/khronos-egl-no-pkg-config.patch`, `bazel/wayland-sys-no-pkg-config.patch`, and `bazel/khronos-api-relative-paths.patch`). For `tddy-e2e` (`font-kit`), `freetype-sys` uses its bundled C build (`PKG_CONFIG=/nonexistent`), `yeslogic-fontconfig-sys` links `fontconfig` (and its transitive `libexpat.so.1`) by bare name from `--sysroot` (`bazel/yeslogic-fontconfig-sys-no-pkg-config.patch`), and `libz-sys` uses its bundled zlib (`LIBZ_SYS_STATIC=1`, `PKG_CONFIG=/nonexistent`).
+**On Linux**, `bazel_cc_hermetic` supplies Clang (**24** on `linux-x86_64`, **LLVM 21.1.8** on `linux-aarch64`) and the pinned Debian Bullseye sysroots (`//bazel:linux_sysroot`), so **no host `clang-21`, PipeWire/SPA/GLib dev packages, or `pkg-config` are required** (`.bazelrc` sets `common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`). In addition: (1) `MODULE.bazel` hands `webrtc-sys` `include/cxx.h` and `src/cxx.cc` from `cxx`'s annotation (`DEP_CXXBRIDGE1_HEADER` as a bare `$(execpath …)`, which rules_rust already makes absolute) because `crate_universe` replaces `cxx`'s build script with `cxx_cc`, and `cxx_cc`'s `srcs` are `[]` on Linux via `select()` so `webrtc-sys`'s `std::__Cr`-compiled `cxx.o` is the single runtime; (2) `bazel/webrtc-sys-linux-cxx-driver.patch` adds `--driver-mode=g++` to the Linux branch so the `.so.init.c` lazy-load shims compile as C++ when Bazel passes `clang` as `CXX` and drops the redundant host `pkg-config` loop (`add_gio_headers` supplies bundled glib headers), while `build_script_env` sets `PKG_CONFIG`, `CUDA_HOME`, and `LK_JETSON_MMAPI_DIR` to `/nonexistent`; (3) `bazel/webrtc-sys-out-dir.patch` sets `CARGO_TARGET_DIR` inside `OUT_DIR` before `cxx_build::bridges` so `cxx-build` does not try to write into `linux-sandbox`'s read-only `scratch` input directory (`os error 30`), then deletes that temp directory alongside the dangling symlinks. For `tddy-livekit-screen-capture` (`xcap`), `//bazel:linux_sysroot` + `//bazel:libclang` deliver `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`, and `libclang1-11` hermetically (with `bazel/libspa-sys-manifest-dir.patch`, `bazel/khronos-egl-no-pkg-config.patch`, `bazel/wayland-sys-no-pkg-config.patch`, and `bazel/khronos-api-relative-paths.patch`). `libz-sys` uses its bundled zlib (`LIBZ_SYS_STATIC=1`, `PKG_CONFIG=/nonexistent`).
 
 `tddy_rust_api` accepts `proc_macro_crates = […]` for interface crates whose port traits use proc-macros such as `async-trait` (`//packages/tddy-screenshare/api`). `_NOT_PACKAGE_FILES` in `bazel/rust.bzl` excludes `"THIRD_PARTY_NOTICES"` so extensionless legal notice files are not placed into `compile_data` and misread as a second library target by `tools/flat-dependencies/guard.py`.
 
@@ -750,10 +752,10 @@ A test that includes a source file with `include_str!(concat!(env!("CARGO_MANIFE
 to the test file instead (`include_str!("../src/x.rs")`): `CARGO_MANIFEST_DIR` is a runfiles-relative path under Bazel,
 and `include_str!` resolves a relative path against the source file.
 A test that reads the repository root (`CARGO_MANIFEST_DIR/../..`) gets the files it reads as `test_data`
-(`//:e2e-root-files` for `tddy-e2e`'s script contracts), and makes that root absolute before it hands a child another working
+(`//:e2e-root-files` for `tddy-e2e-scripts`), and makes that root absolute before it hands a child another working
 directory. Bazel's test runner puts `.` first on `PATH` (`test-setup.sh`), so a test that runs a script from a directory
 holding a file named like a command the script calls (`install`) passes the child
-`tddy_e2e::test_util::path_without_relative_entries()` as `PATH`. Lesson 75.
+`tddy_e2e_scripts::path_without_relative_entries()` as `PATH`. Lesson 75.
 A test that leaves a child running when it ends (a stand-in `sleep 300` registered with a daemon that keeps it) times out:
 Bazel's test runner waits for every process the test started: stop the child when the test lets it go. A suite whose daemon looks for `tddy-tools` beside its own executable
 names the staged test-bin directory in `TDDY_TOOLCHAIN_DIR` (`test_run_env`). Lesson 77.
@@ -772,6 +774,12 @@ directory) takes `tddy_workspace_bins::bin_exe("<bin>")`, which makes it absolut
 runfiles-relative value dangles. Production code that finds its toolchain beside its own executable (the daemon's
 `TddyToolchain`, cargo's `target/debug`) is pointed at the staged directory with
 `test_run_env = {"TDDY_TOOLCHAIN_DIR": "<package>/<crate>-test-bin-dir"}` (`tddy-session-lifecycle`, lesson 74).
+
+**The e2e rigs** (packages/tddy-e2e/{coder,livekit,screen}) are the test programs with the tag `e2e`. Most start the shipped
+`tddy-coder` from outside and link none of its code, so `scripts/bazel-e2e.sh build` builds them apart from it, with `-c opt`
+(the check `E2E rig build`). A rig that starts the program is built without its runfiles, because they hold the program, which
+`Release build` builds. The other rigs are built whole. Their runfiles also bring what Bazel runs every test with, such as
+`//bazel/test_runner`, so running the rigs later compiles nothing.
 
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`

@@ -6,7 +6,7 @@ use pretty_assertions::assert_eq;
 use prost::Message as _;
 use tddy_remote_git_repo::relay::relay_over_duplex;
 use tddy_room_client::in_memory::{a_session_with_one_duplex, DuplexPeer};
-use tddy_service::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
+use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
 
 const SERVICE: &str = "remote_git.RemoteGitService";
 const METHOD: &str = "Serve";

@@ -36,6 +36,7 @@ fn a_service(tool_calls_path: &std::path::Path) -> SessionConnectionService {
             .unwrap_or_else(|| std::path::PathBuf::from("."))
     };
     SessionConnectionService {
+        fs: tddy_fs_testing::disk_fs(),
         session_id: "sess-aaaaaaaa-0000-4000-8000-000000000001".to_string(),
         session_token: "caller-token".to_string(),
         tool_calls_path: tool_calls_path.to_path_buf(),
@@ -120,6 +121,7 @@ async fn coder_session_tool_executor_runs_a_real_read_after_write_against_the_wo
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path().to_path_buf();
     let executor = CoderSessionToolExecutor {
+        fs: tddy_fs_testing::disk_fs(),
         worktree_root: root.clone(),
         task_registry: tddy_task::TaskRegistry::new(),
         session_id: "test-session".to_string(),

@@ -11,8 +11,7 @@ use crossterm::event::{
 use tddy_service::VirtualTuiSession;
 use tokio::sync::Mutex;
 
-use crate::input_encoding::{encode_resize, event_to_bytes};
-use crate::screen_parser::ScreenParser;
+use tddy_e2e_screen::{encode_resize, event_to_bytes, ScreenParser};
 
 /// Harness for driving VirtualTui in tests: keyboard, mouse, resize, and VT100 screen queries.
 pub struct TuiTestkit {

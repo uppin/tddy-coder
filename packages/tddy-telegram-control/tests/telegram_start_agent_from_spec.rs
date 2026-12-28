@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolHost;
+use tddy_actions_api::api::tool::ToolHost;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::changeset::Changeset;
@@ -355,7 +355,7 @@ impl AWorldBuilder {
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::clone(&manager),
-            tddy_agent_launch::host_coding_agents::no_coding_agents(),
+            tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
         );
         let host = Arc::new(match &coding_agents {
             Some(agents) => host.with_coding_agents(Arc::clone(agents)),

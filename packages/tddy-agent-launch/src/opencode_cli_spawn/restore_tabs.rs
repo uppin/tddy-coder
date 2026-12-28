@@ -3,7 +3,7 @@
 //! terminal id, each as its launch chain allows.
 //!
 //! The rule per entry is [`restore_plan`] — pure, over the entry and a [`LiveTabs`] snapshot — and
-//! [`restore_tab_roster`] carries it out, one [`RestoredTab`](tddy_service::proto::session::RestoredTab)
+//! [`restore_tab_roster`] carries it out, one [`RestoredTab`](tddy_service_interface::proto::session::RestoredTab)
 //! per entry. A tab that cannot be restored is dropped from the roster and reported; it never fails
 //! the resume.
 //!

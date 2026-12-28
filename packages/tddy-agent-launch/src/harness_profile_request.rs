@@ -10,7 +10,7 @@ use tddy_core::provider_route::{choose_route, RouteSources};
 use tddy_core::session_metadata::{is_orchestrator_role, ORCHESTRATOR_ROLE};
 use tddy_discovery::harness_profile::{load_harness_profiles_on, HarnessProfile};
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::{StartSessionRequest, StartSessionResponse};
+use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_task::CancellationToken;
 
@@ -92,7 +92,7 @@ impl LaunchSessions {
     ) -> Result<StartSessionRequest, Status> {
         let agents_dir = self.tddy_data_dir.join("agents");
         let name = req.agent.trim();
-        let Some(profile) = load_harness_profiles_on(&tddy_fs::DiskFs, &agents_dir)
+        let Some(profile) = load_harness_profiles_on(&*self.fs, &agents_dir)
             .into_iter()
             .find(|profile| profile.name == name)
         else {

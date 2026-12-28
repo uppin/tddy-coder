@@ -12,7 +12,7 @@ path = "src/lib.rs"
 # The client room transport port: the library joins through it; `tddy-remote-git-repo-cli` wires
 # LiveKit. `tddy-daemon-extensions`' ratchet holds the library to it.
 tddy-room-client = { path = "../tddy-room-client" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 clap = { version = "4", features = ["derive", "env"] }
 log = "0.4"
 prost = "0.13"

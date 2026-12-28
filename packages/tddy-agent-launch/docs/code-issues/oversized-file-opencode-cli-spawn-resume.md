@@ -22,6 +22,7 @@ operator ruling defers all splits in this streak) — **unclaimed**
 | 2026-12-20 | 584 → 594 | #1270 (host-level launch script store, operator decision B): the resume derives its tddy home from the session dir and reads the gate and worktree scripts from the host-level store, failing on a store error. 584 is `origin/master` `c99b4d94`. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 | 2026-12-21 | 598 → 605 | the supervised start-as-user fix: the resume resolves the session user's shell and passes it to the mint and the slot-file/pointer step. 598 is `origin/master` `3a2e81633`. Not split: unclaimed, under the operator's standing deferrals; the growth is flagged to the orchestrator for consent |
 | 2026-12-26 | 608 → 612 | **worse** by 4: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
+| 2026-12-26 | 607 | **better** by 5 (612 → 607): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 
 ## What would close it
 

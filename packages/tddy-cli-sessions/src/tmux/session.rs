@@ -95,7 +95,7 @@ impl AgentTmuxStart<'_> {
     /// either way.
     pub async fn start(
         self,
-        users_shell: Option<&dyn tddy_remote_shell::RemoteShell>,
+        users_shell: Option<&dyn tddy_remote_shell_api::api::RemoteShell>,
     ) -> Result<u32, TmuxError> {
         if let Some(shell) = users_shell {
             return start_agent_tmux_session_via_shell(shell, &self).await;
@@ -131,7 +131,7 @@ impl AgentTmuxStart<'_> {
 /// daemon is an unprivileged service user that may not change ownership. Secrets travel over the
 /// shell's stdin, never on an argv. A start that fails removes the file through the shell itself.
 pub async fn start_agent_tmux_session_via_shell(
-    shell: &dyn tddy_remote_shell::RemoteShell,
+    shell: &dyn tddy_remote_shell_api::api::RemoteShell,
     start: &AgentTmuxStart<'_>,
 ) -> Result<u32, TmuxError> {
     let AgentTmuxStart {
@@ -173,12 +173,12 @@ pub async fn start_agent_tmux_session_via_shell(
 /// Remove a pane environment file written through `shell`, best-effort: the start's own error is
 /// the one the caller reports.
 async fn remove_env_file_through_shell(
-    shell: &dyn tddy_remote_shell::RemoteShell,
+    shell: &dyn tddy_remote_shell_api::api::RemoteShell,
     env_file: &Path,
 ) {
     let quoted = format!("'{}'", env_file.to_string_lossy().replace('\'', r"'\''"));
     let _ = shell
-        .exec(tddy_remote_shell::ExecRequest::new(format!(
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(format!(
             "rm -f -- {quoted}"
         )))
         .await;

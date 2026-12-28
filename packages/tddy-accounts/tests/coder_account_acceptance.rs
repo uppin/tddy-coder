@@ -22,7 +22,7 @@ use tddy_credentials::{
     AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
 };
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::accounts::{
+use tddy_service_interface::proto::accounts::{
     AccountSummary, AccountsService, ConnectCoderAccountRequest, ListAccountsRequest,
 };
 

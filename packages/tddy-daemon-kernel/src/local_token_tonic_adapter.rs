@@ -5,12 +5,12 @@
 
 use std::sync::Arc;
 
-use tddy_github::{GitHubUser, SessionTokenSigner};
+use tddy_github_session_token::{GitHubUser, SessionTokenSigner};
 use tonic::transport::server::UdsConnectInfo;
 
 use crate::config::DaemonConfig;
-use tddy_service::proto::local_token::{MintLocalTokenRequest, MintLocalTokenResponse};
-use tddy_service::proto::tonic_local_token::local_token_service_server::LocalTokenService as TonicLocalTokenService;
+use tddy_service_interface::proto::local_token::{MintLocalTokenRequest, MintLocalTokenResponse};
+use tddy_service_interface::proto::tonic_local_token::local_token_service_server::LocalTokenService as TonicLocalTokenService;
 
 /// Maps a peer uid (from SO_PEERCRED) to its OS username.
 pub type UidToUsername = Arc<dyn Fn(u32) -> Option<String> + Send + Sync>;

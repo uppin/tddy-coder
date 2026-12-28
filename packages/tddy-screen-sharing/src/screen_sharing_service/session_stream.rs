@@ -17,11 +17,11 @@ use crate::bridge_config::screenshare_track_name;
 use log::error;
 use tddy_rpc::Status;
 
-use tddy_service::proto::screen_sharing::StartStreamResponse;
+use tddy_service_interface::proto::screen_sharing::StartStreamResponse;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::screen_sharing::StartStreamRequest;
+use tddy_service_interface::proto::screen_sharing::StartStreamRequest;
 
 use tddy_rpc::Request;
 

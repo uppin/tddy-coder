@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use tddy_github::trunk_feed::RepoSlug;
+use tddy_github_api::api::trunk_feed::RepoSlug;
 
 use crate::feed::FeedMemory;
 use crate::in_flight::{FlightGuard, InFlight};

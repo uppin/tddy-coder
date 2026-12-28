@@ -22,7 +22,7 @@
 use std::collections::BTreeMap;
 
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
-use tddy_service::proto::screen_sharing::{Protocol, ScreenSharingTarget};
+use tddy_service_interface::proto::screen_sharing::{Protocol, ScreenSharingTarget};
 
 /// The provider every screen-sharing credential is stored under.
 ///

@@ -10,7 +10,7 @@ use std::path::Path;
 
 use tddy_session_agents::peer_session_answer::peer_has_no_such_session;
 
-use tddy_service::proto::session::DeleteSessionRequest;
+use tddy_service_interface::proto::session::DeleteSessionRequest;
 
 use crate::split_ports::SplitSessions;
 use crate::split_start::SplitStartFailure;
@@ -80,7 +80,7 @@ impl SplitSessions {
         session_id: &str,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let Ok(meta) = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) else {
+        let Ok(meta) = read_session_metadata_on(&*self.fs, &session_dir) else {
             return Ok(());
         };
         let Some((codebase_daemon, codebase_session)) =
@@ -116,7 +116,7 @@ impl SplitSessions {
         session_token: &str,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let Ok(meta) = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) else {
+        let Ok(meta) = read_session_metadata_on(&*self.fs, &session_dir) else {
             return Ok(());
         };
         let Some((codebase_daemon, codebase_session)) =

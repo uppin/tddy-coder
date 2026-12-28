@@ -183,7 +183,7 @@ async fn a_mint_starts_from_the_base_set_of_the_daemons_environment_plus_its_lau
 async fn a_minted_conversation_on_a_target_is_minted_through_its_shell() {
     // Given — a target whose shell answers `create-chat` with a bare chat id, and an agent whose
     // resolved binary is a path of this host that does not exist there
-    let target = tddy_remote_shell::InMemoryShell::new("devbox");
+    let target = tddy_remote_shell_testing::InMemoryShell::new("devbox");
     target.answers_when(|request| {
         request.command.contains("create-chat").then(|| {
             tddy_remote_shell::ExecOutput::succeeded("0b9e7c1a-2d4f-4a6b-8c3e-5f7a9b1d2e4c\n")
@@ -241,8 +241,8 @@ const CHAT_MINTED_AS_THE_USER: &str = "5d0c9a3e-7b1f-4e26-9a84-c3f2e1d0b7a6";
 
 /// A shell of the session's OS user on this host that answers `create-chat` with
 /// [`CHAT_MINTED_AS_THE_USER`] and records every command it is asked to run.
-fn the_users_shell() -> tddy_remote_shell::InMemoryShell {
-    let shell = tddy_remote_shell::InMemoryShell::new("os-user");
+fn the_users_shell() -> tddy_remote_shell_testing::InMemoryShell {
+    let shell = tddy_remote_shell_testing::InMemoryShell::new("os-user");
     shell.answers_when(|request| {
         request.command.contains("create-chat").then(|| {
             tddy_remote_shell::ExecOutput::succeeded(format!("{CHAT_MINTED_AS_THE_USER}\n"))
@@ -604,6 +604,7 @@ fn a_host_launch_of_an_agent_declaring_hooks_renders_its_hooks_file_and_appended
 
     // When
     let rendered = render_host_launch_slots(
+        &tddy_fs_testing::DiskFs,
         &agent,
         worktree.path(),
         session_dir.path(),
@@ -677,7 +678,7 @@ fn wired_as_a_child_of(
         orchestrator_agent: None,
     };
     crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
-        fs: &tddy_fs::DiskFs,
+        fs: &tddy_fs_testing::disk_fs(),
         spec,
         tddy_tools_path: "/usr/bin/tddy-tools",
         config: &tddy_daemon_kernel::config::DaemonConfig::default(),
@@ -737,7 +738,7 @@ fn a_codex_session_gets_a_hook_token_and_own_session_pointer_without_notify_prom
     // When it is wired as an ordinary local CLI session
     let wiring =
         crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::disk_fs(),
             spec: &codex,
             tddy_tools_path: "/usr/bin/tddy-tools",
             config: &tddy_daemon_kernel::config::DaemonConfig::default(),

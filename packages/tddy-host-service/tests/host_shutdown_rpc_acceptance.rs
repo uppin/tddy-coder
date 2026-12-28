@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::coder_lifecycle::CoderHostLifecycle;
 use tddy_host_service::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
@@ -18,9 +18,9 @@ use tddy_host_service::host_lifecycle::{
 };
 use tddy_host_service::test_util::{a_deadline, test_config, test_user_resolver, TEST_TOKEN};
 use tddy_host_service::HostServiceImpl;
-use tddy_remote_shell::CoderWorkspaceRef;
+use tddy_remote_shell_api::api::CoderWorkspaceRef;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostService, SetHostShutdownRequest,
 };
 

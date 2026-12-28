@@ -2,19 +2,25 @@
 
 Product contract: [Sandbox builder § Declared tools](../../../docs/ft/coder/sandbox-builder.md#declared-tools).
 
+The vocabulary a caller of a declared tool names — every module below except `tool/registry.rs` and
+`ProcessToolHost` — is the interface built from the `api/` directory (`tddy_actions_api`,
+re-exported by the crate); the `ToolHost` port is the contract part
+[`tddy-actions-contract`](../../contract/README.md). Paths below name the files as they sit in
+`api/` (`api/tool/…`) and `src/` (`src/tool/…`).
+
 | Module | Holds |
 |---|---|
-| `tool/def.rs` | `ToolDef { schema_version, id, summary, binary: ToolBinary { command, env, target: Option<TargetBinary { target, path }> }, deps, reads, run: Option<RunSection>, extensions: BTreeMap<String, serde_yaml::Value>, network, home, files, secrets, policy }` — serde, `deny_unknown_fields` (`run`, `extensions` and the five sandbox sections default to empty); `ToolDef::parse(file, yaml)` checks `schema_version == 1` |
-| `tool/run.rs` | `RunSection { transport, argv: Vec<ArgvItem>, env }`, `Transport::{Pty, Stdio}`, `ArgvItem::{Lit, When { if_, then, else_ }, Splice { splice }}` (untagged) |
-| `tool/template.rs` | `TemplateParams` (`with`, `with_opt`, `with_flag`, `with_list`) and `render_argv(&RunSection, &ResolvedTool, &TemplateParams)` |
-| `tool/extensions.rs` | `ExtensionOwner` — `name()` and `validate(tool_id, section)` |
-| `tool/registry.rs` | `ToolRegistry` — `builtin()` (embedded `BUILTIN_TOOLS`), `from_embedded(sources)`, `load(builtin, overrides_dir)`, `load_with_owners(builtin, overrides_dir, owners)`, `get`, `origin`, `ids`, `resolve_closure(ids, host)`; `BUILTIN_SUPPORT_TOOLS` (`tddy-tools.yaml`) |
-| `tool/resolve.rs` | `ToolHost` (env, `PATH` dirs, executable check, canonicalize, `target_output(&TargetBinary) -> Option<PathBuf>` — a default answering `None`), `ProcessToolHost::new(fs)`, `ResolvedTool { id, command, binary, reads }` |
-| `tool/home.rs` | `HomeSection::{Persistent { key }, Path { path }, Session}` (tag `kind`, lowercase; default `Session`). `Path` (`#agent-tools 19/19`) is an operator's own absolute directory, mounted read-write; `ToolDef::parse` refuses a relative one, naming the file and the path |
-| `tool/files.rs` | `FileItem::{SeedOnce { from_host, to }, Mirror { from_host, to }, Overlay { env, value }}` (tag `kind`, kebab-case). `from_host` is relative to the host user's home, `to` to the tool's; an overlay `value` may name `{home}` and `{tmp}` |
-| `tool/secrets.rs` | `SecretItem { env, source: SecretItemSource, when: Option<RouteGuard> }`, `SecretItemSource::{HostEnv { var }, HostFile { path }}` (tag `kind`, kebab-case), `RouteGuard::{Unrouted, Routed}` |
-| `tool/policy.rs` | `PolicySection { jit, fork, exec_paths, sysctl_read }`, every field defaulting to no allow |
-| `tool/error.rs` | `ToolError` — `Parse`, `DuplicateId`, `UnknownDep`, `DepCycle`, `UnknownTool`, `Unresolvable`, `DuplicateCommand`, `UnknownExtension`, `ExtensionRejected`, `UnboundPlaceholder`, `Io` |
+| `api/tool/def.rs` | `ToolDef { schema_version, id, summary, binary: ToolBinary { command, env, target: Option<TargetBinary { target, path }> }, deps, reads, run: Option<RunSection>, extensions: BTreeMap<String, serde_yaml::Value>, network, home, files, secrets, policy }` — serde, `deny_unknown_fields` (`run`, `extensions` and the five sandbox sections default to empty); `ToolDef::parse(file, yaml)` checks `schema_version == 1` |
+| `api/tool/run.rs` | `RunSection { transport, argv: Vec<ArgvItem>, env }`, `Transport::{Pty, Stdio}`, `ArgvItem::{Lit, When { if_, then, else_ }, Splice { splice }}` (untagged) |
+| `api/tool/template.rs` | `TemplateParams` (`with`, `with_opt`, `with_flag`, `with_list`) and `render_argv(&RunSection, &ResolvedTool, &TemplateParams)` |
+| `api/tool/extensions.rs` | `ExtensionOwner` — `name()` and `validate(tool_id, section)` |
+| `src/tool/registry.rs` | `ToolRegistry` — `builtin()` (embedded `BUILTIN_TOOLS`), `from_embedded(sources)`, `load(builtin, overrides_dir)`, `load_with_owners(builtin, overrides_dir, owners)`, `get`, `origin`, `ids`, `resolve_closure(ids, host)`; `BUILTIN_SUPPORT_TOOLS` (`tddy-tools.yaml`) |
+| `src/tool/resolve.rs` + `contract/src/lib.rs` + `api/tool/resolve.rs` | `ToolHost` (env, `PATH` dirs, executable check, canonicalize, `target_output(&TargetBinary) -> Option<PathBuf>` — a default answering `None`) in the contract part; `ResolvedTool { id, command, binary, reads, network }` in the interface; `ProcessToolHost::new(fs)` in the implementation |
+| `api/tool/home.rs` | `HomeSection::{Persistent { key }, Path { path }, Session}` (tag `kind`, lowercase; default `Session`). `Path` (`#agent-tools 19/19`) is an operator's own absolute directory, mounted read-write; `ToolDef::parse` refuses a relative one, naming the file and the path |
+| `api/tool/files.rs` | `FileItem::{SeedOnce { from_host, to }, Mirror { from_host, to }, Overlay { env, value }}` (tag `kind`, kebab-case). `from_host` is relative to the host user's home, `to` to the tool's; an overlay `value` may name `{home}` and `{tmp}` |
+| `api/tool/secrets.rs` | `SecretItem { env, source: SecretItemSource, when: Option<RouteGuard> }`, `SecretItemSource::{HostEnv { var }, HostFile { path }}` (tag `kind`, kebab-case), `RouteGuard::{Unrouted, Routed}` |
+| `api/tool/policy.rs` | `PolicySection { jit, fork, exec_paths, sysctl_read }`, every field defaulting to no allow |
+| `api/tool/error.rs` | `ToolError` — `Parse`, `DuplicateId`, `UnknownDep`, `DepCycle`, `UnknownTool`, `Unresolvable`, `DuplicateCommand`, `UnknownExtension`, `ExtensionRejected`, `UnboundPlaceholder`, `Io` |
 | `tools/*.yaml` | built-in definitions (`rg.yaml`, and the support tool `tddy-tools.yaml`), embedded with `include_str!` |
 
 ## Rules
@@ -39,7 +45,7 @@ Product contract: [Sandbox builder § Declared tools](../../../docs/ft/coder/san
 - **Extensions** are checked by `load_with_owners` after the merge, so an override's section is what
   is validated. An unclaimed key is `UnknownExtension` and a refused section is `ExtensionRejected`,
   both naming the tool's file. `from_embedded` validates ids and deps only.
-- **`network:`** (`tool/network.rs`): `NetworkSection { egress: Egress::{None, Any, Hosts}, oauth_inbound }`,
+- **`network:`** (`api/tool/network.rs`): `NetworkSection { egress: Egress::{None, Any, Hosts}, oauth_inbound }`,
   absent means `none`. `HostPattern::parse` validates `host[:port]` / `*.domain[:port]` (port default
   443, lowercased); a bad pattern refuses the load naming the tool. `Egress` has hand-written serde
   because serde_yaml 0.9 reads a derived enum only as a YAML tag, never as `{ hosts: [...] }`.
@@ -53,4 +59,5 @@ Product contract: [Sandbox builder § Declared tools](../../../docs/ft/coder/san
   `tddy-sandbox-recipes::tool_grants`.
 
 Tests: `tests/tool_registry_acceptance.rs`, `tests/tool_resolve_unit.rs` (fixture `ToolHost` in
-`tests/support/`), `tool::template::tests` (the template grammar).
+`tests/support/`), `api::tool::template::tests` (the template grammar, run by the interface's
+`api-unit` target).

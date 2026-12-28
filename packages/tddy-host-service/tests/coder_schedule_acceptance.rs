@@ -13,13 +13,13 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_lifecycle::{CoderHostLifecycle, MAX_EXTEND_BY_MS};
 use tddy_host_service::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
 use tddy_host_service::coder_workspaces::CoderCredentials;
 use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, LifecycleOp};
 use tddy_host_service::test_util::{a_deadline, now_unix_ms};
-use tddy_remote_shell::CoderWorkspaceRef;
+use tddy_remote_shell_api::api::CoderWorkspaceRef;
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const WS_ID: &str = "0f7e2b8c-1b7a-4b6e-9a11-3c2d1e0f9a88";

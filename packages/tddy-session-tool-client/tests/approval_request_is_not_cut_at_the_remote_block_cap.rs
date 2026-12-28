@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use prost::Message as _;
 use tddy_rpc::{RpcClientTransport, Status};
-use tddy_service::proto::exec_tools::ApprovalResponse;
+use tddy_service_interface::proto::exec_tools::ApprovalResponse;
 use tddy_session_tool_client::{
     request_approval_via_rpc_transport, request_approval_within, SessionToolEnvelope,
     MAX_REMOTE_BLOCK_MS,

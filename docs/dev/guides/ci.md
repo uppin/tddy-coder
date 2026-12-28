@@ -5,26 +5,85 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 
 ## What runs today
 
-**Since 2026-12-27 CI checks only the changed Rust code** (operator decision), in three jobs of `bazel.yml`:
+**CI lints the changed Rust code, and builds and tests it and what depends on it** (operator decisions of 2026-12-27
+and 2026-12-28), in three steps of `bazel.yml`:
 
 1. **`Compile changed Rust code`** selects the changed crates (`scripts/bazel-affected.ts --changed-out`) and compiles
    everything their lint and tests need: their libraries, and every dependency, third-party crates and macros included
    (`bazel/lint_prerequisites.bzl`). It builds no program. All of it goes into one entry of the Actions cache.
-2. **`Lint changed Rust code`** starts from that entry and runs Clippy and rustfmt.
-3. **`Test changed Rust code`** starts from it too, at the same time, on a runner of its own. It links the program of
-   each test it runs, and the programs those tests start. A test's program is deleted as soon as the test is done:
-   together they take about 73 GB.
+2. **`Lint changed Rust code (kof6)`** starts from that entry and runs Clippy and rustfmt, in up to six jobs, each on a
+   runner of its own ([the shards](#the-shards)).
+3. **`Test changed Rust code (kof6)`** starts from it too, at the same time, also in up to six jobs. A job links
+   the program of each test it runs, and the programs those tests start. A test's program is deleted as soon as the
+   test is done: together they take about 73 GB.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
-and a test alone when only it changed. Everything is selected when the module, the flags, `bazel/`, the root manifests
+and a test alone when only it changed. A file that Rust targets read without compiling it as a source counts for each
+of them, whatever it is called: a prompt compiled in with `include_str!`, a `.proto`, a fixture, the `install` script.
+Bazel's own list of inputs decides that, so a pull request is "documentation only" for these checks when no Rust target
+reads what it changed. **A target that depends on a changed one, however indirectly, is built and, when it is
+a test, run. It is not linted.** The dependents follow from the changed targets, not from the changed files, so a test
+that only reads a crate's files is not one of them. A crate's tests, its documentation and its Markdown outside `src/`
+have no dependents. Everything is selected when the module, the flags, `bazel/`, the root manifests
 or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
-the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
+the last commit whose own run passed, so it also covers the commits whose runs were cancelled for a newer one.
 
-The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those jobs, in this order. With no
-Rust change they pass. When the compile job fails, the other two never start and all three checks are red. A test that
-does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no
-longer compiles, and a link error in a program no test starts. **Linted but neither linked nor run:** end-to-end tests
-(tag `e2e`: `tddy-e2e`, and test files named so) and tests that need something of the host (tag `external`).
+**An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built
+and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it.
+The libraries of the program are compiled once, in the first step.
+
+**The check `Release build`** (`.github/workflows/release-e2e.yml`) is not one of the ruleset's required checks,
+and it runs beside these steps on every ready pull request and every push to `master`: it builds the binaries that
+ship, with `-c opt`. On `master` it always builds, on both platforms. On a pull request it builds only x86_64, and only
+when the change reaches a shipped binary: `scripts/release-scope.ts` asks `changedScope` (above) whether the change can alter every
+target, reaches a program of the sets `release` or `dist` of `bazel/binaries.tsv` or the `echo_server` example, or
+is one of the check's own files. The build keeps a cache of its own ([What a run keeps](#what-a-run-keeps)).
+
+**The check `E2E rig build`** runs beside `Release build`, and neither waits for the other: it builds the e2e
+rigs (packages/tddy-e2e/{coder,livekit,screen}), the test programs that start the shipped program `tddy-coder`
+from outside, the same way (`-c opt`, `scripts/bazel-e2e.sh`). On `master` it always builds. On a pull request it
+builds only when the change reaches a rig or the program the rigs start — the same `changedScope` selection, a rig
+being an ordinary dependent of the program — or one of the check's own files. It is not one of the ruleset's
+required checks.
+
+The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
+`Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
+compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
+`Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Never run:** tests that need
+something of the host (tag `external`), the LiveKit suite of the e2e rigs among them. Changed ones are linted. Those that
+depend on a change are linked in the test jobs, and so are programs, because nothing else shows that they still compile.
+
+**A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
+commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
+required names, in red, and they block nothing: the other run decides. A commit that has only a cancelled run cannot
+merge, because its required checks are missing. Start its run again (`gh run rerun <id>`). A job that ran into its time limit
+may count as cancelled too. The required check `Generated code` (`ci.yml`) behaves the same way.
+
+**On `master` a newer commit takes over from the one being tested.** Its run starts at once and compiles after the older
+run's compile job, which is never cancelled, because only a finished one saves the cache. Then each of its test and lint
+shards cancels the same shard of the older run and starts from the results that shard saved. The older run ends as
+cancelled, not red. **A red run on `master` can be about any commit since the last one whose own run passed.** The
+summary of the red check links that range and lists its commits.
+
+On a draft that is not built, the jobs of the required checks are skipped, and GitHub shows the name of a skipped job unevaluated: the
+checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
+
+### The shards
+
+The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
+`changed-targets.txt` has the changed targets, `changed-tests.txt` the tests that run, and `linked-dependents.txt` the
+programs and host tests that are only linked. It then deals the first list to six shards of the lint and the other two
+to six shards of the tests (`scripts/bazel-changed-shards.ts`), and starts a job for each shard that got a target.
+
+- **The shard of a target follows from its label alone** (its SHA-256 modulo 6). So it stays in its shard in every run,
+  whatever else changed, and the shard finds its result in the entry it saved before.
+- **The targets of one crate are spread over all shards,** because most changes touch few crates. The split is by number
+  of targets, not by duration: for the tests, linking the programs takes longer than running them.
+- **Every shard of the lint first shows that the lint can fail** (`bazel-lint.sh --canaries`), which takes a minute.
+- **To change the number,** change `--of 6` in the compile job. The number is in the names of the shards and of their
+  entries, so the new shards start without results.
+
+### What a run keeps
 
 **The cache entries** (`bazel-changed-v2-…`) are one per run: the key ends in the run's id. The compile job starts from
 two of them, and compiles only what neither holds:
@@ -44,22 +103,45 @@ two of them, and compiles only what neither holds:
   used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request. If
   the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
 
-**The lint and the tests keep their results too** (`bazel-changed-v2-…-lint-…` and `-tests-…`), added up over the runs
-in the same way. So a run repeats only what failed or changed:
+**The lint and the tests keep their results too** (one entry for each shard, such as
+`bazel-changed-v2-…-lint-3of6-…` and `-tests-3of6-…`), added up over the runs
+in the same way. A shard starts from `master`'s entry of the same shard and its own newest one of the pull request. So a run repeats only
+what failed or changed:
 
 - **Changed means: any file of the crate, or something it depends on.** The tests of a crate have all its files as
   inputs, so one changed file runs all of that crate's tests again.
 - **The programs of the tests are not kept,** only their digests: together they take about 73 GB. Bazel finds the pass of
   a test by the digest, and links a program again only when its test has to run (`--rewind_lost_inputs`).
 - **A failure is never kept.** Bazel stores only what succeeded, and no test is tried twice.
-- **A flaky test does not turn into a pass.** A test that passes with exactly the inputs it failed with before is named in
-  a warning on the job, and its pass is not kept: it runs in every run until its inputs change. A flaky test that passed
-  the first time is not noticed. The push to `master` runs it again, because a pull request's results are not `master`'s.
+- **A flaky test is red.** A test that passes with exactly the inputs it failed with in an earlier run of the pull request
+  or of `master` fails `Test changed Rust code`. The error names the test and both runs. Its pass is not kept, so it
+  runs, and is red, in every run until its inputs change: fix its race. If the failure came from the runner itself, such
+  as a full disk, delete the entry it is remembered in (`gh cache delete <key>`).
+- **What this does not notice:** a flaky test that passes the first time, and a failure in a run that was cancelled. The
+  push to `master` runs the test again, because a pull request's results are not `master`'s.
 
 The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
 only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.
 
-Every other check on this page is switched off, and comes back one PR at a time
+**The check `Release build` keeps a cache of its own** (entries `bazel-changed-v2-…-release-…`), one per run like
+the ones above. Its build job starts from the newest entry of `master` and, on a pull request, from its own branch's
+newest one, saves what it used or built — a failed or cancelled pull-request run saves too, on `master` only a whole
+build — and drops the oldest results above 8 GB. Nothing reads these entries but the release build.
+
+**The e2e rigs keep a cache of their own** beside it (entries `bazel-changed-v2-…-rigs-…`), the same way: the `rigs`
+job of the check starts from `master`'s and its branch's newest entry, saves what it used or built, and drops the
+oldest results above 8 GB. Nothing reads these entries but the rig build.
+
+**Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one
+(`scripts/bazel-cache.ts results-retention`): the newest entry of each kind stays for `master`, for every open pull
+request and for every branch, and a closed pull request or a deleted branch keeps none.
+
+**The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
+the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
+result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.
+
+Every check on this page but the changed-code steps, the CI script tests and `Release build` is
+switched off, and comes back one PR at a time
 ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
 they are when switched on. To run them on a branch, start the workflow by hand:
 
@@ -71,8 +153,8 @@ gh workflow run ci.yml --ref <branch> -f disabled_checks=true    # also bazel.ym
 
 ## The checks
 
-Every pull request that is **ready for review** gets the checks in the table, plus the arm64 build
-described below. A **draft** PR builds nothing until it is marked ready or someone comments `#forcebuild` —
+Every pull request that is **ready for review** gets the checks in the table. A **draft** PR builds nothing until
+it is marked ready or someone comments `#forcebuild` —
 see [Draft PRs](#draft-prs). The
 test checks publish a **test count**, not just a colour, so a red check names the
 tests that failed. **Bazel builds the Rust**: the required `Rust tests` and `Rust lint` checks are
@@ -80,19 +162,21 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 
 | Check | What it runs | Cold-cache time |
 |-------|--------------|-----------------|
-| `Rust build`, `Rust tests`, `Rust lint` | the results of the three jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
+| `Rust build`, `Rust tests`, `Rust lint` | the results of the jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
 | `Rust tests (all shards)` | off: the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`; see [Bazel check](#bazel-check) | |
-| `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the shipped and deployment binaries and `echo_server` of `bazel/binaries.tsv`, built with Bazel (`ci.yml`) | 20 min |
-| `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 37 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
-| `Generated code` | `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
+| `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
+| `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
+| `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
+| `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
+| `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web build` | every web workspace package's `build:ci` (`web.yml`); see [Web checks](#web-checks) | |
 | `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
 
-**`Rust build` runs first, and the workflows that download its artifacts wait on it**: the VM chain
-leg installs its `tddy-dist` deployment set, the snapshot packaging and desktop jobs collect the
-release set, and a web-only PR's web shards stage binaries from the snapshot it feeds. The suites
+**`Rust build (shipped)` builds the deployment set the VM chain leg installs**; the shipped binaries the snapshot
+packaging and desktop jobs collect come from the check `Release build`, and a web-only PR's web shards stage
+binaries from the snapshot that check feeds. The suites
 that exec a workspace binary by path reach it through
 [`tddy-workspace-bins`](../../../packages/tddy-workspace-bins/src/lib.rs)
 (`workspace_bin` / `workspace_example` / `built_workspace_bin`), which resolves the profile
@@ -122,7 +206,7 @@ the list with its crate's next PR, and the shard that builds the crate runs it �
 no filterset, no skip list.
 
 **The LiveKit suites are the check `Rust LiveKit e2e tests`** of this workflow, one shared server
-for the leg ([The shared LiveKit server](#the-shared-livekit-server)). The check runs the 37
+for the leg ([The shared LiveKit server](#the-shared-livekit-server)). The check runs the 36
 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, the testkit's own
 suite, and the daemon, session-lifecycle and worktree-service suites — through
 `scripts/bazel-livekit.sh`, which selects its suites from those lists
@@ -179,8 +263,8 @@ classifier is consulted only for PRs.
 | Mode | When | What runs |
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
-| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs skipped and the web shards staging their Rust binaries from the `snapshot` release |
-| `docs-only` | every changed path is `docs/**` or a `*.md` file | `Generated code` and `Web lint` only — the Rust jobs, `Web build`, the `Web tests` shards and `Storybook build` all skip |
+| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped and the web shards staging their Rust binaries from the `snapshot` release |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards and `Storybook build` all skip |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
 CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
@@ -198,7 +282,7 @@ mode always re-runs the whole gate it gates. The classification is pinned per tr
 Some paths inside a web package belong to Rust, so a change to one (edit, deletion or rename) is `full`:
 
 - everything inside a Cargo workspace member (the root `Cargo.toml` `members`), such as
-  `packages/tddy-desktop/src-tauri`. A `.md` file there is still documentation;
+  `packages/tddy-desktop/src-tauri`, its `.md` files included, because a crate can compile one in;
 - the fixtures and manifests that Rust tests read, listed in `RUST_TEST_INPUTS` (`scripts/ci-web-only.ts`);
 - any `BUILD.bazel`.
 
@@ -224,19 +308,17 @@ web PR cannot change a proto, a Rust RPC or the generated contract a binary serv
 master itself tests after merge. The rolling release is deliberate; no base-pinned snapshot is
 fetched.
 
-**Reading a web-only PR's checks.** The skipped Rust checks (`Rust tests`, `Rust lint`, `Rust
-build`, the LiveKit leg, the arm64 build, the Bazel shards, the VM suites) report as **skipped**,
-and GitHub counts a skipped
-check as satisfied — that is the accepted trade, not an accident. Green on a web-only PR means:
-`Generated code` and the web checks passed, and the Rust jobs did not run because the diff could
-not have changed a Rust outcome. A change that later touches a Rust path flips the mode back to
-`full` and everything runs again.
+**Reading a web-only PR's checks.** `Rust tests`, `Rust lint` and `Rust build` do not follow the mode. Their compile
+job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The jobs that do
+follow the mode (the LiveKit leg, the Bazel shards, the VM suites) report as **skipped**, and GitHub
+counts a skipped check as satisfied. The check `Release build` does not follow the mode either: on a
+web-only pull request the change reaches no shipped binary, so it passes without building.
 
 ## Bazel check
 
 `.github/workflows/bazel.yml` is where the Rust checks live: Bazel is the only thing that builds
 this repository's Rust, and the workflow carries the three names the `master` ruleset requires:
-**`Rust build`**, **`Rust tests`** and **`Rust lint`**, the results of its three jobs for the changed Rust code
+**`Rust build`**, **`Rust tests`** and **`Rust lint`**, the results of its jobs for the changed Rust code
 ([What runs today](#what-runs-today)). They run on every ready pull request and on every push to `master`. A red one
 blocks a merge. The other jobs in this table are switched off.
 
@@ -254,7 +336,7 @@ blocks a merge. The other jobs in this table are switched off.
   everything. `#forcebuild` dispatches it too, on a draft's head.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
-  build install only `pkg-config`, `zsh`, and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
+  build install only `pkg-config` and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
   `tddy-desktop` builds and tests there too, against a sysroot of its own that Bazel assembles from pinned packages
   ([bazel.md § The desktop sysroot](bazel.md#the-desktop-sysroot)); no job installs a GTK or WebKit package.
 - **What**: on a pull request, the diff runs from the merge-base with `origin/master` to the head —
@@ -311,13 +393,13 @@ blocks a merge. The other jobs in this table are switched off.
   filled the runner's disk (108 GB free after the reclaim, full at action 12,172 of 12,751), so every run compiles
   every action it selects. The logs print `df -h /` before and after each build.
 - **Concurrency**: a new push to a pull request cancels the run in flight — the older result is worthless once the
-  branch moves. `master` runs queue instead, since each is the one that saves.
+  branch moves. On `master` a newer commit takes over from the one being tested ([What runs today](#what-runs-today)).
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
 `scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/rust-tests-ci.test.ts`,
-`scripts/ci-status.test.ts`, `scripts/bazel-release-check.test.ts` and `scripts/bazel-lint.test.ts`; the
-splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
-*CI script tests*.
+`scripts/superseded-master-ci.test.ts`, `scripts/ci-status.test.ts`, `scripts/bazel-release-check.test.ts` and
+`scripts/bazel-lint.test.ts`; the splitter and the report by `scripts/bazel-shards.test.ts` and
+`scripts/bazel-junit.test.ts`. All run in *CI script tests*.
 
 ## Generated code
 
@@ -363,6 +445,18 @@ scripts/generated-code.sh check --show-diff     # + the full diff of each stale 
 scripts/generated-code.sh write packages/tddy-web   # regenerate one package in place
 bun run --filter tddy-web generate              # the same thing, from the package
 ```
+
+On a host without nix, both halves of `Generated code` that need no build — the
+CI script tests and this check — run with the same tool versions:
+
+```bash
+scripts/run-ci-script-checks.sh            # both halves; `script-tests` or `generated-code` for one
+```
+
+The script installs `bun` and the tools `bun.lock` names from the private npm
+registry into `${XDG_CACHE_HOME:-$HOME/.cache}/tddy/ci-script-tools/<key>`, so a
+run needs no repository `node_modules` (`vite-prebundle.test.ts` is reported as
+not run without one) and a second run installs nothing.
 
 `buf` and `protoc-gen-es` come from `node_modules/.bin`, pinned by `bun.lock`.
 The nix shell also carries a `buf`, deliberately not used: a second version would
@@ -536,10 +630,10 @@ needs it.
 
 ### arm64
 
-`Rust build (arm64)` builds the same binaries with Bazel on `ubuntu-24.04-arm`.
-Native, not emulated: Bazel builds for the host it runs on, and GitHub's arm64
-Linux runners are free for public repositories. `bazel.yml` runs on x86_64 only,
-so no Bazel cache is saved for arm64 and this job downloads its toolchain and
+The aarch64 half of the shipped binaries is built natively, as the second leg of the `Release
+build` job's matrix (`release-e2e.yml`, on `ubuntu-24.04-arm`). Native, not emulated: Bazel builds
+for the host it runs on, and GitHub's arm64 Linux runners are free for public repositories. Bazel's
+repository cache (`bazel.yml`) is written on x86_64 only, so this leg downloads its toolchain and
 crates on every run.
 
 It builds and nothing more, because **an arm64 hosted runner has no `/dev/kvm`
@@ -597,14 +691,18 @@ number is brought up to date. A false green is worse than a red one.
 
 The `Rust LiveKit e2e tests` leg runs the whole LiveKit set through `scripts/bazel-livekit.sh`, which
 owns the server: with `LIVEKIT_TESTKIT_WS_URL` set it uses that server and leaves it running; without
-it, the script starts one with `scripts/livekit-ci-server.sh` and stops it on every exit, a failed run
-included. `start` runs the pinned image, waits for the Twirp API (bounded by
+it, the script starts one of its own with `scripts/livekit-ci-server.sh` and stops it on every exit, a
+failed run included. `start` runs the pinned image, waits for the Twirp API (bounded by
 `LIVEKIT_CI_READY_TIMEOUT_SECS`, default 60; on timeout it prints the URL and the container's logs and
 fails), and appends `LIVEKIT_TESTKIT_WS_URL` to the file `$GITHUB_ENV` names, so `LiveKitTestkit::start()` reuses it
-instead of launching a container. Each of the three ports (7880 signalling, 7881 ICE/TCP, 7882
-ICE/UDP) is published on the same number inside and outside the container, because LiveKit embeds
-its container ports in ICE candidates. `stop` is safe to run twice. The Bazel shards start no
-server: only this check and a developer run one.
+instead of launching a container. Each of the three ports (signalling, ICE/TCP, ICE/UDP) is published on the same
+number inside and outside the container, because LiveKit embeds its container ports in ICE candidates.
+
+**Runs on one host do not share a server.** `start` draws a random block of three ports for each run, draws again
+when Docker reports it taken, and records the id of the container it created in the same file. `stop` removes that
+id and nothing else, so it is safe to run twice, after a failed start, and beside the runs of other worktrees.
+
+The Bazel shards start no server: only this check and a developer run one.
 
 Locally the script is the way in: `scripts/bazel-livekit.sh` — or `scripts/bazel-livekit.sh <label>`
 for one suite — builds the `livekit` targets (`--config=livekit`, four tests at a time against the
@@ -639,7 +737,7 @@ retry either.
 Parallel runs exposed two tests that had only ever passed because they ran alone, both fixed in their
 own packages: `session_agent_remote_acceptance` used one fixed session id, so concurrent fleets met in
 one `session-{id}` room under identical daemon identities and evicted each other; and
-`stdio_remote_control_acceptance` probed its gRPC port on `127.0.0.1` while `tddy-coder` binds
+`stdio_remote_control_acceptance` (now `packages/tddy-e2e/coder/tests/`) probed its gRPC port on `127.0.0.1` while `tddy-coder` binds
 `0.0.0.0`, which on Linux a LiveKit client's WebRTC TCP candidate on another address can already
 hold. **Anything a LiveKit test names on the shared server — a room, a session id that becomes a
 room — must be unique per process**, not just per test inside one process: `#[serial]` orders only
@@ -655,18 +753,21 @@ subdirectory the profile builds into). Every job that compiles or stages
 binaries reads `needs.gate.outputs.profile` and derives its Bazel flags from it;
 only its final binaries leave the jobs:
 
-- `Rust build` and `Rust build (arm64)` run
+- The check `Release build` runs
   `scripts/bazel-bins.sh --profile release` (`bazel build -c opt`) over the
-  `release` and `dist` sets and `echo_server`, stage the deployment and release
-  sets from `target/release`, and upload the set the release pipeline
-  hands on as `tddy-release-x86_64-unknown-linux-gnu` /
-  `tddy-release-aarch64-unknown-linux-gnu` (1-day artifacts). The staged set is
-  exactly what `./install` ships plus `tddy-supervisor`, read from install's
+  `release` and `dist` sets, the desktop app on a release run, and
+  `echo_server`, on `ubuntu-24.04` and
+  `ubuntu-24.04-arm`, and stages the release set from `target/release`: exactly
+  what `./install` ships plus `tddy-supervisor`, read from install's
   `INSTALLED_BINARIES` by `scripts/stage-release-set.sh` (its own tests,
   `scripts/stage-release-set.test.ts`) — the list is never restated in a
-  workflow.
-- The `Rust tests` check runs every target on master: the Bazel shards test in
-  debug, and the release build proves the `-c opt` configuration master ships.
+  workflow — and uploads it as `tddy-release-<triple>` (1-day artifacts) for the
+  snapshot's packaging jobs. On `master` every commit is built, and a push builds
+  everything the snapshot holds: the packaging and desktop jobs run on every
+  release run. The desktop app is built by the build job beside the release
+  binaries — the same command and cache — and the desktop jobs only wrap it.
+- `Rust build (shipped)` (`ci.yml`) builds only the `dist` set in the gate's
+  profile, for the VM tests to install.
 - The web shards build their `tddy-coder` / `echo_server` fixtures with
   `scripts/bazel-bins.sh --profile release` and point the suites at them through
   `TDDY_WORKSPACE_BIN_DIR`.
@@ -678,33 +779,30 @@ the workflow-structure properties above are pinned by
 
 ### Running the release jobs from a branch
 
-Some code runs only with the release profile, which only `master` gets: the
-release build of `Rust build`, `Rust build (arm64)` and the web shards, and the
-snapshot package jobs and snapshot desktop jobs. A pull
-request cannot see that it broke one. A manual run of `ci.yml` or `web.yml`
-takes a `profile` input (`scripts/ci-profile.sh` reads it, on a dispatch only;
+Some code runs only with the release profile: the
+release build of arm64, which only `master` gets, and the web bundle and the snapshot package and
+snapshot desktop jobs, which a pull request skips. A pull
+request cannot see that it broke one. A manual run of `release-e2e.yml` takes a
+`profile` input (`scripts/ci-profile.sh` reads it, on a dispatch only;
 anything but `debug` or `release` fails the gate):
 
 ```
-gh workflow run web.yml --ref <branch> -f profile=release
-gh workflow run ci.yml  --ref <branch> -f profile=release
+gh workflow run release-e2e.yml --ref <branch> -f profile=release
 ```
 
-**Web first.** The desktop jobs embed the web bundle of the latest manual `Web`
-run of the same commit, and only a release run of `Web` uploads one. The pull
-request's own `Web` run is not looked at, so the PR may be marked ready before or
-after.
-
-The run publishes nothing: `snapshot.yml` publishes pushes to `master` only. A
-`ci.yml` run that asks for a profile has a concurrency group of its own, so it
-and the pull request's run do not cancel each other.
+The desktop and packaging jobs take the web bundle from the same run's `Web
+bundle for the snapshot` job, so one dispatch is enough. The run publishes
+nothing: `snapshot.yml` publishes pushes to `master` only. `ci.yml` and
+`web.yml` take the same input; there it decides only the profile the fixtures
+build in.
 
 A dispatch builds the branch head, not the merge with `master`: whatever the
 release build needs from `master` has to be in the branch.
 
 ## Snapshot release
 
-After every push to `master` whose CI and Web runs both finished green, GitHub
+After every push to `master` whose CI, Bazel and Release build runs have all
+finished green, GitHub
 carries a **pre-release tagged `snapshot`** — the rolling build of the newest
 green master commit (`.github/workflows/snapshot.yml`, #snapshot 3/4). Its
 assets have stable names, so the download URLs never change:
@@ -729,9 +827,11 @@ never contain the commit; the CLI `.deb`'s *package version*
 (`<crate version>~snapshot.<UTC yyyymmddHHMM>.<sha7>`) does, so apt orders
 snapshots by build time and below the release they precede.
 
-**What is checked before a publish.** CI's `Snapshot package (<triple>)` jobs
-run on release runs only, without nix: they download the platform's
-`tddy-release-<triple>` and check it with `scripts/check-portable-binary.sh
+**What is checked before a publish.** The `Snapshot package (<triple>)` jobs of
+the release run (`release-e2e.yml`) run on release runs only, without nix: they
+download the platform's
+`tddy-release-<triple>` from the same run and check it with
+`scripts/check-portable-binary.sh
 --glibc-max 2.31` (`readelf`; nothing is rewritten): the system's loader, no
 RPATH or RUNPATH, no library named by path, and no glibc symbol newer than the
 Bullseye sysroot's. The check prints the **glibc floor** — the highest
@@ -746,31 +846,32 @@ answer 128, its own exit for a request that is not git's. (It does not require `
 non-clone command line, both by design.) The jobs take `bun` from
 `oven-sh/setup-bun` and `readelf`, `dpkg-deb`, `node`, `curl` and `tar` from the
 runner image.
-The Web workflow hands its bundle on as `tddy-web-dist`, release runs only.
+The release run's `Web bundle for the snapshot` job hands its bundle on as `tddy-web-dist`, release runs only.
 
-CI's `Snapshot desktop (<triple>)` jobs run on release runs too, one per
-platform on `ubuntu-22.04` / `ubuntu-22.04-arm`: the desktop app links
-WebKitGTK/GTK, so it builds **outside the nix shell** with apt's
-`libwebkit2gtk-4.1-dev` — the `.deb` then depends on the distro's own
-`libwebkit2gtk-4.1-0` and the AppImage bundles a coherent Ubuntu 22.04 stack,
-which a nix-linked build could not guarantee (a nix-linked app would need the
-host's WebKitGTK to match nix's ABI). The glibc floor of the desktop assets is
-22.04's 2.35. The Rust toolchain and LiveKit's prebuilt libwebrtc are Bazel's
-own pins, and the embedded dashboard is
-the Web workflow's `tddy-web-dist` artifact for the same commit — the job waits
-for that run and downloads it, so the app carries the bundle the publisher
-ships rather than a rebuild. `./release --desktop --installers` makes the
+The release run's `Snapshot desktop (<triple>)` jobs run on release runs too, one per
+platform on `ubuntu-22.04` / `ubuntu-22.04-arm`. They only wrap the app: the build
+job compiled it beside the release binaries, against Bazel's own sysroot of pinned
+Ubuntu 22.04 packages with WebKitGTK 4.1, and uploaded it, and the desktop job
+downloads it. The desktop job installs apt's `libwebkit2gtk-4.1-dev` because the
+AppImage's `linuxdeploy` walks the binary's shared libraries on this host — the
+`.deb` then depends on the distro's own `libwebkit2gtk-4.1-0` and the AppImage
+bundles a coherent Ubuntu 22.04 stack. The glibc floor of the desktop assets is
+22.04's 2.35, and the embedded dashboard is
+the web bundle of the same run (`tddy-web-dist`, built by its `Web bundle for
+the snapshot` job, which the build job embedded at compile time), so the app
+carries the bundle the publisher ships rather than a rebuild. `./release --desktop --installers` makes the
 bundling call `tauri build --bundles deb,appimage` used to; the bundles are renamed to the
 stable names and uploaded as one 1-day artifact per platform.
 
-The publisher runs once CI, Web or Bazel completes on master (runs are serialised;
+The publisher runs once CI, Bazel or the release build completes on master (runs are serialised;
 the second trigger's decision is a deliberate no-op). The run it publishes is the
-CI push run of the same commit — the binaries are CI's artifacts, whatever run
+release run (`release-e2e.yml`) of the same commit — the binaries are its
+artifacts, whatever run
 triggered it. It refuses to publish a
 pull request, a fork, a non-master ref, a run whose checks did not all
-conclude `success` — the ruleset's required set (§ Making the checks required)
-plus `Snapshot package (<triple>)` and `Snapshot desktop (<triple>)` per
-platform — and it never moves `snapshot`
+conclude `success` — the ruleset's required set (§ Making the checks required),
+the check `Release build`, and `Snapshot package (<triple>)` and `Snapshot
+desktop (<triple>)` per platform — and it never moves `snapshot`
 backwards: if the current snapshot's commit is not an ancestor of this one, or
 the snapshot already points at this commit, it does nothing. Every refusal
 reason is pinned by `scripts/snapshot-release.test.ts`. Publishing edits the
@@ -897,7 +998,11 @@ CI reports status but does not block merges until a ruleset says so. The
 - `Rust lint`
 - `Rust tests`
 - `Rust build`
-- `Web build`, `Web lint`, `Web tests shard 1/3`, `Web tests shard 2/3`, `Web tests shard 3/3` ([Web checks](#web-checks))
+- `Generated code`
+
+It requires none of the web checks. `Web build`, `Web lint` and the `Web tests` shards ([Web
+checks](#web-checks)) go back in when the web checks come back on. The check `Release build` is new, and not
+required until it has proven stable.
 
 `Storybook build` is not required. `Rust lint` and `Rust tests` come from the Bazel workflow
 ([Bazel check](#bazel-check)).
@@ -906,8 +1011,7 @@ Do **not** add `VM boot control` or `Cloudinit VM boot` to that list yet — the
 are still being proven out, and a required check that flakes on QEMU would block
 every merge.
 
-`Generated code` is **green as of this change, and is a candidate to become
-required.** It was red the moment it was added, on inherited drift no PR
+`Generated code` was red the moment it was added, on inherited drift no PR
 introduced: `packages/tddy-rust-typescript-tests/gen` was a subset frozen at some
 past point — 19 files the protos generate had never been committed and four more
 were stale, `connection_pb.ts` among them — and `codex_oauth_pb.ts` had outlived
@@ -916,7 +1020,6 @@ excluded: the stale directories were regenerated through this script's own `writ
 mode, and the two orphans deleted. `packages/tddy-web/src/gen/sandbox_pb.ts` was
 the find that justified the gate — `sandbox.proto` gained `in_jail_tool_request`
 and `in_jail_tool_response` and the committed TypeScript predated them, silently.
-Adding it to the ruleset above is a separate, admin-only step.
 
 Creating it needs **repository admin**, so it lives here as a command rather
 than as a file the repo can apply itself:
@@ -938,11 +1041,7 @@ gh api -X POST repos/uppin/tddy-coder/rulesets --input - <<'JSON'
           { "context": "Rust lint" },
           { "context": "Rust build" },
           { "context": "Rust tests" },
-          { "context": "Web build" },
-          { "context": "Web lint" },
-          { "context": "Web tests shard 1/3" },
-          { "context": "Web tests shard 2/3" },
-          { "context": "Web tests shard 3/3" }
+          { "context": "Generated code" }
         ]
       }
     }
@@ -1022,6 +1121,26 @@ The same [`issue_comment` trap](#two-traps-in-the-implementation) as automerge a
 
 ## Automerge
 
+### Land with `gh pr merge --auto`, not with the comment
+
+```bash
+gh pr merge <N> --auto --squash
+gh pr view <N> --json state,autoMergeRequest   # MERGED, or autoMergeRequest is set
+```
+
+**A PR that `#automerge` merges gets no run on `master`.** The workflow acts with `GITHUB_TOKEN`, so GitHub makes the
+merge as `github-actions`, and it starts no workflow for what that token pushes. #1451 and #1454 landed that way
+without a Bazel run on `master`. The command merges under your own login, and the run starts.
+
+The change is not lost for good: the next push to `master` that does start a run is compared with the last commit whose
+run passed. Until then nothing has tested it on `master`.
+
+**After marking a draft ready, wait until its new run has started** (about 25 seconds), then run the command. It merges
+at once when GitHub sees nothing to wait for, and until then GitHub sees the draft's skipped checks, which it takes as
+passed.
+
+### The comments
+
 Three comment triggers, handled by `.github/workflows/automerge.yml`:
 
 | Comment | Effect | Reaction |
@@ -1030,7 +1149,7 @@ Three comment triggers, handled by `.github/workflows/automerge.yml`:
 | `#automerge-cancel` | Disarm it again | 👀 |
 | `#forcemerge` | Merge **now**, past red or still-running checks | 🎉 |
 
-**Use it on a standalone PR whose base is `master`, and nowhere else.** It cannot land a PR
+**`#automerge` works only on a standalone PR whose base is `master`.** It cannot land a PR
 that is a member of a registered `gh stack` — see
 [Registered stacks: `#automerge` does not apply](#registered-stacks-automerge-does-not-apply)
 below. A stack lands with `gh stack merge`.
@@ -1099,10 +1218,9 @@ wait for is an error rather than a no-op. The obvious source for that decision i
 `mergeStateStatus` — and it is the wrong one, because that field answers "is this
 blocked *for you*", and if the token's answer ever stopped being the ruleset's
 (a bypass actor, for instance), `#automerge` would quietly become `#forcemerge`.
-So the workflow runs `gh pr checks --required`,
-which reports the checks themselves: exit 0 when every required one has passed,
-non-zero while any is pending or failing. It correctly reads requirements from
-the ruleset and excludes the VM checks.
+So `scripts/automerge.ts` reads the ruleset's required checks and the last run of
+each on the head. Not `gh pr checks --required` either: it takes a skipped check
+as passed.
 
 The merge itself uses the repo's squash defaults (`COMMIT_OR_PR_TITLE` /
 `COMMIT_MESSAGES`), which is what produces the `... (#406)` subjects in
@@ -1135,7 +1253,7 @@ anything; it simply fails. The rule is therefore:
 
 | PR | Lands with |
 |---|---|
-| Standalone, base `master` (not in any registered stack) | `#automerge` (or `gh pr merge --squash`) |
+| Standalone, base `master` (not in any registered stack) | `gh pr merge <N> --auto --squash` |
 | Member of a registered stack | `gh stack merge [<PR#>] --yes --squash` — run it from the **orchestrator/operator**, never a worker. `<PR#>` merges everything from the bottom up to and including that PR, atomically (all or nothing); no argument merges the whole stack |
 
 What `gh stack merge` changes about the old per-PR loop:

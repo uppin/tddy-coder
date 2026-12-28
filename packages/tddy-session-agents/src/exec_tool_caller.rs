@@ -67,7 +67,7 @@ pub fn authorize_exec_tool_caller(
 /// How long ago `token` expired, when it claims an expiry in the past. The claim is read without
 /// verifying the token: it only picks the message, never whether the call is allowed.
 fn seconds_since_expiry(token: &str) -> Option<u64> {
-    let expiry = tddy_github::SessionTokenVerifier::unverified_expiry(token)?;
+    let expiry = tddy_github_session_token::SessionTokenVerifier::unverified_expiry(token)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?

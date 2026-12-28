@@ -83,7 +83,7 @@ pub(crate) async fn hold_and_answer(
         Some(request_id) => {
             let suggestions = hook.permission_suggestions;
             let question_input = hook.question_input;
-            let request = tddy_service::proto::activity::AwaitQuestionAnswerRequest {
+            let request = tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest {
                 session_id: hook.session_id.clone(),
                 hook_token: hook.hook_token,
                 os_user: hook.os_user,

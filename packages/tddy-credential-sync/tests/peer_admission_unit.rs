@@ -14,7 +14,7 @@ use support::*;
 use tddy_credential_sync::{
     PeerId, RefusalReason, SyncEngine, SyncError, SyncStatus, VaultTransportKey,
 };
-use tddy_credentials::{SecretBytes, VaultEntry};
+use tddy_credentials_api::api::{SecretBytes, VaultEntry};
 
 const THE_PEERS_KEY: &str = "peer-signing-key";
 const THE_PEERS_SIGNATURE: &str = "a-signature-the-directory-accepts";

@@ -20,7 +20,7 @@
  * `targets=<count>`, the lines the workflow appends to $GITHUB_OUTPUT.
  *
  * With `--changed-out <dir>` instead of `--out` it selects the changed Rust code for scripts/bazel-changed.ts: it
- * writes `build.txt`, `check.txt` and `tests.txt` into <dir>, one label a line, and prints
+ * writes `build.txt`, `check.txt`, `tests.txt` and `link.txt` into <dir>, one label a line, and prints
  * `scope=<everything|changed|none>`.
  */
 
@@ -159,8 +159,8 @@ function packageOf(path: string, packages: readonly string[]): string {
 const fileLabel = (path: string, pkg: string) => `//${pkg}:${pkg === "" ? path : path.slice(pkg.length + 1)}`;
 const isBuildFile = (path: string, pkg: string) => path === (pkg === "" ? "BUILD.bazel" : `${pkg}/BUILD.bazel`);
 
-/** Tags the `tddy_rust_crate` macro puts on every non-hermetic test beside its capability tag. */
-const NOT_A_CAPABILITY = new Set(["external", "no-sandbox", "nonhermetic", "manual"]);
+/** Tags the `tddy_rust_crate` macro puts on a non-hermetic test beside its capability tag. */
+const NOT_A_CAPABILITY = new Set(["external", "no-sandbox", "nonhermetic", "manual", "e2e"]);
 const isTest = (rule: Rule) => rule.kind.endsWith("_test");
 const isManual = (rule: Rule) => rule.tags.includes("manual");
 const isNonhermetic = (rule: Rule) => rule.tags.includes("nonhermetic");
@@ -238,16 +238,18 @@ export function selectTargets(changes: Change[], graph: Graph, options: { all?: 
 const RUST_LIBRARY = /^rust_(library|proc_macro|shared_library|static_library)$/;
 const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_library)$/;
 
-/** The changed Rust code: what to build, what to lint and test, and which of that are tests that must run. */
+/** The changed Rust code and what depends on it: what to build, lint, run and link. */
 export type ChangedScope = {
   scope: "everything" | "changed" | "none";
   reason: string;
-  /** what is prepared first: `check` and every library of this repository it uses, down to the programs its tests start */
+  /** what is prepared first: the other three lists and every library of this repository they use, down to the programs the tests start */
   build: string[];
-  /** linted, and tested where it is a test; of the `manual` targets only the production code, which is linted */
+  /** linted: the changed code, and nothing that depends on it; of the `manual` targets only the production code */
   check: string[];
-  /** the tests that run: not the ones that need something of the host, nor the end-to-end ones */
+  /** the tests that run, of the changed code and of what depends on it, without the ones that need something of the host */
   tests: string[];
+  /** the programs and host tests that depend on the changed code: linked, because nothing else shows that they still compile */
+  link: string[];
 };
 
 /** The root files that decide how every target is built and linted. */
@@ -273,23 +275,52 @@ const changesEverything = (path: string) =>
   path.startsWith("tools/lint-canary/") ||
   (path.startsWith("bazel/") && !path.startsWith("bazel/acceptance/"));
 
+const isRust = (rule: Rule) => RUST_RULE.test(rule.kind);
+
+/** A group that holds a whole crate, for the tests that read it. */
+const isCargoFiles = (rule: Rule) => rule.label.endsWith("-cargo-files");
+
 /** Targets that fail on purpose. */
 const isCanary = (rule: Rule) => /^\/\/tools\/(lint|release)-canary:/.test(rule.label);
 
+/** A file that is in no program of its package, although every target of the package holds it as data. Code in `src/` compiles texts in. */
+const isInNoProgram = (path: string, pkg: string) => {
+  const file = pkg === "" ? path : path.slice(pkg.length + 1);
+  return /^(tests|docs|examples|benches)\//.test(file) || (file.endsWith(".md") && !file.startsWith("src/"));
+};
+
 /**
- * The Rust code a change is in, and nothing of another package that depends on it (operator, 2026-12-27), so a
- * caller elsewhere that no longer compiles is not seen. TODO(re-enable): select the reverse dependencies too, see
- * docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md.
+ * The Rust code a change is in, and every Rust target that depends on it, however indirectly: a caller, its tests, and
+ * the e2e rigs that start a program with the change in it. What depends on the change is built and tested, not linted.
  *
- * A target is changed when a changed file is one of its `srcs`. A changed test is selected alone. When production
- * code changed, its whole package is, because the package's tests are that code's tests. So is a package whose
- * BUILD.bazel or Cargo.toml changed or that lost a file. The inputs do not decide: every target of a package holds
- * all the package's files as data.
+ * What depends on it follows from the changed targets, not from the changed files. A test that only reads a crate's
+ * files, such as a check of the whole workspace, does not depend on the crate.
  */
 export function changedScope(changes: Change[], graph: Graph, options: { all?: boolean } = {}): ChangedScope {
   const trigger = options.all ? "every target was asked for (--all)" : changes.find(({ path }) => changesEverything(path))?.path;
   if (trigger) return scopeOf("everything", trigger, graph.rules, graph);
 
+  const selected = changedRules(changes, graph).filter(isRust);
+  const inPrograms = changes.filter(({ path }) => !isInNoProgram(path, packageOf(path, graph.packages)));
+  const used = changedRules(inPrograms, graph).filter((r) => !isTest(r));
+  const dependents = reverseClosure(new Set(used.map((r) => r.label)), graph).filter((r) => isRust(r) && !selected.includes(r));
+  const packages = new Set(selected.map((r) => packageOfLabel(r.label)));
+  const elsewhere = dependents.length > 0 ? `, and ${dependents.length} target(s) elsewhere depend on it` : "";
+  return scopeOf("changed", `the change is in ${packages.size} package(s)${elsewhere}`, selected, graph, dependents);
+}
+
+/**
+ * The rules a change is in: Rust targets, and what generates code from a changed file.
+ *
+ * A target is changed when a changed file is one of its `srcs`. A changed test is selected alone. When production
+ * code changed, its whole package is, because the package's tests are that code's tests. So is a package whose
+ * BUILD.bazel or Cargo.toml changed or that lost a file.
+ *
+ * A changed file that no Rust target compiles, whatever it is called, changes every target that reads it: a prompt
+ * compiled in with `include_str!`, a `.proto`, a fixture, the `install` script. For a Rust source the inputs do not
+ * decide, because every target of a package holds all the package's files as data.
+ */
+function changedRules(changes: Change[], graph: Graph): Rule[] {
   const files = new Set<string>();
   const packages = new Set<string>();
   for (const { status, path } of changes) {
@@ -297,27 +328,48 @@ export function changedScope(changes: Change[], graph: Graph, options: { all?: b
     if (pkg !== "" && (status === "D" || isBuildFile(path, pkg) || path === `${pkg}/Cargo.toml`)) packages.add(pkg);
     else files.add(fileLabel(path, pkg));
   }
-  const rust = graph.rules.filter((r) => RUST_RULE.test(r.kind));
-  const changed = new Set(rust.filter((r) => r.sources?.some((source) => files.has(source))));
-  for (const r of changed) if (!isTest(r)) packages.add(packageOfLabel(r.label));
-  const selected = rust.filter((r) => changed.has(r) || packages.has(packageOfLabel(r.label)));
-  return scopeOf("changed", `the change is in ${[...new Set(selected.map((r) => packageOfLabel(r.label)))].length} package(s)`, selected, graph);
+  const rust = graph.rules.filter(isRust);
+  const read = readFilesOf(files, rust, graph);
+  const reads = (r: Rule) => !isCargoFiles(r) && r.inputs.some((input) => read.has(input));
+  const changed = new Set(graph.rules.filter((r) => reads(r) || (isRust(r) && r.sources?.some((source) => files.has(source)))));
+  for (const r of changed) if (isRust(r) && !isTest(r)) packages.add(packageOfLabel(r.label));
+  return graph.rules.filter((r) => changed.has(r) || (isRust(r) && packages.has(packageOfLabel(r.label))));
 }
 
-function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph): ChangedScope {
+/**
+ * Those of `files` that no Rust target compiles, and the groups that hold them. Not the `-cargo-files` groups: each
+ * holds a whole crate, so its readers are what depends on that crate.
+ */
+function readFilesOf(files: ReadonlySet<string>, rust: Rule[], graph: Graph): Set<string> {
+  const compiled = new Set(rust.flatMap((r) => r.sources ?? []));
+  const read = new Set([...files].filter((file) => !compiled.has(file)));
+  const groups = graph.rules.filter((r) => r.kind === "filegroup" && !isCargoFiles(r));
+  return new Set([...read, ...groups.filter((r) => r.inputs.some((input) => read.has(input))).map((r) => r.label)]);
+}
+
+/** The scope of the changed `rules` and of the `dependents` they have elsewhere. */
+function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[], graph: Graph, dependents: Rule[] = []): ChangedScope {
   const real = rules.filter((r) => !isCanary(r));
   const built = real.filter((r) => !isManual(r));
-  const linted = real.filter((r) => isManual(r) && !isTest(r) && RUST_RULE.test(r.kind));
+  const linted = real.filter((r) => isManual(r) && !isTest(r) && isRust(r));
   const checked = [...built, ...linted];
-  const check = sorted(checked.map((r) => r.label));
+  const using = dependents.filter((r) => !isCanary(r) && !isManual(r));
+  const runs = (r: Rule) => isTest(r) && !r.tags.includes("external");
+  const run = [...built, ...using].filter(runs);
+  const link = using.filter((r) => !runs(r) && !RUST_LIBRARY.test(r.kind));
+  const all = [...checked, ...run, ...link];
   return {
-    scope: check.length > 0 ? scope : "none",
+    scope: all.length > 0 ? scope : "none",
     reason,
-    build: sorted(new Set([...librariesOf(checked, graph).map((r) => r.label), ...check])),
-    check,
-    tests: sorted(built.filter((r) => isTest(r) && !r.tags.includes("external") && !r.tags.includes("e2e")).map((r) => r.label)),
+    build: labelsOf([...librariesOf(all, graph), ...all]),
+    check: labelsOf(checked),
+    tests: labelsOf(run),
+    link: labelsOf(link),
   };
 }
+
+/** The labels of `rules`, each once, sorted. */
+const labelsOf = (rules: Rule[]) => sorted(new Set(rules.map((r) => r.label)));
 
 /** The libraries of this repository among `rules` and everything they use. */
 function librariesOf(rules: Rule[], graph: Graph): Rule[] {
@@ -420,8 +472,10 @@ if (import.meta.main) {
     for (const [name, labels] of Object.entries(lists)) {
       writeFileSync(join(args.changedOut, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
     }
-    const { build, check, tests } = lists;
-    process.stderr.write(`bazel-affected: ${scope} — ${reason}: ${build.length} to build, ${check.length} to lint, ${tests.length} test(s) to run\n`);
+    const { build, check, tests, link } = lists;
+    process.stderr.write(
+      `bazel-affected: ${scope} — ${reason}: ${build.length} to build, ${check.length} to lint, ${tests.length} test(s) to run, ${link.length} to link\n`,
+    );
     if (scope === "changed") process.stderr.write(check.map((label) => `  ${label}\n`).join(""));
     process.stdout.write(`scope=${scope}\n`);
   } else {

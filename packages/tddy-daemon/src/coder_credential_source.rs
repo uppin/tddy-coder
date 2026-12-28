@@ -98,6 +98,7 @@ pub fn worktree_target_shells(
         None => Arc::new(tddy_agent_launch::coder_target::NoCoderAccounts),
     };
     Arc::new(tddy_agent_launch::target_shells::SessionTargetShells::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         credentials,
     ))
 }

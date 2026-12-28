@@ -43,13 +43,14 @@ const TDDY_INDEX_SOCKET: &str = "TDDY_INDEX_SOCKET";
 /// the verifies of those languages that a `verify` hands its changed files to. Only the cold path
 /// calls it: a warm daemon registers its own.
 pub async fn run_restructure(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: RestructureArgs,
     installed: impl FnOnce() -> Result<ColdLanguages>,
     git: tddy_git_exec_contract::GitProgram,
 ) -> Result<()> {
     match warm_index_socket(std::env::var(TDDY_INDEX_SOCKET).ok().as_deref()) {
-        Some(socket) if !answered_without_an_index(&args.command) => {
-            restructure_at(&socket, args, git).await
+        Some(socket) if !answered_without_an_index(&**fs, &args.command) => {
+            restructure_at(fs, &socket, args, git).await
         }
         _ => {
             let ColdLanguages { supports, verifies } = installed()?;
@@ -57,7 +58,7 @@ pub async fn run_restructure(
                 args,
                 supports,
                 verifies,
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                fs.clone(),
                 git,
             )
             .await
@@ -85,13 +86,10 @@ pub struct ColdLanguages {
 /// A plan with item anchors is the exception: its anchors are re-resolved through a language
 /// server, and the one a daemon holds is warm, so that snapshot is the daemon's `Snapshot` RPC
 /// rather than a cold server of this process's own.
-fn answered_without_an_index(command: &RestructureCommand) -> bool {
+fn answered_without_an_index(fs: &dyn tddy_fs_contract::Fs, command: &RestructureCommand) -> bool {
     match command {
         RestructureCommand::Snapshot(snapshot) => {
-            !tddy_code_restructuring::item_anchor::plan_file_has_item_anchors_on(
-                &tddy_fs::DiskFs,
-                &snapshot.plan,
-            )
+            !tddy_code_restructuring::item_anchor::plan_file_has_item_anchors_on(fs, &snapshot.plan)
         }
         // A count of lines in files on disk: no index holds anything it needs.
         RestructureCommand::Lines(_) => true,
@@ -122,6 +120,7 @@ fn warm_index_socket(named: Option<&str>) -> Option<PathBuf> {
 
 /// Run `args` against the daemon serving on `socket`.
 async fn restructure_at(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     socket: &Path,
     args: RestructureArgs,
     git: tddy_git_exec_contract::GitProgram,
@@ -159,7 +158,7 @@ async fn restructure_at(
                 RestructureArgs {
                     command: RestructureCommand::Lines(lines),
                 },
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                fs.clone(),
                 git.clone(),
             )
             .await
@@ -505,7 +504,10 @@ mod tests {
 
         // When it is asked whether this process answers it without an index
         // Then it does not: re-resolving an item needs the language server the daemon holds warm
-        assert!(!answered_without_an_index(&command));
+        assert!(!answered_without_an_index(
+            &tddy_fs_testing::DiskFs,
+            &command
+        ));
     }
 
     #[test]
@@ -519,7 +521,10 @@ mod tests {
 
         // When it is asked whether this process answers it without an index
         // Then it does: a count of lines in files on disk needs no index
-        assert!(answered_without_an_index(&command));
+        assert!(answered_without_an_index(
+            &tddy_fs_testing::DiskFs,
+            &command
+        ));
     }
 
     #[test]
@@ -533,7 +538,10 @@ mod tests {
 
         // When it is asked whether this process answers it without an index
         // Then it does: the header is a hash of files this process can read
-        assert!(answered_without_an_index(&command));
+        assert!(answered_without_an_index(
+            &tddy_fs_testing::DiskFs,
+            &command
+        ));
     }
 
     #[test]

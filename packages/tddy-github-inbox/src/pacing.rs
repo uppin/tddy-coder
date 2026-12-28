@@ -1,6 +1,6 @@
 //! When a repository's feed may next ask GitHub: its poll interval, its rate limit, its failures.
 
-use tddy_github::conditional::{ConditionalAnswer, GithubReadError, RateLimit};
+use tddy_github_api::api::conditional::{ConditionalAnswer, GithubReadError, RateLimit};
 
 use crate::{LOW_QUOTA_REMAINING, STACK_POLL_INTERVAL_MS};
 

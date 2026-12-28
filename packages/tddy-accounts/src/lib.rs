@@ -12,7 +12,7 @@
 //! shape — there is no secret field to fill — and [`AccountSummary::has_secret`] is the one bit a
 //! screen needs to tell a linked account from a stale row.
 //!
-//! [`AccountSummary::has_secret`]: tddy_service::proto::accounts::AccountSummary::has_secret
+//! [`AccountSummary::has_secret`]: tddy_service_interface::proto::accounts::AccountSummary::has_secret
 //! [`linking`]: crate::linking
 
 mod attempts;

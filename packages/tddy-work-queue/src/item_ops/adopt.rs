@@ -32,7 +32,7 @@ pub fn sync_node_to_github_pr(
     node_id: &str,
     title: Option<&str>,
     body: Option<&str>,
-    gh: &dyn tddy_github::pr_api::GithubPrInsightApi,
+    gh: &dyn tddy_github_api::api::pr_api::GithubPrInsightApi,
 ) -> Result<u64, String> {
     let stack = session_dir
         .read_stack()
@@ -170,9 +170,9 @@ pub fn adopt_pr_as_work_item(
     session_dir: &(impl WorkQueueHome + ?Sized),
     pull_number: u64,
     parents: Vec<String>,
-    gh: &dyn tddy_github::pr_api::GithubPrInsightApi,
+    gh: &dyn tddy_github_api::api::pr_api::GithubPrInsightApi,
 ) -> Result<WorkItem, String> {
-    use tddy_github::pr_api::PrState;
+    use tddy_github_api::api::pr_api::PrState;
 
     let pr = gh
         .get_pr(pull_number)

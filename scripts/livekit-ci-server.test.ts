@@ -19,7 +19,7 @@ class ACiRunner {
       "docker",
       `echo "$@" >> "${this.dockerLog}"
 case "$1" in
-  run) echo deadbeefcafe ;;
+  create) echo deadbeefcafe ;;
   rm) if [ -f "${this.dir}/removed" ]; then echo "Error: No such container" >&2; exit 1; fi; touch "${this.dir}/removed" ;;
 esac`,
     );
@@ -113,7 +113,7 @@ describe("stopping the server", () => {
     const first = ci.run("stop");
     const second = ci.run("stop");
 
-    expect(first.docker).toMatch(/rm -f/);
+    expect(first.docker).toMatch(/rm -f deadbeefcafe/);
     expect(first.status).toBe(0);
     expect(second.status).toBe(0);
   });

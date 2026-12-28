@@ -30,7 +30,7 @@ agent follows my project's rules instead of working blind or from a snapshot tak
 
 Four distinct defects, each independently user-visible:
 
-1. **The split path syncs nothing.** `build_split_context_dir` (`split_session.rs:139`) writes a
+1. **The split path syncs nothing.** `build_split_context_dir_on` (`split_session.rs:139`) writes a
    single `CLAUDE.md` containing only the notice. A split agent never sees the project's guidance.
    The PRD records this and the reason it was deferred: fetching over the peer link "means bounded
    reads over the peer link plus a decision about what a failed fetch means — which is a fallback

@@ -24,7 +24,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
-use tddy_github::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
+use tddy_github_api::api::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
 use tddy_work_queue::item_ops::{repoint_work_item, SessionWorkQueue};
 
 /// The session stack at `dir`, read and written on disk.

@@ -111,6 +111,7 @@ pub(super) async fn relay_transition(
 
 #[cfg(unix)]
 pub(super) async fn relay_list_actions(
+    _fs: &dyn tddy_fs_contract::Fs,
     socket_path: &std::path::Path,
     args: &ListActionsArgs,
 ) -> Result<()> {
@@ -152,12 +153,14 @@ pub(super) async fn relay_list_actions(
 
 #[cfg(not(unix))]
 pub(super) async fn relay_list_actions(
+    fs: &dyn tddy_fs_contract::Fs,
     _socket_path: &std::path::Path,
     args: &ListActionsArgs,
 ) -> Result<()> {
     // No relay available; fall back to local path (will re-check session_dir).
     if let Some(ref session_dir) = args.session_dir {
         session_actions_cli::run_list_actions(
+            fs,
             session_dir,
             args.path.as_deref(),
             args.query.as_deref(),
@@ -172,6 +175,7 @@ pub(super) async fn relay_list_actions(
 
 #[cfg(unix)]
 pub(super) async fn relay_invoke_action(
+    _fs: &dyn tddy_fs_contract::Fs,
     socket_path: &std::path::Path,
     args: &InvokeActionArgs,
 ) -> Result<()> {
@@ -207,11 +211,12 @@ pub(super) async fn relay_invoke_action(
 
 #[cfg(not(unix))]
 pub(super) async fn relay_invoke_action(
+    fs: &dyn tddy_fs_contract::Fs,
     _socket_path: &std::path::Path,
     args: &InvokeActionArgs,
 ) -> Result<()> {
     if let Some(ref session_dir) = args.session_dir {
-        session_actions_cli::run_invoke_action(session_dir, &args.action, &args.data)?;
+        session_actions_cli::run_invoke_action(fs, session_dir, &args.action, &args.data)?;
     } else {
         output_error("--session-dir required on this platform", 1);
     }

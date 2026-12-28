@@ -6,11 +6,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
-use tddy_fs::DiskFs;
+use tddy_fs_testing::DiskFs;
 use tddy_github::{GitHubUser, AGENT_TOKEN_TTL};
 use tddy_task::{TaskFilter, TaskRegistry, TaskState};
 
-use tddy_remote_shell::{ExecOutput, FileMode, InMemoryShell, RemoteShell};
+use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_testing::{ExecOutput, FileMode, InMemoryShell};
 
 use super::{
     begin_session_token_renewal, run_agent_token_renewal_step, run_agent_token_renewal_step_in,
@@ -70,9 +71,11 @@ fn now_unix() -> u64 {
 
 fn a_daemons_tokens() -> (SessionTokens, tempfile::TempDir) {
     let home = tempfile::tempdir().expect("daemon key dir");
-    let key =
-        DaemonSigningKey::load_or_generate_on(&tddy_fs::DiskFs, &home.path().join("signing.key"))
-            .expect("daemon signing key");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs_testing::DiskFs,
+        &home.path().join("signing.key"),
+    )
+    .expect("daemon signing key");
     (
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
         home,
@@ -463,7 +466,7 @@ async fn a_restart_resumes_renewal_from_the_token_file_in_a_users_session_home()
             shell
                 .calls()
                 .iter()
-                .any(|call| matches!(call, tddy_remote_shell::ShellCall::ReadFile(path) if path == MANTAS_TOKEN_FILE)),
+                .any(|call| matches!(call, tddy_remote_shell_testing::ShellCall::ReadFile(path) if path == MANTAS_TOKEN_FILE)),
         ),
         (1, true)
     );

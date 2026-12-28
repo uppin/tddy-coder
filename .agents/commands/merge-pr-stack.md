@@ -128,7 +128,7 @@ Wave 3 has a repoint step (3f) rather than a "verify the restack happened" step.
 restack; there isn't one.
 
 **2. The merge gate depends on whether the PR is in a registered stack.** `master` carries a ruleset
-requiring the Rust checks, so a PR is blocked until they pass. A **registered stack** lands with
+requiring the Rust checks and `Generated code`, so a PR is blocked until they pass. A **registered stack** lands with
 `gh stack merge <N>` (3d); the comment gate `.github/workflows/automerge.yml` is for a standalone PR or
 an unregistered chain and **fails on a stack member**. Both merge **squashed**.
 
@@ -588,10 +588,10 @@ report-and-stop unless it is a hard stop.
 
 | Check | Runs | Typical cause of red |
 |---|---|---|
-| `Rust lint` | `scripts/bazel-lint.sh` over everything | a formatting finding (mechanical), or a genuine clippy finding. Do not `#[allow]` past one without saying why |
-| `Rust build` | `scripts/bazel-bins.sh`: the shipped binaries, built with Bazel (`.github/workflows/ci.yml`) | a binary that does not build with `-c opt` |
-| `Rust tests` | the Bazel test shards (`.github/workflows/bazel.yml`) | change-caused failures; a test that cannot start the workspace binary it shells out to |
-| `web / <package> tests` (one per JS workspace package, only those the PR affects) | that package's `bun install --frozen-lockfile`, its build, `test:ci` and `cypress:component:ci` | a stale `bun.lock` under `--frozen-lockfile`; a component spec; a failed `changes` job (the check fails rather than skips) |
+| `Rust lint` | Clippy and rustfmt over the changed Rust targets (`.github/workflows/bazel.yml`) | a formatting finding (mechanical), or a genuine clippy finding. Do not `#[allow]` past one without saying why |
+| `Rust build` | the job that compiles what the lint and the tests need (`bazel.yml`) | code that does not compile |
+| `Rust tests` | the Bazel test shards (`bazel.yml`) | change-caused failures; a test that cannot start the workspace binary it shells out to |
+| `Generated code` | the tests of the CI scripts, and the committed `*_pb.ts` against their protos (`ci.yml`) | a `.proto` changed without `scripts/generated-code.sh write`; a stale `Cargo.lock` or `bun.lock`; a script test that reads a file the PR changed |
 
 The non-hermetic suites (LiveKit, QEMU, the jail capabilities) build hermetically in the Bazel run and run when their capability is named ([bazel.md § Non-hermetic tests](../../docs/dev/guides/bazel.md#non-hermetic-tests)). `VM boot control` (`.github/workflows/vm-tests.yml`) also runs but is **not required** — deliberately,
 because a QEMU flake would block every merge. Report a red one; do not treat it as a gate.
@@ -644,19 +644,21 @@ gh stack merge <N> --yes --squash     # <N> and every PR below it, atomically; b
   atomically (all or nothing); the one-at-a-time loop is the default because a red check in PRₖ₊₁
   must not block PRₖ.
 
-**Standalone PR on `master`, or an unregistered chain: the `#automerge` comment.** The gate is a comment,
-handled by `.github/workflows/automerge.yml`
-([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)):
+**Standalone PR on `master`, or an unregistered chain: GitHub's auto-merge, armed under your own login.**
+
+```bash
+gh pr merge <N> --auto --squash
+```
+
+Do not post the `#automerge` comment for this: `master` gets no run for a PR it merges
+([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)). It is one of three comments
+`.github/workflows/automerge.yml` handles:
 
 | Comment | Effect | Reaction |
 |---|---|---|
 | `#automerge` | Merge — **squashed** — as soon as the four required checks pass. Already green → merges immediately; otherwise it arms GitHub's native auto-merge | 🚀 |
 | `#automerge-cancel` | Disarm it again | 👀 |
 | `#forcemerge` | Merge **now**, past red or still-running checks | 🎉 |
-
-```bash
-gh pr comment <N> --body '#automerge'
-```
 
 What the workflow's own header documents, stated honestly because a mis-set repo makes the trigger
 fail rather than merge:
@@ -688,7 +690,7 @@ gh pr merge <N> --squash --subject "<the PR title>  (#<N>)"
 ```
 
 Prefer it when the checks are already green and you want to observe the merge complete before
-touching the next branch — which is the normal Wave 3 situation. Prefer `#automerge` when checks are
+touching the next branch — which is the normal Wave 3 situation. Prefer `--auto` when checks are
 still running and you want the merge to happen when they settle. **Method is squash either way.**
 
 **Titles: the one thing you cannot fix afterwards.** The repo's squash defaults are

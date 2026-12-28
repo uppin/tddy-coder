@@ -4,13 +4,13 @@ use tddy_core::output::SESSIONS_SUBDIR;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use std::path::Path;
 
@@ -107,9 +107,12 @@ impl SplitSessions {
         self.ensure_split_agent_alive(session_id, &handle).await?;
 
         write_split_agent_metadata(
+            &*self.fs,
             session_id,
-            codebase_instance_id,
-            codebase_session_id,
+            CodebasePairing {
+                daemon_instance_id: codebase_instance_id,
+                session_id: codebase_session_id,
+            },
             req,
             launch.session_dir,
             hook_token,
@@ -133,7 +136,7 @@ impl SplitSessions {
             codebase_instance_id,
             codebase_session_id,
         } = *start;
-        let session_dir = create_split_session_dir(sessions_base, session_id)?;
+        let session_dir = create_split_session_dir_on(&*self.fs, sessions_base, session_id)?;
         // Where the codebase lives is not a reason for a planned PR's child to come up without its
         // boundaries: the same rule the co-located branches apply, on the attachments this host
         // materialized into the session it is about to run the agent for.
@@ -362,7 +365,7 @@ impl SplitSessions {
         codebase_instance_id: &str,
         codebase_session_id: &str,
         req: &StartSessionRequest,
-    ) -> Result<tddy_service::proto::session_agents_svc::SessionAgentRoster, Status> {
+    ) -> Result<tddy_service_interface::proto::session_agents_svc::SessionAgentRoster, Status> {
         if req.specialized_agents.is_empty() {
             return Ok(Default::default());
         }
@@ -402,7 +405,8 @@ impl SplitSessions {
                 "start",
             )
             .await?;
-        let context_dir = crate::split_session::build_split_context_dir(
+        let context_dir = crate::split_session::build_split_context_dir_on(
+            &*self.fs,
             &agent_spec,
             session_dir,
             &withdrawals,
@@ -410,6 +414,7 @@ impl SplitSessions {
             &context,
         )?;
         let extra_args = crate::split_session::split_claude_extra_args(
+            &*self.fs,
             &agent_spec,
             session_dir,
             &tddy_tools_path.to_string_lossy(),
@@ -451,7 +456,7 @@ impl SplitSessions {
     }
 
     /// Who bears `token`: a session's agent when it verifies under this daemon's keys and was
-    /// minted for one ([`tddy_github::TokenPrincipal::Agent`]), with the session it names; a
+    /// minted for one ([`tddy_github_session_token::TokenPrincipal::Agent`]), with the session it names; a
     /// person otherwise. A token these keys cannot verify, and every token on a host that signs
     /// none, is not an agent's.
     pub fn bearer_of(&self, token: &str) -> crate::split_ports::TokenBearer {
@@ -460,7 +465,9 @@ impl SplitSessions {
             .as_ref()
             .and_then(|tokens| tokens.verifier().verify_now(token).ok());
         match claims {
-            Some(claims) if claims.principal == Some(tddy_github::TokenPrincipal::Agent) => {
+            Some(claims)
+                if claims.principal == Some(tddy_github_session_token::TokenPrincipal::Agent) =>
+            {
                 crate::split_ports::TokenBearer::Agent {
                     session_id: claims.session_id,
                 }
@@ -470,15 +477,8 @@ impl SplitSessions {
     }
 }
 
-fn create_split_session_dir(
-    sessions_base: &Path,
-    session_id: &str,
-) -> Result<std::path::PathBuf, Status> {
-    create_split_session_dir_on(&tddy_fs::DiskFs, sessions_base, session_id)
-}
-
 fn create_split_session_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<std::path::PathBuf, Status> {
@@ -525,4 +525,4 @@ mod split_agent_pty_tests;
 mod startup;
 
 pub use crate::svc_paired_codebase_teardown;
-use crate::svc_split_agent_metadata::write_split_agent_metadata;
+use crate::svc_split_agent_metadata::{write_split_agent_metadata, CodebasePairing};

@@ -1,0 +1,13 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The spec files alone, for tests of other crates that read them (`tddy-usage`, the supervisor and
+# jail guards): the same filegroup the spec crate served, now beside the crate that embeds them.
+filegroup(
+    name = "specs",
+    srcs = glob(["specs/*.yaml"]),
+    visibility = ["//visibility:public"],
+)
+
+tddy_rust_crate(
+    name = "tddy-coding-agent-specs-files",
+)

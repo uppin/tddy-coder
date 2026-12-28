@@ -219,6 +219,7 @@ impl DaemonSessionHost {
     pub(crate) fn split_sessions(&self) -> SplitSessions {
         SplitSessions {
             git: git_resolver(),
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
@@ -240,7 +241,9 @@ impl DaemonSessionHost {
             session_tokens: self.installs.session_tokens.clone(),
             coding_agents: self.launch_coding_agents().agents_shared(),
             session_pointers: Arc::new(
-                tddy_agent_launch::split_session_pointers::HostSplitSessionPointers,
+                tddy_agent_launch::split_session_pointers::HostSplitSessionPointers {
+                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                },
             ),
             agent_roster: self.agent_roster(),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),

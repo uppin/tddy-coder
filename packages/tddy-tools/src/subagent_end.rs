@@ -48,7 +48,10 @@ pub(crate) fn subagent_end_tool_definition() -> rmcp::model::Tool {
 /// caller's worktree, then closes it as `subagent_cancel` closes one it does not keep — retire,
 /// then remove its worktree. A pull that fails leaves the conversation open and its worktree in place, so the work
 /// is neither applied nor lost and the caller can retry or cancel.
-pub(crate) async fn subagent_end_tool(args: serde_json::Value) -> String {
+pub(crate) async fn subagent_end_tool(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: serde_json::Value,
+) -> String {
     let Some(session_id) = args.get("sessionId").and_then(|v| v.as_str()) else {
         return subagent_error_json("missing required field: sessionId");
     };
@@ -59,7 +62,7 @@ pub(crate) async fn subagent_end_tool(args: serde_json::Value) -> String {
         Err(reason) => return subagent_error_json(reason),
     };
     // A close, never a turn cancel: the conversation ends, here and on the daemon, and its worktree goes with it.
-    crate::server::subagent_close_tool(serde_json::json!({ "sessionId": session_id })).await;
+    crate::server::subagent_close_tool(fs, serde_json::json!({ "sessionId": session_id })).await;
     serde_json::json!({ "ended": true, "pulled": pulled }).to_string()
 }
 

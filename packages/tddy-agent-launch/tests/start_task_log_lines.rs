@@ -13,11 +13,11 @@ use tddy_agent_launch::start_task_log::{
     START_STEP_TAG, START_WORKTREE_TAG,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::session::start_phase::{Boundary, Step};
-use tddy_service::proto::session::start_remote_call::Outcome;
-use tddy_service::proto::session::start_remote_call_activity::Activity;
-use tddy_service::proto::session::start_session_event::Event;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+use tddy_service_interface::proto::session::start_remote_call::Outcome;
+use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
+use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::{
     BranchConflict, CloneProgress, StartKeepAlive, StartPhase, StartRemoteCall,
     StartRemoteCallActivity, StartRemoteCallStarted, StartSessionEvent, StartSessionResponse,
     StartWorktreeReady,
@@ -417,7 +417,7 @@ fn the_end_line_of_a_branch_conflict_is_failed_with_the_branch_and_suggestion() 
     let ended: Result<StartSessionResponse, Status> = Ok(StartSessionResponse {
         branch_conflict: Some(BranchConflict {
             branch: "feature/x".to_string(),
-            owner: Some(tddy_service::proto::types::BranchSession {
+            owner: Some(tddy_service_interface::proto::types::BranchSession {
                 session_id: "01J0OWNER".to_string(),
                 ..Default::default()
             }),

@@ -12,6 +12,8 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-log = { path = "../tddy-log" }
 tddy-agent-skills = { path = "../tddy-agent-skills" }
+# The store interface's path layout (`SESSIONS_SUBDIR`); Bazel wires the interface itself
+# (`api:api`), which is no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }
 tddy-changeset = { path = "../tddy-changeset" }
 tddy-session-worktree = { path = "../tddy-session-worktree" }

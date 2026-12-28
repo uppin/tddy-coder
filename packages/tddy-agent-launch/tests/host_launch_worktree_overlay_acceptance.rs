@@ -8,7 +8,7 @@ use tddy_agent_launch::launch_manifest::{
     frame_manifest, start_via_launch_script, target_agent_path, unframe_manifest, LaunchManifest,
     ManifestFile,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell, ShellCall};
+use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, ShellCall};
 
 fn a_manifest_with_a_worktree_script() -> LaunchManifest {
     LaunchManifest {

@@ -40,11 +40,11 @@ use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, Eligib
 use tddy_host_service::service::HostServiceImpl;
 use tddy_host_service::test_util::{test_config, TEST_USER};
 use tddy_rpc::{Code, Request, RequestMetadata, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     AnswerHostPromptRequest, HostPromptEvent, HostPromptKind, HostService, StreamHostPromptsRequest,
 };
-use tddy_service::proto::operator_prompts::operator_prompt_update::Update;
-use tddy_service::proto::operator_prompts::{
+use tddy_service_interface::proto::operator_prompts::operator_prompt_update::Update;
+use tddy_service_interface::proto::operator_prompts::{
     AnswerOperatorPromptRequest, ConfirmPeerHostKeyRequest, DeclineOperatorPromptRequest,
     HostKeyStanding, OperatorPrompt, OperatorPromptService, OperatorPromptUpdate,
     StreamOperatorPromptsRequest,

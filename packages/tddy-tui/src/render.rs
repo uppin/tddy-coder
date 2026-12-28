@@ -567,7 +567,7 @@ fn truncate_session_id_for_log(id: &str) -> String {
 /// the horizontal rule and is excluded from height.
 fn paint_enter_affordance(frame: &mut Frame, areas: &LayoutAreas) {
     crate::red_phase::tddy_marker("M003", "render::paint_enter_affordance");
-    // Long echo / vt100 substring tests (`tddy-e2e` grpc_terminal_rpc) need a stable flattened
+    // Long echo / vt100 substring tests (`tddy-e2e-coder`'s terminal suites) need a stable flattened
     // screen; the overlay is opt-out via env for those tests only (any defined value disables paint).
     if std::env::var_os("TDDY_E2E_NO_ENTER_AFFORDANCE").is_some() {
         log::trace!("paint_enter_affordance: skipped (TDDY_E2E_NO_ENTER_AFFORDANCE)");

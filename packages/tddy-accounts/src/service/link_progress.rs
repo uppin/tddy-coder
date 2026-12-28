@@ -8,7 +8,9 @@ use crate::service::AccountsServiceImpl;
 use crate::service::Linking;
 use tddy_credentials::{AccountId, ProviderId};
 use tddy_rpc::Status;
-use tddy_service::proto::accounts::{LinkState, PollLinkAccountRequest, PollLinkAccountResponse};
+use tddy_service_interface::proto::accounts::{
+    LinkState, PollLinkAccountRequest, PollLinkAccountResponse,
+};
 
 impl<S> AccountsServiceImpl<S> {
     /// The account the session was established with. `None` when no linking is wired, because

@@ -9,7 +9,7 @@
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     AddWorkItemRequest, AddWorkItemResponse, AssignWorkItemPrRequest, AttachWorkItemFileRequest,
     ClearWorkItemBadgeRequest, DetachWorkItemFileRequest, GetPrStatusRequest, GetPrStatusResponse,
     GetWorkItemCommitFlowRequest, GetWorkQueueGraphRequest, GetWorkQueueRequest,

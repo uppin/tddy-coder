@@ -1,6 +1,6 @@
 //! Maps configured agent allowlist entries to display rows shared by ListAgents-style surfaces.
 
-use tddy_service::proto::models::AssistantEntry;
+use tddy_service_interface::proto::models::AssistantEntry;
 
 /// One row in a `ListAgents`-style answer: backend id and the label shown in pickers.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,6 +1,6 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-# `tddy-e2e`'s `askpass_helper_shipping` reads what this package's suites are given.
+# `tddy-e2e-scripts`' `askpass_helper_shipping` reads what this package's suites are given.
 exports_files(
     ["BUILD.bazel"],
     visibility = ["//:__pkg__"],
@@ -20,7 +20,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-discovery",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github",
@@ -37,7 +37,7 @@ tddy_rust_crate(
         "//packages/tddy-sandbox-recipes",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-semantic-index",
-        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
         "//packages/tddy-session-activity",
         "//packages/tddy-session-agents",
         "//packages/tddy-session-files",
@@ -56,9 +56,11 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-changeset",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
@@ -69,7 +71,11 @@ tddy_rust_crate(
         # `session_git_identity` reads `tddy-daemon-livekit`'s sources: the whole workspace's, through the root texts and
         # files (the flat-dependency guard refuses an edge from one deep module's target to another's `-cargo-files`).
         "//:workspace-cargo-files",
+        # The zsh the target back-channel suite runs a child's report command under (`TDDY_TEST_ZSH`): the
+        # pinned one Bazel delivers, never the host's login shell.
+        "//bazel:zsh",
     ],
+    test_run_env = {"TDDY_TEST_ZSH": "$(rootpath //bazel:zsh)"},
     # `real_git_interop` finds `tddy-askpass` and `tddy-tools` with `workspace_bin`: binaries
     # of two packages, and `tddy-tools`' target is not named like its binary, so a staged
     # directory of both (`stage_test_bins`).

@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
+tddy-fs = { path = "../tddy-fs" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
 async-trait = "0.1"
@@ -37,7 +38,7 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 # `GithubCli`: a Local gh project's Telegram start asks the host's `gh` who it acts as. Already in
 # this crate's graph through `tddy-session-lifecycle`.
 tddy-host-service = { path = "../tddy-host-service" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `LastDeliveredPerSession`: the per-session dedupe Telegram's channel keeps for bus notifications.
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-spawn = { path = "../tddy-spawn" }
@@ -60,7 +61,8 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"
 pretty_assertions = { workspace = true }
-# The spec-launch fixture: a host's coding agents resolved against a declared `ToolHost`.
+# The spec-launch fixture: a host's coding agents resolved against a declared `ToolHost` — the
+# interface, re-exported by this crate.
 tddy-actions = { path = "../tddy-actions" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 serial_test = "3"

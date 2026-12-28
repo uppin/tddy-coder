@@ -420,7 +420,7 @@ gh pr view <N> --json isDraft,baseRefName,title   # expect isDraft=false, base s
   Do not mark other nodes ready from here — a dependent further up may still be being implemented, and
   publishing it puts unfinished work in front of reviewers. Each node's own `/pr-wrap` readies it.
 - **Do not merge from here.** Merging the stack and repointing each base after a merge is the
-  landing step's job (`/merge-pr-stack`, or an `#automerge` comment per
+  landing step's job (`/merge-pr-stack`, or `gh pr merge --auto --squash` per
   [ci.md § Automerge](../../docs/dev/guides/ci.md)). A child session readies its own PR and stops.
 - **Never delete the branch** — a dependent PR bases on it.
 

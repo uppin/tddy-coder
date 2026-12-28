@@ -14,7 +14,7 @@ use pretty_assertions::assert_eq;
 use tddy_host_service::host_roster_port::{HostRosterPort, RosterCaller};
 use tddy_host_service::test_util::{test_service, TEST_TOKEN, TEST_USER};
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     GetHostDiskRequest, GetHostLaunchScriptExampleRequest, GetHostLaunchScriptsRequest,
     HostLaunchScript, HostRosterEvent, HostService, InstallHostLaunchScriptsRequest,
     ListHostRosterRequest, ProbeHostLaunchScriptsRequest, PutHostLaunchScriptRequest, RosterHost,

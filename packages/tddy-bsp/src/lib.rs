@@ -39,7 +39,7 @@ pub fn build_bsp_service_entry(
     session_paths: bsp_service::SessionPathsResolver,
     tddy_data_dir: std::path::PathBuf,
 ) -> tddy_rpc::ServiceEntry {
-    let server = tddy_service::BspServiceServer::new(bsp_service::DaemonBspService::new(
+    let server = tddy_service_interface::BspServiceServer::new(bsp_service::DaemonBspService::new(
         fs,
         session_paths,
         tddy_data_dir,

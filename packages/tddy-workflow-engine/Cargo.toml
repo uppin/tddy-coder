@@ -12,6 +12,8 @@ serde_json = "1"
 uuid = { version = "1", features = ["v4", "v7"] }
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-graph = { path = "../tddy-graph" }
+# `error` — the workflow error types the store's interface carries; Bazel wires the interface
+# itself (`api:api`), which is no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }
 tddy-changeset = { path = "../tddy-changeset" }
 tddy-toolcall = { path = "../tddy-toolcall" }

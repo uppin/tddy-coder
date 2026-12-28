@@ -23,7 +23,7 @@ use tddy_git_exec_contract::GitResolver;
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, ContextManifestRequest,
     DeleteSessionUploadRequest, DeleteSessionUploadResponse, DeleteStagedAttachmentRequest,
     DeleteStagedAttachmentResponse, HostDocumentChunk, ListSessionUploadsRequest,
@@ -264,7 +264,7 @@ where
 }
 
 #[async_trait]
-impl tddy_service::proto::session_files::SessionFilesService for SessionFilesServiceImpl {
+impl tddy_service_interface::proto::session_files::SessionFilesService for SessionFilesServiceImpl {
     async fn list_session_workflow_files(
         &self,
         request: Request<ListSessionWorkflowFilesRequest>,

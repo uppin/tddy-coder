@@ -32,9 +32,9 @@ use tddy_host_service::service::HostServiceImpl;
 use tddy_host_service::test_util::{test_config, TEST_USER};
 use tddy_projects::project_storage::AccountAssignment;
 use tddy_rpc::{Request, RequestMetadata, Status};
-use tddy_service::proto::host::{HostPromptKind, HostPromptOperation};
-use tddy_service::proto::operator_prompts::operator_prompt_update::Update;
-use tddy_service::proto::operator_prompts::{
+use tddy_service_interface::proto::host::{HostPromptKind, HostPromptOperation};
+use tddy_service_interface::proto::operator_prompts::operator_prompt_update::Update;
+use tddy_service_interface::proto::operator_prompts::{
     AnswerOperatorPromptRequest, OperatorPrompt, OperatorPromptService, OperatorPromptUpdate,
     StreamOperatorPromptsRequest,
 };
@@ -67,7 +67,8 @@ fn a_daemon_whose_vault_is_locked() -> ADaemon {
     let storage = TempDir::new().unwrap();
     let keys = TempDir::new().unwrap();
     let host = TempDir::new().unwrap();
-    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path());
+    let before_restart =
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path());
     before_restart
         .retain(
             OWNER,
@@ -89,7 +90,7 @@ fn a_daemon_whose_vault_is_locked() -> ADaemon {
         .create(OWNER, &SecretString::new(THE_PASSPHRASE))
         .unwrap();
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
     assert_eq!(vaults.state(OWNER), VaultState::Locked);
@@ -172,13 +173,17 @@ impl ADaemon {
 
     /// The session's account, resolved over the owner's vault as it stands now.
     fn the_sessions_account_token(&self) -> Result<String, String> {
-        SessionAccountAccess::for_subject(Some(Arc::clone(&self.vaults)), OWNER)
-            .acting_token(&[AccountAssignment {
-                provider: PROVIDER_GITHUB.to_string(),
-                account_id: THE_ACCOUNT.to_string(),
-            }])
-            .map(|acting| acting.token)
-            .map_err(|refusal| refusal.to_string())
+        SessionAccountAccess::for_subject(
+            &tddy_fs_testing::disk_fs(),
+            Some(Arc::clone(&self.vaults)),
+            OWNER,
+        )
+        .acting_token(&[AccountAssignment {
+            provider: PROVIDER_GITHUB.to_string(),
+            account_id: THE_ACCOUNT.to_string(),
+        }])
+        .map(|acting| acting.token)
+        .map_err(|refusal| refusal.to_string())
     }
 }
 

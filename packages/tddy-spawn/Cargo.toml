@@ -25,8 +25,9 @@ tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # so it can be reached from here without a cycle.
 tddy-supervisor = { path = "../tddy-supervisor" }
 # `ChildExit` / `ExitReceiver`: the end of a spawned tool, held by the terminal registry's process tab
-# (`#session-liveness` 3/4). They live in `tddy-task` so `tddy-cli-sessions` can hold one without
-# depending on the spawn backends; already in this crate's graph through `tddy-core`.
+# (`#session-liveness` 3/4). They live in `tddy-task`'s interface (`tddy_task_api`) so
+# `tddy-cli-sessions` can hold one without depending on the spawn backends; the interface has its
+# Bazel form alone, so this manifest keeps the implementation crate it re-exports them.
 tddy-task = { path = "../tddy-task" }
 # `write_usage_context`: a workflow session records where its agent keeps its files, so the daemon can
 # account its usage (`#usage-binding 2/5`).
@@ -53,6 +54,8 @@ tddy-coder = { path = "../tddy-coder" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `OsUserShell` is held to the remote-shell contract (`#key-unlock` 1/7).
-tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+# The shell contract is held by the crates' transports through the port's in-memory double,
+# from the testing part.
+tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 tempfile = "3"
 serial_test = "3"

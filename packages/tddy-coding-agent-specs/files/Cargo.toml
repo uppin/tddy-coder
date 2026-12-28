@@ -1,0 +1,5 @@
+[package]
+name = "tddy-coding-agent-specs-files"
+version = "0.1.0"
+edition = "2021"
+description = "The coding-agent spec YAML files, embedded, and the exec tool-name lists: text only, no I/O"

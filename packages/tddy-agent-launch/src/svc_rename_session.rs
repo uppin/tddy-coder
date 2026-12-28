@@ -7,7 +7,7 @@
 use tddy_core::session_display_name::{rename_session, RenameSessionError};
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{RenameSessionRequest, RenameSessionResponse};
+use tddy_service_interface::proto::session::{RenameSessionRequest, RenameSessionResponse};
 
 use crate::launch_ports::LaunchSessions;
 
@@ -26,8 +26,9 @@ impl LaunchSessions {
         validate_session_id_segment(&req.session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
+        let fs = self.fs.clone();
         let recorded = tokio::task::spawn_blocking(move || {
-            rename_session(&tddy_fs::DiskFs, &session_dir, &req.display_name)
+            rename_session(&*fs, &session_dir, &req.display_name)
         })
         .await
         .map_err(|e| Status::internal(format!("renaming the session failed: {e}")))?

@@ -13,7 +13,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use support::*;
 use tddy_credential_sync::{PeerId, SyncEngine, SyncError, VaultTransportKey, WrappedRecords};
-use tddy_credentials::{SecretBytes, VaultEntry};
+use tddy_credentials_api::api::{SecretBytes, VaultEntry};
 
 const THE_PEERS_KEY: &str = "peer-signing-key";
 const THE_PEERS_SIGNATURE: &str = "a-signature-the-directory-accepts";

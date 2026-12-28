@@ -16,6 +16,7 @@ pub mod pending_question;
 pub mod session_activity;
 pub mod session_agent;
 pub mod session_context;
+pub mod session_dir;
 pub mod session_display_name;
 pub mod session_github_source;
 pub mod session_label;
@@ -34,10 +35,14 @@ pub mod testing;
 pub mod work_queue_fixtures;
 pub mod work_queue_store;
 
-// The storage layer these modules are built on, named at the `crate::` paths they used inside
-// `tddy-core`.
-use tddy_session_store::error::WorkflowError;
-use tddy_session_store::{error, output};
+// The storage layer's interface these modules are built on, named at the `crate::` paths they
+// used inside `tddy-core`; the session-directory creators are this crate's own now.
+use tddy_session_store_api::api::error;
+use tddy_session_store_api::api::error::WorkflowError;
+
+pub use session_dir::{
+    create_session_dir_in_on, create_session_dir_under_on, create_session_dir_with_id_on,
+};
 
 pub use agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,

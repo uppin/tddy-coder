@@ -23,7 +23,7 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_discovery::subagent::PermissionAnswer;
-use tddy_service::proto::activity::QuestionAnswer;
+use tddy_service_interface::proto::activity::QuestionAnswer;
 use tddy_worktree_service::session_target::{HomeCaller, SessionTarget};
 
 use crate::catalog::ToolDef;

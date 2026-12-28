@@ -14,14 +14,14 @@ HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 
 import guard  # noqa: E402
-from guard import DEEP, FOR_TESTS, INTERFACE, LEAF, PRODUCTION, TEST_ONLY, WIRING, Allowed  # noqa: E402
+from e2e_tag import e2e_tag_problems, tags_of_tests  # noqa: E402
+from guard import DEEP, FOR_TESTS, INTERFACE, LEAF, PRODUCTION, RIG, TEST_ONLY, WIRE, WIRING, Allowed  # noqa: E402
 
 # The lock of the allowlist: the rows of tools/flat-dependencies/allowlist.json, each with its number. A change that
 # cuts an edge deletes its line here and its row there, in the same commit. Nobody adds a line: a pull request that
 # does is refused in review, unless the operator permitted the edge. The number of a deleted line is never used again.
 MAY_STAY = {
     ("P1", "tddy-accounts", "tddy-credentials"),
-    ("P2", "tddy-accounts", "tddy-service"),
     ("P3", "tddy-accounts", "tddy-ssh-key"),
     ("P4", "tddy-acp", "tddy-core"),
     ("P5", "tddy-acp", "tddy-discovery"),
@@ -44,7 +44,6 @@ MAY_STAY = {
     ("P22", "tddy-agent-launch", "tddy-sandbox-recipes"),
     ("P23", "tddy-agent-launch", "tddy-sandbox-runner"),
     ("P24", "tddy-agent-launch", "tddy-semantic-index"),
-    ("P25", "tddy-agent-launch", "tddy-service"),
     ("P26", "tddy-agent-launch", "tddy-session-activity"),
     ("P27", "tddy-agent-launch", "tddy-session-agents"),
     ("P28", "tddy-agent-launch", "tddy-session-files"),
@@ -60,9 +59,7 @@ MAY_STAY = {
     ("P38", "tddy-app-debug", "tddy-core"),
     ("P39", "tddy-app-debug", "tddy-daemon-auth"),
     ("P40", "tddy-app-debug", "tddy-daemon-kernel"),
-    ("P41", "tddy-app-debug", "tddy-github"),
     ("P42", "tddy-app-debug", "tddy-projects"),
-    ("P43", "tddy-app-debug", "tddy-service"),
     ("P44", "tddy-bsp", "tddy-build"),
     ("P45", "tddy-bsp", "tddy-build-buildroot"),
     ("P46", "tddy-bsp", "tddy-build-docker"),
@@ -71,7 +68,6 @@ MAY_STAY = {
     ("P49", "tddy-bsp", "tddy-build-typescript"),
     ("P50", "tddy-bsp", "tddy-core"),
     ("P51", "tddy-bsp", "tddy-daemon-sandbox"),
-    ("P52", "tddy-bsp", "tddy-service"),
     ("P53", "tddy-bsp", "tddy-session-catalog"),
     ("P54", "tddy-build-buildroot", "tddy-build"),
     ("P55", "tddy-build-docker", "tddy-build"),
@@ -81,8 +77,6 @@ MAY_STAY = {
     ("P59", "tddy-cli-sessions", "tddy-core"),
     ("P60", "tddy-cli-sessions", "tddy-daemon-kernel"),
     ("P61", "tddy-cli-sessions", "tddy-daemon-sandbox"),
-    ("P62", "tddy-cli-sessions", "tddy-remote-shell"),
-    ("P63", "tddy-cli-sessions", "tddy-service"),
     ("P64", "tddy-cli-sessions", "tddy-session-activity"),
     ("P65", "tddy-cli-sessions", "tddy-spawn"),
     ("P66", "tddy-cli-sessions", "tddy-terminal-rpc"),
@@ -113,7 +107,6 @@ MAY_STAY = {
     ("P96", "tddy-core", "tddy-session-worktree"),
     ("P97", "tddy-core", "tddy-toolcall"),
     ("P98", "tddy-core", "tddy-workflow-engine"),
-    ("P99", "tddy-credential-sync", "tddy-credentials"),
     ("P101", "tddy-daemon-auth", "tddy-credentials"),
     ("P102", "tddy-daemon-auth", "tddy-daemon-kernel"),
     ("P103", "tddy-daemon-auth", "tddy-github"),
@@ -121,8 +114,6 @@ MAY_STAY = {
     ("P105", "tddy-daemon-kernel", "tddy-accounts"),
     ("P106", "tddy-daemon-kernel", "tddy-core"),
     ("P107", "tddy-daemon-kernel", "tddy-discovery"),
-    ("P108", "tddy-daemon-kernel", "tddy-github"),
-    ("P109", "tddy-daemon-kernel", "tddy-service"),
     ("P110", "tddy-daemon-kernel", "tddy-ssh-key"),
     ("P112", "tddy-daemon-livekit", "tddy-core"),
     ("P114", "tddy-daemon-livekit", "tddy-daemon-kernel"),
@@ -172,37 +163,27 @@ MAY_STAY = {
     ("P159", "tddy-daemon-sandbox", "tddy-sandbox-qemu"),
     ("P160", "tddy-daemon-sandbox", "tddy-sandbox-recipes"),
     ("P161", "tddy-daemon-sandbox", "tddy-sandbox-runner"),
-    ("P162", "tddy-daemon-sandbox", "tddy-service"),
     ("P163", "tddy-daemon-sandbox", "tddy-subagent-worktree"),
     ("P164", "tddy-daemon-sandbox", "tddy-tool-engine"),
     ("P165", "tddy-demo-vm-service", "tddy-core"),
     ("P166", "tddy-demo-vm-service", "tddy-daemon-kernel"),
-    ("P167", "tddy-demo-vm-service", "tddy-service"),
     ("P168", "tddy-demo-vm-service", "tddy-session-activity"),
     ("P169", "tddy-demo-vm-service", "tddy-vm"),
     ("P170", "tddy-demo-vm-service", "tddy-workflow-recipes"),
     ("P171", "tddy-discovery", "tddy-agent-backend"),
     ("P172", "tddy-discovery", "tddy-core"),
-    ("P173", "tddy-discovery", "tddy-service"),
     ("P174", "tddy-discovery", "tddy-session-tool-client"),
     ("P175", "tddy-discovery", "tddy-subagent-worktree"),
-    ("P176", "tddy-git", "tddy-remote-shell"),
     ("P177", "tddy-github", "tddy-core"),
     ("P178", "tddy-github", "tddy-credentials"),
-    ("P179", "tddy-github", "tddy-service"),
-    ("P180", "tddy-github-inbox", "tddy-github"),
     ("P181", "tddy-host-roster", "tddy-core"),
     ("P182", "tddy-host-roster", "tddy-daemon-kernel"),
     ("P183", "tddy-host-roster", "tddy-host-service"),
-    ("P184", "tddy-host-roster", "tddy-remote-shell"),
-    ("P185", "tddy-host-roster", "tddy-service"),
     ("P186", "tddy-host-roster", "tddy-session-activity"),
     ("P187", "tddy-host-roster", "tddy-worktree-service"),
     ("P188", "tddy-host-service", "tddy-accounts"),
     ("P189", "tddy-host-service", "tddy-core"),
     ("P190", "tddy-host-service", "tddy-daemon-kernel"),
-    ("P191", "tddy-host-service", "tddy-remote-shell"),
-    ("P192", "tddy-host-service", "tddy-service"),
     ("P193", "tddy-host-service", "tddy-spawn"),
     ("P194", "tddy-host-service", "tddy-ssh-key"),
     ("P195", "tddy-host-service", "tddy-worktree-service"),
@@ -210,10 +191,8 @@ MAY_STAY = {
     ("P197", "tddy-index-daemon", "tddy-code-restructuring"),
     ("P198", "tddy-index-daemon", "tddy-core"),
     ("P199", "tddy-index-daemon", "tddy-lsp"),
-    ("P200", "tddy-index-daemon", "tddy-service"),
     ("P201", "tddy-index-daemon", "tddy-zed-extensions"),
     ("P203", "tddy-livekit", "tddy-changeset"),
-    ("P204", "tddy-livekit", "tddy-service"),
     ("P205", "tddy-lsp-executor", "tddy-build"),
     ("P206", "tddy-lsp-executor", "tddy-core"),
     ("P207", "tddy-lsp-executor", "tddy-index-daemon"),
@@ -221,7 +200,6 @@ MAY_STAY = {
     ("P209", "tddy-model-registry", "tddy-acp"),
     ("P210", "tddy-model-registry", "tddy-daemon-kernel"),
     ("P211", "tddy-model-registry", "tddy-discovery"),
-    ("P212", "tddy-model-registry", "tddy-service"),
     ("P213", "tddy-model-registry", "tddy-tool-engine"),
     ("P214", "tddy-presenter", "tddy-agent-backend"),
     ("P215", "tddy-presenter", "tddy-agent-skills"),
@@ -230,25 +208,18 @@ MAY_STAY = {
     ("P218", "tddy-presenter", "tddy-toolcall"),
     ("P219", "tddy-presenter", "tddy-workflow-engine"),
     ("P220", "tddy-projects", "tddy-core"),
-    ("P221", "tddy-projects", "tddy-service"),
-    ("P223", "tddy-remote-git-repo", "tddy-service"),
-    ("P224", "tddy-remote-shell", "tddy-credentials"),
     ("P225", "tddy-sandbox-darwin", "tddy-sandbox-runner"),
-    ("P226", "tddy-sandbox-darwin", "tddy-service"),
     ("P227", "tddy-sandbox-qemu", "tddy-sandbox-runner"),
     ("P228", "tddy-sandbox-recipes", "tddy-core"),
     ("P230", "tddy-sandbox-runner", "tddy-core"),
     ("P231", "tddy-sandbox-runner", "tddy-discovery"),
-    ("P232", "tddy-sandbox-runner", "tddy-service"),
     ("P233", "tddy-sandbox-runner", "tddy-tool-engine"),
     ("P234", "tddy-screen-sharing", "tddy-core"),
     ("P235", "tddy-screen-sharing", "tddy-credentials"),
     ("P236", "tddy-screen-sharing", "tddy-daemon-kernel"),
     ("P237", "tddy-screen-sharing", "tddy-host-service"),
-    ("P238", "tddy-screen-sharing", "tddy-service"),
     ("P239", "tddy-screen-sharing", "tddy-ssh-key"),
     ("P240", "tddy-screenshare", "tddy-livekit"),
-    ("P241", "tddy-screenshare", "tddy-service"),
     ("P242", "tddy-service", "tddy-core"),
     ("P243", "tddy-service", "tddy-tui"),
     ("P244", "tddy-session-actions", "tddy-changeset"),
@@ -258,7 +229,6 @@ MAY_STAY = {
     ("P248", "tddy-session-activity", "tddy-daemon-kernel"),
     ("P249", "tddy-session-activity", "tddy-daemon-sandbox"),
     ("P250", "tddy-session-activity", "tddy-discovery"),
-    ("P251", "tddy-session-activity", "tddy-github"),
     ("P252", "tddy-session-activity", "tddy-projects"),
     ("P253", "tddy-session-activity", "tddy-service"),
     ("P254", "tddy-session-activity", "tddy-session-files"),
@@ -270,7 +240,6 @@ MAY_STAY = {
     ("P260", "tddy-session-agents", "tddy-core"),
     ("P261", "tddy-session-agents", "tddy-daemon-kernel"),
     ("P262", "tddy-session-agents", "tddy-discovery"),
-    ("P263", "tddy-session-agents", "tddy-github"),
     ("P264", "tddy-session-agents", "tddy-host-service"),
     ("P265", "tddy-session-agents", "tddy-model-registry"),
     ("P266", "tddy-session-agents", "tddy-projects"),
@@ -282,7 +251,6 @@ MAY_STAY = {
     ("P272", "tddy-session-files", "tddy-core"),
     ("P273", "tddy-session-files", "tddy-daemon-kernel"),
     ("P274", "tddy-session-files", "tddy-host-service"),
-    ("P275", "tddy-session-files", "tddy-service"),
     ("P276", "tddy-session-files", "tddy-work-queue"),
     ("P277", "tddy-session-files", "tddy-workflow-recipes"),
     ("P278", "tddy-session-files", "tddy-worktree-service"),
@@ -329,21 +297,15 @@ MAY_STAY = {
     ("P322", "tddy-session-split", "tddy-daemon-sandbox"),
     ("P323", "tddy-session-split", "tddy-discovery"),
     ("P324", "tddy-session-split", "tddy-git"),
-    ("P325", "tddy-session-split", "tddy-github"),
     ("P326", "tddy-session-split", "tddy-host-service"),
     ("P327", "tddy-session-split", "tddy-projects"),
-    ("P328", "tddy-session-split", "tddy-remote-shell"),
     ("P329", "tddy-session-split", "tddy-semantic-index"),
-    ("P330", "tddy-session-split", "tddy-service"),
     ("P331", "tddy-session-split", "tddy-session-activity"),
     ("P332", "tddy-session-split", "tddy-session-agents"),
     ("P333", "tddy-session-split", "tddy-session-files"),
     ("P334", "tddy-session-split", "tddy-spawn"),
     ("P335", "tddy-session-split", "tddy-worktree-service"),
-    ("P336", "tddy-session-sync", "tddy-service"),
     ("P337", "tddy-session-tool-client", "tddy-core"),
-    ("P338", "tddy-session-tool-client", "tddy-github"),
-    ("P339", "tddy-session-tool-client", "tddy-service"),
     ("P340", "tddy-session-worktree", "tddy-changeset"),
     ("P341", "tddy-session-worktree", "tddy-git"),
     ("P342", "tddy-spawn", "tddy-core"),
@@ -351,27 +313,21 @@ MAY_STAY = {
     ("P344", "tddy-spawn", "tddy-remote-shell"),
     ("P345", "tddy-spawn", "tddy-supervisor"),
     ("P346", "tddy-ssh-key", "tddy-core"),
-    ("P347", "tddy-ssh-key", "tddy-remote-shell"),
     ("P349", "tddy-telegram", "tddy-daemon-kernel"),
-    ("P350", "tddy-telegram", "tddy-github"),
-    ("P351", "tddy-telegram", "tddy-service"),
     ("P352", "tddy-telegram-control", "tddy-coding-agent-specs"),
     ("P353", "tddy-telegram-control", "tddy-core"),
     ("P354", "tddy-telegram-control", "tddy-daemon-kernel"),
     ("P355", "tddy-telegram-control", "tddy-host-service"),
-    ("P356", "tddy-telegram-control", "tddy-service"),
     ("P357", "tddy-telegram-control", "tddy-session-activity"),
     ("P358", "tddy-telegram-control", "tddy-session-lifecycle"),
     ("P359", "tddy-telegram-control", "tddy-spawn"),
     ("P360", "tddy-telegram-control", "tddy-telegram"),
     ("P361", "tddy-terminal-rpc", "tddy-daemon-kernel"),
-    ("P362", "tddy-terminal-rpc", "tddy-service"),
     ("P364", "tddy-tool-engine", "tddy-coding-agent-specs"),
     ("P365", "tddy-tool-engine", "tddy-core"),
     ("P366", "tddy-tool-engine", "tddy-daemon-kernel"),
     ("P367", "tddy-tool-engine", "tddy-discovery"),
     ("P368", "tddy-tool-engine", "tddy-remote-shell"),
-    ("P369", "tddy-tool-engine", "tddy-service"),
     ("P370", "tddy-tool-engine", "tddy-worktree-service"),
     ("P371", "tddy-toolcall", "tddy-session-actions"),
     ("P372", "tddy-tools", "tddy-code-restructuring"),
@@ -380,7 +336,6 @@ MAY_STAY = {
     ("P375", "tddy-tools", "tddy-index-daemon"),
     ("P376", "tddy-tools", "tddy-lsp-executor"),
     ("P377", "tddy-tools", "tddy-sandbox-runner"),
-    ("P378", "tddy-tools", "tddy-service"),
     ("P379", "tddy-tools", "tddy-session-activity"),
     ("P380", "tddy-tools", "tddy-session-tool-client"),
     ("P381", "tddy-tools", "tddy-ssh-key"),
@@ -391,32 +346,24 @@ MAY_STAY = {
     ("P386", "tddy-vm", "tddy-build"),
     ("P387", "tddy-vm", "tddy-build-qemu"),
     ("P388", "tddy-vm", "tddy-host-service"),
-    ("P389", "tddy-vm", "tddy-service"),
     ("P391", "tddy-work-queue", "tddy-core"),
     ("P392", "tddy-work-queue", "tddy-git"),
-    ("P393", "tddy-work-queue", "tddy-github"),
     ("P394", "tddy-work-queue", "tddy-github-inbox"),
-    ("P395", "tddy-work-queue", "tddy-service"),
     ("P396", "tddy-work-queue", "tddy-session-worktree"),
     ("P397", "tddy-workflow-engine", "tddy-agent-backend"),
     ("P398", "tddy-workflow-engine", "tddy-changeset"),
     ("P399", "tddy-workflow-engine", "tddy-toolcall"),
     ("P400", "tddy-workflow-recipes", "tddy-core"),
-    ("P401", "tddy-workflow-recipes", "tddy-github"),
     ("P402", "tddy-worktree-service", "tddy-core"),
     ("P403", "tddy-worktree-service", "tddy-daemon-kernel"),
-    ("P404", "tddy-worktree-service", "tddy-github"),
     ("P405", "tddy-worktree-service", "tddy-github-inbox"),
     ("P406", "tddy-worktree-service", "tddy-projects"),
     ("P407", "tddy-worktree-service", "tddy-remote-shell"),
-    ("P408", "tddy-worktree-service", "tddy-service"),
     ("P409", "tddy-worktree-service", "tddy-ssh-key"),
     ("P410", "tddy-zed-extensions", "tddy-code-restructuring"),
     ("P411", "tddy-zed-extensions", "tddy-lsp"),
     ("P413", "tddy-actions", "tddy-task"),
-    ("P416", "tddy-agent-backend", "tddy-session-store"),
     ("P417", "tddy-agent-launch", "tddy-actions"),
-    ("P418", "tddy-agent-launch", "tddy-fs"),
     ("P421", "tddy-agent-launch", "tddy-pty"),
     ("P422", "tddy-agent-launch", "tddy-sandbox"),
     ("P424", "tddy-agent-launch", "tddy-task"),
@@ -424,19 +371,15 @@ MAY_STAY = {
     ("P427", "tddy-bsp", "tddy-task"),
     ("P428", "tddy-build", "tddy-actions"),
     ("P430", "tddy-build", "tddy-task"),
-    ("P432", "tddy-changeset", "tddy-session-store"),
     ("P434", "tddy-cli-sessions", "tddy-pty"),
     ("P436", "tddy-cli-sessions", "tddy-task"),
     ("P440", "tddy-code-restructuring", "tddy-task"),
     ("P441", "tddy-coder", "tddy-actions"),
-    ("P442", "tddy-coder", "tddy-fs"),
     ("P443", "tddy-coder", "tddy-pty"),
     ("P445", "tddy-coder", "tddy-task"),
     ("P446", "tddy-coding-agent-specs", "tddy-actions"),
-    ("P449", "tddy-core", "tddy-session-store"),
     ("P455", "tddy-daemon-kernel", "tddy-sandbox"),
-    ("P457", "tddy-daemon-kernel", "tddy-task"),
-    ("P460", "tddy-daemon-rpc", "tddy-actions"),
+    ("P461", "tddy-daemon-rpc", "tddy-fs"),
     ("P462", "tddy-daemon-rpc", "tddy-git-exec"),
     ("P463", "tddy-daemon-rpc", "tddy-task"),
     ("P464", "tddy-daemon-sandbox", "tddy-actions"),
@@ -449,12 +392,10 @@ MAY_STAY = {
     ("P482", "tddy-lsp", "tddy-task"),
     ("P484", "tddy-lsp-executor", "tddy-task"),
     ("P488", "tddy-model-registry", "tddy-task"),
-    ("P490", "tddy-presenter", "tddy-session-store"),
     ("P493", "tddy-pty", "tddy-task"),
     ("P497", "tddy-sandbox-cgroups", "tddy-sandbox"),
     ("P499", "tddy-sandbox-darwin", "tddy-sandbox"),
     ("P501", "tddy-sandbox-qemu", "tddy-sandbox"),
-    ("P502", "tddy-sandbox-recipes", "tddy-actions"),
     ("P504", "tddy-sandbox-recipes", "tddy-sandbox"),
     ("P506", "tddy-sandbox-runner", "tddy-pty"),
     ("P507", "tddy-sandbox-runner", "tddy-sandbox"),
@@ -462,33 +403,26 @@ MAY_STAY = {
     ("P509", "tddy-sandbox-runner", "tddy-task"),
     ("P511", "tddy-semantic-index", "tddy-task"),
     ("P514", "tddy-session-actions", "tddy-session-store"),
-    ("P515", "tddy-session-actions", "tddy-task"),
     ("P521", "tddy-session-catalog", "tddy-session-store"),
     ("P522", "tddy-session-catalog", "tddy-task"),
     ("P525", "tddy-session-files", "tddy-sandbox"),
-    ("P526", "tddy-session-lifecycle", "tddy-actions"),
+    ("P527", "tddy-session-lifecycle", "tddy-fs"),
     ("P528", "tddy-session-lifecycle", "tddy-git-exec"),
     ("P529", "tddy-session-lifecycle", "tddy-metrics"),
     ("P530", "tddy-session-lifecycle", "tddy-sandbox"),
     ("P531", "tddy-session-lifecycle", "tddy-stdio"),
     ("P532", "tddy-session-lifecycle", "tddy-task"),
-    ("P533", "tddy-session-split", "tddy-fs"),
     ("P535", "tddy-session-split", "tddy-sandbox"),
     ("P536", "tddy-session-split", "tddy-task"),
     ("P537", "tddy-session-store", "tddy-actions"),
     ("P539", "tddy-session-store", "tddy-task"),
     ("P542", "tddy-session-tool-client", "tddy-sandbox"),
-    ("P546", "tddy-session-worktree", "tddy-session-store"),
-    ("P549", "tddy-spawn", "tddy-task"),
     ("P553", "tddy-supervisor", "tddy-stdio"),
+    ("P556", "tddy-telegram-control", "tddy-fs"),
     ("P557", "tddy-terminal-rpc", "tddy-pty"),
     ("P558", "tddy-terminal-rpc", "tddy-task"),
     ("P561", "tddy-tool-engine", "tddy-task"),
-    ("P564", "tddy-tools", "tddy-fs"),
     ("P568", "tddy-vm", "tddy-task"),
-    ("P572", "tddy-workflow-engine", "tddy-session-store"),
-    ("P577", "tddy-worktree-service", "tddy-task"),
-    ("P580", "tddy-zed-extensions", "tddy-session-store"),
     ("P581", "tddy-agent-backend", "tddy-usage"),
     ("P582", "tddy-agent-launch", "tddy-process-capture"),
     ("P583", "tddy-agent-launch", "tddy-usage"),
@@ -509,11 +443,8 @@ MAY_STAY = {
     ("T8", "tddy-daemon-rpc", "tddy-changeset"),
     ("T9", "tddy-daemon-rpc", "tddy-daemon-livekit"),
     ("T11", "tddy-daemon-rpc", "tddy-lsp"),
-    ("T12", "tddy-daemon-rpc", "tddy-remote-shell"),
     ("T13", "tddy-daemon-rpc", "tddy-workflow-recipes"),
-    ("T14", "tddy-daemon-sandbox", "tddy-coding-agent-specs"),
     ("T15", "tddy-daemon-sandbox", "tddy-session-tool-client"),
-    ("T18", "tddy-host-service", "tddy-credentials"),
     ("T21", "tddy-lsp-executor", "tddy-code-restructuring"),
     ("T22", "tddy-model-registry", "tddy-session-lifecycle"),
     ("T23", "tddy-sandbox-darwin", "tddy-sandbox-recipes"),
@@ -531,14 +462,12 @@ MAY_STAY = {
     ("T35", "tddy-session-lifecycle", "tddy-session-tool-client"),
     ("T37", "tddy-spawn", "tddy-coder"),
     ("T38", "tddy-spawn", "tddy-discovery"),
-    ("T39", "tddy-supervisor", "tddy-coding-agent-specs"),
     ("T40", "tddy-telegram-control", "tddy-agent-launch"),
     ("T41", "tddy-telegram-control", "tddy-github"),
     ("T42", "tddy-telegram-control", "tddy-projects"),
     ("T43", "tddy-tool-engine", "tddy-changeset"),
     ("T44", "tddy-tool-engine", "tddy-session-lifecycle"),
     ("T45", "tddy-tool-engine", "tddy-work-queue"),
-    ("T47", "tddy-tools", "tddy-coding-agent-specs"),
     ("T48", "tddy-tools", "tddy-github"),
     ("T49", "tddy-work-queue", "tddy-changeset"),
     ("T50", "tddy-workflow-recipes", "tddy-changeset"),
@@ -547,14 +476,11 @@ MAY_STAY = {
     ("T53", "tddy-worktree-service", "tddy-daemon-livekit"),
     ("T54", "tddy-worktree-service", "tddy-livekit"),
     ("T55", "tddy-worktree-service", "tddy-session-lifecycle"),
-    ("T58", "tddy-coding-subagent", "tddy-actions"),
     ("T62", "tddy-daemon-rpc", "tddy-sandbox"),
-    ("T66", "tddy-telegram-control", "tddy-actions"),
     ("T70", "tddy-zed-extensions", "tddy-task"),
     ("T71", "tddy-daemon-rpc", "tddy-process-capture"),
     ("T72", "tddy-presenter", "tddy-graph"),
     ("T73", "tddy-session-lifecycle", "tddy-usage"),
-    ("T74", "tddy-usage", "tddy-coding-agent-specs"),
 }
 
 
@@ -583,6 +509,13 @@ class Repository(unittest.TestCase):
         if problems:
             self.fail("\n\n" + "\n\n".join(f"* {problem}" for problem in problems))
 
+    def test_the_e2e_tag_is_on_the_tests_of_the_e2e_rigs_and_on_no_other(self):
+        lines = read("RULES").splitlines()
+        rows = guard.classes(json.loads(read("CLASSES", HERE / "crates.json")))
+
+        self.assertGreaterEqual(sum("e2e" in tags for tags in tags_of_tests(lines).values()), 8, "the query names no tags")
+        self.assertEqual(e2e_tag_problems(tags_of_tests(lines), rows), [])
+
     def test_every_workspace_crate_has_one_class(self):
         rows = guard.classes(json.loads(read("CLASSES", HERE / "crates.json")))
         packages = [package for package, _ in rows]
@@ -596,8 +529,9 @@ class Repository(unittest.TestCase):
         self.assertEqual({(row.row, *row.edge) for row in rows}, MAY_STAY)
 
 
-def rule(name, kind, *inputs, testonly=False):
+def rule(name, kind, *inputs, testonly=False, tags=()):
     attributes = [{"name": "testonly", "booleanValue": True}] if testonly else []
+    attributes += [{"name": "tags", "type": "STRING_LIST", "stringListValue": list(tags)}] if tags else []
     return json.dumps(
         {"type": "RULE", "rule": {"name": name, "ruleClass": kind, "ruleInput": list(inputs), "attribute": attributes}}
     )
@@ -622,6 +556,18 @@ class Reading(unittest.TestCase):
                 ("//packages/tddy-a:fakes", "//packages/tddy-c:tddy-c"): TEST_ONLY,
                 ("//packages/tddy-a:other_name", "//packages/tddy-d:tddy-d"): PRODUCTION,
             },
+        )
+
+    def test_the_tags_of_the_tests_are_read(self):
+        lines = [
+            rule("//packages/tddy-a:tddy-a", "rust_library", tags=["e2e"]),
+            rule("//packages/tddy-a:test-a", "rust_test", tags=["e2e", "external"]),
+            rule("//packages/tddy-a:test-b", "rust_test"),
+        ]
+
+        self.assertEqual(
+            tags_of_tests(lines),
+            {"//packages/tddy-a:test-a": {"e2e", "external"}, "//packages/tddy-a:test-b": set()},
         )
 
     def test_a_target_named_api_stands_apart_from_the_rest_of_its_crate(self):
@@ -899,6 +845,8 @@ class Rule(unittest.TestCase):
                 ("//packages/tddy-one:test-a", "//:dev.daemon.yaml"): TEST_ONLY,
                 ("//packages/tddy-one:tddy-one-build-script", "//bazel:protoc"): PRODUCTION,
                 ("//packages/tddy-one:test-a", "//bazel:rust-analyzer"): TEST_ONLY,
+                ("//packages/tddy-one:test-a", "//bazel:ripgrep"): TEST_ONLY,
+                ("//packages/tddy-one:test-a", "//bazel:zsh"): TEST_ONLY,
             }
         )
 
@@ -924,6 +872,104 @@ class Rule(unittest.TestCase):
             edge("tddy-memory", "tddy-one", TEST_ONLY),
             "tddy-memory (library for tests) depends on tddy-one (deep module), in its tests only.",
             classes=self.WITH_MEMORY,
+        )
+
+    # An e2e rig is a client of programs: it links their wire protocol, and the programs are its runfiles.
+    WITH_RIG = [
+        *CLASSES.items(),
+        ("tddy-e2e/wire", WIRE),
+        ("tddy-e2e/coder", RIG),
+        ("tddy-e2e/screen", RIG),
+        ("tddy-e2e/memory", FOR_TESTS),
+    ]
+    A_RIG = "//packages/tddy-e2e/coder:tddy-e2e-coder"
+    THE_WIRE = "//packages/tddy-e2e/wire:tddy-e2e-wire"
+
+    def test_an_e2e_rig_may_use_a_wire_protocol_and_another_rig(self):
+        self.assert_problems(
+            to(self.A_RIG, self.THE_WIRE, TEST_ONLY)
+            | to(self.A_RIG, "//packages/tddy-e2e/screen:tddy-e2e-screen", TEST_ONLY)
+            | to("//packages/tddy-e2e/coder:test-flow", self.THE_WIRE, TEST_ONLY),
+            classes=self.WITH_RIG,
+        )
+
+    def test_an_e2e_rig_on_anything_else_is_a_problem(self):
+        for other in (
+            "//packages/tddy-one:tddy-one",
+            "//packages/tddy-one/api:api",
+            "//packages/tddy-lib:tddy-lib",
+            "//packages/tddy-top:tddy-top",
+            "//packages/tddy-e2e/memory:tddy-e2e-memory",
+        ):
+            with self.subTest(other):
+                self.assert_problems(
+                    to(self.A_RIG, other, TEST_ONLY),
+                    "An e2e rig depends on wire-protocol targets and other rigs only. A test that needs a crate "
+                    "is an integration test",
+                    classes=self.WITH_RIG,
+                )
+
+    def test_a_wire_protocol_on_anything_of_ours_is_a_problem(self):
+        for other in ("//packages/tddy-lib:tddy-lib", "//packages/tddy-one/api:api", self.A_RIG):
+            with self.subTest(other):
+                self.assert_problems(
+                    to(self.THE_WIRE, other, TEST_ONLY),
+                    "A wire-protocol target depends on no crate of this repository",
+                    classes=self.WITH_RIG,
+                )
+
+    def test_the_tests_of_a_wiring_node_may_use_a_rig_but_not_its_wire_protocol(self):
+        top = "//packages/tddy-top:test-a"
+        self.assert_problems(to(top, self.A_RIG, TEST_ONLY), classes=self.WITH_RIG)
+        self.assert_problems(
+            to(top, self.THE_WIRE, TEST_ONLY),
+            "Only an e2e rig may depend on an e2e rig or its wire protocol",
+            classes=self.WITH_RIG,
+        )
+
+    def test_a_wiring_node_that_ships_may_not_use_a_rig(self):
+        self.assert_problems(
+            to("//packages/tddy-top:tddy-top", self.A_RIG),
+            "Only an e2e rig may depend on an e2e rig or its wire protocol",
+            classes=self.WITH_RIG,
+        )
+
+    def test_only_a_rig_may_use_a_rig_or_its_wire_protocol(self):
+        for other in (self.A_RIG, self.THE_WIRE):
+            with self.subTest(other):
+                self.assert_problems(
+                    to("//packages/tddy-one:test-a", other, TEST_ONLY),
+                    "Only an e2e rig may depend on an e2e rig or its wire protocol",
+                    classes=self.WITH_RIG,
+                )
+
+    def test_a_rig_that_is_not_testonly_is_a_problem(self):
+        self.assert_problems(to(self.A_RIG, self.THE_WIRE), "Set `testonly = True`", classes=self.WITH_RIG)
+
+    def test_every_test_of_a_rig_has_the_e2e_tag(self):
+        tests = {"//packages/tddy-e2e/coder:test-flow": {"e2e"}, "//packages/tddy-e2e/coder:tddy-e2e-coder-unit": set()}
+
+        found = e2e_tag_problems(tests, self.WITH_RIG)
+
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("//packages/tddy-e2e/coder:tddy-e2e-coder-unit has no tag `e2e`", found[0])
+
+    def test_no_other_test_has_the_e2e_tag_whatever_its_name(self):
+        tests = {"//packages/tddy-one:test-flow_e2e": set(), "//packages/tddy-one:test-b": {"e2e"}}
+
+        found = e2e_tag_problems(tests, self.WITH_RIG)
+
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("//packages/tddy-one:test-b has the tag `e2e`, and tddy-one is no e2e rig", found[0])
+
+    def test_no_row_permits_an_edge_of_a_rig(self):
+        row = Allowed("T1", TEST_ONLY, ("tddy-e2e/coder", "tddy-lib"))
+        self.assert_problems(
+            to(self.A_RIG, "//packages/tddy-lib:tddy-lib", TEST_ONLY),
+            "An e2e rig depends on wire-protocol targets and other rigs only",
+            "T1 of the allowlist cannot permit the edge",
+            allowed=[row],
+            classes=self.WITH_RIG,
         )
 
     def test_the_text_names_every_target(self):

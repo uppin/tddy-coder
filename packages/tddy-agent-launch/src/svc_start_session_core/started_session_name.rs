@@ -2,7 +2,7 @@ use crate::launch_ports::LaunchSessions;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Response;
 use tddy_rpc::Status;
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::StartSessionResponse;
 
 impl LaunchSessions {
     /// Record `display_name` in the `.session.yaml` of the session `started` names, once the start
@@ -26,12 +26,9 @@ impl LaunchSessions {
         )
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = unified_session_dir_path(&sessions_base, &session_id);
+        let fs = self.fs.clone();
         tokio::task::spawn_blocking(move || {
-            tddy_core::session_display_name::rename_session(
-                &tddy_fs::DiskFs,
-                &session_dir,
-                &display_name,
-            )
+            tddy_core::session_display_name::rename_session(&*fs, &session_dir, &display_name)
         })
         .await
         .map_err(|e| Status::internal(format!("naming the started session failed: {e}")))?

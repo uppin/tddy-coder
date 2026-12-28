@@ -15,7 +15,7 @@ use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_core::session_participant_metadata::SessionParticipantMetadata;
 use tddy_daemon_extensions::{ExposedTerminal, TerminalAddress, TerminalExposure};
 use tddy_rpc::{RequestMetadata, RequestTransport, ResponseBody, RpcMessage, RpcService, Status};
-use tddy_service::proto::terminal::{TerminalInput, TerminalOutput};
+use tddy_service_interface::proto::terminal::{TerminalInput, TerminalOutput};
 use tokio::sync::mpsc;
 
 const SESSION: &str = "1780828020298-room-snapshot";

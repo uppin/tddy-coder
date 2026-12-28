@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_derived_hosts::{CoderAccountRef, CoderAccountSource};
 use tddy_host_service::coder_workspaces::{CoderCredentialSource, CoderCredentials};
 use tddy_host_service::host_private_key::HostUserFiles;
@@ -25,8 +25,10 @@ use tddy_host_service::test_util::{
 };
 use tddy_host_service::{DerivedHostResolutionError, HostServiceImpl, ResolvedDerivedHost};
 use tddy_rpc::Request;
-use tddy_service::proto::host::{HostService, ListDerivedHostsRequest};
-use tddy_service::proto::session::{session_target, CoderTarget, SessionTarget, SshTarget};
+use tddy_service_interface::proto::host::{HostService, ListDerivedHostsRequest};
+use tddy_service_interface::proto::session::{
+    session_target, CoderTarget, SessionTarget, SshTarget,
+};
 
 /// The signed-in person's account on their employer's deployment.
 const WORK: &str = "coder-3f1c9a52@coder.example.com";

@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # Every message this crate sends is defined by a proto in tddy-service.
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `session_id_from_env` — the jail's own name for the session it belongs to.
 tddy-sandbox = { path = "../tddy-sandbox" }
 # The sandbox socket is a duplex byte stream; `StdioEndpoint::from_duplex` wraps it as one.
@@ -19,7 +19,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 # `env_non_empty` — one spelling of "unset or blank" for the whole workspace.
 tddy-core = { path = "../tddy-core" }
 # `SessionTokenVerifier::unverified_expiry` — picks the freshest of several candidate tokens.
-tddy-github = { path = "../tddy-github" }
+tddy-github-session-token = { path = "../tddy-github/session-token" }
 async-trait = "0.1"
 log = "0.4"
 prost = "0.13"

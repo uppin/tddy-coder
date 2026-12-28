@@ -363,7 +363,7 @@ impl std::error::Error for RemoteLaunchError {}
 /// owner. An exit inside the window fails the launch and leaves no terminal registered. `on_exit`
 /// runs once the client has exited, with its terminal's output.
 pub async fn launch_on_target(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &HostAgent,
     params: &TemplateParams,
     slots: &RenderedSlots,
@@ -375,7 +375,7 @@ pub async fn launch_on_target(
 
     // The slot files are the target's to hold, so they are taken out before the plan can write
     // them on this host, and written through the port at the paths the agent is told.
-    let (slot_files, plan) = plan_the_launch(agent, params, slots, &remote).await?;
+    let (slot_files, plan) = plan_the_launch(fs, agent, params, slots, &remote).await?;
     // A file the launch rendered into this session's directory on this host (its appended system
     // prompt) is copied into the worktree's `.tddy/` on the target and its argument rewritten to
     // that copy: the target need not have this host's directory, so no host path reaches it.
@@ -745,7 +745,7 @@ mod tests {
     #[test]
     fn the_transport_client_is_not_given_the_daemons_agent_when_the_shell_does_not_forward() {
         // Given a target shell that does not forward the operator's agent
-        let shell = tddy_remote_shell::InMemoryShell::new("devbox");
+        let shell = tddy_remote_shell_testing::InMemoryShell::new("devbox");
 
         // When its client is built on a daemon that has an agent
         let client = transport_client_from(&shell, "exec claude", &a_daemon_with_an_agent);
@@ -758,7 +758,7 @@ mod tests {
     #[test]
     fn the_transport_client_is_given_the_daemons_agent_when_the_shell_forwards() {
         // Given a target shell whose session forwards the operator's agent
-        let shell = tddy_remote_shell::InMemoryShell::new("devbox");
+        let shell = tddy_remote_shell_testing::InMemoryShell::new("devbox");
         shell.forwarding_agent(tddy_remote_shell::AgentForwarding::On);
 
         // When its client is built

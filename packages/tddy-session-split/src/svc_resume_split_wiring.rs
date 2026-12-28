@@ -1,7 +1,7 @@
 use tddy_rpc::Request;
 
 use tddy_rpc::Status;
-use tddy_service::proto::session_agents_svc::ListSessionAgentsRequest;
+use tddy_service_interface::proto::session_agents_svc::ListSessionAgentsRequest;
 
 use std::path::Path;
 
@@ -90,6 +90,7 @@ impl SplitSessions {
         // right before any stream frame has arrived.
         let roster_seed = crate::split_session::roster_seed_env_pairs(&roster);
         let wiring = crate::split_session::prepare_split_agent_wiring(
+            &*self.fs,
             &agent_spec,
             self.split_rooms.as_ref(),
             &self.config,
@@ -139,7 +140,7 @@ impl SplitSessions {
         session_token: &str,
         codebase_session: &str,
         codebase_daemon: &str,
-    ) -> Result<tddy_service::proto::session_agents_svc::SessionAgentRoster, Status> {
+    ) -> Result<tddy_service_interface::proto::session_agents_svc::SessionAgentRoster, Status> {
         let roster = self
             .host
             .session_agents()

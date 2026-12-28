@@ -15,7 +15,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     answer_request_request, app_debug_frame, AppDebugFrame, WindowRequest,
 };
 
@@ -490,7 +490,7 @@ fn mint_request_id() -> String {
 mod tests {
     use super::*;
     use std::sync::Mutex;
-    use tddy_service::proto::app_debug::{
+    use tddy_service_interface::proto::app_debug::{
         app_debug_frame::Frame, window_request::Body, GetLogLevel, LogLevel,
     };
 

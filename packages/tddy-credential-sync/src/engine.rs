@@ -11,7 +11,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, Tombstone, VaultEntry};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, Tombstone, VaultEntry};
 
 use crate::api::{
     Ack, PeerAdvertisement, PeerId, PeerTransport, RecordKey, SignedAdvertisement, WrappedRecords,
@@ -158,13 +158,13 @@ impl SyncEngine {
 
     /// Advertise this daemon, then send every admitted peer what it does not already have.
     ///
-    /// `entries` is the whole vault including tombstones ([`SessionVault::entries`]), not the
+    /// `entries` is the whole vault including tombstones (`SessionVault::entries`), not the
     /// records: a deletion that is not sent is a deletion a peer undoes.
     ///
     /// Called **on join and on change**, never on a timer. A periodic sweep would re-send a record
     /// a peer has refused, over and over, and turn a configuration mistake into traffic.
     ///
-    /// [`SessionVault::entries`]: tddy_credentials::SessionVault::entries
+    /// `SessionVault::entries` is `tddy-credentials`' vault-side counterpart.
     pub fn publish(&mut self, entries: &[VaultEntry], now: u64) -> Result<(), SyncError> {
         let group_secret = self._group_secret.clone().ok_or(SyncError::NotConfigured)?;
         self._transport
@@ -417,7 +417,7 @@ fn transport_public_key_of(ad: &PeerAdvertisement) -> Result<TransportPublicKey,
 /// What is sealed into a [`WrappedRecords`] payload: a [`CredentialRecord`]'s fields or a
 /// [`Tombstone`]'s, borrowed, so sealing one makes no extra copy of the secret. Neither source
 /// type is `Serialize` — this mirror, local to the one place records cross the wire, is the only
-/// path from an entry to bytes here, exactly as `tddy_credentials::vault`'s own mirror is the only
+/// path from an entry to bytes here, exactly as `tddy-credentials`' own vault mirror is the only
 /// path from an entry to the sealed vault file.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -462,7 +462,7 @@ impl<'a> From<&'a VaultEntry> for WireEntry<'a> {
 }
 
 /// What a payload's plaintext parses into on the receiving side; a record's secret moves straight
-/// into a [`tddy_credentials::SecretString`].
+/// into a [`tddy_credentials_api::api::SecretString`].
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum OpenedWireEntry {
@@ -498,7 +498,7 @@ impl From<OpenedWireEntry> for VaultEntry {
                 provider,
                 account,
                 label,
-                secret: tddy_credentials::SecretString::new(secret),
+                secret: tddy_credentials_api::api::SecretString::new(secret),
                 metadata,
                 updated_at,
                 version,

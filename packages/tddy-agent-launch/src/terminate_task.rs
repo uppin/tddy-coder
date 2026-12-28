@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_service::proto::session::StopOutcome;
+use tddy_service_interface::proto::session::StopOutcome;
 use tddy_task::{
     Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
 };
@@ -28,6 +28,8 @@ use crate::stop_target::{ProcessRole, StopTarget};
 use crate::terminate_capture::CaptureStep;
 
 mod exit;
+mod kill;
+use kill::{kill_tmux_session_blocking, signal_pid};
 
 /// The task kind every session stop runs as.
 pub const TERMINATE_TASK_KIND: &str = "terminate_session";
@@ -180,6 +182,8 @@ impl TerminationOutcome {
 /// The `terminate_session` task's body: SIGTERM, the grace, a capture of an agent still running
 /// (`#hard-stop` 2/5), SIGKILL.
 pub struct TerminateAgent {
+    /// The filesystem the stopped session's records are read through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub target: StopTarget,
     pub grace: Duration,
     pub cli: Arc<tddy_cli_sessions::cli_session_manager::CliSessionManager>,
@@ -383,8 +387,13 @@ impl TerminateAgent {
                             self.session_id
                         ),
                     );
-                    crate::supervised_signal::signal_user_process(os_user, *pid, libc::SIGTERM)
-                        .await;
+                    crate::supervised_signal::signal_user_process(
+                        &self.fs,
+                        os_user,
+                        *pid,
+                        libc::SIGTERM,
+                    )
+                    .await;
                     self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
                 }
                 ProcessRole::SupervisedPtyMain { socket_path } => {
@@ -433,9 +442,13 @@ impl TerminateAgent {
     async fn kill_now(&self, ctx: &TaskContext) {
         match &self.target {
             StopTarget::Process { pid, role, .. } => {
-                for line in
-                    crate::supervised_signal::kill_process_target(&self.session_id, *pid, role)
-                        .await
+                for line in crate::supervised_signal::kill_process_target(
+                    &self.fs,
+                    &self.session_id,
+                    *pid,
+                    role,
+                )
+                .await
                 {
                     self.log(ctx, line);
                 }
@@ -476,37 +489,6 @@ impl TerminateAgent {
             log.append(tddy_task::LogStream::Info, &line);
         }
         log::info!(target: "tddy_daemon::terminate_session", "{line}");
-    }
-}
-
-/// `kill(pid, signal)`, ignoring whether it landed: the wait loop reads whether the target is
-/// still running, which is the only answer that matters.
-fn signal_pid(pid: u32, signal: libc::c_int) {
-    unsafe {
-        libc::kill(pid as libc::pid_t, signal);
-    }
-}
-
-/// Kill `os_user`'s tmux session `name` off the async runtime: `tmux kill-session` blocks, and a
-/// kill that fails is logged — the pane SIGTERM below still runs, so a session the kill missed
-/// is still ended.
-async fn kill_tmux_session_blocking(os_user: &str, name: &str) {
-    let (user, session) = (os_user.to_string(), name.to_string());
-    let (kill_user, kill_session) = (user.clone(), session.clone());
-    match tokio::task::spawn_blocking(move || {
-        tddy_cli_sessions::tmux::kill_tmux_session(&kill_user, &kill_session)
-    })
-    .await
-    {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => log::warn!(
-            target: "tddy_daemon::terminate_session",
-            "could not kill tmux session {session:?} of {user}: {error}"
-        ),
-        Err(error) => log::warn!(
-            target: "tddy_daemon::terminate_session",
-            "the kill of tmux session {session:?} of {user} did not finish: {error}"
-        ),
     }
 }
 

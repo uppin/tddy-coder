@@ -7,7 +7,7 @@
 //! `OperatorSessionStart`, which has none of them.
 
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use crate::operator_start::refuse_peer_held_parts;
 

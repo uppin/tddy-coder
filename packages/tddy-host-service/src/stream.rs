@@ -11,7 +11,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use tddy_rpc::Status;
-use tddy_service::proto::host::{HostPromptEvent, HostStatsEvent};
+use tddy_service_interface::proto::host::{HostPromptEvent, HostStatsEvent};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_stream::Stream;
 

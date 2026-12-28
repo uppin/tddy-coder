@@ -27,11 +27,7 @@ export const REQUIRED_CHECKS: string[] = [
   "Rust lint",
   "Rust build",
   "Rust tests",
-  "Web build",
-  "Web lint",
-  "Web tests shard 1/3",
-  "Web tests shard 2/3",
-  "Web tests shard 3/3",
+  "Generated code",
 ];
 
 /** One `Snapshot desktop (<triple>)` check per platform (#snapshot 4/4). */
@@ -40,10 +36,12 @@ export const DESKTOP_CHECKS: string[] = PLATFORMS.map(
 );
 
 /**
- * The packaging checks a snapshot additionally needs: at least one `Snapshot package (<triple>)`
- * per platform, plus one `Snapshot desktop (<triple>)` per platform (#snapshot 4/4).
+ * The checks a snapshot additionally needs beside the ruleset's required set: the check `Release
+ * build`, whose binaries are the ones the snapshot publishes, plus one `Snapshot package
+ * (<triple>)` per platform and one `Snapshot desktop (<triple>)` per platform (#snapshot 4/4).
  */
 export const SNAPSHOT_CHECKS: string[] = [
+  "Release build",
   ...PLATFORMS.map(({ triple }) => `Snapshot package (${triple})`),
   ...DESKTOP_CHECKS,
 ];

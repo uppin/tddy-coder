@@ -193,8 +193,8 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
             // `/bin/cat` stands for `claude`, as the fixture config used to name it.
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
                 &tddy_fs_testing::disk_fs(),
-                tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-                    tddy_fs_testing::DiskFs,
+                tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+                    tddy_fs::DiskFs,
                 )),
                 &[("claude", Path::new("/bin/cat"))],
             ),

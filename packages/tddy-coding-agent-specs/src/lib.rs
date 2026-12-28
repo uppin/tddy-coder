@@ -70,32 +70,13 @@ pub use spec::{
     CODING_AGENT_EXTENSION, DEFAULT_ANSWER_WAIT_SECS,
 };
 
-/// `specs/antigravity.yaml`, embedded.
-pub const ANTIGRAVITY_SPEC_YAML: &str = include_str!("../specs/antigravity.yaml");
-
-/// `specs/cursor.yaml` (`#agent-tools 7/12`), embedded.
-pub const CURSOR_SPEC_YAML: &str = include_str!("../specs/cursor.yaml");
-
-/// `specs/opencode.yaml` (`#agent-tools 8/12`), embedded.
-pub const OPENCODE_SPEC_YAML: &str = include_str!("../specs/opencode.yaml");
-
-/// `specs/muse.yaml` (`#agent-tools 8/12`), embedded.
-pub const MUSE_SPEC_YAML: &str = include_str!("../specs/muse.yaml");
-
-/// `specs/warp.yaml` (`#agent-tools 8/12`), embedded.
-pub const WARP_SPEC_YAML: &str = include_str!("../specs/warp.yaml");
-
-/// `specs/codex.yaml` (`#agent-tools 9/12`), embedded.
-pub const CODEX_SPEC_YAML: &str = include_str!("../specs/codex.yaml");
-
-/// `specs/oz.yaml` (`#agent-tools 9/12`), embedded.
-pub const OZ_SPEC_YAML: &str = include_str!("../specs/oz.yaml");
-
-/// `specs/claude-acp.yaml` (`#agent-tools 11/12`), embedded.
-pub const CLAUDE_ACP_SPEC_YAML: &str = include_str!("../specs/claude-acp.yaml");
-
-/// `specs/codex-acp.yaml` (`#agent-tools 11/12`), embedded.
-pub const CODEX_ACP_SPEC_YAML: &str = include_str!("../specs/codex-acp.yaml");
+// The embedded spec files: text held by the `files` library, re-exported under the paths every
+// caller of this crate already uses.
+pub use tddy_coding_agent_specs_files::{
+    ANTIGRAVITY_SPEC_YAML, CLAUDE_ACP_SPEC_YAML, CLAUDE_SPEC_YAML, CODEX_ACP_SPEC_YAML,
+    CODEX_SPEC_YAML, CURSOR_SPEC_YAML, MUSE_SPEC_YAML, OPENCODE_SPEC_YAML, OZ_SPEC_YAML,
+    WARP_SPEC_YAML,
+};
 
 /// The embedded agent specs: `(source path, YAML)`.
 pub fn builtin_specs() -> Vec<(&'static str, &'static str)> {
@@ -106,7 +87,7 @@ pub fn builtin_specs() -> Vec<(&'static str, &'static str)> {
         ),
         (
             "packages/tddy-coding-agent-specs/specs/claude.yaml",
-            include_str!("../specs/claude.yaml"),
+            CLAUDE_SPEC_YAML,
         ),
         (
             "packages/tddy-coding-agent-specs/specs/cursor.yaml",

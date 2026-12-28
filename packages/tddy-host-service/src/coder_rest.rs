@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_remote_shell::CoderCredentials;
+use tddy_remote_shell_api::api::CoderCredentials;
 
 /// One workspace as the lifecycle reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]

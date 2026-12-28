@@ -30,8 +30,8 @@ use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::start_phase::Step as StartStep;
-use tddy_service::proto::session::StartSessionResponse;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::StartSessionResponse;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
 use crate::agent_token_renewal::{begin_session_token_renewal, SessionTokenRenewal};
@@ -44,9 +44,9 @@ use crate::cli_agent_steps::{wire_session_agent, SessionWiringInputs};
 use crate::cli_resume_token::resume_token_recorder;
 use crate::cli_route_launch::{routed_launch_model, start_cli_route};
 use crate::cli_session_pointer::removing_session_pointer_on_exit;
-use crate::cli_session_pointer::{PlacedSessionPointer, PointerHost, PointerPlacement};
+use crate::cli_session_pointer::PointerPlacement;
 use crate::cli_session_worktree::{
-    provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart,
+    provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart, SemanticIndexStart,
 };
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{harness_template_params, resume_token_adapter, HarnessLaunch};
@@ -56,7 +56,7 @@ use harness_followers::HarnessFollowers;
 use harness_launch::{launch, HarnessRemote, HarnessRun, HarnessSession, HarnessSpecLaunch};
 use start_steps::{
     log_hooks_on_the_target, node_launcher_for, place_slot_files_and_pointer,
-    report_the_started_session,
+    report_the_started_session, script_placed_pointer,
 };
 
 pub(crate) async fn start_cli_harness_session(
@@ -112,6 +112,7 @@ pub(crate) async fn start_cli_harness_session(
         legacy_connect,
         worktree_cut,
     } = start;
+    let fs = &fs;
     let project_id = project_id.trim();
     let repo_path = repo_path.trim();
     let ssh_alias = ssh_config_host.trim();
@@ -137,6 +138,7 @@ pub(crate) async fn start_cli_harness_session(
     // Resolved before anything is cut or spawned: an account that is missing, locked or cannot
     // serve the agent fails the start, and the agent never silently runs on its own setup instead.
     let route = start_cli_route(
+        &**fs,
         account_access,
         &agent.spec,
         route_sources,
@@ -145,20 +147,23 @@ pub(crate) async fn start_cli_harness_session(
     )?;
 
     let intent = tddy_session_split::service_util::write_initial_changeset(
-        session_id,
-        &BranchIntentRequest {
-            branch_worktree_intent,
-            new_branch_name,
-            selected_integration_base_ref,
-            selected_branch_to_work_on,
-        },
-        crate::harness_from_spec::cli_branch_intent(kind.clone(), &agent.spec),
-        None,
+        &**fs,
         &session_dir,
-        orchestrator
-            .or_else(|| work_queue_parent.as_orchestrator_link())
-            .as_ref(),
-        managed.as_ref().map(|managed| managed.recipe.as_ref()),
+        tddy_session_split::service_util::InitialChangeset {
+            session_id,
+            branch: &BranchIntentRequest {
+                branch_worktree_intent,
+                new_branch_name,
+                selected_integration_base_ref,
+                selected_branch_to_work_on,
+            },
+            policy: crate::harness_from_spec::cli_branch_intent(kind.clone(), &agent.spec),
+            project_main_branch_ref: None,
+            orchestrator: orchestrator
+                .or_else(|| work_queue_parent.as_orchestrator_link())
+                .as_ref(),
+            managed_recipe: managed.as_ref().map(|managed| managed.recipe.as_ref()),
+        },
     )?;
 
     let CliWorktree {
@@ -166,7 +171,7 @@ pub(crate) async fn start_cli_harness_session(
         project,
     } = provision_cli_worktree(
         git,
-        &*fs,
+        fs,
         &CliWorktreeStart {
             session_type: kind.name,
             session_role: role.name,
@@ -217,19 +222,27 @@ pub(crate) async fn start_cli_harness_session(
         .await?;
 
     let mut env = semantic_index_env(
+        fs,
         tddy_data_dir,
-        session_id,
-        semantic_index,
         task_registry,
-        &session_dir,
-        &worktree_path,
+        SemanticIndexStart {
+            enabled: semantic_index,
+            session_id,
+            session_dir: &session_dir,
+            worktree_path: &worktree_path,
+        },
         progress,
     )
     .await?;
     // The agent's commits carry the project's account identity; a refusal starts the session under
     // the checkout's own, with the reason logged.
-    let identity =
-        account_access.session_identity_in(session_id, os_user, &session_dir, project.as_ref());
+    let identity = account_access.session_identity_in(
+        &**fs,
+        session_id,
+        os_user,
+        &session_dir,
+        project.as_ref(),
+    );
     env.extend(identity.git_environment);
     let recipe_name = managed
         .as_ref()
@@ -240,11 +253,11 @@ pub(crate) async fn start_cli_harness_session(
     let session_tool_token = session_tool_token.filter(|_| checkout_alias.is_empty());
     let tool_token = session_tool_token.as_deref();
     let agent_home =
-        crate::agent_session_home::agent_session_home_for(os_user, session_id, &session_dir)?;
+        crate::agent_session_home::agent_session_home_for(fs, os_user, session_id, &session_dir)?;
     let renewal =
         begin_session_token_renewal(&renewal_site, session_id, &agent_home, tool_token).await?;
     let mut wiring = wire_session_agent(SessionWiringInputs {
-        fs: &*fs,
+        fs,
         spec,
         tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
         config,
@@ -273,19 +286,22 @@ pub(crate) async fn start_cli_harness_session(
         model,
     );
     let (on_exit, token_arm) =
-        resume_token_recorder(session_dir.clone(), resume_token_adapter(&agent.spec)?);
+        resume_token_recorder(fs, session_dir.clone(), resume_token_adapter(&agent.spec)?);
     // The role is on disk before the agent exists, so the daemon never reads a home session as
     // ordinary.
     crate::claude_cli_spawn_steps::record_role_of_session_type_before_spawn(
+        &**fs,
         &session_dir,
-        session_id,
-        project_id,
-        role_name,
-        kind.name,
-        &worktree_path,
-        managed_codebase,
+        &crate::claude_cli_spawn_steps::StandingRole {
+            session_id,
+            project_id,
+            session_role: role_name,
+            session_type: kind.name,
+            worktree_path: &worktree_path,
+            managed_codebase,
+        },
     )?;
-    let as_user = session_user_shell(os_user);
+    let as_user = session_user_shell(fs, os_user);
     let conversation = start_conversation(ConversationStart {
         spec,
         binary: &agent.tool.binary,
@@ -310,6 +326,7 @@ pub(crate) async fn start_cli_harness_session(
     let first_prompt = wiring.first_prompt(initial_prompt);
     let hook_params = wiring.hook_params(spec, session_id, os_user, &route.plain_env);
     let mut slots = render_host_launch_slots(
+        &**fs,
         agent,
         &worktree_path,
         &session_dir,
@@ -330,7 +347,7 @@ pub(crate) async fn start_cli_harness_session(
     // script places them all from the manifest. Anything else takes the many-call path,
     // exactly as today. The script is the host's, cached in this tddy home whichever session
     // put it; a launch scripts file that cannot be read fails the start.
-    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(&fs));
+    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(fs));
     let launch_gate = crate::launch_manifest::gate_for_launch(
         &launch_scripts,
         &sessions_base,
@@ -363,32 +380,16 @@ pub(crate) async fn start_cli_harness_session(
         launch_gate,
         crate::launch_manifest::TargetLaunchGate::OneCall { .. }
     ) {
-        // What removes the script-placed pointer when the agent exits: the session-home path the
-        // script writes, with the shell that reaches it.
-        match (
-            &wiring.session_pointer,
+        script_placed_pointer(
+            session_id,
+            wiring.session_pointer.is_some(),
             target_shell.as_ref(),
             target_tooling.as_ref(),
-        ) {
-            (Some(_), Some(shell), Some(tooling)) => Some(PlacedSessionPointer {
-                path: std::path::PathBuf::from(format!(
-                    "{}/.tddy/sessions/{}/session.json",
-                    tooling.home, session_id
-                )),
-                bin_dir: Some(std::path::PathBuf::from(format!(
-                    "{}/.tddy/sessions/{}/bin",
-                    tooling.home, session_id
-                ))),
-                host: PointerHost::Remote {
-                    shell: Arc::clone(shell),
-                },
-            }),
-            _ => None,
-        }
+        )
     } else {
         place_slot_files_and_pointer(
             git,
-            &*fs,
+            &**fs,
             spec,
             &worktree_path,
             &target_shell,
@@ -407,7 +408,7 @@ pub(crate) async fn start_cli_harness_session(
     // goes first on its `PATH` — for a one-call launch this same env becomes the manifest's.
     let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
     let on_exit =
-        removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, run_in_tmux);
+        removing_session_pointer_on_exit(std::sync::Arc::clone(fs), on_exit, pointer, run_in_tmux);
     let on_exit = SessionTokenRenewal::cancelling_on_exit(on_exit, &renewal, run_in_tmux);
     env.extend(std::mem::take(&mut wiring.env));
     env.extend(carried_effort.env);
@@ -416,7 +417,7 @@ pub(crate) async fn start_cli_harness_session(
         tddy_core::session_pointer::prepend_path_entry(&mut env, bin_dir);
     }
     // The node launcher is a path of this host: a target runs its own agent, found by its name.
-    let launcher = node_launcher_for(&*fs, agent, &target_shell);
+    let launcher = node_launcher_for(&**fs, agent, &target_shell);
     let params = harness_template_params(&conversation.bound(HarnessLaunch {
         model: launch_model,
         prompt: Some(&first_prompt),
@@ -439,6 +440,7 @@ pub(crate) async fn start_cli_harness_session(
     )
     .map_err(|err| Status::failed_precondition(format!("session {session_id}: {err}")))?;
     record_usage_context(
+        &**fs,
         &session_dir,
         &spec.id,
         home_dir_for_user(os_user),
@@ -446,7 +448,7 @@ pub(crate) async fn start_cli_harness_session(
         &worktree_path,
     )?;
     let launched = launch(
-        &*fs,
+        fs,
         cli_manager,
         HarnessSession::new(session_id, &worktree_path, &session_dir, os_user),
         HarnessSpecLaunch {
@@ -474,6 +476,7 @@ pub(crate) async fn start_cli_harness_session(
                         session_dir.clone(),
                         subject.clone(),
                         Arc::new(crate::tab_target_shell::SessionTargetShells::new(
+                            fs.clone(),
                             coder_credentials.clone(),
                         )),
                     )) as tddy_cli_sessions::tmux_location::SharedTmuxLocation
@@ -527,7 +530,7 @@ pub(crate) async fn start_cli_harness_session(
             session_id, project_id, kind.name,
         )
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&**fs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
     // Armed only once the metadata is on disk: the recorder adds its token to it.
     token_arm.arm();
@@ -537,6 +540,7 @@ pub(crate) async fn start_cli_harness_session(
     // What the session tells the fleet about itself, published when its terminal is first bridged
     // into LiveKit; the stack association is the load-bearing part (D37).
     let branch = crate::hooks_and_urls::spawned_branch_of_session(
+        &**fs,
         &session_dir,
         Some(selected_branch_to_work_on)
             .filter(|branch| !branch.is_empty())

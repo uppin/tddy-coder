@@ -33,7 +33,7 @@ impl ExtensionsDir {
         home: Option<OsString>,
     ) -> Result<Self, ExtensionError> {
         let data_dir = non_blank(tddy_data_dir)
-            .or_else(tddy_session_store::output::default_tddy_data_dir)
+            .or_else(tddy_session_store_api::api::output::default_tddy_data_dir)
             .or_else(|| non_blank(home).map(|home| home.join(".tddy")))
             .ok_or(ExtensionError::NoDataDir)?;
         Ok(Self::under_data_dir(&data_dir))

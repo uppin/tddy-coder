@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use tddy_rpc::Status;
-use tddy_service::proto::worktree::{
+use tddy_service_interface::proto::worktree::{
     WorktreeCommitLine, WorktreeDirtyFile, WorktreeRow, WorktreeSyncState, WorktreeSyncStatus,
 };
 
@@ -42,8 +42,8 @@ pub(crate) async fn blocking_within<T: Send + 'static>(
 /// Map the library disk-size lifecycle status to its wire enum.
 pub(crate) fn proto_worktree_size_status(
     status: WorktreeSizeStatus,
-) -> tddy_service::proto::worktree::WorktreeSizeStatus {
-    use tddy_service::proto::worktree::WorktreeSizeStatus as Wire;
+) -> tddy_service_interface::proto::worktree::WorktreeSizeStatus {
+    use tddy_service_interface::proto::worktree::WorktreeSizeStatus as Wire;
     match status {
         WorktreeSizeStatus::None => Wire::None,
         WorktreeSizeStatus::Calculating => Wire::Calculating,

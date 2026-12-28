@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 
 use serde_json::Value;
-use tddy_github::conditional::{ConditionalAnswer, GithubReadError};
+use tddy_github_api::api::conditional::{ConditionalAnswer, GithubReadError};
 
 use crate::repo::{RepoInbox, RepoState};
 use crate::rows::Tally;

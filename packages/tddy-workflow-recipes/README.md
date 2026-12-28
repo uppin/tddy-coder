@@ -52,13 +52,12 @@ recipe family: `tdd`, `tdd_small`, `bugfix`, `grill_me`, `review`, `free_prompti
 
 ## The GitHub REST client lives in `tddy-github`
 
-`github_rest_common.rs`, `github_pr.rs` and the PR client moved to
-[`tddy-github`](../tddy-github/) — `tddy_github::github_rest_common`, `tddy_github::github_pr` and
-`tddy_github::pr_api`. A REST client belongs in the crate named after the service, not in a
-workflow-recipes crate.
-
-`github_rest_common.rs` and `github_pr.rs` are kept here as one-line `pub use` facades, so
-`tddy_workflow_recipes::github_pr::…` keeps resolving. Write new code against `tddy_github` directly.
+`github_rest_common.rs`, `github_pr.rs` and the PR client first moved to
+[`tddy-github`](../tddy-github/) — `tddy_github::github_rest_common`, `tddy_github::pr_api` — and
+their one-line facades here are gone. What remains: `merge_pr`'s REST merge names the interface
+directly (`tddy_github_api::api::github_rest_common`), and the PR MCP helpers `github_pr.rs` moved
+on to their only user, [`tddy-tools`](../tddy-tools/). A REST client belongs in the crate named
+after the service, not in a workflow-recipes crate.
 
 ## The PR-stack data model lives in `tddy-work-queue`
 

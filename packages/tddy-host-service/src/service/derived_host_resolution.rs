@@ -14,8 +14,8 @@
 use std::fmt;
 
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{HostService, ListDerivedHostsRequest, ProbeOutcome};
-use tddy_service::proto::session::SessionTarget;
+use tddy_service_interface::proto::host::{HostService, ListDerivedHostsRequest, ProbeOutcome};
+use tddy_service_interface::proto::session::SessionTarget;
 
 use super::HostServiceImpl;
 

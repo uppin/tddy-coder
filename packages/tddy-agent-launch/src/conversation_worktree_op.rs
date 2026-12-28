@@ -11,8 +11,8 @@ use tddy_git_exec_contract::GitProgram;
 
 use serde_json::{json, Value};
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::conversation_worktree_request::Op;
-use tddy_service::proto::exec_tools::{DiffOp, PullRangeOp, ResetOp};
+use tddy_service_interface::proto::exec_tools::conversation_worktree_request::Op;
+use tddy_service_interface::proto::exec_tools::{DiffOp, PullRangeOp, ResetOp};
 use tddy_subagent_worktree::{
     ConversationId, ConversationWorktree, ConversationWorktrees, PullRange, ResetTarget,
     SyncOutcome, WorktreeError, WorktreeSync, SYNC_NOTICE_PATHS,
@@ -37,6 +37,7 @@ use tddy_subagent_worktree::{
 /// up.
 pub async fn run_conversation_worktree_op(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_worktree: &Path,
     session_id: &str,
     conversation_id: &str,
@@ -44,12 +45,8 @@ pub async fn run_conversation_worktree_op(
 ) -> Result<String, Status> {
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|e| Status::invalid_argument(e.to_string()))?;
-    let worktrees = ConversationWorktrees::new(
-        git.clone(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        session_worktree,
-        session_id,
-    );
+    let worktrees =
+        ConversationWorktrees::new(git.clone(), fs.clone(), session_worktree, session_id);
     let existing = worktrees.existing(&conversation).await.map_err(internal)?;
     let answer = match op {
         Op::Pull(_) => pull(existing).await?,

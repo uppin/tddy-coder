@@ -24,7 +24,7 @@ use tddy_host_service::host_desktop_targets::HostDesktopTargetStore;
 use tddy_host_service::host_keypair::HostKeypair;
 use tddy_host_service::host_prompts::HostPromptRegistry;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::screen_sharing::{
+use tddy_service_interface::proto::screen_sharing::{
     AddHostTargetRequest, AddHostTargetResponse, AddTargetRequest, AddTargetResponse,
     InspectHostDesktopRequest, InspectHostDesktopResponse, ListHostTargetsRequest,
     ListHostTargetsResponse, ListTargetsRequest, ListTargetsResponse, Protocol,

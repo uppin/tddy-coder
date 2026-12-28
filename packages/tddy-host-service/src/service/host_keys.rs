@@ -1,18 +1,18 @@
 use super::HostServiceImpl;
 
-use tddy_service::proto::host::ListSshConfigHostsResponse;
+use tddy_service_interface::proto::host::ListSshConfigHostsResponse;
 
-use tddy_service::proto::host::ListSshConfigHostsRequest;
+use tddy_service_interface::proto::host::ListSshConfigHostsRequest;
 
-use tddy_service::proto::host::HostKeyCandidate;
+use tddy_service_interface::proto::host::HostKeyCandidate;
 
-use tddy_service::proto::host::ListHostKeyCandidatesResponse;
+use tddy_service_interface::proto::host::ListHostKeyCandidatesResponse;
 
-use tddy_service::proto::host::ListHostKeyCandidatesRequest;
+use tddy_service_interface::proto::host::ListHostKeyCandidatesRequest;
 
 use std::sync::Arc;
 
-use tddy_service::proto::host::AddHostKeyOutcome;
+use tddy_service_interface::proto::host::AddHostKeyOutcome;
 
 use crate::host_prompts::answer_before_expiry;
 
@@ -20,11 +20,11 @@ use crate::host_prompts::PromptKind;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::host::AddHostKeyResponse;
+use tddy_service_interface::proto::host::AddHostKeyResponse;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::host::AddHostKeyRequest;
+use tddy_service_interface::proto::host::AddHostKeyRequest;
 
 use tddy_rpc::Request;
 
@@ -272,18 +272,18 @@ impl HostServiceImpl {
                     hosts.aliases.len()
                 );
                 Ok(Response::new(ListSshConfigHostsResponse {
-                    outcome: tddy_service::proto::host::ProbeOutcome::Ok as i32,
+                    outcome: tddy_service_interface::proto::host::ProbeOutcome::Ok as i32,
                     failure_reason: String::new(),
                     hosts: hosts
                         .aliases
                         .into_iter()
-                        .map(|alias| tddy_service::proto::host::SshConfigHost { alias })
+                        .map(|alias| tddy_service_interface::proto::host::SshConfigHost { alias })
                         .collect(),
                 }))
             }
             Err(crate::ssh_config::SshConfigHostsError::Unreadable(reason)) => {
                 Ok(Response::new(ListSshConfigHostsResponse {
-                    outcome: tddy_service::proto::host::ProbeOutcome::Failed as i32,
+                    outcome: tddy_service_interface::proto::host::ProbeOutcome::Failed as i32,
                     failure_reason: reason,
                     hosts: Vec::new(),
                 }))

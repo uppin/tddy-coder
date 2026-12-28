@@ -12,8 +12,9 @@ testing = ["tddy-changeset/testing", "tddy-agent-backend/testing"]
 [dependencies]
 # The vocabulary crate: the session artifact layout is re-exported at this crate's root.
 tddy-workflow = { path = "../tddy-workflow" }
-# The storage layer: `atomic_file`, `error` and `output`, re-exported at their old paths. It
-# depends on no crate that depends on `tddy-core`.
+# The storage layer's interface: `error` and the path layout of `output`, re-exported at their old
+# paths. The session-directory creators of `output` come from `tddy-changeset` now; the interface
+# itself is no Cargo package of its own, so the implementation path stays named.
 tddy-session-store = { path = "../tddy-session-store" }
 # `ssh_exec`, re-exported at its old path. Depends on no workspace crate.
 tddy-git = { path = "../tddy-git" }

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::WorkQueue;
-use tddy_github::pr_api::{PrDetail, PrState};
+use tddy_github_api::api::pr_api::{PrDetail, PrState};
 use tddy_github_inbox::{GithubInbox, PrCommit, RepoSlug};
 
 use crate::chain_health::{leaks, line_state, Leak, LineState};

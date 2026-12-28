@@ -10,7 +10,7 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md (this behaviour has no section there yet)
 
 use serial_test::serial;
-use tddy_service::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
+use tddy_service_interface::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
 use tddy_tools::server::PermissionServer;
 use tddy_tools::session_agents::session_agent_roster;
 
@@ -67,7 +67,7 @@ fn a_session_with_one_attached_agent() {
 
 /// The advertised `subagent_new_session` input schema, as `tools/list` reports it.
 fn the_advertised_new_session_schema() -> serde_json::Value {
-    let tool = PermissionServer::new()
+    let tool = PermissionServer::new(tddy_fs_testing::disk_fs())
         .advertised_tools()
         .into_iter()
         .find(|tool| tool.name == "subagent_new_session")

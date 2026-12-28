@@ -16,9 +16,9 @@ Where the shipped set is stated:
 | `bazel/binaries.tsv`, sets `release` and `dist` (replaced `release`'s package list and the lists in CI's builds) | production | **yes** (`scripts/bazel-bins.test.ts`) |
 | `scripts/package-deb.sh` (was `publish.sh:64` and `:120`; #1115 moved the packaging there and it reads `INSTALLED_BINARIES`, closing the row) | production | **yes** |
 | `packages/tddy-vm-testkit/src/recipes.rs` `deployed_binaries()` | production | **yes** |
-| `packages/tddy-e2e/tests/install_script.rs:140` `write_fake_release_binaries` | fixture | no |
-| `packages/tddy-e2e/tests/install_supervisor.rs:51` `an_install_tree` | fixture | no |
-| `packages/tddy-e2e/tests/sandbox_runner_shipping_acceptance.rs:71` `RELEASE_BINARIES` | fixture | no |
+| `packages/tddy-e2e/scripts/tests/install_script.rs:140` `write_fake_release_binaries` | fixture | no |
+| `packages/tddy-e2e/install-config/tests/install_supervisor.rs:51` `an_install_tree` | fixture | no |
+| `packages/tddy-e2e/scripts/tests/sandbox_runner_shipping_acceptance.rs:71` `RELEASE_BINARIES` | fixture | no |
 | `.github/workflows/ci.yml` "Stage the deployment set" | CI staging | no |
 
 The three production scripts were all updated by the change that shipped the binary. **Every site

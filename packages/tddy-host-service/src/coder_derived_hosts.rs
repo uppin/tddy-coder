@@ -171,7 +171,7 @@ impl CoderDerivedHosts {
     /// The derived host of one `workspace` of `account`: usable when the workspace is running
     /// and this daemon has the `coder` CLI, with the reason it is not otherwise.
     fn workspace_host(&self, account: &CoderAccountRef, workspace: &CoderWorkspace) -> DerivedHost {
-        use tddy_service::proto::session::{session_target, CoderTarget, SessionTarget};
+        use tddy_service_interface::proto::session::{session_target, CoderTarget, SessionTarget};
 
         let (usable, unusable_reason) = if !workspace.is_running() {
             (false, workspace_not_running_reason(&workspace.status))
@@ -255,8 +255,8 @@ impl DerivedHostSource for CoderDerivedHosts {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use tddy_credentials::SecretString;
-    use tddy_service::proto::session::{session_target, CoderTarget, SessionTarget};
+    use tddy_credentials_api::api::SecretString;
+    use tddy_service_interface::proto::session::{session_target, CoderTarget, SessionTarget};
 
     use super::*;
     use crate::coder_workspaces::{CoderCredentials, CoderWorkspaceListError};

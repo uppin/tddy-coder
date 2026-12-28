@@ -25,13 +25,14 @@ pub(crate) async fn held_agent_pid(
 /// signalled, when no agent is held. The project-home `TerminateSession` delivers SIGTERM through
 /// the same path (`#start-parity` 7/9).
 pub async fn signal_held_session(
+    fs: &dyn tddy_fs_contract::Fs,
     cli: &tddy_cli_sessions::cli_session_manager::CliSessionManager,
     sandboxes: &tddy_daemon_sandbox::sandbox_session::SandboxSessionManager,
     session_dir: &Path,
     session_id: &str,
     signal: i32,
 ) -> Result<String, Status> {
-    read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+    read_session_metadata_on(fs, session_dir)
         .map_err(|_| Status::not_found("session not found"))?;
     // A tool session's `tddy-coder` is held by its spawn backend as a process tab: it is signalled
     // through that tab, never through the pid the session's record names.
@@ -85,7 +86,7 @@ pub(crate) async fn signal_process_tab(
 
 /// The OS signal a `Signal` proto value names.
 pub(crate) fn os_signal_of(signal: i32) -> Result<i32, Status> {
-    use tddy_service::proto::session::Signal;
+    use tddy_service_interface::proto::session::Signal;
 
     match Signal::try_from(signal) {
         Ok(Signal::Sigint) => Ok(libc::SIGINT),
@@ -165,6 +166,7 @@ impl LaunchSessions {
         signal: i32,
     ) -> Result<String, Status> {
         signal_held_session(
+            &*self.fs,
             &self.cli_manager,
             &self.sandbox_manager,
             session_dir,

@@ -44,6 +44,7 @@ impl CliManagerTerminalRoster {
         } = new_target_agent_tab(&self.coding_agents, agent, &target).await?;
         let terminal_id = uuid::Uuid::now_v7().to_string();
         launch_agent_tab_on_target(
+            &tddy_fs::DiskFs,
             &self.manager,
             session_id,
             &terminal_id,

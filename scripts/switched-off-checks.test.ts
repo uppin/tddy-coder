@@ -12,14 +12,14 @@ const ROOT = join(import.meta.dir, "..");
 const PLAN = "docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md";
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
-type Job = { name?: string; needs?: string | string[]; if?: string; steps?: { run?: string }[] };
+type Job = { name?: string; needs?: string | string[]; if?: string };
 type Workflow = { on: Record<string, { inputs?: Record<string, { default?: unknown }> } | null>; jobs: Record<string, Job> };
 const workflow = (file: string) => Bun.YAML.parse(read(`.github/workflows/${file}`)) as Workflow;
 
 /** The jobs that run only when asked for, by workflow. */
 const SWITCHED_OFF: Record<string, string[]> = {
   "bazel.yml": ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache", "bazel", "bazel-cache-retention"],
-  "ci.yml": Object.keys(workflow("ci.yml").jobs),
+  "ci.yml": Object.keys(workflow("ci.yml").jobs).filter((key) => !["gate", "generated-code", "generated-code-check"].includes(key)),
   "storybook.yml": ["gate", "build"],
   "web.yml": ["gate", "build", "lint", "tests"],
 };
@@ -46,18 +46,29 @@ describe("the checks that are switched off", () => {
     expect(workflow("bazel.yml").jobs["bazel-cache-retention"].if).toContain("needs.bazel-cache.outputs.saved == 'true'");
   });
 
-  test("the changed Rust code and its three checks are all that is left: nothing else runs on a pull request or a push", () => {
+  test("only the changed Rust code with its three checks, and the tests of the CI scripts with theirs, run on a pull request or a push", () => {
     // When
     const left = Object.keys(SWITCHED_OFF).flatMap((file) =>
       Object.keys(workflow(file).jobs).filter((key) => !SWITCHED_OFF[file].includes(key)).map((key) => `${file}:${key}`),
     );
 
     // Then
-    expect(left.sort()).toEqual(["bazel-changed", "bazel-changed-lint", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`));
+    expect(left.sort()).toEqual([
+      ...["bazel-changed", "bazel-changed-lint", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`),
+      "ci.yml:gate",
+      "ci.yml:generated-code",
+      "ci.yml:generated-code-check",
+    ]);
   });
 
-  test("a push to master publishes no snapshot", () => {
-    expect(workflow("snapshot.yml").jobs.publish.if).toMatch(/\(\s*false &&\s*github\.event\.workflow_run\.conclusion == 'success'/);
+  test("the tests of the CI scripts run whenever the gate builds, whatever changed: they read files all over the repository", () => {
+    // When
+    const { gate, "generated-code": scriptTests } = workflow("ci.yml").jobs;
+
+    // Then
+    expect(gate.if).toBeUndefined();
+    expect(scriptTests.needs).toBe("gate");
+    expect(scriptTests.if).toBe("needs.gate.outputs.build == 'true'");
   });
 
   test("each workflow with something off names the plan to bring it back, and the plan names each workflow", () => {
@@ -66,7 +77,7 @@ describe("the checks that are switched off", () => {
     const plan = read(PLAN);
 
     // Then
-    for (const file of [...Object.keys(SWITCHED_OFF), "snapshot.yml"]) {
+    for (const file of Object.keys(SWITCHED_OFF)) {
       expect(read(`.github/workflows/${file}`)).toContain(PLAN);
       expect(plan).toContain(file);
     }

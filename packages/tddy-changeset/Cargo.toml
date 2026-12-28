@@ -25,7 +25,9 @@ tempfile = { version = "3", optional = true }
 # Stack ids are UUIDv7 (time-ordered), the version the rest of the workspace mints ids with.
 uuid = { version = "1", features = ["v7"] }
 tddy-workflow = { path = "../tddy-workflow" }
-# `atomic_file`, `error` and `output`. The store depends on no crate above it.
+# `error` — the workflow error types the store's interface carries; the session-directory creators
+# this crate owns now report through them. Bazel wires the interface itself (`api:api`), which is
+# no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }
 # The graph `Context` and `Session` the manifest is merged into.
 tddy-graph = { path = "../tddy-graph" }

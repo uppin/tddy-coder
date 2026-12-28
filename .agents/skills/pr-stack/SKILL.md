@@ -1077,9 +1077,9 @@ reports merged:
    scripts/ci-status.sh --failures <PR#>    # failing test names, files, assertions, log tails
    ```
 
-   The required checks are `Rust lint`, `Rust build`, `Rust tests`, and the web checks
-   `Web build`, `Web lint` and `Web tests shard 1/3`…`3/3` (`docs/dev/guides/ci.md` § Web checks). **Do not treat
-   *skipped* as green** — that is what a never-built draft reports. A web test shard that ran nothing on a *ready* PR had no affected package in its share and is green. **Do not treat
+   The required checks are `Rust lint`, `Rust build`, `Rust tests` and `Generated code`
+   (`docs/dev/guides/ci.md` § Making the checks required). **Do not treat
+   *skipped* as green** — that is what a never-built draft reports. **Do not treat
    "zero pending checks" as green** — a check is registered on the rollup a moment *after* a push, so
    "no checks pending" is true before CI has even started. That false positive is worst right after a
    force-push, which is exactly when a stack is being repaired. `--watch` exists so you do not have
@@ -1104,17 +1104,21 @@ reports merged:
    below on a registered stack: it fails.
 
    The rest of this step is for a **standalone PR based on `master`**, and the unregistered-chain
-   fallback. The repo's merge gate there is a **comment**, handled by `.github/workflows/automerge.yml`:
+   fallback. Arm GitHub's auto-merge there, under your own login:
+
+   ```bash
+   gh pr merge <N> --auto --squash
+   ```
+
+   Not with the `#automerge` comment: `master` gets no run for a PR it merges
+   ([ci.md § Automerge](../../../docs/dev/guides/ci.md#automerge)). The comments
+   `.github/workflows/automerge.yml` handles:
 
    | Comment | Effect | Reaction |
    |---|---|---|
    | `#automerge` | merge — squashed — as soon as the four required checks pass | 🚀 |
    | `#automerge-cancel` | disarm it again | 👀 |
    | `#forcemerge` | merge **now**, past red or still-running checks | 🎉 |
-
-   ```bash
-   gh pr comment <N> --body '#automerge'
-   ```
 
    Only commenters with `write`, `maintain` or `admin` are obeyed; an unauthorised comment gets **no
    reaction at all**, so "nothing happened" can mean "not permitted", not "not seen". A malformed or
@@ -1202,8 +1206,7 @@ and hold to it:
 
 Per PR, bottom-up, **for an unregistered chain** (a registered stack lands with `gh stack merge <N>`,
 which retargets the next PR itself — nothing below applies): `/repoint` onto `master` (if not already) →
-`/merge` (bring `origin/master` in) → resolve → push → `gh pr comment <N> --body '#automerge'` (or
-`gh pr merge <N> --squash`) → wait for merged → **then** delete the branch, once no open PR still bases
+`/merge` (bring `origin/master` in) → resolve → push → `gh pr merge <N> --auto --squash` → wait for merged → **then** delete the branch, once no open PR still bases
 on it.
 
 Wrapping is not part of this sequence: each PR's documents were wrapped when it was set ready for
@@ -1460,16 +1463,15 @@ If branch protection dismisses stale approvals, a conflict-resolution commit —
 force-push — drops a prior approval. Re-trigger the gate **after** that commit, not before:
 
 ```bash
-gh pr comment <N> --body '#automerge'
+gh pr merge <N> --auto --squash
 gh pr view <N> --json reviewDecision,mergeStateStatus,statusCheckRollup
 scripts/ci-status.sh --watch <N>
 ```
 
 Two things to know about arming it again:
 
-- `#automerge` asks the **checks API** (`gh pr checks --required`), not `mergeStateStatus`, because
-  that field answers "is this blocked *for you*", not what the ruleset requires. So re-arming
-  it after a force-push is safe: it will queue rather than merge while checks are re-running.
+- Arm it only once the new head's run has started. It merges at once when GitHub sees nothing to wait for,
+  and queues while a required check is still running.
 - It is still a merge **into this PR's base**, and it only exists for a PR that is **not** a registered
   stack member — on one it fails (golden rule 3). On a registered stack, after a conflict-resolution
   push, re-prove the checks (`scripts/ci-status.sh --watch <N>`) and run `gh stack merge` instead.

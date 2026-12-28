@@ -21,12 +21,14 @@ use tddy_daemon_extensions::{
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, StartSessionRequest, StartSessionResponse,
 };
-use tddy_service::proto::session_agents_svc::SessionAgentService;
-use tddy_service::proto::session_agents_svc::{AgentConversationChunk, SessionAgentRoster};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_agents_svc::SessionAgentService;
+use tddy_service_interface::proto::session_agents_svc::{
+    AgentConversationChunk, SessionAgentRoster,
+};
+use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, HostDocumentChunk,
     SessionFilesService,
 };
@@ -114,6 +116,8 @@ pub type AgentBinary = Arc<dyn Fn(&str) -> Result<String, Status> + Send + Sync>
 pub struct SplitSessions {
     /// The git a split session's worktrees are made and removed with.
     pub git: GitResolver,
+    /// The filesystem a split session reads and writes through: the host's.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub config: DaemonConfig,
     pub tddy_data_dir: std::path::PathBuf,
     pub staging_base_dir: std::path::PathBuf,
@@ -170,7 +174,7 @@ impl SplitSessions {
         )
         .unwrap_or_else(|| self.tddy_data_dir.clone());
         tddy_session_activity::session_notification_publishing::resolve_session_label(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             Some(&self.coding_agents),
             &sessions_base,
             session_id,
@@ -204,7 +208,7 @@ impl SplitSessions {
             tddy_data_dir: &self.tddy_data_dir,
             staging_base_dir: &self.staging_base_dir,
             peer_routing: &self.peer_routing,
-            fs: &tddy_fs::DiskFs,
+            fs: &*self.fs,
             git: &self.git,
         }
     }

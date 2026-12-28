@@ -14,7 +14,7 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_service::proto::session::start_phase::Step as StartStep;
+use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest, PromptWait};
 use tddy_task::CancellationToken;

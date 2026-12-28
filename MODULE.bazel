@@ -27,9 +27,6 @@ bazel_dep(name = "rules_qemu", version = "0.4.0")
 # `webrtc-sys-build` hard-codes, guarded by `scripts/libwebrtc-pin.test.ts`); the annotation below hands one to the
 # build script. `platforms` selects the archive per host, `rules_cc` supplies the `cc_library` rule the `cxx` override below loads.
 bazel_dep(name = "platforms", version = "1.1.0")
-# The `directory` rule the desktop sysroot's repository declares its root with (the version the graph already
-# resolves, through `bazel_cc_hermetic`).
-bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "rules_cc", version = "0.2.28")
 
 # Hermetic C/C++ toolchain on Linux (`bazel_cc_hermetic`), pinned to a commit on main:
@@ -101,61 +98,13 @@ cc.target(
 )
 use_repo(cc, "cc_toolchains", "cc_archive_debian_bullseye_amd64_any", "cc_archive_debian_bullseye_arm64_any")
 
-# A second sysroot, for `tddy-desktop` alone: WebKitGTK 4.1 and libsoup 3 are not in Bullseye, so
-# `bazel/linux_desktop_sysroot.bzl` assembles one from pinned Ubuntu 22.04 packages (glibc 2.35, the floor the
-# desktop bundles already have). `cc.archive` takes one URL, and this sysroot is some 350 packages, so the
-# archive declared here is never fetched: `override_repo` puts the assembled repository in its place.
-# Its targets are compatible only with a platform that names `//bazel:ubuntu_desktop_sysroot`
-# (`//bazel:desktop_x86_64`, `:desktop_aarch64`), which `tddy-desktop`'s binary and tests transition to.
+register_toolchains("@cc_toolchains//:all")
+
+# A second sysroot, for the link of `tddy-desktop` alone: WebKitGTK 4.1 and libsoup 3 are not in Bullseye, so
+# `bazel/linux_desktop_sysroot.bzl` assembles one from pinned Ubuntu 22.04 packages (glibc 2.35, the floor of the
+# desktop bundles). `bazel/linux_desktop_link.bzl` hands it to the link; no toolchain names it.
 linux_desktop_sysroot = use_extension("//bazel:linux_desktop_sysroot.bzl", "linux_desktop_sysroot")
 use_repo(linux_desktop_sysroot, "linux_desktop_sysroot_amd64", "linux_desktop_sysroot_arm64")
-
-# The tests of a desktop platform run on the host (`bazel/BUILD.bazel`).
-register_toolchains(
-    "//bazel:desktop_test_toolchain_x86_64",
-    "//bazel:desktop_test_toolchain_aarch64",
-)
-
-cc.archive(
-    name = "ubuntu_desktop_amd64",
-    sha256 = "0000000000000000000000000000000000000000000000000000000000000000",
-    urls = ["https://overridden.invalid/see-override_repo"],
-)
-cc.archive(
-    name = "ubuntu_desktop_arm64",
-    sha256 = "0000000000000000000000000000000000000000000000000000000000000000",
-    urls = ["https://overridden.invalid/see-override_repo"],
-)
-override_repo(
-    cc,
-    cc_archive_ubuntu_desktop_amd64_any = "linux_desktop_sysroot_amd64",
-    cc_archive_ubuntu_desktop_arm64_any = "linux_desktop_sysroot_arm64",
-)
-cc.target(
-    name = "linux_x86_64_desktop",
-    compiler = "clang",
-    static_cxx_runtime = False,
-    sysroot = "ubuntu_desktop_amd64",
-    target_compatible_with = [
-        "@platforms//os:linux",
-        "@platforms//cpu:x86_64",
-        "@@//bazel:ubuntu_desktop_sysroot",
-    ],
-    triple = "x86_64-linux-gnu",
-)
-cc.target(
-    name = "linux_aarch64_desktop",
-    compiler = "clang",
-    static_cxx_runtime = False,
-    sysroot = "ubuntu_desktop_arm64",
-    target_compatible_with = [
-        "@platforms//os:linux",
-        "@platforms//cpu:aarch64",
-        "@@//bazel:ubuntu_desktop_sysroot",
-    ],
-    triple = "aarch64-linux-gnu",
-)
-register_toolchains("@cc_toolchains//:all")
 
 libwebrtc = use_extension("//bazel:libwebrtc.bzl", "libwebrtc")
 use_repo(libwebrtc, "libwebrtc_linux_arm64", "libwebrtc_linux_x64", "libwebrtc_mac_arm64", "libwebrtc_mac_x64")
@@ -363,24 +312,6 @@ crate.annotation(
         "@@//bazel:libclang",
         "@@//bazel:linux_sysroot",
     ],
-)
-
-# `freetype-sys` probes host `pkg-config` for `freetype2 >= 24.3.18` and falls back to compiling its
-# bundled `freetype2/src/*.c` with `cc`. Setting `PKG_CONFIG=/nonexistent` forces the bundled build
-# under Bazel's hermetic C/C++ toolchain so host `-L /usr/lib/<triplet>` never leaks into links.
-crate.annotation(
-    crate = "freetype-sys",
-    build_script_env = {"PKG_CONFIG": "/nonexistent"},
-)
-
-# `yeslogic-fontconfig-sys` probes host `pkg-config` for `fontconfig`, emitting `-L /usr/lib/<triplet>`
-# that mixes host glibc with the Bullseye sysroot. On Linux, link by bare name so `--sysroot` resolves
-# `libfontconfig.so` (and its transitive `libexpat.so.1`) hermetically.
-crate.annotation(
-    crate = "yeslogic-fontconfig-sys",
-    patch_args = ["-p1"],
-    patches = ["@@//bazel:yeslogic-fontconfig-sys-no-pkg-config.patch"],
-    build_script_env = {"PKG_CONFIG": "/nonexistent"},
 )
 
 # `libz-sys` probes host `pkg-config` for `zlib` (which can emit host `cargo:include=/usr/include`)
@@ -715,3 +646,64 @@ rust_library(
 ]
 
 use_repo(crate, "crates")
+
+# A pinned ripgrep 16.0.0 for tests only (the product runs the host's `rg`): `Grep` accepts
+# `TDDY_RG_BINARY`, and the Bazel tests of `tddy-tool-engine` and `tddy-daemon-rpc` name `//bazel:ripgrep`
+# through it. The rule in each archive carries `testonly` itself — an alias's own is ignored by Bazel —
+# so no production target can depend on the binary.
+ripgrep = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+rg_build_file_content = """
+package(default_visibility = [])
+
+# The pinned binary, for tests only (the product runs the host's `rg`): only //bazel of the main
+# repository may name it. The rule is not named `rg` itself, which would shadow the file.
+filegroup(
+    name = "binary",
+    srcs = ["rg"],
+    testonly = True,
+    visibility = ["@@//bazel:__pkg__"],
+)
+"""
+
+ripgrep(
+    name = "ripgrep_x86_64-unknown-linux-musl",
+    build_file_content = rg_build_file_content,
+    sha256 = "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+    strip_prefix = "ripgrep-16.0.0-x86_64-unknown-linux-musl",
+    urls = ["https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz"],
+)
+
+ripgrep(
+    name = "ripgrep_aarch64-unknown-linux-musl",
+    build_file_content = rg_build_file_content,
+    sha256 = "374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110",
+    strip_prefix = "ripgrep-16.0.0-aarch64-unknown-linux-musl",
+    urls = ["https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz"],
+)
+
+ripgrep(
+    name = "ripgrep_aarch64-apple-darwin",
+    build_file_content = rg_build_file_content,
+    sha256 = "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+    strip_prefix = "ripgrep-16.0.0-aarch64-apple-darwin",
+    urls = ["https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz"],
+)
+
+# A pinned zsh 5.9-8+b25 (Debian 13) for tests only (the product runs the login shell it finds): the target
+# back-channel suite of `tddy-agent-launch` runs a child's report command under it, and `//bazel:zsh` selects
+# the package of the execution platform. The rule in each package carries `testonly` itself — an alias's own
+# is ignored by Bazel — so no production target can depend on the binary.
+zsh = use_repo_rule("//bazel:zsh.bzl", "zsh")
+
+zsh(
+    name = "zsh_amd64",
+    sha256 = "c9f67604e065ed2b81a55a8a974f093c557bae16f3b2ab4483f6fd036248f3a2",
+    url = "https://deb.debian.org/debian/pool/main/z/zsh/zsh-static_5.9-8+b25_amd64.deb",
+)
+
+zsh(
+    name = "zsh_arm64",
+    sha256 = "aa98e6147128130661a0e6d7d7166e9cbc0b67be01b97c8cf508a2071ae1005c",
+    url = "https://deb.debian.org/debian/pool/main/z/zsh/zsh-static_5.9-8+b25_arm64.deb",
+)

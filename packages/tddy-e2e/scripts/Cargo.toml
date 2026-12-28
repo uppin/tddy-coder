@@ -1,0 +1,13 @@
+[package]
+name = "tddy-e2e-scripts"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Contract tests of the repository's shell scripts: install, web-dev, desktop-dev and what they source"
+
+[dependencies]
+log = "0.4"
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+tempfile = "3"

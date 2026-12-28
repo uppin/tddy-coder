@@ -254,7 +254,7 @@ fn a_service(
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries_over(
             &tddy_fs_testing::disk_fs(),
-            tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
+            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             agent_overrides,
             &[("claude", claude_binary)],
         ),
@@ -1096,7 +1096,7 @@ async fn refuse_a_resume_that_cannot_read_the_roster(
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
             &tddy_fs_testing::disk_fs(),
-            tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
+            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", &claude_stub)],
         ),
     )

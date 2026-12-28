@@ -8,7 +8,9 @@
     "interface",
     "deep_module",
     "wiring",
-    "wiring_tests_only"
+    "wiring_tests_only",
+    "wire_protocol",
+    "e2e_rig"
   ],
   "crates": {
     "tddy-accounts": {
@@ -30,6 +32,16 @@
       "path": "packages/tddy-actions",
       "class": "deep_module",
       "note": "Unified action spec and runtime primitives. Corrected from library: it runs actions as processes and tasks through tddy-fs and tddy-task, see \u00a7 Corrections"
+    },
+    "tddy-actions-contract": {
+      "path": "packages/tddy-actions/contract",
+      "class": "contract",
+      "note": "The tool-host port: the ToolHost trait a tool's binary resolution is answered from, and the TargetBinary value its target question names; no resolution of its own."
+    },
+    "tddy-actions-testing": {
+      "path": "packages/tddy-actions/testing",
+      "class": "library_for_tests",
+      "note": "Test-only support for crates on the tool-host port: the one a_tool_host fixture builder, over the Fs port the test names; it depends on the contracts of the two ports only."
     },
     "tddy-agent-backend": {
       "path": "packages/tddy-agent-backend",
@@ -136,6 +148,11 @@
       "class": "deep_module",
       "note": "Coding agents as declared tools: the embedded agent specs, the coding_agent extension and its slot renderers"
     },
+    "tddy-coding-agent-specs-files": {
+      "path": "packages/tddy-coding-agent-specs/files",
+      "class": "library",
+      "note": "The coding-agent spec YAML files, embedded, and the exec tool-name lists: text only, no I/O; the spec crate re-exports it"
+    },
     "tddy-coding-subagent": {
       "path": "packages/tddy-coding-subagent",
       "class": "deep_module",
@@ -231,10 +248,40 @@
       "class": "deep_module",
       "note": "Deep module implementation"
     },
-    "tddy-e2e": {
-      "path": "packages/tddy-e2e",
+    "tddy-e2e-coder": {
+      "path": "packages/tddy-e2e/coder",
+      "class": "e2e_rig",
+      "note": "Starts the tddy-coder program and drives it over gRPC and stdio"
+    },
+    "tddy-e2e-livekit": {
+      "path": "packages/tddy-e2e/livekit",
+      "class": "e2e_rig",
+      "note": "Drives the tddy-coder program from another participant of a LiveKit room"
+    },
+    "tddy-e2e-screen": {
+      "path": "packages/tddy-e2e/screen",
+      "class": "e2e_rig",
+      "note": "The client half of a terminal: screen model and input encoding; depends on no crate of this repository"
+    },
+    "tddy-e2e-wire": {
+      "path": "packages/tddy-e2e/wire",
+      "class": "wire_protocol",
+      "note": "Client types of the protocols the e2e rigs speak, generated from the .proto files"
+    },
+    "tddy-e2e-install-config": {
+      "path": "packages/tddy-e2e/install-config",
       "class": "wiring_tests_only",
-      "note": "End-to-end test suite and harness for tddy-coder TUI"
+      "note": "Integration test: ./install leaves a configuration the supervisor accepts"
+    },
+    "tddy-e2e-scripts": {
+      "path": "packages/tddy-e2e/scripts",
+      "class": "wiring_tests_only",
+      "note": "Contract tests of the root scripts; depends on no crate of this repository"
+    },
+    "tddy-e2e-vm": {
+      "path": "packages/tddy-e2e/vm",
+      "class": "wiring_tests_only",
+      "note": "Production tests that boot a QEMU guest"
     },
     "tddy-fs": {
       "path": "packages/tddy-fs",
@@ -285,6 +332,11 @@
       "path": "packages/tddy-github",
       "class": "deep_module",
       "note": "GitHub OAuth provider with stub for testing"
+    },
+    "tddy-github/session-token": {
+      "path": "packages/tddy-github/session-token",
+      "class": "library",
+      "note": "The session token's v2 format, signer, verifier, claims and lifetimes \u2014 stateless crypto with no I/O, re-exported by tddy-github"
     },
     "tddy-github-inbox": {
       "path": "packages/tddy-github-inbox",
@@ -441,6 +493,21 @@
       "class": "deep_module",
       "note": "The remote-shell port: run a command on a machine the daemon does not serve \u2014 one-shot, streamed, or as an argv for a local PTY \u2014 with OpenSSH as its first transport"
     },
+    "tddy-remote-shell-contract": {
+      "path": "packages/tddy-remote-shell/contract",
+      "class": "contract",
+      "note": "The remote-shell port: the RemoteShell trait, its value types and the recorded-call values with the sink that hears of a call (part of tddy-remote-shell)"
+    },
+    "tddy-remote-shell-redact": {
+      "path": "packages/tddy-remote-shell/redact",
+      "class": "library",
+      "note": "What a remote-shell call may say about itself in an error or a log: the command, cut short, with no credential in it (part of tddy-remote-shell)"
+    },
+    "tddy-remote-shell-testing": {
+      "path": "packages/tddy-remote-shell/testing",
+      "class": "library_for_tests",
+      "note": "InMemoryShell, the scriptable double of the remote-shell port, and the contract suite every transport is held to (part of tddy-remote-shell)"
+    },
     "tddy-room-client": {
       "path": "packages/tddy-room-client",
       "class": "contract",
@@ -530,6 +597,11 @@
       "path": "packages/tddy-service",
       "class": "deep_module",
       "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and drives a VirtualTui of tddy-tui. Corrected from library, see \u00a7 Corrections"
+    },
+    "tddy-service-interface": {
+      "path": "packages/tddy-service-interface",
+      "class": "interface",
+      "note": "The generated protocol of tddy-service \u2014 protobuf, connect-rpc and tonic types, the descriptor, the wire constants and the pure frame builders. An interface crate beside the deep module it is the interface of"
     },
     "tddy-session-actions": {
       "path": "packages/tddy-session-actions",
@@ -651,6 +723,11 @@
       "class": "deep_module",
       "note": "Long-running background Task abstraction, registry, and cancellation. Corrected from library: TaskRegistry keeps the live tasks and their status between calls and spawns and cancels them, see \u00a7 Corrections"
     },
+    "tddy-task/idle": {
+      "path": "packages/tddy-task/idle",
+      "class": "library",
+      "note": "IdleTimeoutTracker \u2014 a clock-driven value with no I/O, re-exported by tddy-task"
+    },
     "tddy-tauri-rpc": {
       "path": "packages/tddy-tauri-rpc",
       "class": "library",
@@ -709,7 +786,7 @@
     "tddy-tui-testkit": {
       "path": "packages/tddy-tui-testkit",
       "class": "wiring_tests_only",
-      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real tddy-service VirtualTuiSession, and only the tests-only wiring nodes tddy-e2e and tddy-livekit-compat-tests use it. Corrected from library for tests, see \u00a7 Corrections"
+      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real tddy-service VirtualTuiSession, and only the tests-only wiring node tddy-livekit-compat-tests uses it. Corrected from library for tests, see \u00a7 Corrections"
     },
     "tddy-usage": {
       "path": "packages/tddy-usage",

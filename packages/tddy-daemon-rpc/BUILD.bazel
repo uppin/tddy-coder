@@ -1,6 +1,6 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-# `tddy-e2e`'s `askpass_helper_shipping` reads what this package's suites are given.
+# `tddy-e2e-scripts`' `askpass_helper_shipping` reads what this package's suites are given.
 exports_files(
     ["BUILD.bazel"],
     visibility = ["//:__pkg__"],
@@ -11,7 +11,7 @@ tddy_rust_crate(
     has_api = True,
     deps = [
         "//packages/tddy-accounts",
-        "//packages/tddy-actions",
+        "//packages/tddy-actions/api:api",
         "//packages/tddy-agent-launch",
         "//packages/tddy-app-debug",
         "//packages/tddy-automations",
@@ -24,6 +24,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-discovery",
+        "//packages/tddy-fs",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git",
         "//packages/tddy-git-exec",
@@ -52,6 +53,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-changeset",
         "//packages/tddy-connectrpc",
@@ -60,21 +62,19 @@ tddy_rust_crate(
         "//packages/tddy-fs-testing",
         "//packages/tddy-lsp",
         "//packages/tddy-process-capture",
-        "//packages/tddy-remote-shell",
+        "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-workspace-bins",
     ],
-    # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`; ripgrep's `rg`):
+    # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`):
     # `bazel test --config=host-tools`, which forwards the host's `PATH` (lesson 54, `#bazel-rust-3` 5/12).
     # The macOS suites apply a seatbelt profile of their own, which macOS refuses inside Bazel's sandbox
     # (lesson 51): `--config=seatbelt`.
     nonhermetic_tests = {
         "tests/async_start_acceptance.rs": "host-tools",
-        # Its `Grep` call runs the host's ripgrep (`rg`, from the nix dev shell).
-        "tests/orchestrator_reach_acceptance.rs": "host-tools",
         "tests/settling_git_key_gate_acceptance.rs": "host-tools",
         "tests/in_jail_conversation_acceptance.rs": "seatbelt",
         "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
@@ -95,7 +95,13 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
-    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo
-    # (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is named instead.
-    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/tddy-daemon-rpc-test-bin-dir"},
+    # The ripgrep `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
+    test_data = ["//bazel:ripgrep"],
+    test_run_env = {
+        "TDDY_RG_BINARY": "$(rootpath //bazel:ripgrep)",
+        # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under
+        # cargo (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is
+        # named instead.
+        "TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/tddy-daemon-rpc-test-bin-dir",
+    },
 )

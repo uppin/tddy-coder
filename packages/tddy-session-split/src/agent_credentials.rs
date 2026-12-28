@@ -1,8 +1,8 @@
-use tddy_github::{SessionTokenSigner, TokenKind};
+use tddy_github_session_token::{SessionTokenSigner, TokenKind};
 
-use tddy_github::SessionTokenError;
+use tddy_github_session_token::SessionTokenError;
 
-use tddy_github::GitHubUser;
+use tddy_github_session_token::GitHubUser;
 
 use crate::split_session::SPLIT_AGENT_TOKEN_TTL;
 
@@ -13,7 +13,7 @@ use tddy_daemon_auth::SessionTokens;
 /// Mint the agent's own session token from the caller's, refusing anything the caller could not
 /// legitimately have presented.
 ///
-/// The web caller's access token lives [`tddy_github::SESSION_TOKEN_TTL`] — five minutes — because
+/// The web caller's access token lives [`tddy_github_session_token::SESSION_TOKEN_TTL`] — five minutes — because
 /// the browser holds a refresh token and re-mints it long before expiry. A spawned agent holds
 /// neither: whatever life was left on the caller's token when the session started is all its
 /// `tddy-tools --mcp` child would ever have, and every remote tool call after that fails
@@ -29,7 +29,7 @@ use tddy_daemon_auth::SessionTokens;
 /// what is minted here. Every failure is a refusal rather than a fallback to forwarding the
 /// caller's token: an expired, forged or malformed credential must not buy a session-length one.
 ///
-/// It carries [`tddy_github::TokenPrincipal::Agent`]: every agent token this daemon hands out —
+/// It carries [`tddy_github_session_token::TokenPrincipal::Agent`]: every agent token this daemon hands out —
 /// local, split or project-home — is minted here, and the principal is how a daemon tells a call
 /// the main agent made (`subagent_cancel`) from one the user made, though both name the same login.
 /// It names `session_id`, the session the agent runs for: what the agent may ask of a start is
@@ -89,7 +89,7 @@ fn verified_caller(tokens: &SessionTokens, caller_token: &str) -> Result<GitHubU
 ///
 /// The room asks the codebase daemon for a worktree snapshot on a timer, and that peer
 /// authenticates each one exactly as it authenticates a tool call. Holding the caller's token for
-/// that would give the room five minutes ([`tddy_github::SESSION_TOKEN_TTL`]) of working life and
+/// that would give the room five minutes ([`tddy_github_session_token::SESSION_TOKEN_TTL`]) of working life and
 /// then a silent, permanent `Unauthenticated`. Unlike the agent — which lives in another process
 /// and has to be handed something up front (see [`mint_agent_session_token`]) — the poller runs
 /// inside the daemon that holds the signing key, so it keeps the *identity* and signs a
@@ -114,7 +114,7 @@ impl RoomPollTokenMinter {
 }
 
 impl tddy_daemon_extensions::SessionTokenMinter for RoomPollTokenMinter {
-    /// [`tddy_github::SESSION_TOKEN_TTL`] and no longer: a poll that outlives its own credential is
+    /// [`tddy_github_session_token::SESSION_TOKEN_TTL`] and no longer: a poll that outlives its own credential is
     /// the bug this exists to remove, and the next poll mints another.
     fn mint(&self) -> String {
         self.signer.mint_access(&self.caller)

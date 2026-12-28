@@ -9,8 +9,8 @@ use zeroize::{Zeroize, Zeroizing};
 
 use super::format::{header_aad, Header, Sealed, FORMAT_VERSION};
 use super::VaultError;
+use crate::api::{SecretBytes, SecretString};
 use crate::kdf::{from_hex, hkdf_expand, hkdf_sha256, to_hex};
-use crate::secret::{SecretBytes, SecretString};
 
 /// What the verifier seals.
 pub(super) const VERIFIER_PLAINTEXT: &[u8] = b"tddy-credentials/v2/verifier";
@@ -54,12 +54,8 @@ fn unlock_info(slot_id: &str, subject: &str) -> String {
 
 /// An unlock slot's KEK. The unlock key is already 32 uniformly random bytes, so the HKDF salt is
 /// empty; the slot id and subject in `info` bind the key to the one slot of the one vault.
-pub(super) fn unlock_kek(unlock_key: &SecretBytes, slot_id: &str, subject: &str) -> SecretBytes {
-    hkdf_sha256(
-        &[],
-        unlock_key.expose(),
-        unlock_info(slot_id, subject).as_bytes(),
-    )
+pub(super) fn unlock_kek(unlock_key: &[u8; 32], slot_id: &str, subject: &str) -> SecretBytes {
+    hkdf_sha256(&[], unlock_key, unlock_info(slot_id, subject).as_bytes())
 }
 
 /// An unlock slot's associated data: the derivation it was made under, and which slot it is.

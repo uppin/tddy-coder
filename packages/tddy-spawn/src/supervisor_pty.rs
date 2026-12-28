@@ -98,8 +98,8 @@ pub async fn spawn_pty_via_supervisor(
 pub async fn wait_for_supervised_pty_exit(
     supervisor_socket: &Path,
     pid: u32,
-) -> tddy_task::TaskStatus {
-    use tddy_task::TaskStatus;
+) -> tddy_task_api::api::TaskStatus {
+    use tddy_task_api::api::TaskStatus;
     let client = match SupervisorClient::connect(supervisor_socket).await {
         Ok(client) => client,
         Err(error) => {

@@ -20,10 +20,10 @@ tokio-stream = "0.1"
 tddy-core = { path = "../tddy-core" }
 tddy-daemon-auth = { path = "../tddy-daemon-auth" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
-tddy-github = { path = "../tddy-github" }
+tddy-github-session-token = { path = "../tddy-github/session-token" }
 tddy-projects = { path = "../tddy-projects" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 
 [dev-dependencies]
 tddy-fs-testing = { path = "../tddy-fs-testing" }

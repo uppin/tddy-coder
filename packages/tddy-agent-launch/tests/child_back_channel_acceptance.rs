@@ -18,7 +18,7 @@ use tddy_agent_launch::remote_hook_follower::{
     ActivityHookSink, HookDeliveryError, HookLine, HookReportDelivery, HookSink,
 };
 use tddy_coding_agent_specs::{embedded_spec, CodingAgentSpec};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse, ReportAgentActivityRequest,
     ReportSessionStatusRequest, ReportSessionStatusResponse,
 };

@@ -1,7 +1,7 @@
 /**
  * E2E: xterm.js + LiveKit + echo_terminal — large segmented payload assertion.
  *
- * Mirrors the contiguous-prefix check in tddy-e2e/tests/grpc_terminal_rpc.rs.
+ * Mirrors the contiguous-prefix check in tddy-tui-testkit/tests/large_echo_direct.rs.
  *
  * echo_terminal echoes a full line after Enter (not char-by-char), so the
  * payload is typed and submitted with Enter. Assertions use the hidden

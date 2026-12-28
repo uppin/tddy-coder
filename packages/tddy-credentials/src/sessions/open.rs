@@ -17,7 +17,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::held;
-use super::pending::{Clock, LOG_TARGET};
+use super::pending::LOG_TARGET;
+use crate::api::Clock;
 use crate::vault::SessionVault;
 
 /// One open vault, and when it was last used.

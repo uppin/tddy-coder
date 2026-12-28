@@ -14,8 +14,8 @@ use tddy_daemon_kernel::peer_calls::{
 };
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::project::{AddProjectToHostRequest, AddProjectToHostResponse};
-use tddy_service::proto::session_files::{HostDocumentChunk, ReadHostDocumentRequest};
+use tddy_service_interface::proto::project::{AddProjectToHostRequest, AddProjectToHostResponse};
+use tddy_service_interface::proto::session_files::{HostDocumentChunk, ReadHostDocumentRequest};
 use tokio::sync::mpsc;
 
 const PEER: &str = "peer-daemon-1";

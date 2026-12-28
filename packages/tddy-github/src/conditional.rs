@@ -1,85 +1,24 @@
-//! Conditional GitHub reads — the transport under the daemon's GitHub inbox (`#workqueue` 2/14).
-//!
-//! Every answer carries what a shared, quota-aware reader needs: whether anything changed (`304`
-//! costs no quota), the ETag to send next time, GitHub's `X-Poll-Interval`, and the rate-limit
-//! headers. Two transports, matching the two credentials the daemon already reads with: a token over
-//! REST, and the host's `gh` login (`gh api -i`, where a `304` exits non-zero and is still a success).
+//! The conditional-read values and trait live in the crate's interface
+//! ([`tddy_github_api::api::conditional`]); this path is kept so existing callers keep working.
+//! The two transports that produce the answers are the implementation: a token over REST, and the
+//! host's `gh` login (`gh api -i`, where a `304` exits non-zero and is still a success).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::trunk_feed::{seconds_to_ms, split_head_body, GhApi, TokenSource};
+pub use tddy_github_api::api::conditional::{
+    ConditionalAnswer, ConditionalRead, GithubReadError, RateLimit, GITHUB_API_BASE,
+};
+use tddy_github_api::api::trunk_feed::{GhApi, TokenSource};
 
-/// The REST API root the daemon reads (github.com only — see the trunk watch's recorded gap).
-pub const GITHUB_API_BASE: &str = "https://api.github.com";
-
-/// `X-RateLimit-Remaining` and `X-RateLimit-Reset` as one answer reported them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RateLimit {
-    pub remaining: u32,
-    /// Seconds since the epoch at which the window resets.
-    pub reset_at_unix_s: u64,
-}
-
-/// What a conditional `GET` answered.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ConditionalAnswer {
-    /// `304`: the ETag sent still names the current value.
-    NotModified {
-        poll_interval_ms: Option<u64>,
-        rate_limit: Option<RateLimit>,
-    },
-    /// `2xx`: the current body, with the ETag to send next time.
-    Modified {
-        body: String,
-        etag: Option<String>,
-        poll_interval_ms: Option<u64>,
-        rate_limit: Option<RateLimit>,
-    },
-}
-
-impl ConditionalAnswer {
-    /// The rate-limit headers of this answer, whichever kind it is.
-    pub fn rate_limit(&self) -> Option<RateLimit> {
-        match self {
-            Self::NotModified { rate_limit, .. } | Self::Modified { rate_limit, .. } => *rate_limit,
-        }
+fn transport_error(message: impl Into<String>) -> GithubReadError {
+    GithubReadError {
+        status: None,
+        message: message.into(),
+        retry_after_s: None,
+        rate_limit: None,
     }
-
-    /// GitHub's `X-Poll-Interval`, in milliseconds, whichever kind it is.
-    pub fn poll_interval_ms(&self) -> Option<u64> {
-        match self {
-            Self::NotModified {
-                poll_interval_ms, ..
-            }
-            | Self::Modified {
-                poll_interval_ms, ..
-            } => *poll_interval_ms,
-        }
-    }
-}
-
-/// A read that did not produce an answer: transport failure, or a non-2xx/304 status.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GithubReadError {
-    /// The HTTP status, when one was received.
-    pub status: Option<u16>,
-    pub message: String,
-    /// `Retry-After`, in seconds, when GitHub sent one (secondary rate limits).
-    pub retry_after_s: Option<u64>,
-    pub rate_limit: Option<RateLimit>,
-}
-
-/// A conditional `GET` against the GitHub REST API.
-#[async_trait]
-pub trait ConditionalRead: Send + Sync {
-    /// `path` is relative to the API root and carries its query (`repos/o/n/pulls/1`).
-    async fn get(
-        &self,
-        path: &str,
-        if_none_match: Option<&str>,
-    ) -> Result<ConditionalAnswer, GithubReadError>;
 }
 
 /// What every answer's headers carry, whatever its status.
@@ -138,12 +77,15 @@ impl AnswerHeaders {
     }
 }
 
-fn transport_error(message: impl Into<String>) -> GithubReadError {
-    GithubReadError {
-        status: None,
-        message: message.into(),
-        retry_after_s: None,
-        rate_limit: None,
+fn seconds_to_ms(seconds: &str) -> Option<u64> {
+    seconds.trim().parse::<u64>().ok().map(|s| s * 1000)
+}
+
+fn split_head_body(raw: &str) -> (&str, &str) {
+    match (raw.find("\r\n\r\n"), raw.find("\n\n")) {
+        (Some(i), _) => (&raw[..i], &raw[i + 4..]),
+        (None, Some(i)) => (&raw[..i], &raw[i + 2..]),
+        (None, None) => (raw, ""),
     }
 }
 

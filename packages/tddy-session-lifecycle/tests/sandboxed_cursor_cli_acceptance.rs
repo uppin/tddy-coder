@@ -101,7 +101,7 @@ struct ACursorToolHost {
     home: PathBuf,
 }
 
-impl tddy_actions::tool::ToolHost for ACursorToolHost {
+impl tddy_actions_api::api::tool::ToolHost for ACursorToolHost {
     fn env_var(&self, name: &str) -> Option<String> {
         (name == "HOME").then(|| self.home.to_string_lossy().into_owned())
     }

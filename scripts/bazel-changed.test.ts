@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BuildEvent, discardTested, testsPass, verdictOf } from "./bazel-changed";
+import { targetsOfShard } from "./bazel-changed-shards";
 import { aFakeBazel } from "./fixtures/fake-bazel";
 
 /** `scripts/bazel-changed.ts` compiles what the changed Rust code needs, tests it, and lints it: one command each. */
@@ -122,13 +123,13 @@ describe("discarding the programs of finished tests", () => {
 });
 
 describe("bazel-changed.ts", () => {
-  const aSelection = (lists: { build: string[]; check: string[]; tests: string[] }) => {
+  const aSelection = (lists: { build: string[]; check: string[]; tests: string[]; link?: string[] }) => {
     const dir = mkdtempSync(join(tmpdir(), "changed-"));
-    for (const [name, labels] of Object.entries(lists)) writeFileSync(join(dir, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
+    for (const [name, labels] of Object.entries({ link: [], ...lists })) writeFileSync(join(dir, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
     return dir;
   };
-  const run = (command: string, selection: string, env: Record<string, string>) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dir, "bazel-changed.ts"), command, "--selection", selection], {
+  const run = (command: string, selection: string, env: Record<string, string>, ...more: string[]) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dir, "bazel-changed.ts"), command, "--selection", selection, ...more], {
       env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env },
       encoding: "utf8",
     });
@@ -159,7 +160,11 @@ describe("bazel-changed.ts", () => {
     expect(run("build", selection, aFakeBazel({ exits: { build: 1 } }).env).status).toBe(1);
   });
 
-  test("runs the tests of the selection, without the lint, the end-to-end tests and those that need the host", () => {
+  /** The targets a call of Bazel was given. */
+  const targetsOf = (call: string[]) =>
+    readFileSync((call.find((arg) => arg.startsWith("--target_pattern_file=")) ?? "").replace(/^[^=]*=/, ""), "utf8").split("\n").filter(Boolean);
+
+  test("runs the tests of the selection, without the lint and the tests that need the host", () => {
     // Given
     const bazel = aFakeBazel();
 
@@ -169,12 +174,79 @@ describe("bazel-changed.ts", () => {
     // Then
     const [call, ...others] = bazel.callsOf("test");
     expect(others).toEqual([]);
-    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external,-e2e", `--target_pattern_file=${join(selection, "tests.txt")}`]));
+    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external"]));
+    expect(targetsOf(call)).toEqual([TEST]);
     expect(call).not.toContain("--config=lint");
+  });
+
+  test("a program and a host test that depend on the change are linked in their shard with the tests, and not missed among the results", () => {
+    // Given
+    const [program, hostTest] = ["//packages/cli:bin-cli", "//packages/cli:nonhermetic-test-room"];
+    const linked = aSelection({ build: [], check: [], tests: [TEST], link: [program, hostTest] });
+    const bazel = aFakeBazel();
+
+    // When
+    const all = run("test", linked, bazel.env);
+    for (const shard of ["1of2", "2of2"]) run("test", linked, bazel.env, "--shard", shard);
+
+    // Then
+    const [whole, ...shards] = bazel.callsOf("test").map(targetsOf);
+    expect(whole).toEqual([TEST, program, hostTest]);
+    expect(shards.flat().sort()).toEqual([TEST, program, hostTest].sort());
+    expect(all.stderr).toContain(`tests without a result:\n  ${TEST}\n`);
+    expect(all.stderr).not.toContain(program);
+  });
+
+  test("runs only the tests of its shard", () => {
+    // Given
+    const all = Array.from({ length: 40 }, (_, i) => `//packages/core:test-${i}`);
+    const bazel = aFakeBazel();
+
+    // When
+    run("test", aSelection({ build: [], check: [], tests: all }), bazel.env, "--shard", "3of6");
+
+    // Then
+    const [call] = bazel.callsOf("test");
+    expect(targetsOf(call)).toEqual(targetsOfShard(all, "3of6"));
+    expect(targetsOf(call).length).toBeLessThan(all.length);
+  });
+
+  test("a shard is for the lint and the tests: everything they need is compiled in one job", () => {
+    expect(run("build", selection, aFakeBazel().env, "--shard", "3of6").status).toBe(2);
+  });
+
+  test("lints only the targets of its shard, and proves first that the lint can fail", () => {
+    // Given
+    const all = Array.from({ length: 40 }, (_, i) => `//packages/core:lib-${i}`);
+    const bazel = aFakeBazel();
+
+    // When
+    const { stderr } = run("lint", aSelection({ build: [], check: all, tests: [] }), bazel.env, "--shard", "3of6");
+
+    // Then
+    expect(targetsOf(bazel.callsOf("build").at(-1) ?? [])).toEqual(targetsOfShard(all, "3of6"));
+    expect(stderr).toContain("canaries");
   });
 
   test("a Bazel that leaves no events fails the tests", () => {
     expect(run("test", selection, aFakeBazel().env).status).toBe(1);
+  });
+
+  test("names the tests that failed in a file, and not those without a result", () => {
+    // Given: a Bazel that reports one failed test, and stops before the other is done
+    const [bin, failed] = [mkdtempSync(join(tmpdir(), "bazel-")), join(mkdtempSync(join(tmpdir(), "failed-")), "tests.txt")];
+    const event = JSON.stringify({ id: { testSummary: { label: TEST } }, testSummary: { overallStatus: "FAILED" } });
+    writeFileSync(join(bin, "bazel"), `#!/bin/sh\nfor arg; do case "$arg" in --build_event_json_file=*) echo '${event}' > "\${arg#*=}";; esac; done\nexit 3\n`, { mode: 0o755 });
+
+    // When
+    run("test", aSelection({ build: [], check: [], tests: [TEST, OTHER_TEST] }), { TDDY_BAZEL: join(bin, "bazel") }, "--failed-tests", failed);
+
+    // Then
+    expect(readFileSync(failed, "utf8")).toBe(`${TEST}\n`);
+  });
+
+  test.each([["build", "--discard-tested"], ["lint", "--failed-tests=x"], ["test", "--retry"]])("%s refuses %s", (command, option) => {
+    expect(run(command, selection, aFakeBazel().env, option).status).toBe(2);
   });
 
   test("a selection with no test to run passes without starting Bazel", () => {
@@ -207,21 +279,22 @@ describe("bazel-changed.ts", () => {
 
     // Then
     expect(bazel.callsOf("test")).toEqual([]);
-    expect(bazel.callsOf("build").at(-1)).toEqual(expect.arrayContaining(["--config=lint", "--config=format", "--keep_going", `--target_pattern_file=${join(selection, "check.txt")}`]));
+    expect(bazel.callsOf("build").at(-1)).toEqual(expect.arrayContaining(["--config=lint", "--config=format", "--keep_going"]));
+    expect(targetsOf(bazel.callsOf("build").at(-1) ?? [])).toEqual([LIBRARY, TEST]);
+  });
+
+  test("a change that only runs tests has nothing to lint, and Bazel is not asked to lint an empty list", () => {
+    // Given
+    const bazel = aFakeBazel();
+
+    // When
+    run("lint", aSelection({ build: [TEST], check: [], tests: [TEST] }), bazel.env);
+
+    // Then
+    expect(bazel.callsOf("build").flat().filter((arg) => arg.startsWith("--target_pattern_file="))).toEqual([]);
   });
 
   test("a missing selection is an error, not an empty one", () => {
     expect(run("build", "/nonexistent", aFakeBazel().env).status).not.toBe(0);
-  });
-});
-
-describe("the e2e tag", () => {
-  test("the macro gives it to the tests of tddy-e2e and to those whose file name says e2e", () => {
-    // When
-    const macro = readFileSync(join(import.meta.dir, "..", "bazel/rust.bzl"), "utf8");
-
-    // Then
-    expect(macro).toContain('return ["e2e"] if native.package_name() == "packages/tddy-e2e" or "e2e" in stem.split("_") else []');
-    expect(macro).toContain("**_with_tags(per_test_attrs.get(test_src, {}), _e2e_tags(stem))");
   });
 });

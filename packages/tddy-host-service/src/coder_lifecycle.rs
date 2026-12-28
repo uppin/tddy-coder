@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use tddy_remote_shell::{CoderCredentials, CoderWorkspaceRef};
+use tddy_remote_shell_api::api::{CoderCredentials, CoderWorkspaceRef};
 use tddy_task::{LoggedProcess, Retention, TaskLabels, TaskRegistry, TaskSpec, LABEL_HOST};
 
 use crate::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
