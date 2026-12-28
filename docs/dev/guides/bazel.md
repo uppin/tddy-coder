@@ -336,6 +336,19 @@ groups to the shards of `Web test shard`. The Cypress program is the one of `MOD
 (`aspect_rules_cypress`, with the checksum of each platform given by hand). Every target carries the
 tags `web` and `component`; the check `Web tests` leaves them out.
 
+**Tests that start a Rust program** name it as an input, so Bazel builds it from the same checkout, and carry the tag
+`web-rust`, which the checks of `bazel-web.yml` leave out of their tests and of their builds.
+`scripts/bazel-web-rust.sh` runs them, all built with `-c opt`; the check
+[`Web tests with Rust programs`](ci.md#what-runs-today) uses it.
+
+- A component test takes `data`, `env` and `tags`: the program in `data`, its path in `env` as `$(rootpath …)`.
+  With the tag `requires-network` it is not tagged `block-network`, so it reaches a server on the host's loopback.
+  tddy-livekit-rpc-web finds the echo server through `TDDY_ECHO_SERVER` and the LiveKit server through
+  `LIVEKIT_TESTKIT_WS_URL`.
+- `:unit` takes `unit_paths`, an environment variable per target that makes one file or directory, and `unit_tags`.
+  tddy-rust-typescript-tests finds `tddy-coder` and the dashboard bundle through `TDDY_CODER_BIN` and
+  `TDDY_WEB_BUNDLE`. Its sources are `gen/` and its tests `tests/` (`source_dirs`, `test_dirs`).
+
 Ten specs in a group is a measured choice: the 25 specs of tddy-hosts-web, one group at a time, on a shared
 16-core host with a load of 30 to 40.
 
