@@ -16,7 +16,8 @@ through the project stack view and the daemon's `pr_*` tools.
 
 | Crate | What this crate takes from it |
 |---|---|
-| `tddy-core` | `changeset::{Stack, WorkItem, Changeset}`, `read_changeset_on`, `read_session_stack`, `update_stack_atomic`, `work_queue_store::WorkQueueStore`, `WorkflowError` |
+| `tddy-changeset` (api) | `changeset::{WorkItem, WorkQueue, Changeset}`, `store::{read_changeset_on, read_session_stack, update_stack_atomic, WorkQueueGraph}`, `work_queue_store::WorkQueueStore` |
+| `tddy-session-store` (api) | `error::WorkflowError` |
 | `tddy-git` | `detect_default_remote_name`, `worktree_path_for_branch`, `local_branch_name_for_remote`, `checked_out_branch_name` |
 | `tddy-github` | the PR REST client, `tddy_github::pr_api` (`GithubPrApi`, `GithubPrInsightApi`, `RealGithubPrApi`, `PrState`, `owner_repo_from_remote_url`) |
 | `tddy-workflow` | `session_artifacts_root`, which `docs::node_doc_paths` resolves the per-node document root from |
@@ -89,7 +90,7 @@ and propagate engines and the schedule runner act instead.
 `git.network_timeout_secs` bound),
 `force_push_with_lease`, `push_branch`, `commit_all_tracked`, `worktree_is_clean`,
 `local_branch_exists`, `head_sha`, `ref_sha`, and `SyncOutcome`. Errors are
-`tddy_session_store_api::api::error::WorkflowError`. `build_integration_ref` is an unimplemented placeholder kept
+`WorkflowError`. `build_integration_ref` is an unimplemented placeholder kept
 `pub(crate)`, so it is not part of the public API.
 
 ### `pr_insight.rs` — PR-inspection reads
