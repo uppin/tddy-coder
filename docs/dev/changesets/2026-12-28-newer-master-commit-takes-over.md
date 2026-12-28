@@ -2,7 +2,7 @@
 
 **Type:** CI
 
-- `master` runs no longer queue: a push starts its run at once (a group of its own run), compiles after the run before it, and each of its shards cancels the older run's same shard, whose results are kept. Pull requests and manual runs keep one group per branch.
-- The compile job is never cancelled on `master` — only a finished one saves the cache — and GitHub keeps only the newest waiting one.
-- A red check on `master` says which commits it can be about: the summary names the range from the last commit whose own run passed and lists it. A run whose shards were taken over passes its checks with a notice when `master` has moved on.
+- **Now** a push to `master` no longer waits until the commit before it is tested. Its run compiles after the older one's compile job, and each of its test and lint shards cancels the older run's same shard and starts from the results that one saved.
+- The older run ends as cancelled, not red. The newer one covers its changes, because `master` is tested from the last commit whose own run passed.
+- So a red run on `master` can be about several commits. The summary of the red check links the range and lists them.
 - Pinned by `scripts/superseded-master-ci.test.ts`.

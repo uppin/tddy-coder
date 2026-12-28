@@ -67,15 +67,13 @@ on:
         required: false
         default: false
 
-# One group per branch for everything but a push: a new push to a pull request cancels the run in
-# flight — the older result is worthless once the branch moves. A manual run keeps that group, which
-# no push shares.
+# One run per branch: a new push to a pull request cancels the run in flight — the older result is
+# worthless once the branch moves.
 #
-# A push to master gets a group of its own run instead, so a newer commit need not wait for the older
-# one's tests: it takes over (the jobs below cancel what they can of the older run, whose results are
-# kept, and the newer run covers its changes).
+# Each push to master has a group of its own, so a newer commit does not wait until the older one is
+# tested. It takes over job by job: see the `concurrency` of the jobs that compile, test and lint.
 concurrency:
-  group: ${{ github.event_name == 'push' && 'bazel-' + github.workflow + '-run-' + github.run_id || 'bazel-' + github.workflow + '-' + (github.head_ref || github.ref_name) }}
+  group: bazel-${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -373,10 +371,10 @@ jobs:
     name: Compile changed Rust code
     needs: gate
     if: needs.gate.outputs.build == 'true'
-    # Only a finished compile job saves the cache on master, so it is never cancelled; GitHub keeps
-    # only the newest waiting one.
+    # On master one compiles after the other, and none is cancelled: only a finished one saves the cache.
+    # Of those that wait, GitHub keeps the newest.
     concurrency:
-      group: ${{ github.event_name == 'push' && 'bazel-changed-master' || 'bazel-changed-' + github.run_id }}
+      group: bazel-changed-${{ github.event_name == 'push' && 'master' || github.run_id }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -405,10 +403,9 @@ jobs:
       - *ci-config
       - *query
 
-      # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A dispatch on
-      # master: everything. A push to master: from the last commit whose own run passed — a newer commit's run
-      # takes over from an older one (the concurrency settings above), so this one covers what the older would
-      # have tested — and the step names that commit as `since` for the result jobs.
+      # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A push to
+      # master: from the last commit whose own run passed (`since`), so it also covers the commits whose runs were
+      # cancelled for a newer one. A dispatch on master: everything.
       - name: Select the changed Rust code
         id: scope
         env:
@@ -601,10 +598,10 @@ jobs:
     name: Test changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
-    # On master a shard cancels the same shard of the older run, whose results the newer one covers;
-    # anywhere else the whole run of the branch is cancelled at once above.
+    # On master a shard cancels the same shard of the run before it. Nothing is lost: this run covers the older
+    # one's changes too, and starts from the results the cancelled shard saved.
     concurrency:
-      group: ${{ github.event_name == 'push' && 'bazel-changed-tests-' + matrix.shard + '-master' || 'bazel-changed-tests-' + matrix.shard + '-run-' + github.run_id }}
+      group: bazel-changed-tests-${{ matrix.shard }}-${{ github.event_name == 'push' && 'master' || github.run_id }}
       cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -739,9 +736,9 @@ jobs:
     name: Lint changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
-    # On master a shard cancels the same shard of the older run, whose results the newer one covers.
+    # As for the tests.
     concurrency:
-      group: ${{ github.event_name == 'push' && 'bazel-changed-lint-' + matrix.shard + '-master' || 'bazel-changed-lint-' + matrix.shard + '-run-' + github.run_id }}
+      group: bazel-changed-lint-${{ matrix.shard }}-${{ github.event_name == 'push' && 'master' || github.run_id }}
       cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -784,11 +781,8 @@ jobs:
   # cancelled run would report a failure next to the other run's result and block the merge. Without a check of that
   # name the other run alone decides, and a commit that has only the cancelled run waits for a result.
   #
-  # On master a run is taken over rather than cancelled whole (the concurrency settings above): the shards of the
-  # newer run cancel the older run's same shards, and the older run ends as `cancelled`. A check of that run takes
-  # another name as well, and its step passes it when master has since moved on — the newer run tests these changes
-  # too — so the newer run's checks alone decide. On the newest commit a cancelled shard is red: it hung until its
-  # time limit, and nothing tests it again.
+  # On master the jobs of a newer commit's run cancel those of the older one. These checks then take the other name
+  # too, and pass, or the older run would be red though nothing failed. GitHub still ends it as cancelled.
   rust-build:
     name: ${{ contains(needs.*.result, 'cancelled') && 'Rust build (cancelled run)' || 'Rust build' }}
     needs: [gate, bazel-changed]
@@ -812,40 +806,38 @@ jobs:
 
           on_master() { [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/master ]; }
 
-          # On master a red check can be about any commit since the last one whose own run passed, and a run whose
-          # shards were cancelled by the newer run's is not red when master has moved on: the newer run tests the
-          # same changes. Anywhere else this step asks GitHub nothing.
-          if on_master; then
-            case "$BUILD/$OUTCOME" in
-              *cancelled*)
-                tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
-                if [ "$tip" != "$GITHUB_SHA" ]; then
-                  echo "::notice::master has moved on to $tip: its run tests these changes too"
-                  exit 0
-                fi ;; # this run is the newest commit: a shard that hung until its time limit is red
-            esac
-            if [ -n "$SINCE" ]; then
-              {
-                echo "## A red check on master can be about any commit in \`$SINCE..$GITHUB_SHA\`"
-                echo
-                echo "The failure can come from any of them, because master is tested from the last commit whose own run passed."
-                echo
-                echo "Compare them: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA"
-                echo
-                echo "The commits of the range:"
-                echo
-                gh api "repos/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA" --jq '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])'
-                echo
-              } >> "$GITHUB_STEP_SUMMARY"
-              echo "::error::a red check on master can be about any commit in $SINCE..$GITHUB_SHA, because master is tested from the last commit whose own run passed"
-            else
-              echo "## A red check on master, and no earlier commit is known to have passed" >> "$GITHUB_STEP_SUMMARY"
-              echo "::error::a red check on master, and no earlier commit is known to have passed, so the failure is this commit's: $GITHUB_SHA"
+          # On master, a run that a newer commit took over from is not red: the newer run tests the same changes.
+          # A red one can be about any commit since the last one whose own run passed, and says which.
+          about=""
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/master ]; then
+            if [ "$BUILD" = cancelled ] || [ "$OUTCOME" = cancelled ]; then
+              tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
+              if [ "$tip" != "$GITHUB_SHA" ]; then
+                echo "::notice::master has moved on to $tip, whose run tests these changes too"
+                exit 0
+              fi # on the newest commit a cancelled job ran into its time limit, and nothing tests it again
             fi
-            exit 1
+            if [ -n "$SINCE" ]; then
+              about=". The cause can be any commit in $SINCE..$GITHUB_SHA"
+            else
+              about=". The cause can be any commit: no earlier commit is known to have passed"
+            fi
           fi
 
-          echo "::error::compiling the changed Rust code ended '$BUILD', and the job of this check '${OUTCOME:-without a result}'"
+          echo "::error::compiling the changed Rust code ended '$BUILD', and the job of this check '${OUTCOME:-without a result}'$about"
+          if [ -n "$about" ]; then
+            {
+              echo "### Which commit broke it?"
+              echo
+              if [ -n "$SINCE" ]; then
+                echo "Any commit in [\`$SINCE..$GITHUB_SHA\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA): \`master\` is tested from the last commit whose own run passed."
+                echo
+                gh api "repos/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA" --jq '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])'
+              else
+                echo "Any commit of \`master\`: no earlier commit is known to have passed, so everything was tested."
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit 1
 
   rust-tests:

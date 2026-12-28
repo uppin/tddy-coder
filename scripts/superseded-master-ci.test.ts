@@ -37,7 +37,11 @@ function settingFor(setting: unknown, { event, run, branch, shard }: Run) {
     head_ref: event === "pull_request" ? branch : "",
     ref_name: event === "pull_request" ? "7/merge" : branch,
   };
-  const valueOf = (source: string) => new Function("github", "matrix", `return ${source};`)(github, { shard });
+  const valueOf = (source: string) => {
+    // GitHub's expressions have no arithmetic and no `+`: with one, GitHub refuses the whole workflow
+    if (/[+*/%?]/.test(source.replace(/'[^']*'/g, ""))) throw new Error(`not a GitHub expression: ${source}`);
+    return new Function("github", "matrix", `return ${source};`)(github, { shard });
+  };
   const whole = /^\$\{\{((?:(?!\}\}).)*)\}\}$/.exec(setting);
   return whole ? valueOf(whole[1]) : setting.replace(/\$\{\{(.*?)\}\}/g, (_, source: string) => String(valueOf(source)));
 }
