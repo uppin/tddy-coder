@@ -51,6 +51,17 @@ function runStep(step: Step | undefined, env: Record<string, string>) {
   }
 }
 
+/** The command line of the results cache that a step starts. */
+function servedBy(step: Step | undefined, env: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), "release-serve-"));
+  try {
+    spawnSync("bash", ["-c", `nohup() { echo "$@" > served.txt; }; curl() { :; }\n${step?.run}\nwait`], { cwd: dir, env: { PATH: "/usr/bin:/bin", HOME: "/h", RUNNER_TEMP: dir, ...env } });
+    return readFileSync(join(dir, "served.txt"), "utf8").trim();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** What a `${{ … }}` expression of the workflow gives for this context. */
 function evaluate(expression: string | undefined, context: Record<string, unknown>) {
   const source = (expression ?? "").replace(/^\$\{\{ ?| ?\}\}$/g, "").replaceAll("needs.*.result", "results");
@@ -256,16 +267,24 @@ describe.each([
     expect(names(event as Record<string, string>)).toEqual({ master: `${id}-master-`, own: `${id}-${of}-`, key: `${id}-${of}-7-1` });
   });
 
-  test("a run starts from master's newest entry and its own, serves both to Bazel, and saves what it used or built", () => {
+  test("a run starts from master's newest entry and its own, serves both to Bazel, and saves its own", () => {
     // When
     const [master, own] = cacheSteps("actions/cache/restore").map((step) => step.with?.["restore-keys"]);
 
     // Then
     expect(master).toBe("${{ steps.entries.outputs.master }}");
     expect(own).toBe("${{ steps.entries.outputs.own }}");
-    expect(commandsOf(job(key))).toMatch(/scripts\/bazel-results-cache\.ts --dir ~\/\.cache\/bazel-changed --port 8917\s+\\?\s*--from ~\/\.cache\/bazel-changed-of-master/);
     expect(commandsOf(job(key))).toContain("common --remote_download_outputs=all");
     expect(cacheSteps("actions/cache/save").map((step) => step.with?.key)).toEqual(["${{ steps.entries.outputs.key }}"]);
+  });
+
+  test.each([
+    ["a pull request only reads master's entry, which its own is saved without", "false", "--read"],
+    ["master takes over what it uses of the entry before, so that its own is whole", "true", "--from"],
+  ])("%s", (_, ON_MASTER, option) => {
+    const serving = stepsOf(job(key)).find((step) => step.run?.includes("bazel-results-cache.ts"));
+
+    expect(servedBy(serving, { ON_MASTER })).toBe(`bun scripts/bazel-results-cache.ts --dir /h/.cache/bazel-changed --port 8917 ${option} /h/.cache/bazel-changed-of-master`);
   });
 
   test("a failed or cancelled pull request run saves too; master saves only a whole build", () => {
@@ -294,22 +313,66 @@ describe("the check `E2E tests`", () => {
   });
 
   test("starts from exactly the two entries its run saved, whatever attempt saved them", () => {
+    // Given
+    const saved = restores().filter((step) => step.with?.["fail-on-cache-miss"]);
+
     // Then: a job that is run again alone keeps the outputs of the jobs before it
-    expect(restores().map((step) => step.with?.key)).toEqual(["${{ needs.build.outputs.x64 }}", "${{ needs.rigs.outputs.built }}"]);
-    expect(restores().map((step) => [step.with?.["fail-on-cache-miss"], step.with?.["restore-keys"]])).toEqual([[true, undefined], [true, undefined]]);
-    expect(job("rigs").outputs).toEqual({ built: "${{ steps.entries.outputs.key }}" });
-    expect(job("build").outputs).toEqual({ x64: "${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && steps.entries.outputs.key || '' }}" });
+    expect(saved.map((step) => step.with?.key)).toEqual(["${{ needs.build.outputs.x64 }}", "${{ needs.rigs.outputs.built }}"]);
+    expect(saved.map((step) => step.with?.["restore-keys"])).toEqual([undefined, undefined]);
+    expect(job("rigs").outputs?.built).toBe("${{ steps.entries.outputs.key }}");
+    expect(job("build").outputs?.x64).toBe("${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && steps.entries.outputs.key || '' }}");
+  });
+
+  test("and from the entries of master the two builds started from, or the newest ones when those are gone", () => {
+    // Given
+    const ofMaster = restores().filter((step) => !step.with?.["fail-on-cache-miss"]);
+
+    // Then: on master there are none, because the saved ones are whole
+    expect(ofMaster.map((step) => [step.id, step.if, step.with?.key])).toEqual([
+      ["release-of-master", "needs.build.outputs.x64-of-master != ''", "${{ needs.build.outputs.x64-of-master }}"],
+      ["rigs-of-master", "needs.rigs.outputs.of-master != ''", "${{ needs.rigs.outputs.of-master }}"],
+    ]);
+    expect(ofMaster.map((step) => step.with?.["restore-keys"])).toEqual(["${{ needs.build.outputs.x64-master }}", "${{ needs.rigs.outputs.master }}"]);
+    expect(job("rigs").outputs?.master).toBe("${{ steps.entries.outputs.master }}");
+    expect(job("build").outputs?.["x64-master"]).toBe("${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && steps.entries.outputs.master || '' }}");
+    expect(usesOf(job("rigs"), "actions/cache/restore")[0].id).toBe("of-master");
+    expect(job("rigs").outputs?.["of-master"]).toBe("${{ env.ON_MASTER != 'true' && steps.of-master.outputs.cache-matched-key || '' }}");
+    expect(job("build").outputs?.["x64-of-master"]).toBe("${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && env.ON_MASTER != 'true' && steps.of-master.outputs.cache-matched-key || '' }}");
+  });
+
+  test.each([
+    ["both are the ones the builds started from", "a-1", "b-1", "test --prebuilt"],
+    ["on master, which needs neither", "", "", "test --prebuilt"],
+    ["the release build's is gone", "a-2", "b-1", "test"],
+    ["the rig build's is gone", "a-1", "", "test"],
+  ])("compiles only what an entry that is gone held: %s", (_, release, rigs, command) => {
+    // Given
+    const running = stepsOf(tests()).find((step) => step.run?.includes("bazel-e2e.sh test"));
+    const [builtFrom, rigsFrom] = release === "" ? ["", ""] : ["a-1", "b-1"];
+    const context = { needs: { build: { outputs: { "x64-of-master": builtFrom } }, rigs: { outputs: { "of-master": rigsFrom } } }, steps: { "release-of-master": { outputs: { "cache-matched-key": release } }, "rigs-of-master": { outputs: { "cache-matched-key": rigs } } } };
+    const whole = evaluate(running?.env?.WHOLE?.replace(/\.([a-z0-9]+(?:-[a-z0-9]+)+)/g, "['$1']"), context);
+    const dir = mkdtempSync(join(tmpdir(), "release-e2e-run-"));
+
+    // When
+    mkdirSync(join(dir, "scripts"));
+    writeFileSync(join(dir, "scripts/bazel-e2e.sh"), 'echo "$@"\n', { mode: 0o755 });
+    const { stdout } = spawnSync("bash", ["-e", "-c", (running?.run ?? "").replaceAll("scripts/bazel-e2e.sh", "bash scripts/bazel-e2e.sh")], { cwd: dir, env: { PATH: "/usr/bin:/bin", WHOLE: String(whole) }, encoding: "utf8" });
+
+    // Then
+    expect(stdout.trim().split("\n").at(-1)).toBe(command);
   });
 
   test("runs the tests with what is in them, and fails rather than build anything", () => {
     // When
     const steps = stepsOf(tests());
-    const serving = steps.findIndex((step) => step.run?.includes("--from ~/.cache/bazel-changed-of-release"));
-    const running = steps.findIndex((step) => step.run?.trim() === "scripts/bazel-e2e.sh test --prebuilt");
+    const serving = steps.findIndex((step) => step.run?.includes("bazel-results-cache.ts"));
+    const running = steps.findIndex((step) => step.run?.includes("scripts/bazel-e2e.sh test --prebuilt"));
 
     // Then
     expect(tests()["runs-on"]).toBe("ubuntu-24.04");
-    expect(serving).toBeGreaterThan(-1);
+    expect(servedBy(steps[serving], {})).toBe(
+      ["bun scripts/bazel-results-cache.ts --dir /h/.cache/bazel-changed --port 8917", ...["release", "release-of-master", "rigs-of-master"].map((of) => `--read /h/.cache/bazel-changed-of-${of}`)].join(" "),
+    );
     expect(running).toBeGreaterThan(serving);
     expect(usesOf(tests(), "actions/cache/save")).toEqual([]);
     expect(usesOf(tests(), "actions/upload-artifact")).toEqual([]);

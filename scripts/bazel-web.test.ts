@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
@@ -89,6 +91,29 @@ describe("Web tests", () => {
 
     expect(String(restore?.with?.["restore-keys"])).toContain("master");
     expect(save?.if).toContain("!cancelled()");
+  });
+
+  test("saves only what master's entry does not hold, on master all of it", () => {
+    // Given: an entry of master, and what a run then finds in its own and adds
+    const home = mkdtempSync(join(tmpdir(), "web-cache-"));
+    const disk = join(home, ".cache/bazel-disk-cache/cas");
+    const run = (pattern: RegExp) => spawnSync("bash", ["-e", "-c", steps(web()).find((step) => pattern.test(step.run ?? ""))?.run ?? "exit 99"], { env: { PATH: process.env.PATH, HOME: home, RUNNER_TEMP: home } }).status;
+    mkdirSync(disk, { recursive: true });
+    writeFileSync(join(disk, "of master"), "");
+
+    // When
+    const noted = run(/find .*of-master/);
+    writeFileSync(join(disk, "own"), "");
+    const left = run(/rm .*of-master|of-master.*rm/s);
+
+    // Then
+    expect([noted, left]).toEqual([0, 0]);
+    expect(readdirSync(disk)).toEqual(["own"]);
+    const all = steps(web());
+    const order = [/find .*of-master/, /bazel-run\.sh test --keep_going/, /rm .*of-master|of-master.*rm/s].map((pattern) => all.findIndex((step) => pattern.test(step.run ?? "")));
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(all.findIndex((step) => step.uses?.startsWith("actions/cache/save"))).toBeGreaterThan(order[2]);
+    for (const index of [order[0], order[2]]) expect(all[index].if).toContain("steps.cache.outputs.own != steps.cache.outputs.master");
   });
 
   test("runs the web targets, and the Rust checks leave them out", () => {

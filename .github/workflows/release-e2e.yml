@@ -129,6 +129,10 @@ jobs:
       # The entry this run saved, for the e2e tests to start from. The arm64 job of the matrix
       # leaves it empty, and GitHub does not let an empty value replace one that is set.
       x64: ${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && steps.entries.outputs.key || '' }}
+      # The entry of master to read it together with, and what the names of master's start with. None on master,
+      # whose own is whole.
+      x64-of-master: ${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && env.ON_MASTER != 'true' && steps.of-master.outputs.cache-matched-key || '' }}
+      x64-master: ${{ matrix.platform.triple == 'x86_64-unknown-linux-gnu' && steps.entries.outputs.master || '' }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
       FAMILY: release
@@ -168,14 +172,14 @@ jobs:
 
       - &cache-master
         name: Take what master built last
+        id: of-master
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bazel-changed
           key: ${{ steps.entries.outputs.key }}
           restore-keys: ${{ steps.entries.outputs.master }}
 
-      # An entry is restored only to the directory it was saved from. Only what this run uses of it
-      # goes into its own.
+      # An entry is restored only to the directory it was saved from.
       - &cache-aside
         name: Put it aside
         run: |
@@ -191,12 +195,16 @@ jobs:
           key: ${{ steps.entries.outputs.key }}
           restore-keys: ${{ steps.entries.outputs.own }}
 
+      # On master what this run uses of the entry before goes into its own, which is then whole. On a
+      # branch it does not: that would make a copy of master's entry for every pull request.
       - &serve-cache
         name: Serve both to Bazel, and collect what Bazel builds
         run: |
           set -euo pipefail
+          master=--read
+          if [ "$ON_MASTER" = true ]; then master=--from; fi
           nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 \
-            --from ~/.cache/bazel-changed-of-master > "$RUNNER_TEMP/results-cache.log" 2>&1 &
+            "$master" ~/.cache/bazel-changed-of-master > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
           echo 'common --remote_download_outputs=all' >> user.bazelrc # or the staging below finds nothing to copy
@@ -289,6 +297,8 @@ jobs:
     timeout-minutes: 60
     outputs:
       built: ${{ steps.entries.outputs.key }}
+      of-master: ${{ env.ON_MASTER != 'true' && steps.of-master.outputs.cache-matched-key || '' }}
+      master: ${{ steps.entries.outputs.master }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
       FAMILY: rigs
@@ -313,8 +323,8 @@ jobs:
   # exactly their two cache entries — no restore-keys, an older entry would not hold what the
   # tests need — and runs the tests out of them. Nothing is compiled and nothing is saved:
   # scripts/bazel-e2e.sh test --prebuilt fails naming what Bazel would have had to build itself,
-  # rather than build. The release entry is moved aside because the cache server collects into its
-  # --dir (here the rigs' entry) and only reads a --from.
+  # rather than build. On a branch the two lack what master's hold, so it restores the two of
+  # master's that the builds started from as well. Each entry is moved aside to make room for the next.
   e2e:
     name: Run the e2e tests
     needs: [select, build, rigs]
@@ -335,6 +345,34 @@ jobs:
       - *setup-bun
       - *bazel-setup
 
+      - name: Take the entry of master the release build started from
+        id: release-of-master
+        if: needs.build.outputs.x64-of-master != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ needs.build.outputs.x64-of-master }}
+          restore-keys: ${{ needs.build.outputs.x64-master }}
+
+      - name: Put it aside
+        run: |
+          mkdir -p ~/.cache/bazel-changed
+          mv ~/.cache/bazel-changed ~/.cache/bazel-changed-of-release-of-master
+
+      - name: Take the entry of master the rig build started from
+        id: rigs-of-master
+        if: needs.rigs.outputs.of-master != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/bazel-changed
+          key: ${{ needs.rigs.outputs.of-master }}
+          restore-keys: ${{ needs.rigs.outputs.master }}
+
+      - name: Put that aside too
+        run: |
+          mkdir -p ~/.cache/bazel-changed
+          mv ~/.cache/bazel-changed ~/.cache/bazel-changed-of-rigs-of-master
+
       - name: Take what the release build saved
         uses: actions/cache/restore@v6
         with:
@@ -352,17 +390,31 @@ jobs:
           key: ${{ needs.rigs.outputs.built }}
           fail-on-cache-miss: true
 
-      - name: Serve both to Bazel
+      - name: Serve them to Bazel
         run: |
           set -euo pipefail
           nohup bun scripts/bazel-results-cache.ts --dir ~/.cache/bazel-changed --port 8917 \
-            --from ~/.cache/bazel-changed-of-release > "$RUNNER_TEMP/results-cache.log" 2>&1 &
+            --read ~/.cache/bazel-changed-of-release \
+            --read ~/.cache/bazel-changed-of-release-of-master \
+            --read ~/.cache/bazel-changed-of-rigs-of-master > "$RUNNER_TEMP/results-cache.log" 2>&1 &
           curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8917/
           echo 'common --remote_cache=http://127.0.0.1:8917' >> user.bazelrc
           echo 'common --remote_download_outputs=all' >> user.bazelrc # or the tests find no binary to run
 
+      # An entry of master may be gone when a push to master has replaced it since the builds. Then this
+      # job builds what the newest one lacks, rather than fail for it.
       - name: Run the tests
-        run: scripts/bazel-e2e.sh test --prebuilt
+        env:
+          WHOLE: >-
+            ${{ steps.release-of-master.outputs.cache-matched-key == needs.build.outputs.x64-of-master
+            && steps.rigs-of-master.outputs.cache-matched-key == needs.rigs.outputs.of-master }}
+        run: |
+          if [ "$WHOLE" = true ]; then
+            scripts/bazel-e2e.sh test --prebuilt
+          else
+            echo "::notice::master's entry has been replaced since the builds: what the new one lacks is built here"
+            scripts/bazel-e2e.sh test
+          fi
 
   # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. The entries
   # of the two jobs above are not small, so what this run's entries supersede goes at once.
