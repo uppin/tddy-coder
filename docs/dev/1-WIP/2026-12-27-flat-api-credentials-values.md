@@ -141,5 +141,21 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [x] TDD Green — cut every edge (guard_test and lines_test green; every `test` line of this node's acceptance list green)
-- [ ] Validate changes
+- [x] Validate changes
 - [ ] Wrap docs
+
+## Validation Results
+
+### Change Validation (@validate-changes)
+
+**Last Run**: 2026-12-28
+**Status**: ✅ Passed
+
+- Stack gate: leak check clean (`origin/master..HEAD` is this PR's six commits only); the branch stays on its pushed base (a rebase onto master would need a force-push and rewrite the stack — orchestrator decision, recorded in the PR).
+- Scoped Bazel builds green: `tddy-credentials` (+ `:api`), `tddy-credential-sync`, `tddy-remote-shell`, `tddy-host-service`.
+- All 45 `test` targets of `bazel/acceptance/flat-api-credentials-values.txt` green (guard_test + lines_test included); `bazel-lint.sh` clean on all five; `rustfmt --check` clean on every changed `.rs` file.
+- Snapshot mode: full (off) — matches the changeset header; the diff is all Rust/Bazel/docs.
+- File-length gate (step 3.5): no file this PR touched grew; `engine.rs` 529→529, `sessions.rs` 530→500, `vault.rs` 603→542, `guard_test.py` 1015→1012 (a test file).
+- Risk: low — the refactor is mechanical (values move, `use` paths and BUILD/Cargo deps switch); every existing test kept its assertions.
+
+**Recommendations**: none open.
