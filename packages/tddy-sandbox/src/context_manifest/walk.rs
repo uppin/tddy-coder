@@ -2,16 +2,13 @@
 
 mod resolve;
 
-use crate::context_manifest::could_contain_matches;
 use crate::context_manifest::git_ignore::git_ignored;
-use crate::context_manifest::links::is_preamble_path;
-use crate::context_manifest::links::is_withheld_from_links;
-use crate::context_manifest::links::names_a_link;
-use crate::context_manifest::links::{is_withheld_through_a_link, ContextLink};
-use crate::context_manifest::matches_context_globs;
-use crate::context_manifest::normalize_context_path;
 use crate::context_manifest::walk::resolve::resolve_link;
 use crate::context_manifest::walk::resolve::resolve_preamble_link;
+use crate::{
+    could_contain_matches, is_preamble_path, is_withheld_from_links, is_withheld_through_a_link,
+    matches_context_globs, names_a_link, ContextLink, ContextReach,
+};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
@@ -183,37 +180,6 @@ fn context_tree(
     })
 }
 
-/// The walk's answer about one worktree, for the **reader**: the links that travel, and every
-/// ordinary file the manifest lists with the root-relative path its bytes are read from.
-///
-/// The reader is handed a caller-supplied path and has to answer "may this be served?" exactly as
-/// the walk answered "may this be listed?". Asking the walk itself — rather than re-deriving the
-/// link rule, the git gate and the read-as exclusion beside it — is what keeps the two agreeing.
-#[derive(Debug, Clone, Default)]
-pub struct ContextReach {
-    links: Vec<ContextLink>,
-    files: BTreeMap<String, String>,
-}
-
-impl ContextReach {
-    /// The links that travel, as [`is_withheld_through_a_link`] expects them.
-    pub fn links(&self) -> &[ContextLink] {
-        &self.links
-    }
-
-    /// Whether the walk lists `rel_path` as an ordinary file whose bytes are read from `read_from`
-    /// — itself for a plain or pulled-in file, the target for a followed preamble link.
-    pub fn lists_file(&self, rel_path: &str, read_from: &str) -> bool {
-        let (Some(path), Some(read_from)) = (
-            normalize_context_path(rel_path),
-            normalize_context_path(read_from),
-        ) else {
-            return false;
-        };
-        self.files.get(&path) == Some(&read_from)
-    }
-}
-
 /// What the walk of `root` lists ([`ContextReach`]).
 ///
 /// `fs` is the filesystem port it goes through.
@@ -235,10 +201,7 @@ pub fn context_reach_on(
             Some((file.rel_path, source_rel))
         })
         .collect();
-    Ok(ContextReach {
-        links: tree.links,
-        files,
-    })
+    Ok(ContextReach::of(tree.links, files))
 }
 
 /// The allow-listed tree: ordinary files the globs name, followed preamble links, and the links

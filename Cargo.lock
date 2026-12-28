@@ -14270,6 +14270,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-sandbox-rules",
  "tddy-workspace-bins",
  "tempfile",
  "walkdir",
@@ -14410,6 +14411,15 @@ dependencies = [
  "tddy-sandbox",
  "tempfile",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "tddy-sandbox-rules"
+version = "0.1.0"
+dependencies = [
+ "glob",
+ "log",
+ "sha2 0.10.9",
 ]
 
 [[package]]

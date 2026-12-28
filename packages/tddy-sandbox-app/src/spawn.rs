@@ -408,7 +408,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
 
     let grpc_socket = sandbox_root.join("sandbox.grpc.sock");
     let tool_ipc_socket =
-        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, &params.session_id);
+        tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, &params.session_id);
     let ready_marker = sandbox_root.join("sandbox.ready");
     let profile_path = sandbox_root.join("sandbox.sb");
 

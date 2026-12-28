@@ -1,7 +1,10 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
+# The sandbox deep module: the jail decisions, the platform spawn facade and the context I/O. Its
+# values and pure rules are the `api/` and `rules/` parts beside this file, which it re-exports.
 tddy_rust_crate(
     name = "tddy-sandbox",
+    has_api = True,
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-workspace-bins",
@@ -9,5 +12,6 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
     ],
 )

@@ -80,7 +80,7 @@ fn is_one_path_segment(id: &str) -> bool {
 
 /// The tool-IPC socket of the jail of tab `terminal_id` of session `session_id`: short enough for
 /// `SUN_LEN`, and distinct from the session's main socket
-/// ([`tddy_sandbox::SandboxSpec::short_ipc_socket_path`]) and from every other tab's.
+/// ([`tddy_sandbox::short_ipc_socket_path_on`]) and from every other tab's.
 pub fn tab_ipc_socket_path(
     fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
@@ -88,7 +88,7 @@ pub fn tab_ipc_socket_path(
 ) -> PathBuf {
     // The main jail's socket hashes the session id; hashing the pair keeps a tab's socket in the
     // same short temp directory yet distinct from the main's and from every other tab's.
-    SandboxSpec::short_ipc_socket_path(fs, &format!("{session_id}\0{terminal_id}"))
+    tddy_sandbox::short_ipc_socket_path_on(fs, &format!("{session_id}\0{terminal_id}"))
 }
 
 #[cfg(test)]

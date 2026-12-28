@@ -13,114 +13,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use crate::{SandboxError, SandboxSpec};
+use crate::api::error::SandboxError;
 
-/// How a read rule matches paths. An enum (not a `recursive: bool`) because SBPL genuinely needs a
-/// regex rule for the PTY slave devices (`^/dev/ttys[0-9]+$`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum ReadKind {
-    /// Recursive subtree (`(subpath ...)`).
-    Subpath,
-    /// A single path (`(literal ...)`).
-    Literal,
-    /// A regex over absolute paths (`(regex #"...")`).
-    Regex(String),
-    /// A single path, readable only as *metadata* (`(allow file-read-metadata (literal ...))`).
-    ///
-    /// What path resolution needs and nothing more. Resolving `/a/b/checkout` has the kernel look
-    /// up `/a`, then `/a/b` — an `lstat` of each, not a read of either. A [`Literal`] grant would
-    /// serve that too, but `file-read*` on a directory also permits listing its entries, so it
-    /// would hand over the names of everything beside the path being resolved. This grant does not.
-    ///
-    /// [`Literal`]: ReadKind::Literal
-    Metadata,
-}
-
-/// Provenance of a read rule — auditable, drives discovery labels and the spawn manifest.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReadReason {
-    /// `(literal "/")` — dyld4 CacheFinder reads the root node to locate the shared cache.
-    DyldRoot,
-    SystemLibs,
-    Toolchain,
-    BinaryDeps,
-    OsCaches,
-    UserConfig,
-    Pty,
-    Custom,
-}
-
-/// A read (and optionally exec) grant for a single host path.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReadSpec {
-    /// Host path the grant is for.
-    pub host: PathBuf,
-    /// Optional remap to a different path inside the jail (Linux bind only; `None` = same path).
-    pub jail: Option<PathBuf>,
-    pub kind: ReadKind,
-    /// Also grant `process-exec*` (macOS) / drop `MS_NOEXEC` (Linux).
-    pub exec: bool,
-    pub reason: ReadReason,
-}
-
-impl ReadSpec {
-    /// A recursive read grant for a subtree.
-    pub fn subpath(host: impl Into<PathBuf>, reason: ReadReason) -> Self {
-        Self {
-            host: host.into(),
-            jail: None,
-            kind: ReadKind::Subpath,
-            exec: false,
-            reason,
-        }
-    }
-
-    /// A read grant for a single path.
-    pub fn literal(host: impl Into<PathBuf>, reason: ReadReason) -> Self {
-        Self {
-            host: host.into(),
-            jail: None,
-            kind: ReadKind::Literal,
-            exec: false,
-            reason,
-        }
-    }
-
-    /// A grant to *resolve* a path without reading what is at it — see [`ReadKind::Metadata`].
-    pub fn metadata(host: impl Into<PathBuf>, reason: ReadReason) -> Self {
-        Self {
-            host: host.into(),
-            jail: None,
-            kind: ReadKind::Metadata,
-            exec: false,
-            reason,
-        }
-    }
-
-    /// A read grant matching an absolute-path regex (e.g. PTY slaves).
-    pub fn regex(pattern: impl Into<String>, reason: ReadReason) -> Self {
-        let pattern = pattern.into();
-        Self {
-            host: PathBuf::from("/"),
-            jail: None,
-            kind: ReadKind::Regex(pattern),
-            exec: false,
-            reason,
-        }
-    }
-
-    /// Mark this grant as also executable.
-    pub fn executable(mut self) -> Self {
-        self.exec = true;
-        self
-    }
-
-    /// Remap the grant to a different path inside the jail (Linux bind only).
-    pub fn at_jail_path(mut self, jail: impl Into<PathBuf>) -> Self {
-        self.jail = Some(jail.into());
-        self
-    }
-}
+// The read-grant vocabulary is the rules library's, shared down; re-exported here so the
+// `tddy_sandbox::builder::ReadSpec` path a caller had keeps working.
+pub use tddy_sandbox_rules::{ReadKind, ReadReason, ReadSpec};
 
 /// A file to copy into the writable jail tree before spawn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -247,8 +144,8 @@ pub struct NetworkSpec {
     pub allow_oauth_inbound: bool,
     /// Which hosts the jail may reach through its egress shim and host relay (`#agent-tools 3/12`).
     /// A plan lowered from tools carries the union of their declarations; a recipe-built agent jail
-    /// carries [`crate::EgressPolicy::Any`], today's behaviour, until its own node declares hosts.
-    pub egress: crate::EgressPolicy,
+    /// carries [`EgressPolicy::Any`], today's behaviour, until its own node declares hosts.
+    pub egress: crate::api::network::EgressPolicy,
 }
 
 /// cgroup v2 / resource limits (Linux).
@@ -626,198 +523,76 @@ fn is_inside(
     path.starts_with(project_root) || path.starts_with(scratch_dir) || path.starts_with(egress_dir)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// Specification for spawning a confined process.
+#[derive(Debug, Clone)]
+pub struct SandboxSpec {
+    /// Root of the sandbox project tree (writable).
+    pub project_root: PathBuf,
+    /// Scratch directory inside the project (HOME/TMPDIR redirected here).
+    pub scratch_dir: PathBuf,
+    /// Egress/output directory (writable).
+    pub egress_dir: PathBuf,
+    /// Additional paths allowed for read-only access (toolchains).
+    pub allow_read_paths: Vec<PathBuf>,
+    /// Command and arguments to run inside the sandbox.
+    pub command: Vec<String>,
+    /// Environment variables for the inner process (clean env recommended).
+    pub env: BTreeMap<String, String>,
+    /// Path where the rendered SBPL profile is written (darwin only).
+    pub profile_path: PathBuf,
+    /// Loopback TCP ports the confined process may bind and connect to (not external egress).
+    pub loopback_allow_ports: Vec<u16>,
+    /// Optional short, canonical path for the in-jail tool-IPC AF_UNIX socket, granted an
+    /// explicit read+write allow. Kept separate from the (deep) session tree because macOS
+    /// caps `sockaddr_un.sun_path` at `SUN_LEN` (104 bytes); a socket under the canonical
+    /// session dir overflows it. `None` falls back to the project tree's allows.
+    pub ipc_socket: Option<PathBuf>,
+    /// Working directory for the confined process. Defaults to [`project_root`](Self::project_root).
+    pub cwd: Option<PathBuf>,
+}
 
-    fn a_builder() -> SandboxBuilder {
-        SandboxBuilder::new(
-            "/tmp/tddy-builder-test",
-            "/tmp/tddy-builder-test/.work",
-            "/tmp/tddy-builder-test/out",
-            vec!["/bin/echo".into(), "hi".into()],
-        )
-        .profile_path("/tmp/tddy-builder-test/profile.sb")
+impl SandboxSpec {
+    /// Pick a short, canonical AF_UNIX socket path that fits within `SUN_LEN` (104 bytes on
+    /// macOS), regardless of how deep the session directory is. Lives under the per-user temp
+    /// the `temp_dir_lookup` answers with, under a short session-derived name.
+    ///
+    /// Pure: the lookup — not this function — resolves the directory, canonicalizing the process's
+    /// temp through the filesystem port it holds. The implementation's `short_ipc_socket_path_on`
+    /// is that lookup for a caller with a port.
+    pub fn short_ipc_socket_path(
+        temp_dir_lookup: impl FnOnce() -> PathBuf,
+        session_id: &str,
+    ) -> PathBuf {
+        // FNV-1a 64 of the whole id: the first characters of a UUIDv7 are its millisecond
+        // timestamp, which two sessions can share, and no hashing crate is needed for this.
+        let hash = session_id
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+            });
+        temp_dir_lookup().join(format!("tddy-{hash:016x}-{}.sock", std::process::id()))
     }
+}
 
-    #[test]
-    fn carries_a_declared_writable_mount_into_the_plan() {
-        // Given
-        let builder = a_builder().mount(MountSpec::read_write("/Users/me/proj"));
-
-        // When
-        let plan = builder.build().expect("plan must build");
-
-        // Then
-        assert_eq!(plan.mounts, vec![MountSpec::read_write("/Users/me/proj")]);
-    }
-
-    #[test]
-    fn rejects_a_mount_with_a_relative_host_path() {
-        // Given
-        let builder = a_builder().mount(MountSpec::read_only("relative/proj"));
-
-        // When
-        let err = builder
-            .build()
-            .expect_err("relative mount host must be rejected");
-
-        // Then
-        assert!(
-            err.to_string().contains("must be absolute"),
-            "unexpected error: {err}"
-        );
-    }
-
-    #[test]
-    fn builds_a_plan_with_only_the_reads_the_caller_declared() {
-        // Given — exactly one declared read, nothing implicit
-        let builder = a_builder().read(ReadSpec::subpath("/usr/lib", ReadReason::SystemLibs));
-
-        // When
-        let plan = builder.build().expect("plan must build");
-
-        // Then — the plan carries that read and no others
-        assert_eq!(
-            plan.reads,
-            vec![ReadSpec::subpath("/usr/lib", ReadReason::SystemLibs)]
-        );
-    }
-
-    /// An empty-host read (e.g. from a bare binary name whose parent path is "") must never survive
-    /// into the plan: it renders as `(subpath "")` — rejected by macOS `sandbox-exec` — and, as an
-    /// enclosing subpath, would shadow every other read in the allow-list (every path starts with
-    /// "").
-    #[test]
-    fn drops_an_empty_host_read_and_does_not_let_it_shadow_others() {
-        // Given — a real read plus a bogus empty-host exec subpath (as binary_exec_reads once emitted)
-        let builder = a_builder()
-            .read(ReadSpec::subpath("/usr/lib", ReadReason::SystemLibs))
-            .read(ReadSpec::subpath("", ReadReason::BinaryDeps).executable());
-
-        // When
-        let plan = builder.build().expect("plan must build");
-
-        // Then — the empty-host read is gone and the real read was not shadowed away
-        assert!(
-            plan.reads.iter().all(|r| !r.host.as_os_str().is_empty()),
-            "empty-host read must be dropped: {:?}",
-            plan.reads
-        );
-        assert!(
-            plan.reads
-                .iter()
-                .any(|r| r.host == std::path::Path::new("/usr/lib")),
-            "the real read must survive: {:?}",
-            plan.reads
-        );
-    }
-
-    #[test]
-    fn deduplicates_reads_with_the_same_host_and_kind() {
-        // Given — the same read declared twice
-        let builder = a_builder()
-            .read(ReadSpec::subpath("/usr/lib", ReadReason::SystemLibs))
-            .read(ReadSpec::subpath("/usr/lib", ReadReason::Toolchain));
-
-        // When
-        let plan = builder.build().expect("plan must build");
-
-        // Then — collapsed to a single rule
-        assert_eq!(plan.reads.len(), 1);
-        assert_eq!(plan.reads[0].host, PathBuf::from("/usr/lib"));
-    }
-
-    #[test]
-    fn drops_a_read_shadowed_by_an_enclosing_subpath() {
-        // Given — a child subpath fully contained by an enclosing subpath
-        let builder = a_builder()
-            .read(ReadSpec::subpath("/usr/lib", ReadReason::SystemLibs))
-            .read(ReadSpec::subpath("/usr", ReadReason::SystemLibs));
-
-        // When
-        let plan = builder.build().expect("plan must build");
-
-        // Then — only the enclosing subpath survives
-        assert_eq!(
-            plan.reads,
-            vec![ReadSpec::subpath("/usr", ReadReason::SystemLibs)]
-        );
-    }
-
-    #[test]
-    fn rejects_a_copy_whose_destination_is_outside_the_writable_jail_tree() {
-        // Given — a copy whose destination escapes the jail tree
-        let builder = a_builder().copy(CopySpec {
-            src: PathBuf::from("/etc/hosts"),
-            dest: PathBuf::from("/etc/evil"),
-            optional: false,
-            mode: None,
-        });
-
-        // When
-        let err = builder
-            .build()
-            .expect_err("copy outside the tree must be rejected");
-
-        // Then
-        assert!(
-            err.to_string().contains("outside the writable jail tree"),
-            "unexpected error: {err}"
-        );
-    }
-
-    #[test]
-    fn rejects_a_symlink_whose_link_is_outside_the_jail_tree() {
-        // Given — a symlink whose link path escapes the jail tree
-        let builder = a_builder().symlink(SymlinkSpec {
-            link: PathBuf::from("/usr/local/bin/claude"),
-            target: PathBuf::from("/tmp/tddy-builder-test/.work/home/.local/bin/claude"),
-        });
-
-        // When
-        let err = builder
-            .build()
-            .expect_err("symlink outside the tree must be rejected");
-
-        // Then
-        assert!(
-            err.to_string().contains("outside the writable jail tree"),
-            "unexpected error: {err}"
-        );
-    }
-
-    #[test]
-    fn records_a_declared_secret_without_placing_its_value_in_the_env_map() {
-        // Given — a secret declared alongside ordinary env vars
-        let mut vars = BTreeMap::new();
-        vars.insert(
-            "HOME".to_string(),
-            "/tmp/tddy-builder-test/.work/home".to_string(),
-        );
-        let builder = a_builder().env_map(vars).secret(
-            "CLAUDE_CODE_OAUTH_TOKEN",
-            SecretSource::Value("sk-ant-oat01-SECRET".to_string()),
-        );
-
-        // When
-        let plan = builder.build().expect("plan must build");
-
-        // Then — the secret is recorded, but its value never lands in the env var map
-        assert_eq!(
-            plan.env.secrets,
-            vec![SecretSpec {
-                env_name: "CLAUDE_CODE_OAUTH_TOKEN".to_string(),
-                source: SecretSource::Value("sk-ant-oat01-SECRET".to_string()),
-            }]
-        );
-        assert!(
-            plan.env
-                .vars
-                .values()
-                .all(|v| !v.contains("sk-ant-oat01-SECRET")),
-            "secret value must not appear in env vars: {:?}",
-            plan.env.vars
-        );
+impl SandboxSpec {
+    pub fn validate(&self) -> Result<(), SandboxError> {
+        if self.command.is_empty() {
+            return Err(SandboxError::InvalidSpec(
+                "command must not be empty".to_string(),
+            ));
+        }
+        if !self.project_root.is_absolute() {
+            return Err(SandboxError::InvalidSpec(
+                "project_root must be absolute".to_string(),
+            ));
+        }
+        if let Some(ref cwd) = self.cwd {
+            if !cwd.is_absolute() {
+                return Err(SandboxError::InvalidSpec(
+                    "cwd must be absolute".to_string(),
+                ));
+            }
+        }
+        Ok(())
     }
 }

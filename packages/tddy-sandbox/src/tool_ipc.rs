@@ -1,13 +1,11 @@
-//! Session id resolution shared by sandbox and remote MCP tool dispatch. The wire protocol
-//! between in-jail `tddy-sandbox-runner` and `tddy-tools --mcp` (previously defined here as
-//! `ToolIpcRequest`/`ToolIpcResponse`, raw JSON over a Unix socket) now speaks `tddy-rpc`'s
-//! length-prefixed framing instead (see `session_tool_client::dispatch_via_sandbox_ipc` and
-//! `tddy-sandbox-runner`'s `ToolExecService`) — those types were removed as dead code once their
-//! only production consumers were migrated.
+//! Session id resolution for sandbox and remote MCP tool dispatch, from this process's
+//! environment. The pure rule is the rules library's [`session_id_from`]; the env lookup is what
+//! stays here.
 
-/// Session id for sandbox or remote MCP tool dispatch.
+use tddy_sandbox_rules::session_id_from;
+
+/// Session id for sandbox or remote MCP tool dispatch, read from this process's environment:
+/// `TDDY_SANDBOX_SESSION_ID`, else `TDDY_REMOTE_SESSION_ID`, else empty.
 pub fn session_id_from_env() -> String {
-    std::env::var("TDDY_SANDBOX_SESSION_ID")
-        .or_else(|_| std::env::var("TDDY_REMOTE_SESSION_ID"))
-        .unwrap_or_default()
+    session_id_from(|name| std::env::var(name).ok())
 }

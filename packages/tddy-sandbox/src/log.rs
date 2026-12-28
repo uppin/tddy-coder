@@ -1,26 +1,17 @@
-//! Sandbox egress log paths and helpers for host-side diagnostics.
+//! Sandbox egress diagnostics for host-side error messages: reading the jail's logs back.
 //!
-//! All paths are written under the session [`SandboxSpec::egress_dir`] so the host daemon
-//! and acceptance tests can inspect sandbox failures without parsing inherited stderr.
+//! Where the logs live (the log names and `egress_log_path`) is the interface's and the rules
+//! library's; what stays here is the reading and the appending, through the filesystem port.
 
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-/// stderr captured from the `sandbox-exec` wrapper process.
-pub const SANDBOX_EXEC_STDERR_LOG: &str = "sandbox-exec.stderr.log";
-/// stdout captured from the `sandbox-exec` wrapper process.
-pub const SANDBOX_EXEC_STDOUT_LOG: &str = "sandbox-exec.stdout.log";
-/// Structured log from `tddy-tools sandbox-runner` inside the jail.
-pub const SANDBOX_RUNNER_LOG: &str = "sandbox-runner.log";
-/// Written when sandbox-runner exits with an error (message body is the failure reason).
-pub const SANDBOX_RUNNER_FAILURE: &str = "sandbox-runner.failure";
-/// JSON manifest written at spawn time (profile path, argv, pid, log paths).
-pub const SANDBOX_SPAWN_MANIFEST: &str = "sandbox-spawn.json";
-
-/// Path for a named egress log file.
-pub fn egress_log_path(egress_dir: &Path, filename: &str) -> PathBuf {
-    egress_dir.join(filename)
-}
+#[cfg(test)]
+use crate::api::egress_log_path;
+use crate::api::{
+    SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
+    SANDBOX_SPAWN_MANIFEST,
+};
 
 /// Read all known sandbox egress logs into one string for error messages / test output.
 ///
