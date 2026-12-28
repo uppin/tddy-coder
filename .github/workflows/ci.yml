@@ -873,6 +873,7 @@ jobs:
           ./scripts/cargo-free.test.ts
           ./scripts/cargo-lock.test.ts
           ./scripts/livekit-ci-server.test.ts
+          ./scripts/livekit-server-per-run.test.ts
           ./scripts/local-package-cache.test.ts
           ./scripts/vite-prebundle.test.ts
           ./scripts/workspace-bin-paths.test.ts

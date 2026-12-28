@@ -600,14 +600,18 @@ number is brought up to date. A false green is worse than a red one.
 
 The `Rust LiveKit e2e tests` leg runs the whole LiveKit set through `scripts/bazel-livekit.sh`, which
 owns the server: with `LIVEKIT_TESTKIT_WS_URL` set it uses that server and leaves it running; without
-it, the script starts one with `scripts/livekit-ci-server.sh` and stops it on every exit, a failed run
-included. `start` runs the pinned image, waits for the Twirp API (bounded by
+it, the script starts one of its own with `scripts/livekit-ci-server.sh` and stops it on every exit, a
+failed run included. `start` runs the pinned image, waits for the Twirp API (bounded by
 `LIVEKIT_CI_READY_TIMEOUT_SECS`, default 60; on timeout it prints the URL and the container's logs and
 fails), and appends `LIVEKIT_TESTKIT_WS_URL` to the file `$GITHUB_ENV` names, so `LiveKitTestkit::start()` reuses it
-instead of launching a container. Each of the three ports (7880 signalling, 7881 ICE/TCP, 7882
-ICE/UDP) is published on the same number inside and outside the container, because LiveKit embeds
-its container ports in ICE candidates. `stop` is safe to run twice. The Bazel shards start no
-server: only this check and a developer run one.
+instead of launching a container. Each of the three ports (signalling, ICE/TCP, ICE/UDP) is published on the same
+number inside and outside the container, because LiveKit embeds its container ports in ICE candidates.
+
+**Runs on one host do not share a server.** `start` draws a random block of three ports for each run, draws again
+when Docker reports it taken, and records the id of the container it created in the same file. `stop` removes that
+id and nothing else, so it is safe to run twice, after a failed start, and beside the runs of other worktrees.
+
+The Bazel shards start no server: only this check and a developer run one.
 
 Locally the script is the way in: `scripts/bazel-livekit.sh` — or `scripts/bazel-livekit.sh <label>`
 for one suite — builds the `livekit` targets (`--config=livekit`, four tests at a time against the
