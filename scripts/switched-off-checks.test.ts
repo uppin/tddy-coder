@@ -18,7 +18,7 @@ const workflow = (file: string) => Bun.YAML.parse(read(`.github/workflows/${file
 
 /** The jobs that run only when asked for, by workflow. */
 const SWITCHED_OFF: Record<string, string[]> = {
-  "bazel.yml": ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache", "bazel", "bazel-cache-retention"],
+  "bazel.yml": ["bazel-cache", "bazel-cache-retention"],
   "ci.yml": Object.keys(workflow("ci.yml").jobs).filter((key) => !["gate", "generated-code", "generated-code-check"].includes(key)),
 };
 

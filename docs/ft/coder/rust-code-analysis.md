@@ -183,6 +183,6 @@ Per-test signatures union branch and statement region keys (`s:` / `b:` prefixes
 
 - Duplicate-test comparison is within one coverage run.
 - Binary per-function coverage makes CRAP coarser than a line-weighted variant.
-- A real capture runs in CI through Bazel only, on `tddy-code-analysis` (`scripts/bazel-coverage-check.ts`, in the [Bazel check](../../dev/guides/ci.md#bazel-check), which does not run on every pull request). The cargo path has no real capture in CI.
+- No CI job runs a real capture. `scripts/bazel-coverage-check.ts`, run by hand, captures `tddy-code-analysis` through Bazel. The cargo path has no real capture.
 - A harness with no test contributes no file: a library whose unit harness is empty is absent from the report.
 - A test that spawns another instrumented program loses that program's coverage.

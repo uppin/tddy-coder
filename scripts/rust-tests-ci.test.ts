@@ -140,15 +140,6 @@ describe("the required Rust checks run on Bazel", () => {
     expect(Object.keys(on)).toContain("workflow_dispatch");
   });
 
-  test("a pull request builds what it affects, and master and a dispatch build everything", () => {
-    // When
-    const select = stepsOf(workflow("bazel.yml").jobs["bazel-select"]).find((step) => step.run?.includes("bazel-affected.ts"));
-
-    // Then
-    expect(select?.run).toMatch(/if \[ "\$EVENT" = pull_request \]; then\s+bun scripts\/bazel-affected\.ts --master origin\/master --head "\$HEAD"/);
-    expect(select?.run).toMatch(/else\s+bun scripts\/bazel-affected\.ts --all/);
-  });
-
   test("a red Rust test is named by the shard that ran it, with no check run of another name", () => {
     // When
     const publishers = files().flatMap((file) =>
@@ -161,14 +152,6 @@ describe("the required Rust checks run on Bazel", () => {
     // Then
     expect(publishers).not.toContain("Rust tests");
     expect(publishers).not.toContain("Rust e2e tests");
-  });
-
-  test("every shard keeps its JUnit report, so a run's test names can be read afterwards", () => {
-    // When
-    const uploads = stepsOf(workflow("bazel.yml").jobs["bazel-shard"]).filter((step) => step.uses?.startsWith("actions/upload-artifact"));
-
-    // Then
-    expect(uploads.map((step) => step.with?.name)).toContain("junit-rust-shard-${{ matrix.shard }}");
   });
 });
 
