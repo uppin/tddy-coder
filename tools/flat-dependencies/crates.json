@@ -698,6 +698,16 @@
       "class": "deep_module",
       "note": "Long-running background Task abstraction, registry, and cancellation. Corrected from library: TaskRegistry keeps the live tasks and their status between calls and spawns and cancels them, see \u00a7 Corrections"
     },
+    "tddy-task/contract": {
+      "path": "packages/tddy-task/contract",
+      "class": "contract",
+      "note": "The Tasks port over the task registry \u2014 the trait, the task body trait, the port's vocabulary \u2014 and the in-memory fake of the port (MemTasks) the tests of its callers run against"
+    },
+    "tddy-task/handle": {
+      "path": "packages/tddy-task/handle",
+      "class": "library",
+      "note": "The task's stateful value types \u2014 status, handle, context, I/O channels, line log, terminal capture, child-exit channel \u2014 re-exported by tddy-task and its :api"
+    },
     "tddy-task/idle": {
       "path": "packages/tddy-task/idle",
       "class": "library",

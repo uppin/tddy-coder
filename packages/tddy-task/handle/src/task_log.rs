@@ -336,7 +336,9 @@ impl TaskLog {
     }
 }
 
-pub(crate) fn now_unix_ms() -> u64 {
+/// Unix milliseconds since the epoch, 0 if the clock is behind it — what a log line and a
+/// task's finish time are stamped with.
+pub fn now_unix_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as u64)

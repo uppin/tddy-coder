@@ -1,0 +1,25 @@
+[package]
+name = "tddy-task-handle"
+version = "0.1.0"
+edition = "2021"
+description = "The stateful value types of a background task: status, handle, context, I/O channels, line log, terminal capture, child-exit channel"
+
+[lib]
+name = "tddy_task_handle"
+path = "src/lib.rs"
+
+[dependencies]
+# The read-side helpers of a persisted line log go through the filesystem port; the log itself
+# holds no disk I/O of its own.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+# The screen model behind `TerminalCapture::snapshot`: `Vt::dump()` reproduces both buffers, the
+# alternate screen, scroll region, saved cursor and charsets as one repaint.
+avt = "0.18"
+bytes = "1"
+log = "0.4"
+# Task-log grep (`TaskLog::grep`); approved by the operator 2026-12-04 (#host-roster).
+regex = "1"
+thiserror = "1"
+tokio = { version = "1", features = ["sync"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+uuid = { version = "1", features = ["v7"] }
