@@ -108,10 +108,10 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class (green: the store is a new module of the existing `:api` — `api/store.rs` — not a new part, so no `crates.json` row and no README; the `:api` target takes no row and the guard classes it; see `## Decisions & Trade-offs`)
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package (green: the store travels the `Fs` port wiring already injects — no new injection point; the three merge tests moved to `tddy-changeset`'s suite and pass there)
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated
 
 ## Technical Changes
@@ -146,6 +146,14 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **`tddy-core`'s re-export (P92) is not cut here**: it goes once the facade's callers do (tranche 4).
 
+### Green (this stage)
+
+- **`SessionStore` is the `:api`'s `store` module, not a trait**: the store's surface — the changeset.yaml reads and writes (`read_changeset_on`, `write_changeset_on`, `write_changeset_atomic_on`, `ensure_changeset_recipe_on`), the stack a session owns (`read_session_stack`, `update_stack_atomic`, `link_work_item_to_session`, `resolve_stack_node_branch`, `read_stack_with_resolved_branches`, `sync_stack_node_from_child`), the session-directory creators, the `WorkQueueGraph` trait and the `SessionLifecycleBootstrap` trait — lives in `tddy_changeset_api::api::store`, every disk reach through the `Fs` port and every error the store interface's `WorkflowError`, exactly the shape the `.session.yaml` codec half took in p5. The trait-object port (a `SessionStore` trait implemented by `tddy-changeset` over `Fs`, injected by wiring) is not deliverable here: the four callers' tests would need a fake of the trait, and no row may hold that edge — a `library_for_tests` may not name an interface, a `contract` may not depend on one, and only wiring-class packages may implement the trait — while the contract's acceptance list keeps every test in its crate. The free functions travel the `Fs` port wiring already injects, so no signature changes and no new injection point anywhere. Alternatives considered: trait + moved test packages (redraws the contract's acceptance list), trait + fixtures fake (forbidden edge), trait wired only by callers that also hold the `Fs` for other uses (no cut). `SessionLifecycleBootstrap` moves as planned (T): the existing trait into the `:api`, its production default `UnifiedSessionTreeBootstrap` staying in the implementation for wiring to construct.
+- **`get_session_for_tag` and `update_state` become the format library's model functions** (`tddy-changeset-format::changeset`): pure over the record values, error-free, so a library may hold them; the callers reach them through the `:api`'s re-export of the format module.
+- **`validate_workflow_branch_intent` moves to a `branch_worktree_intent` module of the format library** (it was in p5's Responsibility for the `:api`): pure validation over the record values. The plan resolution and the graph-context merge, which name the graph, stay in the implementation.
+- **`WorkQueueGraph`'s implementation moved with the trait** into the `:api`'s store: a crate owning neither trait nor type (`tddy-changeset` after the move) cannot implement one for the other (E0117). The implementation crate re-exports every moved item at the old module path, so `tddy-core` and the wiring crates are unchanged.
+- **The three tests whose subject is `merge_persisted_workflow_into_context`** (`branch_worktree_intent_red`, `changeset_demo_workflow_acceptance`, `post_workflow_pr_elicitation_merge_red`) **move to `tddy-changeset`'s test suite**: they exercise only that function, the store and the graph `Context`, never the engine, and the function stays in the implementation — it names the graph, which an `:api` may not depend on. The files `git mv`, `use` lines only (the engine's `Context` re-export becomes `tddy_graph`'s); no assertion changes; the acceptance list follows them.
+
 ## TODO
 
 - [x] Record initial discovery
@@ -153,6 +161,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
