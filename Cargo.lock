@@ -13111,7 +13111,6 @@ dependencies = [
  "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox",
- "tddy-sandbox-fixtures",
  "tddy-service",
  "tddy-session-activity",
  "tddy-session-files",
@@ -13151,11 +13150,14 @@ dependencies = [
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-daemon-rpc",
+ "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-host-service",
  "tddy-rpc",
+ "tddy-sandbox",
+ "tddy-sandbox-fixtures",
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -14270,6 +14272,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-sandbox-rules",
  "tddy-workspace-bins",
  "tempfile",
  "walkdir",
@@ -14410,6 +14413,15 @@ dependencies = [
  "tddy-sandbox",
  "tempfile",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "tddy-sandbox-rules"
+version = "0.1.0"
+dependencies = [
+ "glob",
+ "log",
+ "sha2 0.10.9",
 ]
 
 [[package]]

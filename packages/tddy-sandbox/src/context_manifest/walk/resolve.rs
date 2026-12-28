@@ -1,6 +1,5 @@
-use crate::context_manifest::links::followed_preamble_target;
-use crate::context_manifest::links::{allow_listed_link, ContextLink};
 use crate::context_manifest::walk::root_relative;
+use crate::{allow_listed_link, followed_preamble_target, ContextLink};
 use std::path::{Path, PathBuf};
 
 /// Where the link at `entry` points, as `(canonical target, root-relative target)`, or `None` when

@@ -9,7 +9,7 @@ pub use spawn::{spawn_plan, spawn_plan_with, QemuBackendOptions};
 /// [`spawn::spawn_plan_with`] once the guest's control port answers), or for the guest VM
 /// process to exit early, whichever happens first.
 async fn wait_for_ready_marker(
-    handle: &mut tddy_sandbox::SandboxHandle,
+    handle: &mut tddy_sandbox_api::api::SandboxHandle,
     timeout: std::time::Duration,
 ) -> anyhow::Result<()> {
     let deadline = tokio::time::Instant::now() + timeout;
@@ -59,7 +59,7 @@ pub async fn run_sandbox_qemu(
         .create_dir_all(&egress_dir)
         .await?;
 
-    let plan = tddy_sandbox::SandboxBuilder::new(
+    let plan = tddy_sandbox_api::api::SandboxBuilder::new(
         std::env::current_dir()?,
         scratch.path().to_path_buf(),
         egress_dir,

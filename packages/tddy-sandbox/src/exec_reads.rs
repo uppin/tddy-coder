@@ -1,12 +1,16 @@
 //! Generic read-grant detectors for confined process execution.
 //!
 //! Product-specific recipes (e.g. Claude CLI) compose these helpers in `tddy-sandbox-recipes`.
+//! The read-grant vocabulary (`ReadSpec`) and the OS baseline are the rules library's
+//! (`tddy-sandbox-rules`); what stays here is the probing of *this* host: the ancestor reads a
+//! path resolves through, the toolchain dirs the toolchain answers with, and `otool`'s dependency
+//! reads.
 
 use std::path::Path;
 #[cfg(target_os = "macos")]
 use std::path::PathBuf;
 
-use crate::builder::{ReadReason, ReadSpec};
+use crate::{system_baseline_reads, ReadReason, ReadSpec};
 
 /// Read-only grants for ancestor directories needed to traverse to `path` under Seatbelt.
 ///
@@ -39,73 +43,6 @@ pub fn process_exec_reads(binary: &Path) -> Vec<ReadSpec> {
     reads.extend(detect_toolchain_reads());
     reads.extend(binary_exec_reads(binary));
     reads
-}
-
-/// The always-needed OS read set for a CLI under the jail.
-///
-/// Deliberately absent: `/private/var/folders`, the host's per-user temp and cache base. It is
-/// shared by every session on the machine and by every other application the user runs, so a jail
-/// holding it holds far more than the tree its plan declares. A confined process has its `HOME` and
-/// `TMPDIR` pointed inside the plan's own scratch dir ([`crate::scratch_runner_env`]), and the
-/// jails this baseline serves — the workspace tool runner, the confined shell, and `claude` itself
-/// — all start and work without it.
-#[cfg(target_os = "macos")]
-pub fn system_baseline_reads() -> Vec<ReadSpec> {
-    let exec_subpath = |p: &str| ReadSpec::subpath(p, ReadReason::SystemLibs).executable();
-    let subpath = |p: &str| ReadSpec::subpath(p, ReadReason::SystemLibs);
-    let cache = |p: &str| ReadSpec::subpath(p, ReadReason::OsCaches);
-    vec![
-        ReadSpec::literal("/", ReadReason::DyldRoot),
-        subpath("/usr/lib"),
-        exec_subpath("/usr/libexec"),
-        subpath("/System"),
-        subpath("/Library"),
-        subpath("/private/var/db/dyld"),
-        subpath("/private/etc"),
-        exec_subpath("/usr/bin"),
-        exec_subpath("/bin"),
-        exec_subpath("/sbin"),
-        cache("/usr/share/zoneinfo"),
-        cache("/private/var/db/timezone"),
-        subpath("/private/var/select"),
-        subpath("/usr/share/icu"),
-        ReadSpec::literal("/dev/null", ReadReason::SystemLibs),
-        ReadSpec::literal("/dev/zero", ReadReason::SystemLibs),
-        ReadSpec::literal("/dev/random", ReadReason::SystemLibs),
-        ReadSpec::literal("/dev/urandom", ReadReason::SystemLibs),
-        ReadSpec::literal("/dev/dtracehelper", ReadReason::SystemLibs),
-        ReadSpec::literal("/dev/stdin", ReadReason::SystemLibs),
-        ReadSpec::literal("/dev/stdout", ReadReason::SystemLibs),
-        ReadSpec::literal("/dev/stderr", ReadReason::SystemLibs),
-        ReadSpec::regex("^/dev/fd/[0-9]+$", ReadReason::Pty),
-        ReadSpec::literal("/dev/ptmx", ReadReason::Pty),
-        ReadSpec::regex("^/dev/tty.*", ReadReason::Pty),
-        ReadSpec::regex("^/dev/ttys[0-9]+$", ReadReason::Pty),
-    ]
-}
-
-/// The library directories are executable, not only readable: the cgroups backend mounts a read that
-/// is not executable `noexec`, and Linux then refuses to start a program whose dynamic loader is on
-/// that mount, or to map a library from it.
-#[cfg(not(target_os = "macos"))]
-pub fn system_baseline_reads() -> Vec<ReadSpec> {
-    let exec_subpath = |p: &str| ReadSpec::subpath(p, ReadReason::SystemLibs).executable();
-    let subpath = |p: &str| ReadSpec::subpath(p, ReadReason::SystemLibs);
-    [
-        exec_subpath("/usr/bin"),
-        exec_subpath("/bin"),
-        exec_subpath("/usr/lib"),
-        exec_subpath("/lib"),
-        exec_subpath("/lib64"),
-        exec_subpath("/usr/lib64"),
-        subpath("/etc/ssl/certs"),
-        ReadSpec::literal("/etc/resolv.conf", ReadReason::SystemLibs),
-        ReadSpec::literal("/etc/ld.so.cache", ReadReason::SystemLibs),
-        subpath("/usr/share/zoneinfo"),
-    ]
-    .into_iter()
-    .filter(|r| std::path::Path::new(&r.host).exists())
-    .collect()
 }
 
 #[cfg(target_os = "macos")]
@@ -206,24 +143,6 @@ mod tests {
         assert!(
             reads.iter().all(|r| !r.host.as_os_str().is_empty()),
             "a bare binary name must not yield an empty-host read: {reads:?}"
-        );
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn the_library_directories_are_granted_executable_for_the_dynamic_loader() {
-        // When
-        let reads = system_baseline_reads();
-
-        // Then
-        let library_dirs: Vec<(&Path, bool)> = reads
-            .iter()
-            .filter(|r| r.host.to_string_lossy().contains("/lib"))
-            .map(|r| (r.host.as_path(), r.exec))
-            .collect();
-        assert!(
-            !library_dirs.is_empty() && library_dirs.iter().all(|(_, exec)| *exec),
-            "every library directory must be executable: {library_dirs:?}"
         );
     }
 

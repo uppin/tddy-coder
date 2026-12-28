@@ -67,7 +67,7 @@ fn withdrawn_tools(withdrawals: &[(String, Vec<String>)]) -> Vec<String> {
 
 /// The withdrawn tool names as borrowed slices, one `Vec` per agent — the storage
 /// [`subagent_replacements`] borrows from, kept separate because
-/// [`tddy_sandbox::SubagentReplacement`] holds `&[&str]`.
+/// [`tddy_sandbox_api::api::SubagentReplacement`] holds `&[&str]`.
 pub(crate) fn borrowed_withdrawals(withdrawals: &[(String, Vec<String>)]) -> Vec<Vec<&str>> {
     withdrawals
         .iter()
@@ -79,11 +79,11 @@ pub(crate) fn borrowed_withdrawals(withdrawals: &[(String, Vec<String>)]) -> Vec
 pub(crate) fn subagent_replacements<'a>(
     withdrawals: &'a [(String, Vec<String>)],
     borrowed: &'a [Vec<&'a str>],
-) -> Vec<tddy_sandbox::SubagentReplacement<'a>> {
+) -> Vec<tddy_sandbox_api::api::SubagentReplacement<'a>> {
     withdrawals
         .iter()
         .zip(borrowed.iter())
-        .map(|((name, _), replaced)| tddy_sandbox::SubagentReplacement { name, replaced })
+        .map(|((name, _), replaced)| tddy_sandbox_api::api::SubagentReplacement { name, replaced })
         .collect()
 }
 

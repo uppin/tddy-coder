@@ -523,6 +523,11 @@
       "class": "deep_module",
       "note": "Cross-platform sandbox port abstraction and plan builders. Corrected from library: it decides what a jail may reach and launches the platform runner, see \u00a7 Corrections"
     },
+    "tddy-sandbox-rules": {
+      "path": "packages/tddy-sandbox/rules",
+      "class": "library",
+      "note": "The sandbox's pure rules: context matching, manifests and links, the managed-codebase preamble, the read baseline, the egress-log path, the session id, and the child-process handle. No I/O of its own and no jail decision."
+    },
     "tddy-sandbox-app": {
       "path": "packages/tddy-sandbox-app",
       "class": "wiring",

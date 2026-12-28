@@ -34,8 +34,9 @@ tddy-core = { path = "../tddy-core" }
 # `DaemonConfig::agent_warmup_options` answers in `tddy_discovery`'s own `WarmupOptions`, so the
 # config block and what consumes it cannot disagree about the shape.
 tddy-discovery = { path = "../tddy-discovery" }
-# `DaemonConfig::sandbox_cgroup_config` returns `tddy_sandbox::CgroupConfig` — the config type is
-# the sandbox crate's, and the daemon's YAML block is a serde mirror of it.
+# `DaemonConfig::sandbox_cgroup_config` returns the sandbox `:api`'s `CgroupConfig` — the config type
+# is the interface's (`//packages/tddy-sandbox/api` in BUILD.bazel); this stands in for cargo, where
+# the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-metrics = { path = "../tddy-metrics" }

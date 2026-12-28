@@ -28,6 +28,9 @@ tddy-github-session-token = { path = "../tddy-github/session-token" }
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-projects = { path = "../tddy-projects" }
 tddy-rpc = { path = "../tddy-rpc" }
+# The sandbox `:api`'s pure rules — the context values, the preamble and `sha256_hex`
+# (`//packages/tddy-sandbox/api` in BUILD.bazel); this stands in for cargo, where the `:api` has
+# no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }

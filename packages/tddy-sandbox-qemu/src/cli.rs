@@ -1,7 +1,7 @@
 use clap::Parser;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use tddy_sandbox::MountSpec;
+use tddy_sandbox_api::api::MountSpec;
 
 #[derive(Parser, Debug, Clone)]
 #[command(name = "tddy-sandbox-qemu")]

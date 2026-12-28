@@ -50,7 +50,7 @@ use std::path::PathBuf;
 use tddy_core::spawn_env::env_non_empty as non_empty_env;
 
 use crate::room_transport::dispatch_via_livekit;
-pub use tddy_sandbox::session_id_from_env;
+pub use tddy_sandbox_api::api::session_id_from;
 
 pub use api::{SessionToolEnvelope, SessionToolTransport, MAX_REMOTE_BLOCK_MS};
 

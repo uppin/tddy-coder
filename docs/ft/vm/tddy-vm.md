@@ -257,7 +257,7 @@ is gone when a test runs.
 
 **Product area:** VM / Sandbox
 **Feature PRD:** this section (backend contract defined in `tddy-sandbox`, see
-`packages/tddy-sandbox/src/builder.rs`)
+`packages/tddy-sandbox/api/builder.rs`)
 **Status:** Implemented — real overlay creation, QEMU boot, and in-guest `tddy-sandbox-runner`
 handshake over a forwarded TCP control port (reusing the existing `run_host_relay`, no
 changes needed to shared darwin/cgroups infrastructure); `tddy-daemon` backend selector
@@ -286,7 +286,7 @@ tddy-sandbox-qemu --image <qcow2> \
   for the kernel fragment + init hook.
 - **Everything the sandbox builder supports** (reads, copies, symlinks, env, secrets,
   network policy, resource limits, PTY) flows through the same `SandboxPlan` the darwin
-  and cgroups backends consume — see `packages/tddy-sandbox/src/builder.rs` for the full
+  and cgroups backends consume — see `packages/tddy-sandbox/api/builder.rs` for the full
   model. The in-guest counterpart to the darwin/cgroups jail is
   `tddy-sandbox-runner` (already platform-agnostic), injected into the guest via a
   reserved 9p share plus a small init hook.

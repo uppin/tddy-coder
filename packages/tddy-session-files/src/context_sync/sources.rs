@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use std::sync::PoisonError;
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
-use tddy_sandbox::{context_reach_on, ContextEntry, ContextManifest, ContextReach};
+use tddy_sandbox::{
+    context_manifest_of_worktree_on, context_reach_on, ContextEntry, ContextManifest, ContextReach,
+};
 
 /// The co-located half's source: the worktree beside the agent, read directly.
 ///
@@ -75,7 +77,7 @@ impl ContextSource for LocalWorktreeSource {
             );
             Status::internal(format!("failed to read local context manifest: {e}"))
         };
-        let manifest = ContextManifest::of_worktree_on(
+        let manifest = context_manifest_of_worktree_on(
             &self.git,
             self.fs.as_ref(),
             &self.worktree_root,

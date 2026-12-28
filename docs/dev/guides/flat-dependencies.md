@@ -283,6 +283,14 @@ python3 -c "import json; r = json.load(open('tools/flat-dependencies/allowlist.j
   print(len(r), 'rows:', sum(x['row'][0] == 'P' for x in r), 'P,', sum(x['row'][0] == 'T' for x in r), 'T')"
 ```
 
+`#flat-ports 3/16` (`#1473`) deleted the rows `T62`, `P455`, `P501`, `P535`, `P530`, `P542` — every edge into
+`tddy-sandbox` whose caller needs only its values and pure rules. It gave `tddy-sandbox` the `:api`
+`tddy-sandbox/api` and the library part `tddy-sandbox-rules`, which the deep module re-exports;
+`tddy-daemon-kernel`, `tddy-sandbox-qemu`, `tddy-session-split`, `tddy-session-tool-client` and
+`tddy-session-lifecycle` now depend on the `:api` alone, and `tddy-daemon-rpc`'s in-jail conversation suite moved
+to `tddy-daemon-rpc/whole/wiring-tests` with the implementation dep. `tddy-sandbox`'s remaining rows (`P422`,
+`P466`, `P497`, `P499`, `P504`, `P507`, `P525`) are p11's, `#flat-ports` sandbox-ports.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

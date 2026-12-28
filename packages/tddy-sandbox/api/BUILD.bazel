@@ -1,0 +1,8 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+# The interface of `tddy-sandbox`: the plan and spec values a caller assembles a jail from, the
+# egress policy, the error, the log names — and the pure rules of `tddy-sandbox-rules`, re-exported.
+tddy_rust_api(
+    crate_name = "tddy_sandbox",
+    deps = ["//packages/tddy-sandbox/rules:tddy-sandbox-rules"],
+)
