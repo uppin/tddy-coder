@@ -8,6 +8,14 @@ fn tddy_tools_bin() -> Command {
         "CARGO_BIN_EXE_tddy-tools"
     )));
     cmd.env_remove("TDDY_SOCKET");
+    // `restructure` resolves its git at the entry point. Under Bazel the stub git is named relative
+    // to the test's working directory, and every test here starts the child in a temp directory.
+    if let Some(git) = std::env::var_os("TDDY_GIT_BIN") {
+        cmd.env(
+            "TDDY_GIT_BIN",
+            tddy_workspace_bins::absolute_program(&git.to_string_lossy()),
+        );
+    }
     cmd
 }
 
