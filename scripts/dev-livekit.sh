@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The LiveKit server a ./web-dev run talks to. Sourced by ./web-dev; it declares two functions and
-# runs nothing.
+# The LiveKit server a ./web-dev run talks to. Sourced by ./web-dev; it declares functions and runs
+# nothing. scripts/livekit-ci-server.sh sources it too, for draw_livekit_port_block.
 #
 # Docker is the primary path. With no LiveKit credentials in the environment (.env included —
 # ./web-dev loads it first), dev_livekit_up starts a container of the pinned image in --dev mode and
@@ -78,7 +78,7 @@ dev_livekit_check_external() {
 # that covers none of the space-separated ports in $1. Drawn rather than probed: Docker reports a
 # held port when it starts the container, and these are ports the caller binds later, which no probe
 # can see yet. Sets a variable instead of printing: a $(...) subshell reseeds $RANDOM.
-_dev_livekit_draw_block() {
+draw_livekit_port_block() {
   local avoid="$1" port taken tries
   local span=$((DEV_LIVEKIT_EPHEMERAL_LAST - DEV_LIVEKIT_EPHEMERAL_FIRST - 1))
   for ((tries = 0; tries < 100; tries++)); do
@@ -113,7 +113,7 @@ dev_livekit_start_container() {
   name="tddy-web-dev-livekit-$$"
 
   for ((attempt = 0; attempt < DEV_LIVEKIT_PORT_ATTEMPTS; attempt++)); do
-    _dev_livekit_draw_block "$avoid" || return 1
+    draw_livekit_port_block "$avoid" || return 1
     port="$DEV_LIVEKIT_BLOCK"
     tcp_port=$((port + 1))
     udp_port=$((port + 2))
