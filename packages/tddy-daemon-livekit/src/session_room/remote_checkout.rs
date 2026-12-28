@@ -4,14 +4,14 @@ use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_daemon_extensions::split_rooms::{RemoteSnapshotSource, SessionTokenMinter};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// The LiveKit deployment this daemon can host rooms on.
 pub(super) struct LiveKitCredentials {
     pub(super) url: String,
     pub(super) api_key: String,
     pub(super) api_secret: String,
-    pub(super) ice_gathering: tddy_daemon_kernel::config::IceGathering,
+    pub(super) ice_gathering: tddy_daemon_kernel_config::IceGathering,
 }
 
 impl LiveKitCredentials {

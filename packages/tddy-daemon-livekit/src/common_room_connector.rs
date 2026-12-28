@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 use crate::common_room_supervisor::{
     CommonRoomConnector, DaemonCommonRoomConnector, PeerDiscoveryHandles,

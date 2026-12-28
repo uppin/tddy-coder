@@ -52,9 +52,9 @@ pub use tddy_service::session_agents::SESSION_AGENTS_TOPIC;
 /// produces it through one import.
 pub use tddy_service::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
 
-pub use tddy_daemon_kernel::peer_forwarding::session_room_name;
+pub use tddy_daemon_kernel_api::api::peer_forwarding::session_room_name;
 
-pub use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+pub use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 
 pub use crate::session_room::wip_ref::{seed_scratch_index_on, write_wip_tree_within};
 

@@ -6,7 +6,7 @@ use crate::session_room::wip_ref::{publish_wip_ref, tick_delta};
 use log::warn;
 use std::sync::Arc;
 use tddy_core::agent_activity::AgentActivityRecord;
-use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 
 impl SessionRoomPoll {
     /// Stage this tick's working tree, keep the delta it produced, and publish the ref that makes

@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 use crate::codex_oauth_participant_metadata::{
     parse_codex_oauth_metadata, resolved_codex_oauth_callback_port, CodexOAuthParticipantInfo,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_livekit::RpcClient;
 use tddy_service::proto::loopback_tunnel::TunnelChunk;
 

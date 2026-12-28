@@ -22,7 +22,7 @@ use livekit::prelude::Room;
 use tddy_credential_sync_api::api::{
     Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
 };
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 
 use crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry;
 

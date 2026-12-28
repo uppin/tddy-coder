@@ -33,7 +33,7 @@ use tokio::task::JoinHandle;
 
 use crate::common_room_supervisor::rejoin::serve_rpc_participant_until_shutdown;
 use crate::common_room_supervisor::running::RunningCommonRoom;
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 
 /// Applies a new LiveKit configuration to the running common-room connection.
 ///
@@ -353,8 +353,8 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
         // The identity the roster is addressed at, unchanged across reconnects: it is derived from
         // this daemon's instance id, which a LiveKit edit does not touch. Peers that resolved it
         // before the reconnect still reach this daemon after it.
-        let identity = tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity(
-            &tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&config),
+        let identity = tddy_daemon_kernel_api::api::peer_forwarding::daemon_rpc_identity(
+            &tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(&config),
         );
         let token_generator = tddy_livekit::TokenGenerator::new(
             target.api_key().to_string(),

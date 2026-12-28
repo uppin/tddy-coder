@@ -7,7 +7,7 @@ use std::time::Duration;
 use livekit_api::access_token::TokenVerifier;
 use pretty_assertions::assert_eq;
 use tddy_daemon_extensions::SplitRoomHosting;
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 use tddy_daemon_livekit::room_tokens::room_token_minter;
 use tddy_daemon_livekit::session_room::SessionRoomRegistry;
 use tddy_daemon_livekit::LiveKitSplitRooms;

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use livekit_api::access_token::TokenVerifier;
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::config::LiveKitConfig;
+use tddy_daemon_kernel_config::LiveKitConfig;
 use tddy_daemon_livekit::room_tokens::room_token_minter;
 use tddy_rpc::Code;
 

@@ -2,8 +2,8 @@
 //! names no LiveKit crate. What this crate adds is building one from the common-room handles its
 //! discovery loop produces.
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_config::DaemonConfig;
 pub use tddy_host_service::peer_routing::PeerRouting;
 
 use crate::livekit_peer_discovery::LiveKitDiscoveryHandles;
