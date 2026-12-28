@@ -22,14 +22,12 @@ const WORKFLOWS = join(import.meta.dir, "..", ".github", "workflows");
 const workflow = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
 
 const PROFILE = "needs.gate.outputs.profile";
-const RELEASE_ONLY = `${PROFILE} == 'release'`;
 
 /** Compiles Rust only to stage binaries, or builds and tests the web side. */
 const compilesRust = (job: Job) =>
   (job.steps ?? []).some((step) => /cargo (build|nextest|test)\b|scripts\/bazel-bins\.sh\b/.test(step.run ?? ""));
 const rustCacheSteps = (job: Job) => (job.steps ?? []).filter((step) => (step.uses ?? "").startsWith("Swatinem/rust-cache"));
 const stepNamed = (job: Job, name: string) => (job.steps ?? []).find((step) => step.name === name);
-const uploadsOf = (job: Job) => (job.steps ?? []).filter((step) => (step.uses ?? "").startsWith("actions/upload-artifact"));
 
 function rustJobs(): Array<[string, Job]> {
   return ["ci.yml", "web.yml"].flatMap((file) =>
@@ -100,23 +98,6 @@ describe("master CI builds and tests release", () => {
 
     // Then
     expect(caching).toEqual([]);
-  });
-
-  test("both architectures upload their release set for one day under the names the publisher reads", () => {
-    // Given
-    const jobs = workflow("ci.yml").jobs;
-
-    // When
-    const releaseUploads = (id: string) =>
-      uploadsOf(jobs[id])
-        .filter((step) => String(step.with?.name).startsWith("tddy-release-"))
-        .map((step) => ({ name: step.with?.name, retention: step.with?.["retention-days"], releaseOnly: (step.if ?? "").includes(RELEASE_ONLY) }));
-
-    // Then
-    expect(releaseUploads("rust-build")).toEqual([{ name: "tddy-release-x86_64-unknown-linux-gnu", retention: 1, releaseOnly: true }]);
-    expect(releaseUploads("rust-build-arm64")).toEqual([{ name: "tddy-release-aarch64-unknown-linux-gnu", retention: 1, releaseOnly: true }]);
-    expect(JSON.stringify(jobs["rust-build"])).toContain("scripts/stage-release-set.sh");
-    expect(JSON.stringify(jobs["rust-build-arm64"])).toContain("scripts/stage-release-set.sh");
   });
 
   test("the web shards build their Rust fixtures in the gate's profile and point the tests at them", () => {

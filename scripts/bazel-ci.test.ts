@@ -569,7 +569,7 @@ describe("the Bazel workflow", () => {
 });
 
 describe("around the Bazel workflow", () => {
-  test("the snapshot release waits for it, and publishes the CI run of the same commit", () => {
+  test("the snapshot release waits for it", () => {
     // When
     const trigger = workflow("snapshot.yml").on.workflow_run as { workflows: string[] };
 

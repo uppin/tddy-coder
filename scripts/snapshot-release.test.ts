@@ -132,13 +132,13 @@ describe("publish decision", () => {
 
   test("does not publish while a required check is still running", () => {
     // Given
-    const runs = replacing(everyCheckGreen(), "Web tests shard 2/3", { name: "Web tests shard 2/3", status: "in_progress", conclusion: null });
+    const runs = replacing(everyCheckGreen(), "Generated code", { name: "Generated code", status: "in_progress", conclusion: null });
 
     // When
     const decision = publishDecision(aMasterPush({ checkRuns: runs }));
 
     // Then
-    expect(decision).toEqual({ publish: false, reason: "not finished: Web tests shard 2/3" });
+    expect(decision).toEqual({ publish: false, reason: "not finished: Generated code" });
   });
 
   test("does not publish when a required check failed", () => {
@@ -161,6 +161,17 @@ describe("publish decision", () => {
 
     // Then
     expect(decision).toEqual({ publish: false, reason: "missing: Snapshot package (aarch64-unknown-linux-gnu)" });
+  });
+
+  test("does not publish binaries whose own check failed", () => {
+    // Given
+    const runs = replacing(everyCheckGreen(), "Release build", { name: "Release build", status: "completed", conclusion: "failure" });
+
+    // When
+    const decision = publishDecision(aMasterPush({ checkRuns: runs }));
+
+    // Then
+    expect(decision).toEqual({ publish: false, reason: "not green: Release build (failure)" });
   });
 
   test("does not move the snapshot back to an older commit", () => {

@@ -1,10 +1,10 @@
 name: Snapshot release
 
-# Publishes the rolling `snapshot` pre-release: after every push to master whose CI, Web and Bazel
-# runs all finished green, release `snapshot` (a pre-release) points at that commit and carries the
-# platform tarballs, the .debs, the Linux desktop app's .debs and AppImages, the web bundle and
-# SHA256SUMS, with notes naming the commit, the build time, the glibc floor and every checksum
-# (#snapshot 3/4; the desktop assets #snapshot 4/4).
+# Publishes the rolling `snapshot` pre-release: after every push to master whose CI, Bazel and
+# Release build runs all finished green, release `snapshot` (a pre-release) points at that commit
+# and carries the platform tarballs, the .debs, the Linux desktop app's .debs and AppImages, the
+# web bundle and SHA256SUMS, with notes naming the commit, the build time, the glibc floor and
+# every checksum (#snapshot 3/4; the desktop assets #snapshot 4/4).
 #
 # It runs on `workflow_run`, which GitHub always takes from the default branch — this file cannot
 # be exercised from a pull request. What it decides therefore lives in
@@ -18,7 +18,7 @@ name: Snapshot release
 
 on:
   workflow_run:
-    workflows: ["CI", "Web", "Bazel"]
+    workflows: ["CI", "Bazel", "Release and e2e"]
     types: [completed]
     branches: [master]
   workflow_dispatch:
@@ -43,8 +43,9 @@ jobs:
     name: Publish snapshot
     # The refusals here mirror publishDecision's order: this repository, a push run, no fork. The
     # decision script re-checks all of it (and the check set) before anything is touched.
-    # Off after a push since 2026-12-27 (operator): CI builds nothing to publish. TODO(re-enable): delete the
-    # `false` below when the build checks run again, see docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md.
+    # Off after a push since 2026-12-27 (operator): the release run of a push builds no desktop app to publish.
+    # TODO(re-enable): delete the `false` below when it does, see
+    # docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md.
     if: >-
       github.repository == 'uppin/tddy-coder' &&
       (
@@ -60,7 +61,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write # the snapshot release and its tag
-      actions: read # the release artifacts live on the CI and Web runs
+      actions: read # the release artifacts live on the release run
       checks: read # the decision script reads the commit's check runs
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -83,37 +84,37 @@ jobs:
           restore-prefixes-first-match: nix-${{ runner.os }}-
           save: false # ci.yml's rust-build is the sole writer; see the comment there
 
-      # The run whose artifacts get published: for a hand dispatch the latest successful CI push run on
-      # master; for a workflow_run trigger the CI push run of the same commit — the triggering run may be
-      # Web's or Bazel's, and the binaries are CI's artifacts, so CI's run of that commit is looked up.
-      # A commit with no CI push run leaves the run id empty: the decision below refuses it for its
+      # The run whose artifacts get published: for a hand dispatch the latest successful release push run on
+      # master; for a workflow_run trigger the release push run of the same commit — the triggering run may be
+      # CI's or Bazel's, and the binaries are the release run's artifacts, so its run of that commit is looked up.
+      # A commit with no release run leaves the run id empty: the decision below refuses it for its
       # unfinished checks, and nothing else reads the id.
-      - name: Resolve the CI run to publish
-        id: ci-run
+      - name: Resolve the release run to publish
+        id: release-run
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = workflow_dispatch ]; then
-            read -r run_id sha <<< "$(gh run list --workflow CI --branch master --event push \
+            read -r run_id sha <<< "$(gh run list --workflow release-e2e.yml --branch master --event push \
               --status success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')"
           else
             sha="${{ github.event.workflow_run.head_sha }}"
-            run_id="$(gh run list --workflow CI --branch master --event push --status success \
+            run_id="$(gh run list --workflow release-e2e.yml --branch master --event push --status success \
               --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
             if [ -z "$run_id" ]; then
-              echo "no CI push run of $sha yet — the decision refuses on its unfinished checks"
+              echo "no release push run of $sha yet — the decision refuses on its unfinished checks"
             fi
           fi
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       # The decision before anything else: the script refuses a non-push, a fork, a non-master
-      # branch, an unfinished or red check set (the ruleset's required set plus the packaging
-      # checks), and a backwards or redundant tag move. Every refusal reason is pinned by
-      # scripts/snapshot-release.test.ts.
+      # branch, an unfinished or red check set (the ruleset's required set plus the check `Release
+      # build` and the packaging checks), and a backwards or redundant tag move. Every refusal
+      # reason is pinned by scripts/snapshot-release.test.ts.
       - name: Ask the decision script
         id: decide
         env:
-          SHA: ${{ steps.ci-run.outputs.sha }}
+          SHA: ${{ steps.release-run.outputs.sha }}
         run: |
           set -euo pipefail
           ./dev bash -c 'command -v gh && gh --version | head -1' || true
@@ -139,23 +140,6 @@ jobs:
         run: |
           echo "snapshot not published: ${{ steps.decide.outputs.reason }}"
 
-      # The decision already proved every check on this sha green — Web's and Bazel's included — so
-      # a successful Web run for it exists; this names it so its bundle can be fetched.
-      - name: Resolve the Web run for the same commit
-        if: steps.decide.outputs.publish == 'true'
-        id: web-run
-        env:
-          SHA: ${{ steps.ci-run.outputs.sha }}
-        run: |
-          set -euo pipefail
-          web_id="$(gh run list --workflow Web --branch master --event push --status success \
-            --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId')"
-          if [ -z "$web_id" ]; then
-            echo "::error::no successful Web run for $SHA — its bundle is what tddy-web-snapshot.tar.gz ships"
-            exit 1
-          fi
-          echo "run_id=$web_id" >> "$GITHUB_OUTPUT"
-
       # Artifacts are zipped without permissions; the packaging jobs' tarballs and .debs are re-read
       # (uploaded) rather than executed, so the mode they arrive with does not matter here.
       - name: Download the platform snapshots
@@ -163,27 +147,29 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           pattern: tddy-snapshot-*
-          run-id: ${{ steps.ci-run.outputs.run_id }}
+          run-id: ${{ steps.release-run.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: snapshot
 
-      # The desktop bundles the desktop jobs (#snapshot 4/4) built on this same run: the same
-      # commit, the same run the decision just proved green — desktop checks included.
+      # The desktop bundles the desktop jobs built on this same release run: the same commit, the
+      # same run the decision just proved green — desktop checks included.
       - name: Download the desktop bundles
         if: steps.decide.outputs.publish == 'true'
         uses: actions/download-artifact@v7
         with:
           pattern: tddy-desktop-snapshot-*
-          run-id: ${{ steps.ci-run.outputs.run_id }}
+          run-id: ${{ steps.release-run.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: snapshot
 
+      # The web bundle of the same release run (`Web bundle for the snapshot` job) — the bundle the
+      # publisher ships as tddy-web-snapshot.tar.gz.
       - name: Download the web bundle
         if: steps.decide.outputs.publish == 'true'
         uses: actions/download-artifact@v7
         with:
           name: tddy-web-dist
-          run-id: ${{ steps.web-run.outputs.run_id }}
+          run-id: ${{ steps.release-run.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: web-dist
 
@@ -222,8 +208,8 @@ jobs:
       - name: Render the release notes
         if: steps.decide.outputs.publish == 'true'
         env:
-          SHA: ${{ steps.ci-run.outputs.sha }}
-          RUN_ID: ${{ steps.ci-run.outputs.run_id }}
+          SHA: ${{ steps.release-run.outputs.sha }}
+          RUN_ID: ${{ steps.release-run.outputs.run_id }}
           FLOOR: ${{ steps.assets.outputs.floor }}
         run: |
           set -euo pipefail
@@ -241,7 +227,7 @@ jobs:
       - name: Publish
         if: steps.decide.outputs.publish == 'true' && env.DRY_RUN == 'false'
         env:
-          SHA: ${{ steps.ci-run.outputs.sha }}
+          SHA: ${{ steps.release-run.outputs.sha }}
         run: |
           set -euo pipefail
           if gh release view snapshot --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
@@ -269,7 +255,7 @@ jobs:
       - name: Dry run — what a publish would do
         if: steps.decide.outputs.publish == 'true' && env.DRY_RUN != 'false'
         env:
-          SHA: ${{ steps.ci-run.outputs.sha }}
+          SHA: ${{ steps.release-run.outputs.sha }}
           FLOOR: ${{ steps.assets.outputs.floor }}
         run: |
           {

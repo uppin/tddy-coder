@@ -229,20 +229,6 @@ describe("around the required Rust checks", () => {
     expect(granted.flatMap((of) => Object.keys(of ?? {}))).not.toContain("statuses");
   });
 
-  test("the snapshot release waits for Bazel too, and publishes the CI run of the same commit", () => {
-    // Given
-    const snapshot = workflow("snapshot.yml");
-    const trigger = snapshot.on.workflow_run as { workflows: string[] };
-
-    // When
-    const resolve = stepsOf(snapshot.jobs.publish).find((step) => step.name === "Resolve the CI run to publish");
-
-    // Then: the run that finished last can be Web's or Bazel's, and the binaries are CI's artifacts
-    expect([...trigger.workflows].sort()).toEqual(["Bazel", "CI", "Web"]);
-    expect(resolve?.run).toMatch(/gh run list --workflow CI .*--commit "\$sha"/s);
-    expect(resolve?.run).not.toContain('run_id="${{ github.event.workflow_run.id }}"');
-  });
-
   test("no acceptance list leaves a test out of Bazel", () => {
     // When
     const lists = join(ROOT, "bazel", "acceptance");

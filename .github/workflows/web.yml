@@ -33,8 +33,9 @@ on:
     inputs:
       profile:
         description: >-
-          Build profile, `debug` or `release`. Leave empty for the usual one. A branch that runs CI
-          with `release` runs this with it first: the desktop jobs there take its web bundle.
+          Build profile, `debug` or `release`. Leave empty for the usual one: release on master,
+          debug elsewhere. It decides only the profile the shards build their Rust fixtures in;
+          the bundle the snapshot ships is the release run's, not this workflow's.
         required: false
         default: ""
       disabled_checks:
@@ -86,18 +87,6 @@ jobs:
 
       - name: Build every package
         run: ./dev bun scripts/web-ci.ts build
-
-      # The dashboard bundle the snapshot publisher ships as tddy-web-snapshot.tar.gz, on release
-      # runs only (#snapshot 3/4) — a PR's bundle is not a release candidate. The .deb packaging
-      # builds its own bundle from the same commit in ci.yml, which cannot wait on this workflow.
-      - name: Upload the web bundle
-        uses: actions/upload-artifact@v7
-        if: ${{ needs.gate.outputs.profile == 'release' }}
-        with:
-          name: tddy-web-dist
-          path: packages/tddy-web/dist
-          if-no-files-found: error
-          retention-days: 1
 
   lint:
     name: Web lint

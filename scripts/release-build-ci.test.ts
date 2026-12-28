@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Bazel builds what is released: `./release`, both `Rust build` jobs and the web shards' fixtures stage
+ * Bazel builds what is released: `./release`, the jobs that build shipped binaries and the web shards' fixtures stage
  * their binaries through `scripts/bazel-bins.sh`, and none of them runs cargo.
  */
 
@@ -16,7 +16,9 @@ const jobsOf = (file: string) =>
   Object.values((Bun.YAML.parse(read(`.github/workflows/${file}`)) as { jobs: Record<string, Job> }).jobs);
 
 const commandsOf = (jobs: Job[]) => jobs.flatMap((job) => job.steps ?? []).map((step) => step.run ?? "").join("\n");
-const rustBuilds = () => ["rust-build", "rust-build-arm64"].map((key) => (Bun.YAML.parse(read(".github/workflows/ci.yml")) as { jobs: Record<string, Job> }).jobs[key]);
+const jobOf = (file: string, key: string) => (Bun.YAML.parse(read(`.github/workflows/${file}`)) as { jobs: Record<string, Job> }).jobs[key] ?? {};
+/** The release build, and the build of the binaries the VM tests install. */
+const rustBuilds = () => [jobOf("release-e2e.yml", "build"), jobOf("ci.yml", "rust-build")];
 
 /** A shell script without its comment lines. */
 const codeOf = (script: string) => script.replace(/^\s*#.*$/gm, "");
@@ -33,7 +35,7 @@ describe("the release build", () => {
     expect(script).not.toMatch(A_CARGO_BUILD);
   });
 
-  test("both Rust build jobs stage their binaries through scripts/bazel-bins.sh and run no cargo", () => {
+  test("the jobs that build shipped binaries stage their binaries through scripts/bazel-bins.sh and run no cargo", () => {
     // When
     const jobs = rustBuilds();
 
@@ -62,7 +64,7 @@ describe("the release build", () => {
     expect(commands).not.toMatch(A_CARGO_BUILD);
   });
 
-  test("Rust build and the web shards restore the Bazel cache under the keys bazel.yml saves", () => {
+  test("they and the web shards restore the Bazel cache under the keys bazel.yml saves", () => {
     // Given
     const action = Bun.YAML.parse(read(".github/actions/bazel-setup/action.yml")) as { runs: { steps: Step[] } };
     const restoreOf = (steps: Step[]) => steps.find((step) => step.uses?.startsWith("actions/cache/restore"))?.with;
