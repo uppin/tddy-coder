@@ -71,7 +71,7 @@ Diagnostics: `tddy:livekit:participant-video`, `tddy:livekit:screen-input`.
 `bun test src` (ports, connection provider, session connection, room terminal feed, rooms helpers,
 boundary rule, the media mappings) and `bun run cypress:component` (`ParticipantList`, camera capability
 gating, the video preview; the roster specs mount through `cypress/support/cameraRoster.tsx`). Neither
-needs a LiveKit server, so its `package.json` declares no `tddyCi.needs`.
+needs a LiveKit server, so its targets do not carry the tag `web-rust`.
 
 ## Changesets
 
