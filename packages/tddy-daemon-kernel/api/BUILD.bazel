@@ -1,3 +1,4 @@
+load("@rules_rust//rust:defs.bzl", "rust_test")
 load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
@@ -10,4 +11,28 @@ tddy_rust_api(
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
     ],
+)
+
+# The interface's own unit tests (the saturating clock read, the common room's deadline and relay,
+# the routing vocabulary): `tddy_rust_api` declares no unit target for an `:api`, so this mirrors
+# what `tddy_rust_crate` builds for one — the library under `cfg(test)`, with the interface's
+# crates and deps (`#flat-ports` p16; the peer-forwarding surface and its tests moved here from
+# the kernel's src/, which no longer compiles them).
+rust_test(
+    name = "api-unit",
+    crate = ":api",
+    deps = [
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service-interface",
+        "@crates//:libc",
+        "@crates//:log",
+        "@crates//:prost",
+        "@crates//:pulldown-cmark",
+        "@crates//:tokio",
+    ],
+    edition = "2021",
+    proc_macro_deps = ["@crates//:async-trait"],
+    version = "0.1.0",
 )

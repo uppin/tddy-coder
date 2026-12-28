@@ -4,6 +4,7 @@
 test //tools/flat-dependencies:guard_test
 test //tools/flat-dependencies:lines_test
 test //packages/tddy-daemon-kernel:tddy-daemon-kernel-unit
+test //packages/tddy-daemon-kernel/api:api-unit
 test //packages/tddy-daemon-kernel:test-agent_notification_limits_unit
 test //packages/tddy-daemon-kernel:test-common_room_forwarding
 test //packages/tddy-daemon-kernel:test-first_login_enrolment_acceptance
