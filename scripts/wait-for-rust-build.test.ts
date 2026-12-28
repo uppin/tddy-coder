@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
  * `scripts/wait-for-rust-build.sh` gets the binaries CI's `Rust build` made of a commit to the VM check
- * that deploys them. These tests run it with a `gh`, a `date` and a `sleep` of their own on `PATH`, so
- * an hour in the queue passes in seconds.
+ * that deploys them. These tests run it with a `gh`, a `date` and a `sleep` of their own, on a clock that
+ * only `sleep` moves. The clock goes in large steps, from one change of CI's runs to the next, so hours in
+ * the queue take the script a few rounds and the tests do not depend on how fast the host starts processes.
  */
 
 const SCRIPT = join(import.meta.dir, "wait-for-rust-build.sh");
@@ -28,51 +29,98 @@ const built = (at: number, conclusion: string): Moment => ({
 const finishedWithoutABuild = (at: number): Moment => ({ at, run: "completed", conclusion: "success" });
 const cancelled = (at: number): Moment => ({ at, run: "completed", conclusion: "cancelled" });
 
-/** Answers `gh run list|view|download` from the moment the clock stands at. */
-const fakeGh = (dir: string) => `
-now=$(<'${dir}/clock')
-option() { while [ $# -gt 1 ]; do [ "$1" = "$name" ] && { echo "$2"; return; }; shift; done; }
-answer() { jq -c --argjson now "$now" "$1" '${dir}/runs.json' | jq -r "$2"; }
-at='def at: map(select(.at <= $now)) | last;'
-jq_option=$(name=--jq option "$@")
-case "$1 $2" in
-  "run list")
-    [ "$(name=--commit option "$@")/$(name=--event option "$@")/$(name=--workflow option "$@")" = "${SHA}/pull_request/CI" ] || exit 3
-    answer "$at"' to_entries | map({id: (.key | tonumber), now: (.value | at)} | select(.now)) | sort_by(-.id)
-      | map({databaseId: .id, status: .now.run, conclusion: (.now.conclusion // "")})' "$jq_option" ;;
-  "run view")
-    answer "$at"' .["'"$3"'"] | at | {status: .run, conclusion: (.conclusion // ""),
-      jobs: [{name: "Rust lint", status: "queued", conclusion: ""},
-             (.build // empty | {name: "Rust build (shipped)", status, conclusion: (.conclusion // "")})]}' "$jq_option" ;;
-  "run download")
-    [ "$(name=--name option "$@")" = tddy-dist ] || exit 3
-    dir=$(name=--dir option "$@"); mkdir -p "$dir"; printf 'built by run %s' "$3" > "$dir/tddy-daemon" ;;
-  *) exit 3 ;;
-esac`;
+/** The longest step of the clock when nothing changes: how closely the tests see when the script gives up. */
+const LONGEST_STEP = 10 * MINUTE;
+
+/** What GitHub answers about `runs` at the moment `now`: its list of runs, newest first, and each run with its jobs. */
+function githubAt(now: number, runs: Record<string, Moment[]>) {
+  const started = Object.entries(runs)
+    .map(([id, moments]) => ({ id: Number(id), now: moments.filter(({ at }) => at <= now).at(-1) }))
+    .flatMap(({ id, now }) => (now ? [{ id, ...now }] : []))
+    .sort((a, b) => b.id - a.id);
+  return {
+    list: started.map(({ id, run, conclusion = "" }) => ({ databaseId: id, status: run, conclusion })),
+    views: started.map(({ id, run, conclusion = "", build }) => ({
+      id,
+      view: {
+        status: run,
+        conclusion,
+        jobs: [
+          { name: "Rust lint", status: "queued", conclusion: "" },
+          ...(build ? [{ name: "Rust build (shipped)", conclusion: "", ...build }] : []),
+        ],
+      },
+    })),
+  };
+}
+
+/**
+ * `gh`, `date` and `sleep` as functions of the script's own shell, so a round starts `jq` and no other program. `gh` answers
+ * from the files of the last change, through the script's own `--jq`. `sleep` takes at least the time it was asked for.
+ */
+const fakes = (dir: string, changes: number[]) => `
+clock=0
+changes=(${changes.join(" ")})
+date() { echo "$clock"; }
+sleep() {
+  local change step=${LONGEST_STEP}
+  for change in "\${changes[@]}"; do
+    if [ "$change" -gt "$clock" ] && [ $((change - clock)) -lt "$step" ]; then step=$((change - clock)); fi
+  done
+  if [ "$1" -gt "$step" ]; then step=$1; fi
+  clock=$((clock + step))
+  echo "$clock" > '${dir}/clock'
+  if [ "$clock" -ge ${6 * HOUR} ]; then exit 99; fi # a script that never gives up ends here
+}
+gh() {
+  local change last=0 what="$1 $2" run=$3 commit event workflow name dir question
+  while [ $# -gt 1 ]; do
+    case "$1" in
+      --commit) commit=$2 ;; --event) event=$2 ;; --workflow) workflow=$2 ;;
+      --name) name=$2 ;; --dir) dir=$2 ;; --jq) question=$2 ;;
+    esac
+    shift
+  done
+  for change in "\${changes[@]}"; do if [ "$change" -le "$clock" ]; then last=$change; fi; done
+  case "$what" in
+    "run list")
+      [ "$commit/$event/$workflow" = "${SHA}/pull_request/CI" ] || return 3
+      jq -r "$question" "${dir}/$last.list.json" ;;
+    "run view") jq -r "$question" "${dir}/$last.run-$run.json" ;;
+    "run download")
+      [ "$name" = tddy-dist ] || return 3
+      mkdir -p "$dir"; printf 'built by run %s' "$run" > "$dir/tddy-daemon" ;;
+    *) return 3 ;;
+  esac
+}
+`;
 
 /** Runs the script while CI's runs, newest last, go through these moments. */
 function waitFor(runs: Record<string, Moment[]>) {
-  const bin = mkdtempSync(join(tmpdir(), "wait-for-rust-build-"));
-  const command = (name: string, body: string) => {
-    writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
-    chmodSync(join(bin, name), 0o755);
-  };
-  writeFileSync(join(bin, "clock"), "0");
-  writeFileSync(join(bin, "runs.json"), JSON.stringify(runs));
-  command("gh", fakeGh(bin));
-  command("date", `cat '${bin}/clock'`);
-  // A script that never gives up ends here, after six hours.
-  command("sleep", `now=$(( $(cat '${bin}/clock') + $1 )); echo "$now" > '${bin}/clock'; [ "$now" -lt 21600 ] || kill "$PPID"`);
-  const dist = join(bin, "dist");
+  const dir = mkdtempSync(join(tmpdir(), "wait-for-rust-build-"));
+  const changes = [...new Set([0, ...Object.values(runs).flatMap((moments) => moments.map(({ at }) => at))])].sort(
+    (a, b) => a - b,
+  );
+  for (const change of changes) {
+    const { list, views } = githubAt(change, runs);
+    writeFileSync(join(dir, `${change}.list.json`), JSON.stringify(list));
+    for (const { id, view } of views) writeFileSync(join(dir, `${change}.run-${id}.json`), JSON.stringify(view));
+  }
+  writeFileSync(join(dir, "clock"), "0");
+  writeFileSync(join(dir, "fakes.sh"), fakes(dir, changes));
+  const dist = join(dir, "dist");
+  // Bash reads the file BASH_ENV names before it runs a script.
   const { exitCode, stdout, stderr } = Bun.spawnSync(["bash", SCRIPT, SHA, "pull_request", dist], {
-    env: { PATH: `${bin}:${process.env.PATH ?? ""}` },
+    env: { PATH: process.env.PATH ?? "", BASH_ENV: join(dir, "fakes.sh") },
   });
   const daemon = join(dist, "tddy-daemon");
+  const output = stdout.toString() + stderr.toString();
   return {
     exitCode,
-    output: stdout.toString() + stderr.toString(),
+    output,
     binaries: existsSync(daemon) ? readFileSync(daemon, "utf8") : "none",
-    waited: Number(readFileSync(join(bin, "clock"), "utf8")),
+    waited: Number(readFileSync(join(dir, "clock"), "utf8")),
+    looks: output.split("\n").filter((line) => line.endsWith("waiting…")).length,
   };
 }
 
@@ -84,7 +132,7 @@ describe("wait-for-rust-build.sh", () => {
 
     expect(binaries).toBe("built by run 20");
     expect(exitCode).toBe(0);
-  }, 30_000);
+  });
 
   test("gives up on a build that has been running for an hour", () => {
     const { exitCode, output, waited, binaries } = waitFor({ 20: [queued(0), building(10 * MINUTE)] });
@@ -94,7 +142,7 @@ describe("wait-for-rust-build.sh", () => {
     expect(waited).toBeGreaterThanOrEqual(HOUR + 10 * MINUTE);
     expect(waited).toBeLessThan(HOUR + 15 * MINUTE);
     expect(binaries).toBe("none");
-  }, 30_000);
+  });
 
   test("gives up when no run of the commit has built anything for an hour", () => {
     const { exitCode, output, waited } = waitFor({ 20: [finishedWithoutABuild(0)] });
@@ -103,7 +151,7 @@ describe("wait-for-rust-build.sh", () => {
     expect(exitCode).toBe(1);
     expect(waited).toBeGreaterThanOrEqual(HOUR);
     expect(waited).toBeLessThan(HOUR + 5 * MINUTE);
-  }, 30_000);
+  });
 
   test("fails as soon as the build does", () => {
     const { exitCode, output, waited } = waitFor({ 20: [building(0), built(10 * MINUTE, "failure")] });
@@ -133,7 +181,16 @@ describe("wait-for-rust-build.sh", () => {
 
     expect(binaries).toBe("built by run 21");
     expect(exitCode).toBe(0);
-  }, 30_000);
+  });
+});
+
+describe("the clock of these tests", () => {
+  test("takes the script through ninety minutes of waiting in a few rounds", () => {
+    const { waited, looks } = waitFor({ 20: [queued(0), building(80 * MINUTE), built(90 * MINUTE, "success")] });
+
+    expect(waited).toBe(90 * MINUTE);
+    expect(looks).toBeLessThanOrEqual((90 * MINUTE) / LONGEST_STEP);
+  });
 });
 
 describe("the VM check that deploys CI's binaries", () => {
