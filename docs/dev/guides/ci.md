@@ -23,14 +23,13 @@ of them, whatever it is called: a prompt compiled in with `include_str!`, a `.pr
 Bazel's own list of inputs decides that, so a pull request is "documentation only" for these checks when no Rust target
 reads what it changed. **A target that depends on a changed one, however indirectly, is selected too: built, linted
 and, when it is a test, run.** The dependents follow from the changed targets, not from the changed files, so a test
-that only reads a crate's files is no dependent; and a change that is in no program of its package — a test, the docs,
-a Markdown outside `src/` — has none. Everything is selected when the module, the flags, `bazel/`, the root manifests
+that only reads a crate's files is not one of them. A crate's tests, its documentation and its Markdown outside `src/`
+have no dependents. Everything is selected when the module, the flags, `bazel/`, the root manifests
 or the lint changed. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
 the last commit whose own run passed: GitHub keeps only the newest waiting run, so this one may have to cover several.
 
 **An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built,
-linted and run when the program changed, however indirectly — a changed `.proto` reaches it through the code generated
-from it. The libraries of the program are compiled once, in the first step.
+linted and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it. The libraries of the program are compiled once, in the first step.
 
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
@@ -50,8 +49,8 @@ checks list has `contains(needs.*.result, 'cancelled') && …` in their place. S
 ### The shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
-`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests that run: those among them, and the
-tests that depend on a changed target. It then deals the first list to six shards of the lint and the second to six
+`changed-targets.txt` has the changed targets and what depends on them, `changed-tests.txt` the tests among them that
+run. It then deals the first list to six shards of the lint and the second to six
 shards of the tests (`scripts/bazel-changed-shards.ts`), and starts a job for each shard that got a target.
 
 - **The shard of a target follows from its label alone** (its SHA-256 modulo 6). So it stays in its shard in every run,

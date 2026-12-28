@@ -136,6 +136,17 @@ describe("the changed Rust code", () => {
     expect(check).toEqual([...inCore("test-shape"), "//packages/testkit:testkit", "//packages/wire:wire"]);
   });
 
+  test("a library that compiles in a file from outside its package has dependents too when that file changed", () => {
+    // Given
+    const compilesIn = CHANGED.rules.map((r) => (r.label === "//packages/testkit:testkit" ? { ...r, inputs: [...r.inputs, "//:install"] } : r));
+
+    // When
+    const { check } = changedScope([modified("install")], { ...CHANGED, rules: compilesIn });
+
+    // Then
+    expect(check).toEqual(["//packages/app:test-installer", ...inCore("test-shape"), "//packages/testkit:testkit"]);
+  });
+
   test("a test that only reads the files of a changed crate does not depend on it", () => {
     expect(scopeOf(modified("packages/core/src/lib.rs")).check).not.toContain("//packages/guard:test-guard");
   });
@@ -199,7 +210,7 @@ describe("the changed Rust code", () => {
       expect(scope).toBe("changed");
       expect(tests).toEqual([...CORE_AND_DEPENDENTS.tests, RIG]);
       expect(build).toContain("//packages/app:app");
-      expect(check).toEqual([...CORE_AND_DEPENDENTS.check, "//packages/cli:bin-cli", "//packages/e2e/flow:nonhermetic-test-room", RIG]);
+      expect(check).toEqual([...CORE_AND_DEPENDENTS.check, "//packages/cli:bin-cli", "//packages/e2e/flow:nonhermetic-test-room", RIG].sort());
     });
 
     test("a rig whose program has nothing of the change does not run", () => {
