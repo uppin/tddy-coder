@@ -59,6 +59,24 @@ old path. Where a target becomes an `:api`, `Cargo.toml` keeps the package entry
 the `:api` has no package" comment (precedent `tddy-session-split/Cargo.toml:33-36`), so `Cargo.lock` changes only
 where a package entry is added or removed.
 
+### 0. What callers import from apis, libraries and contracts that already exist
+
+Each path below was checked against the `pub` line that makes it reachable (paths under `packages/`):
+
+| Path the caller writes | Made reachable by |
+| --- | --- |
+| `tddy_workflow::questions::{ClarificationQuestion, QuestionOption}` | `tddy-workflow/src/lib.rs:14` `pub mod questions;` (defined at questions.rs:9,22) |
+| `tddy_workflow::ClarificationQuestion` (used by toolcall api) | `tddy-workflow/src/lib.rs:31` `pub use questions::{ClarificationQuestion, QuestionOption};` |
+| `tddy_workflow::progress::ProgressEvent` | `tddy-workflow/src/lib.rs:13` `pub mod progress;` (defined at progress.rs:8) |
+| `tddy_workflow::{GoalHints, PermissionHint, GoalId}` | `tddy-workflow/src/lib.rs:28` and `:29` |
+| `tddy_session_store_api::api::error::BackendError` | `tddy-session-store/api/mod.rs:8` `pub mod error;` (defined at error.rs:9) |
+| `tddy_sandbox_api::api::session_id_from` | `tddy-sandbox/api/mod.rs:24` `pub use tddy_sandbox_rules::*;`, which takes in `tddy-sandbox/rules/src/lib.rs:37` `pub use session::session_id_from;` (session-tool-client `src/lib.rs:53` already imports it this way) |
+| `tddy_session_tool_client_api::api::{SessionToolTransport, SessionToolEnvelope}` | `tddy-session-tool-client/api/lib.rs:8` `pub mod api;` (defined at api/mod.rs:37,97) |
+| `tddy_rpc::RpcClientTransport` | `tddy-rpc/src/lib.rs:23` `pub use transport::RpcClientTransport;` |
+
+New apis are named by their Rust crate name: `tddy_toolcall_api`, `tddy_agent_backend_api` and
+`tddy_session_tool_client_api`, each with its module at `::api`.
+
 ### 1. `tddy-toolcall/api` (new; P6, P218, P399)
 
 - Create `api/{BUILD.bazel,lib.rs,mod.rs}` as `tddy-agent-backend/api` has them:
