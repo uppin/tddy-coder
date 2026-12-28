@@ -161,12 +161,7 @@ fn what_ran(spawns: &CollectedSpawns) -> (Vec<String>, Vec<String>) {
         if program == "bazel" {
             // The host's own settings are there or not depending on where this runs.
             let own = |argument: &&String| !argument.starts_with("--bazelrc=");
-            let arguments: Vec<&str> = process
-                .args
-                .iter()
-                .filter(own)
-                .map(String::as_str)
-                .collect();
+            let arguments: Vec<&str> = process.args.iter().filter(own).map(String::as_str).collect();
             commands.push(arguments[..2].join(" "));
         }
         programs.push(program);

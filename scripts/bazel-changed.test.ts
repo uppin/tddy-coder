@@ -174,7 +174,7 @@ describe("bazel-changed.ts", () => {
     // Then
     const [call, ...others] = bazel.callsOf("test");
     expect(others).toEqual([]);
-    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external,-web"]));
+    expect(call).toEqual(expect.arrayContaining(["--keep_going", "--test_tag_filters=-external"]));
     expect(targetsOf(call)).toEqual([TEST]);
     expect(call).not.toContain("--config=lint");
   });

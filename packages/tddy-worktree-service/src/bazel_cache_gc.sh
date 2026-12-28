@@ -81,15 +81,10 @@ stop_server_on() {
   bazel=$(command -v bazel || command -v bazelisk) || return 1
   # The server's own version: bazelisk would otherwise fetch the newest one, outside a workspace.
   version=$(cat "$1/install/build-label.txt" 2>/dev/null)
-  # A shutdown carries the startup options its server was started with, so the client stops the
-  # running server instead of starting a new one beside it, and reads no bazelrc of the host. The
-  # option is spelled in two shell words here: bazel-run.sh is the only script of the repository
-  # that starts Bazel, and this script cannot go through it — the daemon also sends it to machines
-  # with no checkout.
   (
     cd / || exit 1
     [ -z "$version" ] || export USE_BAZEL_VERSION="$version"
-    "$bazel" --nohome'_rc' --output_base="$1" --noblock_for_lock shutdown
+    "$bazel" --nohome_rc --output_base="$1" --noblock_for_lock shutdown
   ) </dev/null >/dev/null 2>&1 || return 1 # its stdin would be this script, under `sh -s`
   waited=0
   while server_runs_on "$1"; do

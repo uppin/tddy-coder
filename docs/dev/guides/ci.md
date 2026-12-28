@@ -428,9 +428,9 @@ It is a cluster of its own: it shares no job, cache key or concurrency group wit
 and it builds no Rust — the tag filter keeps every Rust target out, and the Rust checks leave `web`
 out of theirs (`scripts/bazel-changed.ts`, `scripts/bazel-test.sh`). The cache holds Bazel's disk
 cache and repository cache (the results and the downloads), never `node_modules`: Bazel unpacks the
-npm packages itself. `master` saves an entry and drops the superseded ones
-(`scripts/bazel-cache.ts retention`); a pull request only restores — master's newest entry first,
-through the restore keys.
+npm packages itself. Every run saves an entry of its own, after a failed test too; the restore keys
+take master's newest entry first, then this pull request's, and the superseded entries are dropped by
+`scripts/bazel-cache.ts results-retention`, the same script the changed-code results use.
 
 ## Generated code
 

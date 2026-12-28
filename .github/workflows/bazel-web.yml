@@ -12,11 +12,13 @@ name: Bazel web
 #                 unit tests (bazel/web.bzl), with the pinned npm packages and bun, fetched by
 #                 checksum. No Rust target is built: the Rust checks leave the tag out, and this job
 #                 selects nothing else.
+#   retention     the same results-retention the changed-code results use
+#                 (scripts/bazel-cache.ts), which keeps the newest entry of this pull request and
+#                 drops the superseded ones
 #
 # The cache holds Bazel's results and downloads (the disk cache and the repository cache), never
-# node_modules: Bazel unpacks the npm packages itself. `master` saves an entry and drops the
-# superseded ones; a pull request only restores — master's newest entry first, through the restore
-# keys, then any entry of its own inputs.
+# node_modules: Bazel unpacks the npm packages itself. Every run saves an entry of its own, also
+# after a failed test; the restore keys take master's newest entry first, then this pull request's.
 
 on:
   pull_request:
@@ -63,16 +65,40 @@ jobs:
           fi
           USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
 
+      # One entry per run, named like the changed-code results are (scripts/bazel-cache.ts
+      # results-retention, which keeps the newest of a pull request and drops the superseded ones).
+      # The key holds the inputs the results come from, so an older entry is a partial hit, never a
+      # wrong one.
+      - name: Name the cache entries
+        id: entries
+        env:
+          ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          prefix="bazel-changed-web-${RUNNER_OS}-${RUNNER_ARCH}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}"
+          if [ "$ON_MASTER" = true ]; then
+            of=master
+          elif [ -n "$PULL_REQUEST" ]; then
+            of="pr-$PULL_REQUEST"
+          else
+            of="branch-${GITHUB_REF_NAME//[^A-Za-z0-9]/-}"
+          fi
+          {
+            echo "master=$prefix-master-"
+            echo "own=$prefix-$of-"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Restore the web cache
         uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cache/bazel-disk-cache
             ~/.cache/bazel-repository-cache
-          key: bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-${{ github.event_name == 'push' && 'master' || github.ref_name }}-${{ github.run_id }}
+          key: bazel-changed-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-${{ steps.entries.outputs.of }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-master-
-            bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-
+            ${{ steps.entries.outputs.master }}
+            ${{ steps.entries.outputs.own }}
 
       # The tests of the targets tagged `web`, and what they need built beside them. The tag keeps
       # every Rust target out, and --build_tests_only keeps the packages' other targets out: the job
@@ -88,24 +114,26 @@ jobs:
           annotate_only: true
           detailed_summary: true
 
-      # Only `master` saves, so a pull request holds no entry of its own: its next run starts from
-      # master's. After a failure too: what the run got done is what the next one starts from.
+      # Also after a failed test: what the run got done is what the next one starts from.
       - name: Save the web cache
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         uses: actions/cache/save@v6
         with:
           path: |
             ~/.cache/bazel-disk-cache
             ~/.cache/bazel-repository-cache
-          key: bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-master-${{ github.run_id }}
+          key: bazel-changed-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'pnpm-lock.yaml') }}-${{ steps.entries.outputs.of }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # The repository has 10 GB of Actions cache, and GitHub drops what was read longest ago. This keeps
-  # the newest `master` entry of the web cache, as the Bazel check keeps its own
-  # (scripts/bazel-cache.ts retention).
+  # the newest entry of each of this run's jobs, as the changed-code results keep theirs — the same
+  # script (scripts/bazel-cache.ts results-retention), which also drops what closed pull requests and
+  # deleted branches left behind.
   web-cache-retention:
     name: Drop superseded results
     needs: [gate, web-tests]
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.web-tests.result != 'skipped' }}
+    if: >-
+      ${{ !cancelled() && needs.web-tests.result != 'skipped'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -120,4 +148,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: bun scripts/bazel-cache.ts retention --prefix "bazel-v1-web-${{ runner.os }}-${{ runner.arch }}-"
+        run: bun scripts/bazel-cache.ts results-retention

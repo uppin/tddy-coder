@@ -84,7 +84,7 @@ describe("bazel-test.sh", () => {
     run("bazel-test.sh", ["-p", "tddy-supervisor"], bazel);
 
     // Then
-    expect(bazel.callsOf("test").flat()).toContain("--test_tag_filters=-nonhermetic,-web");
+    expect(bazel.callsOf("test").flat()).toContain("--test_tag_filters=-nonhermetic");
   });
 
   test("--test runs one integration test of the package", () => {
