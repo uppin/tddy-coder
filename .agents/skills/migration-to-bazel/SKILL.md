@@ -644,3 +644,22 @@ Newest last. Each: what happened, the fix, the PR.
     Rust checks passes `-//:all`: with `//...` it would keep every npm package in their cache. After adding rules to the root package,
     run the selection on the real graph: `scripts/bazel-run.sh query //... --output=streamed_jsonproto`, then
     `scripts/bazel-affected.ts --changed-out`. (#1521)
+98. **A bundler that follows links to the checkout puts one module into the bundle twice.** Vite's config was a link into the
+    source tree, so what it imported resolved from there, and what the entry document imported from Bazel's output tree: two
+    paths, two copies. The entry document and the config are copied into the output tree, beside the sources and their
+    `node_modules`. Compare the bundle with the one `vite build` makes in the checkout: the size gives a second copy away. (#1524)
+99. **A tool that looks for its settings upwards from each source file needs them among the inputs.** Vite takes compiler options
+    from the nearest `tsconfig.json`; without it the build passes and the script differs. `:code` carries the file. (#1524)
+100. **A hash over inputs takes `short_path`, never `path`.** `path` names the configuration (`k8-opt`, `k8-fastbuild`), so the
+     same sources gave another build id in each mode, and no two builds shared the bundle. The manifest holds both: the short
+     path is hashed, the full one is where the file is read. (#1524)
+101. **A test's undeclared input can pass for as long as another target puts the file in the output tree.** rules_js copies
+    sources into `bazel-out`, and with `/usr/bin/env` as the runner a test sees the whole tree. The Storybook test imported its
+    preview and globbed its stories, declared neither, and passed until a runner built it without the type check that copies them.
+    Check such a target in a fresh output base with nothing else built. (#1535)
+102. **`cquery --output=files` prints a path; a Starlark list prints brackets and quotes.** `[f.path for f in …]` came out as
+    `["bazel-out/…/dist"]` and was used as a path. The fake Bazel of the script's test answered with a plain path whatever it was
+    asked, so the test passed: assert the arguments a fake receives, and run the script once for real. (#1524)
+103. **A Rust target that takes a file from a web package is an edge the flat-dependency guard judges.** The production desktop
+    app embeds `//packages/tddy-web:dist`, and `//tools/flat-dependencies:guard_test` did not know the package. Only a wiring
+    node may have that edge. Run the guard before the push whenever a BUILD file gains an edge: it takes seconds. (#1524)

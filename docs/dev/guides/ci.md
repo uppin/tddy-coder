@@ -122,7 +122,9 @@ two of them, and compiles only what neither holds:
 - **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
   missing.
 - **Size.** What the whole workspace needs is 4.4 GB, 1.1 GB in the Actions cache. A pull request's entry holds only
-  what its change made Bazel compile. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
+  what its change made Bazel compile: 93 MB and, after its next commit, 213 MB for one that selected every Rust target
+  (#1481, 2026-12-28). Such a run spends five to six minutes in Bazel with these entries, over one of them on the analysis,
+  and most of the rest in the longest chain of crates that depend on each other. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
   to 8.5 GB in all ([below](#superseded-entries)).
 
 **The lint and the tests keep their results too** (one entry for each shard, such as
@@ -200,7 +202,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
 | `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), and the guard over the whole graph | |
-| `Web build` | every web workspace package's `build:ci` (`web.yml`); see [Web checks](#web-checks) | |
+| `Web build` | the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; see [Web tests](#web-tests) | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
 
@@ -253,22 +255,22 @@ the only thing keeping two tests apart. The guard test `livekit_tests_use_unique
 
 ## Web checks
 
-Every JS workspace package in the root `package.json` `workspaces` is built and tested by one
-workflow, `.github/workflows/web.yml`, type-checked by the Bazel check `Web lint`
-(`bazel-web.yml`, [Web tests](#web-tests)), and the Storybook is built by
+Every JS workspace package in the root `package.json` `workspaces` is tested by one
+workflow, `.github/workflows/web.yml`, and type-checked, bundled and guarded by the Bazel checks
+`Web lint` and `Web build` (`bazel-web.yml`, [Web tests](#web-tests)); the Storybook is built by
 `.github/workflows/storybook.yml`. None names a package: `scripts/web-ci.ts` discovers them from
 `workspaces` and each package's own `package.json`, so adding a package needs no CI edit.
 
 | Check | What it runs |
 |-------|--------------|
 | `Web lint` | the Bazel web check beside `Web tests`: every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
-| `Web build` | `bun scripts/web-ci.ts build`: every package's `build:ci` script |
+| `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style; the shard fixtures that need the bundle run `bun scripts/web-ci.ts build`, the same Vite build, in the checkout |
 | `Web tests shard i/3` | this shard's share of the affected packages' suites |
 | `Storybook build` | `build-storybook` of the package named by `STORYBOOK_PACKAGE` in `storybook.yml`, when that package is affected |
 
 All four sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
 
-**What a package declares.** `build:ci` (built by `Web build`; the shards that need the bundle run the same command), `test:ci` (its unit suites, writing JUnit XML under `reports/junit/`), `cypress:component:ci` (its specs under `cypress/component/` are discovered and dealt to the shards), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
+**What a package declares.** `build:ci` (the Vite build the shards that need the bundle run), `test:ci` (its unit suites, writing JUnit XML under `reports/junit/`), `cypress:component:ci` (its specs under `cypress/component/` are discovered and dealt to the shards), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
 
 **Affected packages.** Each shard runs `scripts/web-ci.ts plan`, which asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `storybook.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`.
 
@@ -278,7 +280,7 @@ All four sit behind `build-gate.yml`, as every other check does: a draft skips t
 
 **Sharding.** The affected packages are sorted by name; unit suites go whole to shard `index mod 3`, and every affected package's component specs are pooled, sorted and dealt one by one the same way. A shard installs Cypress, builds Rust fixtures or pulls the LiveKit image only when its own share needs them. A shard with nothing to run passes without running anything. Each shard publishes its JUnit XML as a `web shard i report` check (not the job's name) and uploads it as `junit-web-shard-i`.
 
-`scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the build and three shard checks and no lint of its own, `bazel-web.yml` with `Web lint` beside `Web tests`, `storybook.yml` with `Storybook build`.
+`scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the three shard checks and no build or lint of its own, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests`, `storybook.yml` with `Storybook build`.
 
 ## Web-only and docs-only PRs
 
@@ -437,6 +439,10 @@ The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `
 `Web tests` (`.github/workflows/bazel-web.yml`) runs the targets tagged `web` of the packages that call
 `tddy_web_package` ([bazel.md](bazel.md#the-web-packages)). It compiles no Rust and loads no Rust package.
 
+Beside it in the same workflow, `Web lint` type-checks the packages and runs the dependency guard, and
+`Web build` builds the dashboard bundle `//packages/tddy-web:dist` — the same target the production
+desktop app embeds and the releases ship — and checks that it holds its entry document, script and style.
+
 It has a workflow of its own, on the same GitHub-hosted runners as every other check. It shares no job, cache entry or
 queue with the Rust checks, and may hold six of the account's twenty concurrent jobs at most
 (`scripts/bazel-web.test.ts`).
@@ -567,7 +573,7 @@ deliberately, and each exclusion is coverage you still have to get locally:
 | The QEMU suites of `./vm-tests` not in the CI legs | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Four of the ten suites run, in part or whole, in the separate VM workflow below and in the Bazel shards' `qemu` capability |
 | macOS-only paths | `seatbelt` targets are built in the Bazel check, never run — the runner is Linux |
 | Cypress **e2e** specs | Storybook build plus a real xterm.js WebGL context; not yet verified on a runner |
-| `tddy-desktop` tests | It has none that run without Tauri; its check only installs the workspace. Its front end is tddy-web's bundle, which its `package.json` does not depend on, so a tddy-web change does not run its check (`docs/dev/todo/2026-11-07-desktop-check-does-not-follow-the-tddy-web-bundle.md`) |
+| `tddy-desktop` tests | It has none that run without Tauri; its check only installs the workspace. Its front end is tddy-web's bundle, `//packages/tddy-web:dist`, which `Web build` builds and checks on a web change, and which the release run compiles into the app |
 | Web checks on a Rust-only change | `tddy-livekit-rpc-web`'s Cypress specs exec `echo_server` and `tddy-rust-typescript-tests` spawns `tddy-coder`, but the detector sees only JS workspace paths, so a change to those crates runs neither (`docs/dev/todo/2026-11-07-web-checks-ignore-the-rust-binaries-they-exec.md`) |
 
 The Rust suite has no skip list of its own: the acceptance lists under `bazel/acceptance/` name
@@ -898,7 +904,10 @@ answer 128, its own exit for a request that is not git's. (It does not require `
 non-clone command line, both by design.) The jobs take `bun` from
 `oven-sh/setup-bun` and `readelf`, `dpkg-deb`, `node`, `curl` and `tar` from the
 runner image.
-The release run's `Web bundle for the snapshot` job hands its bundle on as `tddy-web-dist`, release runs only.
+The release run's build job hands its bundle on as the `tddy-web-dist` artifact — built with the
+binaries of the same commit and uploaded once, from the x86_64 job, with
+`scripts/bazel-web-dist.sh`, so the artifact holds the files at the top — and the packaging jobs of
+the run download it, release runs only.
 
 The release run's `Snapshot desktop (<triple>)` jobs run on release runs too, one per
 platform on `ubuntu-22.04` / `ubuntu-22.04-arm`. They only wrap the app: the build
@@ -909,8 +918,8 @@ AppImage's `linuxdeploy` walks the binary's shared libraries on this host — th
 `.deb` then depends on the distro's own `libwebkit2gtk-4.1-0` and the AppImage
 bundles a coherent Ubuntu 22.04 stack. The glibc floor of the desktop assets is
 22.04's 2.35, and the embedded dashboard is
-the web bundle of the same run (`tddy-web-dist`, built by its `Web bundle for
-the snapshot` job, which the build job embedded at compile time), so the app
+the web bundle of the same run (`tddy-web-dist`, built by the build job beside
+the binaries, which the app embedded at compile time), so the app
 carries the bundle the publisher ships rather than a rebuild. `./release --desktop --installers` makes the
 bundling call `tauri build --bundles deb,appimage` used to; the bundles are renamed to the
 stable names and uploaded as one 1-day artifact per platform.

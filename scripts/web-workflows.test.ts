@@ -23,12 +23,13 @@ describe("web workflows", () => {
     expect(leftovers).toEqual([]);
   });
 
-  test("web.yml has the build and three test-shard checks, and no lint of its own", () => {
+  test("web.yml holds the three test-shard checks, and no build or lint of its own", () => {
     // Given
     const web = read("web.yml");
 
-    // Then — the type checks are the Bazel check `Web lint` (bazel-web.yml)
-    expect(web).toMatch(/^\s+name: Web build$/m);
+    // Then — the dashboard bundle and the type checks are the Bazel checks `Web build` and `Web lint`
+    // (bazel-web.yml)
+    expect(web).not.toMatch(/^\s+name: Web build$/m);
     expect(web).not.toMatch(/^\s+name: Web lint$/m);
     expect(web).toMatch(/^\s+name: Web tests shard \$\{\{ matrix\.shard \}\}\/3$/m);
     expect(web).toMatch(/^\s+shard: \[1, 2, 3\]$/m);
@@ -36,12 +37,14 @@ describe("web workflows", () => {
     expect(web).toContain("--of 3");
   });
 
-  test("Web lint is the Bazel web check, beside Web tests", () => {
+  test("Web lint and Web build are the Bazel web checks, beside Web tests", () => {
     // Given
     const bazelWeb = workflow("bazel-web.yml");
 
     // Then
-    expect(jobs(bazelWeb).map((job) => job.name)).toContain("Web lint");
+    const names = jobs(bazelWeb).map((job) => job.name);
+    expect(names).toContain("Web lint");
+    expect(names).toContain("Web build");
   });
 
   test("a shard's test report is not named like its job", () => {

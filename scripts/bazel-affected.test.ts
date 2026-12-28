@@ -447,6 +447,64 @@ describe("the targets of the web packages", () => {
   });
 });
 
+describe("a Rust target that reaches the web bundle", () => {
+  /** The production desktop app, its sources, and the development build of the same crate. */
+  const DESKTOP = [
+    rule("//packages/tddy-web:code", "js_library", ["//packages/tddy-web:src/index.ts"], ["web"]),
+    rule("//packages/tddy-web:dist", "tddy_web_bundle", ["//packages/tddy-web:code"], ["web"]),
+    rule("//packages/desktop/src-tauri:desktop", "rust_library", ["//packages/desktop/src-tauri:src/lib.rs"]),
+    rule(
+      "//packages/desktop/src-tauri:desktop-production-lib",
+      "rust_library",
+      ["//packages/desktop/src-tauri:src/lib.rs", "//packages/tddy-web:dist"],
+      ["manual"],
+    ),
+    rule(
+      "//packages/desktop/src-tauri:desktop-production",
+      "rust_binary",
+      ["//packages/desktop/src-tauri:desktop-production-lib"],
+      ["manual"],
+    ),
+  ];
+  const graph: Graph = { packages: [...GRAPH.packages, "packages/tddy-web", "packages/desktop/src-tauri"], rules: [...GRAPH.rules, ...DESKTOP] };
+  const PRODUCTION = ["//packages/desktop/src-tauri:desktop-production-lib", "//packages/desktop/src-tauri:desktop-production"];
+
+  test("is left out of the Rust checks, for a Rust change of its crate as much as for a web change", () => {
+    // Given a change to the sources the production lib compiles, the development build compiles too
+    const changes = [modified("packages/desktop/src-tauri/src/lib.rs")];
+
+    // Then the selection builds and tests the development targets and names neither production target
+    const selection = selectTargets(changes, graph);
+    expect(selection.build).toEqual(["//packages/desktop/src-tauri:desktop"]);
+    expect([...selection.build, ...selection.test, ...selection.nonhermetic.map((n) => n.label)]).not.toContain("//packages/desktop/src-tauri:desktop-production-lib");
+    const scope = changedScope(changes, graph);
+    expect([...scope.build, ...scope.check, ...scope.tests, ...scope.link]).toEqual(
+      expect.arrayContaining(["//packages/desktop/src-tauri:desktop"]),
+    );
+    for (const label of PRODUCTION) {
+      expect([...scope.build, ...scope.check, ...scope.tests, ...scope.link]).not.toContain(label);
+    }
+  });
+
+  test("a change of web code only selects nothing for the Rust checks", () => {
+    // Given a change to a source of the bundle and nothing else
+    const changes = [modified("packages/tddy-web/src/index.ts")];
+
+    // Then no Rust target is built, tested, linked or linted — the web checks own the bundle. The
+    // reach is real: two production targets depend on it, and they are the two left out.
+    expect(changedScope(changes, graph)).toEqual({
+      scope: "none",
+      reason: "the change is in 0 package(s), and 2 target(s) elsewhere depend on it",
+      build: [],
+      check: [],
+      tests: [],
+      link: [],
+    });
+    const selection = selectTargets(changes, graph);
+    expect([...selection.build, ...selection.test, ...selection.nonhermetic.map((n) => n.label)]).toEqual([]);
+  });
+});
+
 describe("selection: touched targets and their dependents", () => {
   test("no change selects nothing", () => {
     // When

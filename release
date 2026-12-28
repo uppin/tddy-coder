@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build optimized production binaries with Bazel (docs/dev/guides/bazel.md). Needs bazel or bazelisk
-# (TDDY_BAZEL names one kept elsewhere); neither nix nor bun, unless --desktop is given.
+# (TDDY_BAZEL names one kept elsewhere); neither nix nor bun.
 # Output: target/release/tddy-coder, target/release/tddy-tools, target/release/tddy-daemon,
 #         target/release/tddy-supervisor, target/release/tddy-remote-git-repo,
 #         target/release/tddy-askpass, target/release/tddy-session-sync, target/release/tddy-sandbox-runner,
@@ -86,16 +86,12 @@ if [[ "$want_desktop" != true ]]; then
   exit 0
 fi
 
-# The web bundle build runs in the nix dev shell.
-in_shell() {
-  nix develop --profile ./.nix-profile -c "$@"
-}
-
 # Order matters and is not interchangeable: the application EMBEDS packages/tddy-web/dist at
 # compile time (tauri.conf.json's `frontendDist`). Building the application before the bundle bakes
-# a stale dashboard into it, silently.
+# a stale dashboard into it, silently. The bundle is a Bazel target (//packages/tddy-web:dist), so
+# this needs neither nix nor bun; scripts/bazel-web-dist.sh stages it where ./install reads it.
 echo "release: --desktop — building the tddy-web bundle (the application embeds it)"
-in_shell bun run build
+"$ROOT_DIR/scripts/bazel-web-dist.sh" --out packages/tddy-web/dist
 
 echo "release: --desktop — building the application (the production target, set \`desktop\`)"
 "$ROOT_DIR/scripts/bazel-bins.sh" --profile release --set desktop --out target/release

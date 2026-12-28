@@ -57,7 +57,8 @@ things about it are not obvious:
   listener is opened whenever `github:` is set, but only a **redirect-flow** sign-in (a
   `client_secret` configured) comes back through it; a device-flow sign-in returns to no callback.
 - **`web_bundle_path` is absent**, because `tauri.conf.json` points `frontendDist` at
-  `packages/tddy-web/dist` and the bundle is baked into the binary at build time.
+  `packages/tddy-web/dist` and the bundle is baked into the binary at build time. The production build gets
+  it from the Bazel target `//packages/tddy-web:dist`.
 - **Signing in needs `github:` with a public `client_id`, and nothing else.** `github:` decides
   whether the daemon loads a signing key and returns a session-user resolver at all; every session
   service in `tddy_daemon::runtime` is assembled inside `if let Some(user_resolver)`, so without it

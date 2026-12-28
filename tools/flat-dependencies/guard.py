@@ -39,6 +39,9 @@ KINDS = {"P": PRODUCTION, "T": TEST_ONLY}
 # Targets outside packages/ that hold no code: texts and files (the root package, //docs) and tools.
 TEXTS = ("//:", "//docs/")
 TOOLS = ("//bazel:protoc", "//bazel:ripgrep", "//bazel:rust-analyzer", "//bazel:zsh")
+# The dashboard bundle: files a wiring node embeds or serves. The packages it is made from are read by
+# //tools/web-dependencies, not here.
+WEB_BUNDLE = "//packages/tddy-web:dist"
 
 
 class Allowed(NamedTuple):
@@ -199,6 +202,10 @@ def problems(crates, found, class_rows, allowed_rows, may_stay, cargo_members=fr
             continue
         from_crate = from_node.split(":")[0]
         to_crate = to_node.split(":")[0]
+        if all(target == WEB_BUNDLE for _, target in target_edges):
+            if first.get(from_crate) != WIRING:
+                out.append("%s -> %s: Only a wiring node may embed the web bundle (%s § The guard)." % (*target_edges[0], POLICY))
+            continue
         if to_crate not in crates:
             out.append(
                 "Add packages/%s to FLAT_DEPENDENCY_PACKAGES in the root BUILD.bazel: %s names a package "

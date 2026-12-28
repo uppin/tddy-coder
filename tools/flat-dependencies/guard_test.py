@@ -876,6 +876,20 @@ class Rule(unittest.TestCase):
             edge("tddy-top", "tddy-memory"), "tddy-top -> tddy-memory is an edge of a program", classes=self.WITH_MEMORY
         )
 
+    WEB_BUNDLE = "//packages/tddy-web:dist"
+
+    def test_a_wiring_node_may_embed_the_web_bundle(self):
+        self.assert_problems(to("//packages/tddy-top:tddy-top", self.WEB_BUNDLE))
+        self.assert_problems(to("//packages/tddy-top:test-a", self.WEB_BUNDLE, TEST_ONLY))
+
+    def test_nothing_below_a_wiring_node_may_embed_the_web_bundle(self):
+        for source in ("//packages/tddy-one:tddy-one", "//packages/tddy-one/api:api", "//packages/tddy-lib:tddy-lib"):
+            with self.subTest(source):
+                self.assert_problems(to(source, self.WEB_BUNDLE), "Only a wiring node may embed the web bundle")
+
+    def test_another_target_of_the_web_app_is_a_problem_for_a_wiring_node_too(self):
+        self.assert_problems(to("//packages/tddy-top:tddy-top", "//packages/tddy-web:code"), "names a package the guard does not read")
+
     def test_a_library_for_tests_that_is_not_testonly_is_a_problem(self):
         self.assert_problems(edge("tddy-memory", "tddy-lib"), "Set `testonly = True`", classes=self.WITH_MEMORY)
 

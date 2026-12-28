@@ -9,7 +9,8 @@
 #   /mnt/storage/apt-repo
 #
 # Options:
-#   --build   Run ./release and './dev bun run build' before packaging.
+#   --build   Run ./release and scripts/bazel-web-dist.sh before packaging (the binaries and the web
+#             bundle, both from Bazel; neither nix nor bun needed).
 #
 # Environment overrides:
 #   PUBLISH_PKG_NAME    package name      (default: tddy)
@@ -58,8 +59,8 @@ VERSION="${PUBLISH_VERSION:-$(grep -m1 '^version' packages/tddy-coder/Cargo.toml
 if "$WANT_BUILD"; then
   echo "publish: ./release"
   ./release
-  echo "publish: ./dev bun run build"
-  ./dev bun run build
+  echo "publish: scripts/bazel-web-dist.sh (the bundle the .deb ships)"
+  ./scripts/bazel-web-dist.sh --out packages/tddy-web/dist
 fi
 
 # codex-acp from bun lock platform package
