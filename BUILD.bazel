@@ -322,6 +322,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-session-store/api",
     "tddy-session-tool-client/api",
     "tddy-stdio/contract",
+    "tddy-subagent-worktree/api",
     "tddy-subagent-worktree/whole/wiring-tests",
     "tddy-task/api",
     "tddy-task/idle",
