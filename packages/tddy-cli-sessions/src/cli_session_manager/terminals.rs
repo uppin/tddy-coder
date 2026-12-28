@@ -1,6 +1,6 @@
 use super::CliSessionManager;
 
-use tddy_task::TaskId;
+use tddy_task_api::api::TaskId;
 
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -198,7 +198,7 @@ impl CliSessionManager {
 
         match task_id {
             Some(id) => {
-                self.task_registry.cancel_task(&id).await;
+                self.tasks.cancel_task(&id).await;
                 true
             }
             None => false,
@@ -227,7 +227,7 @@ impl CliSessionManager {
                 session_id,
                 task_id
             );
-            self.task_registry.cancel_task(&task_id).await;
+            self.tasks.cancel_task(&task_id).await;
         }
     }
 
@@ -299,7 +299,7 @@ impl CliSessionManager {
         let pids: Vec<u32> = {
             let mut collected = Vec::new();
             for id in &task_ids {
-                if let Some(handle) = self.task_registry.get(id).await {
+                if let Some(handle) = self.tasks.get(id).await {
                     collected.extend(handle.pid_slot.lock().unwrap().iter().copied());
                     handle.cancel.cancel();
                 }
@@ -316,7 +316,7 @@ impl CliSessionManager {
         );
 
         for id in &task_ids {
-            self.task_registry.cancel_task(id).await;
+            self.tasks.cancel_task(id).await;
         }
 
         #[cfg(unix)]

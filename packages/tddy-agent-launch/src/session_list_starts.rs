@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::{SessionEntry, SessionStartEntry, SessionStartState};
-use tddy_task::{TaskHandle, TaskRegistry, TaskRegistryEvent, TaskStatus};
+use tddy_task::{TaskHandle, TaskRegistry, TaskRegistryEvent, TaskStatus, Tasks};
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::session_list_feed::SessionListFeed;

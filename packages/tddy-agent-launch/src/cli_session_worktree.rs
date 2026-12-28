@@ -3,8 +3,10 @@
 //! checkout named by `repo_path`.
 
 use std::path::{Path, PathBuf};
+
 use std::time::Duration;
 use tddy_git_exec_contract::GitProgram;
+use tddy_task::Tasks;
 
 use tddy_projects::project_storage::ProjectData;
 use tddy_rpc::Status;

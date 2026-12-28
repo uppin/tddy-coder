@@ -55,6 +55,7 @@ tddy-service = { path = "../tddy-service" }
 # `#fs-port`: socket dirs, conversation listings and session-dir scans go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-task = { path = "../tddy-task" }
+tddy-task-terminal = { path = "../tddy-task/terminal" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }

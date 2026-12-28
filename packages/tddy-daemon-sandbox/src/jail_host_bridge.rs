@@ -295,7 +295,7 @@ pub async fn dial_and_bridge(
         git,
         fs,
         handle,
-        task_registry,
+        task_registry.clone(),
         stdout_tx,
         capture,
         stdin_rx,

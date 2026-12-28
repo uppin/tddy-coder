@@ -17,6 +17,8 @@ pub(super) struct Registries {
     pub(super) common_room: Arc<SupervisedCommonRoom>,
     pub(super) config_service_authenticator: tddy_service::SessionTokenAuthenticator,
     pub(super) shared_cli_manager: Arc<CliSessionManager>,
+    /// The daemon's one shared task registry — the same one the session manager holds.
+    pub(super) task_registry: tddy_task::TaskRegistry,
     pub(super) shared_session_rooms: Arc<SessionRoomRegistry>,
     pub(super) shared_session_admissions: Arc<SessionAdmissionRegistry>,
     /// The daemon's generic session start as a satellite's port: handed to Telegram, which is built
@@ -63,9 +65,9 @@ impl Registries {
             tddy_task::TaskRegistryFactory,
         ));
         let shared_cli_manager = Arc::new(
-            tddy_session_lifecycle::cli_session_manager::CliSessionManager::with_task_registry(
+            tddy_session_lifecycle::cli_session_manager::CliSessionManager::with_tasks(
                 std::sync::Arc::new(tddy_fs::DiskFs),
-                task_registry,
+                Arc::new(task_registry.clone()),
             ),
         );
 
@@ -97,6 +99,9 @@ impl Registries {
             common_room,
             config_service_authenticator,
             shared_cli_manager,
+            // The concrete registry itself, for what only it does — restoring the kept tasks of
+            // the last run — and for the wiring that hands it on as the port.
+            task_registry,
             shared_session_rooms,
             shared_session_admissions,
             session_starter: Arc::new(tddy_daemon_extensions::LateBoundSessionStarter::new()),

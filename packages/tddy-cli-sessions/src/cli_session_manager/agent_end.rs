@@ -9,7 +9,7 @@
 //! The daemon turns each [`AgentEnd`] into a session notification; this crate knows nothing of
 //! notifications.
 
-use tddy_task::TaskStatus;
+use tddy_task_api::api::TaskStatus;
 use tokio::sync::broadcast;
 
 use super::tmux_reattach::TmuxRun;

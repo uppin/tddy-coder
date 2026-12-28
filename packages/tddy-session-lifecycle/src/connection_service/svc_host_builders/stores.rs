@@ -35,7 +35,6 @@ pub(super) fn default_session_agent_rosters(
 pub(super) struct HostStores {
     pub(super) workspace_sandbox_provisioner:
         tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner,
-    pub(super) task_registry: TaskRegistry,
     pub(super) demo_vm_state: Arc<
         tokio::sync::Mutex<
             std::collections::HashMap<String, tddy_demo_vm_service::activity_hub::DemoVmHandle>,
@@ -59,7 +58,6 @@ pub(super) fn build_host_stores(
             std::sync::Arc::clone(&fs),
             tddy_data_dir,
         );
-    let task_registry = cli_manager.task_registry();
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
     let host_session_sockets = Arc::new(
         super::super::host_session_socket::HostSessionSockets::new(tddy_stdio::framing(), &fs),
@@ -77,7 +75,6 @@ pub(super) fn build_host_stores(
     );
     HostStores {
         workspace_sandbox_provisioner,
-        task_registry,
         demo_vm_state,
         host_session_sockets,
         session_agent_clones,

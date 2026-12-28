@@ -12,7 +12,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_task::{TaskId, TaskRegistry};
+use tddy_task_api::api::{TaskId, Tasks};
 use tokio::sync::{broadcast, RwLock};
 
 use tddy_pty::PtyRegistry;
@@ -93,11 +93,13 @@ struct ExposedTerminalRecord {
     flight: Arc<tokio::sync::Mutex<()>>,
 }
 
-/// Manages PTY session tools via the shared [`TaskRegistry`] and per-session control leases.
+/// Manages PTY session tools over the [`Tasks`] port and per-session control leases.
 pub struct CliSessionManager {
     /// The filesystem sessions, their terminals and their rosters go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    task_registry: TaskRegistry,
+    /// The task source every terminal of every session spawns and registers on — the port the
+    /// wiring hands in (the daemon's one shared registry).
+    tasks: Arc<dyn Tasks>,
     pty_registry: PtyRegistry,
     /// Maps `(session_id, terminal_id)` to the backing task.
     terminals: TerminalIndex,
@@ -160,19 +162,21 @@ pub struct CliSessionManager {
 type MainsStopping = Arc<RwLock<HashSet<String>>>;
 
 impl CliSessionManager {
+    /// A standalone manager: its terminals spawn on the [`Tasks`] port's in-memory fake, which
+    /// runs spawned bodies but keeps nothing across a restart. A daemon wires the shared
+    /// registry with [`Self::with_tasks`] — the only production construction.
     pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self::with_task_registry(fs, TaskRegistry::new())
+        Self::with_tasks(fs, Arc::new(tddy_task_contract::MemTasks::new()))
     }
 
-    /// Create a manager sharing the given [`TaskRegistry`] (used by `DaemonSessionHost`).
-    pub fn with_task_registry(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        task_registry: TaskRegistry,
-    ) -> Self {
+    /// Create a manager spawning on `tasks` — the task source the wiring hands in (the daemon
+    /// passes its one shared registry, and hands the same registry concretely to the session
+    /// host, which needs what only the registry does).
+    pub fn with_tasks(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, tasks: Arc<dyn Tasks>) -> Self {
         let (control_tx, _) = broadcast::channel(64);
         Self {
             fs: fs.clone(),
-            task_registry,
+            tasks,
             pty_registry: PtyRegistry::new(),
             terminals: Arc::new(RwLock::new(HashMap::new())),
             control: Arc::new(RwLock::new(HashMap::new())),
@@ -200,9 +204,9 @@ impl CliSessionManager {
         }
     }
 
-    /// Shared task registry — PTY tools and fast tools use the same instance.
-    pub fn task_registry(&self) -> TaskRegistry {
-        self.task_registry.clone()
+    /// Shared task source — PTY tools and fast tools use the same instance.
+    pub fn tasks(&self) -> Arc<dyn Tasks> {
+        Arc::clone(&self.tasks)
     }
 
     /// Wire the privileged spawn backend once at daemon startup. Until then (and on unsupervised

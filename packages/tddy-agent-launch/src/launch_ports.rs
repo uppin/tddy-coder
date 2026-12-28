@@ -30,7 +30,7 @@ use tddy_session_agents::session_agent_clone::HostedAgentClones;
 use tddy_session_agents::session_agent_inference::SessionAgentInferenceStore;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_task::TaskRegistry;
+use tddy_task::{TaskRegistry, Tasks};
 
 use crate::host_session_socket::HostSessionSockets;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;

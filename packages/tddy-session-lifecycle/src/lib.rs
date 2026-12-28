@@ -135,8 +135,3 @@ pub use tddy_tool_engine as tool_engine;
 pub mod test_util;
 
 pub use cli_session_manager::CliSessionManager;
-
-/// The `TaskRegistry` a daemon's services share, from the crate that creates it.
-pub fn task_registry(manager: &CliSessionManager) -> tddy_task::TaskRegistry {
-    manager.task_registry()
-}
