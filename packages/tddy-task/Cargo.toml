@@ -17,6 +17,9 @@ tddy-task-idle = { path = "idle" }
 # The task's stateful value types (status, handle, channels, log, capture), a library part so
 # the `:api` and the port's contract can name them without the registry.
 tddy-task-handle = { path = "handle" }
+# The terminal capture and its recording, a library part so the terminal crates need no edge onto
+# the registry.
+tddy-task-terminal = { path = "terminal" }
 # The `Tasks` port and its in-memory fake, a contract part: the registry implements the port, and
 # the wiring crates hand it to the callers that hold the trait.
 tddy-task-contract = { path = "contract" }

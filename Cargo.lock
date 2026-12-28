@@ -15442,6 +15442,7 @@ dependencies = [
  "tddy-task-contract",
  "tddy-task-handle",
  "tddy-task-idle",
+ "tddy-task-terminal",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -15461,11 +15462,11 @@ dependencies = [
 name = "tddy-task-handle"
 version = "0.1.0"
 dependencies = [
- "avt",
  "bytes",
  "log",
  "regex",
  "tddy-fs-contract",
+ "tddy-task-terminal",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
@@ -15475,6 +15476,15 @@ dependencies = [
 [[package]]
 name = "tddy-task-idle"
 version = "0.1.0"
+
+[[package]]
+name = "tddy-task-terminal"
+version = "0.1.0"
+dependencies = [
+ "avt",
+ "tddy-fs-contract",
+ "tokio",
+]
 
 [[package]]
 name = "tddy-tauri-rpc"
