@@ -19,15 +19,13 @@ impl activity_hub::DemoVmState {
         self.rpc_activity.record();
         let github_user = (self.user_resolver)(&req.session_token)
             .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
-        let os_user = &self
-            .config
+        self.config
             .os_user_for_github(&github_user)
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
-        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            os_user,
-            Some(&self.tddy_data_dir),
-        )
-        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+        // The daemon's data root is configured, so it is the user's sessions base as it stands:
+        // `sessions_base_for_user(_, Some(dir))` answers `dir` itself. Naming the configured
+        // root takes neither the session-activity re-export nor the kernel's implementation.
+        let sessions_base = self.tddy_data_dir.clone();
         validate_session_id_segment(&req.session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);

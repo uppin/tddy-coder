@@ -70,8 +70,8 @@ fn cursor_post_tool_use_failure_maps_to_an_error_post_for_the_tools_id() {
     let stdin_json = r#"{"hook_event_name":"postToolUseFailure","tool_name":"Shell","tool_input":{"command":"npm test"},"tool_use_id":"tool-9","error_message":"Command timed out after 30s","failure_type":"timeout","duration":5000,"is_interrupt":false}"#;
 
     // When
-    let req = map("postToolUseFailure", stdin_json)
-        .expect("postToolUseFailure must produce a request");
+    let req =
+        map("postToolUseFailure", stdin_json).expect("postToolUseFailure must produce a request");
 
     // Then
     assert_eq!(req.event, "PostToolUse");
