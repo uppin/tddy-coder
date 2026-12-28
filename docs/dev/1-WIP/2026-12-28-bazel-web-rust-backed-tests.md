@@ -6,7 +6,7 @@
 **Complexity**: 4 — LiveKit, two Rust binaries, a flaky start to explain
 **Snapshot mode:** full
 **Streak:** `#bazel-web` 5/7
-**PR:** not open yet, `test(web): the web tests that start Rust programs take them from the same Bazel build (#bazel-web 5/7)`
+**PR:** [#1526](https://github.com/uppin/tddy-coder/pull/1526), `test(web): the web tests that start Rust programs take them from the same Bazel build (#bazel-web 5/7)`
 
 ## Initial Discovery
 
@@ -27,10 +27,10 @@
 - [x] Record initial discovery
 - [x] Create/update PRD documentation
 - [x] Create changeset
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] Implement production code making tests pass
 - [ ] `scripts/run-ci-script-checks.sh script-tests` and `generated-code` pass
 - [ ] Measured runner cost and time in the PR's `## Decisions`
