@@ -190,20 +190,18 @@ impl DaemonCodingAgentLauncher {
         let relay_dir = tddy_data_dir.join(RELAY_SOCKET_DIR);
         let headless_dir = tddy_data_dir.join(HEADLESS_DIR);
         let headless_config = config.clone();
-        let coding_agents = host_coding_agents(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            &tddy_data_dir,
-        );
+        let coding_agents = host_coding_agents(&fs, &tddy_data_dir);
         let supervisor_socket = match spawn_backend {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
                 Some(socket_path)
             }
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker => None,
         };
+        let route_fs = std::sync::Arc::clone(&fs);
         let route = route_from_vault(
             move |token| {
                 tddy_agent_launch::session_acting_identity::SessionAccountAccess::new(
-                    &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                    &route_fs,
                     vaults.clone(),
                     Arc::clone(&user_resolver),
                     token,
@@ -249,6 +247,7 @@ impl DaemonCodingAgentLauncher {
         route: RouteResolver,
         tool_server: ToolServerResolver,
     ) -> Self {
+        let coding_agents = tddy_agent_launch::host_coding_agents::no_coding_agents(&fs);
         Self {
             fs,
             drop,
@@ -257,9 +256,7 @@ impl DaemonCodingAgentLauncher {
             relay: None,
             headless: None,
             approval_routes: None,
-            coding_agents: tddy_agent_launch::host_coding_agents::no_coding_agents(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            ),
+            coding_agents,
             coding_agents_error: None,
         }
     }
@@ -649,7 +646,7 @@ mod tests {
         );
         crate::test_util::coding_agents_with_binaries(
             &tddy_fs_testing::disk_fs(),
-            tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+            tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[
                 ("claude-acp", claude.as_path()),
                 ("codex-acp", codex_acp.as_path()),

@@ -64,6 +64,7 @@ impl DaemonSessionHost {
             fs: std::sync::Arc::clone(&self.fs),
             shells: Arc::clone(&shells),
             main: TmuxMainReattach::new(
+                std::sync::Arc::clone(&self.fs),
                 Arc::clone(&self.cli_manager),
                 self.launch_coding_agents(),
                 self.tddy_data_dir.clone(),

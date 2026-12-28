@@ -65,7 +65,9 @@ impl RecordingLauncher {
                 ))
             }),
         )
-        .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents());
+        .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents(
+            &tddy_fs_testing::disk_fs(),
+        ));
         Arc::new(Self {
             launches: Mutex::new(Vec::new()),
             served: Mutex::new(Vec::new()),

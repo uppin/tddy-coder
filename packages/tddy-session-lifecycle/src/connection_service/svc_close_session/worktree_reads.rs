@@ -145,10 +145,7 @@ pub(super) async fn remove_conversation_worktree_without_base_for_user(
     session_worktree: &Path,
     root: &Path,
 ) -> Result<String, String> {
-    if let Some(shell) = supervised_shell_for_user(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-        os_user,
-    ) {
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         let repo_str = session_worktree
             .to_str()
             .ok_or_else(|| format!("{} is not valid UTF-8", session_worktree.display()))?;

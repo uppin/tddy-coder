@@ -171,7 +171,7 @@ fn a_service_with_a_notification_stream(sessions_base: PathBuf) -> DaemonSession
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&a_config_for_two_operators()),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(tddy_fs_testing::disk_fs())),
-tddy_session_lifecycle::test_util::builtin_coding_agents(),
+tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
 )
     .with_session_notification_bus(Arc::new(bus))
 }

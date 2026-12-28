@@ -92,6 +92,7 @@ impl ProjectRpcHandler {
         let repo_root = PathBuf::from(&row.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git()?,
+            &self.fs,
             &projects_dir,
             &row.project_id,
             &repo_root,

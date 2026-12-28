@@ -158,6 +158,7 @@ impl DaemonSessionHost {
                 ),
             ),
             main_reattach: Arc::new(TmuxMainReattach::new(
+                std::sync::Arc::clone(&self.fs),
                 Arc::clone(&self.cli_manager),
                 self.coding_agents.clone(),
                 self.tddy_data_dir.clone(),
@@ -214,6 +215,7 @@ impl DaemonSessionHost {
 /// Single-flight per session: concurrent first accesses wait on one lock, and the second finds the
 /// main the first attached.
 pub(super) struct TmuxMainReattach {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: Arc<CliSessionManager>,
     /// The coding agents this daemon installed: what a record is re-attached as.
     coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
@@ -229,6 +231,7 @@ pub(super) struct TmuxMainReattach {
 
 impl TmuxMainReattach {
     pub(super) fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         manager: Arc<CliSessionManager>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
         tddy_data_dir: PathBuf,
@@ -236,6 +239,7 @@ impl TmuxMainReattach {
         target_shells: Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>,
     ) -> Self {
         TmuxMainReattach {
+            fs,
             manager,
             coding_agents,
             tddy_data_dir,
@@ -281,7 +285,7 @@ impl TmuxMainReattach {
             } else {
                 self.serve_agent_tool_socket_of(os_user, session_id).await;
                 tddy_agent_launch::claude_cli_tmux::reattach_recorded_main(
-                    &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                    &self.fs,
                     &self.manager,
                     Some(&*self.coding_agents),
                     &self.tddy_data_dir,

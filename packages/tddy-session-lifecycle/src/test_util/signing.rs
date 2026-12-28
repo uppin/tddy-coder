@@ -114,7 +114,7 @@ pub fn signing_test_host_as(
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
-        builtin_coding_agents(),
+        builtin_coding_agents(&fs),
     )
     .with_session_tokens(tokens);
     (host, credentials)

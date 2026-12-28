@@ -312,9 +312,11 @@ impl DaemonStackTools {
                     fs: std::sync::Arc::clone(&self.fs),
                     source: crate::work_queue::land::GitEnvSource {
                         fs: std::sync::Arc::clone(&self.fs),
-                        identity: self
-                            .armer
-                            .identity(self.vaults.clone(), self.user_resolver.clone()),
+                        identity: self.armer.identity(
+                            &self.fs,
+                            self.vaults.clone(),
+                            self.user_resolver.clone(),
+                        ),
                         github_cli: self.github_cli.clone(),
                         clients: Arc::clone(&self.github),
                         terminals: self.terminals.clone(),

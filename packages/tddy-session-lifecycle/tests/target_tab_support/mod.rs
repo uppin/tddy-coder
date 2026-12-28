@@ -119,7 +119,7 @@ fn a_session_host(
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             terminals,
-            tddy_session_lifecycle::test_util::builtin_coding_agents(),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         )
         .with_tab_target_shell(target_shells),
     )

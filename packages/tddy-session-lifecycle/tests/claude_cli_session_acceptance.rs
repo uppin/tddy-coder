@@ -130,7 +130,7 @@ allowed_tools:
         DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new(stub_binary))],
     );
     (dir, (config, agents))
@@ -469,7 +469,7 @@ async fn claude_cli_session_enrichment_reads_from_metadata() {
     let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new("/bin/cat"))],
     );
 
@@ -628,7 +628,7 @@ async fn claude_cli_start_session_requires_model() {
     let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", std::path::Path::new("/bin/cat"))],
     );
     let service = minimal_service((config, agents), sessions_tmp.path().to_path_buf());

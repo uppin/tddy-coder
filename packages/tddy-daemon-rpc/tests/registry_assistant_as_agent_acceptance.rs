@@ -213,7 +213,7 @@ async fn a_daemon_with_a_registry() -> Harness {
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_session_lifecycle::test_util::builtin_coding_agents(),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         )
         .with_model_registry(Arc::clone(&store)),
     );

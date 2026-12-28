@@ -32,7 +32,6 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # by this crate.
 tddy-actions = { path = "../tddy-actions" }
 tddy-core = { path = "../tddy-core" }
-tddy-fs = { path = "../tddy-fs" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # An orchestrator's own session files (`WriteSessionFile`, `#orchestra` 3/9).

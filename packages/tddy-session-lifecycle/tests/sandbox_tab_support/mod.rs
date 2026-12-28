@@ -79,7 +79,7 @@ pub async fn a_sandboxed_session_running_agents() -> SandboxedTabDaemon {
     let stubs = tempfile::tempdir().unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[
             (
                 "claude",
@@ -117,7 +117,7 @@ pub fn an_unsandboxed_session() -> SandboxedTabDaemon {
 fn a_daemon_over_the_session(sandboxed: bool) -> SandboxedTabDaemon {
     a_daemon_over_the_session_with(
         sandboxed,
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
 }
 

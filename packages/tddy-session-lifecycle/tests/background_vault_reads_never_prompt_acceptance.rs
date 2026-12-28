@@ -141,7 +141,7 @@ fn a_host_with_a_vault_settle(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_trunk_watch(
         Arc::new(SessionNotificationBus::new()),

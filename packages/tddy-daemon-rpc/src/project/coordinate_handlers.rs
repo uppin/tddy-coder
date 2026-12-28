@@ -114,6 +114,7 @@ impl ProjectRpcHandler {
             let repo_root = PathBuf::from(&p.main_repo_path);
             let default_remote = entries::resolve_default_remote_or_empty(
                 &crate::resolved_git()?,
+                &self.fs,
                 &projects_dir,
                 &p.project_id,
                 &repo_root,
@@ -242,6 +243,7 @@ impl ProjectRpcHandler {
         let repo_root = PathBuf::from(&project.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git()?,
+            &self.fs,
             &projects_dir,
             &project.project_id,
             &repo_root,
@@ -328,6 +330,7 @@ impl ProjectRpcHandler {
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git()?,
+            &self.fs,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -437,6 +440,7 @@ impl ProjectRpcHandler {
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git()?,
+            &self.fs,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -481,7 +485,7 @@ impl ProjectRpcHandler {
         let timeout = self.config.spawn_worker_request_timeout();
         let (branches, remote) = as_user_project_git::list_project_branches_as_user(
             &crate::resolved_git()?,
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             os_user,
             timeout,
             &projects_dir,

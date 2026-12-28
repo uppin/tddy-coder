@@ -337,7 +337,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     );
 
     // Daemon B's discovery participant: bare instance id, publishes the advertisement A discovers.
@@ -395,7 +395,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     );
 
     tokio::time::timeout(Duration::from_secs(45), async {

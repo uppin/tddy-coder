@@ -81,9 +81,11 @@ fn new_connection_service(
 /// # Panics
 /// When the built-in specs do not load, which no build passes.
 #[must_use]
-pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
+pub fn builtin_coding_agents(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     tddy_agent_launch::host_coding_agents::host_coding_agents(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")
@@ -196,7 +198,7 @@ pub fn test_host_with_config(
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
-        builtin_coding_agents(),
+        builtin_coding_agents(&fs),
     )
 }
 

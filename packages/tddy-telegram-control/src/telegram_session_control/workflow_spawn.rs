@@ -236,6 +236,7 @@ impl TelegramWorkflowSpawn {
                 &project,
                 &self.os_user,
                 &tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::clone(&self.fs)),
+                &self.fs,
             ),
         })
     }
@@ -403,24 +404,23 @@ pub(super) fn telegram_git_environment(
     project: &ProjectData,
     os_user: &str,
     github_cli: &tddy_host_service::GithubCli,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> Vec<(String, String)> {
     if !project.local_gh {
         return Vec::new();
     }
-    SessionAccountAccess::none(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-    )
-    .with_github_cli(github_cli.clone())
-    .project_session_identity(
-        // Names the start in the log lines the resolution writes; a Telegram start has no
-        // session id yet.
-        &format!("telegram start of project {}", project.project_id),
-        Some(ProjectGithub::LocalGh {
-            os_user,
-            git_url: &project.git_url,
-        }),
-    )
-    .git_environment
+    SessionAccountAccess::none(fs)
+        .with_github_cli(github_cli.clone())
+        .project_session_identity(
+            // Names the start in the log lines the resolution writes; a Telegram start has no
+            // session id yet.
+            &format!("telegram start of project {}", project.project_id),
+            Some(ProjectGithub::LocalGh {
+                os_user,
+                git_url: &project.git_url,
+            }),
+        )
+        .git_environment
 }
 
 /// What a Telegram-started session's chat is told when its project acts as a GitHub account: that
@@ -531,6 +531,7 @@ mod local_gh_tests {
             &a_local_gh_project_assigned_cloudflare(),
             &os_user,
             &tddy_host_service::GithubCli::at(gh),
+            &tddy_fs_testing::disk_fs(),
         )
         .into_iter()
         .map(|(k, v)| format!("{k}={v}"))

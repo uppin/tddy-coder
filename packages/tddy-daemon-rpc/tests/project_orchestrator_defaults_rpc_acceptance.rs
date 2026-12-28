@@ -198,7 +198,7 @@ fn a_daemon_holding_the_project() -> ADaemonHoldingTheProject {
         ),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ));
 
     ADaemonHoldingTheProject { service, data_dir }

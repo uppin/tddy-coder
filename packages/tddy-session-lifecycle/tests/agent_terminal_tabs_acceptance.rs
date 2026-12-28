@@ -101,7 +101,7 @@ async fn a_daemon_with_a_running_session() -> AgentTabDaemon {
     let (config_dir, config) = a_config();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),
-        tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[
             ("muse", &muse.binary),
             ("opencode", &opencode.binary),

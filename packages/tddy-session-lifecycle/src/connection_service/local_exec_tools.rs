@@ -306,7 +306,7 @@ impl LocalExecTools {
         reason: &str,
     ) -> ExecuteToolResponse {
         let rebuilt = match workspace_session::workspace_sandbox_spec(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             sessions_base,
             &req.session_id,
         ) {

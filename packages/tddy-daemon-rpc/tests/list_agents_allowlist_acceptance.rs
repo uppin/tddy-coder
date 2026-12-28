@@ -53,7 +53,7 @@ fn service_with_config(config: DaemonConfig, sessions_base: PathBuf) -> TestDaem
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 

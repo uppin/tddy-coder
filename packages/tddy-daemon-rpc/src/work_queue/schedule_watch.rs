@@ -58,23 +58,15 @@ impl Armer {
     /// vault, which needs no token at all.
     pub(crate) fn identity(
         &self,
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         vaults: Option<Arc<tddy_credentials::SessionVaults>>,
         resolver: tddy_daemon_kernel::SessionUserResolver,
     ) -> tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess
     {
         use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
         match self {
-            Self::Caller(token) => SessionAccountAccess::new(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-                vaults,
-                resolver,
-                token,
-            ),
-            Self::Signed { user, .. } => SessionAccountAccess::for_subject(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-                vaults,
-                &user.login,
-            ),
+            Self::Caller(token) => SessionAccountAccess::new(fs, vaults, resolver, token),
+            Self::Signed { user, .. } => SessionAccountAccess::for_subject(fs, vaults, &user.login),
         }
     }
 

@@ -112,7 +112,7 @@ fn a_daemon_out_of_its_common_room() -> ADaemon {
         tddy_daemon_livekit::peer_routing::peer_routing_over(&config, Some(discovery)),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     );
     ADaemon {
         host: Arc::new(host),

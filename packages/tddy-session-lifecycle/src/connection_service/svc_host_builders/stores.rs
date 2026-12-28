@@ -61,11 +61,9 @@ pub(super) fn build_host_stores(
         );
     let task_registry = cli_manager.task_registry();
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
-    let host_session_sockets =
-        Arc::new(super::super::host_session_socket::HostSessionSockets::new(
-            tddy_stdio::framing(),
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-        ));
+    let host_session_sockets = Arc::new(
+        super::super::host_session_socket::HostSessionSockets::new(tddy_stdio::framing(), &fs),
+    );
     // Built here rather than inline below because the roster store reads it: an entry's
     // `clone_state` is the state of the checkout serving it, and two stores would let a roster
     // report READY for a clone nobody built.

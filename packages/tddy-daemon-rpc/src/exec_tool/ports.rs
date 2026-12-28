@@ -374,7 +374,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         )?;
         let result_json = run_conversation_worktree_op(
             &crate::resolved_git()?,
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             &worktree_root,
             &req.session_id,
             &req.conversation_id,

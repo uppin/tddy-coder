@@ -147,7 +147,7 @@ allowed_tools:
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_credential_vaults(vaults)
     .with_host_session_stop_watch_interval(std::time::Duration::from_millis(50))

@@ -167,7 +167,7 @@ fn a_daemon(os_user: &str, tddy_data_dir: PathBuf) -> TestDaemon {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     ))
 }
 

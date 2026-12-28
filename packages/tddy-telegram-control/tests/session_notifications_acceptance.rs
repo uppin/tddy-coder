@@ -168,7 +168,7 @@ fn a_service_with_both_subscribers(
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_session_notification_bus(Arc::new(bus))
 }

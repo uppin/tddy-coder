@@ -305,7 +305,11 @@ impl WorkQueueRpcHandler {
     /// straight through their vault, which needs no token at all.
     pub(super) fn git_env_source_for(&self, armer: &Armer) -> GitEnvSource {
         GitEnvSource {
-            identity: armer.identity(self.credential_vaults.clone(), self.user_resolver.clone()),
+            identity: armer.identity(
+                &self.fs,
+                self.credential_vaults.clone(),
+                self.user_resolver.clone(),
+            ),
             github_cli: self.github_cli.clone(),
             fs: std::sync::Arc::clone(&self.fs),
             clients: std::sync::Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::clone(

@@ -45,7 +45,7 @@ impl DaemonSessionHost {
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
         let result_json = run_conversation_worktree_op(
             &git,
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             &worktree_root,
             &req.session_id,
             &req.conversation_id,

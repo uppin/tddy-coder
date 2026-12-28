@@ -64,6 +64,7 @@ impl ProjectRpcHandler {
             Ok(git) => {
                 entries::resolve_default_remote_or_empty(
                     &git,
+                    &self.fs,
                     &caller.projects_dir,
                     &row.project_id,
                     &PathBuf::from(&row.main_repo_path),

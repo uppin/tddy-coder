@@ -152,7 +152,7 @@ impl DaemonSessionHost {
         for session_id in &picked {
             let session_dir = unified_session_dir_path(&self.tddy_data_dir, session_id);
             match StopTarget::resolve(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &self.cli_manager,
                 &self.sandbox_manager,
                 // Only a local tmux run's pane needs its OS user, and tmux-run sessions are
@@ -187,13 +187,14 @@ impl DaemonSessionHost {
             .into_iter()
             .map(|(session_id, session_dir, target)| {
                 let cli = Arc::clone(&self.cli_manager);
+                let fs = std::sync::Arc::clone(&self.fs);
                 async move {
                     spawn_termination(
                         registry,
                         &session_id,
                         StopCause::Shutdown,
                         TerminateAgent {
-                            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                            fs,
                             target,
                             grace,
                             cli,

@@ -52,7 +52,6 @@ tddy-metrics = { path = "../tddy-metrics" }
 tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-service = { path = "../tddy-service" }
-tddy-fs = { path = "../tddy-fs" }
 # `#fs-port`: socket dirs, conversation listings and session-dir scans go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-task = { path = "../tddy-task" }
@@ -132,11 +131,11 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+# `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The suites' `ToolHost` fixture (`a_tool_host`), and the factory `test_util::coding_agents_with_binaries` is handed.
 tddy-actions-testing = { path = "../tddy-actions/testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
-# `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
 # `usage_context_acceptance` reads back the context a launch records (`#usage-binding 2/5`).

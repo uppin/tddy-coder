@@ -1793,11 +1793,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P461",
-      "from": "tddy-daemon-rpc",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P462",
       "from": "tddy-daemon-rpc",
       "to": "tddy-git-exec"
@@ -1928,11 +1923,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P527",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P528",
       "from": "tddy-session-lifecycle",
       "to": "tddy-git-exec"
@@ -1986,11 +1976,6 @@
       "row": "P553",
       "from": "tddy-supervisor",
       "to": "tddy-stdio"
-    },
-    {
-      "row": "P556",
-      "from": "tddy-telegram-control",
-      "to": "tddy-fs"
     },
     {
       "row": "P557",

@@ -155,7 +155,7 @@ fn a_workspace_service_with_cap(max_attachment_bytes: u64) -> Fixture {
                 tddy_fs_testing::disk_fs(),
             ),
         ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
     .with_staging_base_dir(staging_tmp.path().to_path_buf());
 
