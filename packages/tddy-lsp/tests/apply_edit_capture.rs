@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, LspService};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// The command the fake server implements by asking the client to apply two edits.
 const TWO_EDIT_COMMAND: &str = "fake.extract";
@@ -61,7 +61,7 @@ async fn a_server_answering_from(code_actions: &Path) -> Arc<LspService> {
     ];
     let mut allow = LspAllowList::new();
     allow.allow(language.clone(), spec);
-    LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
         .get_or_spawn(LspKey {
             root: PathBuf::from("/workspace"),
             language,

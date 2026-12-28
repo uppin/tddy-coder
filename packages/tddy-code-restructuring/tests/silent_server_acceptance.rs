@@ -31,7 +31,7 @@ use tddy_code_restructuring::{
 };
 use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;
 
 /// More hovers than any test will ask: a ready index that never types the position.
@@ -134,7 +134,7 @@ async fn a_client_on_a_fake_started_with(root: &Path, args: &[&str]) -> Arc<LspC
     spec.args = args.iter().map(|arg| arg.to_string()).collect();
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let service = registry
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),

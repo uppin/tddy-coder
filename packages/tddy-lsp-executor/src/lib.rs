@@ -20,18 +20,18 @@ use tddy_lsp::{
     language_for_target_type, Diagnostic, DocumentSource, LanguageId, Location, LspAllowList,
     LspKey, LspRegistry, LspService, Position, Range, SymbolInfo,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
-/// Register a process-global executor over `allow`, sharing `task_registry` (so LSP
+/// Register a process-global executor over `allow`, sharing `tasks` (so LSP
 /// servers appear as ordinary tasks) and reaping servers idle past `idle_timeout`.
 /// Returns the underlying [`LspRegistry`] so the caller can drive an idle-reaper loop.
 pub fn register(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    task_registry: TaskRegistry,
+    tasks: std::sync::Arc<dyn Tasks>,
     allow: LspAllowList,
     idle_timeout: Duration,
 ) -> LspRegistry {
-    let executor = TddyLspExecutor::with_fs(allow, task_registry, idle_timeout, fs);
+    let executor = TddyLspExecutor::with_fs(allow, tasks, idle_timeout, fs);
     let registry = executor.registry();
     register_lsp_executor(Arc::new(executor));
     registry
@@ -46,15 +46,15 @@ pub struct TddyLspExecutor {
 }
 
 impl TddyLspExecutor {
-    /// Build an executor over `allow`, spawning servers on `task_registry`, reading build targets
+    /// Build an executor over `allow`, spawning servers on `tasks`, reading build targets
     /// and documents through `fs`.
     pub fn with_fs(
         allow: LspAllowList,
-        task_registry: TaskRegistry,
+        tasks: std::sync::Arc<dyn Tasks>,
         idle_timeout: Duration,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        let registry = LspRegistry::new(allow.clone(), task_registry, idle_timeout);
+        let registry = LspRegistry::new(allow.clone(), tasks, idle_timeout);
         Self {
             allow,
             registry,
@@ -286,6 +286,7 @@ fn symbol_json(s: &SymbolInfo) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_task_contract::MemTasks;
 
     /// A throwaway repo dir holding a single `BUILD.yaml`, cleaned up on drop.
     struct TempRepo {
@@ -320,7 +321,7 @@ mod tests {
     fn rust_executor() -> TddyLspExecutor {
         TddyLspExecutor::with_fs(
             LspAllowList::rust_only(),
-            TaskRegistry::new(),
+            std::sync::Arc::new(MemTasks::new()),
             Duration::from_secs(60),
             tddy_fs_testing::disk_fs(),
         )

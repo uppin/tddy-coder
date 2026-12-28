@@ -11,7 +11,7 @@ use std::time::Duration;
 use tddy_core::toolcall::lsp::{LspExecutor, LspQuery};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList};
 use tddy_lsp_executor::TddyLspExecutor;
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -74,7 +74,7 @@ async fn two_targets_in_one_workspace_share_one_server_and_resolve_queries() {
     let repo_path = repo.path().to_path_buf();
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, LaunchSpec::new(fake_lsp_program()));
-    let tasks = TaskRegistry::new();
+    let tasks: std::sync::Arc<dyn tddy_task_api::api::Tasks> = std::sync::Arc::new(MemTasks::new());
     let executor = Arc::new(TddyLspExecutor::with_fs(
         allow,
         tasks.clone(),

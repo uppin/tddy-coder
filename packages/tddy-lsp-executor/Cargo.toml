@@ -25,6 +25,8 @@ tddy-core = { path = "../tddy-core" }
 tddy-index-daemon = { path = "../tddy-index-daemon" }
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-build = { path = "../tddy-build" }
+# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
+# re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
 log = "0.4"
 serde_json = "1"
@@ -36,6 +38,8 @@ tonic = "0.12"
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# The in-memory fake of the `Tasks` port the shared-server test runs its servers through.
+tddy-task-contract = { path = "../tddy-task/contract" }
 # A fake `code_index` server over an AF_UNIX socket, dialled the way the daemon dials the real one.
 hyper-util = { version = "0.1", features = ["tokio"] }
 pretty_assertions = { workspace = true }

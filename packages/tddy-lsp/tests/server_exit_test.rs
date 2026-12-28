@@ -13,7 +13,7 @@ use std::time::Duration;
 use serde_json::json;
 use tddy_lsp::client::{LspClient, NotificationEvent};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspError, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// Longer than any test waits, so that a request ends only because the client ended it.
 const A_PATIENT_CALLER: Duration = Duration::from_secs(300);
@@ -36,7 +36,7 @@ async fn a_started_server() -> AStartedServer {
     )));
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
-    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60));
     let client = registry
         .get_or_spawn(LspKey {
             root: std::env::temp_dir(),

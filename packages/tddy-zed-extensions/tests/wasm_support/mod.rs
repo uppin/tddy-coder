@@ -7,8 +7,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use std::sync::Arc;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspError, LspKey, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tddy_zed_extensions::{
     ExtensionLanguage, ExtensionManifest, ExtensionSettings, ExtensionSource, ExtensionsDir, Index,
     IndexEntry, LibEntry, LibKind, NoServerCommand, ServerChoice, WasmWorktree,
@@ -220,7 +221,7 @@ pub async fn the_server_started_by(launch: LaunchSpec, root: &Path) -> Result<()
     let language = LanguageId::new("demo-toml");
     let mut allow = LspAllowList::new();
     allow.allow(language.clone(), launch);
-    LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60))
+    LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
         .get_or_spawn(LspKey {
             root: root.to_path_buf(),
             language,
