@@ -53,6 +53,7 @@ pub(super) fn prepare_jail_dirs(
 pub(super) fn prepare_jail_context_dir(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
     // The context-file allow-list the jail is served: its agent's spec `context_globs`,
     // resolved by the caller from the session's type.
     globs: &[String],
@@ -67,26 +68,36 @@ pub(super) fn prepare_jail_context_dir(
         .iter()
         .map(|(_, tools)| tools.iter().map(String::as_str).collect())
         .collect();
-    let replacements: Vec<tddy_sandbox::SubagentReplacement<'_>> = replacement_pairs
+    let replacements: Vec<tddy_sandbox_api::api::SubagentReplacement<'_>> = replacement_pairs
         .iter()
         .zip(replacement_refs.iter())
-        .map(|((name, _), refs)| tddy_sandbox::SubagentReplacement {
-            name,
-            replaced: refs,
-        })
+        .map(
+            |((name, _), refs)| tddy_sandbox_api::api::SubagentReplacement {
+                name,
+                replaced: refs,
+            },
+        )
         .collect();
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
-    let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
+    let staging = tempfile::tempdir().map_err(|e| Status::internal(e.to_string()))?;
+    tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
         git,
         fs,
+        staging.path(),
         worktree_path,
         &replacements,
         &glob_refs,
         guidance_files,
+        context_dirs,
     )
     .map_err(Status::internal)?;
-    tddy_daemon_sandbox::sandbox_session::copy_dir_all(fs, ctx.path(), context_dir)
-        .map_err(Status::internal)?;
+    tddy_daemon_sandbox::sandbox_session::copy_dir_all(
+        fs,
+        staging.path(),
+        context_dir,
+        context_dirs,
+    )
+    .map_err(Status::internal)?;
     Ok(())
 }
 

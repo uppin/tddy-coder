@@ -38,6 +38,8 @@ struct ASandboxedSession {
     host_home: PathBuf,
     coding_agents: HostCodingAgents,
     fs: std::sync::Arc<dyn tddy_fs_testing::Fs>,
+    /// The sandbox ports the fixture's jails are planned with.
+    ports: std::sync::Arc<tddy_sandbox_api::api::SandboxPorts>,
     _dirs: Vec<tempfile::TempDir>,
 }
 
@@ -103,6 +105,7 @@ impl ASandboxedSession {
             coding_agents: &self.coding_agents,
             tddy_home: &self.tddy_home,
             host_home: &self.host_home,
+            sandbox_ports: &self.ports,
         }
     }
 

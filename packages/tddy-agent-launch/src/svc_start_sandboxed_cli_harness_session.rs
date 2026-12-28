@@ -244,6 +244,7 @@ impl LaunchSessions {
         prepare_jail_context_dir(
             &self.git_program()?,
             &*self.fs,
+            &*self.sandbox_ports.context_dirs,
             &tddy_session_files::context_files::context_globs(
                 self.coding_agents
                     .agents()

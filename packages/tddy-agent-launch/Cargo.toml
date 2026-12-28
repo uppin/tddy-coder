@@ -9,6 +9,7 @@ description = "Agent session launch: the start, resume, relaunch and spawn paths
 local-model = ["tddy-semantic-index/local-model"]
 
 [dependencies]
+tempfile = "3"
 anyhow = "1"
 async-trait = "0.1"
 futures-util = "0.3"
@@ -83,6 +84,8 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
+tempfile = "3"
+tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
@@ -94,7 +97,6 @@ serde_yaml = "0.9"
 pretty_assertions = { workspace = true }
 # `start_keepalive`'s tests pause the clock to cross the keep-alive interval instantly.
 tokio = { version = "1", features = ["test-util"] }
-tempfile = "3"
 # A stand-in script a test execs is written without a write fd a sibling fork could hold.
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # `InMemoryShell`: the remote-shell port slot files and the pointer are written through in tests.

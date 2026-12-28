@@ -208,6 +208,7 @@ impl LaunchSessions {
         refresh_relaunch_context_dir(
             &self.git_program()?,
             &*self.fs,
+            &*self.sandbox_ports.context_dirs,
             worktree_path,
             agents,
             &context_dir,
