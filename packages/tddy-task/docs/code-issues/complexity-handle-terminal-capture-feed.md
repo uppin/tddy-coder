@@ -1,12 +1,13 @@
-# complexity: feed
+# complexity: handle/terminal_capture `feed`
 
-**Location:** `packages/tddy-task/src/terminal_capture.rs:505` — `feed`
+**Location:** `packages/tddy-task/handle/src/terminal_capture.rs:542` — `feed`
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
 **Metrics:** **54 lines** · **nesting depth 5** · 1 parameters · 9 branch/match lines · 1 early exits
 **Thresholds breached:** nesting 5 > 4 (`/analyze-clean-code`)
 **Restructure:** `extract_method` — `/code-restructuring` territory
 **Status:** Open — **unclaimed**
+**Moved:** 2026-12-28, PR #1471 (`#flat-ports` 1/16): the file left `packages/tddy-task/src/terminal_capture.rs` for the new `tddy-task-handle` library part; `feed` is byte-identical, now at line 542. The finding is elsewhere, not gone
 **Verified:** ⚠ **not hand-verified** — metrics are machine-measured and re-derivable; the finding itself has not been read by a person
 
 ## Measurement history
@@ -16,6 +17,7 @@
 | 2026-09-18 | 54 | 5 | 9 | 1 | first detection |
 | 2026-10-25 | 54 | 5 | 9 | 1 | **unchanged** in PR #760 (`#term-snapshot` 1/4), which widened the sniffer: the new keypad and DECSCUSR events went into `escape_event` and `finish_csi` beside `feed` rather than into it. Length and depth re-measured equal to `origin/master` |
 | 2026-12-13 | 54 | 5 | 9 | 1 | **unchanged** in #1230 (`#term-scroll` 2/2): the new `window_start_offset` method landed beside `replay_from`, and the window scan itself went into `terminal_capture/paging.rs`; `feed` is byte-identical to master |
+| 2026-12-28 | 54 | 5 | 9 | 1 | **moved** in #1471 (`#flat-ports` 1/16) with its byte-identical file to `packages/tddy-task/handle/src/terminal_capture.rs` (line 505 → 542). The finding is elsewhere, not gone |
 
 ## What the tool found
 
