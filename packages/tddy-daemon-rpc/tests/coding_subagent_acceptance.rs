@@ -73,6 +73,7 @@ impl RecordingLauncher {
         )
         .expect("write scenario");
         let daemons_own = DaemonCodingAgentLauncher::new(
+            tddy_fs_testing::disk_fs(),
             Arc::new(|_| Ok(None)),
             Arc::new(|launch| {
                 Ok((
@@ -264,7 +265,7 @@ impl ASession {
         let session_dir = unified_session_dir_path(sessions.path(), &session_id);
         std::fs::create_dir_all(&session_dir).expect("session dir");
         tddy_core::write_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             &a_session_metadata(&session_id, &worktree, self.managed),
         )
@@ -274,10 +275,11 @@ impl ASession {
         let launcher = RecordingLauncher::into(&launcher_dir, self.answers);
         let service = match self.with_launcher {
             true => test_service_with_coding_agent_launcher(
+                tddy_fs_testing::disk_fs(),
                 sessions.path().to_path_buf(),
                 launcher.clone(),
             ),
-            false => test_service(sessions.path().to_path_buf()),
+            false => test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf()),
         };
         CodingAgentSession {
             service,
@@ -517,11 +519,13 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("load config");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("load config");
     let tddy_home = tempfile::tempdir().expect("tddy home");
     let home = tddy_home.path().to_path_buf();
     let service = TestDaemon::from_host(
         tddy_session_lifecycle::connection_service::DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             Arc::new(move |_| Some(home.clone())),
             tddy_home.path().to_path_buf(),

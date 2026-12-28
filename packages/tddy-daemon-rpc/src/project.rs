@@ -35,6 +35,9 @@ pub struct ProjectRpcHandler {
     config: DaemonConfig,
     user_resolver: SessionUserResolver,
     tddy_data_dir: PathBuf,
+    /// The filesystem port every project-registry and session-directory read of the project RPCs
+    /// runs through, shared with the host.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     eligible_daemon_source: Arc<dyn EligibleDaemonSource>,
     clone_backend: CloneBackend,
     common_room_livekit_room: Option<CommonRoom>,
@@ -67,6 +70,7 @@ impl ProjectRpcHandler {
             config: host.config().clone(),
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
+            fs: host.fs(),
             eligible_daemon_source: host.eligible_daemon_source(),
             clone_backend: CloneBackend {
                 choice: host.spawn_backend(),

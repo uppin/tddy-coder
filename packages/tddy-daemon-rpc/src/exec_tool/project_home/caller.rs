@@ -11,12 +11,13 @@ use tddy_worktree_service::session_target::HomeCaller;
 /// The calling session and its project, when its record names an orchestrator role; anything else
 /// is refused.
 pub(in crate::exec_tool) fn orchestrator_caller(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     session_id: &str,
     tool_name: &str,
 ) -> Result<HomeCaller, Status> {
     let dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).map_err(|e| {
+    let metadata = tddy_core::read_session_metadata_on(&**fs, &dir).map_err(|e| {
         Status::permission_denied(format!(
             "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
         ))
@@ -39,17 +40,17 @@ pub(in crate::exec_tool) fn orchestrator_caller(
 /// ([`refuse_a_spawner_outside_its_own_sessions`]) is handed this role rather than re-reading it, so
 /// a record that changes or becomes unreadable between the two cannot widen the call.
 pub(super) fn project_home_caller(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     session_id: &str,
     tool_name: &str,
 ) -> Result<(HomeCaller, SessionToolRole), Status> {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
-            Status::permission_denied(format!(
-                "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
-            ))
-        })?;
+    let metadata = tddy_core::read_session_metadata_on(&**fs, &session_dir).map_err(|e| {
+        Status::permission_denied(format!(
+            "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
+        ))
+    })?;
     let role = session_tool_role(&metadata);
     match role {
         SessionToolRole::ProjectHome => {}
@@ -81,6 +82,7 @@ pub(super) fn project_home_caller(
 /// caller — `role` is the one [`project_home_caller`] admitted it with — or any other tool, passes:
 /// their scope is the project's, checked by the target resolver.
 pub(super) fn refuse_a_spawner_outside_its_own_sessions(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     home: &HomeCaller,
     role: SessionToolRole,
@@ -107,7 +109,7 @@ pub(super) fn refuse_a_spawner_outside_its_own_sessions(
     // Same host only: a child recorded on another host has no changeset here (see
     // docs/dev/todo/2026-10-29-spawner-read-scope-is-same-host-only.md).
     let started_by = match tddy_core::read_changeset_on(
-        &tddy_fs::DiskFs,
+        &**fs,
         &unified_session_dir_path(sessions_base, &target),
     ) {
         Ok(changeset) => changeset.orchestrator_session_id,
@@ -128,6 +130,7 @@ pub(super) fn refuse_a_spawner_outside_its_own_sessions(
 /// Append the call to the session's tool-call log, as the local runner does for every other tool.
 /// A failed write is logged and does not fail the call.
 pub(in crate::exec_tool) fn record_call(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     req: &ExecuteToolRequest,
     response: &ExecuteToolResponse,
@@ -146,11 +149,9 @@ pub(in crate::exec_tool) fn record_call(
             .unwrap_or_default()
             .as_millis() as u64,
     };
-    if let Err(e) = tddy_tool_engine::tool_call_log::append_tool_call_on(
-        &tddy_fs::DiskFs,
-        &session_dir,
-        &record,
-    ) {
+    if let Err(e) =
+        tddy_tool_engine::tool_call_log::append_tool_call_on(&**fs, &session_dir, &record)
+    {
         log::warn!(
             "tool_call_log: failed to persist project-home tool call for session {}: {}",
             req.session_id,
@@ -166,6 +167,8 @@ mod tests {
 
     #[test]
     fn an_unreadable_target_changeset_is_refused_as_unreadable_not_as_not_started() {
+        let fs: std::sync::Arc<dyn tddy_fs_contract::Fs> =
+            std::sync::Arc::new(tddy_fs_testing::DiskFs);
         let base = std::env::temp_dir().join(format!("tddy-caller-test-{}", std::process::id()));
         let target_dir = unified_session_dir_path(&base, "target-1");
         std::fs::create_dir_all(&target_dir).unwrap();
@@ -181,6 +184,7 @@ mod tests {
             ..Default::default()
         };
         let err = refuse_a_spawner_outside_its_own_sessions(
+            &fs,
             &base,
             &home,
             SessionToolRole::ConversationSpawner,

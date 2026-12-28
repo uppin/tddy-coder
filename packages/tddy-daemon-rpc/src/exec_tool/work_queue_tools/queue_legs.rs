@@ -32,8 +32,9 @@ impl DaemonStackTools {
         let refresh = self.refresh_through_inbox(&env, github).await;
         let refresh_error = refresh.err();
         // The store's locks are blocking.
+        let fs = std::sync::Arc::clone(&self.fs);
         let (answer, stack) = tokio::task::spawn_blocking(move || {
-            let answer = ops::status_answer(&env, refresh_error);
+            let answer = ops::status_answer(&fs, &env, refresh_error);
             let stack = env.stack();
             (answer, stack)
         })
@@ -83,7 +84,7 @@ impl DaemonStackTools {
         )
         .await;
         let repo_root = tddy_core::repo_root_for_session(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, queue_id),
         );
         let Ok(git) = crate::resolved_git() else {
@@ -164,17 +165,20 @@ impl DaemonStackTools {
         .await
         .map_err(|e| format!("the commit flow read failed to finish: {e}"))??;
         let trunk = tddy_work_queue::lineage::trunk_branch_of(&trunk_ref);
-        let site = flow::flow_site(flow::FlowInputs {
-            pull_requests: self.pull_requests.as_ref(),
-            os_user: &self.os_user,
-            sessions_base: &sessions_base,
-            queue_id: queue_id.as_deref().unwrap_or(&self.caller_session_id),
-            caller_session_id: &self.caller_session_id,
-            project_id: &project_id,
-            session_token: &self.session_token,
-            queue: &queue,
-            trunk,
-        })
+        let site = crate::work_queue::commit_flow::flow_site(
+            &self.fs,
+            flow::FlowInputs {
+                pull_requests: self.pull_requests.as_ref(),
+                os_user: &self.os_user,
+                sessions_base: &sessions_base,
+                queue_id: queue_id.as_deref().unwrap_or(&self.caller_session_id),
+                caller_session_id: &self.caller_session_id,
+                project_id: &project_id,
+                session_token: &self.session_token,
+                queue: &queue,
+                trunk,
+            },
+        )
         .await?;
         let reason = site.unavailable_reason.clone();
         match op {
@@ -211,6 +215,7 @@ impl DaemonStackTools {
         queue_id: &str,
     ) -> Result<std::collections::HashMap<String, (String, String)>, String> {
         let github = GithubSource {
+            fs: std::sync::Arc::clone(&self.fs),
             projects_dir: self.store.projects_dir().to_path_buf(),
             project_id: project_id.to_string(),
             os_user: self.os_user.clone(),
@@ -228,6 +233,7 @@ impl DaemonStackTools {
             .map(|record| record.stack)
             .map_err(|e| e.to_string())?;
         let ctx = ScheduleCtx {
+            fs: &self.fs,
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,
@@ -257,6 +263,7 @@ impl DaemonStackTools {
         let trunk = tddy_work_queue::lineage::trunk_branch_of(&trunk_ref);
         let queue_id = env.queue_id.clone();
         let ctx = ScheduleCtx {
+            fs: &self.fs,
             store: &env.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,
@@ -302,7 +309,9 @@ impl DaemonStackTools {
             // `#workqueue` 14/14: what is already met fires now, and the queue is watched from here on.
             crate::work_queue::schedule_watch::after_arming(
                 crate::work_queue::schedule_watch::WatchInputs {
+                    fs: std::sync::Arc::clone(&self.fs),
                     source: crate::work_queue::land::GitEnvSource {
+                        fs: std::sync::Arc::clone(&self.fs),
                         identity: self
                             .armer
                             .identity(self.vaults.clone(), self.user_resolver.clone()),
@@ -355,7 +364,7 @@ impl DaemonStackTools {
             )
             .map_err(|status| status.message().to_string())?;
         let views = tddy_work_queue::inbox_reads::assemble_views_through_inbox(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &inputs.planner_dir,
             &env.sessions_base,
             &inputs.stack,

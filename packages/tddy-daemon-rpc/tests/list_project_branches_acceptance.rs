@@ -86,7 +86,7 @@ repos_base_path: "{repos}"
             ),
         )
         .unwrap();
-        DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
     }
 
     fn daemon_for(&self, github_user: &'static str) -> TestDaemon {
@@ -100,6 +100,7 @@ repos_base_path: "{repos}"
         let eligible: Arc<dyn EligibleDaemonSource> =
             Arc::new(LocalOnlyEligibleDaemonSource::for_config(&config));
         TestDaemon::from_host(DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             tddy_data_dir,

@@ -45,6 +45,9 @@ fn vault_gate_of(op: &WorkQueueOp) -> Option<(&'static str, tddy_accounts::Vault
 
 /// [`WorkQueueToolPort`] over this host's stacks, for one caller.
 pub(in crate::exec_tool) struct DaemonStackTools {
+    /// The filesystem port every session-directory, changeset and project read of this
+    /// handler runs through, shared with the daemon that serves it.
+    pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
     /// This host's stacks, `<sessions base>/projects/<project_id>/stacks/<queue_id>.yaml`.
     pub(super) store: WorkQueueStore,
     /// The caller's sessions, where a node's child session is read.
@@ -102,7 +105,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         queue_id: &str,
     ) -> Result<WorkQueueAccess, String> {
         tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             &self.sessions_base,
             caller,
             queue_id,
@@ -117,6 +120,7 @@ impl WorkQueueToolPort for DaemonStackTools {
             sessions_base: self.sessions_base.clone(),
         };
         let github = GithubSource {
+            fs: std::sync::Arc::clone(&self.fs),
             projects_dir: self.store.projects_dir().to_path_buf(),
             project_id: scope.project_id.clone(),
             os_user: self.os_user.clone(),
@@ -154,7 +158,7 @@ impl WorkQueueToolPort for DaemonStackTools {
                 max_attachment_bytes: self.max_attachment_bytes,
             };
             let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
-            return item_file_ops::run(&git, &env, &files, op).await;
+            return item_file_ops::run(&self.fs, &git, &env, &files, op).await;
         }
         // A locked vault is asked for and waited on before the blocking work, so a
         // GitHub-reaching op reads an open one (`#vault-prompt` 5/5). Store-local ops, inbox
@@ -162,7 +166,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         // row cannot name, fails inside, as before.
         if let Some((tool, operation)) = vault_gate_of(&op) {
             if let Ok(Some(project)) = tddy_projects::project_storage::find_project_on(
-                &tddy_fs::DiskFs,
+                self.fs.as_ref(),
                 &self.store.projects_dir(),
                 &scope.project_id,
             ) {
@@ -188,7 +192,8 @@ impl WorkQueueToolPort for DaemonStackTools {
                 | WorkQueueOp::DeletePlanned { .. }
         );
         let sync_env = env.clone();
-        let outcome = tokio::task::spawn_blocking(move || ops::run(&env, &github, op))
+        let fs = std::sync::Arc::clone(&self.fs);
+        let outcome = tokio::task::spawn_blocking(move || ops::run(&fs, &env, &github, op))
             .await
             .map_err(|e| format!("the stack operation failed to finish: {e}"))??;
         // An edit that changed which PRs the queue's items carry also changes what its owner
@@ -210,7 +215,8 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
     ) -> DaemonStackTools {
         DaemonStackTools {
-            store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs)),
+            fs: std::sync::Arc::clone(&self.fs),
+            store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs)),
             sessions_base: sessions_base.to_path_buf(),
             os_user,
             daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
@@ -227,7 +233,11 @@ impl ExecToolRpcHandler {
                 .work_queue_github
                 .get()
                 .cloned()
-                .unwrap_or_else(|| Arc::new(RealWorkQueueGithubClients)),
+                .unwrap_or_else(|| {
+                    Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::clone(
+                        &self.fs,
+                    )))
+                }),
             pull_requests: Arc::clone(&self.project_home_host.pull_requests),
             pr_watcher: self.project_home_host.pr_watcher.clone(),
             caller_session_id: req.session_id.clone(),

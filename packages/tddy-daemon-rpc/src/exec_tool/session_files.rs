@@ -5,6 +5,7 @@
 //! session the exec-tool path authenticated, and nowhere else.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
@@ -21,6 +22,7 @@ use super::ExecToolRpcHandler;
 
 /// [`SessionFilePort`] over one session directory of this host.
 struct DaemonSessionFiles {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     daemon_instance_id: String,
 }
@@ -50,7 +52,7 @@ impl SessionFilePort for DaemonSessionFiles {
         args: WriteSessionFileArgs,
     ) -> Result<SessionFileEntry, String> {
         self.store_of(caller)
-            .write_on(&tddy_fs::DiskFs, &args.name, &args.content)
+            .write_on(self.fs.as_ref(), &args.name, &args.content)
             .map(entry_of)
             .map_err(|e| e.to_string())
     }
@@ -60,7 +62,7 @@ impl SessionFilePort for DaemonSessionFiles {
         caller: &HomeCaller,
     ) -> Result<Vec<SessionFileEntry>, String> {
         self.store_of(caller)
-            .list_on(&tddy_fs::DiskFs)
+            .list_on(self.fs.as_ref())
             .map(|files| files.into_iter().map(entry_of).collect())
             .map_err(|e| format!("session files could not be listed: {e}"))
     }
@@ -77,8 +79,9 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let caller = orchestrator_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let caller = orchestrator_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
         let port = DaemonSessionFiles {
+            fs: std::sync::Arc::clone(&self.fs),
             sessions_base: sessions_base.to_path_buf(),
             daemon_instance_id: local_instance_id_for_config(&self.config),
         };

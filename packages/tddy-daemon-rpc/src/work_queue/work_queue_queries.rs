@@ -158,7 +158,7 @@ impl WorkQueueRpcHandler {
         let sessions_base = self.sessions_base(&os_user)?;
         let store = self.stack_store(&sessions_base);
         let records = store.list(req.project_id.trim()).map_err(store_status)?;
-        let referencing = referencing_sessions_by_stack(&sessions_base);
+        let referencing = referencing_sessions_by_stack(&self.fs, &sessions_base);
         let local_id = self.local_instance_id();
         let mut stacks: Vec<WorkQueueSummary> = records
             .iter()
@@ -250,7 +250,7 @@ impl WorkQueueRpcHandler {
         let record = store
             .read(&address.project_id, &address.queue_id)
             .map_err(store_status)?;
-        let referencing = referencing_sessions_by_stack(&sessions_base);
+        let referencing = referencing_sessions_by_stack(&self.fs, &sessions_base);
         let summary = summary_of(
             &record,
             &self.local_instance_id(),
@@ -304,17 +304,15 @@ impl WorkQueueRpcHandler {
         validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        require_a_stack(&session_dir)?;
+        require_a_stack(&self.fs, &session_dir)?;
 
-        let before = tddy_core::changeset::read_session_stack(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            &session_dir,
-        )
-        .ok()
-        .flatten();
+        let before =
+            tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
+                .ok()
+                .flatten();
         let moved = tddy_work_queue::item_ops::move_work_item(
             &tddy_work_queue::item_ops::SessionWorkQueue {
-                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                fs: std::sync::Arc::clone(&self.fs),
                 session_dir: &session_dir,
             },
             req.item_id.trim(),
@@ -323,7 +321,7 @@ impl WorkQueueRpcHandler {
         .map_err(Status::invalid_argument)?;
         if let (Some(before), Ok(metadata)) = (
             before,
-            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir),
+            tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir),
         ) {
             super::move_activity::publish_reorder(
                 self.notification_bus.as_ref(),
@@ -342,10 +340,7 @@ impl WorkQueueRpcHandler {
 
         // The same serializer `ListSessions` enrichment uses, so the response's `work_queue_json` is
         // the exact wire shape `PrStackScreen`'s `parseWorkQueue` already reads.
-        let work_queue_json = session_list_enrichment::work_queue_json_of(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            &session_dir,
-        );
+        let work_queue_json = session_list_enrichment::work_queue_json_of(&self.fs, &session_dir);
         Ok(Response::new(ReorderWorkItemResponse { work_queue_json }))
     }
 }

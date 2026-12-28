@@ -177,17 +177,20 @@ impl ScheduleCtx<'_> {
             }
             Err(_) => lineage::planned_line_edges(queue, self.trunk),
         };
-        let flow = flow_site(FlowInputs {
-            pull_requests: self.pull_requests,
-            os_user: self.os_user,
-            sessions_base: self.sessions_base,
-            queue_id: self.queue_id,
-            caller_session_id: self.caller_session_id,
-            project_id: self.project_id,
-            session_token: self.session_token,
-            queue,
-            trunk: self.trunk,
-        })
+        let flow = flow_site(
+            self.fs,
+            FlowInputs {
+                pull_requests: self.pull_requests,
+                os_user: self.os_user,
+                sessions_base: self.sessions_base,
+                queue_id: self.queue_id,
+                caller_session_id: self.caller_session_id,
+                project_id: self.project_id,
+                session_token: self.session_token,
+                queue,
+                trunk: self.trunk,
+            },
+        )
         .await;
         let wanted: Vec<String> = queue.schedules.iter().map(|s| s.item_id.clone()).collect();
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string());
@@ -324,6 +327,7 @@ impl ScheduleCtx<'_> {
             WorktreeVerdict::Clean
         } else {
             worktree_of(
+                &self.fs,
                 &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
                 item,
                 self.sessions_base,

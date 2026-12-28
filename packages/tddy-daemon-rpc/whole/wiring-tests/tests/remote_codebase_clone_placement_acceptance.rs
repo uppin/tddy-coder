@@ -147,6 +147,7 @@ fn a_daemon(
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| TEST_USER.to_string()));
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config,
         sessions_base_resolver,
         sessions_base.to_path_buf(),
@@ -412,8 +413,11 @@ async fn a_clone_coding_agent_of_a_remote_codebase_session_opens_on_its_conversa
     let launcher = Arc::new(ALauncherRecordingTheLaunches {
         launches: Mutex::new(Vec::new()),
     });
-    let service =
-        test_service_with_coding_agent_launcher(sessions.path().to_path_buf(), launcher.clone());
+    let service = test_service_with_coding_agent_launcher(
+        tddy_fs_testing::disk_fs(),
+        sessions.path().to_path_buf(),
+        launcher.clone(),
+    );
     let agent = service
         .list_subagents(Request::direct(ListSubagentsRequest {}))
         .await

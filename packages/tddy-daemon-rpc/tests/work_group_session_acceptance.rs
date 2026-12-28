@@ -139,7 +139,7 @@ async fn a_world_with_free_space(free_bytes: u64) -> World {
     let owner = a_workspace_in(&host.daemon, THIS_PROJECT).await;
     let queues = SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues
         .create_for_session(&owner, THIS_PROJECT, 0)
@@ -215,7 +215,7 @@ impl World {
     fn the_queue_holds(&self, items: Vec<WorkItem>) {
         SessionWorkQueues::with_fs(
             self.host.sessions.path().join("sessions"),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
         .update(&self.owner, |queue| {
             *queue = WorkQueue {
@@ -230,7 +230,7 @@ impl World {
     fn stacks(&self) -> WorkQueueStore {
         WorkQueueStore::with_fs(
             self.host.sessions.path(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
     }
 
@@ -295,8 +295,12 @@ impl World {
         }))
         .expect("session metadata");
         metadata.repo_path = repo_path.map(|path| path.display().to_string());
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata)
-            .expect("the record is written");
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &metadata,
+        )
+        .expect("the record is written");
     }
 
     /// A live member session whose worktree is `worktree`: its record names it and the daemon

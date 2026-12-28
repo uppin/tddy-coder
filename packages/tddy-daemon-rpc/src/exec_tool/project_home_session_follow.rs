@@ -21,21 +21,23 @@ fn session_dir(sessions_base: &Path, target: &SessionTarget) -> PathBuf {
 
 /// Every call `target` has made, uncapped, the question it waits on, and the name it was given.
 pub(super) async fn session_activity(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     target: &SessionTarget,
 ) -> anyhow::Result<SessionActivity> {
     let session_dir = session_dir(sessions_base, target);
+    let fs = std::sync::Arc::clone(fs);
     tokio::task::spawn_blocking(move || {
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
             .map_err(|e| anyhow::anyhow!("reading the session's record failed: {e}"))?;
         Ok(SessionActivity {
             display_name: metadata.display_name,
             records: tddy_core::agent_activity::read_all_sequenced_agent_activity_on(
-                &tddy_fs::DiskFs,
+                fs.as_ref(),
                 &session_dir,
             )?,
             pending_question: tddy_core::pending_question::read_pending_question_on(
-                &tddy_fs::DiskFs,
+                fs.as_ref(),
                 &session_dir,
             )?,
         })
@@ -46,13 +48,14 @@ pub(super) async fn session_activity(
 
 /// The frames `GetAcpReplayPage` pages, bodies stripped the way it strips them, one item each.
 pub(super) async fn session_transcript(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     target: &SessionTarget,
 ) -> anyhow::Result<Vec<TranscriptItem>> {
     let session_dir = session_dir(sessions_base, target);
+    let fs = std::sync::Arc::clone(fs);
     tokio::task::spawn_blocking(move || {
-        let frames =
-            tddy_service::acp_replay::read_session_transcript(&tddy_fs::DiskFs, &session_dir)?;
+        let frames = tddy_service::acp_replay::read_session_transcript(fs.as_ref(), &session_dir)?;
         Ok(frames
             .iter()
             .enumerate()
@@ -66,22 +69,22 @@ pub(super) async fn session_transcript(
 /// One tool call's whole input and output (`GetAcpToolCallDetail`'s answer), or `None` for an id
 /// the session never made.
 pub(super) async fn session_tool_call(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     target: &SessionTarget,
     tool_call_id: &str,
 ) -> anyhow::Result<Option<ToolCallBodies>> {
     let session_dir = session_dir(sessions_base, target);
     let tool_call_id = tool_call_id.to_string();
+    let fs = std::sync::Arc::clone(fs);
     tokio::task::spawn_blocking(move || {
-        Ok(tddy_service::acp_replay::tool_call_detail(
-            &tddy_fs::DiskFs,
-            &session_dir,
-            &tool_call_id,
-        )?
-        .map(|detail| ToolCallBodies {
-            raw_input: detail.raw_input,
-            raw_output: detail.raw_output,
-        }))
+        Ok(
+            tddy_service::acp_replay::tool_call_detail(fs.as_ref(), &session_dir, &tool_call_id)?
+                .map(|detail| ToolCallBodies {
+                    raw_input: detail.raw_input,
+                    raw_output: detail.raw_output,
+                }),
+        )
     })
     .await
     .map_err(|e| anyhow::anyhow!("reading the tool call failed: {e}"))?

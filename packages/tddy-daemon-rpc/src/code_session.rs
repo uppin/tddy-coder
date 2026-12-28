@@ -67,6 +67,7 @@ type Events = mpsc::Sender<Result<CodeSessionEvent, Status>>;
 /// Serves one code session over `frames`, returning the stream its events are sent on. A session
 /// that cannot open, or breaks, ends that stream with the reason as its last item.
 pub(crate) fn start(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     worktrees: Arc<WorktreeServiceImpl>,
     index_daemon: Option<Arc<dyn IndexChannelSource>>,
     supports: Option<Arc<SupportRegistry>>,
@@ -75,6 +76,7 @@ pub(crate) fn start(
     let (events, rx) = mpsc::channel(EVENT_BUFFER);
     tokio::spawn(async move {
         if let Err(status) = run(
+            fs.as_ref(),
             &worktrees,
             index_daemon.as_ref(),
             supports.as_deref(),
@@ -92,6 +94,7 @@ pub(crate) fn start(
 
 /// Opens the session from its first frame, then serves it until the pane leaves.
 async fn run(
+    fs: &dyn tddy_fs_contract::Fs,
     worktrees: &WorktreeServiceImpl,
     index_daemon: Option<&Arc<dyn IndexChannelSource>>,
     supports: Option<&SupportRegistry>,
@@ -111,7 +114,7 @@ async fn run(
         &open.project_id,
         &open.worktree_path,
     )?;
-    if !has_an_index(&root, supports) {
+    if !has_an_index(fs, &root, supports) {
         return without_an_index::serve(frames, events).await;
     }
     let source = Arc::clone(index_source(index_daemon)?);

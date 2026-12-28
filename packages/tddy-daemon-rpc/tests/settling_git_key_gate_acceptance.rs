@@ -91,6 +91,7 @@ impl AKeyAndAnAgent {
     fn gate(&self, asker: Arc<dyn OperatorPassphrase>) -> SettlingGitKeyGate {
         let socket = self.socket();
         SettlingGitKeyGate {
+            fs: std::sync::Arc::new(tddy_fs_testing::DiskFs),
             backend: SpawnBackendChoice::ForkedWorker,
             agent_socket_for: Arc::new(move |_os_user: &str| Ok(Some(socket.clone()))),
             asker,

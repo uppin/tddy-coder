@@ -173,14 +173,16 @@ fn a_daemon_holding_the_project() -> ADaemonHoldingTheProject {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .expect("write users");
-    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
-        .expect("load daemon config");
+    let config =
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
+            .expect("load daemon config");
 
     let base = data_dir.path().to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
     let service = TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         data_dir.path().to_path_buf(),

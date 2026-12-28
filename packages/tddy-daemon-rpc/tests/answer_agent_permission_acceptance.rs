@@ -26,7 +26,7 @@ fn an_answer(token: &str, conversation_id: &str) -> AnswerAgentPermissionRequest
 async fn answer_agent_permission_is_refused_for_an_unauthenticated_caller() {
     // Given
     let sessions = tempfile::tempdir().expect("sessions");
-    let service = test_service(sessions.path().to_path_buf());
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
 
     // When
     let refusal = service
@@ -43,7 +43,7 @@ async fn answer_agent_permission_is_refused_for_an_unauthenticated_caller() {
 async fn answer_agent_permission_is_refused_for_a_conversation_the_session_does_not_hold() {
     // Given
     let sessions = tempfile::tempdir().expect("sessions");
-    let service = test_service(sessions.path().to_path_buf());
+    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
 
     // When
     let refusal = service

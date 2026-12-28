@@ -32,7 +32,7 @@ async fn a_world() -> World {
     let store_dir = tempfile::tempdir().expect("tempdir");
     let store = Arc::new(
         MetricsStore::open(
-            Arc::new(tddy_fs::DiskFs),
+            Arc::new(tddy_fs_testing::DiskFs),
             store_dir.path(),
             StoreConfig { retention_days: 7 },
             SystemTime::now(),

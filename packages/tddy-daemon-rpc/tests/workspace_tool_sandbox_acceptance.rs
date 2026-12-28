@@ -198,7 +198,7 @@ impl CodebaseHost {
         let repo = a_git_repo_with_origin();
         let sessions = tempfile::tempdir().expect("sessions tempdir");
         register_project(sessions.path(), repo.path());
-        let service = test_service(sessions.path().to_path_buf())
+        let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf())
             .with_workspace_sandbox_provisioner(provisioner);
         Self {
             service,
@@ -277,7 +277,7 @@ impl CodebaseHost {
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
         let dir = unified_session_dir_path(self.sessions.path(), session_id);
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
             .expect(".session.yaml must be readable")
     }
 
@@ -289,7 +289,10 @@ impl CodebaseHost {
     /// survive, its jails do not — which is how a session recorded as sandboxed ends up with no
     /// jail registered for it.
     fn after_a_daemon_restart(&self) -> TestDaemon {
-        test_service(self.sessions.path().to_path_buf())
+        test_service(
+            tddy_fs_testing::disk_fs(),
+            self.sessions.path().to_path_buf(),
+        )
     }
 }
 

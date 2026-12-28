@@ -10,8 +10,12 @@ use serde_json::{json, Value};
 
 use super::GitEnv;
 
-pub(crate) fn merge_node(env: &GitEnv, node_id: &str) -> Result<Value, String> {
-    super::land_ops::merge_item(env, node_id)
+pub(crate) fn merge_node(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    env: &GitEnv,
+    node_id: &str,
+) -> Result<Value, String> {
+    super::land_ops::merge_item(fs, env, node_id)
 }
 
 pub(crate) fn close_node(env: &GitEnv, node_id: &str) -> Result<Value, String> {
@@ -50,7 +54,7 @@ pub(crate) fn repoint_node(
         return Ok(json!({ "node_id": node_id, "new_base": base_branch }));
     }
     let _ = base_ref;
-    super::land_ops::propagate_item(env, node_id, Some(&base_branch), false)
+    super::land_ops::propagate_item(env, node_id, Some(base_branch.as_str()), false)
         .map_err(|refusal| format!("{node_id} was not repointed — {refusal}"))?;
     Ok(json!({ "node_id": node_id, "new_base": base_branch }))
 }

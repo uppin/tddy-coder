@@ -35,13 +35,19 @@ pub use crate::api::RosterHostIds;
 
 /// The scope over a sessions dir and the caller's roster.
 pub struct SessionTaskScope {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     roster: Arc<dyn RosterHostIds>,
 }
 
 impl SessionTaskScope {
-    pub fn new(sessions_base: PathBuf, roster: Arc<dyn RosterHostIds>) -> Self {
+    pub fn new(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        sessions_base: PathBuf,
+        roster: Arc<dyn RosterHostIds>,
+    ) -> Self {
         Self {
+            fs,
             sessions_base,
             roster,
         }
@@ -58,7 +64,7 @@ impl TaskScope for SessionTaskScope {
         // A task of a child session: one whose changeset names the caller as its orchestrator.
         // A missing or unreadable changeset means the session is not a child — not an error.
         let child_dir = tddy_core::unified_session_dir_path(&self.sessions_base, &task.session_id);
-        if let Ok(changeset) = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir) {
+        if let Ok(changeset) = tddy_core::read_changeset_on(self.fs.as_ref(), &child_dir) {
             if changeset.orchestrator_session_id.as_deref() == Some(home.session_id.as_str()) {
                 return true;
             }
@@ -392,7 +398,8 @@ impl super::ExecToolRpcHandler {
             .task_tools
             .get()
             .ok_or_else(|| Status::unimplemented("task tools"))?;
-        let (home, _role) = task_tool_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let (home, _role) =
+            task_tool_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
         let outcome = tools.run(&home, &req.tool_name, &req.args_json).await;
         Ok(ExecuteToolResponse {
             result_json: outcome.result_json,
@@ -410,6 +417,7 @@ impl super::ExecToolRpcHandler {
 /// the gate is repeated rather than reached for through a wider visibility. The host tools share
 /// the same gate for their calls.
 pub(in crate::exec_tool) fn task_tool_caller(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &std::path::Path,
     session_id: &str,
     tool_name: &str,
@@ -424,12 +432,11 @@ pub(in crate::exec_tool) fn task_tool_caller(
         is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, SessionToolRole,
     };
     let session_dir = tddy_core::unified_session_dir_path(sessions_base, session_id);
-    let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
-            Status::permission_denied(format!(
-                "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
-            ))
-        })?;
+    let metadata = tddy_core::read_session_metadata_on(&**fs, &session_dir).map_err(|e| {
+        Status::permission_denied(format!(
+            "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
+        ))
+    })?;
     let role = tddy_agent_launch::conversation_spawn::session_tool_role(&metadata);
     match role {
         SessionToolRole::ProjectHome => {}

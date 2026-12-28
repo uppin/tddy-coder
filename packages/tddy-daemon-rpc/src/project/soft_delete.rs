@@ -99,7 +99,7 @@ impl ProjectRpcHandler {
 
         // Phase one: every reachable host's running sessions of the project refuse the delete.
         let mut blocking = match project_storage::find_project_on(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &caller.projects_dir,
             &project_id,
         )
@@ -108,6 +108,7 @@ impl ProjectRpcHandler {
             Some(_) => {
                 let live = self.terminals.live_sessions().await;
                 sessions_blocking_a_delete(
+                    &self.fs,
                     &caller.sessions_base,
                     &project_id,
                     &caller.local_id,
@@ -200,7 +201,7 @@ impl ProjectRpcHandler {
         req: &DeleteProjectRequest,
         project_id: &str,
     ) -> Result<DeleteProjectResponse, Status> {
-        if project_storage::find_project_on(&tddy_fs::DiskFs, &caller.projects_dir, project_id)
+        if project_storage::find_project_on(self.fs.as_ref(), &caller.projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .is_none()
         {
@@ -209,6 +210,7 @@ impl ProjectRpcHandler {
         if req.preflight_only {
             let live = self.terminals.live_sessions().await;
             let blocking = sessions_blocking_a_delete(
+                &self.fs,
                 &caller.sessions_base,
                 project_id,
                 &caller.local_id,
@@ -222,7 +224,7 @@ impl ProjectRpcHandler {
         let deleted_at = non_empty_or(&req.deleted_at, project_storage::lifecycle_timestamp_now);
         let deleted_by = non_empty_or(&req.deleted_by, || caller.github_user.clone());
         let row = project_storage::mark_project_deleted(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &caller.projects_dir,
             project_id,
             &deleted_at,
@@ -231,6 +233,7 @@ impl ProjectRpcHandler {
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
         let stopped_session_ids = stop_project_home_sessions(
+            &self.fs,
             &self.terminals,
             &caller.sessions_base,
             project_id,
@@ -321,7 +324,7 @@ impl ProjectRpcHandler {
     ) -> Result<RestoreProjectResponse, Status> {
         let restored_at = non_empty_or(&req.restored_at, project_storage::lifecycle_timestamp_now);
         let row = project_storage::mark_project_restored(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &caller.projects_dir,
             project_id,
             &restored_at,

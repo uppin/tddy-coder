@@ -57,6 +57,7 @@ struct ScenarioLauncher {
 impl ScenarioLauncher {
     fn new(dir: &Path) -> Arc<Self> {
         let daemons_own = DaemonCodingAgentLauncher::new(
+            tddy_fs_testing::disk_fs(),
             Arc::new(|_| Ok(None)),
             Arc::new(|launch| {
                 Ok((
@@ -146,7 +147,7 @@ async fn a_conversation_paused_on_a_permission_request() -> PausedConversation {
     let session_dir = unified_session_dir_path(sessions.path(), SESSION_ID);
     std::fs::create_dir_all(&session_dir).expect("session dir");
     tddy_core::write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_session_metadata(&worktree),
     )
@@ -163,6 +164,7 @@ async fn a_conversation_paused_on_a_permission_request() -> PausedConversation {
     )
     .expect("write scenario");
     let (service, credentials) = signing_test_service_with_coding_agent_launcher(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         ScenarioLauncher::new(&launcher_dir),
     );
@@ -385,7 +387,7 @@ impl PausedConversation {
 fn an_agent_token_from_a_key_nobody_trusts() -> String {
     let home = tempfile::tempdir().expect("a stranger's key home");
     let stranger = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &home.path().join(tddy_daemon_auth::SIGNING_KEY_FILE),
     )
     .expect("the stranger generates a key");

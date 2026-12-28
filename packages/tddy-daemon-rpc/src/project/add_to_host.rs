@@ -60,7 +60,7 @@ impl ProjectRpcHandler {
 
         // Idempotent: if this host already registers the project_id, return it without re-cloning.
         if let Some(existing) =
-            project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+            project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
                 .map_err(|e| Status::internal(e.to_string()))?
         {
             if existing.is_deleted() {
@@ -136,7 +136,7 @@ impl ProjectRpcHandler {
             lifecycle: Default::default(),
         };
         let (stored, _created) =
-            project_storage::add_or_get_project_on(&tddy_fs::DiskFs, &projects_dir, project)
+            project_storage::add_or_get_project_on(self.fs.as_ref(), &projects_dir, project)
                 .map_err(|e| Status::internal(e.to_string()))?;
 
         let repo_root = PathBuf::from(&stored.main_repo_path);

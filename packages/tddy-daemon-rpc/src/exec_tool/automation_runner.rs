@@ -54,6 +54,9 @@ const CUE_CAPACITY: usize = 256;
 /// The cue's kind is the one a session watch would name for the same record, so the engine matches
 /// event triggers on the vocabulary the watch tools already teach.
 pub struct AutomationTrigger {
+    /// The filesystem port the notification's session record is read through, built by the
+    /// wiring that started the daemon.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     cues: tokio::sync::mpsc::Sender<SessionEvent>,
     sessions_base_for: tddy_session_activity::project_notification_log::SessionsBaseFor,
 }
@@ -73,11 +76,13 @@ impl AutomationTrigger {
     /// A trigger to register on the bus, and the cues it sends, for
     /// [`ExecToolRpcHandler::start_automation_runner`].
     pub fn channel(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         sessions_base_for: tddy_session_activity::project_notification_log::SessionsBaseFor,
     ) -> (Self, AutomationCues) {
         let (cues, received) = tokio::sync::mpsc::channel(CUE_CAPACITY);
         (
             Self {
+                fs,
                 cues,
                 sessions_base_for,
             },
@@ -112,7 +117,7 @@ impl SessionNotificationSubscriber for AutomationTrigger {
             &sessions_base,
             &notification.session_id,
         );
-        let project_id = match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
+        let project_id = match tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir) {
             Ok(metadata) => metadata.project_id,
             Err(e) => {
                 log::debug!(
@@ -140,6 +145,8 @@ impl SessionNotificationSubscriber for AutomationTrigger {
 
 /// [`AutomationPorts`] over this host: the engine's view of its targets and its delivery.
 pub(super) struct AutomationDelivery {
+    /// The filesystem port a target session's record is read through, shared with the daemon.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: PathBuf,
     terminals: DaemonTerminalSessionStore,
     /// The bus a `post_message` is published on; `None` on a host with none.
@@ -161,6 +168,7 @@ impl AutomationDelivery {
         session_launch: Arc<OnceLock<LaunchSessions>>,
     ) -> Self {
         Self {
+            fs: host.fs(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             terminals: host.terminal_sessions(),
             bus: host.session_notification_bus(),
@@ -214,7 +222,7 @@ impl AutomationDelivery {
         let sessions_base = self.sessions_base_of(scope)?;
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
         let agent = launch
@@ -258,7 +266,7 @@ impl AutomationPorts for AutomationDelivery {
         };
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
+        let metadata = match tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir) {
             Ok(metadata) => metadata,
             Err(e) => {
                 log::debug!(
@@ -276,7 +284,7 @@ impl AutomationPorts for AutomationDelivery {
             ActivityPhase::Gone => TargetState::Stopped,
             ActivityPhase::Idle => {
                 let waits = tddy_core::pending_question::read_pending_question_on(
-                    &tddy_fs::DiskFs,
+                    self.fs.as_ref(),
                     &session_dir,
                 )
                 .is_ok_and(|pending| pending.is_some());
@@ -318,7 +326,7 @@ impl AutomationPorts for AutomationDelivery {
             session_id: automation.created_by_session_id.clone(),
             os_user: automation.scope.os_user.clone(),
             label: resolve_session_label(
-                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                &self.fs,
                 None,
                 &sessions_base,
                 &automation.created_by_session_id,

@@ -83,6 +83,7 @@ fn service_with_known_remote_peer(config: DaemonConfig, sessions_base: PathBuf) 
         common_room_livekit_room: room_slot,
     };
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_resolver(sessions_base.clone()),
         sessions_base,
@@ -206,6 +207,7 @@ async fn execute_tool_with_unknown_remote_instance_id_returns_invalid_argument()
     // Given — service has no eligible daemon source (only local is reachable)
     let sessions_tmp = tempfile::tempdir().unwrap();
     let service = TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_config(),
         sessions_resolver(sessions_tmp.path().to_path_buf()),
         sessions_tmp.path().to_path_buf(),
@@ -285,6 +287,7 @@ async fn list_exec_tools_with_unknown_instance_id_returns_invalid_argument() {
     // Given — service has no eligible daemon source
     let sessions_tmp = tempfile::tempdir().unwrap();
     let service = TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         test_config(),
         sessions_resolver(sessions_tmp.path().to_path_buf()),
         sessions_tmp.path().to_path_buf(),

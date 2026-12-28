@@ -22,6 +22,9 @@ pub struct CatalogRpcHandler {
     user_resolver: SessionUserResolver,
     agents: CatalogAgentSources,
     rpc_activity: RpcActivity,
+    /// The filesystem port the catalogue's agent and profile loads run through, shared with the
+    /// host.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The brokered runner the model probe runs through on a supervised host.
     user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner,
 }
@@ -48,9 +51,10 @@ impl CatalogRpcHandler {
                 coding_agents: host.launch_coding_agents(),
             },
             rpc_activity: host.rpc_activity(),
+            fs: host.fs(),
             user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 host.spawn_backend(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                host.fs(),
             ),
         }
     }

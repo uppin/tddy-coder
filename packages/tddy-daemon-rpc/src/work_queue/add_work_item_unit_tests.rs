@@ -33,7 +33,7 @@ fn make_unit_config() -> tddy_daemon_kernel::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_stack_service(
@@ -56,6 +56,7 @@ pub(super) fn make_unit_connection(sessions_base: std::path::PathBuf) -> DaemonS
         }
     });
     DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
         sessions_base,
@@ -75,7 +76,7 @@ fn write_unit_changeset(session_dir: &std::path::Path, recipe: Option<&str>) {
         ..Changeset::default()
     };
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         session_dir,
         changeset,
         None,
@@ -94,7 +95,7 @@ fn write_unit_changeset_naming_a_store_stack(
         ..Changeset::default()
     };
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         session_dir,
         changeset,
         Some(tddy_core::changeset::WorkQueue::default()),
@@ -139,7 +140,7 @@ async fn add_work_item_rejects_a_session_whose_recipe_is_not_pr_stack() {
     );
     assert_eq!(
         tddy_core::changeset::read_session_stack(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &session_dir
         )
         .unwrap(),
@@ -228,7 +229,7 @@ async fn add_work_item_succeeds_for_a_pr_stack_orchestrator_session() {
     assert_eq!(parsed["nodes"][0]["parents"], serde_json::json!([]));
     assert_eq!(
         tddy_changeset::work_queue_fixtures::stack_on_disk(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &session_dir
         )
         .nodes

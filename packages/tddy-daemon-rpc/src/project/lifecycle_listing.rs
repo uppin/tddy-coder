@@ -38,6 +38,7 @@ pub(super) fn local_listing(rows: Vec<ProjectEntry>, include_deleted: bool) -> V
 /// registry is `projects_dir` and whose sessions live under `sessions_base`. A failure to heal this
 /// host's row is logged, never fatal: the listing still answers with the reconciled state.
 pub(super) async fn reconciled_listing(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     terminals: &DaemonTerminalSessionStore,
     rows: Vec<ProjectEntry>,
     include_deleted: bool,
@@ -63,6 +64,7 @@ pub(super) async fn reconciled_listing(
         let winner = &winners[&row.project_id];
         if row.daemon_instance_id == local_id && lifecycle_of(&row) != *winner {
             heal_local_row(
+                fs,
                 terminals,
                 &row.project_id,
                 winner,
@@ -81,6 +83,7 @@ pub(super) async fn reconciled_listing(
 }
 
 async fn heal_local_row(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     terminals: &DaemonTerminalSessionStore,
     project_id: &str,
     winner: &ProjectLifecycle,
@@ -88,15 +91,10 @@ async fn heal_local_row(
     sessions_base: &Path,
     os_user: &str,
 ) {
-    match project_storage::adopt_project_lifecycle(
-        &tddy_fs::DiskFs,
-        projects_dir,
-        project_id,
-        winner,
-    ) {
+    match project_storage::adopt_project_lifecycle(fs.as_ref(), projects_dir, project_id, winner) {
         Ok(true) if winner.is_deleted() => {
             if let Err(status) =
-                stop_project_home_sessions(terminals, sessions_base, project_id, os_user).await
+                stop_project_home_sessions(fs, terminals, sessions_base, project_id, os_user).await
             {
                 log::warn!(
                     "ListProjects: adopted a delete of {project_id} but could not stop its main: {}",

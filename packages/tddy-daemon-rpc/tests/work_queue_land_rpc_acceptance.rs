@@ -22,7 +22,7 @@ fn a_host_owning_a_queue() -> (Host, WorkQueueAddress) {
     let host = a_host(HOST_A, &Arc::new(InProcessPeers::default()));
     SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .create_for_session(OWNER, THIS_PROJECT, 0)
     .expect("the owner gets its queue");

@@ -65,7 +65,7 @@ fn a_queue_owned_by(host: &Host, owner: &str) -> WorkQueueAddress {
 fn the_queues_of(host: &Host) -> SessionWorkQueues {
     SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
 }
 

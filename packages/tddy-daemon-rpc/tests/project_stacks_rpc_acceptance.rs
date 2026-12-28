@@ -87,7 +87,10 @@ trait HostStacks {
 
 impl HostStacks for Host {
     fn stack_store(&self) -> WorkQueueStore {
-        WorkQueueStore::with_fs(self.sessions.path(), std::sync::Arc::new(tddy_fs::DiskFs))
+        WorkQueueStore::with_fs(
+            self.sessions.path(),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        )
     }
 
     fn holding_a_stack(&self, project_id: &str, titles: &[&str]) -> WorkQueueRecord {
@@ -107,7 +110,7 @@ impl HostStacks for Host {
     ) -> WorkQueueRecord {
         let queues = SessionWorkQueues::with_fs(
             self.sessions.path().join("sessions"),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         );
         queues
             .create_for_session(owner, project_id, 0)

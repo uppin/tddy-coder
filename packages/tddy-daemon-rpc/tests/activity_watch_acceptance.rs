@@ -48,7 +48,7 @@ async fn a_world() -> World {
     a.make_project_home(&orchestrator);
     let child = a_hooked_claude_session(&a).await;
     let other_child = a_hooked_claude_session(&a).await;
-    let os_user = test_config()
+    let os_user = test_config(tddy_fs_testing::disk_fs())
         .os_user_for_github(TEST_USER)
         .expect("the test user maps to an OS user");
     World {
@@ -65,10 +65,11 @@ async fn a_hooked_claude_session(host: &Host) -> String {
     let session_id = a_workspace_in(&host.daemon, THIS_PROJECT).await;
     let dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), &session_id);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.session_type = Some("claude-cli".to_string());
     meta.hook_token = Some(HOOK_TOKEN.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
     session_id
 }
 

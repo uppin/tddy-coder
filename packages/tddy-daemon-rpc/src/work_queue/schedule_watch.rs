@@ -80,6 +80,7 @@ impl Armer {
 
 /// Everything a watcher needs, owned, for one queue on this host.
 pub(crate) struct WatchInputs {
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub source: GitEnvSource,
     pub pull_requests: Arc<dyn SessionPullRequests>,
     pub store: WorkQueueStore,
@@ -107,7 +108,7 @@ impl WatchInputs {
     fn trunk(&self) -> Result<String, String> {
         tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.store.projects_dir(),
             &self.address.project_id,
         )
@@ -148,6 +149,7 @@ impl WatchInputs {
         };
         let session_token = self.armer.token();
         let (views, _) = ScheduleCtx {
+            fs: &self.fs,
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,
@@ -258,6 +260,7 @@ impl super::WorkQueueRpcHandler {
             for address in self.queues_armed_by(&store, &mapping.os_user) {
                 let armer = Armer::signed(signer.clone(), &mapping.github_user);
                 after_arming(WatchInputs {
+                    fs: std::sync::Arc::clone(&self.fs),
                     source: self.git_env_source_for(&armer),
                     pull_requests: Arc::clone(&self.pull_requests),
                     store: store.clone(),
@@ -279,7 +282,7 @@ impl super::WorkQueueRpcHandler {
     /// Every queue in `store` whose schedules `os_user` armed, across the registered projects.
     fn queues_armed_by(&self, store: &WorkQueueStore, os_user: &str) -> Vec<WorkQueueAddress> {
         let projects = tddy_projects::project_storage::read_projects_on(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &store.projects_dir(),
         )
         .unwrap_or_default();
@@ -371,11 +374,15 @@ mod tests {
     async fn after_a_restart_queues_armed_by_a_mapped_user_are_watched_again_as_that_user() {
         // Given a host whose users[] maps the test user to `dev`, with one queue armed by `dev`
         // and one armed by an OS user nobody maps
-        let stacks = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let stacks = a_stack_host(tddy_fs_testing::disk_fs());
         a_registered_project(&stacks.projects_dir());
         stacks.orchestrator("owner", a_queue_armed_by("dev"));
         stacks.orchestrator("stranger", a_queue_armed_by("nobody-maps-me"));
-        let (host, _) = signing_test_host_as(stacks.base().to_path_buf(), "dev");
+        let (host, _) = signing_test_host_as(
+            tddy_fs_testing::disk_fs(),
+            stacks.base().to_path_buf(),
+            "dev",
+        );
         let restarted = super::super::WorkQueueRpcHandler::from_host(&host);
 
         // When the restarted daemon re-attaches the armed schedules

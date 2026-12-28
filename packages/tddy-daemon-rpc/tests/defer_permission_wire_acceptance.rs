@@ -50,6 +50,7 @@ struct ScenarioLauncher {
 impl ScenarioLauncher {
     fn new(dir: &Path) -> Arc<Self> {
         let daemons_own = DaemonCodingAgentLauncher::new(
+            tddy_fs_testing::disk_fs(),
             Arc::new(|_| Ok(None)),
             Arc::new(|launch| {
                 Ok((
@@ -137,7 +138,7 @@ async fn a_conversation_paused_on_a_permission_request() -> PausedConversation {
     let session_dir = unified_session_dir_path(sessions.path(), SESSION_ID);
     std::fs::create_dir_all(&session_dir).expect("session dir");
     tddy_core::write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_session_metadata(&worktree),
     )
@@ -154,6 +155,7 @@ async fn a_conversation_paused_on_a_permission_request() -> PausedConversation {
     )
     .expect("write scenario");
     let service = test_service_with_coding_agent_launcher(
+        tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         ScenarioLauncher::new(&launcher_dir),
     );

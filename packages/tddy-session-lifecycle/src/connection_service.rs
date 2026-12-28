@@ -146,8 +146,16 @@ pub struct DaemonSessionHost {
     registries: HostRegistries,
     /// The filesystem port every session-directory, changeset and agent-record read of this
     /// daemon runs through: built once by the wiring that started the daemon and shared with the
-    /// RPC families served above this host.
+    /// RPC families served above this host through [`Self::fs`].
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl DaemonSessionHost {
+    /// The filesystem port every session-directory, changeset and agent-record read of this
+    /// daemon runs through, as [`Self::fs`].
+    pub fn fs(&self) -> std::sync::Arc<dyn tddy_fs_contract::Fs> {
+        std::sync::Arc::clone(&self.fs)
+    }
 }
 
 pub use seed_codebase::*;

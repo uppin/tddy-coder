@@ -12,15 +12,16 @@ pub(super) fn journal_path(env: &GitEnv) -> Result<PathBuf, String> {
 }
 
 pub(super) fn write_journal(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     journal: &tddy_work_queue::op_journal::WorkQueueOpJournal,
 ) -> Result<(), String> {
-    write_journal_on(&tddy_fs::DiskFs, env, journal)
+    write_journal_on(fs.as_ref(), env, journal)
 }
 
 /// [`write_journal`] through the filesystem port.
 pub(super) fn write_journal_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     env: &GitEnv,
     journal: &tddy_work_queue::op_journal::WorkQueueOpJournal,
 ) -> Result<(), String> {
@@ -34,12 +35,12 @@ pub(super) fn write_journal_on(
 }
 
 /// Drop the journal beside the queue — the landed run leaves no op journal behind.
-pub(super) fn remove_journal(env: &GitEnv) {
-    remove_journal_on(&tddy_fs::DiskFs, env)
+pub(super) fn remove_journal(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, env: &GitEnv) {
+    remove_journal_on(fs.as_ref(), env)
 }
 
 /// [`remove_journal`] through the filesystem port.
-pub(super) fn remove_journal_on(fs: &dyn tddy_fs::Fs, env: &GitEnv) {
+pub(super) fn remove_journal_on(fs: &dyn tddy_fs_contract::Fs, env: &GitEnv) {
     if let Ok(path) = journal_path(env) {
         let _ = fs.remove_file(&path);
     }

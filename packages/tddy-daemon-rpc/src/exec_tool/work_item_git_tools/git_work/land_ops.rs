@@ -230,6 +230,7 @@ fn land_item_of(
 
 /// Land `line` and keep the merge journal and the items' phases in step with what landed.
 fn run_land(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     world: &DaemonQueueWorld<'_>,
     line: &[LandItem],
@@ -246,17 +247,17 @@ fn run_land(
             .flat_map(|item| item.successors.iter().map(|s| s.item_id.clone()))
             .collect(),
     };
-    write_journal(env, &journal)?;
+    write_journal(fs, env, &journal)?;
     let report = drive(land(world, world, line));
     if let Some((_, sha)) = report.landed.last() {
         journal.merge_phase = MergePhase::PrMerged { sha: sha.clone() };
-        write_journal(env, &journal)?;
+        write_journal(fs, env, &journal)?;
     }
     for (item_id, _) in &report.landed {
         env.set_phase(item_id, "merged")?;
     }
     if report.stopped_at.is_none() {
-        remove_journal(env);
+        remove_journal(fs, env);
     }
     announce(env, land_changes(&report));
     Ok(report)
@@ -273,12 +274,16 @@ fn report_json(report: &LandReport) -> Value {
 }
 
 /// `work_item_merge`: land one item and propagate what sits on it.
-pub(crate) fn merge_item(env: &GitEnv, item_id: &str) -> Result<Value, String> {
+pub(crate) fn merge_item(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    env: &GitEnv,
+    item_id: &str,
+) -> Result<Value, String> {
     let world = DaemonQueueWorld::new(env).inspect_err(|why| refused_land(env, item_id, why))?;
     let trunk = env.default_branch(world.project());
     let line = [land_item_of(&world, item_id, &trunk, None)
         .inspect_err(|why| refused_land(env, item_id, why))?];
-    let report = run_land(env, &world, &line)?;
+    let report = run_land(fs, env, &world, &line)?;
     match report.landed.first() {
         None => Err(match &report.stopped_at {
             Some((_, why)) => format!("merge pr: {why}"),
@@ -320,6 +325,7 @@ fn items_in_waves(world: &DaemonQueueWorld<'_>, from: u32, to: u32) -> Result<Ve
 /// Land waves `from..=to`. `held_up` names, per item, the merge condition that is not met (judged by
 /// the caller from the live facts); the run stops at the first of those.
 pub(crate) fn land_range(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     from: u32,
     to: u32,
@@ -331,17 +337,18 @@ pub(crate) fn land_range(
     for id in items_in_waves(&world, from, to)? {
         line.push(land_item_of(&world, &id, &trunk, held_up.get(&id))?);
     }
-    run_land(env, &world, &line)
+    run_land(fs, env, &world, &line)
 }
 
 /// `work_queue_land`: [`land_range`], answered as the tool's JSON.
 pub(crate) fn land_waves(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     from: u32,
     to: u32,
     held_up: &HashMap<String, (String, String)>,
 ) -> Result<Value, String> {
-    land_range(env, from, to, held_up).map(|report| report_json(&report))
+    land_range(fs, env, from, to, held_up).map(|report| report_json(&report))
 }
 
 #[cfg(test)]

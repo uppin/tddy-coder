@@ -182,8 +182,9 @@ livekit:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
-        .expect("load daemon config");
+    let config =
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
+            .expect("load daemon config");
 
     let base = data_dir.path().to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
@@ -193,6 +194,7 @@ livekit:
 
     let service = TestDaemon::from_host(
         DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             data_dir.path().to_path_buf(),
@@ -209,9 +211,8 @@ livekit:
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-                tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-                    tddy_fs::DiskFs,
-                )),
+                &tddy_fs_testing::disk_fs(),
+                tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", std::path::Path::new("/bin/cat"))],
             ),
         ), // A claude-cli start resolves its agent before it asks for its stack parent: the stub keeps
@@ -327,7 +328,7 @@ fn a_session(
 ) {
     let dir = unified_session_dir_path(data_dir, session_id);
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &dir,
         changeset,
         stack,

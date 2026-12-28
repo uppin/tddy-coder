@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use async_trait::async_trait;
 use tddy_core::orchestration_mark::OrchestrationMark;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_fs::Fs as _;
 use tddy_rpc::Request;
 use tddy_service::proto::session::DeleteSessionRequest;
 use tddy_tool_engine::project_home_lifecycle_tools::ProjectHomeLifecyclePort;
@@ -32,12 +31,13 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
         let mark = mark.cloned();
         let session_id = target.session_id.clone();
+        let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || {
-            let mut metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            let mut metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
                 .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
             metadata.orchestration_mark = mark;
             tddy_core::session_metadata::write_session_metadata_on(
-                &tddy_fs::DiskFs,
+                fs.as_ref(),
                 &session_dir,
                 &metadata,
             )
@@ -55,9 +55,10 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
         let display_name = display_name.unwrap_or_default().to_string();
         let session_id = target.session_id.clone();
+        let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || {
             tddy_core::session_display_name::rename_session(
-                &tddy_fs::DiskFs,
+                fs.as_ref(),
                 &session_dir,
                 &display_name,
             )
@@ -153,13 +154,15 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let homes = home_worktree::session_home_worktrees_root(&worktrees_root, project_id);
         let same = |candidate: &Path| {
             path == candidate
-                || tddy_fs::DiskFs
+                || self
+                    .fs
                     .canonicalize(path)
                     .ok()
                     .is_some_and(|resolved| resolved == candidate)
         };
         let under_homes = path.starts_with(&homes)
-            || tddy_fs::DiskFs
+            || self
+                .fs
                 .canonicalize(path)
                 .map(|resolved| resolved.starts_with(&homes))
                 .unwrap_or(false);
@@ -174,10 +177,11 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         // Resolved inside the blocking closure: looking for the agent probes sockets, and a
         // slow one must not park a runtime worker.
         let os_user = self.os_user.clone();
+        let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || {
             use tddy_host_service::ssh_agent::AgentSocketResolver as _;
             let ssh_env = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::clone(&fs),
             )
             .socket_for(&os_user)
             {
@@ -196,7 +200,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
             let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
             tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
                 &git,
-                &tddy_fs::DiskFs,
+                fs.as_ref(),
                 &session_dir,
                 &main_repo,
                 &ssh_env,
@@ -204,7 +208,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
             .and_then(|base_ref| {
                 tddy_core::setup_worktree_for_session_with_integration_base_and_ssh_env(
                     &git,
-                    &tddy_fs::DiskFs,
+                    fs.as_ref(),
                     &main_repo,
                     &session_dir,
                     &base_ref,
@@ -220,7 +224,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
 impl DaemonProjectHome {
     fn main_repo(&self, project_id: &str) -> Result<PathBuf, String> {
         project_main_repo_on_host(
-            &tddy_fs::DiskFs,
+            self.fs.as_ref(),
             &self.tddy_data_dir,
             &self.os_user,
             &self.daemon_instance_id,

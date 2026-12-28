@@ -142,11 +142,12 @@ fn a_daemon(os_user: &str, tddy_data_dir: PathBuf) -> TestDaemon {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).unwrap();
     let sessions_base = tddy_data_dir.clone();
     let eligible: Arc<dyn EligibleDaemonSource> =
         Arc::new(LocalOnlyEligibleDaemonSource::for_config(&config));
     TestDaemon::from_host(DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(sessions_base.clone())),
         tddy_data_dir,

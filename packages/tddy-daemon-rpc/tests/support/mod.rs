@@ -123,7 +123,7 @@ impl InProcessPeers {
     /// signs with, verifying every announced daemon's.
     pub fn signing_identity_in(self: &Arc<Self>, dir: &Path) -> tddy_daemon_auth::SessionTokens {
         let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir.join(tddy_daemon_auth::SIGNING_KEY_FILE),
         )
         .expect("a daemon generates a keypair");
@@ -324,7 +324,7 @@ pub fn a_daemon_named(
     peers: Arc<InProcessPeers>,
 ) -> TestDaemon {
     daemon_over(
-        test_config(),
+        test_config(tddy_fs_testing::disk_fs()),
         instance_id,
         sessions_base,
         peers,
@@ -369,7 +369,7 @@ pub fn a_host_serving_another_user(instance_id: &str, peers: &Arc<InProcessPeers
         ),
     )
     .unwrap();
-    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path)
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
         .expect("config must parse");
     host_built_by(instance_id, peers, config)
 }
@@ -383,7 +383,7 @@ fn config_mapping_test_user_to(os_user: &str) -> tddy_daemon_kernel::config::Dae
         format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path)
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
         .expect("config must parse")
 }
 
@@ -483,6 +483,7 @@ fn daemon_over_with_host_service(
         Some(CommonRoom::new(peers, &config)),
     );
     let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         sessions_base.to_path_buf(),
@@ -665,7 +666,7 @@ impl Host {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -677,15 +678,19 @@ impl Host {
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
-            .unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &meta,
+        )
+        .unwrap();
     }
 }
 
 pub fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
-    host_built_by(instance_id, peers, test_config())
+    host_built_by(instance_id, peers, test_config(tddy_fs_testing::disk_fs()))
 }
 
 /// [`a_host`] over `config` — for a suite that sets what it tests, such as a short
@@ -724,7 +729,7 @@ pub fn a_host_minting_a_routing_id_per_run(
 pub fn a_config_minting_a_routing_id_per_run(
     instance_id: &str,
 ) -> tddy_daemon_kernel::config::DaemonConfig {
-    let mut config = test_config();
+    let mut config = test_config(tddy_fs_testing::disk_fs());
     config.daemon_instance_id = Some(instance_id.to_string());
     config.daemon_instance_id_append_startup_timestamp = true;
     config
@@ -770,7 +775,7 @@ pub fn a_host_with_operator_home(
     let host = host_built_with_host_service(
         instance_id,
         peers,
-        test_config(),
+        test_config(tddy_fs_testing::disk_fs()),
         operator_home.path().to_path_buf(),
         |host, _sessions| host,
     );
@@ -789,7 +794,8 @@ pub fn a_host_as_current_user_with_operator_home_running_claude_as(
 ) -> (Host, tempfile::TempDir) {
     let operator_home = tempfile::tempdir().unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", claude)],
     );
     let host = host_built_with_host_service(
@@ -816,9 +822,12 @@ pub fn a_host_with_worktree_cut(
     peers: &Arc<InProcessPeers>,
     worktree_cut: Arc<dyn tddy_session_lifecycle::connection_service::worktree_cut::WorktreeCut>,
 ) -> Host {
-    host_built_with(instance_id, peers, test_config(), move |host, _sessions| {
-        host.with_worktree_cut(worktree_cut)
-    })
+    host_built_with(
+        instance_id,
+        peers,
+        test_config(tddy_fs_testing::disk_fs()),
+        move |host, _sessions| host.with_worktree_cut(worktree_cut),
+    )
 }
 
 /// [`a_host_as_current_user_with_gh_at`] with a custom
@@ -908,7 +917,8 @@ pub fn a_host_running_claude_as_with_gh_at(
     gh: &Path,
 ) -> Host {
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", claude)],
     );
     let gh = gh.to_path_buf();
@@ -931,7 +941,8 @@ pub fn a_host_running_claude_as(
     claude: &Path,
 ) -> Host {
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_fs_testing::disk_fs(),
+        tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
         &[("claude", claude)],
     );
     host_built_with(
@@ -951,22 +962,27 @@ pub fn a_host_logging_notifications(
 ) -> (Host, Arc<SessionNotificationBus>) {
     let bus = Arc::new(std::sync::Mutex::new(None));
     let published_on = Arc::clone(&bus);
-    let host = host_built_with(instance_id, peers, test_config(), move |host, sessions| {
-        let base = sessions.to_path_buf();
-        let log = Arc::new(
-            ProjectNotificationLog::open_on(
-                tddy_fs_testing::disk_fs(),
-                &sessions.join("notification-log"),
-                Arc::new(move |_os_user: &str| Some(base.clone())),
-            )
-            .expect("the notification log opens"),
-        );
-        let notifications =
-            Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
-        *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
-        host.with_session_notification_bus(notifications)
-            .with_project_notification_log(log)
-    });
+    let host = host_built_with(
+        instance_id,
+        peers,
+        test_config(tddy_fs_testing::disk_fs()),
+        move |host, sessions| {
+            let base = sessions.to_path_buf();
+            let log = Arc::new(
+                ProjectNotificationLog::open_on(
+                    tddy_fs_testing::disk_fs(),
+                    &sessions.join("notification-log"),
+                    Arc::new(move |_os_user: &str| Some(base.clone())),
+                )
+                .expect("the notification log opens"),
+            );
+            let notifications =
+                Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
+            *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
+            host.with_session_notification_bus(notifications)
+                .with_project_notification_log(log)
+        },
+    );
     let bus = bus.lock().unwrap().take().expect("the bus was installed");
     (host, bus)
 }
@@ -979,31 +995,36 @@ pub fn a_host_watching_sessions(
 ) -> (Host, Arc<SessionNotificationBus>) {
     let bus = Arc::new(std::sync::Mutex::new(None));
     let published_on = Arc::clone(&bus);
-    let host = host_built_with(instance_id, peers, test_config(), move |host, sessions| {
-        let base = sessions.to_path_buf();
-        let data_dir = sessions.join("notification-log");
-        let log = Arc::new(
-            ProjectNotificationLog::open_on(
-                tddy_fs_testing::disk_fs(),
-                &data_dir,
-                Arc::new(move |_os_user: &str| Some(base.clone())),
-            )
-            .expect("the notification log opens"),
-        );
-        let watches = Arc::new(
-            tddy_session_activity::session_watches::SessionWatchStore::open_on(
-                tddy_fs_testing::disk_fs(),
-                &data_dir,
-            )
-            .expect("the session watches open"),
-        );
-        let notifications =
-            Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
-        *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
-        host.with_session_notification_bus(notifications)
-            .with_project_notification_log(log)
-            .with_session_watches(watches)
-    });
+    let host = host_built_with(
+        instance_id,
+        peers,
+        test_config(tddy_fs_testing::disk_fs()),
+        move |host, sessions| {
+            let base = sessions.to_path_buf();
+            let data_dir = sessions.join("notification-log");
+            let log = Arc::new(
+                ProjectNotificationLog::open_on(
+                    tddy_fs_testing::disk_fs(),
+                    &data_dir,
+                    Arc::new(move |_os_user: &str| Some(base.clone())),
+                )
+                .expect("the notification log opens"),
+            );
+            let watches = Arc::new(
+                tddy_session_activity::session_watches::SessionWatchStore::open_on(
+                    tddy_fs_testing::disk_fs(),
+                    &data_dir,
+                )
+                .expect("the session watches open"),
+            );
+            let notifications =
+                Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
+            *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
+            host.with_session_notification_bus(notifications)
+                .with_project_notification_log(log)
+                .with_session_watches(watches)
+        },
+    );
     let bus = bus.lock().unwrap().take().expect("the bus was installed");
     (host, bus)
 }
@@ -1044,7 +1065,7 @@ pub fn a_host_relaying_on_roster(
         instance_id,
         instance_id,
         peers,
-        test_config(),
+        test_config(tddy_fs_testing::disk_fs()),
         roster,
         timings,
         retry,
@@ -1065,7 +1086,7 @@ pub fn a_host_signing_without_relay(
     let fleet = Arc::clone(peers);
     a_host_waking_orchestrators_shaped(
         a_daemon_shape(
-            test_config(),
+            test_config(tddy_fs_testing::disk_fs()),
             instance_id,
             instance_id,
             Arc::new(TheCommonRoom),
@@ -1167,7 +1188,12 @@ fn a_host_waking_orchestrators_on_roster(
     customise: impl FnOnce(DaemonSessionHost, &Path) -> DaemonSessionHost + 'static,
 ) -> (Host, Arc<SessionNotificationBus>) {
     a_host_waking_orchestrators_shaped(
-        a_daemon_shape(test_config(), instance_id, instance_id, roster),
+        a_daemon_shape(
+            test_config(tddy_fs_testing::disk_fs()),
+            instance_id,
+            instance_id,
+            roster,
+        ),
         peers,
         timings,
         watches_of,
@@ -1243,11 +1269,16 @@ pub fn a_host_recording_notifications(
 ) -> (Host, Arc<RecordingSessionNotificationSubscriber>) {
     let recorded = Arc::new(RecordingSessionNotificationSubscriber::new());
     let subscriber = Arc::clone(&recorded);
-    let host = host_built_with(instance_id, peers, test_config(), move |host, _sessions| {
-        host.with_session_notification_bus(Arc::new(
-            SessionNotificationBus::new().with_subscriber(subscriber),
-        ))
-    });
+    let host = host_built_with(
+        instance_id,
+        peers,
+        test_config(tddy_fs_testing::disk_fs()),
+        move |host, _sessions| {
+            host.with_session_notification_bus(Arc::new(
+                SessionNotificationBus::new().with_subscriber(subscriber),
+            ))
+        },
+    );
     (host, recorded)
 }
 
@@ -1388,28 +1419,33 @@ pub fn a_host_running_automations(
 ) -> (Host, Arc<SessionNotificationBus>) {
     let bus = Arc::new(std::sync::Mutex::new(None));
     let published_on = Arc::clone(&bus);
-    let host = host_built_with(instance_id, peers, test_config(), move |host, sessions| {
-        let base = sessions.to_path_buf();
-        let data_dir = sessions.join("notification-log");
-        let log = Arc::new(
-            ProjectNotificationLog::open_on(
-                tddy_fs_testing::disk_fs(),
-                &data_dir,
-                Arc::new(move |_os_user: &str| Some(base.clone())),
-            )
-            .expect("the notification log opens"),
-        );
-        let automations = Arc::new(
-            tddy_automations::AutomationStore::open(&sessions.join("automations"), now_unix_ms)
-                .expect("the automations store opens"),
-        );
-        let notifications =
-            Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
-        *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
-        host.with_session_notification_bus(notifications)
-            .with_project_notification_log(log)
-            .with_automations(automations)
-    });
+    let host = host_built_with(
+        instance_id,
+        peers,
+        test_config(tddy_fs_testing::disk_fs()),
+        move |host, sessions| {
+            let base = sessions.to_path_buf();
+            let data_dir = sessions.join("notification-log");
+            let log = Arc::new(
+                ProjectNotificationLog::open_on(
+                    tddy_fs_testing::disk_fs(),
+                    &data_dir,
+                    Arc::new(move |_os_user: &str| Some(base.clone())),
+                )
+                .expect("the notification log opens"),
+            );
+            let automations = Arc::new(
+                tddy_automations::AutomationStore::open(&sessions.join("automations"), now_unix_ms)
+                    .expect("the automations store opens"),
+            );
+            let notifications =
+                Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
+            *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
+            host.with_session_notification_bus(notifications)
+                .with_project_notification_log(log)
+                .with_automations(automations)
+        },
+    );
     let bus = bus.lock().unwrap().take().expect("the bus was installed");
     (host, bus)
 }
@@ -1420,7 +1456,10 @@ pub fn a_host_recording_metrics(
     peers: &Arc<InProcessPeers>,
     store: Arc<tddy_metrics_store::MetricsStore>,
 ) -> Host {
-    host_built_with(instance_id, peers, test_config(), move |host, _sessions| {
-        host.with_metrics_store(store)
-    })
+    host_built_with(
+        instance_id,
+        peers,
+        test_config(tddy_fs_testing::disk_fs()),
+        move |host, _sessions| host.with_metrics_store(store),
+    )
 }

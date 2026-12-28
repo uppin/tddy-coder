@@ -39,6 +39,7 @@ use super::ExecToolRpcHandler;
 /// [`PathAccessPort`] over this host: the caller's reach, the request store and the notification
 /// bus.
 pub(super) struct DaemonPathAccess {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     os_user: String,
     sessions_base: PathBuf,
     /// The caller's read reach, built for this call.
@@ -79,12 +80,7 @@ fn readable(reach: &ReadReach, path: &str) -> bool {
 impl DaemonPathAccess {
     /// Tell the operator about `pending` on the bus, as a `path_access` pending question.
     async fn announce(&self, bus: &SessionNotificationBus, pending: &PendingPathAccess) {
-        let label = resolve_session_label(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-            None,
-            &self.sessions_base,
-            &pending.session_id,
-        );
+        let label = resolve_session_label(&self.fs, None, &self.sessions_base, &pending.session_id);
         let paths: Vec<String> = pending
             .paths
             .iter()
@@ -133,6 +129,7 @@ impl PathAccessPort for DaemonPathAccess {
     ) -> Result<Vec<String>, String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
         let reach = self.reach.clone();
+        let fs = std::sync::Arc::clone(&self.fs);
         let paths = paths.to_vec();
         // Reading a grant store and asking git what a worktree lists both block.
         tokio::task::spawn_blocking(move || {
@@ -140,7 +137,7 @@ impl PathAccessPort for DaemonPathAccess {
                 .into_iter()
                 .filter(|path| match mode {
                     RequestedAccess::Read => !readable(&reach, path),
-                    RequestedAccess::Write => granted_write_path(&session_dir, path).is_none(),
+                    RequestedAccess::Write => granted_write_path(&fs, &session_dir, path).is_none(),
                 })
                 .collect()
         })
@@ -195,6 +192,7 @@ impl ExecToolRpcHandler {
     ) -> Result<DaemonPathAccess, Status> {
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
         Ok(DaemonPathAccess {
+            fs: std::sync::Arc::clone(&self.fs),
             os_user: self.os_user_of(&req.session_token)?,
             sessions_base: sessions_base.to_path_buf(),
             reach: self
@@ -213,7 +211,7 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
         worktree_root: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let caller = orchestrator_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let caller = orchestrator_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
         let port = self
             .path_access_port(req, sessions_base, worktree_root)
             .await?;
@@ -225,7 +223,7 @@ impl ExecToolRpcHandler {
             job_id: outcome.job_id,
             job_running: outcome.job_running,
         };
-        record_call(sessions_base, req, &response);
+        record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
     }
 }

@@ -50,7 +50,7 @@ fn a_view(schedule: &Schedule, status: ConditionState) -> ScheduleView {
 #[tokio::test]
 async fn a_met_armed_merge_runs_the_engine_once_and_is_disarmed_in_the_store() {
     // Given a queue with n1 armed to merge and n2 armed to propagate
-    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let merge = an_armed("n1", ScheduleKind::Merge { skip_review: false });
     let propagate = an_armed("n2", ScheduleKind::Propagate);
     let queue = WorkQueue {
@@ -67,7 +67,7 @@ async fn a_met_armed_merge_runs_the_engine_once_and_is_disarmed_in_the_store() {
     host.orchestrator("owner", queue);
     let store = tddy_core::work_queue_store::WorkQueueStore::with_fs(
         host.base(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     let engine = Arc::new(ARecordingEngine::default());
     let runner = ScheduleRunner::new(Arc::new(DaemonFireSchedule {
@@ -117,7 +117,7 @@ async fn a_met_armed_merge_runs_the_engine_once_and_is_disarmed_in_the_store() {
 #[tokio::test]
 async fn two_runners_seeing_the_same_arming_met_run_the_engine_once() {
     // Given one armed merge and two watchers (two runners over the same store)
-    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let merge = an_armed("n1", ScheduleKind::Merge { skip_review: false });
     host.orchestrator(
         "owner",
@@ -133,7 +133,7 @@ async fn two_runners_seeing_the_same_arming_met_run_the_engine_once() {
     );
     let store = tddy_core::work_queue_store::WorkQueueStore::with_fs(
         host.base(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     let engine = Arc::new(ARecordingEngine::default());
     let runner = || {
@@ -171,7 +171,7 @@ async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
         RecordingSessionNotificationSubscriber, SessionNotificationKind,
     };
     // Given n1 armed to merge by octocat, and a bus the owner's activities are recorded on
-    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let merge = an_armed("n1", ScheduleKind::Merge { skip_review: false });
     host.orchestrator(
         "owner",
@@ -191,7 +191,7 @@ async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
     let runner = ScheduleRunner::new(Arc::new(DaemonFireSchedule {
         store: tddy_core::work_queue_store::WorkQueueStore::with_fs(
             host.base(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ),
         address: tddy_service::proto::work_queue::WorkQueueAddress {
             project_id: A_PROJECT.to_string(),

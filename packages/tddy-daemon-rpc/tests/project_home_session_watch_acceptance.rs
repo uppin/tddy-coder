@@ -54,7 +54,7 @@ async fn a_world() -> World {
     records_session_type(&a, &orchestrator, "claude-cli");
     let child = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     let other_child = a_workspace_in(&a.daemon, THIS_PROJECT).await;
-    let os_user = test_config()
+    let os_user = test_config(tddy_fs_testing::disk_fs())
         .os_user_for_github(TEST_USER)
         .expect("the test user maps to an OS user");
     World {
@@ -71,17 +71,19 @@ async fn a_world() -> World {
 fn records_session_type(host: &Host, session_id: &str, session_type: &str) {
     let dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), session_id);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
     meta.session_type = Some(session_type.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
+        .unwrap();
 }
 
 /// `child`'s changeset names `orchestrator` as the session that started it, as a start records it.
 fn started_by(host: &Host, child: &str, orchestrator: &str) {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), child);
-    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
+    let mut changeset =
+        tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(orchestrator.to_string());
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset)
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &changeset)
         .expect("the child's changeset");
 }
 
@@ -693,7 +695,7 @@ fn a_queue_of(world: &World, owner: &str) -> tddy_service::proto::work_queue::Wo
     use tddy_core::changeset::{WorkItem, WorkQueue};
     let queues = tddy_core::session_work_queue::SessionWorkQueues::with_fs(
         world.a.sessions.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues
         .create_for_session(owner, THIS_PROJECT, 0)

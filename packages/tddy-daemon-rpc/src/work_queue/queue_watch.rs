@@ -43,7 +43,9 @@ impl WorkQueueRpcHandler {
             .read(&address.project_id, &address.queue_id)
             .map_err(store_status)?;
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-        let snapshot_of = move |record: &WorkQueueRecord| snapshot(record, &sessions_base, &local);
+        let fs = std::sync::Arc::clone(&self.fs);
+        let snapshot_of =
+            move |record: &WorkQueueRecord| snapshot(&fs, record, &sessions_base, &local);
         let mut sent = first.stack.revision;
         if tx.send(snapshot_of(&first)).is_err() {
             return Ok(Response::new(rx.into()));
@@ -81,11 +83,12 @@ impl WorkQueueRpcHandler {
 
 /// `record` as one snapshot of the watch, summarized as `GetWorkQueue` summarizes it.
 fn snapshot(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     record: &WorkQueueRecord,
     sessions_base: &Path,
     daemon_instance_id: &str,
 ) -> Result<WorkQueueSnapshot, Status> {
-    let referencing = referencing_sessions_by_stack(sessions_base)
+    let referencing = referencing_sessions_by_stack(fs, sessions_base)
         .get(&record.queue_id)
         .cloned()
         .unwrap_or_default();

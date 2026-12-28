@@ -348,9 +348,9 @@ fn a_world(devbox_power: HostPower) -> AWorld {
     let shells = Arc::new(TheShells::default());
     let roster = Arc::new(HostRoster::new(HostRosterDeps {
         sessions_base_of: Arc::new(move |os_user: &str| Some(users_base.join(os_user))),
-        fs: Arc::new(tddy_fs::DiskFs),
-        store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
-        launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
+        fs: Arc::new(tddy_fs_testing::DiskFs),
+        store: HostRosterStore::new(Arc::new(tddy_fs_testing::DiskFs)),
+        launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs_testing::DiskFs)),
         sessions: Arc::new(TheSessions),
         directory: Arc::new(TheDirectory),
         lifecycles: Arc::new(TheLifecycles {
@@ -485,6 +485,7 @@ async fn start_host_on_a_coder_host_answers_a_task_id_readable_with_read_task_ou
     let task_tools = DaemonTaskTools::new(
         world.tasks.clone(),
         Arc::new(SessionTaskScope::new(
+            tddy_fs_testing::disk_fs(),
             world.base.path().join("ada"),
             Arc::new(RosterIdsOver(world.roster.clone())),
         )),

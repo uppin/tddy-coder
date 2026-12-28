@@ -73,7 +73,7 @@ impl DaemonStackGitTools {
         // GitHub asks nobody; a project the row cannot name fails inside, as before.
         if let Some((tool, operation)) = git_work::vault_gate_of(&work) {
             if let Ok(Some(project)) = tddy_projects::project_storage::find_project_on(
-                &tddy_fs::DiskFs,
+                self.fs.as_ref(),
                 &self.projects_dir,
                 &caller.project_id,
             ) {
@@ -95,6 +95,7 @@ impl DaemonStackGitTools {
             .await
             .map_err(|e| format!("{e:#}"))?;
         let env = git_work::GitEnv {
+            fs: std::sync::Arc::clone(&self.fs),
             store: self.store.clone(),
             projects_dir: self.projects_dir.clone(),
             project_id: caller.project_id.clone(),
@@ -119,7 +120,8 @@ impl DaemonStackGitTools {
             },
             configured_ssh: self.configured_ssh.clone(),
         };
-        tokio::task::spawn_blocking(move || git_work::run_git_work(&env, work))
+        let fs = std::sync::Arc::clone(&self.fs);
+        tokio::task::spawn_blocking(move || git_work::run_git_work(&fs, &env, work))
             .await
             .map_err(|e| format!("the stack git operation failed to finish: {e}"))?
     }
@@ -204,7 +206,7 @@ impl DaemonStackGitTools {
         // The caller's own type and model are the defaults; a caller held on another host has
         // no record here to read them from, so an unnamed model then stays the start's default.
         let caller_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let caller_meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir).ok();
+        let caller_meta = tddy_core::read_session_metadata_on(self.fs.as_ref(), &caller_dir).ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

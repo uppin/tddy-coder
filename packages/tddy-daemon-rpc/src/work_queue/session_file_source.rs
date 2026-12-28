@@ -23,6 +23,7 @@ use tddy_tool_engine::work_queue_tools::SessionFileScope;
 /// (`sessions_base_for_user`), so the gate and the read can never disagree about which directory
 /// tree the session lives in.
 pub(crate) fn session_file_read_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     tddy_data_dir: &Path,
     queue_project_id: &str,
@@ -40,7 +41,7 @@ pub(crate) fn session_file_read_of(
     let session_dir: PathBuf =
         tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
     let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|error| {
+        tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|error| {
             format!(
                 "session '{session_id}' is not a session of this project on this host ({error})"
             )

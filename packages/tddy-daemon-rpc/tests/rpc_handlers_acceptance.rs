@@ -76,6 +76,7 @@ impl ADaemon {
             Arc::new(|token| (token == A_KNOWN_TOKEN).then(|| GITHUB_USER.to_string()));
 
         let host = DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             sessions_base_resolver,
             tddy_data_dir.clone(),
@@ -117,7 +118,7 @@ fn a_config(home: &Path, tools: &[String]) -> DaemonConfig {
         format!("- github_user: \"{GITHUB_USER}\"\n  os_user: \"{OS_USER}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the daemon config did not load")
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the daemon config did not load")
 }
 
 struct ARunningDaemon {
