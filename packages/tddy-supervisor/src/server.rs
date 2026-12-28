@@ -105,10 +105,17 @@ impl PrivilegedSurface {
             request.scope.as_deref(),
             &request.env,
         )?;
-        let stream =
-            crate::relay::connect_to_callers_socket(&request.relay_socket, caller_uid).await?;
+        let stream = crate::relay::connect_to_callers_socket_on(
+            &*self.supervisor.fs,
+            &request.relay_socket,
+            caller_uid,
+        )
+        .await?;
         let stderr_stream = match &request.stderr_socket {
-            Some(path) => Some(crate::relay::connect_to_callers_socket(path, caller_uid).await?),
+            Some(path) => Some(
+                crate::relay::connect_to_callers_socket_on(&*self.supervisor.fs, path, caller_uid)
+                    .await?,
+            ),
             None => None,
         };
         let os_user = resolved.os_user.clone();
@@ -149,8 +156,12 @@ impl PrivilegedSurface {
             request.scope.as_deref(),
             &request.env,
         )?;
-        let stream =
-            crate::relay::connect_to_callers_socket(&request.pty_socket, caller_uid).await?;
+        let stream = crate::relay::connect_to_callers_socket_on(
+            &*self.supervisor.fs,
+            &request.pty_socket,
+            caller_uid,
+        )
+        .await?;
         let os_user = resolved.os_user.clone();
         let plan = resolved.plan(request.args, None);
         let (pid, master) = spawn_outcome(
@@ -231,7 +242,8 @@ impl PrivilegedSurface {
         scope: Option<&str>,
         env: &BTreeMap<String, String>,
     ) -> Result<ResolvedSpawn, SupervisorError> {
-        let program = policy::resolve_exec(&self.config.spawn_policy, tool_path)?;
+        let program =
+            policy::resolve_exec_on(&*self.supervisor.fs, &self.config.spawn_policy, tool_path)?;
         let policy::SpawnEnvironment {
             variables: env,
             base: environment,

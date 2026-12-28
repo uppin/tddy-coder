@@ -1,0 +1,19 @@
+[package]
+name = "tddy-sandbox-runner-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring binary for tddy-sandbox-runner: builds DiskFs and hands it to the runner's modes"
+
+[[bin]]
+name = "tddy-sandbox-runner"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+env_logger = "0.11"
+tddy-fs = { path = "../../tddy-fs" }
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+tddy-sandbox-runner = { path = ".." }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }

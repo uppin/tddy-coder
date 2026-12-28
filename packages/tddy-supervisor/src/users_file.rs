@@ -40,12 +40,7 @@ impl UsersFile {
     /// Read and validate `users.yaml` at `path`, refusing a file (or a directory above it) that
     /// anybody but the supervisor's own identity could write — the check
     /// [`crate::config::SupervisorConfig::load`] makes.
-    pub fn load(path: &Path) -> Result<UsersFile, ConfigError> {
-        Self::load_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`UsersFile::load`] through the filesystem port.
-    pub fn load_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<UsersFile, ConfigError> {
+    pub fn load_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<UsersFile, ConfigError> {
         UsersFile::from_yaml(&Self::read_trusted_on(fs, path)?)
     }
 
@@ -53,7 +48,7 @@ impl UsersFile {
     /// the trust checks [`UsersFile::load`] makes. Not yet parsed, so a caller can look at the raw
     /// text first — the watch does, to tell an unfinished save from an edit.
     pub(crate) fn read_trusted_on(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         path: &Path,
     ) -> Result<String, ConfigError> {
         // Stat before reading, as the opened-then-`fstat`ed file this replaces did: the
@@ -224,7 +219,8 @@ mod tests {
             .expect("widen users.yaml");
 
         // When
-        let rejection = UsersFile::load(&path).expect_err("a world-writable mapping is refused");
+        let rejection = UsersFile::load_on(&tddy_fs_testing::DiskFs, &path)
+            .expect_err("a world-writable mapping is refused");
 
         // Then
         assert!(
@@ -244,7 +240,8 @@ mod tests {
             .expect("narrow users.yaml");
 
         // When
-        let users = UsersFile::load(&path).expect("a trusted mapping loads");
+        let users =
+            UsersFile::load_on(&tddy_fs_testing::DiskFs, &path).expect("a trusted mapping loads");
 
         // Then
         assert_eq!(

@@ -21,7 +21,6 @@
 use std::path::{Path, PathBuf};
 
 use std::sync::{Arc, Mutex};
-use tddy_fs::Fs as _;
 
 use crate::error::ConfigError;
 use crate::users_file::UsersFile;
@@ -48,6 +47,7 @@ pub struct UsersWatch {
 impl UsersWatch {
     /// Start watching `path`, with `initial` — the mapping loaded at start-up — as the current one.
     pub fn spawn(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         path: &Path,
         initial: UsersFile,
         sink: Arc<dyn UsersWatchSink>,
@@ -57,10 +57,11 @@ impl UsersWatch {
         let current = Arc::new(Mutex::new(initial));
         // Canonical, so the paths events carry (which the OS resolves) compare equal to it. The
         // file was just loaded, so failing to resolve it is an error, not a path to guess at.
-        let watched_path = tddy_fs::DiskFs.canonicalize(path).map_err(|error| {
+        let watched_path = fs.canonicalize(path).map_err(|error| {
             anyhow::anyhow!("cannot resolve users.yaml at {}: {error}", path.display())
         })?;
         let callback_path = watched_path.clone();
+        let callback_fs = std::sync::Arc::clone(&fs);
         #[cfg(test)]
         let (test_sink, test_path) = (Arc::clone(&sink), watched_path.clone());
         let callback_current = Arc::clone(&current);
@@ -92,7 +93,7 @@ impl UsersWatch {
                     return;
                 }
                 // A save may be observed mid-write; retry briefly (bounded) before refusing it.
-                on_users_event(&sink, &callback_path, &callback_current);
+                on_users_event(&callback_fs, &sink, &callback_path, &callback_current);
             })?;
         let directory = watched_path.parent().ok_or_else(|| {
             anyhow::anyhow!(
@@ -120,7 +121,12 @@ impl UsersWatch {
     /// Handle one file event now, on this thread — what the watcher's callback does when notified.
     #[cfg(test)]
     fn react_to_an_event(&self) {
-        on_users_event(&self.sink, &self.watched_path, &self.current);
+        on_users_event(
+            &tddy_fs_testing::disk_fs(),
+            &self.sink,
+            &self.watched_path,
+            &self.current,
+        );
     }
 
     /// The mapping in force: the last valid one read.
@@ -133,11 +139,12 @@ impl UsersWatch {
 }
 
 fn on_users_event(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sink: &Arc<dyn UsersWatchSink>,
     callback_path: &Path,
     callback_current: &Arc<Mutex<UsersFile>>,
 ) {
-    let loaded = reload_settled(callback_path);
+    let loaded = reload_settled(fs, callback_path);
     match loaded {
         Ok(Reloaded::Blank) => {
             log::warn!(
@@ -178,22 +185,25 @@ enum Reloaded {
     Blank,
 }
 
-fn reload_once(path: &Path) -> Result<Reloaded, ConfigError> {
-    let yaml = UsersFile::read_trusted_on(&tddy_fs::DiskFs, path)?;
+fn reload_once(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<Reloaded, ConfigError> {
+    let yaml = UsersFile::read_trusted_on(fs, path)?;
     if yaml.trim().is_empty() {
         return Ok(Reloaded::Blank);
     }
     UsersFile::from_yaml(&yaml).map(Reloaded::Mapping)
 }
 
-fn reload_settled(callback_path: &Path) -> Result<Reloaded, ConfigError> {
-    let mut loaded = reload_once(callback_path);
+fn reload_settled(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    callback_path: &Path,
+) -> Result<Reloaded, ConfigError> {
+    let mut loaded = reload_once(&**fs, callback_path);
     for _ in 0..5 {
         if loaded.is_ok() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
-        loaded = reload_once(callback_path);
+        loaded = reload_once(&**fs, callback_path);
     }
     loaded
 }
@@ -244,8 +254,13 @@ mod tests {
             the_file_now_says(&path, yaml);
             let initial = UsersFile::from_yaml(yaml).expect("the initial mapping is valid");
             let (sender, seen) = mpsc::channel();
-            let watch = UsersWatch::spawn(&path, initial, Arc::new(Recording(Mutex::new(sender))))
-                .expect("start the watch");
+            let watch = UsersWatch::spawn(
+                tddy_fs_testing::disk_fs(),
+                &path,
+                initial,
+                Arc::new(Recording(Mutex::new(sender))),
+            )
+            .expect("start the watch");
             AWatchedFile {
                 _directory: directory,
                 path,

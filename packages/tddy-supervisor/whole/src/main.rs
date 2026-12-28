@@ -92,5 +92,5 @@ fn install_logger() {
 async fn main() -> anyhow::Result<()> {
     install_logger();
     let args = Args::parse();
-    tddy_supervisor::run(&args.config).await
+    tddy_supervisor::run_on(std::sync::Arc::new(tddy_fs::DiskFs), &args.config).await
 }

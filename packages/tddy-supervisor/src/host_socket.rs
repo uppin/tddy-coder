@@ -35,13 +35,8 @@ const DIRECTORY_MODE: u32 = 0o700;
 const SOCKET_MODE: u32 = 0o600;
 
 /// Create `socket`'s directory and socket for its user, bound and listening. See the module docs.
-pub fn bind_host_socket(service: &str, socket: &HostSocket) -> anyhow::Result<UnixListener> {
-    bind_host_socket_on(&tddy_fs::DiskFs, service, socket)
-}
-
-/// [`bind_host_socket`] through the filesystem port.
 pub fn bind_host_socket_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     service: &str,
     socket: &HostSocket,
 ) -> anyhow::Result<UnixListener> {
@@ -99,7 +94,7 @@ pub fn bind_host_socket_on(
 
 /// Everything after the directory exists: reclaim it, bind inside it, give both to the user.
 fn prepare(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     directory: &Path,
     (euid, egid): (u32, u32),
@@ -164,7 +159,7 @@ fn prepare(
 /// Refuse a directory — and any above it — that somebody other than this process's own account
 /// could write to, unless it is sticky (the kernel's own `/tmp` rule).
 fn require_only_ours_can_write(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     directory: &Path,
     euid: u32,
 ) -> anyhow::Result<()> {
@@ -196,10 +191,10 @@ fn require_only_ours_can_write(
 }
 
 /// Remove a file a previous run left at the socket's path — and only a socket.
-fn clear_stale_socket(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<()> {
+fn clear_stale_socket(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<()> {
     // `metadata`, as before: the question stays about the name itself.
     match fs.metadata(path) {
-        Ok(meta) if meta.kind == tddy_fs::FsKind::Socket => fs
+        Ok(meta) if meta.kind == tddy_fs_contract::FsKind::Socket => fs
             .remove_file(path)
             .with_context(|| format!("remove the stale {}", path.display())),
         Ok(_) => anyhow::bail!(
@@ -288,7 +283,8 @@ mod tests {
         let socket = a_host_socket(workspace.path());
 
         // When
-        let _listener = bind_host_socket("tddy-daemon", &socket).expect("bind the host socket");
+        let _listener = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect("bind the host socket");
 
         // Then — owner, type and mode of both the socket and the directory it lives in
         let file = std::fs::symlink_metadata(&socket.path).expect("stat the socket");
@@ -307,7 +303,8 @@ mod tests {
         // Given
         let workspace = a_workspace();
         let socket = a_host_socket(workspace.path());
-        let listener = bind_host_socket("tddy-daemon", &socket).expect("bind the host socket");
+        let listener = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect("bind the host socket");
 
         // When the user connects
         let _client = std::os::unix::net::UnixStream::connect(&socket.path).expect("connect");
@@ -326,7 +323,8 @@ mod tests {
         std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o755)).unwrap();
 
         // When
-        let _listener = bind_host_socket("tddy-daemon", &socket).expect("bind the host socket");
+        let _listener = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect("bind the host socket");
 
         // Then
         assert_eq!(mode_of(directory), 0o700);
@@ -337,11 +335,15 @@ mod tests {
         // Given a dead supervisor's socket file
         let workspace = a_workspace();
         let socket = a_host_socket(workspace.path());
-        drop(bind_host_socket("tddy-daemon", &socket).expect("first bind"));
+        drop(
+            bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+                .expect("first bind"),
+        );
         assert!(socket.path.exists());
 
         // When
-        let listener = bind_host_socket("tddy-daemon", &socket).expect("bind again");
+        let listener = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect("bind again");
 
         // Then it is a live listener again
         let _client = std::os::unix::net::UnixStream::connect(&socket.path).expect("connect");
@@ -357,7 +359,8 @@ mod tests {
         std::fs::write(&socket.path, "precious").unwrap();
 
         // When
-        let error = bind_host_socket("tddy-daemon", &socket).expect_err("refused");
+        let error = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect_err("refused");
 
         // Then
         assert!(format!("{error:#}").contains("not a socket"), "{error:#}");
@@ -374,7 +377,8 @@ mod tests {
         };
 
         // When
-        let error = bind_host_socket("tddy-daemon", &socket).expect_err("refused");
+        let error = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect_err("refused");
 
         // Then
         assert!(
@@ -397,7 +401,8 @@ mod tests {
         std::os::unix::fs::symlink(&elsewhere, directory).unwrap();
 
         // When
-        let error = bind_host_socket("tddy-daemon", &socket).expect_err("refused");
+        let error = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect_err("refused");
 
         // Then — nothing was chmod'ed or chown'ed through the link, and nothing was bound in it
         assert!(!format!("{error:#}").is_empty());
@@ -415,7 +420,8 @@ mod tests {
         let socket = a_host_socket(workspace.path());
 
         // When
-        let error = bind_host_socket("tddy-daemon", &socket).expect_err("refused");
+        let error = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect_err("refused");
 
         // Then — it could have been swapped for a link aimed at any file the supervisor can chown
         assert!(format!("{error:#}").contains("writable"), "{error:#}");
@@ -459,7 +465,8 @@ mod tests {
         let nobody = accounts::resolve_target_user("nobody").expect("the host has `nobody`");
 
         // When
-        let listener = bind_host_socket("tddy-daemon", &socket).expect("bind the host socket");
+        let listener = bind_host_socket_on(&tddy_fs_testing::DiskFs, "tddy-daemon", &socket)
+            .expect("bind the host socket");
 
         // Then the descriptor the daemon is handed reports the user, as the path does
         assert_eq!(owner_of_descriptor(&listener), nobody.uid);

@@ -8,13 +8,8 @@ description = "QEMU-VM sandbox backend for tddy-sandbox: boots a qcow2 image and
 name = "tddy_sandbox_qemu"
 path = "src/lib.rs"
 
-[[bin]]
-name = "tddy-sandbox-qemu"
-path = "src/main.rs"
-
 [dependencies]
 # Only the `tddy-sandbox-qemu` binary builds the disk adapter; the library takes the port.
-tddy-fs = { path = "../tddy-fs" }
 tddy-fs-contract = { path = "../tddy-fs/contract", features = ["tokio"] }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }

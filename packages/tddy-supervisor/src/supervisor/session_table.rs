@@ -419,8 +419,12 @@ impl Supervisor {
     /// and `DestroyScope` remains available for a scope this could not remove. A retry still waiting
     /// when the supervisor exits goes with the runtime, which is correct: on a real host the delegated
     /// subtree is torn down with the unit, so there is nothing left to remove.
-    pub(super) fn reclaim_scope(&self, scope: PathBuf) {
-        match cgroup_broker::remove_scope_dir(&scope) {
+    pub(super) fn reclaim_scope(
+        &self,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        scope: PathBuf,
+    ) {
+        match cgroup_broker::remove_scope_dir_on(&*fs, &scope) {
             ScopeRemoval::Removed => log::debug!(
                 target: "tddy_supervisor::supervisor",
                 "removed the scope {} of a session that has exited",
@@ -435,7 +439,7 @@ impl Supervisor {
                     let deadline = Instant::now() + SCOPE_REMOVAL_GRACE;
                     loop {
                         tokio::time::sleep(SCOPE_REMOVAL_RETRY_INTERVAL).await;
-                        match cgroup_broker::remove_scope_dir(&scope) {
+                        match cgroup_broker::remove_scope_dir_on(&*fs, &scope) {
                             ScopeRemoval::Removed => {
                                 log::debug!(
                                     target: "tddy_supervisor::supervisor",

@@ -3,12 +3,11 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-supervisor",
     deps = [
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-stdio",
         "//packages/tddy-users-file",
     ],
-    bins = {"tddy-supervisor": "src/main.rs"},
     # build.rs compiles proto/supervisor.proto with prost-build and tddy-codegen's service generator.
     build_script = True,
     build_deps = ["//packages/tddy-codegen"],
@@ -19,7 +18,7 @@ tddy_rust_crate(
         "//:supervisor.yaml.production",
         "//packages/tddy-coding-agent-specs:specs",
     ],
-    test_bins = {"tddy-supervisor": ":bin-tddy-supervisor"},
+    test_bins = {"tddy-supervisor": "//packages/tddy-supervisor/whole:tddy-supervisor-whole"},
     # Real OS ancestor-ownership checks walk up to `/` expecting uid 0 or euid. Bazel's
     # `linux-sandbox` runs inside an unprivileged user namespace where host uid 0 is unmapped
     # (`uid 65534` / `nobody`), which `tddy-supervisor` must refuse. Run these outside the sandbox

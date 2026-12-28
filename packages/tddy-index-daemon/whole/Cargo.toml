@@ -1,0 +1,35 @@
+[package]
+name = "tddy-index-daemon-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring binary for tddy-index-daemon: builds DiskFs and hands it to the daemon library"
+
+[[bin]]
+name = "tddy-index-daemon"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+env_logger = "0.11"
+# Same shape the daemon's own `--ping` connector uses: `hyper-util`'s `TokioIo` to adapt the
+# stream, `tokio-util`'s rt, `futures-util` for the generated streaming handlers.
+futures-util = "0.3"
+hyper-util = { version = "0.1", features = ["client", "client-legacy"] }
+log = "0.4"
+tokio-util = { version = "0.7", features = ["rt"] }
+tddy-code-restructuring = { path = "../../tddy-code-restructuring" }
+tddy-core = { path = "../../tddy-core" }
+tddy-fs = { path = "../../tddy-fs" }
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+tddy-index-daemon = { path = ".." }
+tddy-lsp = { path = "../../tddy-lsp" }
+tddy-rpc = { path = "../../tddy-rpc" }
+tddy-stdio = { path = "../../tddy-stdio" }
+tddy-task = { path = "../../tddy-task" }
+# The transports the serve module serves and dials (same as the daemon library's own use).
+tonic = "0.12"
+tower = "0.5"
+tokio-stream = { version = "0.1", features = ["net"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }

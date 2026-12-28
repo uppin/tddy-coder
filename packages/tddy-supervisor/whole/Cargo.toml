@@ -1,0 +1,18 @@
+[package]
+name = "tddy-supervisor-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring binary for tddy-supervisor: builds DiskFs and hands it to the library's run_on"
+
+[[bin]]
+name = "tddy-supervisor"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+log = "0.4"
+tddy-fs = { path = "../../tddy-fs" }
+tddy-supervisor = { path = ".." }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }

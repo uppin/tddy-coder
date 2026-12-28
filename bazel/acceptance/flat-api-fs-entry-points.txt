@@ -265,7 +265,7 @@ test //packages/tddy-git-exec:tddy-git-exec-unit
 test //packages/tddy-git-exec:test-git_bin_env_agrees_with_the_stub
 test //packages/tddy-git-exec:test-git_program_resolution
 test //packages/tddy-git-exec:test-single_resolution_point
-test //packages/tddy-index-daemon:bin-tddy-index-daemon-unit
+test //packages/tddy-index-daemon/whole:bin-tddy-index-daemon-unit
 test //packages/tddy-index-daemon:tddy-index-daemon-unit
 test //packages/tddy-index-daemon:test-activity_log_acceptance
 test //packages/tddy-index-daemon:test-code_index_service_acceptance

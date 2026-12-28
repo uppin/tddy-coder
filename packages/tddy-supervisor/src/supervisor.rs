@@ -48,8 +48,8 @@ const SCOPE_REMOVAL_RETRY_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Starts, reaps, restarts and shuts down the declared services.
 pub struct Supervisor {
-    /// The filesystem services and sessions read and write through — `DiskFs` in production.
-    pub fs: Arc<dyn tddy_fs::Fs>,
+    /// The filesystem services and sessions read and write through — the port the wiring built.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     slots: Mutex<Vec<Slot>>,
     /// Sessions spawned on a caller's behalf. They have no restart policy and no state machine —
     /// they are tracked so shutdown can take them with it, and so a caller can be told what became
@@ -81,15 +81,15 @@ impl Supervisor {
     /// is a socket that cannot be bound — a service started without the listener it declared would
     /// silently serve nobody.
     pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         config: &SupervisorConfig,
         forks: Arc<ForkBroker>,
     ) -> anyhow::Result<Arc<Supervisor>> {
         let initial_users = match &config.users {
-            Some(users) => crate::users_file::UsersFile::load(&users.file)
+            Some(users) => crate::users_file::UsersFile::load_on(&*fs, &users.file)
                 .map_err(|error| anyhow::anyhow!("users.yaml {}: {error}", users.file.display()))?,
             None => crate::users_file::UsersFile::default(),
         };
-        let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
         let slots = build_service_slots(&*fs, config, &initial_users)?;
         Ok(Arc::new(Supervisor {
             fs,
@@ -213,7 +213,7 @@ impl Supervisor {
                 let reclaimed = self.sessions().record_exit(child.pid, child.exit_code());
                 self.session_exited.notify_waiters();
                 if let Some(scope) = reclaimed {
-                    self.reclaim_scope(scope);
+                    self.reclaim_scope(std::sync::Arc::clone(&self.fs), scope);
                 }
                 log::debug!(
                     target: "tddy_supervisor::supervisor",
@@ -330,7 +330,7 @@ impl Supervisor {
 }
 
 fn build_service_slots(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     config: &SupervisorConfig,
     initial_users: &crate::users_file::UsersFile,
 ) -> anyhow::Result<Vec<Slot>> {
@@ -374,6 +374,7 @@ fn build_service_slots(
             })?;
             (
                 crate::user_sockets::UserListeners::bind(
+                    fs,
                     &service.name,
                     &users_config.sockets_dir,
                     initial_users,
@@ -721,7 +722,7 @@ mod tests {
         let forks = Arc::new(
             crate::spawn_broker::fork_broker::ForkBroker::start().expect("start the fork thread"),
         );
-        Supervisor::new(&config, forks).expect("build a supervisor")
+        Supervisor::new(tddy_fs_testing::disk_fs(), &config, forks).expect("build a supervisor")
     }
 
     /// A session that exits the instant it starts, as a script under `directory`.
@@ -886,7 +887,7 @@ mod tests {
         );
 
         // When
-        let started = Supervisor::new(&config, forks);
+        let started = Supervisor::new(tddy_fs_testing::disk_fs(), &config, forks);
 
         // Then — startup fails rather than the service running with the privilege the supervisor
         // exists to keep to itself.
@@ -956,7 +957,8 @@ mod tests {
         );
 
         // When the supervisor is built
-        let _supervisor = Supervisor::new(&config, forks).expect("build the supervisor");
+        let _supervisor = Supervisor::new(tddy_fs_testing::disk_fs(), &config, forks)
+            .expect("build the supervisor");
 
         // Then the user's one socket exists at its derived path, before anything has been started
         let path = directory
@@ -977,7 +979,9 @@ mod tests {
         );
 
         // When / Then — a service started without a socket it declared would serve nobody
-        let error = Supervisor::new(&config, forks).err().expect("refused");
+        let error = Supervisor::new(tddy_fs_testing::disk_fs(), &config, forks)
+            .err()
+            .expect("refused");
         assert!(
             format!("{error:#}").contains("no-such-account-tddy"),
             "{error:#}"
@@ -993,7 +997,8 @@ mod tests {
         let forks = Arc::new(
             crate::spawn_broker::fork_broker::ForkBroker::start().expect("start the fork thread"),
         );
-        let supervisor = Supervisor::new(&config, forks).expect("build the supervisor");
+        let supervisor = Supervisor::new(tddy_fs_testing::disk_fs(), &config, forks)
+            .expect("build the supervisor");
 
         // When the handover for the service's next start is taken
         let handover = supervisor.lock()[0].socket_handover().expect("a handover");

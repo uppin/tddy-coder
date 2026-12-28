@@ -33,7 +33,7 @@ tddy_rust_crate(
     # `tddy-tools-cli`, so both are staged under their binary names.
     test_bins = {
         "tddy-tools": ":tddy-tools-cli",
-        "tddy-index-daemon": "//packages/tddy-index-daemon:bin-tddy-index-daemon",
+        "tddy-index-daemon": "//packages/tddy-index-daemon/whole:tddy-index-daemon-whole",
     },
     stage_test_bins = True,
     # `branch_worktree_intent_acceptance` includes a generated schema of `tddy-workflow-recipes` with a relative `include_str!`;

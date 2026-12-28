@@ -11,7 +11,7 @@ use std::path::Path;
 /// never permits is a policy file authored by a *third* party, which is the only case that matters.
 pub(crate) fn require_trustworthy_config_file(
     path: &Path,
-    metadata: &tddy_fs::FsMetadata,
+    metadata: &tddy_fs_contract::FsMetadata,
 ) -> Result<(), ConfigError> {
     // SAFETY: reads this process's own effective uid and nothing else.
     let enforcing_uid = unsafe { libc::geteuid() };
@@ -47,7 +47,7 @@ pub(crate) fn require_trustworthy_config_file(
 /// A `/etc/tddy` left at `0777` has no such protection, and that is precisely the case being caught.
 pub(crate) fn require_trustworthy_config_directory(
     path: &Path,
-    metadata: &tddy_fs::FsMetadata,
+    metadata: &tddy_fs_contract::FsMetadata,
 ) -> Result<(), ConfigError> {
     // SAFETY: reads this process's own effective uid and nothing else.
     let enforcing_uid = unsafe { libc::geteuid() };

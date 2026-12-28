@@ -137,16 +137,8 @@ impl CheckedExecutable {
 /// `trusted_prefix` is not itself checked (directories above and below it still are). The reason
 /// for a refusal is logged; the caller
 /// gets the opaque [`SupervisorError::Denied`].
-pub fn resolve_exec(
-    policy: &SpawnPolicy,
-    requested: &Path,
-) -> Result<CheckedExecutable, SupervisorError> {
-    resolve_exec_on(&tddy_fs::DiskFs, policy, requested)
-}
-
-/// [`resolve_exec`] through the filesystem port.
 pub fn resolve_exec_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     policy: &SpawnPolicy,
     requested: &Path,
 ) -> Result<CheckedExecutable, SupervisorError> {
@@ -180,7 +172,7 @@ pub fn resolve_exec_on(
 /// directory above it and the entry itself are trusted — but for an operator-marked trusted
 /// prefix, the one entry not itself checked.
 fn exec_root_admits(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     entry: &ExecRoot,
     target: &Path,
     enforcing_uid: u32,
@@ -189,7 +181,7 @@ fn exec_root_admits(
         return false;
     };
     // `metadata_follow`, as before: `is_file` follows a link.
-    let contained = if matches!(fs.metadata_follow(&entry_target), Ok(m) if m.kind == tddy_fs::FsKind::File)
+    let contained = if matches!(fs.metadata_follow(&entry_target), Ok(m) if m.kind == tddy_fs_contract::FsKind::File)
     {
         target == entry_target
     } else {
@@ -203,7 +195,7 @@ fn exec_root_admits(
 }
 
 /// [`is_trusted_exec_path_entry`] for what is on disk at `path`; a path that cannot be read is not.
-fn is_trusted_on_disk(fs: &dyn tddy_fs::Fs, path: &Path, enforcing_uid: u32) -> bool {
+fn is_trusted_on_disk(fs: &dyn tddy_fs_contract::Fs, path: &Path, enforcing_uid: u32) -> bool {
     // `metadata_follow`, as before: the question stays about the file itself.
     fs.metadata_follow(path).is_ok_and(|metadata| {
         is_trusted_exec_path_entry(
@@ -1244,7 +1236,8 @@ mod tests {
         policy: &SpawnPolicy,
         requested: &Path,
     ) -> Result<PathBuf, SupervisorError> {
-        resolve_exec(policy, requested).map(|checked| checked.path().to_path_buf())
+        resolve_exec_on(&tddy_fs_testing::DiskFs, policy, requested)
+            .map(|checked| checked.path().to_path_buf())
     }
 
     #[test]
@@ -1378,8 +1371,12 @@ mod tests {
         let tree = an_exec_tree();
         let bin = tree.directory("bin", 0o755);
         let tool = tree.tool("bin/tool", "checked", 0o755);
-        let checked = resolve_exec(&a_policy_with_exec_roots(&[&bin]), &tool)
-            .expect("the tool passes the exec gate");
+        let checked = resolve_exec_on(
+            &tddy_fs_testing::DiskFs,
+            &a_policy_with_exec_roots(&[&bin]),
+            &tool,
+        )
+        .expect("the tool passes the exec gate");
 
         // When another file is renamed over it before the exec
         let impostor = tree.tool("bin/impostor", "swapped-in", 0o755);
@@ -1400,8 +1397,12 @@ mod tests {
         let tool = tree.tool("bin/tool", "ran", 0o755);
 
         // When
-        let execd = resolve_exec(&a_policy_with_exec_roots(&[&bin]), &tool)
-            .map(|checked| checked.exec_path());
+        let execd = resolve_exec_on(
+            &tddy_fs_testing::DiskFs,
+            &a_policy_with_exec_roots(&[&bin]),
+            &tool,
+        )
+        .map(|checked| checked.exec_path());
 
         // Then
         assert_eq!(execd, Ok(tool));

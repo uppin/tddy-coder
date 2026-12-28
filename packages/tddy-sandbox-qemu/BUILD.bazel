@@ -3,12 +3,10 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-sandbox-qemu",
     deps = [
-        "//packages/tddy-fs",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-runner",
     ],
-    bins = {"tddy-sandbox-qemu": "src/main.rs"},
-    test_bins = {"tddy-sandbox-qemu": ":bin-tddy-sandbox-qemu"},
+    test_bins = {"tddy-sandbox-qemu": "//packages/tddy-sandbox-qemu/whole:tddy-sandbox-qemu-whole"},
     dev_deps = ["//packages/tddy-fs-testing"],
 )

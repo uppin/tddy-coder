@@ -42,16 +42,8 @@ const STDERR_CHUNK: usize = 16 * 1024;
 /// Connect to the caller's relay socket, having checked that the socket is the caller's.
 ///
 /// Both refusals are [`SupervisorError::Denied`]; what actually went wrong is logged.
-pub async fn connect_to_callers_socket(
-    path: &Path,
-    caller_uid: u32,
-) -> Result<UnixStream, SupervisorError> {
-    connect_to_callers_socket_on(&tddy_fs::DiskFs, path, caller_uid).await
-}
-
-/// [`connect_to_callers_socket`] through the filesystem port.
 pub async fn connect_to_callers_socket_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     caller_uid: u32,
 ) -> Result<UnixStream, SupervisorError> {
@@ -61,7 +53,7 @@ pub async fn connect_to_callers_socket_on(
         log::warn!(target: "tddy_supervisor::relay", "relay socket {} unusable: {e}", path.display());
         SupervisorError::Denied
     })?;
-    if metadata.kind != tddy_fs::FsKind::Socket || metadata.uid != Some(caller_uid) {
+    if metadata.kind != tddy_fs_contract::FsKind::Socket || metadata.uid != Some(caller_uid) {
         log::warn!(
             target: "tddy_supervisor::relay",
             "relay socket {} is not a socket owned by uid {caller_uid}",
@@ -346,7 +338,8 @@ mod tests {
         let _listener = tokio::net::UnixListener::bind(&path).expect("bind");
 
         // When
-        let stream = connect_to_callers_socket(&path, this_uid()).await;
+        let stream =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &path, this_uid()).await;
 
         // Then
         assert!(stream.is_ok());
@@ -360,7 +353,8 @@ mod tests {
         let _listener = tokio::net::UnixListener::bind(&path).expect("bind");
 
         // When a caller with another uid names it
-        let refusal = connect_to_callers_socket(&path, this_uid() + 1).await;
+        let refusal =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &path, this_uid() + 1).await;
 
         // Then
         assert_eq!(refusal.err(), Some(SupervisorError::Denied));
@@ -374,7 +368,8 @@ mod tests {
         std::fs::write(&path, b"x").expect("write");
 
         // When
-        let refusal = connect_to_callers_socket(&path, this_uid()).await;
+        let refusal =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &path, this_uid()).await;
 
         // Then
         assert_eq!(refusal.err(), Some(SupervisorError::Denied));
@@ -390,7 +385,8 @@ mod tests {
         std::os::unix::fs::symlink(&path, &link).expect("symlink");
 
         // When the caller names the link
-        let refusal = connect_to_callers_socket(&link, this_uid()).await;
+        let refusal =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &link, this_uid()).await;
 
         // Then
         assert_eq!(refusal.err(), Some(SupervisorError::Denied));
@@ -399,7 +395,12 @@ mod tests {
     #[tokio::test]
     async fn refuses_a_relative_socket_path() {
         // Given / When
-        let refusal = connect_to_callers_socket(Path::new("relay.sock"), this_uid()).await;
+        let refusal = connect_to_callers_socket_on(
+            &tddy_fs_testing::DiskFs,
+            Path::new("relay.sock"),
+            this_uid(),
+        )
+        .await;
 
         // Then
         assert_eq!(refusal.err(), Some(SupervisorError::Denied));
@@ -408,7 +409,12 @@ mod tests {
     #[tokio::test]
     async fn refuses_a_socket_path_with_parent_components() {
         // Given / When
-        let refusal = connect_to_callers_socket(Path::new("/tmp/../relay.sock"), this_uid()).await;
+        let refusal = connect_to_callers_socket_on(
+            &tddy_fs_testing::DiskFs,
+            Path::new("/tmp/../relay.sock"),
+            this_uid(),
+        )
+        .await;
 
         // Then
         assert_eq!(refusal.err(), Some(SupervisorError::Denied));
@@ -435,9 +441,10 @@ mod tests {
         let dir = a_socket_dir();
         let path = dir.path().join("relay.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("bind");
-        let supervisor_side = connect_to_callers_socket(&path, this_uid())
-            .await
-            .expect("connect");
+        let supervisor_side =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &path, this_uid())
+                .await
+                .expect("connect");
         let (mut caller, _) = listener.accept().await.expect("accept");
         let (mut child, stdio) = a_cat();
         pump(1, supervisor_side, stdio, || {}).expect("pump");
@@ -486,9 +493,10 @@ mod tests {
         let (caller, mut child) = runtime.block_on(async {
             let path = dir.path().join("relay.sock");
             let listener = tokio::net::UnixListener::bind(&path).expect("bind");
-            let supervisor_side = connect_to_callers_socket(&path, this_uid())
-                .await
-                .expect("connect");
+            let supervisor_side =
+                connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &path, this_uid())
+                    .await
+                    .expect("connect");
             let (caller, _) = listener.accept().await.expect("accept");
             let (child, stdio) = a_cat();
             pump(1, supervisor_side, stdio, || {}).expect("pump");
@@ -521,9 +529,10 @@ mod tests {
         let dir = a_socket_dir();
         let path = dir.path().join("relay.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("bind");
-        let supervisor_side = connect_to_callers_socket(&path, this_uid())
-            .await
-            .expect("connect");
+        let supervisor_side =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &path, this_uid())
+                .await
+                .expect("connect");
         let (caller, _) = listener.accept().await.expect("accept");
         let (mut child, stdio) = a_cat();
         let gone = Arc::new(AtomicBool::new(false));
@@ -556,9 +565,10 @@ mod tests {
         let dir = a_socket_dir();
         let path = dir.path().join("relay-halfclose.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("bind");
-        let supervisor_side = connect_to_callers_socket(&path, this_uid())
-            .await
-            .expect("connect");
+        let supervisor_side =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &path, this_uid())
+                .await
+                .expect("connect");
         let (caller, _) = listener.accept().await.expect("accept");
         let (mut child, stdio) = a_cat();
         let gone = Arc::new(AtomicBool::new(false));
@@ -599,12 +609,14 @@ mod tests {
         let stderr_path = dir.path().join("stderr.sock");
         let relay_listener = tokio::net::UnixListener::bind(&relay_path).expect("bind relay");
         let stderr_listener = tokio::net::UnixListener::bind(&stderr_path).expect("bind stderr");
-        let supervisor_relay = connect_to_callers_socket(&relay_path, this_uid())
-            .await
-            .expect("connect relay");
-        let supervisor_stderr = connect_to_callers_socket(&stderr_path, this_uid())
-            .await
-            .expect("connect stderr");
+        let supervisor_relay =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &relay_path, this_uid())
+                .await
+                .expect("connect relay");
+        let supervisor_stderr =
+            connect_to_callers_socket_on(&tddy_fs_testing::DiskFs, &stderr_path, this_uid())
+                .await
+                .expect("connect stderr");
         let (mut caller_relay, _) = relay_listener.accept().await.expect("accept relay");
         let (mut caller_stderr, _) = stderr_listener.accept().await.expect("accept stderr");
         let mut child = Command::new("/bin/sh")
