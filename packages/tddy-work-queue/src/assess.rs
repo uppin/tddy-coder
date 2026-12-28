@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use tddy_core::changeset::WorkQueue;
-use tddy_core::changeset::WorkQueueGraph;
-use tddy_core::workflow::ids::WorkflowState;
+use tddy_changeset::api::changeset::WorkQueue;
+use tddy_changeset::api::store::WorkQueueGraph;
 use tddy_fs_contract::Fs;
+use tddy_workflow::ids::WorkflowState;
 
 use tddy_github_api::api::pr_api::GithubPrApi;
 
@@ -54,7 +54,7 @@ pub fn effective_base_ref(node_id: &str, views: &[NodeView], default_branch: &st
     // Walk each parent; if all are merged, collapse to default_branch.
     // Otherwise return the branch of the nearest unmerged parent. A parent whose branch is not
     // known yet names no ref, so it is skipped exactly like an absent one — same rule as
-    // `tddy_core::changeset::WorkQueue::effective_base_refs`.
+    // `tddy_changeset::api::changeset::WorkQueue::effective_base_refs`.
     for parent_id in &node.parent_dep_ids {
         let Some(parent_view) = views.iter().find(|v| &v.node_id == parent_id) else {
             continue;
@@ -78,7 +78,7 @@ pub fn assemble_views(
     stack: &WorkQueue,
     gh: &dyn GithubPrApi,
     _default_branch: &str,
-) -> Result<Vec<NodeView>, tddy_core::WorkflowError> {
+) -> Result<Vec<NodeView>, tddy_session_store::api::error::WorkflowError> {
     assemble_views_with(fs, parent_dir, sessions_root, stack, |branch| {
         Ok(gh
             .get_open_pr(branch)?
@@ -95,10 +95,15 @@ pub(crate) fn assemble_views_with(
     parent_dir: &Path,
     sessions_root: &Path,
     stack: &WorkQueue,
-    mut open_pr_of: impl FnMut(&str) -> Result<Option<(u64, String)>, tddy_core::WorkflowError>,
-) -> Result<Vec<NodeView>, tddy_core::WorkflowError> {
-    use tddy_core::changeset::{read_changeset_on, resolve_stack_node_branch};
-    use tddy_core::session_lifecycle::unified_session_dir_path;
+    mut open_pr_of: impl FnMut(
+        &str,
+    ) -> Result<
+        Option<(u64, String)>,
+        tddy_session_store::api::error::WorkflowError,
+    >,
+) -> Result<Vec<NodeView>, tddy_session_store::api::error::WorkflowError> {
+    use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
+    use tddy_changeset::api::store::{read_changeset_on, resolve_stack_node_branch};
 
     let order = stack.topo_order()?;
 
@@ -172,7 +177,7 @@ pub(crate) fn assemble_views_with(
     Ok(views)
 }
 
-fn workflow_state_to_child_phase(state: &tddy_core::workflow::ids::WorkflowState) -> ChildPhase {
+fn workflow_state_to_child_phase(state: &tddy_workflow::ids::WorkflowState) -> ChildPhase {
     match state.as_str() {
         "Done" | "End" => ChildPhase::ReadyForPr,
         "Failed" | "Error" => ChildPhase::Failed(state.to_string()),

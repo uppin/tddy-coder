@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset::api::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::PrState;
 use tddy_github_inbox::{GithubInbox, RepoSlug};
 

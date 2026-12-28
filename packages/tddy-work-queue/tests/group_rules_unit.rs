@@ -2,7 +2,7 @@
 //! units; the group carries no needs and no schedule of its own.
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::{ScheduleKind, WorkItem, WorkQueue};
+use tddy_changeset::api::changeset::{ScheduleKind, WorkItem, WorkQueue};
 use tddy_work_queue::item_ops::groups::{add_member, create_group, MemberPlacement};
 use tddy_work_queue::lineage::{dependencies_of, set_dependencies, LineageError};
 use tddy_work_queue::schedule::{arm, arm_group, ScheduleError};

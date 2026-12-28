@@ -48,7 +48,10 @@ fn a_host() -> AHost {
 
 impl AHost {
     fn session_dir(&self) -> PathBuf {
-        tddy_core::session_lifecycle::unified_session_dir_path(&self.tddy_data_dir, SESSION_ID)
+        tddy_changeset::api::session_lifecycle::unified_session_dir_path(
+            &self.tddy_data_dir,
+            SESSION_ID,
+        )
     }
 
     /// A workflow file the allow-list names, in the session directory the service resolves to.

@@ -29,9 +29,9 @@ use std::time::Duration;
 /// existing YAML `telegram` block, `enabled` is not changed by the token alone (set
 /// `TDDY_TELEGRAM_ENABLED` explicitly).
 pub fn apply_telegram_env_overrides(config: &mut DaemonConfig) {
-    let bot_token = tddy_core::spawn_env::env_non_empty("TDDY_TELEGRAM_BOT_TOKEN");
-    let chat_ids_csv = tddy_core::spawn_env::env_non_empty("TDDY_TELEGRAM_CHAT_IDS");
-    let enabled = tddy_core::spawn_env::env_non_empty("TDDY_TELEGRAM_ENABLED");
+    let bot_token = tddy_agent_backend_spawn_env::env_non_empty("TDDY_TELEGRAM_BOT_TOKEN");
+    let chat_ids_csv = tddy_agent_backend_spawn_env::env_non_empty("TDDY_TELEGRAM_CHAT_IDS");
+    let enabled = tddy_agent_backend_spawn_env::env_non_empty("TDDY_TELEGRAM_ENABLED");
     env_overrides::merge_telegram_env(
         config,
         bot_token.as_deref(),
@@ -44,7 +44,8 @@ pub fn apply_telegram_env_overrides(config: &mut DaemonConfig) {
 /// `TDDY_CODEX_OAUTH_LOOPBACK_PROXY_ELIGIBLE` (`true`/`false`/`1`/`0`/`yes`/`no`/`on`/`off`,
 /// case-insensitive). Call after YAML load.
 pub fn apply_oauth_loopback_proxy_env_override(config: &mut DaemonConfig) {
-    if let Some(s) = tddy_core::spawn_env::env_non_empty("TDDY_CODEX_OAUTH_LOOPBACK_PROXY_ELIGIBLE")
+    if let Some(s) =
+        tddy_agent_backend_spawn_env::env_non_empty("TDDY_CODEX_OAUTH_LOOPBACK_PROXY_ELIGIBLE")
     {
         if let Some(b) = env_overrides::parse_env_bool(&s) {
             config.codex_oauth_loopback_proxy_eligible = b;
@@ -73,7 +74,7 @@ pub fn apply_oauth_loopback_proxy_env_override(config: &mut DaemonConfig) {
 /// [`tddy_daemon_kernel_config::timings::MIN_WORKTREE_ROOM_INTERVAL_MS`], the same floor the YAML
 /// section is loaded under — a floor an environment variable could step under would not be one.
 pub fn apply_timing_env_overrides(config: &mut DaemonConfig) {
-    env_overrides::merge_timing_env(config, tddy_core::spawn_env::env_non_empty);
+    env_overrides::merge_timing_env(config, tddy_agent_backend_spawn_env::env_non_empty);
 }
 
 /// Resolve the path the local Unix-domain socket binds at. Uses the explicit `local.socket_path`

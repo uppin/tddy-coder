@@ -13,7 +13,7 @@
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Status;
 
 use crate::session_file_upload::{contained_canonical_dir_on, validate_segment};

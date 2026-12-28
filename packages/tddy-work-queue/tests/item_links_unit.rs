@@ -2,7 +2,7 @@
 //! tddy sessions.
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
 use tddy_work_queue::item_ops::item_links::{
     assign_pr, assigned_pr_of, link_session, linked_sessions_of, unassign_pr, unlink_session,
     AssignedPr, ItemLinkError, LinkedSession,
@@ -150,7 +150,7 @@ fn a_link_on_an_unknown_item_is_refused() {
 fn an_item_with_an_assigned_pr_is_addressed_by_that_pr_number() {
     // Given — an item whose recorded status URL names another PR than the one assigned to it
     let mut queue = a_queue_with(&[("n1", None)]);
-    queue.nodes[0].pr_status = Some(tddy_core::changeset::GithubPrStatus {
+    queue.nodes[0].pr_status = Some(tddy_changeset::api::changeset::GithubPrStatus {
         url: Some("https://github.com/acme/app/pull/3".to_string()),
         ..Default::default()
     });

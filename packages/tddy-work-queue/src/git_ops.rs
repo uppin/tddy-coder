@@ -10,13 +10,13 @@ fn run_git(
     git: &GitProgram,
     repo: &std::path::Path,
     args: &[&str],
-) -> Result<std::process::Output, tddy_core::WorkflowError> {
+) -> Result<std::process::Output, tddy_session_store::api::error::WorkflowError> {
     git.command()
         .current_dir(repo)
         .args(args)
         .output()
         .map_err(|e| {
-            tddy_core::WorkflowError::WriteFailed(format!(
+            tddy_session_store::api::error::WorkflowError::WriteFailed(format!(
                 "git {} in {}: {e}",
                 args.join(" "),
                 repo.display()
@@ -53,25 +53,27 @@ pub fn rebase_onto(
     new_base: &str,
     old_base: &str,
     branch: &str,
-) -> Result<(), tddy_core::WorkflowError> {
+) -> Result<(), tddy_session_store::api::error::WorkflowError> {
     let worktree = tddy_git::worktree_path_for_branch(git, repo_root, branch).ok_or_else(|| {
-        tddy_core::WorkflowError::WriteFailed(format!(
+        tddy_session_store::api::error::WorkflowError::WriteFailed(format!(
             "branch '{branch}' has no worktree checked out in {}, so there is nowhere to rebase it",
             repo_root.display()
         ))
     })?;
     let checked_out = tddy_git::checked_out_branch_name(git, &worktree)
-        .map_err(tddy_core::WorkflowError::WriteFailed)?;
+        .map_err(tddy_session_store::api::error::WorkflowError::WriteFailed)?;
     if checked_out.as_deref() != Some(branch) {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "the worktree found for '{branch}' ({}) has '{}' checked out, not '{branch}'",
-            worktree.display(),
-            checked_out.as_deref().unwrap_or("a detached HEAD")
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "the worktree found for '{branch}' ({}) has '{}' checked out, not '{branch}'",
+                worktree.display(),
+                checked_out.as_deref().unwrap_or("a detached HEAD")
+            ),
+        ));
     }
     let dirty = worktree_is_clean(git, &worktree)?;
     if !dirty.is_empty() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(format!(
             "the worktree for '{branch}' ({}) has uncommitted changes to {} — commit or stash them before rebasing",
             worktree.display(),
             dirty.join(", ")
@@ -86,10 +88,12 @@ pub fn rebase_onto(
     if !rebase.status.success() {
         // Abort so the worktree is left clean
         let _ = run_git(git, &worktree, &["rebase", "--abort"]);
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git rebase --onto {new_base} {old_base} {branch} failed: {}",
-            String::from_utf8_lossy(&rebase.stderr)
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git rebase --onto {new_base} {old_base} {branch} failed: {}",
+                String::from_utf8_lossy(&rebase.stderr)
+            ),
+        ));
     }
     Ok(())
 }
@@ -107,7 +111,7 @@ pub fn force_push_with_lease(
     remote: &str,
     branch: &str,
     expected_sha: &str,
-) -> Result<(), tddy_core::WorkflowError> {
+) -> Result<(), tddy_session_store::api::error::WorkflowError> {
     let lease_spec = format!("{branch}:{expected_sha}");
     let out = run_git(
         git,
@@ -120,10 +124,12 @@ pub fn force_push_with_lease(
         ],
     )?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git push --force-with-lease={lease_spec} {remote} {branch}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git push --force-with-lease={lease_spec} {remote} {branch}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            ),
+        ));
     }
     Ok(())
 }
@@ -135,13 +141,15 @@ pub fn merge_base(
     repo_root: &std::path::Path,
     a: &str,
     b: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, tddy_session_store::api::error::WorkflowError> {
     let out = run_git(git, repo_root, &["merge-base", a, b])?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git merge-base {a} {b}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git merge-base {a} {b}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            ),
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
@@ -169,18 +177,22 @@ pub fn fetch_ref(
     dir: &std::path::Path,
     remote: &str,
     branch: &str,
-) -> Result<(), tddy_core::WorkflowError> {
+) -> Result<(), tddy_session_store::api::error::WorkflowError> {
     let refspec = format!("refs/heads/{branch}:refs/remotes/{remote}/{branch}");
     let mut cmd = tddy_git::remote_git_command(git, dir, &tddy_git::GitRemoteSshEnv::ambient())
-        .map_err(tddy_core::WorkflowError::WriteFailed)?;
+        .map_err(tddy_session_store::api::error::WorkflowError::WriteFailed)?;
     cmd.args(["fetch", "--quiet", remote, refspec.as_str()]);
     match tddy_git::run_bounded_remote_git(cmd, &format!("git fetch {remote} {refspec}")) {
         Ok(out) if out.status.success() => Ok(()),
-        Ok(out) => Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git fetch {remote} {refspec}: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ))),
-        Err(e) => Err(tddy_core::WorkflowError::WriteFailed(e)),
+        Ok(out) => Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git fetch {remote} {refspec}: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
+        )),
+        Err(e) => Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            e,
+        )),
     }
 }
 
@@ -193,14 +205,16 @@ pub fn fetch_ref(
 pub fn worktree_is_clean(
     git: &GitProgram,
     dir: &std::path::Path,
-) -> Result<Vec<String>, tddy_core::WorkflowError> {
+) -> Result<Vec<String>, tddy_session_store::api::error::WorkflowError> {
     let out = run_git(git, dir, &["status", "--porcelain", "--untracked-files=no"])?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git status --porcelain in {}: {}",
-            dir.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git status --porcelain in {}: {}",
+                dir.display(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout)
         .lines()
@@ -236,15 +250,17 @@ pub fn commit_all_tracked(
     git: &GitProgram,
     dir: &std::path::Path,
     message: &str,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, tddy_session_store::api::error::WorkflowError> {
     let index_before = index_tree(git, dir)?;
     let add = run_git(git, dir, &["add", "--update"])?;
     if !add.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git add --update in {}: {}",
-            dir.display(),
-            String::from_utf8_lossy(&add.stderr).trim()
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git add --update in {}: {}",
+                dir.display(),
+                String::from_utf8_lossy(&add.stderr).trim()
+            ),
+        ));
     }
     let commit = run_git(git, dir, &["commit", "--quiet", "-m", message])?;
     if !commit.status.success() {
@@ -253,7 +269,7 @@ pub fn commit_all_tracked(
             dir.display(),
             String::from_utf8_lossy(&commit.stderr).trim()
         );
-        return Err(tddy_core::WorkflowError::WriteFailed(
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
             match restore_index(git, dir, &index_before) {
                 Ok(()) => refusal,
                 Err(e) => format!(
@@ -268,14 +284,19 @@ pub fn commit_all_tracked(
 }
 
 /// The index of `dir` written out as a tree object — a snapshot of exactly what is staged.
-fn index_tree(git: &GitProgram, dir: &std::path::Path) -> Result<String, tddy_core::WorkflowError> {
+fn index_tree(
+    git: &GitProgram,
+    dir: &std::path::Path,
+) -> Result<String, tddy_session_store::api::error::WorkflowError> {
     let out = run_git(git, dir, &["write-tree"])?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git write-tree in {}: {}",
-            dir.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git write-tree in {}: {}",
+                dir.display(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
@@ -285,14 +306,16 @@ fn restore_index(
     git: &GitProgram,
     dir: &std::path::Path,
     tree: &str,
-) -> Result<(), tddy_core::WorkflowError> {
+) -> Result<(), tddy_session_store::api::error::WorkflowError> {
     let out = run_git(git, dir, &["read-tree", tree])?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git read-tree {tree} in {}: {}",
-            dir.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git read-tree {tree} in {}: {}",
+                dir.display(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
+        ));
     }
     Ok(())
 }
@@ -307,18 +330,20 @@ pub fn merge_ref_into_worktree(
     git: &GitProgram,
     dir: &std::path::Path,
     base_ref: &str,
-) -> Result<SyncOutcome, tddy_core::WorkflowError> {
+) -> Result<SyncOutcome, tddy_session_store::api::error::WorkflowError> {
     let before = head_sha(git, dir)?;
     let merge = run_git(git, dir, &["merge", "--no-edit", base_ref])?;
     if !merge.status.success() {
         let paths = unmerged_paths(git, dir)?;
         abort_in_progress(git, dir, Sync::Merge)?;
         if paths.is_empty() {
-            return Err(tddy_core::WorkflowError::WriteFailed(format!(
-                "git merge {base_ref} in {} could not start (not a conflict): {}",
-                dir.display(),
-                String::from_utf8_lossy(&merge.stderr).trim()
-            )));
+            return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+                format!(
+                    "git merge {base_ref} in {} could not start (not a conflict): {}",
+                    dir.display(),
+                    String::from_utf8_lossy(&merge.stderr).trim()
+                ),
+            ));
         }
         return Ok(SyncOutcome::Conflicted(paths));
     }
@@ -338,18 +363,20 @@ pub fn rebase_branch_onto_ref(
     git: &GitProgram,
     dir: &std::path::Path,
     base_ref: &str,
-) -> Result<SyncOutcome, tddy_core::WorkflowError> {
+) -> Result<SyncOutcome, tddy_session_store::api::error::WorkflowError> {
     let before = head_sha(git, dir)?;
     let rebase = run_git(git, dir, &["rebase", base_ref])?;
     if !rebase.status.success() {
         let paths = unmerged_paths(git, dir)?;
         abort_in_progress(git, dir, Sync::Rebase)?;
         if paths.is_empty() {
-            return Err(tddy_core::WorkflowError::WriteFailed(format!(
-                "git rebase {base_ref} in {} could not start (not a conflict): {}",
-                dir.display(),
-                String::from_utf8_lossy(&rebase.stderr).trim()
-            )));
+            return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+                format!(
+                    "git rebase {base_ref} in {} could not start (not a conflict): {}",
+                    dir.display(),
+                    String::from_utf8_lossy(&rebase.stderr).trim()
+                ),
+            ));
         }
         return Ok(SyncOutcome::Conflicted(paths));
     }
@@ -367,13 +394,15 @@ pub fn push_branch(
     dir: &std::path::Path,
     remote: &str,
     branch: &str,
-) -> Result<(), tddy_core::WorkflowError> {
+) -> Result<(), tddy_session_store::api::error::WorkflowError> {
     let out = run_git(git, dir, &["push", "--quiet", remote, branch])?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git push {remote} {branch}: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git push {remote} {branch}: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
+        ));
     }
     Ok(())
 }
@@ -382,14 +411,16 @@ pub fn push_branch(
 pub fn head_sha(
     git: &GitProgram,
     dir: &std::path::Path,
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, tddy_session_store::api::error::WorkflowError> {
     let out = run_git(git, dir, &["rev-parse", "HEAD"])?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "git rev-parse HEAD in {}: {}",
-            dir.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
+                "git rev-parse HEAD in {}: {}",
+                dir.display(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
@@ -412,7 +443,7 @@ pub(crate) fn build_integration_ref(
     _repo_root: &std::path::Path,
     _node_id: &str,
     _parent_branches: &[String],
-) -> Result<String, tddy_core::WorkflowError> {
+) -> Result<String, tddy_session_store::api::error::WorkflowError> {
     unimplemented!("build_integration_ref: not yet implemented")
 }
 

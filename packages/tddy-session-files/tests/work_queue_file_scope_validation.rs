@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Code;
 use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_session_files::host_documents::{resolve_host_document_on, validate_relative_path};

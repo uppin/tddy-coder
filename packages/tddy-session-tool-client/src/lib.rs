@@ -47,7 +47,7 @@ use std::path::PathBuf;
 /// Read an environment variable, treating unset and blank alike — a blank join token or server
 /// identity configures nothing. One spelling for the whole workspace, in the crate that owns the
 /// rule.
-use tddy_core::spawn_env::env_non_empty as non_empty_env;
+use tddy_agent_backend_spawn_env::env_non_empty as non_empty_env;
 
 use crate::room_transport::dispatch_via_livekit;
 pub use tddy_sandbox_api::api::session_id_from;

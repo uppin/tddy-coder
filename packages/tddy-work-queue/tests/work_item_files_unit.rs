@@ -7,7 +7,7 @@
 //! `item_annotations` — the bytes live in the file store (`tddy-changeset`), and the RPC layer runs
 //! that first and records here after. Limits are refusals naming the limit, never truncation.
 
-use tddy_core::changeset::{WorkItem, WorkItemFile, WorkQueue};
+use tddy_changeset::api::changeset::{WorkItem, WorkItemFile, WorkQueue};
 use tddy_work_queue::item_ops::item_files::{
     files_of, record_attached_file, record_detached_file, WorkItemFileError, MAX_FILES_PER_ITEM,
 };

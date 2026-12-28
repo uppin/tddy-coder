@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use tddy_core::provider_route::{HarnessRoute, RouteSecret};
+use tddy_agent_backend::api::provider_route::{HarnessRoute, RouteSecret};
 use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
 
 fn a_meta_route() -> HarnessRoute {

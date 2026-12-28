@@ -7,10 +7,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_core::changeset::{WorkItem, WorkQueue, WorkQueueGraph};
-use tddy_core::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
-use tddy_core::WorkflowError;
+use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
+use tddy_changeset::api::store::WorkQueueGraph;
+use tddy_changeset::api::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
 use tddy_fs_contract::Fs;
+use tddy_session_store::api::error::WorkflowError;
 
 mod adopt;
 pub mod group_stack_sync;
@@ -57,11 +58,11 @@ pub struct SessionWorkQueue<'a> {
 
 impl WorkQueueHome for SessionWorkQueue<'_> {
     fn read_stack(&self) -> Result<Option<WorkQueue>, WorkflowError> {
-        tddy_core::changeset::read_session_stack(self.fs.clone(), self.session_dir)
+        tddy_changeset::api::store::read_session_stack(self.fs.clone(), self.session_dir)
     }
 
     fn update_stack<F: FnOnce(&mut WorkQueue)>(&self, f: F) -> Result<(), WorkflowError> {
-        tddy_core::changeset::update_stack_atomic(self.fs.clone(), self.session_dir, f)
+        tddy_changeset::api::store::update_stack_atomic(self.fs.clone(), self.session_dir, f)
     }
 }
 
@@ -156,7 +157,7 @@ fn append_node_atomic(
 /// unprefixed and its callers read that exact string, so prefixing it now would change behaviour
 /// already in use.
 fn validate_parents(
-    stack: &tddy_core::changeset::WorkQueue,
+    stack: &tddy_changeset::api::changeset::WorkQueue,
     node_id: Option<&str>,
     parents: &[String],
     op: &str,
@@ -183,7 +184,10 @@ fn validate_parents(
 /// Every writer here validates a candidate before touching the file, so a rejected call leaves the
 /// stack on disk exactly as it was. `op` follows the same empty-means-unprefixed rule as
 /// [`validate_parents`], for the same reason.
-fn reject_if_cyclic(candidate: &tddy_core::changeset::WorkQueue, op: &str) -> Result<(), String> {
+fn reject_if_cyclic(
+    candidate: &tddy_changeset::api::changeset::WorkQueue,
+    op: &str,
+) -> Result<(), String> {
     candidate
         .topo_order()
         .map_err(|e| format!("{}cycle detected: {e}", message_prefix(op)))?;
@@ -204,7 +208,7 @@ fn message_prefix(op: &str) -> String {
 /// ids matching `n<digits>` (non-matching ids are ignored for this purpose), or `"n1"` for an
 /// empty/all-non-matching stack. Uses the max, not the count, so a stack with a gap (e.g. `"n1"`,
 /// `"n5"`) still assigns `"n6"` rather than colliding.
-fn next_free_node_id(stack: &tddy_core::changeset::WorkQueue) -> String {
+fn next_free_node_id(stack: &tddy_changeset::api::changeset::WorkQueue) -> String {
     let max = stack
         .nodes
         .iter()
@@ -218,7 +222,7 @@ fn next_free_node_id(stack: &tddy_core::changeset::WorkQueue) -> String {
 #[cfg(test)]
 mod test_support {
     use std::path::Path;
-    use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
+    use tddy_changeset::api::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 
     /// The session stack at `dir`, read and written on disk.
     pub(super) fn session(dir: &std::path::Path) -> super::SessionWorkQueue<'_> {
@@ -276,7 +280,7 @@ mod test_support {
 
     /// The session at `dir` is a pr-stack orchestrator whose project holds `nodes`.
     pub(super) fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
-        tddy_core::changeset::write_changeset_on(
+        tddy_changeset::api::store::write_changeset_on(
             &tddy_fs_testing::DiskFs,
             dir,
             &Changeset {

@@ -1,6 +1,6 @@
 //! Existing pull requests as stack nodes: adoption, and pushing a node's edits back to its PR.
 
-use tddy_core::changeset::WorkItem;
+use tddy_changeset::api::changeset::WorkItem;
 
 use super::{
     append_node_atomic, next_free_node_id, read_stack, reject_if_cyclic, validate_parents,
@@ -66,7 +66,7 @@ pub fn adopt_pr_as_stack_node(
     facts: AdoptedPrFacts,
     parents: Vec<String>,
 ) -> Result<WorkItem, String> {
-    use tddy_core::changeset::GithubPrStatus;
+    use tddy_changeset::api::changeset::GithubPrStatus;
     const OP: &str = "adopt_pr_as_stack_node";
 
     let existing = read_stack(session_dir, OP)?;
@@ -104,7 +104,7 @@ pub fn adopt_pr_as_stack_node(
     let mut candidate_nodes = existing.nodes.clone();
     candidate_nodes.push(new_node.clone());
     reject_if_cyclic(
-        &tddy_core::changeset::WorkQueue {
+        &tddy_changeset::api::changeset::WorkQueue {
             version: existing.version,
             nodes: candidate_nodes,
             ..Default::default()
@@ -118,7 +118,7 @@ pub fn adopt_pr_as_stack_node(
 /// Refuse to adopt a PR whose head branch some node already owns — that node already *is* this PR in
 /// the stack, and a second one would have `work_item_merge` and `work_queue_status` act on it twice.
 fn reject_if_branch_bound(
-    stack: &tddy_core::changeset::WorkQueue,
+    stack: &tddy_changeset::api::changeset::WorkQueue,
     facts: &AdoptedPrFacts,
 ) -> Result<(), String> {
     const OP: &str = "adopt_pr_as_stack_node";
@@ -144,7 +144,7 @@ fn reject_if_branch_bound(
 /// would let PR #42 be reached through two nodes, and `work_item_merge` / `work_queue_status` would then act on
 /// it twice.
 fn reject_if_pull_number_tracked(
-    stack: &tddy_core::changeset::WorkQueue,
+    stack: &tddy_changeset::api::changeset::WorkQueue,
     facts: &AdoptedPrFacts,
 ) -> Result<(), String> {
     const OP: &str = "adopt_pr_as_stack_node";
@@ -204,7 +204,7 @@ mod tests {
         a_node, a_stack_session_dir, a_started_node, assert_rejected, node_ids, session,
         stack_on_disk, write_stack,
     };
-    use tddy_core::changeset::{GithubPrStatus, WorkItem};
+    use tddy_changeset::api::changeset::{GithubPrStatus, WorkItem};
 
     // -----------------------------------------------------------------------
     // adopt_pr_as_stack_node

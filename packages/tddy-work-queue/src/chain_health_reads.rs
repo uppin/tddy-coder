@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset::api::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::{PrDetail, PrState};
 use tddy_github_inbox::{GithubInbox, PrCommit, RepoSlug};
 

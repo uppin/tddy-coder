@@ -7,7 +7,7 @@
 //! status is `has-conflicts`, `needs-repoint` or `blocked`, or when any of its checks failed — one
 //! entry per member and reason.
 
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
 use tddy_service_interface::proto::work_queue::{
     GroupAttentionView, GroupRollupView, WorkItemStatus,
 };

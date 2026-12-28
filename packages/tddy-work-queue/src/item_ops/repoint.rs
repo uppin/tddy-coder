@@ -3,7 +3,7 @@
 use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::changeset::WorkItem;
+use tddy_changeset::api::changeset::WorkItem;
 
 use super::order::assign_missing_display_order;
 use super::SessionWorkQueue;
@@ -50,7 +50,7 @@ pub fn repoint_work_item(
     gh: &dyn tddy_github_api::api::pr_api::GithubPrApi,
 ) -> Result<WorkItem, String> {
     let session_dir = session.session_dir;
-    use tddy_core::changeset::{read_session_stack, update_stack_atomic};
+    use tddy_changeset::api::store::{read_session_stack, update_stack_atomic};
 
     let stack = read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("repoint_work_item: failed to read changeset: {e}"))?
@@ -67,8 +67,8 @@ pub fn repoint_work_item(
     // orchestrator agent writes the same file, so a set computed from the snapshot above would be
     // stale: a keep-list drops any parent added between the two reads, where the drop-list this
     // replaced would have kept it.
-    let survives =
-        |stack: &tddy_core::changeset::WorkQueue, parent_id: &str| match target_base_branch {
+    let survives = |stack: &tddy_changeset::api::changeset::WorkQueue, parent_id: &str| {
+        match target_base_branch {
             // A retain rule: only the parents that own the target base branch stay. A repoint therefore
             // *collapses* the node onto that one predecessor — or detaches it onto the default branch
             // when no parent owns the target, which is what a stranded node needs.
@@ -79,7 +79,8 @@ pub fn repoint_work_item(
             // known-merged" rather than "resolvable and not merged" so an unresolvable parent id is
             // kept, exactly as the drop-list form this replaced did.
             None => !stack.node(parent_id).is_some_and(|p| p.is_skipped()),
-        };
+        }
+    };
 
     update_stack_atomic(session.fs.clone(), session_dir, |stack| {
         assign_missing_display_order(stack);
@@ -116,9 +117,10 @@ pub fn repoint_work_item(
         )?;
     }
 
-    let final_stack = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
-        .map_err(|e| format!("repoint_work_item: failed to reload node: {e}"))?
-        .unwrap_or_default();
+    let final_stack =
+        tddy_changeset::api::store::read_session_stack(session.fs.clone(), session_dir)
+            .map_err(|e| format!("repoint_work_item: failed to reload node: {e}"))?
+            .unwrap_or_default();
     final_stack
         .node(node_id)
         .cloned()
@@ -170,7 +172,7 @@ pub(super) fn realign_node_to_effective_base(
 
     // Effective base after the parent change: strip the `origin/` prefix so it names a branch usable
     // both as a rebase target and a GitHub PR base.
-    let updated = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
+    let updated = tddy_changeset::api::store::read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("{op}: failed to re-read changeset: {e}"))?
         .unwrap_or_default();
     let base_ref = updated
@@ -232,15 +234,19 @@ fn record_rebase_error(
     node_id: &str,
     err_msg: &str,
 ) -> Result<(), String> {
-    tddy_core::changeset::update_stack_atomic(session.fs.clone(), session.session_dir, |stack| {
-        assign_missing_display_order(stack);
-        if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
-            node.pr_status = Some(tddy_core::changeset::GithubPrStatus {
-                phase: "error".to_string(),
-                url: None,
-                error: Some(err_msg.to_string()),
-            });
-        }
-    })
+    tddy_changeset::api::store::update_stack_atomic(
+        session.fs.clone(),
+        session.session_dir,
+        |stack| {
+            assign_missing_display_order(stack);
+            if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
+                node.pr_status = Some(tddy_changeset::api::changeset::GithubPrStatus {
+                    phase: "error".to_string(),
+                    url: None,
+                    error: Some(err_msg.to_string()),
+                });
+            }
+        },
+    )
     .map_err(|e| format!("{op}: failed to record error: {e}"))
 }

@@ -2,7 +2,9 @@
 //! bottom first, then free members. Members are ordinary items recording `member_of`.
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::{AssignedPr, LinkedSession, WorkItem, WorkItemFile, WorkQueue};
+use tddy_changeset::api::changeset::{
+    AssignedPr, LinkedSession, WorkItem, WorkItemFile, WorkQueue,
+};
 use tddy_work_queue::item_ops::groups::{
     add_member, create_group, forget_item, make_group, member_for_pull, members_in_order,
     move_member, remove_member, GroupError, MemberPlacement,

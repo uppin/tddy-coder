@@ -21,7 +21,9 @@ use std::time::Duration;
 use tddy_git_exec_contract::GitResolver;
 
 use async_trait::async_trait;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset::api::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, ContextManifestRequest,

@@ -15,7 +15,7 @@ pub mod provider_route;
 pub mod provider_route_file;
 pub mod remote_hook_command;
 pub mod session_pointer;
-pub mod spawn_env;
+pub use tddy_agent_backend_spawn_env as spawn_env;
 pub mod stream;
 #[cfg(feature = "testing")]
 pub mod testing;

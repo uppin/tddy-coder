@@ -57,20 +57,22 @@ pub(super) fn abort_in_progress(
     git: &GitProgram,
     dir: &std::path::Path,
     operation: Sync,
-) -> Result<(), tddy_core::WorkflowError> {
+) -> Result<(), tddy_session_store::api::error::WorkflowError> {
     if !operation.left_state_in(git, dir) {
         return Ok(());
     }
     let out = run_git(git, dir, &[operation.name(), "--abort"])?;
     if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
+        return Err(tddy_session_store::api::error::WorkflowError::WriteFailed(
+            format!(
             "git {} --abort in {} failed, so the {} is still in progress there and the worktree \
              needs manual attention: {}",
             operation.name(),
             dir.display(),
             operation.name(),
             String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        ),
+        ));
     }
     Ok(())
 }
@@ -79,7 +81,7 @@ pub(super) fn abort_in_progress(
 pub(super) fn unmerged_paths(
     git: &GitProgram,
     dir: &std::path::Path,
-) -> Result<Vec<String>, tddy_core::WorkflowError> {
+) -> Result<Vec<String>, tddy_session_store::api::error::WorkflowError> {
     let out = run_git(git, dir, &["diff", "--name-only", "--diff-filter=U"])?;
     let mut paths: Vec<String> = String::from_utf8_lossy(&out.stdout)
         .lines()

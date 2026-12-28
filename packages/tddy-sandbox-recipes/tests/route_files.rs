@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use tddy_core::provider_route::{HarnessRoute, RouteFile, RouteSecret};
+use tddy_agent_backend::api::provider_route::{HarnessRoute, RouteFile, RouteSecret};
 use tddy_sandbox::{SandboxError, SandboxPlan};
 use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
 

@@ -14,7 +14,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Status;
 
 /// Rejection message for an `upload_id` or `file_name` that is not a safe single path segment.

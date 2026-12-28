@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_core::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
+use tddy_changeset::api::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_daemon_kernel::{
     now_unix_ms, trim_to_option, AgentActivityHub, SessionUserResolver, SessionsBaseResolver,

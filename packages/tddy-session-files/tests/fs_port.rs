@@ -14,7 +14,7 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 fn uploads_are_listed_through_the_port() {
     let fs = tddy_fs_testing::MemFs::new();
     let base = std::path::Path::new("/data/sessions");
-    let upload = tddy_core::session_lifecycle::unified_session_dir_path(base, "s1")
+    let upload = tddy_changeset::api::session_lifecycle::unified_session_dir_path(base, "s1")
         .join("uploads/u1/notes.md");
     tddy_fs_testing::Fs::write_atomic(&fs, &upload, b"hello", None).unwrap();
 

@@ -1,7 +1,7 @@
 //! `#pr-groups` 5/5: what a group's one session starts on and reads.
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::{AssignedPr, GithubPrStatus, WorkItem, WorkQueue};
+use tddy_changeset::api::changeset::{AssignedPr, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_work_queue::group_session::{
     brief_members, first_unmerged_member, group_session_brief, BriefMember,
 };

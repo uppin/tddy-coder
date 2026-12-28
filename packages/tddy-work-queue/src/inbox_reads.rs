@@ -6,7 +6,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use tddy_core::changeset::{resolve_stack_node_branch, WorkQueue};
+use tddy_changeset::api::changeset::WorkQueue;
+use tddy_changeset::api::store::resolve_stack_node_branch;
 use tddy_fs_contract::Fs;
 use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrState};
 use tddy_github_inbox::{GithubInbox, InboxError, RepoSlug};
@@ -52,7 +53,7 @@ pub async fn assemble_views_through_inbox(
     queue: &WorkQueue,
     inbox: &GithubInbox,
     repo: &RepoSlug,
-) -> Result<Vec<NodeView>, tddy_core::WorkflowError> {
+) -> Result<Vec<NodeView>, tddy_session_store::api::error::WorkflowError> {
     // The only await points: one inbox read per branch an item stands on, before the (synchronous,
     // filesystem-only) view assembly consumes them.
     let mut open_prs: HashMap<String, (u64, String)> = HashMap::new();
@@ -66,12 +67,12 @@ pub async fn assemble_views_through_inbox(
             continue;
         }
         let cached = inbox.pr_for_head(repo, &branch).await.map_err(|error| {
-            tddy_core::WorkflowError::Backend(tddy_core::error::BackendError::InvocationFailed(
-                format!(
+            tddy_session_store::api::error::WorkflowError::Backend(
+                tddy_session_store::api::error::BackendError::InvocationFailed(format!(
                     "reading the PR of branch {branch} through the inbox: {}",
                     inbox_error_reason(&error)
-                ),
-            ))
+                )),
+            )
         })?;
         if let Some(pr) = cached
             .value

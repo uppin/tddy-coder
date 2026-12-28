@@ -1,7 +1,7 @@
 //! What a group's one session is started with (`#pr-groups` 5/5): the member it starts on and the
 //! brief it reads. Pure over the queue; the daemon's spawn leg starts the session from them.
 
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
 
 use crate::item_ops::groups::members_in_order;
 

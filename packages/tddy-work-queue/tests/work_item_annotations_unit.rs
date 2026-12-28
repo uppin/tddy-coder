@@ -1,7 +1,7 @@
 //! A work item's labels and keyed badges (`#workqueue` 7/14).
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
 use tddy_work_queue::item_ops::item_annotations::{
     badges_of, clear_badge, labels_of, set_badge, set_labels, AnnotationError, BadgeTone,
     WorkItemBadge, MAX_LABELS_PER_ITEM, MAX_LABEL_LEN,

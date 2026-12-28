@@ -49,7 +49,7 @@ pub struct RunnerPlanRequest {
     pub host_home: Option<PathBuf>,
     /// The session's provider route, when it runs on one: its secrets become jail secrets
     /// (`TDDY_SECRET_<NAME>`), and no host OAuth token is injected beside them.
-    pub route: Option<tddy_core::provider_route::HarnessRoute>,
+    pub route: Option<tddy_agent_backend::api::provider_route::HarnessRoute>,
     /// The directory the jail keeps read-only to the process ([`SandboxPlan::context_dir`]).
     pub context_dir: Option<PathBuf>,
     /// The process speaks RPC over its stdio ([`SandboxPlan::stdio`]).
@@ -173,7 +173,7 @@ fn finish_builder(
 /// the runner from owner-only files, never in the jail's environment map or on argv.
 pub fn route_secrets(
     builder: SandboxBuilder,
-    route: &tddy_core::provider_route::HarnessRoute,
+    route: &tddy_agent_backend::api::provider_route::HarnessRoute,
 ) -> SandboxBuilder {
     route
         .secret_env

@@ -177,12 +177,12 @@ fn deleting_a_group_member_removes_it_from_its_group_and_deleting_the_group_deta
     // Given — a group n3 holding n1 and n2 (`#pr-groups` 1/5)
     let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
-    let member = |id: &str| tddy_core::changeset::WorkItem {
+    let member = |id: &str| tddy_changeset::api::changeset::WorkItem {
         member_of: Some("n3".to_string()),
         ..a_node(id, id, vec![])
     };
-    let group = tddy_core::changeset::WorkItem {
-        group: Some(tddy_core::changeset::WorkItemGroup {
+    let group = tddy_changeset::api::changeset::WorkItem {
+        group: Some(tddy_changeset::api::changeset::WorkItemGroup {
             stacks: vec![],
             free: vec!["n1".to_string(), "n2".to_string()],
         }),

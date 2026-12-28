@@ -3,7 +3,7 @@
 //! key again replaces it). The agent's and the user's own — tddy never derives or clears them, and the
 //! derived internal-status badge stays apart. Limits are refusals naming the limit, never truncation.
 
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
 
 pub const MAX_LABELS_PER_ITEM: usize = 16;
 pub const MAX_LABEL_LEN: usize = 40;
@@ -12,7 +12,7 @@ pub const MAX_BADGE_TEXT_LEN: usize = 60;
 
 // The annotations live on the item, so their records are the changeset's types; re-exported as this
 // module's published surface.
-pub use tddy_core::changeset::{BadgeTone, WorkItemBadge};
+pub use tddy_changeset::api::changeset::{BadgeTone, WorkItemBadge};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AnnotationError {

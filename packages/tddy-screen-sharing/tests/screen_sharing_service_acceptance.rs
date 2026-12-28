@@ -360,7 +360,7 @@ async fn a_desktop_cannot_be_added_with_no_credential_store_wired() {
 
 #[tokio::test]
 async fn opening_a_desktop_returns_the_coordinates_a_viewer_needs() {
-    use tddy_core::session_metadata::{
+    use tddy_changeset::api::session_metadata::{
         write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
     };
 
