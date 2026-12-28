@@ -10,6 +10,17 @@ It depends on neither `tddy-daemon-auth` nor `tddy-livekit`, and not on `tddy-co
 auth or pulling in the workflow stack, and a later node can store another provider's secret in it
 (`#keyring` 7/9) the same way.
 
+The crate's **values** live in its interface (`:api`), built from `api/` as the
+`tddy_credentials_api` crate and re-exported by `tddy-credentials`: what identifies a credential
+(`ProviderId`, `AccountId`), the values that hold one (`SecretString`, `SecretBytes`,
+`CredentialRecord`, `Tombstone`, `VaultEntry`), the session-side vault values (`VaultState`,
+`Retained`, `Reset`, `Clock`, `PENDING_LOGIN_LIFETIME`), the unlock key's wire form (`UnlockKey`
+with the hex codec it is written in), the throttle's answers (`Throttled`, `ThrottleStopped`,
+`FREE_WRONG_PASSPHRASES`), and `VaultError` with `MAX_PASSPHRASE_CHARS`. No crypto, no storage, no
+I/O — the vaults, the passphrase throttle and the store stay in the implementation, and the key
+bytes stay behind `UnlockKey`'s own methods. `tddy-credential-sync`, `tddy-remote-shell` and
+`tddy-host-service`'s tests depend on this interface alone (`#flat-api` 3/9, #1458).
+
 ## Why a passphrase, and not the login
 
 The first design derived the vault's key from the GitHub access token a login returned. A GitHub
