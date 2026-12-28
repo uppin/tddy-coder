@@ -1,0 +1,17 @@
+[package]
+name = "tddy-build-proto"
+version = "0.1.0"
+edition = "2021"
+description = "The build protocol of tddy-build: the generated proto types (BuildAction, FileSet, OutputDecl and the cache types) and their serde converters — the contract part that owns the build script"
+
+[lib]
+name = "tddy_build_proto"
+path = "src/lib.rs"
+
+[dependencies]
+prost = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+prost-build = "0.13"

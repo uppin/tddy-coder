@@ -4,11 +4,11 @@ tddy_rust_crate(
     name = "tddy-build",
     deps = [
         "//packages/tddy-actions",
+        # The build protocol: the contract part that owns the build script.
+        "//packages/tddy-build/proto:tddy-build-proto",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-task",
     ],
-    # build.rs compiles the action and cache protos with prost-build.
-    build_script = True,
-    protoc = True,
     dev_deps = ["//packages/tddy-fs-testing"],
+    has_api = True,
 )

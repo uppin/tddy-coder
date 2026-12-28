@@ -12400,8 +12400,6 @@ dependencies = [
  "libc",
  "log",
  "pretty_assertions",
- "prost 0.13.5",
- "prost-build 0.13.5",
  "rstest 0.24.0",
  "serde",
  "serde_json",
@@ -12422,73 +12420,68 @@ dependencies = [
 name = "tddy-build-buildroot"
 version = "0.1.0"
 dependencies = [
- "pretty_assertions",
- "rstest 0.24.0",
  "serde",
  "serde_yaml",
  "tddy-build",
- "tddy-fs-testing",
- "tddy-testing-commons",
- "tempfile",
- "tokio",
 ]
 
 [[package]]
 name = "tddy-build-docker"
 version = "0.1.0"
 dependencies = [
- "pretty_assertions",
- "rstest 0.24.0",
  "serde",
  "serde_yaml",
  "tddy-build",
- "tddy-fs-testing",
- "tddy-testing-commons",
- "tempfile",
- "tokio",
+]
+
+[[package]]
+name = "tddy-build-proto"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
+ "prost-build 0.13.5",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "tddy-build-qemu"
 version = "0.1.0"
 dependencies = [
- "pretty_assertions",
- "rstest 0.24.0",
  "serde",
  "serde_yaml",
  "tddy-build",
- "tddy-fs-testing",
- "tddy-testing-commons",
- "tempfile",
- "tokio",
 ]
 
 [[package]]
 name = "tddy-build-rust"
 version = "0.1.0"
 dependencies = [
- "pretty_assertions",
- "rstest 0.24.0",
  "serde",
  "serde_yaml",
  "tddy-build",
- "tddy-fs-testing",
- "tddy-testing-commons",
- "tempfile",
- "tokio",
 ]
 
 [[package]]
 name = "tddy-build-typescript"
 version = "0.1.0"
 dependencies = [
- "pretty_assertions",
- "rstest 0.24.0",
  "serde",
  "serde_yaml",
  "tddy-build",
+]
+
+[[package]]
+name = "tddy-build-whole"
+version = "0.1.0"
+dependencies = [
+ "tddy-build",
+ "tddy-build-buildroot",
+ "tddy-build-docker",
+ "tddy-build-qemu",
+ "tddy-build-rust",
+ "tddy-build-typescript",
  "tddy-fs-testing",
- "tddy-testing-commons",
  "tempfile",
  "tokio",
 ]

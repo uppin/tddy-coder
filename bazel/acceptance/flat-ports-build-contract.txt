@@ -1,0 +1,25 @@
+# refactor(build): give the build plugins a contract and an api (#flat-ports 4/16)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/flat-ports-build-contract.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+test //tools/flat-dependencies:guard_test
+test //tools/flat-dependencies:lines_test
+test //packages/tddy-build-buildroot:tddy-build-buildroot-unit
+test //packages/tddy-build-docker:tddy-build-docker-unit
+test //packages/tddy-build-proto:tddy-build-proto-unit
+test //packages/tddy-build-qemu:tddy-build-qemu-unit
+test //packages/tddy-build-rust:tddy-build-rust-unit
+test //packages/tddy-build-typescript:tddy-build-typescript-unit
+test //packages/tddy-build:tddy-build-unit
+test //packages/tddy-build/whole:test-example_os_image
+test //packages/tddy-build/whole:test-example_images
+test //packages/tddy-build/whole:nonhermetic-test-example_qemu_image
+test //packages/tddy-build/whole:test-example_workspace
+test //packages/tddy-build/whole:test-example_monorepo
+test //packages/tddy-build:test-build_acceptance
+test //packages/tddy-build:test-build_tools_acceptance
+test //packages/tddy-build:test-discovery_symlinks
+test //packages/tddy-build:test-example_pipeline
+test //packages/tddy-build:test-fs_port
+test //packages/tddy-build:test-logging
+test //packages/tddy-build:test-manifest_open_config
+test //packages/tddy-build:test-plugin_registry
