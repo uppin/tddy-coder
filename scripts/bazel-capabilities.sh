@@ -3,7 +3,7 @@
 #
 #   scripts/bazel-capabilities.sh require <capability>...
 #
-# Capabilities: host-tools (tmux, ssh, sshd, ssh-keygen, ssh-agent, ssh-add and rg on PATH), host-root,
+# Capabilities: host-tools (tmux, ssh, sshd, ssh-keygen, ssh-agent and ssh-add on PATH, and rg on macOS), host-root,
 # cgroups, seatbelt (sandbox-exec), qemu (xorriso, ssh-keygen and ssh, and the host's qemu-img on
 # macOS only — on Linux Bazel builds the QEMU itself, //bazel:qemu), livekit (docker and curl, for
 # the server scripts/bazel-livekit.sh starts or the tests join). `host-root` and `cgroups` are
@@ -26,7 +26,13 @@ shift
 tools=()
 for capability in "$@"; do
   case "$capability" in
-    host-tools) tools+=(tmux ssh sshd ssh-keygen ssh-agent ssh-add rg) ;;
+    # The `rg` behind `Grep` is Bazel's (//bazel:ripgrep). Only a macOS jail test still runs the host's.
+    host-tools)
+      tools+=(tmux ssh sshd ssh-keygen ssh-agent ssh-add)
+      if [[ "$(uname -s)" == Darwin ]]; then
+        tools+=(rg)
+      fi
+      ;;
     host-root | cgroups) ;;
     seatbelt) tools+=(sandbox-exec) ;;
     # On Linux Bazel builds the QEMU itself (//bazel:qemu, scripts/bazel-qemu.sh), so the host

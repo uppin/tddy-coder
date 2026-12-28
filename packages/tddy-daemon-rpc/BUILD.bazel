@@ -67,14 +67,12 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-workspace-bins",
     ],
-    # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`; ripgrep's `rg`):
+    # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`):
     # `bazel test --config=host-tools`, which forwards the host's `PATH` (lesson 54, `#bazel-rust-3` 5/12).
     # The macOS suites apply a seatbelt profile of their own, which macOS refuses inside Bazel's sandbox
     # (lesson 51): `--config=seatbelt`.
     nonhermetic_tests = {
         "tests/async_start_acceptance.rs": "host-tools",
-        # Its `Grep` call runs the host's ripgrep (`rg`, from the nix dev shell).
-        "tests/orchestrator_reach_acceptance.rs": "host-tools",
         "tests/settling_git_key_gate_acceptance.rs": "host-tools",
         "tests/in_jail_conversation_acceptance.rs": "seatbelt",
         "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
@@ -95,7 +93,13 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
-    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo
-    # (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is named instead.
-    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/tddy-daemon-rpc-test-bin-dir"},
+    # The ripgrep `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
+    test_data = ["//bazel:ripgrep"],
+    test_run_env = {
+        "TDDY_RG_BINARY": "$(rootpath //bazel:ripgrep)",
+        # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under
+        # cargo (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is
+        # named instead.
+        "TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/tddy-daemon-rpc-test-bin-dir",
+    },
 )

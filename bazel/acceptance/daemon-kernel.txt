@@ -188,6 +188,8 @@ test  //packages/tddy-tool-engine:test-disk_refresh_schema
 test  //packages/tddy-tool-engine:test-exec_shell_no_tddy_env
 test  //packages/tddy-tool-engine:test-execute_tool_acceptance
 test  //packages/tddy-tool-engine:test-fs_port
+test  //packages/tddy-tool-engine:test-grep_binary_override
+test  //packages/tddy-tool-engine:test-grep_context_acceptance
 test  //packages/tddy-tool-engine:test-lsp_dispatch_test
 test  //packages/tddy-tool-engine:test-metrics_tools
 test  //packages/tddy-tool-engine:test-project_home_answer_question_tool
@@ -202,6 +204,7 @@ test  //packages/tddy-tool-engine:test-project_home_watch_tools
 test  //packages/tddy-tool-engine:test-read_lints_stub_test
 test  //packages/tddy-tool-engine:test-read_window_engine_red
 test  //packages/tddy-tool-engine:test-relayed_shell_github_tokens
+test  //packages/tddy-tool-engine:test-search_window_engine
 test  //packages/tddy-tool-engine:test-session_display_name_reports
 test  //packages/tddy-tool-engine:test-session_follow_paging
 test  //packages/tddy-tool-engine:test-session_message_tools
@@ -232,9 +235,7 @@ test  //packages/tddy-tool-engine:test-work_queue_tools_catalogue
 test  //packages/tddy-tool-engine:test-work_queue_waves_tools
 test  //packages/tddy-tool-engine:test-worktree_entry_free_space
 test  //packages/tddy-service:test-unbundle_service_split
-nonhermetic-test host-tools //packages/tddy-tool-engine:nonhermetic-test-grep_context_acceptance
 nonhermetic-test host-tools //packages/tddy-tool-engine:nonhermetic-test-remote_shell_exec_acceptance
-nonhermetic-test host-tools //packages/tddy-tool-engine:nonhermetic-test-search_window_engine
 test  //packages/tddy-tool-engine:test-start_session_args_parity
 test  //packages/tddy-tool-engine:test-work_queue_vocabulary
 test  //packages/tddy-tool-engine:test-worktree_tools_parity
