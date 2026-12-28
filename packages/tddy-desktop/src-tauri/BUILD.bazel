@@ -1,22 +1,16 @@
 load("@crates//:defs.bzl", "all_crate_deps")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
+load("//bazel:linux_desktop_link.bzl", "DESKTOP_LINK_FILES", "DESKTOP_LINK_FLAGS")
 load("//bazel:rust.bzl", "tddy_rust_crate")
 load("//bazel:tauri_production.bzl", "swap_to_production_tauri")
 
 # Tddy Desktop in dev mode: the library, `tddy-desktop` and its tests. The production target below
 # embeds `tddy-web/dist` and is what `scripts/bundle-desktop.sh` wraps.
 #
-# On Linux the binary and the tests are built for a platform of their own, `//bazel:desktop_<cpu>`, whose C/C++
-# toolchain links against the desktop sysroot: pinned Ubuntu 22.04 packages with WebKitGTK 4.1 and libsoup 3
-# (`bazel/linux_desktop_sysroot.bzl`), which the Bullseye sysroot of every other target does not have. The
-# transition takes the whole dependency graph with it, so one binary is compiled and linked against one glibc
-# (2.35). The library links nothing and is built as any other; its GTK crates find their libraries in the same
-# sysroot (MODULE.bazel, `PKG_CONFIG`).
-_LINUX_PLATFORM = select({
-    "//bazel:linux_arm64": "//bazel:desktop_aarch64",
-    "//bazel:linux_x64": "//bazel:desktop_x86_64",
-    "//conditions:default": None,
-})
+# On Linux the binary and the tests are linked against the desktop sysroot: pinned Ubuntu 22.04 packages with
+# WebKitGTK 4.1 and libsoup 3 (`bazel/linux_desktop_sysroot.bzl`), which the Bullseye sysroot of every other target
+# does not have. Only the link takes it (`bazel/linux_desktop_link.bzl`), so the app shares every compiled crate with
+# the programs it embeds. The GTK crates find their libraries in the same sysroot (MODULE.bazel, `PKG_CONFIG`).
 
 # The Tauri crates as the production build reaches them: the `custom-protocol` variants the
 # annotations in MODULE.bazel define inside crate_universe's generated repositories (canonical
@@ -51,7 +45,8 @@ tddy_rust_crate(
         "tauri-plugin-opener",
     ],
     build_script_srcs = ["src/build_staging.rs"],
-    platform = _LINUX_PLATFORM,
+    link_files = DESKTOP_LINK_FILES,
+    link_flags = DESKTOP_LINK_FLAGS,
     test_data = ["//:dev.desktop.yaml"],
     deps = [
         "//packages/tddy-app-debug",
@@ -117,7 +112,8 @@ rust_binary(
     crate_root = "src/main.rs",
     # The package's dependencies, as cargo gives a `[[bin]]` of it, plus the library.
     deps = _PRODUCTION_DEPS + [":tddy-desktop-production-lib"],
-    platform = _LINUX_PLATFORM,
+    compile_data = DESKTOP_LINK_FILES,
+    rustc_flags = DESKTOP_LINK_FLAGS,
     edition = "2021",
     tags = ["manual"],
     version = "0.1.0",
@@ -167,7 +163,8 @@ rust_binary(
     srcs = ["src/main.rs"],
     crate_root = "src/main.rs",
     deps = _WDIO_DEPS + [":tddy-desktop-wdio-lib"],
-    platform = _LINUX_PLATFORM,
+    compile_data = DESKTOP_LINK_FILES,
+    rustc_flags = DESKTOP_LINK_FLAGS,
     edition = "2021",
     version = "0.1.0",
     testonly = True,
