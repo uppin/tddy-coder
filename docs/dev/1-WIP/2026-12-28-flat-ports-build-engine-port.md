@@ -110,11 +110,11 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated — the guide's metric table carries targets, not counts, and the operator rule of 2026-12-28 (now in the guide) forbids row totals: the rows cut are named by id in this changeset and the PR
 
 ## Technical Changes
 
@@ -147,6 +147,13 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Type Refactor, no PRD**: no behaviour change; the guard is the acceptance test.
 - **Policy** (operator via the orchestrator, 2026-12-27): shared libraries are the `library` / `contract` classes only; `tddy-fs-contract` is the one shared Fs port.
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
+- **Green-phase decisions** (this PR's agent, 2026-12-28; recorded here per the no-approval-gates rule):
+  - **Two rows beyond the five planned died with the wiring move and were deleted**: `P51` (`tddy-bsp` → `tddy-daemon-sandbox`) and `P426` (`tddy-bsp` → `tddy-actions`) existed only for the `tddy-tools` build CLI's local engine construction, which the port injection moves into `tddy-tools-cli`. The guard demands the deletion of a row whose edge is gone; no new row was added. Alternatives: keep the construction inside `tddy-bsp` (keeps both edges — a deep module building a jail and a tool host, what the port exists to remove) or declare the deps unused (a false edge). Alternatives rejected: both keep edges the changeset's own injection rule removes.
+  - **The engine port carries the filesystem and tools** (`TddyBuildEngine::plain` for the unconfined built-in-tools default, `::with_tools` for the CLI's `<tddyhome>/tools` overrides and hermetic sandbox), while `lower` and `BuildRequest.registry` keep the plugin registry a per-call argument — `tddy-bsp` lowers through its five-plugin registry and the VM through QemuPlugin, exactly as before, so the engines the wiring constructs differ only in what they jail with.
+  - **`tddy-lsp-executor` takes a `BuildTargetLister`** (the port's read half), injected by the daemon and the sandbox app; its shared-server suite lists the fixture's targets through a stand-in lister over the `:api`'s manifest loader — the contract under test is the shared server, not discovery.
+  - **Moved tests' homes**: `hermetic_build_action_acceptance.rs` → `tddy-build/whole` (the existing wiring-tests part of the engine it drives); `bsp_service_acceptance.rs`, the two catalog-provider tests, the daemon BSP service tests and `tddy-coder`'s `session_catalog_populate.rs` → the new `tddy-bsp/whole` (`wiring_tests_only`, crates.json row + workspace-cargo-files + FLAT_DEPENDENCY_PACKAGES); `build_image_acceptance.rs` → `tddy-vm-build/tests` (the vm wiring). The stale labels in the other acceptance lists (`session-crates.txt`, `vm-libs.txt`, `agent-launch.txt`, the `flat-api`/`flat-deps` lists) point at the new labels, the way #1474 updated `service-clients.txt` when it moved the plugin example tests.
+  - **`run_main` carries the engine**: `tddy-coder`'s registration sites take the injected engine as a parameter (`run_main`/`run_with_args`/`run_daemon`/`run_full_workflow_tui` gain one), so `tddy-coder` names only the `:api`. `tddy-demo` constructs the same plain engine and registers the moved build executor beside it, so its relayed `build`/`build-list` toolcalls keep working — a wiring node may depend on another's wiring (`tddy-coder-cli`).
+  - **The VM image build's flow keeps its error order through the port**: discover → find the target → lower for the output path → build; a duplicate-id or unknown-target repo still fails before anything executes (the graph is built inside `BuildEngine::build`, where the duplicate check always lived).
 
 
 ## TODO
@@ -156,6 +163,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
