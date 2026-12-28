@@ -138,8 +138,13 @@ async fn main() {
             std::process::exit(RUN_FAILURE_EXIT_CODE);
         }
     };
-    if let Err(failure) =
-        run(&credentials, attached, std::sync::Arc::new(tddy_fs::DiskFs), git).await
+    if let Err(failure) = run(
+        &credentials,
+        attached,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        git,
+    )
+    .await
     {
         eprintln!("tddy-session-sync: {failure}");
     }

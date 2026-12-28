@@ -114,7 +114,7 @@ impl EligibleDaemonSource for ARoom {
 /// A daemon configured as the installed desktop is: a durable name, and a routing id made unique
 /// per run by its startup timestamp.
 fn a_config_that_stamps_its_runs() -> DaemonConfig {
-    let mut config = test_config(tddy_fs_testing::disk_fs());
+    let mut config = test_config();
     config.daemon_instance_id = Some(THE_MACHINE.to_string());
     config.daemon_instance_id_append_startup_timestamp = true;
     config

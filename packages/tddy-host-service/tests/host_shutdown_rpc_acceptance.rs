@@ -109,7 +109,7 @@ fn a_host_service(data: &tempfile::TempDir, deadline: u64) -> HostServiceImpl {
     HostServiceImpl::new(
         DaemonConfig {
             daemon_instance_id: Some("laptop".to_string()),
-            ..test_config(tddy_fs_testing::disk_fs())
+            ..test_config()
         },
         data.path(),
         test_user_resolver(),

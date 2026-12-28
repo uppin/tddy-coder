@@ -274,7 +274,6 @@ impl Mirror {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(std::io::Error::from)
             .map_err(|e| MirrorError::Io {
                 path: self.dest.clone(),
                 reason: format!("failed to run git {}: {e}", args.join(" ")),

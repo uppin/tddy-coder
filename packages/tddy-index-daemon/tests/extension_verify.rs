@@ -83,6 +83,7 @@ fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
     CodeIndexServiceImpl::with_supports(
         CodeIndexPorts {
             fs: tddy_fs_testing::disk_fs(),
+            git: tddy_workspace_bins::git_stub::git_program(),
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },

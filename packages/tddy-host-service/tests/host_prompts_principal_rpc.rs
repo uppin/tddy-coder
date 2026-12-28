@@ -59,7 +59,7 @@ fn a_host() -> AHost {
     let logins: SessionUserResolver =
         Arc::new(move |token: &str| principal_of(token).map(|_| TEST_USER.to_string()));
     let service = HostServiceImpl::new(
-        test_config(tddy_fs_testing::disk_fs()),
+        test_config(),
         dir.path(),
         logins,
         tddy_fs_testing::disk_fs(),

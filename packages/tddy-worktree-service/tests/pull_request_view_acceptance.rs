@@ -314,7 +314,6 @@ async fn the_stream_sends_the_view_of_the_pr_on_the_sessions_branch() {
     a_session_on_branch(data_dir.path(), "sess-1", "feat/one");
     let github = Arc::new(a_github_with_one_pr());
     let service = test_service(
-        tddy_fs_testing::disk_fs(),
         tddy_workspace_bins::git_stub::git_program(),
         data_dir.path().to_path_buf(),
         &current_os_user(),

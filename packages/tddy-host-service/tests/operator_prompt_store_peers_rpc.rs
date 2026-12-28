@@ -91,7 +91,7 @@ fn callers() -> (SessionUserResolver, SessionCallerResolver) {
 fn config_of(instance_id: &str) -> DaemonConfig {
     DaemonConfig {
         daemon_instance_id: Some(instance_id.to_string()),
-        ..test_config(tddy_fs_testing::disk_fs())
+        ..test_config()
     }
 }
 

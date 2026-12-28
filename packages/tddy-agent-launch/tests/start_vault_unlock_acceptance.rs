@@ -128,7 +128,7 @@ fn a_daemon_with_no_vault() -> ADaemon {
     let logins: SessionUserResolver =
         Arc::new(|token: &str| (token == OWNER_TOKEN).then(|| OWNER.to_string()));
     let service = HostServiceImpl::new(
-        test_config(tddy_fs_testing::disk_fs()),
+        test_config(),
         host.path(),
         logins,
         tddy_fs_testing::disk_fs(),

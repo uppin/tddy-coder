@@ -55,7 +55,9 @@ impl zed::Extension for FixtureExtension {
         language_server_id: &LanguageServerId,
         _worktree: &zed::Worktree,
     ) -> Result<Option<zed::serde_json::Value>> {
-        Ok(Some(json!({ "startedBy": "wasm", "server": language_server_id.as_ref() })))
+        Ok(Some(
+            json!({ "startedBy": "wasm", "server": language_server_id.as_ref() }),
+        ))
     }
 
     fn language_server_workspace_configuration(

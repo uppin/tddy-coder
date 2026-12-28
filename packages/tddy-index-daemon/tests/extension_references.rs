@@ -128,6 +128,7 @@ fn a_host_over(supports: SupportRegistry) -> tddy_rpc::ServiceEntry {
     build_code_index_entry_with_supports(
         CodeIndexPorts {
             fs: tddy_fs_testing::disk_fs(),
+            git: tddy_workspace_bins::git_stub::git_program(),
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },

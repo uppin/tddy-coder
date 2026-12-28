@@ -255,6 +255,7 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
     let entry = build_code_index_entry_with_supports(
         CodeIndexPorts {
             fs: tddy_fs_testing::disk_fs(),
+            git: tddy_workspace_bins::git_stub::git_program(),
             servers: servers.clone(),
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },
@@ -280,6 +281,7 @@ fn a_rust_host_letting_servers_go_after(idle_limit: Duration) -> AHost {
     let servers = LspRegistry::new(allow, TaskRegistry::new(), idle_limit);
     let entry = build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
+        git: tddy_workspace_bins::git_stub::git_program(),
         servers: servers.clone(),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     });

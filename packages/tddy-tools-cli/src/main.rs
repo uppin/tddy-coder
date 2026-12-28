@@ -8,7 +8,6 @@ use std::sync::Arc;
 use anyhow::Result;
 use clap::Parser;
 use rmcp::ServiceExt;
-use tddy_git_exec_contract::GitProgram;
 use tddy_room_client::RoomConnector;
 use tddy_tools::server::PermissionServer;
 use tddy_tools::{

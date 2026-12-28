@@ -73,11 +73,7 @@ fn run_git(cwd: &std::path::Path, args: &[&str]) {
 async fn list_worktrees_rejects_invalid_session() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service
@@ -99,11 +95,7 @@ async fn list_worktrees_unknown_project_not_found() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
     projects_path_for_user(&os_user, None).expect("projects path for current user");
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service
@@ -124,11 +116,7 @@ async fn list_worktrees_unknown_project_not_found() {
 async fn remove_worktree_empty_path_invalid_argument() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service
@@ -155,11 +143,7 @@ async fn list_worktrees_refresh_returns_git_worktree_rows() {
     // (`{tddy_data_dir}/projects/`), so the test must register the project under the
     // same data dir the service was constructed with — not the profile/global default.
     let data_dir = tempfile::tempdir().unwrap();
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        data_dir.path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(data_dir.path().to_path_buf(), &os_user);
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("projects dir");
 
@@ -233,11 +217,7 @@ async fn list_worktrees_refresh_returns_git_worktree_rows() {
 async fn clean_worktree_rejects_invalid_session() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service
@@ -258,11 +238,7 @@ async fn clean_worktree_rejects_invalid_session() {
 async fn clean_worktree_empty_path_invalid_argument() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service
@@ -285,11 +261,7 @@ async fn clean_worktree_primary_is_failed_precondition() {
     require_git();
     let os_user = std::env::var("USER").expect("USER must be set");
     let data_dir = tempfile::tempdir().unwrap();
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        data_dir.path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(data_dir.path().to_path_buf(), &os_user);
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("projects dir");
 
@@ -347,11 +319,7 @@ async fn clean_worktree_clears_secondary_and_invalidates_cache() {
     require_git();
     let os_user = std::env::var("USER").expect("USER must be set");
     let data_dir = tempfile::tempdir().unwrap();
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        data_dir.path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(data_dir.path().to_path_buf(), &os_user);
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("projects dir");
 
@@ -456,11 +424,7 @@ async fn clean_worktree_clears_secondary_and_invalidates_cache() {
 async fn restore_session_worktree_rejects_invalid_session() {
     // Given
     let os_user = std::env::var("USER").expect("USER must be set");
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        tempfile::tempdir().unwrap().path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(tempfile::tempdir().unwrap().path().to_path_buf(), &os_user);
 
     // When
     let err = service
@@ -485,11 +449,7 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
     require_git();
     let os_user = std::env::var("USER").expect("USER must be set");
     let data_dir = tempfile::tempdir().unwrap();
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        data_dir.path().to_path_buf(),
-        &os_user,
-    );
+    let service = test_service(data_dir.path().to_path_buf(), &os_user);
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("projects dir");
 
