@@ -18,8 +18,8 @@ name: Bazel
 #   Compile changed Rust code
 #                         compiles everything the lint and the tests of the changed crates need, and keeps all of
 #                         it in the Actions cache for the jobs below (scripts/bazel-changed.ts); also lists
-#                         the changed targets and deals the tests to 6 shards (scripts/bazel-test-shards.ts)
-#   Test changed Rust code (kof6), Lint changed Rust code
+#                         the changed targets and deals them to 6 shards (scripts/bazel-changed-shards.ts)
+#   Test changed Rust code (kof6), Lint changed Rust code (kof6)
 #                         start from that at the same time, each on a runner of its own, and keep their results,
 #                         so that a later run repeats only what failed or changed
 #   Drop superseded results
@@ -382,7 +382,8 @@ jobs:
       compiled: ${{ steps.compiled.outputs.key }}
       entries: ${{ steps.compiled.outputs.entries }}
       of: ${{ steps.compiled.outputs.of }}
-      shards: ${{ steps.shards.outputs.shards }}
+      test-shards: ${{ steps.shards.outputs.test-shards }}
+      lint-shards: ${{ steps.shards.outputs.lint-shards }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     steps:
@@ -426,8 +427,8 @@ jobs:
         run: echo "::notice::no Rust code changed, so nothing was built, tested or linted"
 
       # Of these lists the jobs below work: all changed targets are linted, the tests among them run, and so do the
-      # e2e rigs of a changed program. Each test has a fixed shard, and only the shards that have a test are started.
-      - name: List the changed targets, and deal their tests to 6 shards
+      # e2e rigs of a changed program. Each target has a fixed shard, and only the shards that have a target are started.
+      - name: List the changed targets, and deal them to 6 shards
         id: shards
         if: steps.scope.outputs.scope != 'none'
         run: |
@@ -435,7 +436,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/changed-targets"
           cp "$RUNNER_TEMP/changed/check.txt" "$RUNNER_TEMP/changed-targets/changed-targets.txt"
           cp "$RUNNER_TEMP/changed/tests.txt" "$RUNNER_TEMP/changed-targets/changed-tests.txt"
-          bun scripts/bazel-test-shards.ts --tests "$RUNNER_TEMP/changed-targets/changed-tests.txt" --of 6 >> "$GITHUB_OUTPUT"
+          bun scripts/bazel-changed-shards.ts --targets "$RUNNER_TEMP/changed-targets/changed-tests.txt" --of 6 --output test-shards >> "$GITHUB_OUTPUT"
+          bun scripts/bazel-changed-shards.ts --targets "$RUNNER_TEMP/changed-targets/changed-targets.txt" --of 6 --output lint-shards >> "$GITHUB_OUTPUT"
 
       - name: Keep the lists
         if: steps.scope.outputs.scope != 'none'
@@ -590,7 +592,7 @@ jobs:
     strategy:
       fail-fast: false # every shard reports its failures, and keeps its results
       matrix:
-        shard: ${{ fromJSON(needs.bazel-changed.outputs.shards) }}
+        shard: ${{ fromJSON(needs.bazel-changed.outputs.test-shards) }}
     env:
       KIND: tests-${{ matrix.shard }} # names the cache entry of its results: a shard starts from its own, and master's
     steps:
@@ -715,13 +717,17 @@ jobs:
         run: df -h /
 
   bazel-changed-lint:
-    name: Lint changed Rust code
+    name: Lint changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false # every shard reports its findings, and keeps its results
+      matrix:
+        shard: ${{ fromJSON(needs.bazel-changed.outputs.lint-shards) }}
     env:
-      KIND: lint # names the cache entry of its results
+      KIND: lint-${{ matrix.shard }} # names the cache entry of its results, as for the tests
     steps:
       - uses: actions/checkout@v7
       - *setup-bun
@@ -736,9 +742,11 @@ jobs:
       - *results-of-branch
       - *serve-results
 
-      - name: Lint
+      - name: Lint this shard
         id: work
-        run: bun scripts/bazel-changed.ts lint --selection ~/.cache/bazel-changed/selection
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: bun scripts/bazel-changed.ts lint --selection ~/.cache/bazel-changed/selection --shard "$SHARD"
 
       - *finish-results
       - *save-results

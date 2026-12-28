@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BuildEvent, discardTested, testsPass, verdictOf } from "./bazel-changed";
-import { testsOfShard } from "./bazel-test-shards";
+import { targetsOfShard } from "./bazel-changed-shards";
 import { aFakeBazel } from "./fixtures/fake-bazel";
 
 /** `scripts/bazel-changed.ts` compiles what the changed Rust code needs, tests it, and lints it: one command each. */
@@ -189,12 +189,25 @@ describe("bazel-changed.ts", () => {
 
     // Then
     const [call] = bazel.callsOf("test");
-    expect(targetsOf(call)).toEqual(testsOfShard(all, "3of6"));
+    expect(targetsOf(call)).toEqual(targetsOfShard(all, "3of6"));
     expect(targetsOf(call).length).toBeLessThan(all.length);
   });
 
-  test("a shard is for the tests alone", () => {
-    expect(run("lint", selection, aFakeBazel().env, "--shard", "3of6").status).not.toBe(0);
+  test("a shard is for the lint and the tests: everything they need is compiled in one job", () => {
+    expect(run("build", selection, aFakeBazel().env, "--shard", "3of6").status).toBe(2);
+  });
+
+  test("lints only the targets of its shard, and proves first that the lint can fail", () => {
+    // Given
+    const all = Array.from({ length: 40 }, (_, i) => `//packages/core:lib-${i}`);
+    const bazel = aFakeBazel();
+
+    // When
+    const { stderr } = run("lint", aSelection({ build: [], check: all, tests: [] }), bazel.env, "--shard", "3of6");
+
+    // Then
+    expect(targetsOf(bazel.callsOf("build").at(-1) ?? [])).toEqual(targetsOfShard(all, "3of6"));
+    expect(stderr).toContain("canaries");
   });
 
   test("a Bazel that leaves no events fails the tests", () => {
@@ -248,7 +261,8 @@ describe("bazel-changed.ts", () => {
 
     // Then
     expect(bazel.callsOf("test")).toEqual([]);
-    expect(bazel.callsOf("build").at(-1)).toEqual(expect.arrayContaining(["--config=lint", "--config=format", "--keep_going", `--target_pattern_file=${join(selection, "check.txt")}`]));
+    expect(bazel.callsOf("build").at(-1)).toEqual(expect.arrayContaining(["--config=lint", "--config=format", "--keep_going"]));
+    expect(targetsOf(bazel.callsOf("build").at(-1) ?? [])).toEqual([LIBRARY, TEST]);
   });
 
   test("a change that only runs tests has nothing to lint, and Bazel is not asked to lint an empty list", () => {

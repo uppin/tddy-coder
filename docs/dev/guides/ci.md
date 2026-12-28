@@ -10,10 +10,11 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 1. **`Compile changed Rust code`** selects the changed crates (`scripts/bazel-affected.ts --changed-out`) and compiles
    everything their lint and tests need: their libraries, and every dependency, third-party crates and macros included
    (`bazel/lint_prerequisites.bzl`). It builds no program. All of it goes into one entry of the Actions cache.
-2. **`Lint changed Rust code`** starts from that entry and runs Clippy and rustfmt.
-3. **`Test changed Rust code (kof6)`** starts from it too, at the same time, in up to six jobs, each on a runner of its
-   own ([the shards](#the-test-shards)). A job links the program of each test it runs, and the programs those tests
-   start. A test's program is deleted as soon as the test is done: together they take about 73 GB.
+2. **`Lint changed Rust code (kof6)`** starts from that entry and runs Clippy and rustfmt, in up to six jobs, each on a
+   runner of its own ([the shards](#the-shards)).
+3. **`Test changed Rust code (kof6)`** starts from it too, at the same time, also in up to six jobs. A job links
+   the program of each test it runs, and the programs those tests start. A test's program is deleted as soon as the
+   test is done: together they take about 73 GB.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
 and a test alone when only it changed. A file that Rust targets read without compiling it as a source counts for each
@@ -29,10 +30,11 @@ counts, a `.proto` too, except its documentation and tests. The libraries of the
 first step. A rig that runs for this reason alone is not linted.
 
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
-`Rust tests` is green only when every shard is. With no Rust change they pass. When the compile job fails, the other
-jobs never start and all three checks are red. A test that does not compile turns `Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no
-longer compiles, unless it is part of a program whose rigs run, and a link error in a program no test starts. **Linted but neither linked nor run:** tests that need
-something of the host (tag `external`), the LiveKit suite of the e2e rigs among them.
+`Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
+compile job fails, the other jobs never start and all three checks are red. A test that does not compile turns
+`Rust tests` and `Rust lint` red. **Not seen:** a crate that depends on a changed one and no longer compiles, unless it
+is part of a program whose rigs run, and a link error in a program no test starts. **Linted but neither linked nor
+run:** tests that need something of the host (tag `external`), the LiveKit suite of the e2e rigs among them.
 
 **A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
 commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
@@ -43,17 +45,18 @@ may count as cancelled too.
 On a draft that is not built, these three jobs are skipped, and GitHub shows the name of a skipped job unevaluated: the
 checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
 
-### The test shards
+### The shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
-`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests that run: those among them,
-and the e2e rigs of a changed program. It then deals the tests to six
-shards (`scripts/bazel-test-shards.ts`) and starts a job for each shard that got one.
+`changed-targets.txt` has all changed targets, `changed-tests.txt` the tests that run: those among them, and the e2e
+rigs of a changed program. It then deals the first list to six shards of the lint and the second to six shards of the
+tests (`scripts/bazel-changed-shards.ts`), and starts a job for each shard that got a target.
 
-- **The shard of a test follows from its label alone** (its SHA-256 modulo 6). So a test stays in its shard in every
-  run, whatever else changed, and the shard finds the test's result in the entry it saved before.
-- **The tests of one crate are spread over all shards,** because most changes touch few crates. The split is by number
-  of tests, not by duration: linking the programs takes longer than running them.
+- **The shard of a target follows from its label alone** (its SHA-256 modulo 6). So it stays in its shard in every run,
+  whatever else changed, and the shard finds its result in the entry it saved before.
+- **The targets of one crate are spread over all shards,** because most changes touch few crates. The split is by number
+  of targets, not by duration: for the tests, linking the programs takes longer than running them.
+- **Every shard of the lint first shows that the lint can fail** (`bazel-lint.sh --canaries`), which takes a minute.
 - **To change the number,** change `--of 6` in the compile job. The number is in the names of the shards and of their
   entries, so the new shards start without results.
 
@@ -77,8 +80,8 @@ two of them, and compiles only what neither holds:
   used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request. If
   the repository's 10 GB are full all the same, GitHub drops what was read longest ago, and every run reads `master`'s.
 
-**The lint and the tests keep their results too** (`bazel-changed-v2-…-lint-…` and one entry for each
-shard, such as `-tests-3of6-…`), added up over the runs
+**The lint and the tests keep their results too** (one entry for each shard, such as
+`bazel-changed-v2-…-lint-3of6-…` and `-tests-3of6-…`), added up over the runs
 in the same way. A shard starts from `master`'s entry of the same shard and its own newest one of the pull request. So a run repeats only
 what failed or changed:
 
