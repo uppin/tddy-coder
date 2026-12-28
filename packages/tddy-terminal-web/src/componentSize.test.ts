@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 
 // Structural rule: every production source file in this package stays within the
@@ -11,10 +11,18 @@ const PACKAGE_SOURCE_DIR = import.meta.dir;
 
 type SourceFileSize = { path: string; lines: number };
 
+/** A declaration the build emitted beside the source it declares: `x.d.ts` with a sibling `x.ts` or
+ *  `x.tsx`. A declaration written by hand is judged like any other source. */
+function emittedDeclaration(path: string): boolean {
+  if (!/\.d\.ts$/.test(path)) return false;
+  const source = path.replace(/\.d\.ts$/, "");
+  return existsSync(`${source}.ts`) || existsSync(`${source}.tsx`);
+}
+
 function productionSourceFilesOf(dir: string): string[] {
   const glob = new Bun.Glob("**/*.{ts,tsx}");
   return [...glob.scanSync({ cwd: dir, absolute: true })].filter(
-    (path) => !/\.test\.tsx?$/.test(path),
+    (path) => !/\.test\.tsx?$/.test(path) && !emittedDeclaration(path),
   );
 }
 

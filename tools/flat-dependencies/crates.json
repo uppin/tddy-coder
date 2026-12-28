@@ -384,6 +384,11 @@
       "class": "deep_module",
       "note": "A session's hosts roster: its own, its children's and its work items' hosts plus manual ones, with live state and free disk"
     },
+    "tddy-host-roster/whole/wiring-tests": {
+      "path": "packages/tddy-host-roster/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the roster's host-activity publisher that publish through the real notification bus, which the roster's own tests may not name (no product code)"
+    },
     "tddy-host-service": {
       "path": "packages/tddy-host-service",
       "class": "deep_module",
@@ -653,6 +658,11 @@
       "path": "packages/tddy-session-activity",
       "class": "deep_module",
       "note": "Agent activity, session status, notifications and ACP transcript replay \u2014 activity.ActivityService. Extracted from tddy-daemon"
+    },
+    "tddy-session-activity/rules": {
+      "path": "packages/tddy-session-activity/rules",
+      "class": "library",
+      "note": "The crate's pure rules: the hook-status vocabulary and its event mapping, the active/idle line, and the Antigravity orchestrator guard \u2014 no I/O, re-exported by tddy-session-activity and tddy-changeset"
     },
     "tddy-session-agents": {
       "path": "packages/tddy-session-agents",

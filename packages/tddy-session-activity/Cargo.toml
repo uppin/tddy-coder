@@ -9,6 +9,9 @@ name = "tddy_session_activity"
 path = "src/lib.rs"
 
 [dependencies]
+# The crate's pure rules — the hook-status vocabulary, the idle line and the Antigravity guard —
+# a library part so a caller that needs only the rules takes no edge onto this crate.
+tddy-session-activity-rules = { path = "rules" }
 # `#fs-port`: the filesystem port every disk read and write goes through.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `SessionActivityStatus::from_wire` — the statuses a reported hook may carry, and the mapping from

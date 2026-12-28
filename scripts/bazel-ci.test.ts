@@ -213,13 +213,14 @@ describe("the Bazel workflow", () => {
   /** What a script step of the compile job does, with the programs it starts replaced by a print of their arguments. */
   const ranBy = (pattern: RegExp, env: Record<string, string>) => {
     const dir = mkdtempSync(join(tmpdir(), "compile-"));
-    const script = `bun() { echo "bun $@"; }; nohup() { :; }; curl() { :; }\n${stepRunning(job("bazel-changed"), pattern)?.run}`;
+    const script = `bun() { echo "bun $@"; }; nohup() { echo "$@" > "$HOME/served"; }; curl() { :; }\n${stepRunning(job("bazel-changed"), pattern)?.run?.replaceAll('"$RUNNER_TEMP/results-cache.log"', "/dev/null")}\nwait`;
     const { stdout } = spawnSync("bash", ["-c", script], {
       cwd: dir,
       env: { PATH: process.env.PATH, HOME: dir, RUNNER_TEMP: "/t", GITHUB_OUTPUT: join(dir, "output"), RUNNER_OS: "Linux", RUNNER_ARCH: "X64", ImageOS: "u24", GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "1", ...env },
       encoding: "utf8",
     });
-    return { stdout, output: existsSync(join(dir, "output")) ? readFileSync(join(dir, "output"), "utf8") : "" };
+    const read = (file: string) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8").replaceAll(dir, "HOME") : "");
+    return { stdout, output: read("output"), served: read("served") };
   };
 
   test("the compile job starts from the newest entry of master, and on a branch from that of its own runs too", () => {
@@ -234,8 +235,27 @@ describe("the Bazel workflow", () => {
     expect(restores.map((step) => step.with?.["restore-keys"])).toEqual(["${{ steps.compiled.outputs.master }}\n${{ steps.compiled.outputs.before }}\n", "${{ steps.compiled.outputs.own }}"]);
     expect(restores[1].if).toBe("steps.scope.outputs.scope != 'none' && env.ON_MASTER != 'true'");
     expect([master, aside, own, serve]).toEqual([master, aside, own, serve].toSorted((a, b) => a - b));
-    expect(steps(changed)[serve].run).toContain("--dir ~/.cache/bazel-changed --port 8917");
-    expect(steps(changed)[serve].run).toContain("--from ~/.cache/bazel-changed-of-master");
+  });
+
+  test.each([
+    ["on a pull request only reads master's entry, which its own is saved without", "false", "--read"],
+    ["on master takes over what it uses of the entry before, so that its own is whole", "true", "--from"],
+  ])("the compile job %s", (_, onMaster, option) => {
+    // When
+    const { served } = ranBy(/bazel-results-cache\.ts/, { ON_MASTER: onMaster });
+
+    // Then
+    expect(served).toBe(`bun scripts/bazel-results-cache.ts --dir HOME/.cache/bazel-changed --port 8917 ${option} HOME/.cache/bazel-changed-of-master\n`);
+  });
+
+  test("the compile job names the entry of master it started from, and none on master, whose own is whole", () => {
+    // Given
+    const changed = job("bazel-changed");
+    const [master] = steps(changed).filter((step) => step.uses?.startsWith("actions/cache/restore@") && step.with?.path === CACHE);
+
+    // Then
+    expect(master.id).toBe("of-master");
+    expect(changed.outputs?.["of-master"]).toBe("${{ env.ON_MASTER != 'true' && steps.of-master.outputs.cache-matched-key || '' }}");
   });
 
   test.each([
@@ -305,7 +325,7 @@ describe("the Bazel workflow", () => {
   ])("%s waits for the compile job alone, and starts from exactly what that compiled", (key, work) => {
     // Given
     const follower = job(key);
-    const restored = cacheStep(follower, "restore");
+    const restored = steps(follower).findIndex((step) => step.with?.key === "${{ needs.bazel-changed.outputs.compiled }}");
 
     // Then
     expect(follower.needs).toBe("bazel-changed");
@@ -314,6 +334,19 @@ describe("the Bazel workflow", () => {
     expect(steps(follower)[restored].with).not.toHaveProperty("restore-keys");
     expect(restored).toBeLessThan(indexRunning(follower, work));
     expect(cacheStep(follower, "save")).toBe(-1);
+  });
+
+  test.each(["bazel-changed-tests", "bazel-changed-lint"])("%s also takes the entry of master that job started from, or the newest one when that is gone", (key) => {
+    // Given
+    const follower = job(key);
+    const master = steps(follower).findIndex((step) => step.with?.key === "${{ needs.bazel-changed.outputs.of-master }}");
+    const aside = indexRunning(follower, /mv ~\/\.cache\/bazel-changed ~\/\.cache\/bazel-changed-of-master/);
+    const compiled = steps(follower).findIndex((step) => step.with?.key === "${{ needs.bazel-changed.outputs.compiled }}");
+
+    // Then: without `fail-on-cache-miss`, so with neither Bazel compiles what is missing
+    expect(steps(follower)[master].if).toBe("needs.bazel-changed.outputs.of-master != ''");
+    expect(steps(follower)[master].with).toEqual({ path: CACHE, key: "${{ needs.bazel-changed.outputs.of-master }}", "restore-keys": "${{ needs.bazel-changed.outputs.entries }}-master-" });
+    expect([master, aside, compiled]).toEqual([master, aside, compiled].toSorted((a, b) => a - b));
   });
 
   const RESULTS = "~/.cache/bazel-results";
@@ -342,7 +375,7 @@ describe("the Bazel workflow", () => {
     const order = [steps(follower).indexOf(master), indexRunning(follower, /mv ~\/\.cache\/bazel-results ~\/\.cache\/bazel-results-of-master/), steps(follower).indexOf(own), indexRunning(follower, /bazel-results-cache\.ts/)];
     expect(order).toEqual(order.toSorted((a, b) => a - b));
     expect(readFileSync(join(dir, "served.txt"), "utf8").trim()).toBe(
-      `bun scripts/bazel-results-cache.ts --port 8917 --dir /h/.cache/bazel-results --from /h/.cache/bazel-results-of-master --read /h/.cache/bazel-changed${flags}`,
+      `bun scripts/bazel-results-cache.ts --port 8917 --dir /h/.cache/bazel-results --from /h/.cache/bazel-results-of-master --read /h/.cache/bazel-changed --read /h/.cache/bazel-changed-of-master${flags}`,
     );
   });
 

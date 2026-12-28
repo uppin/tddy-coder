@@ -1,10 +1,18 @@
 import { tddyDebug } from "tddy-client-web";
 
+/** The logger `tddyDebug` hands out, as this package uses it. Named here because the
+ *  package carries no `@types/debug` for the declaration the logger's type would otherwise be read from. */
+export interface TddyDebug {
+  (formatter: string, ...args: unknown[]): void;
+  enabled: boolean;
+  namespace: string;
+}
+
 // Namespaced `[tddy]` diagnostics enabled by the DEBUG mask (daemon `debug:` / localStorage.debug).
 // Scoped to the data flow behind terminal garbling / misalignment.
 const dLife = tddyDebug("tddy:term:life");
 const dData = tddyDebug("tddy:term:data");
-export const dWrite = tddyDebug("tddy:term:write");
+export const dWrite: TddyDebug = tddyDebug("tddy:term:write");
 const dResize = tddyDebug("tddy:term:resize");
 const dMouse = tddyDebug("tddy:term:mouse");
 const dScroll = tddyDebug("tddy:term:scroll");
@@ -26,7 +34,7 @@ export interface TerminalLoggers {
  */
 export function createTerminalLoggers(debugLogging: boolean): TerminalLoggers {
   const mkLog =
-    (d: ReturnType<typeof tddyDebug>): LogFn =>
+    (d: TddyDebug): LogFn =>
     (fmt: string, ...args: unknown[]) => {
       if (debugLogging) console.debug(`[${d.namespace}]`, fmt, ...args);
       else if (d.enabled) d(fmt, ...args);

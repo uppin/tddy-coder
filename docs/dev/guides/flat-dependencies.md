@@ -148,6 +148,9 @@ pub use api::AccountId;
   manifest, so a consumer of `:api` does not pull the implementation's heavy crates. Code in `api/` reaches only
   `crate::api::…` and its declared `deps`: reaching into `src/` fails `bazel build //packages/<crate>/api`. That is the
   check the source gets from its separate directory.
+- `tddy_rust_api` also declares `api-unit`, which runs the in-crate `#[cfg(test)]` tests of the interface. Third-party
+  crates that only those tests use go in `dev_crates`. `//tools/flat-dependencies:api_unit_tests_test` fails when an
+  `:api` has no such target: its tests would compile and run nowhere.
 - `tddy_rust_crate(has_api = True)` depends on its `:api` and joins `api-cargo-files` into the package's Cargo file
   groups.
 - A wiring node that depends on the implementation and on a consumer of `:api` links once, and the types unify, because

@@ -15,4 +15,5 @@ tddy_web_package(
         "@types/bun",
         "@types/react-dom",
     ],
+    test_types = ["bun"],
 )

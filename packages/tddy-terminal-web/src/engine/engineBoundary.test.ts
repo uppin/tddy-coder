@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
 
 // The engine boundary: the `@xterm/*` packages are reached only from the xterm engine. Nothing else
@@ -15,11 +15,19 @@ const XTERM_MEMBERS = ["_core", "_renderService", "buffer", "parser", "modes", "
 
 type SourceFile = { path: string; text: string };
 
+/** A declaration the build emitted beside the source it declares: `x.d.ts` with a sibling `x.ts` or
+ *  `x.tsx`. A declaration written by hand is judged like any other source. */
+function emittedDeclaration(absolute: string): boolean {
+  if (!/\.d\.ts$/.test(absolute)) return false;
+  const source = absolute.replace(/\.d\.ts$/, "");
+  return existsSync(`${source}.ts`) || existsSync(`${source}.tsx`);
+}
+
 function productionSourcesOutsideTheEngine(): SourceFile[] {
   const glob = new Bun.Glob("**/*.{ts,tsx}");
   return [...glob.scanSync({ cwd: PACKAGE_SOURCE_DIR, absolute: true })]
     .map((absolute) => ({ absolute, path: relative(PACKAGE_SOURCE_DIR, absolute) }))
-    .filter(({ path }) => !/\.test\.tsx?$/.test(path) && !ENGINE_FILES.includes(path))
+    .filter(({ absolute, path }) => !/\.test\.tsx?$/.test(path) && !emittedDeclaration(absolute) && !ENGINE_FILES.includes(path))
     .map(({ absolute, path }) => ({ path, text: readFileSync(absolute, "utf8") }));
 }
 

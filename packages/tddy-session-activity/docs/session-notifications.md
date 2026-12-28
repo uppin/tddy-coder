@@ -17,6 +17,13 @@ defined in `tddy_daemon_kernel::session_notification`, because the kernel's oper
 them, and re-exported from `session_notifications` under their usual paths. This crate names no
 Telegram crate.
 
+The crate's reusable surface lives in two parts beside the implementation: `packages/tddy-session-activity/api`
+(the hook request / decision codecs, the host's process-table probes, and the
+[`NotificationPublisher`](../api/notification_publisher.rs) / [`SessionLabels`](../api/session_labels.rs)
+ports) and `packages/tddy-session-activity/rules` (the pure hook-status vocabulary, the active/idle
+transitions and the Antigravity guard). Both are re-exported by this crate, so every old path keeps
+resolving; a caller that needs only them takes no edge onto the implementation.
+
 Before this existed, `telegram_notifier` *was* the notification system — one method classified the
 event, rendered the copy, resolved the recipients and sent — so a second consumer could not be added
 without reaching into it.
@@ -59,7 +66,8 @@ tooltip read the same sentence. `os_user` is what scopes the stream — see **Au
 The label is resolved on the daemon's side of the boundary (`tddy-session-lifecycle`'s
 `session_notifications` module, which keeps `SessionNotificationPublishing`), because `workflow_goal` comes from the
 session-list enrichment that serves `ListSessions`. This crate receives the resolved label through
-[`SessionLabels`](../src/service/ports.rs), which is the seam.
+[`SessionLabels`](../api/session_labels.rs) — a port of its `api` part, implemented by the shared
+rule — which is the seam.
 
 `tddy_core::session_label::session_display_label(display_name, repo_path, workflow_goal, session_id)`
 is the one rule: the name the session was given (`display_name`, trimmed; blank counts as none),
@@ -259,7 +267,8 @@ notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 
 
 ## Idle and active transitions (`idle_transitions`)
 
-`idle_transitions` holds the one definition of a session being active: `phase_of(status)` is
+`idle_transitions` — part of the crate's pure `rules` library (`tddy_session_activity_rules::idle_transitions`,
+re-exported here) — holds the one definition of a session being active: `phase_of(status)` is
 `Active` for `Running` / `ExecutingTool`, `Gone` for `Ended`, and `Idle` for anything else — including
 no status at all. `transition(previous, reported)` is the crossing a report makes: `BecameActive`
 into `Active` from anything else, `BecameIdle` into `Idle` from `Active` or `Gone`, or from no status

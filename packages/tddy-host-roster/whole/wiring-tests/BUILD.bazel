@@ -1,0 +1,22 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-host-roster` that publish through the real notification bus: a deep module
+# may not depend on another deep module's implementation (even in tests), while a tests-only wiring
+# part may.
+tddy_rust_crate(
+    name = "tddy-host-roster-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-host-roster",
+        "//packages/tddy-host-service",
+        "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-task",
+    ],
+    # The fixture module of the crate under test, compiled in by path.
+    test_compile_data = ["//packages/tddy-host-roster:tddy-host-roster-cargo-files"],
+)

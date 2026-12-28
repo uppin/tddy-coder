@@ -1,0 +1,1 @@
+tddy-host-roster/whole/wiring-tests — the host-roster wiring tests that need the real notification bus (class `wiring_tests_only`): a deep module may not depend on another deep module's implementation, even in its tests, while a tests-only wiring part may.

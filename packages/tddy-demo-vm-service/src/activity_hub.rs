@@ -1,7 +1,7 @@
 //! The per-session demo-VM handle.
 //!
 //! The `StreamSessionActivity` relay this module was named for left with families M and N in
-//! `#unbundle` node 7 ([`tddy_session_activity::streams::relay_agent_activity`]). The module name
+//! `#unbundle` node 7 (`tddy_session_activity::streams::relay_agent_activity`). The module name
 //! stays so the `DemoVmHandle` beside it keeps its path.
 
 /// Per-session QEMU demo VM lifecycle state.

@@ -13,9 +13,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-echo "flat-dependencies-check: running //tools/flat-dependencies:guard_test and :lines_test"
+echo "flat-dependencies-check: running //tools/flat-dependencies:guard_test, :api_unit_tests_test and :lines_test"
 test_rc=0
-"$ROOT/scripts/bazel-run.sh" test //tools/flat-dependencies:guard_test //tools/flat-dependencies:lines_test || test_rc=$?
+"$ROOT/scripts/bazel-run.sh" test //tools/flat-dependencies:guard_test //tools/flat-dependencies:api_unit_tests_test //tools/flat-dependencies:lines_test || test_rc=$?
 
 echo "flat-dependencies-check: packages over or near the 10,000-line limit (rule 10; information only)"
 (cd "$ROOT" && python3 tools/flat-dependencies/lines.py | awk 'NR == 1 || / (over|near) the limit$/')

@@ -4,6 +4,9 @@ name: Bazel web
 #
 #   gate        build-gate.yml: a draft skips the work, as every other check does, and so does a pull
 #               request that changes documents only
+#   Web lint    the declaration of every package (`:types`), the type check of its tests where the
+#               package has one (`:types_tests`), and the guard over the whole graph
+#               (//tools/web-dependencies:guard_test). No Rust is compiled
 #   Web tests   every target tagged `web`, of the packages that declare them. No Rust is compiled
 #   Drop superseded results
 #               deletes the cache entries that a newer one replaces (scripts/bazel-cache.ts)
@@ -38,6 +41,36 @@ jobs:
   gate:
     uses: ./.github/workflows/build-gate.yml
 
+  web-lint:
+    name: Web lint
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # The type checks and the guard need Bazel's downloads, not the results of other runs.
+      - name: Take the repository cache of master
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/bazel-disk-cache
+            ~/.cache/bazel-repository-cache
+          key: bazel-changed-web-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelversion') }}-master-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bazel-changed-web-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', '.bazelversion') }}-master-
+
+      # Every target with the tag `types` of the packages that call tddy_web_package (bazel/web.bzl).
+      # The guard names a target that reaches another package's code.
+      - name: Type-check the web packages and run the guard
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git grep -l '^tddy_web_package(' -- 'packages/*/BUILD.bazel')
+          targets=()
+          for file in "${files[@]}"; do targets+=("//${file%/BUILD.bazel}:all"); done
+          scripts/bazel-run.sh build --keep_going --build_tag_filters=types "${targets[@]}"
+          scripts/bazel-run.sh test --run_under=/usr/bin/env //tools/web-dependencies:guard_test
+
   web-tests:
     name: Web tests
     needs: gate
@@ -65,6 +98,12 @@ jobs:
             ~/.cache/bazel-repository-cache
           key: bazel-changed-web-v1-${{ steps.cache.outputs.master }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-changed-web-v1-${{ steps.cache.outputs.master }}-
+
+      - name: Note what master's entry holds
+        if: steps.cache.outputs.own != steps.cache.outputs.master
+        run: |
+          mkdir -p ~/.cache/bazel-disk-cache ~/.cache/bazel-repository-cache
+          find ~/.cache/bazel-disk-cache ~/.cache/bazel-repository-cache -type f -print0 > "$RUNNER_TEMP/of-master"
 
       # Files are named by their content, so the two entries add up. On master both are the same one.
       - name: Take the results of this branch
@@ -104,6 +143,12 @@ jobs:
           report_paths: web-reports/**/test.xml
           annotate_only: true
           detailed_summary: true
+
+      # Every run starts from an entry of master, so a copy of it in each pull request's would only take up room.
+      # When master's has changed by the next run, Bazel does again what is gone from it.
+      - name: Leave out what master's entry holds
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' && steps.cache.outputs.own != steps.cache.outputs.master }}
+        run: xargs -0 rm -f < "$RUNNER_TEMP/of-master"
 
       - name: Size of the cache
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}

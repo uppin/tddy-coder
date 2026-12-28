@@ -99,25 +99,36 @@ export function cachesToDelete(caches: CacheEntry[], options: { prefix: string; 
   return [...superseded, ...elsewhere];
 }
 
+/** `…-<run>-<attempt>`, the end of the key of an entry of compiled results. */
+const RUN = /-(\d+)-\d+$/;
+
+/** What an entry of compiled results holds, and whose it is: the entries of one line replace each other. */
+const lineOf = ({ key, ref }: CacheEntry) => `${ref} ${key.replace(RUN, "")}`;
+
+const newestFirst = (caches: CacheEntry[]) => caches.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
 /**
  * The entries of compiled results to delete. Each run saves one, with everything the one before it held, under a key
  * that ends in its run and attempt. So of a pull request, a branch or `master` only the newest is of use, and of a
  * closed pull request or a deleted branch none. `branches` are full refs, `refs/heads/…`.
+ *
+ * The entry of a pull request lacks what the one of `master` holds that its run started from, and the later jobs of
+ * the run need both. So one of `master` stays if it was replaced after `pullRequestRunSince`: when the oldest of the
+ * pull request runs that are not finished started. Without such a run it is undefined.
  */
-export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: number[]; branches: string[] }): CacheEntry[] {
-  const seen = new Set<string>();
-  return caches
-    .filter((cache) => cache.key.startsWith("bazel-changed-"))
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-    .filter(({ key, ref }) => {
-      const pullRequest = /^refs\/pull\/(\d+)\//.exec(ref)?.[1];
-      if (pullRequest && !live.openPullRequests.includes(Number(pullRequest))) return true;
-      if (ref.startsWith("refs/heads/") && !live.branches.includes(ref)) return true;
-      const line = `${ref} ${key.replace(/-\d+-\d+$/, "")}`;
-      const superseded = seen.has(line);
-      seen.add(line);
-      return superseded;
-    });
+export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: number[]; branches: string[]; pullRequestRunSince?: number }): CacheEntry[] {
+  /** When the entry looked at last in a line was saved, which is the one that replaced the next. */
+  const replacedAt = new Map<string, number>();
+  return newestFirst(caches.filter((cache) => cache.key.startsWith("bazel-changed-"))).filter((cache) => {
+    const { ref } = cache;
+    const pullRequest = /^refs\/pull\/(\d+)\//.exec(ref)?.[1];
+    if (pullRequest && !live.openPullRequests.includes(Number(pullRequest))) return true;
+    if (ref.startsWith("refs/heads/") && !live.branches.includes(ref)) return true;
+    const replaced = replacedAt.get(lineOf(cache));
+    replacedAt.set(lineOf(cache), Date.parse(cache.createdAt));
+    if (replaced === undefined) return false;
+    return ref !== MASTER_REF || live.pullRequestRunSince === undefined || replaced < live.pullRequestRunSince;
+  });
 }
 
 /**
@@ -126,23 +137,21 @@ export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: 
  */
 const LIMIT_BYTES = 8.5e9;
 
-/** `…-<run>-<attempt>`, the end of the key of an entry of compiled results. */
-const RUN = /-(\d+)-\d+$/;
-
 /**
- * The entries of compiled results to delete so that all `caches` together fit the limit: the oldest of pull requests
- * and branches, and none of `master`, which every run starts from. The later jobs of a run fail without the entry of
- * its first one, so the entry of a run that is not finished stays.
+ * The entries of compiled results to delete so that all `caches` together fit the limit: first those of `master` that
+ * a newer one replaced, then the oldest of pull requests and branches. The newest of `master` stay, which every run
+ * starts from. The later jobs of a run fail without the entry of its first one, so the entry of a run that is not
+ * finished stays; without the one of `master` they compile what it held.
  */
 export function overTheLimit(caches: CacheEntry[], { limit, isRunning }: { limit: number; isRunning: (run: number) => boolean }): CacheEntry[] {
   let total = caches.reduce((sum, { sizeInBytes }) => sum + sizeInBytes, 0);
-  const oldestFirst = caches
-    .filter(({ key, ref }) => key.startsWith("bazel-changed-") && ref !== MASTER_REF)
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const oldestFirst = newestFirst(caches.filter(({ key }) => key.startsWith("bazel-changed-"))).toReversed();
+  const ofMaster = oldestFirst.filter(({ ref }) => ref === MASTER_REF);
+  const replaced = ofMaster.filter((cache, at) => ofMaster.slice(at + 1).some((newer) => lineOf(newer) === lineOf(cache)));
   const doomed: CacheEntry[] = [];
-  for (const cache of oldestFirst) {
+  for (const cache of [...replaced, ...oldestFirst.filter(({ ref }) => ref !== MASTER_REF)]) {
     if (total <= limit) break;
-    const run = RUN.exec(cache.key)?.[1];
+    const run = cache.ref !== MASTER_REF && RUN.exec(cache.key)?.[1];
     if (run && isRunning(Number(run))) continue;
     doomed.push(cache);
     total -= cache.sizeInBytes;
@@ -246,8 +255,13 @@ function resultsRetention({ closed }: Extract<CliArgs, { command: "results-reten
   const caches = cachesNamed();
   // Listed after the caches: a branch pushed in between is then not taken for a deleted one.
   const branches = gh(["api", "--paginate", "repos/{owner}/{repo}/git/matching-refs/heads/?per_page=100", "--jq", ".[].ref"]).split("\n").filter(Boolean);
+  const started = ["in_progress", "queued"].flatMap((status) => {
+    const runs = JSON.parse(gh(["run", "list", "--event", "pull_request", "--status", status, "--limit", "200", "--json", "startedAt"])) as { startedAt: string }[];
+    return runs.map(({ startedAt }) => Date.parse(startedAt));
+  });
+  const pullRequestRunSince = started.length > 0 ? Math.min(...started) : undefined;
   const openPullRequests = open.map(({ number }) => number).filter((number) => number !== closed);
-  const unused = resultsToDelete(caches, { openPullRequests, branches });
+  const unused = resultsToDelete(caches, { openPullRequests, branches, pullRequestRunSince });
   const left = caches.filter((cache) => !unused.includes(cache));
   deleteCaches(caches, [...unused, ...overTheLimit(left, { limit: LIMIT_BYTES, isRunning })]);
 }

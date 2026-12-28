@@ -26,6 +26,7 @@
     "@zed-industries/codex-acp": "0.11.1"
   },
   "devDependencies": {
+    "@types/bun": "latest",
     "@zed-industries/claude-agent-acp": "0.22.2"
   },
   "scripts": {

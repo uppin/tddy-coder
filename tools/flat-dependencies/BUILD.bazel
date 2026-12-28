@@ -37,6 +37,19 @@ python_test(
     },
 )
 
+# Every `:api` part has a target for its in-crate tests, which `tddy_rust_api` declares.
+python_test(
+    name = "api_unit_tests_test",
+    size = "small",
+    main = "api_unit_tests_test.py",
+    deps = [
+        "api_unit_tests.py",
+        "graph.py",
+    ],
+    data = ["//:flat_dependency_rules"],
+    env = {"RULES": "$(rootpath //:flat_dependency_rules)"},
+)
+
 # The counter of lines behind the numbers that a changeset states (§ Size).
 python_test(
     name = "lines_test",

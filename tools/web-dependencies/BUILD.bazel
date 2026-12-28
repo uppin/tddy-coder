@@ -1,0 +1,21 @@
+load("//bazel:python_test.bzl", "python_test")
+
+# The dependency rule of the web packages, judged on the whole build graph as Bazel reports it
+# (//:web_package_rules): a package that ships names of another web package only its `:types` and
+# `:declarations`, a node_modules link holds only `:declarations`, and only the two wiring packages
+# use `:code`. Tagged `web`, so the `Web lint` check runs it beside the builds it guards.
+python_test(
+    name = "guard_test",
+    size = "small",
+    main = "guard_test.py",
+    deps = ["guard.py"],
+    data = [
+        "//:web_package_rules",
+        "//:web-packages.json",
+    ],
+    env = {
+        "RULES": "$(rootpath //:web_package_rules)",
+        "WEB_PACKAGES": "$(rootpath //:web-packages.json)",
+    },
+    tags = ["web"],
+)

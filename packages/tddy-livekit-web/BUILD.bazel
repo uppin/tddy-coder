@@ -1,0 +1,32 @@
+load("//bazel:web.bzl", "tddy_web_package")
+
+tddy_web_package(
+    name = "tddy-livekit-web",
+    deps = [
+        "//packages/tddy-client-web",
+        "//packages/tddy-livekit-rpc-web",
+        "//packages/tddy-ui-web",
+    ],
+    npm_deps = [
+        "@bufbuild/protobuf",
+        "@connectrpc/connect",
+        "@types/react",
+        "livekit-client",
+        "lucide-react",
+        "react",
+    ],
+    npm_test_deps = [
+        "@happy-dom/global-registrator",
+        "@testing-library/react",
+        "@types/bun",
+        "cypress",
+        "react",
+    ],
+    test_deps = ["//packages/tddy-connectrpc-testkit"],
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary).
+    test_data = ["//scripts:web-package-boundary"],
+    test_types = [
+        "bun",
+        "cypress",
+    ],
+)

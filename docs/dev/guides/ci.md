@@ -47,8 +47,10 @@ being an ordinary dependent of the program — or one of the check's own files. 
 required checks.
 
 **The check `E2E tests`** waits for both builds and runs the e2e tests with what they built
-(`scripts/bazel-e2e.sh test --prebuilt`): it restores exactly the two cache entries the build jobs saved and
-compiles nothing — Bazel naming work it had to do itself fails the check. On `master` it always runs. On a pull
+(`scripts/bazel-e2e.sh test --prebuilt`): it restores exactly the two cache entries the build jobs saved,
+on a pull request with the two of `master` they started from, and
+compiles nothing — Bazel naming work it had to do itself fails the check. Only when a push to `master` has replaced one
+of those two and it is gone does the job build what is missing. On `master` it always runs. On a pull
 request it runs when the rig build does: when the change reaches a rig or the program the rigs start. Such a
 change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
 required checks.
@@ -104,16 +106,22 @@ two of them, and compiles only what neither holds:
 | Entry | Holds | Who reads it |
 |---|---|---|
 | the newest one of `master` | what the whole workspace needs | every run |
-| the newest one of this pull request | everything its runs compiled, and what they used of `master`'s | its own runs only: GitHub shows it to no other |
+| the newest one of this pull request | everything its runs compiled, and nothing of `master`'s | its own runs only: GitHub shows it to no other |
 
-- **A pull request's newest entry is the sum of its runs.** Each run saves what it started from together with what it
-  compiled, also when the compilation fails or a push cancels it. A run cancelled before it compiles saves nothing.
+- **A pull request's newest entry is the sum of its runs.** Each run saves what it took from the entry before together
+  with what it compiled, also when the compilation fails or a push cancels it. A run cancelled before it compiles saves
+  nothing.
+- **It is read together with `master`'s,** and a copy of that in every pull request's would fill the 10 GB. The jobs
+  after the compile job restore both: the pull request's of this run, and the one of `master` that this run started from.
+- **When `master`'s entry changes between two runs,** the next run starts from the new one, compiles what is gone from
+  it and keeps that in its own. When it changes during a run, the clean-up leaves the old one until the run is finished.
+  Should it be gone all the same, the later jobs take the newest and compile the rest. No job fails for it.
 - **A push to `master` compiles everything**, most of it from the entry before, so that its entry is whole. It saves
   only when that succeeds.
 - **An older entry is never wrong.** Bazel looks a result up by everything it is made from, so what changed is simply
   missing.
-- **Size.** The whole workspace is 6.3 GB, 1.6 GB in the Actions cache. Above 8 GB a pull request's entry drops what was
-  used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
+- **Size.** What the whole workspace needs is 4.4 GB, 1.1 GB in the Actions cache. A pull request's entry holds only
+  what its change made Bazel compile. Above 8 GB, unpacked, it drops what was used longest ago. `Drop superseded results` keeps the newest entries of `master` and of each open pull request, up
   to 8.5 GB in all ([below](#superseded-entries)).
 
 **The lint and the tests keep their results too** (one entry for each shard, such as
@@ -134,15 +142,15 @@ what failed or changed:
   push to `master` runs the test again, because a pull request's results are not `master`'s.
 
 The jobs reach the entries through a small HTTP cache on the runner (`scripts/bazel-results-cache.ts`). `master`'s are
-only read: what a run uses of them is added to its own. A `--disk_cache` would keep a second copy of every test program.
+only read. On `master`, what a run uses of the entry before is added to its own, which is then whole. A `--disk_cache` would keep a second copy of every test program.
 
 **The check `Release build` keeps a cache of its own** (entries `bazel-changed-v2-…-release-…`), one per run like
 the ones above. Its build job starts from the newest entry of `master` and, on a pull request, from its own branch's
-newest one, saves what it used or built — a failed or cancelled pull-request run saves too, on `master` only a whole
+newest one, saves what it built — a failed or cancelled pull-request run saves too, on `master` only a whole
 build — and drops the oldest results above 8 GB. Nothing reads these entries but the release build.
 
 **The e2e rigs keep a cache of their own** beside it (entries `bazel-changed-v2-…-rigs-…`), the same way: the `rigs`
-job of the check starts from `master`'s and its branch's newest entry, saves what it used or built, and drops the
+job of the check starts from `master`'s and its branch's newest entry, saves what it built, and drops the
 oldest results above 8 GB. Nothing reads these entries but the rig build.
 
 <a id="superseded-entries"></a>
@@ -151,7 +159,9 @@ a pull request closes (`closed-pull-request.yml`), by `scripts/bazel-cache.ts re
 each kind stays for `master`, for every open pull request and for every branch. A closed pull request or a deleted
 branch keeps none. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
 that rebuild everything come to more. So above 8.5 GB the oldest entries of pull requests and branches go too, never
-one of `master` or of a run that is not finished. The next run of such a pull request starts from `master`'s entry.
+the newest of `master` or one of a run that is not finished. The next run of such a pull request starts from
+`master`'s entry. An entry of `master` that a newer one replaced stays while a pull request's run that may have started
+from it is going, and is the first to go above 8.5 GB.
 
 **The tests of the CI scripts** run on every pull request and every push to `master`, because they read files all over
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
@@ -188,8 +198,8 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
+| `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), and the guard over the whole graph | |
 | `Web build` | every web workspace package's `build:ci` (`web.yml`); see [Web checks](#web-checks) | |
-| `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
 
@@ -242,21 +252,22 @@ the only thing keeping two tests apart. The guard test `livekit_tests_use_unique
 
 ## Web checks
 
-Every JS workspace package in the root `package.json` `workspaces` is built, linted and tested by one
-workflow, `.github/workflows/web.yml`, and the Storybook by `.github/workflows/storybook.yml`. Neither
-names a package: `scripts/web-ci.ts` discovers them from `workspaces` and each package's own
-`package.json`, so adding a package needs no CI edit.
+Every JS workspace package in the root `package.json` `workspaces` is built and tested by one
+workflow, `.github/workflows/web.yml`, type-checked by the Bazel check `Web lint`
+(`bazel-web.yml`, [Web tests](#web-tests)), and the Storybook is built by
+`.github/workflows/storybook.yml`. None names a package: `scripts/web-ci.ts` discovers them from
+`workspaces` and each package's own `package.json`, so adding a package needs no CI edit.
 
 | Check | What it runs |
 |-------|--------------|
+| `Web lint` | the Bazel web check beside `Web tests`: every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
 | `Web build` | `bun scripts/web-ci.ts build`: every package's `build:ci` script |
-| `Web lint` | `bun scripts/web-ci.ts lint`: every package's `typecheck` script; then the web rule tests (`web-ci`, `web-workflows`, `web-package-boundary`, `livekit-import-boundary`, `livekit-rpc-package-name`) |
 | `Web tests shard i/3` | this shard's share of the affected packages' suites |
 | `Storybook build` | `build-storybook` of the package named by `STORYBOOK_PACKAGE` in `storybook.yml`, when that package is affected |
 
 All four sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
 
-**What a package declares.** `build:ci` (built by `Web build`; the shards that need the bundle run the same command), `typecheck` (a package without one, or whose typecheck fails today, is listed in `scripts/web-lint-exclusions.json` with its reason and the `docs/dev/todo/` record that removes it; a listed package is skipped. `lint` fails on a package that has no `typecheck` and is not listed, and on an entry naming a package that no longer exists), `test:ci` (its unit suites, writing JUnit XML under `reports/junit/`), `cypress:component:ci` (its specs under `cypress/component/` are discovered and dealt to the shards), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
+**What a package declares.** `build:ci` (built by `Web build`; the shards that need the bundle run the same command), `test:ci` (its unit suites, writing JUnit XML under `reports/junit/`), `cypress:component:ci` (its specs under `cypress/component/` are discovered and dealt to the shards), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
 
 **Affected packages.** Each shard runs `scripts/web-ci.ts plan`, which asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `storybook.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`.
 
@@ -266,7 +277,7 @@ All four sit behind `build-gate.yml`, as every other check does: a draft skips t
 
 **Sharding.** The affected packages are sorted by name; unit suites go whole to shard `index mod 3`, and every affected package's component specs are pooled, sorted and dealt one by one the same way. A shard installs Cypress, builds Rust fixtures or pulls the LiveKit image only when its own share needs them. A shard with nothing to run passes without running anything. Each shard publishes its JUnit XML as a `web shard i report` check (not the job's name) and uploads it as `junit-web-shard-i`.
 
-`scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the build, lint and three shard checks, `storybook.yml` with `Storybook build`.
+`scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the build and three shard checks and no lint of its own, `bazel-web.yml` with `Web lint` beside `Web tests`, `storybook.yml` with `Storybook build`.
 
 ## Web-only and docs-only PRs
 
@@ -283,12 +294,12 @@ classifier is consulted only for PRs.
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
 | `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs that follow the mode skipped and the web shards staging their Rust binaries from the `snapshot` release |
-| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file outside the Rust crates | `Generated code`, `Web lint` and the three Rust checks, which [ask Bazel](#bazel-check) — `Web build`, the `Web tests` shards of `web.yml`, the Bazel check [`Web tests`](#web-tests) and `Storybook build` all skip. `Web lint` runs: it builds no Rust |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
 CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
 `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts`,
-`scripts/vite-prebundle.ts`) and the script tests the `Web lint` job runs — and **nothing else**.
+`scripts/vite-prebundle.ts`) and the web rule tests the `CI script tests` step runs — and **nothing else**.
 Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/`build-gate.yml`/`snapshot.yml`,
 `scripts/ci-*`, `scripts/snapshot-*`, `install`, an unknown top-level path, or an empty diff is
 `full`. `ci.yml` and `build-gate.yml` are deliberately excluded: the machinery that decides the
@@ -429,8 +440,8 @@ It has a workflow of its own, on the same GitHub-hosted runners as every other c
 queue with the Rust checks, and may hold six of the account's twenty concurrent jobs at most
 (`scripts/bazel-web.test.ts`).
 
-A run starts from the newest cache entry of `master` and the newest one of its own branch. It saves both and its own
-results as the next entry, also when a test failed. `scripts/bazel-cache.ts results-retention` deletes the entries that
+A run starts from the newest cache entry of `master` and the newest one of its own branch. It saves its
+own results and those of the branch as the next entry, without what `master`'s holds, also when a test failed. `scripts/bazel-cache.ts results-retention` deletes the entries that
 a newer one replaces.
 
 ## Generated code
@@ -1041,8 +1052,8 @@ CI reports status but does not block merges until a ruleset says so. The
 - `Generated code`
 
 It requires none of the web checks. `Web build`, `Web lint` and the `Web tests` shards ([Web
-checks](#web-checks)) go back in when the web checks come back on. The check `Release build` is new, and not
-required until it has proven stable.
+checks](#web-checks)) go back in when the web checks come back on. The check `Release build` is
+new, and not required until it has proven stable.
 
 `Storybook build` is not required. `Rust lint` and `Rust tests` come from the Bazel workflow
 ([Bazel check](#bazel-check)).

@@ -336,7 +336,9 @@ const KILL_ALL_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 /// held a quit for 7 minutes (2026-11-26).
 #[cfg(unix)]
 async fn reap_or_kill(pids: &[u32]) {
-    let is_alive = tddy_session_activity::session_reader::is_pid_alive;
+    // The interface's process-table probes (`api::process_probe`): the same `kill(2)` semantics
+    // the deletion path shares, without an edge onto the activity handling.
+    let is_alive = tddy_session_activity_api::api::process_probe::is_pid_alive;
     let deadline = tokio::time::Instant::now() + KILL_ALL_GRACE;
     while tokio::time::Instant::now() < deadline && pids.iter().any(|&pid| is_alive(pid)) {
         tokio::time::sleep(KILL_ALL_POLL).await;
@@ -357,6 +359,7 @@ async fn reap_or_kill(pids: &[u32]) {
         still_alive
     );
     for &pid in &still_alive {
-        let _ = tddy_session_activity::session_deletion::signal_pid(pid as i32, libc::SIGKILL);
+        let _ =
+            tddy_session_activity_api::api::process_probe::signal_pid(pid as i32, libc::SIGKILL);
     }
 }

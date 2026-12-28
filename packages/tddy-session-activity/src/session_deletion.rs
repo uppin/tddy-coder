@@ -123,18 +123,9 @@ pub fn resolve_session_directory_for_delete(
     Ok(joined)
 }
 
-#[cfg(unix)]
-pub fn signal_pid(pid: i32, sig: libc::c_int) -> Result<(), Status> {
-    let ret = unsafe { libc::kill(pid, sig) };
-    if ret == 0 {
-        return Ok(());
-    }
-    let err = std::io::Error::last_os_error();
-    if err.raw_os_error() == Some(libc::ESRCH) {
-        return Ok(());
-    }
-    Err(Status::internal(format!("kill(pid, signal {sig}): {err}")))
-}
+// The pid signal lives in the crate's interface (`api::process_probe`); re-exported here at the
+// deletion path's old spelling.
+pub use tddy_session_activity_api::api::process_probe::signal_pid;
 
 /// Kill the workspace jail runner recorded under `<session_dir>/sandbox/runner.pid`.
 ///

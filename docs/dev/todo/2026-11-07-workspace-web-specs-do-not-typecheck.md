@@ -1,4 +1,4 @@
-# 2026-11-07 — tddy-workspace-web's moved Cypress support does not typecheck, so `Web lint` excludes it
+# 2026-11-07 — tddy-workspace-web's moved Cypress support does not typecheck, so its BUILD.bazel declares the tests not type-checked
 
 **Category:** Lint gate gap (test support)
 **Source:** `#web-split` 13/17 (PR #849), wrap on the redesigned `web.yml`
@@ -19,5 +19,5 @@ same kind of debt as `2026-11-07-session-create-web-specs-do-not-typecheck.md` a
 `2026-11-07-terminal-web-does-not-typecheck.md`.
 
 **What closing it takes:** build responses with `create(<Schema>, {...})` in the backends, driver and
-fixtures; type the Sinon stub as the callback's signature; then delete the `tddy-workspace-web` entry from
-`scripts/web-lint-exclusions.json`.
+fixtures; type the Sinon stub as the callback's signature; then remove the `tests_not_type_checked`
+attribute from the package's BUILD.bazel, which is where its exclusion lives now.

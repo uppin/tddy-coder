@@ -286,6 +286,12 @@ jobs:
           ./scripts/automerge.test.ts
           ./scripts/web-affected.test.ts
           ./scripts/web-workflows.test.ts
+          ./scripts/bazel-web-packages.test.ts
+          ./scripts/story-placement.test.ts
+          ./scripts/web-package-boundary.test.ts
+          ./scripts/livekit-import-boundary.test.ts
+          ./scripts/livekit-rpc-package-name.test.ts
+          ./scripts/no-ghostty.test.ts
           ./scripts/linux-desktop-sysroot.test.ts
           ./scripts/libwebrtc-pin.test.ts
           ./scripts/linux-desktop-packages.test.ts

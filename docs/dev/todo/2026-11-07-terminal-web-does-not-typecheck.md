@@ -1,4 +1,4 @@
-# 2026-11-07 — tddy-terminal-web's moved code does not typecheck, so `Web lint` excludes it
+# 2026-11-07 — tddy-terminal-web's moved code does not typecheck, so its BUILD.bazel declares the tests not type-checked
 
 **Category:** Lint gate gap
 **Source:** `#web-split` 8/17 (PR #845), first `Web lint` run on the package
@@ -22,5 +22,5 @@
 **Why deferred:** test-support typing in moved code, not this node's move; the last two belong to
 other packages' records.
 
-**What closing it takes:** fix the 14 local errors, then delete the
-`tddy-terminal-web` entry from `scripts/web-lint-exclusions.json`.
+**What closing it takes:** fix the 14 local errors, then remove the `tests_not_type_checked`
+attribute from the package's BUILD.bazel, which is where its exclusion lives now.

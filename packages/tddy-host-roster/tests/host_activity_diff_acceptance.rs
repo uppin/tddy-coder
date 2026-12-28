@@ -5,10 +5,12 @@
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-activities.md
 
 use pretty_assertions::assert_eq;
-use tddy_host_roster::activity::{
-    diff_roster_views, host_event_text, HostEvent, HostRef, UnreachableDebounce,
-    DEFAULT_UNREACHABLE_DEBOUNCE_MS,
-};
+use tddy_host_roster::activity::events::diff_roster_views;
+use tddy_host_roster::activity::events::host_event_text;
+use tddy_host_roster::activity::events::HostEvent;
+use tddy_host_roster::activity::events::HostRef;
+use tddy_host_roster::activity::events::UnreachableDebounce;
+use tddy_host_roster::activity::events::DEFAULT_UNREACHABLE_DEBOUNCE_MS;
 use tddy_host_roster::{
     DiskReading, Reachability, RosterEntry, RosterHostKind, RosterHostView, RosterOrigin,
 };

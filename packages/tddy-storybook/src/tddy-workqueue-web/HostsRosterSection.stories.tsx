@@ -55,7 +55,8 @@ const meta: Meta<typeof HostsRosterSection> = {
     onStop: noop,
     onExtend: noop,
     onCancelShutdown: noop,
-    renderTaskOutput: (task) => <pre style={{ margin: 0 }}>task {task.taskId}: ==&gt; ⧗ Queued…</pre>,
+    renderTaskOutput: (task: { taskId: string; daemonInstanceId: string }) =>
+      <pre style={{ margin: 0 }}>task {task.taskId}: ==&gt; ⧗ Queued…</pre>,
   },
 };
 

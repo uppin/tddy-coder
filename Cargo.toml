@@ -70,6 +70,8 @@ members = [
     "packages/tddy-e2e/install-config",
     "packages/tddy-e2e/scripts",
     "packages/tddy-e2e/vm",
+    "packages/tddy-host-roster/whole/wiring-tests",
+    "packages/tddy-session-activity/rules",
     "packages/tddy-limits",
     "packages/tddy-metrics-store",
     "packages/tddy-livekit",
