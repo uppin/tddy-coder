@@ -433,11 +433,6 @@
       "to": "tddy-core"
     },
     {
-      "row": "P107",
-      "from": "tddy-daemon-kernel",
-      "to": "tddy-discovery"
-    },
-    {
       "row": "P110",
       "from": "tddy-daemon-kernel",
       "to": "tddy-ssh-key"
@@ -918,11 +913,6 @@
       "to": "tddy-core"
     },
     {
-      "row": "P231",
-      "from": "tddy-sandbox-runner",
-      "to": "tddy-discovery"
-    },
-    {
       "row": "P233",
       "from": "tddy-sandbox-runner",
       "to": "tddy-tool-engine"
@@ -991,11 +981,6 @@
       "row": "P249",
       "from": "tddy-session-activity",
       "to": "tddy-daemon-sandbox"
-    },
-    {
-      "row": "P250",
-      "from": "tddy-session-activity",
-      "to": "tddy-discovery"
     },
     {
       "row": "P252",
@@ -1183,11 +1168,6 @@
       "to": "tddy-demo-vm-service"
     },
     {
-      "row": "P292",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-discovery"
-    },
-    {
       "row": "P293",
       "from": "tddy-session-lifecycle",
       "to": "tddy-github"
@@ -1328,11 +1308,6 @@
       "to": "tddy-daemon-sandbox"
     },
     {
-      "row": "P323",
-      "from": "tddy-session-split",
-      "to": "tddy-discovery"
-    },
-    {
       "row": "P324",
       "from": "tddy-session-split",
       "to": "tddy-git"
@@ -1471,11 +1446,6 @@
       "row": "P365",
       "from": "tddy-tool-engine",
       "to": "tddy-core"
-    },
-    {
-      "row": "P367",
-      "from": "tddy-tool-engine",
-      "to": "tddy-discovery"
     },
     {
       "row": "P368",
@@ -2151,11 +2121,6 @@
       "row": "T37",
       "from": "tddy-spawn",
       "to": "tddy-coder"
-    },
-    {
-      "row": "T38",
-      "from": "tddy-spawn",
-      "to": "tddy-discovery"
     },
     {
       "row": "T40",
