@@ -324,6 +324,22 @@ crate.annotation(
     },
 )
 
+# The next two would otherwise record the directory they were built in, a sandbox with another number in every run. Then
+# two jobs that build the same thing get different bytes, and whoever uses the results of both has to compile again
+# everything that depends on them. `ring`'s build script always compiles with `-g3`; rules_rust appends this `CFLAGS` to the
+# toolchain's, and `$${pwd}` is the action's execroot.
+crate.annotation(
+    crate = "ring",
+    build_script_env = {"CFLAGS": "-ffile-prefix-map=$${pwd}=."},
+)
+
+# `scratch` compiles its own `OUT_DIR` in; the patch reads the one of the build script that calls it.
+crate.annotation(
+    crate = "scratch",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:scratch-out-dir-at-run-time.patch"],
+)
+
 # The GTK and WebKit crates, which only `tddy-desktop` depends on (on Linux). Their build scripts resolve libraries
 # with `pkg-config`: here it is the desktop sysroot's own `pkgconf` over that sysroot's `.pc` files, never the
 # host's (`//bazel:desktop_pkg_config`, `bazel/linux_desktop_sysroot.bzl`).

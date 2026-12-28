@@ -16,6 +16,7 @@ exports_files([
     "linux_desktop_sysroot_prune.py",
     "libspa-sys-manifest-dir.patch",
     "rust.bzl",
+    "scratch-out-dir-at-run-time.patch",
     "wayland-sys-no-pkg-config.patch",
     "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",

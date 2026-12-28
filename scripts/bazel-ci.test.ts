@@ -681,11 +681,24 @@ esac
       "khronos-egl-no-pkg-config.patch",
       "wayland-sys-no-pkg-config.patch",
       "libspa-sys-manifest-dir.patch",
+      "scratch-out-dir-at-run-time.patch",
     ]);
     for (const patch of patches) {
       expect(existsSync(join(ROOT, "bazel", patch))).toBe(true);
       expect(build).toContain(`"${patch}"`);
     }
+  });
+
+  test("ring's objects do not name the directory they were compiled in, so two builds of them are the same bytes", () => {
+    // Given
+    const module = readFileSync(join(ROOT, "MODULE.bazel"), "utf8");
+    const annotations = module.split(/^crate\.annotation\(/m).slice(1);
+
+    // When
+    const ring = annotations.find((block) => block.includes('crate = "ring"'));
+
+    // Then: its build script always adds `-g3`, and the sandbox directory is another one in every run
+    expect(ring).toContain('"CFLAGS": "-ffile-prefix-map=$${pwd}=."');
   });
 
   test("every bindgen build script runs with include-path detection off, so no host clang's headers leak in", () => {
