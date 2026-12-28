@@ -11,11 +11,12 @@ use tddy_git_exec_contract::GitProgram;
 pub use tddy_git::*;
 
 use crate::branch_worktree_intent;
-use crate::changeset::{read_changeset_on, write_changeset_on, BranchWorktreeIntent};
+use crate::changeset::BranchWorktreeIntent;
 pub use crate::persisted_integration_base::{
     resolve_persisted_worktree_integration_base_for_session,
     resolve_persisted_worktree_integration_base_for_session_with_ssh_env,
 };
+use crate::store::{read_changeset_on, write_changeset_on};
 
 /// Create worktree for a session using an explicit integration base ref (e.g. `origin/main`).
 pub fn setup_worktree_for_session_with_integration_base(
@@ -676,7 +677,7 @@ mod integration_base_red_tests {
             worktree_suggestion: Some("feature-x".to_string()),
             ..Default::default()
         };
-        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
+        crate::store::write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
         let r = setup_worktree_for_session_with_integration_base(
             &git_program(),
@@ -740,7 +741,7 @@ mod chain_pr_red_tests {
             worktree_integration_base_ref: Some("origin/feature/pr-base".to_string()),
             ..Default::default()
         };
-        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
+        crate::store::write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
         let resolved = resolve_persisted_worktree_integration_base_for_session(
             &git_program(),
