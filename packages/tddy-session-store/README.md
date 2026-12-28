@@ -26,7 +26,7 @@ None of the three depends on `tddy-core`, so none can close a cycle.
 
 The interface holds only value types and path shapes — no I/O, no engine. Crates that need only
 the errors, the layout or the action values depend on `api:api` in Bazel and never link this
-implementation; seven deep modules reached it that way in `#flat-api` 4/9 (#1459).
+implementation; deep modules reached it that way in `#flat-api` 4/9 (#1459).
 
 Details per module, including why `session_actions::runtime` is `#[doc(hidden)] pub`:
 [docs/architecture.md](docs/architecture.md).

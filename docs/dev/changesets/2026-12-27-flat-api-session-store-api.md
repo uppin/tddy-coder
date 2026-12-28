@@ -2,8 +2,8 @@
 
 **Type:** Refactor
 
-`tddy-session-store` gained an `:api`, and the seven deep modules that used only three of its
-surfaces now depend on that instead of the whole crate — cutting the seven allowlist rows `P416`,
+`tddy-session-store` gained an `:api`, and the deep modules that used only three of its
+surfaces now depend on that instead of the whole crate — cutting the allowlist rows `P416`,
 `P546`, `P572`, `P580`, `P432`, `P490` and `P449` (#1459, `#flat-api` 4/9). Behaviour is unchanged;
 every existing test keeps its assertions.
 
