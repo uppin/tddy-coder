@@ -1768,11 +1768,6 @@
       "to": "tddy-git-exec"
     },
     {
-      "row": "P440",
-      "from": "tddy-code-restructuring",
-      "to": "tddy-task"
-    },
-    {
       "row": "P441",
       "from": "tddy-coder",
       "to": "tddy-actions"
@@ -1845,16 +1840,6 @@
     {
       "row": "P479",
       "from": "tddy-index-daemon",
-      "to": "tddy-task"
-    },
-    {
-      "row": "P482",
-      "from": "tddy-lsp",
-      "to": "tddy-task"
-    },
-    {
-      "row": "P484",
-      "from": "tddy-lsp-executor",
       "to": "tddy-task"
     },
     {
@@ -2281,11 +2266,6 @@
       "row": "T55",
       "from": "tddy-worktree-service",
       "to": "tddy-session-lifecycle"
-    },
-    {
-      "row": "T70",
-      "from": "tddy-zed-extensions",
-      "to": "tddy-task"
     },
     {
       "row": "T71",
