@@ -87,4 +87,3 @@ pub fn validate_session_id_segment(session_id: &str) -> Result<(), SessionIdVali
     }
     Ok(())
 }
-

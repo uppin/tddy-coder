@@ -69,7 +69,11 @@ impl AStackHost {
     }
 
     /// A session that owns `stack` as its work queue.
-    pub fn orchestrator(&self, session_id: &str, stack: changeset::work_queue::WorkQueue) -> PathBuf {
+    pub fn orchestrator(
+        &self,
+        session_id: &str,
+        stack: changeset::work_queue::WorkQueue,
+    ) -> PathBuf {
         let dir = self.session(
             session_id,
             changeset::model::Changeset {
@@ -98,10 +102,13 @@ fn write_initial_session_metadata(fs: &dyn Fs, dir: &Path, project_id: &str) {
             ..InitialToolSessionMetadataOpts::default()
         },
     );
-    let contents =
-        serde_yaml::to_string(&metadata).expect("serialize .session.yaml");
-    fs.write_atomic(&dir.join(SESSION_METADATA_FILENAME), contents.as_bytes(), None)
-        .expect("write .session.yaml");
+    let contents = serde_yaml::to_string(&metadata).expect("serialize .session.yaml");
+    fs.write_atomic(
+        &dir.join(SESSION_METADATA_FILENAME),
+        contents.as_bytes(),
+        None,
+    )
+    .expect("write .session.yaml");
 }
 
 /// Write `changeset` as the `changeset.yaml` of the session directory at `dir`, through the
@@ -114,7 +121,11 @@ fn write_changeset_yaml(fs: &dyn Fs, dir: &Path, cs: &changeset::model::Changese
 
 /// Make `stack` the work queue of the session at `session_dir`, giving the session a queue first
 /// when it owns none (as its start would have).
-pub fn seed_session_stack(fs: Arc<dyn Fs>, session_dir: &Path, stack: changeset::work_queue::WorkQueue) {
+pub fn seed_session_stack(
+    fs: Arc<dyn Fs>,
+    session_dir: &Path,
+    stack: changeset::work_queue::WorkQueue,
+) {
     let sessions_dir = session_dir.parent().expect("a session directory");
     let session_id = session_dir
         .file_name()
@@ -134,10 +145,7 @@ pub fn seed_session_stack(fs: Arc<dyn Fs>, session_dir: &Path, stack: changeset:
 
 /// The work queue of the session at `session_dir`.
 pub fn stack_on_disk(fs: Arc<dyn Fs>, session_dir: &Path) -> changeset::work_queue::WorkQueue {
-    let queues = SessionWorkQueues::with_fs(
-        session_dir.parent().expect("a session directory"),
-        fs,
-    );
+    let queues = SessionWorkQueues::with_fs(session_dir.parent().expect("a session directory"), fs);
     queues
         .read(
             session_dir
@@ -154,10 +162,7 @@ pub fn stack_on_disk(fs: Arc<dyn Fs>, session_dir: &Path) -> changeset::work_que
 /// The id of the queue the session at `session_dir` owns — its own session id — or `None` when it
 /// owns none.
 pub fn queue_id_of(fs: Arc<dyn Fs>, session_dir: &Path) -> Option<String> {
-    let queues = SessionWorkQueues::with_fs(
-        session_dir.parent().expect("a session directory"),
-        fs,
-    );
+    let queues = SessionWorkQueues::with_fs(session_dir.parent().expect("a session directory"), fs);
     queues
         .read(
             session_dir
