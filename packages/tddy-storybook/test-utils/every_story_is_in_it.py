@@ -1,4 +1,4 @@
-"""Every story file of the web packages is in the index of the built Storybook.
+"""Every story file is in the index of the built Storybook.
 
 `STATIC` is the directory of the built Storybook and `STORY_FILES` the story files, by path in the
 repository, separated by spaces (packages/tddy-storybook/BUILD.bazel).

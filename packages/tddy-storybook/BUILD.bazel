@@ -83,18 +83,22 @@ tddy_storybook_bundle(
     ],
 )
 
-# The index of the built Storybook holds every story file of the web packages.
+# Every story file: a story lives in this package only (scripts/story-placement.test.ts).
+_STORY_FILES = glob(
+    ["**/*.stories.%s" % kind for kind in ["js", "jsx", "ts", "tsx"]],
+    allow_empty = True,
+    exclude = ["node_modules/**"],
+)
+
+# The index of the built Storybook holds every story file.
 python_test(
     name = "every_story_is_in_it",
     size = "small",
     main = "test-utils/every_story_is_in_it.py",
-    data = [
-        ":static",
-        "//:story_files",
-    ],
+    data = [":static"] + _STORY_FILES,
     env = {
         "STATIC": "$(rootpath :static)",
-        "STORY_FILES": "$(rootpaths //:story_files)",
+        "STORY_FILES": " ".join(["%s/%s" % (package_name(), file) for file in _STORY_FILES]),
     },
     tags = ["web"],
 )

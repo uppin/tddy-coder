@@ -405,9 +405,8 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
 - **The same sources give the same site** in both compilation modes. The driver deletes `project.json`, which holds
   the time of the run and which the site does not read. It also preloads `bazel/storybook-manager-entries.cjs`:
   Storybook imports each manager entry by its absolute path, which changes the names its minifier picks.
-- **`//packages/tddy-storybook:every_story_is_in_it`** compares the story files of every web package
-  (`//:story_files`, from each package's `:stories`) with the built `index.json`, and names a missing one. A story
-  lives in `packages/tddy-storybook/src`.
+- **`//packages/tddy-storybook:every_story_is_in_it`** compares the story files with the built `index.json`, and names a
+  missing one. A story lives in this package only (`scripts/story-placement.test.ts`).
 
 `node_modules/<web package>` holds that package's `:declarations`, so an import resolves to its `.d.ts` files. A new web
 package calls the macro and joins `WEB_PACKAGES` in the root `BUILD.bazel`, which `//tools/web-dependencies:guard_test`

@@ -236,15 +236,6 @@ def tddy_web_package(
     npm_link_all_packages(name = "node_modules")
     web_package_json(name = "package_json", src = "package.json", bun = _BUN, tags = ["web"])
 
-    # The story files of the package, which //:story_files collects for the Storybook's check that
-    # it holds every one of them.
-    native.filegroup(
-        name = "stories",
-        srcs = native.glob(["**/*.stories.%s" % kind for kind in ["js", "jsx", "ts", "tsx"]], exclude = ["node_modules/**"], allow_empty = True),
-        tags = ["web"],
-        visibility = ["//:__pkg__"],
-    )
-
     # The link of another web package is its build directory. It holds the declarations, and the code
     # only where a target depends on `:code` as well.
     links = [_node_modules_link(dep) for dep in deps]
