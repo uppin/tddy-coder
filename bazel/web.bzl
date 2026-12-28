@@ -282,7 +282,16 @@ def tddy_web_package(
         name = "unit_code",
         testonly = True,
         srcs = tests + native.glob(
-            ["bunfig.toml", "cypress/**/*.ts", "cypress/**/*.tsx"],
+            [
+                "bunfig.toml",
+                "cypress/**/*.ts",
+                "cypress/**/*.tsx",
+                # The Storybook's own test renders the stories with its preview.
+                ".storybook/**/*.ts",
+                ".storybook/**/*.tsx",
+                "src/**/*.stories.ts",
+                "src/**/*.stories.tsx",
+            ],
             allow_empty = True,
         ),
         tags = ["web"],
