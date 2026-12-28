@@ -30,7 +30,7 @@ watch_cmd() { echo "tail -f $RUNS_DIR/$1/stream.jsonl"; }
 # The tools a turn needs, the Cursor agent and its login, and the models. This machine is the
 # developer's, so the developer installs and logs in — never this script.
 cmd_ensure() {
-  local host="${1:?host: local}" out models composer glm
+  local host="${1:?host: local}" out models composer glm probe
   need_local "$host"
   strip() { sed $'s/\x1b\\[[0-9;?]*[a-zA-Z]//g'; }
 
@@ -50,10 +50,13 @@ cmd_ensure() {
   models="$(agent --list-models 2>/dev/null | strip || true)"
   composer="$(grep -oE '^composer-[0-9][0-9.]*' <<<"$models" | sort -V | tail -1 || true)"
   # glm-5p3-flash is unlisted: --list-models never shows it, so probe it with a one-line turn instead.
+  # Cursor answers only in a folder it trusts. The probe trusts an empty one of its own, not the caller's.
   glm=""
-  if agent -p --model glm-5p3-flash --output-format text "Reply with exactly: ok" 2>/dev/null | grep -q ok; then
+  probe="$(mktemp -d)"
+  if (cd "$probe" && agent -p --trust --model glm-5p3-flash --output-format text "Reply with exactly: ok" 2>/dev/null) | grep -q ok; then
     glm="glm-5p3-flash"
   fi
+  rm -rf "$probe"
   echo "COMPOSER_MODEL=$composer"
   echo "GLM_MODEL=$glm"
   [[ -n "$composer" || -n "$glm" ]] || die $EXIT_NO_MODEL "no composer model in 'agent --list-models', and glm-5p3-flash did not answer a probe"
