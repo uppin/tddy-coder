@@ -104,10 +104,10 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
-- [ ] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6) — `tddy-session-store/api` is an `:api` target, not a crate or a part, so no `crates.json` row and no README (rule 6 names packages and parts)
+- [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -142,6 +142,12 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator, via the orchestrator, 2026-12-27): a shared library is the `library` / `contract` class only; every other target is reached through an `:api` or interface.
 - **`WorkflowError` goes to the session-store api**, which owns it (guide rule 4), not down into `tddy-workflow`; `tddy-github`'s api (n7) depends on this api for it.
 - **Kept**: P521 (needs an `ActionDiscovery` port), P514 (needs a `SessionActionEngine` port) — tranche 3. `session_actions` does not move into `tddy-session-actions` (that would add an edge to `tddy-actions`).
+- **Green decisions** (agent, no approval gate, 2026-12-28):
+  - `tddy-session-store` does **not** re-export the moved session-directory creators: that would be a deep→deep edge (`tddy-session-store` → `tddy-changeset`) no row may hold, and a new row is forbidden. The old `tddy_core::output::create_session_dir_*` paths hold through the `tddy-core` facade; `tddy_session_store::output::create_session_dir_*` ceases (its only users switched here).
+  - `classify_session_actions_exit_code` moved to the api beside `SessionActionsError`: a pure mapping on the error, and the CLI exit-code contract travels with it.
+  - `tddy-session-store`'s `tests/fs_port.rs` builds its session directory through the port directly (named helper, same layout) instead of the moved creator, and the creator's layout test moved with it to `tddy-changeset::session_dir` — keeping the crate's tests off a `tddy-changeset` dev-dependency, which would be a new test-only row.
+  - The callers' `Cargo.toml` keep naming `tddy-session-store`: the `:api` has no Cargo package of its own, Bazel wires `api:api`, and the path dep creates no Bazel edge — the pattern `tddy-credential-sync`'s api already uses.
+  - `tddy-core`'s test data drops the `tddy-session-store-cargo-files` label (a test-only edge to the implementation the deleted row no longer permits); the architecture tests read the manifests through the root `workspace-cargo-files` group they already carry.
 
 ## TODO
 
@@ -150,6 +156,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
