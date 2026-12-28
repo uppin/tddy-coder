@@ -54,17 +54,7 @@ describe("the release build", () => {
     expect(commands).not.toContain("nix-closure");
   });
 
-  test("the web shards stage tddy-coder and echo_server through scripts/bazel-bins.sh", () => {
-    // When
-    const commands = commandsOf(jobsOf("web.yml"));
-
-    // Then
-    expect(commands).toMatch(/scripts\/bazel-bins\.sh[^\n]*--bin tddy-coder/);
-    expect(commands).toMatch(/scripts\/bazel-bins\.sh[^\n]*--bin examples\/echo_server/);
-    expect(commands).not.toMatch(A_CARGO_BUILD);
-  });
-
-  test("they and the web shards restore the Bazel cache under the keys bazel.yml saves", () => {
+  test("they restore the Bazel cache under the keys bazel.yml saves", () => {
     // Given
     const action = Bun.YAML.parse(read(".github/actions/bazel-setup/action.yml")) as { runs: { steps: Step[] } };
     const restoreOf = (steps: Step[]) => steps.find((step) => step.uses?.startsWith("actions/cache/restore"))?.with;
@@ -78,7 +68,6 @@ describe("the release build", () => {
     for (const job of [
       ...rustBuilds(),
       ...jobsOf("ci.yml").filter((job) => job.name === "Rust LiveKit e2e tests"),
-      ...jobsOf("web.yml").filter((job) => commandsOf([job]).includes("bazel-bins")),
     ]) {
       expect(job.steps?.map((step) => step.uses)).toContain("./.github/actions/bazel-setup");
     }

@@ -9,7 +9,7 @@
 #
 # The test counts and the failing test names of CI's and Web's checks come from
 # the check runs published by mikepenz/action-junit-report (see
-# .github/workflows/ci.yml and .github/workflows/web.yml), so a red check tells
+# .github/workflows/ci.yml and .github/workflows/bazel-web.yml), so a red check tells
 # you *which tests* failed without downloading or parsing any artifact. The
 # Bazel shards publish no check run of their own: theirs come from the report
 # each shard left as an artifact of a bazel.yml run on the head.

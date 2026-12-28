@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 /**
  * The build gate decides the cargo profile once for the whole run: release on master, debug
- * everywhere else. Every Rust job of ci.yml and web.yml reads that one answer.
+ * everywhere else. Every Rust job of ci.yml reads that one answer.
  *
  * Plan: docs/dev/1-WIP/2026-12-04-snapshot-master-release-ci.md (#snapshot 2/4)
  */

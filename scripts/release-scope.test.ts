@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Change, Graph, Rule } from "./bazel-affected";
 import { OWN_FILES, RIG_FILES, WEB_RUST_FILES, type WebRust, e2eScope, releasePrograms, releaseScope, selection, webRustPrograms, webRustScope } from "./release-scope";
-import { readWorkspace } from "./web-affected";
+import { readWorkspace } from "./web-workspace";
 
 /** Which pull requests build the release binaries: those whose change reaches one of them, or the check itself. */
 
