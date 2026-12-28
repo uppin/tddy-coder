@@ -121,10 +121,12 @@ own, so two runs of one test can be alive at once.
 
 ## The web packages
 
-All 18 web packages are on Bazel, with Aspect Build's JavaScript and TypeScript rules
+All 19 web packages are on Bazel, with Aspect Build's JavaScript and TypeScript rules
 ([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)). The Storybook bundle is
-not yet, nor are the component specs of `tddy-livekit-rpc-web` and the tests of `tddy-rust-typescript-tests`, which
-start Rust programs. `bun install` stays what
+not. The component specs of `tddy-livekit-rpc-web` and the tests of `tddy-rust-typescript-tests` start Rust
+programs, which are inputs of their targets: a change on either side runs them, in the check
+**`Web tests with Rust programs`**, against the LiveKit server every other check uses
+([ci.md § What runs today](../../dev/guides/ci.md#what-runs-today)). `bun install` stays what
 developers and the Vite dev servers run.
 
 **What a web package ships depends only on the type declarations of the other web packages.** Their code

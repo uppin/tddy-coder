@@ -113,6 +113,13 @@ web_package_json = rule(
     },
 )
 
+def _only_file(target):
+    """The one file or directory a target makes, as a path from the root of the runfiles tree."""
+    files = target[DefaultInfo].files.to_list()
+    if len(files) != 1:
+        fail("%s: a path of a test is one file or directory, and this target makes %d" % (target.label, len(files)))
+    return files[0].short_path
+
 def _unit_impl(ctx):
     runner = ctx.actions.declare_file(ctx.label.name + ".sh")
     package_prefix = ctx.label.package + "/"
@@ -155,18 +162,24 @@ def _unit_impl(ctx):
         ),
     ])
     runfiles = ctx.runfiles(
-        files = [ctx.executable.bun, ctx.file.test_each] + ctx.files.reads,
+        files = [ctx.executable.bun, ctx.file.test_each] + ctx.files.reads + ctx.files.paths,
         transitive_files = depset(transitive = [code, reads]),
     )
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
-    return [DefaultInfo(executable = runner, runfiles = runfiles)]
+    # The runner starts the tests in the package's directory.
+    to_root = "../" * len(ctx.label.package.split("/"))
+    return [
+        DefaultInfo(executable = runner, runfiles = runfiles),
+        RunEnvironmentInfo(environment = {name: to_root + _only_file(target) for target, name in ctx.attr.paths.items()}),
+    ]
 
 _bun_test = rule(
     implementation = _unit_impl,
     test = True,
     attrs = {
         "data": attr.label_list(providers = [JsInfo]),
+        "paths": attr.label_keyed_string_dict(allow_files = True),
         "reads": attr.label_list(allow_files = True),
         "test_each": attr.label(default = "//scripts:test-each.ts", allow_single_file = True),
         "tests": attr.label_list(allow_files = True),
@@ -189,7 +202,10 @@ def tddy_web_package(
         test_types = ["bun"],
         tests_not_type_checked = None,
         tests_not_in_tsconfig = False,
-        dev_scripts = []):
+        dev_scripts = [],
+        source_dirs = ["src", "scripts"],
+        unit_paths = {},
+        unit_tags = []):
     """Declares the targets of one web package: `:types`, `:code`, `:code_for_tests`, `:types_tests` and `:unit`. Each carries the tag `web`.
 
     Args:
@@ -208,6 +224,11 @@ def tddy_web_package(
         type-checked today), so it gets no `:types_tests`.
       dev_scripts: command-line tools of the package that a developer runs with bun. They ship with
         nothing and use bun's types, so they are type-checked with the tests.
+      source_dirs: the folders of the production sources.
+      unit_paths: what `:unit` finds by an environment variable, by variable name: the label of a
+        target that makes one file or directory, such as a program or a bundle. The variable holds
+        its path from the package's directory, where the tests run.
+      unit_tags: further tags of `:unit`.
     """
     npm_link_all_packages(name = "node_modules")
     web_package_json(name = "package_json", src = "package.json", bun = _BUN, tags = ["web"])
@@ -224,7 +245,7 @@ def tddy_web_package(
         "scripts/**/*.test.tsx",
     ]
     sources = native.glob(
-        ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "scripts/**/*.tsx"],
+        [folder + "/**/*." + suffix for folder in source_dirs for suffix in ["ts", "tsx"]],
         exclude = only_tests + dev_scripts + ["src/**/*.stories.ts", "src/**/*.stories.tsx"],
         allow_empty = True,
     )
@@ -328,8 +349,9 @@ def tddy_web_package(
         name = "unit",
         bun = _BUN,
         data = [":code_for_tests"] + [dep + ":code_for_tests" for dep in test_deps] + [":unit_code"],
+        paths = {label: variable for variable, label in unit_paths.items()},
         reads = test_data,
-        tags = ["web"],
+        tags = ["web"] + unit_tags,
         tests = tests,
     )
 
@@ -348,7 +370,7 @@ _COMPONENT_ENV = {
     "ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox",
 }
 
-def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers = [], scripts = ["//scripts:vite-prebundle"]):
+def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers = [], scripts = ["//scripts:vite-prebundle"], data = [], env = {}, tags = []):
     """Declares one component test per group of the package's Cypress specs (`component-<n>`).
 
     One group is one Cypress process: it starts Vite and the browser once and runs the group's
@@ -366,7 +388,13 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
         labels, as `//packages/tddy-terminal-web:cypress_drivers`.
       scripts: the targets of `scripts/` that `vite.config.ts` imports; every Vite config imports
         scripts/vite-prebundle.
+      data: further files the run reads, such as a program a spec's Cypress task starts.
+      env: further environment of the test; `$(rootpath <label>)` names a file of `data`, relative
+        to the root of the runfiles tree.
+      tags: further tags of every group. With `requires-network` a group is not tagged
+        `block-network`: it reaches a server outside its sandbox.
     """
+    network = [] if "requires-network" in tags else ["block-network"]
     specs = sorted(native.glob(["cypress/component/**/*.cy.ts", "cypress/component/**/*.cy.tsx"], allow_empty = True))
     support = native.glob(["cypress/support/**"], allow_empty = True)
     configs = ["cypress.config.ts", "vite.config.ts", "tsconfig.json"]
@@ -395,10 +423,10 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
             chdir = native.package_name(),
             # `cypress` is in `data` twice when the package names it in `npm_deps`: once as the
             # link, once as the program the test rule brings. A label list refuses duplicates.
-            data = _without_duplicates([":" + files] + scripts + code + links + extra_npm + helpers + npm_links(npm_deps) + ["//bazel:bun", "//bazel:web-component-port"]),
+            data = _without_duplicates([":" + files] + scripts + code + links + extra_npm + helpers + data + npm_links(npm_deps) + ["//bazel:bun", "//bazel:web-component-port"]),
             disable_sandbox = False,
             env = dict(
-                _COMPONENT_ENV,
+                dict(_COMPONENT_ENV, **env),
                 COMPONENT_SPECS = " ".join([file.removeprefix(native.package_name() + "/") for file in group]),
                 # The driver hands itself over to the pinned bun before it runs Cypress.
                 COMPONENT_BUN = "$(location //bazel:bun)",
@@ -406,7 +434,7 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
             # The bun of the runfiles tree: a file of an external repository, which rules_js would
             # otherwise insist on copying into this package's output tree.
             no_copy_to_bin = ["//bazel:bun"],
-            tags = ["web", "component", "block-network"],
+            tags = ["web", "component"] + network + tags,
             # A group runs Vite, the browser and its specs; ten of them take minutes.
             timeout = "long",
         )

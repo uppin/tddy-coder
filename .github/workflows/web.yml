@@ -1,8 +1,8 @@
 name: Web
 
-# The web suites that no Bazel target runs: the Cypress component specs of tddy-livekit-rpc-web,
-# which start Rust programs, and the bun test of tddy-rust-typescript-tests, which reads the
-# dashboard bundle and `tddy-coder`. Everything else of the web packages — the declarations, the
+# The package scripts of the two suites that start Rust programs. Both suites are Bazel targets, run by
+# the check `Web tests with Rust programs` (release-e2e.yml, scripts/bazel-web-rust.sh), so no suite
+# is left to this workflow. Everything else of the web packages — the declarations, the
 # type checks, the unit suites, the dashboard bundle and every other package's component specs —
 # runs in the Bazel checks `Web lint`, `Web build` and `Web tests` and its shards
 # (.github/workflows/bazel-web.yml). See docs/dev/guides/ci.md § Web checks.
@@ -70,6 +70,10 @@ jobs:
       # decision: debug on a PR, release on master) — the profile-aware lookup's override
       # (scripts/workspace-bin-paths.test.ts, tddy-workspace-bins).
       TDDY_WORKSPACE_BIN_DIR: ${{ github.workspace }}/target/${{ needs.gate.outputs.profile }}
+      # What the suites find by name, as their Bazel targets set it.
+      TDDY_ECHO_SERVER: ${{ github.workspace }}/target/${{ needs.gate.outputs.profile }}/examples/echo_server
+      TDDY_CODER_BIN: ${{ github.workspace }}/target/${{ needs.gate.outputs.profile }}/tddy-coder
+      TDDY_WEB_BUNDLE: ${{ github.workspace }}/packages/tddy-web/dist
     steps:
       # The diff needs history: the base commit of a pull request is not on the shallow clone.
       - uses: actions/checkout@v7
@@ -178,11 +182,11 @@ jobs:
         if: steps.plan.outputs.needs-web-bundle == 'true'
         run: ./dev bun scripts/web-ci.ts build
 
-      # tddy-livekit-rpc-web's livekitDockerTestkit.ts starts this image inside a Cypress task whose 60s
-      # timeout would otherwise also cover pulling it. Keep the tag in step with LIVEKIT_IMAGE there.
+      # tddy-livekit-rpc-web's livekitDockerTestkit.ts starts the pinned image inside a Cypress task whose 60s
+      # timeout would otherwise also cover pulling it.
       - name: Pull the LiveKit image
         if: steps.plan.outputs.needs-livekit-image == 'true'
-        run: docker pull livekit/livekit-server:master
+        run: docker pull "$(cat .config/livekit-server.image)"
 
       - name: Run the suites
         id: suites

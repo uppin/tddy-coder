@@ -13,7 +13,6 @@ const text = (path: string) => readFileSync(join(ROOT, path), "utf8");
 /** Packages with a `package.json` that `library-packages` leaves out, and why. */
 const WITHOUT_TARGETS: Record<string, string> = {
   "tddy-desktop": "holds no TypeScript of its own",
-  "tddy-rust-typescript-tests": "starts Rust programs; it follows with the other tests that do",
 };
 
 const webPackages = () =>
@@ -29,11 +28,14 @@ describe("the web packages under Bazel", () => {
     expect(webPackages().filter((name) => !buildFile(name).includes("tddy_web_package("))).toEqual([]);
   });
 
-  test("each one is in the list the guard reads", () => {
-    // Given — one list in the root BUILD.bazel feeds both the guard's genquery and its JSON, so a
-    // package cannot be missing from one of them.
-    const listed = text("BUILD.bazel").match(/^WEB_PACKAGES = \[\n((?:    "[^"]+",\n)+)/m)?.[1]
-      ?.match(/"([^"]+)"/g)?.map((name) => name.slice(1, -1)) ?? [];
+  test("each one is in exactly one of the two lists the guard reads", () => {
+    // Given — each list feeds both a genquery of the guard and its JSON, so a package cannot be
+    // missing from one of them.
+    const listed = [text("BUILD.bazel"), text("tools/web-dependencies/BUILD.bazel")].flatMap(
+      (build) =>
+        build.match(/^(?:MORE_)?WEB_PACKAGES = \[\n((?:    "[^"]+",\n)+)/m)?.[1]
+          ?.match(/"([^"]+)"/g)?.map((name) => name.slice(1, -1)) ?? [],
+    );
 
     // Then
     expect(listed.sort()).toEqual(webPackages().sort());

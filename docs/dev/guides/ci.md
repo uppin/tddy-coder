@@ -50,11 +50,22 @@ required checks.
 **The check `E2E tests`** waits for both builds and runs the e2e tests with what they built
 (`scripts/bazel-e2e.sh test --prebuilt`): it restores exactly the two cache entries the build jobs saved,
 on a pull request with the two of `master` they started from, and
-compiles nothing — Bazel naming work it had to do itself fails the check. Only when a push to `master` has replaced one
+compiles nothing — a program Bazel ran itself, by its execution log, fails the check (`scripts/bazel-prebuilt.sh`). Only when a push to `master` has replaced one
 of those two and it is gone does the job build what is missing. On `master` it always runs. On a pull
 request it runs when the rig build does: when the change reaches a rig or the program the rigs start. Such a
 change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
 required checks.
+
+**The check `Web tests with Rust programs`** (`release-e2e.yml`) waits for `Release build` and runs the web tests
+that start a shipped program, the Bazel targets tagged `web-rust`: the Cypress component specs of
+tddy-livekit-rpc-web, which start `examples/echo_server`, and the test of tddy-rust-typescript-tests, which starts
+`tddy-coder` with the dashboard bundle (`scripts/bazel-web-rust.sh --prebuilt`). It restores the release entry the
+build saved, with the one of `master` that build started from, and builds no Rust: web actions run, and any other
+program Bazel had to run itself fails the check. The LiveKit specs join one server that `scripts/bazel-livekit.sh`
+starts from the pinned image. On `master` it always runs. On a pull request it runs when the change reaches one of
+the two programs, those two packages, the dashboard or a web package any of them depends on, or what runs the suites
+(`scripts/release-scope.ts`); such a change builds the release binaries too. It is not one of the ruleset's required
+checks.
 
 **The check `Web tests`** (`.github/workflows/bazel-web.yml`) builds, type-checks and tests the web packages with Bazel,
 on every ready pull request that changes more than documents and on every push to `master`
@@ -199,6 +210,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
 | `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); not required | |
+| `Web tests with Rust programs` | the Bazel targets tagged `web-rust`, run with the programs `Release build` of the same run built (`release-e2e.yml`, `scripts/bazel-web-rust.sh --prebuilt`): on `master` always, on a pull request when the change reaches them; builds no Rust; not required | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
@@ -260,29 +272,29 @@ the only thing keeping two tests apart. The guard test `livekit_tests_use_unique
 Every JS workspace package in the root `package.json` `workspaces` builds, type-checks, tests and
 bundles with Bazel, in the checks `Web lint`, `Web build` and `Web tests` of
 `.github/workflows/bazel-web.yml` ([Web tests](#web-tests)); the Storybook is built by
-`.github/workflows/storybook.yml`. The one workflow that still runs a suite of its own is
-`.github/workflows/web.yml`, which runs the two suites no Bazel target runs: the Cypress component
-specs of tddy-livekit-rpc-web, which start Rust programs, and the bun test of
-tddy-rust-typescript-tests, which reads the dashboard bundle and `tddy-coder`.
+`.github/workflows/storybook.yml`. The two suites that start Rust programs, the Cypress component
+specs of tddy-livekit-rpc-web and the test of tddy-rust-typescript-tests, are Bazel targets tagged
+`web-rust`, which the checks of `bazel-web.yml` leave out and `Web tests with Rust programs` runs
+([What runs today](#what-runs-today)). `.github/workflows/web.yml` holds no suite of its own.
 
 | Check | What it runs |
 |-------|--------------|
 | `Web lint` | every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
-| `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style; the suite that needs the bundle runs `bun scripts/web-ci.ts build`, the same Vite build, in the checkout |
+| `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style |
 | `Web test plan` | which shards a pull request starts (scripts/web-component-groups.ts); a few seconds, no Bazel |
-| `Web tests` | every Bazel web target except the component groups: the declarations' tests (bun `:unit`) of every package |
+| `Web tests` | every Bazel web target except the component groups and the `web-rust` tests: the bun `:unit` of every package |
 | `Web test shard i of 4` | this shard's component groups; it starts when one of them is of an affected package, and the groups that no change reaches come from the cache |
-| `Web suites that need a Rust program` | the two rust-backed suites of `web.yml`, when the pull request reaches them |
+| `Web tests with Rust programs` | the targets tagged `web-rust` (`release-e2e.yml`), when the change reaches them |
 | `Storybook build` | `build-storybook` of the package named by `STORYBOOK_PACKAGE` in `storybook.yml`, when that package is affected |
 
 All sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
 
-**Component groups.** Every package with Cypress component specs except tddy-livekit-rpc-web calls
+**Component groups.** Every package with Cypress component specs calls
 `tddy_component_tests` in its `BUILD.bazel` ([bazel.md](bazel.md#the-web-packages)). One group is one
 Bazel test: a Cypress process that starts Vite and the browser once and runs up to ten specs. A
 group never mixes packages, so a change of one spec reruns one group.
 
-**What a package declares.** `build:ci` (the Vite build the rust-backed suite that needs the bundle runs), `test:ci` (its unit suites — a Bazel target runs them, and the rust-backed job runs `test:ci` of tddy-rust-typescript-tests, which has no Bazel target), `cypress:component:ci` (the specs under `cypress/component/`; tddy-livekit-rpc-web's run in `web.yml`), and `tddyCi.needs` — what its tests need prepared: `web-bundle` (runs every `build:ci`), `tddy-coder` (builds `target/debug/tddy-coder`), `echo-server` (builds `target/debug/examples/echo_server`), `livekit-image` (pulls the LiveKit image).
+**What a package declares.** Its targets, in its `BUILD.bazel`. `web.yml`, which is switched off, reads `test:ci`, `cypress:component:ci` and `tddyCi.needs` of the two packages whose tests start Rust programs (`scripts/web-ci.ts`).
 
 **Affected packages.** The plan job asks `scripts/web-affected.ts` for the packages the PR's diff affects; pushes to `master` and dispatches take every package. A package is affected when a file under its directory changed; when a workspace package it depends on is affected, transitively (`workspace:*` in `dependencies` or `devDependencies`); or when a global input changed: root `package.json`, `bun.lock`, `bunfig.toml`, `flake.nix`, `flake.lock`, `web.yml`, `storybook.yml`, `build-gate.yml`, `scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts` or `scripts/vite-prebundle.ts`. The component shards also count what only the component tests are built from (`COMPONENT_TEST_INPUTS`; the Storybook is built without it): `MODULE.bazel`, `.bazelrc`, `.bazelversion`, `pnpm-lock.yaml`, `bazel/web.bzl`, the two drivers in `bazel/` and `bazel/web-component-port.mjs`, `bazel-web.yml` and `scripts/web-component-groups.ts`.
 
@@ -301,7 +313,7 @@ a spec imports and its component target does not declare: `scripts/bazel-web-clu
 host shared with other work, a container that starts or stops while a page loads: the browser drops its requests when
 a network interface changes. The component shards start no container.
 
-`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with only the rust-backed suites, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards, `storybook.yml` with `Storybook build`.
+`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `web.yml` with its one job, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards, `storybook.yml` with `Storybook build`.
 
 ## Web-only and docs-only PRs
 
@@ -606,7 +618,6 @@ deliberately, and each exclusion is coverage you still have to get locally:
 | macOS-only paths | `seatbelt` targets are built in the Bazel check, never run — the runner is Linux |
 | Cypress **e2e** specs | Storybook build plus a real xterm.js WebGL context; not yet verified on a runner |
 | `tddy-desktop` tests | It has none that run without Tauri; its check only installs the workspace. Its front end is tddy-web's bundle, `//packages/tddy-web:dist`, which `Web build` builds and checks on a web change, and which the release run compiles into the app |
-| Web checks on a Rust-only change | `tddy-livekit-rpc-web`'s Cypress specs exec `echo_server` and `tddy-rust-typescript-tests` spawns `tddy-coder`, but the detector sees only JS workspace paths, so a change to those crates runs neither (`docs/dev/todo/2026-11-07-web-checks-ignore-the-rust-binaries-they-exec.md`) |
 
 The Rust suite has no skip list of its own: the acceptance lists under `bazel/acceptance/` name
 every test that runs, and an `excluded` line there fails the `Generated code` job
@@ -804,11 +815,10 @@ The image is pinned in one file, `.config/livekit-server.image`, read by the scr
 `./run-livekit-testkit-server` and (compiled in) the testkit. It is never `:master`. Changing it is
 a one-line edit.
 
-The `tddy-livekit-rpc-web` check starts no shared server: its Cypress specs start their own container
-through `cypress/support/livekitDockerTestkit.ts`, which still names `livekit/livekit-server:master`
-rather than the pinned image. The check pulls that image in its own step (`Pull the LiveKit image`) before the component tests, because the `startEchoServer` task's 60s Cypress
-timeout would otherwise also cover the pull on a fresh runner, and a slow pull failed both specs'
-`before all` hooks.
+The specs of tddy-livekit-rpc-web join such a server too: `scripts/bazel-web-rust.sh` runs them through
+`scripts/bazel-livekit.sh`, and each echo server and its client have a room and identities of their own. A developer
+who runs Cypress without `LIVEKIT_TESTKIT_WS_URL` gets a container from
+`cypress/support/livekitDockerTestkit.ts`, which starts the image of `.config/livekit-server.image`.
 `./run-livekit-testkit-server --stop` removes the local reusable server.
 
 
