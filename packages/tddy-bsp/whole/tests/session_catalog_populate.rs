@@ -10,8 +10,7 @@ use std::time::Duration;
 use tddy_core::session_actions::DiscoveryQuery;
 use tddy_session_catalog::read::catalog_db_path;
 use tddy_session_catalog::{store, PopulateCatalogTask, SessionCatalog};
-use tddy_task_api::api::{TaskSpec, TaskStatus, Tasks};
-use tddy_task_contract::MemTasks;
+use tddy_task::{TaskRegistry, TaskStatus};
 use tokio::time::timeout;
 
 /// The coder registers a `BUILD.yaml`-backed provider; populating a session then writes a catalog
@@ -66,22 +65,13 @@ async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yam
         tddy_data_dir: data_dir.clone(),
         build_provider: tddy_session_catalog::build_catalog_provider(),
     };
-    let tasks = MemTasks::new();
-    let handle = tasks
-        .spawn_with(
-            Box::new(task),
-            TaskSpec {
-                kind: "session_catalog_populate".to_string(),
-                session_id: "session-populate".to_string(),
-                ..TaskSpec::default()
-            },
-        )
+    let registry = TaskRegistry::new();
+    let handle = registry
+        .spawn(task, "session_catalog_populate", "session-populate", vec![])
         .await;
     let mut status = handle.status_watch();
     timeout(Duration::from_secs(5), async {
-        let _ = status
-            .wait_for(tddy_task_api::api::TaskStatus::is_terminal)
-            .await;
+        let _ = status.wait_for(TaskStatus::is_terminal).await;
     })
     .await
     .expect("populate task must terminate");
