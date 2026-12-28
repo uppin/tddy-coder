@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::api::changeset::{AssignedPr, WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{AssignedPr, WorkItem, WorkQueue};
 use tddy_github_api::api::stacks::{GithubStack, StackPull};
 use tddy_work_queue::item_ops::group_stack_sync::{
     apply_stack_change, followed_stacks, stack_change, stack_sync_badge_text, StackChange,

@@ -1,7 +1,7 @@
 //! Arming, disarming and the check/review verdicts (`#workqueue` 13/14).
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_work_queue::schedule::{
     arm, arm_wave, checks_verdict, disarm, iso8601_utc, review_verdict, ChecksVerdict,
     ReviewVerdict, RunOutcome, ScheduleError, ScheduleKind,

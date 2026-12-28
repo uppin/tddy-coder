@@ -5,8 +5,8 @@
 // fixtures, not production I/O.
 #![cfg(test)]
 use super::*;
-use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
-use tddy_changeset::api::session_metadata::SessionMetadata;
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::session_metadata::SessionMetadata;
 use tddy_rpc::Code;
 
 const SESSION_ID: &str = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa";
@@ -82,7 +82,7 @@ fn write_session_metadata(session_dir: &std::path::Path, repo_path: Option<&str>
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_changeset::api::session_metadata::write_session_metadata_on(
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
         &tddy_fs_testing::DiskFs,
         session_dir,
         &meta,

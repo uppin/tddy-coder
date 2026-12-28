@@ -83,3 +83,11 @@ Scoped Bazel build of the changed packages and their rdeps with `-Dwarnings`,
 `scripts/run-ci-script-checks.sh`, `rustfmt --check`, the pre-push master check.
 
 ## Decisions
+
+- The orchestrator checked the 27 signatures against master before [G]: all matched.
+- `env_non_empty` is in the new library part `spawn-env`; `shell_single_quote` needed no move;
+  `contain_remote_path` stays; only three provider-route types moved.
+- `is_orchestrator_role` and `paired_agent` were not in `CA` `session_metadata` as the plan assumed:
+  that module now re-exports them from the format library.
+- Rust names the apis by their Bazel crate names: `tddy_changeset_api`, `tddy_session_store_api`,
+  `tddy_agent_backend_api`.

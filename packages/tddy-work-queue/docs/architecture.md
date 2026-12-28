@@ -89,7 +89,7 @@ and propagate engines and the schedule runner act instead.
 `git.network_timeout_secs` bound),
 `force_push_with_lease`, `push_branch`, `commit_all_tracked`, `worktree_is_clean`,
 `local_branch_exists`, `head_sha`, `ref_sha`, and `SyncOutcome`. Errors are
-`tddy_session_store::api::error::WorkflowError`. `build_integration_ref` is an unimplemented placeholder kept
+`tddy_session_store_api::api::error::WorkflowError`. `build_integration_ref` is an unimplemented placeholder kept
 `pub(crate)`, so it is not part of the public API.
 
 ### `pr_insight.rs` — PR-inspection reads

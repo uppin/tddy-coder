@@ -56,8 +56,8 @@ impl SessionSource for SessionsDirSource {
             .user_dirs
             .sessions_base_for_user(os_user, self.tddy_data_dir.as_deref())?;
         let session_dir =
-            tddy_changeset::api::session_lifecycle::unified_session_dir_path(&base, session_id);
-        let metadata = match tddy_changeset::api::session_metadata::read_session_metadata_on(
+            tddy_changeset_api::api::session_lifecycle::unified_session_dir_path(&base, session_id);
+        let metadata = match tddy_changeset_api::api::session_metadata::read_session_metadata_on(
             &*self.fs,
             &session_dir,
         ) {
@@ -74,7 +74,7 @@ impl SessionSource for SessionsDirSource {
             session_id: session_id.to_string(),
             project_id: metadata.project_id,
             os_user: os_user.to_string(),
-            orchestrator: tddy_changeset::api::session_metadata::is_orchestrator_role(
+            orchestrator: tddy_changeset_api::api::session_metadata::is_orchestrator_role(
                 metadata.session_role.as_deref().unwrap_or_default(),
             ),
             name: metadata

@@ -53,8 +53,9 @@ impl SessionOwners for ConfiguredSessionOwners {
             let Some(base) = (self.sessions_base_of)(&os_user) else {
                 continue;
             };
-            let dir =
-                tddy_changeset::api::session_lifecycle::unified_session_dir_path(&base, session_id);
+            let dir = tddy_changeset_api::api::session_lifecycle::unified_session_dir_path(
+                &base, session_id,
+            );
             if !crate::is_dir(&*self.fs, &dir) {
                 continue;
             }

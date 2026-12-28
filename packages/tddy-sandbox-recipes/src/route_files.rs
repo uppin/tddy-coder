@@ -7,7 +7,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use tddy_agent_backend::api::provider_route::HarnessRoute;
+use tddy_agent_backend_api::api::provider_route::HarnessRoute;
 use tddy_sandbox::SandboxError;
 
 /// The directory under the jail's scratch that holds a routed session's files.

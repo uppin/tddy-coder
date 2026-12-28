@@ -48,7 +48,7 @@ fn a_host() -> AHost {
 
 impl AHost {
     fn session_dir(&self) -> PathBuf {
-        tddy_changeset::api::session_lifecycle::unified_session_dir_path(
+        tddy_changeset_api::api::session_lifecycle::unified_session_dir_path(
             &self.tddy_data_dir,
             SESSION_ID,
         )

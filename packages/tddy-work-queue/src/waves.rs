@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use tddy_changeset::api::changeset::WorkQueue;
+use tddy_changeset_api::api::changeset::WorkQueue;
 
 use crate::lineage::{detect_cycle, DependencyEdge, LineageError};
 

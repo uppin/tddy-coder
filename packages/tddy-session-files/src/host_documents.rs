@@ -15,10 +15,10 @@
 use std::path::{Component, Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_changeset::api::session_lifecycle::{
+use tddy_changeset_api::api::session_lifecycle::{
     unified_session_dir_path, validate_session_id_segment,
 };
-use tddy_changeset::api::session_metadata::read_session_metadata_on;
+use tddy_changeset_api::api::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::types::HostDocumentScope;

@@ -4,7 +4,7 @@ use crate::item_ops::test_support::{
     write_stack,
 };
 use std::path::Path;
-use tddy_changeset::api::changeset::{Changeset, WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{Changeset, WorkItem, WorkQueue};
 
 // -----------------------------------------------------------------------
 // add_work_item
@@ -15,7 +15,7 @@ fn appending_a_root_planned_pr_to_an_empty_stack_assigns_n1_and_persists_it() {
     // Given — a session with no stack yet
     let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
-    tddy_changeset::api::store::write_changeset_on(
+    tddy_changeset_api::api::store::write_changeset_on(
         &tddy_fs_testing::DiskFs,
         dir,
         &Changeset::default(),
@@ -127,7 +127,7 @@ fn the_new_node_always_stays_planned_with_no_session_id_or_pr_status() {
     // Given
     let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
-    tddy_changeset::api::store::write_changeset_on(
+    tddy_changeset_api::api::store::write_changeset_on(
         &tddy_fs_testing::DiskFs,
         dir,
         &Changeset::default(),

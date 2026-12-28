@@ -35,7 +35,7 @@ impl ScreenSharingServiceImpl {
         let session_dir = self.resolve_session_dir(&req.session_token, &req.session_id)?;
         let store = self.require_target_store()?;
 
-        let metadata = tddy_changeset::api::session_metadata::read_session_metadata_on(
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
             &*self.fs,
             &session_dir,
         )

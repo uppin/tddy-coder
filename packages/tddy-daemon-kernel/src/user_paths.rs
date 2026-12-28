@@ -49,7 +49,7 @@ pub fn sessions_base_for_user(os_user: &str, config_dir: Option<&Path>) -> Optio
     if let Some(d) = config_dir {
         return Some(d.to_path_buf());
     }
-    tddy_session_store::api::output::default_tddy_data_dir()
+    tddy_session_store_api::api::output::default_tddy_data_dir()
         .or_else(|| home_dir_for_user(os_user).map(|h| h.join(".tddy")))
 }
 

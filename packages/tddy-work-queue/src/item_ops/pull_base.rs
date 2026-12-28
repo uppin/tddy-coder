@@ -117,7 +117,7 @@ pub fn pull_base_into_node_branch(
         ));
     }
 
-    let stack = tddy_changeset::api::store::read_session_stack(session.fs.clone(), session_dir)
+    let stack = tddy_changeset_api::api::store::read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
         .unwrap_or_default();
     let node = stack

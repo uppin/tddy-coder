@@ -4,7 +4,7 @@
 //! (`tddy_changeset::session_work_queue_files`), which the RPC layer writes first and records
 //! here after. Limits are refusals naming the limit, never truncation.
 
-use tddy_changeset::api::changeset::{WorkItem, WorkItemFile, WorkQueue};
+use tddy_changeset_api::api::changeset::{WorkItem, WorkItemFile, WorkQueue};
 
 /// The most files one item carries. A refusal names the limit; nothing is truncated.
 pub const MAX_FILES_PER_ITEM: usize = 20;

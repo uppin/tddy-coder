@@ -103,7 +103,7 @@ pub fn context_globs(spec_globs: Option<&[String]>) -> Vec<String> {
 /// 1. **A paired agent means the split path.** The codebase half of a split placement is
 ///    persisted as a `workspace` session — it runs no agent of its own — while the agent it
 ///    stands in for lives on another daemon. What is recorded here is the back-pointer to
-///    that agent ([`tddy_changeset::api::session_metadata::paired_agent`], written with the session precisely so it
+///    that agent ([`tddy_changeset_api::api::session_metadata::paired_agent`], written with the session precisely so it
 ///    cannot be stamped on later). The caller resolves [`SessionContextAgent::Paired`] to
 ///    the split agent its registry offers; deriving it from the pairing rather than from
 ///    `req.agent` keeps the answer a property of what this daemon wrote down.
@@ -121,9 +121,9 @@ pub enum SessionContextAgent {
 
 /// See [`SessionContextAgent`].
 pub fn context_agent_for_session(
-    meta: &tddy_changeset::api::session_metadata::SessionMetadata,
+    meta: &tddy_changeset_api::api::session_metadata::SessionMetadata,
 ) -> SessionContextAgent {
-    if tddy_changeset::api::session_metadata::paired_agent(meta).is_some() {
+    if tddy_changeset_api::api::session_metadata::paired_agent(meta).is_some() {
         return SessionContextAgent::Paired;
     }
     let session_type = meta.session_type.as_deref().unwrap_or_default().trim();
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn a_sessions_own_type_names_its_agent() {
         // Given
-        let meta: tddy_changeset::api::session_metadata::SessionMetadata =
+        let meta: tddy_changeset_api::api::session_metadata::SessionMetadata =
             serde_json::from_value(serde_json::json!({
                 "session_id": "s1",
                 "project_id": "p1",

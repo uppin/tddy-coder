@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use tddy_changeset::api::changeset::WorkQueue;
+use tddy_changeset_api::api::changeset::WorkQueue;
 
 use tddy_github_api::api::pr_api::{
     CheckRun, GithubPrInsightApi, PrFile, PrIssueComment, PrReview, PrReviewComment, PrSearchHit,
@@ -106,7 +106,7 @@ pub fn read_pr(
     gh: &dyn GithubPrInsightApi,
     number: u64,
     include_files: bool,
-) -> Result<PrReadView, tddy_session_store::api::error::WorkflowError> {
+) -> Result<PrReadView, tddy_session_store_api::api::error::WorkflowError> {
     let pr = gh.get_pr(number)?;
     let reviews = latest_state_per_reviewer(gh.list_reviews(number)?);
     let checks = gh.list_check_runs(&pr.head_sha)?;
@@ -171,7 +171,7 @@ fn latest_state_per_reviewer(reviews: Vec<PrReview>) -> Vec<ReviewerState> {
 pub fn read_pr_comments(
     gh: &dyn GithubPrInsightApi,
     number: u64,
-) -> Result<PrCommentsView, tddy_session_store::api::error::WorkflowError> {
+) -> Result<PrCommentsView, tddy_session_store_api::api::error::WorkflowError> {
     Ok(PrCommentsView {
         reviews: gh.list_reviews(number)?,
         threads: threads_of(gh.list_review_comments(number)?),
@@ -248,7 +248,7 @@ pub fn search_repository_prs(
     gh: &dyn GithubPrInsightApi,
     repo: &str,
     input: PrSearchInput,
-) -> Result<Vec<PrSearchHit>, tddy_session_store::api::error::WorkflowError> {
+) -> Result<Vec<PrSearchHit>, tddy_session_store_api::api::error::WorkflowError> {
     let limit = effective_search_limit(input.limit);
     let query = PrSearchQuery {
         repo: repo.to_string(),
@@ -280,7 +280,7 @@ fn effective_search_limit(requested: u32) -> u32 {
 /// the PR-inspection reads resolve a node the same way the merge and repoint paths already do —
 /// a second, differently-derived answer would be a second source of truth.
 pub fn pr_number_from_status_url(
-    status: Option<&tddy_changeset::api::changeset::GithubPrStatus>,
+    status: Option<&tddy_changeset_api::api::changeset::GithubPrStatus>,
 ) -> Option<u64> {
     let url = status?.url.as_deref()?;
     url.rsplit('/').next()?.parse::<u64>().ok()

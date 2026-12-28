@@ -13,10 +13,10 @@
 //! else the first waiting one. No `threads` condition: resolved review-thread state is GraphQL-only
 //! (operator, 2026-11-22: a recorded TODO).
 
-use tddy_changeset::api::changeset::WorkQueue;
+use tddy_changeset_api::api::changeset::WorkQueue;
 
 /// A schedule as stored on the queue (`tddy_changeset`'s), re-exported as the evaluator's input.
-pub use tddy_changeset::api::changeset::{Schedule, ScheduleKind};
+pub use tddy_changeset_api::api::changeset::{Schedule, ScheduleKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConditionState {

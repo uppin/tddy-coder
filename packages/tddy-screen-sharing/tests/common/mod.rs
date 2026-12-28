@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use prost::Message as _;
-use tddy_changeset::api::session_metadata::{
+use tddy_changeset_api::api::session_metadata::{
     write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
 use tddy_credentials::{AccountId, CredentialRecord, CredentialStore, SecretString, SessionVaults};

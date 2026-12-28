@@ -10,11 +10,11 @@
 use std::path::Path;
 
 use async_trait::async_trait;
-use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
-use tddy_changeset::api::session_metadata::{read_session_metadata_on, SessionMetadata};
-use tddy_changeset::api::session_target::SessionTarget;
-use tddy_changeset::api::session_work_queue::SessionWorkQueues;
-use tddy_changeset::api::store::read_changeset_on;
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, SessionMetadata};
+use tddy_changeset_api::api::session_target::SessionTarget;
+use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
+use tddy_changeset_api::api::store::read_changeset_on;
 
 use crate::model::{AutoHost, RosterError, RosterHostKind};
 use crate::ports::RosterSessionSource;

@@ -118,7 +118,7 @@ impl tddy_github_api::api::pr_api::GithubPrApi for AlwaysOpenMockGh {
         _head: &str,
     ) -> Result<
         Option<tddy_github_api::api::pr_api::PrRef>,
-        tddy_session_store::api::error::WorkflowError,
+        tddy_session_store_api::api::error::WorkflowError,
     > {
         Ok(Some(tddy_github_api::api::pr_api::PrRef {
             number: self.pr_number,
@@ -137,14 +137,14 @@ impl tddy_github_api::api::pr_api::GithubPrApi for AlwaysOpenMockGh {
     fn merge_pr(
         &self,
         _number: u64,
-    ) -> Result<String, tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         Ok("sha".into())
     }
     fn patch_pr_base(
         &self,
         _number: u64,
         _new_base: &str,
-    ) -> Result<(), tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
     fn create_pr(
@@ -153,16 +153,19 @@ impl tddy_github_api::api::pr_api::GithubPrApi for AlwaysOpenMockGh {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         Ok(99)
     }
     fn disable_auto_merge(
         &self,
         _number: u64,
-    ) -> Result<(), tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
-    fn close_pr(&self, _number: u64) -> Result<(), tddy_session_store::api::error::WorkflowError> {
+    fn close_pr(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
 }
@@ -174,7 +177,7 @@ impl tddy_github_api::api::pr_api::GithubPrApi for NoneOpenMockGh {
         _head: &str,
     ) -> Result<
         Option<tddy_github_api::api::pr_api::PrRef>,
-        tddy_session_store::api::error::WorkflowError,
+        tddy_session_store_api::api::error::WorkflowError,
     > {
         Ok(None)
     }
@@ -184,14 +187,14 @@ impl tddy_github_api::api::pr_api::GithubPrApi for NoneOpenMockGh {
     fn merge_pr(
         &self,
         _number: u64,
-    ) -> Result<String, tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         Ok("sha".into())
     }
     fn patch_pr_base(
         &self,
         _number: u64,
         _new_base: &str,
-    ) -> Result<(), tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
     fn create_pr(
@@ -200,16 +203,19 @@ impl tddy_github_api::api::pr_api::GithubPrApi for NoneOpenMockGh {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         Ok(99)
     }
     fn disable_auto_merge(
         &self,
         _number: u64,
-    ) -> Result<(), tddy_session_store::api::error::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
-    fn close_pr(&self, _number: u64) -> Result<(), tddy_session_store::api::error::WorkflowError> {
+    fn close_pr(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
 }
@@ -219,7 +225,7 @@ impl tddy_github_api::api::pr_api::GithubPrApi for NoneOpenMockGh {
 /// `child_phase == NotSpawned`, and the views must be in topological order.
 #[test]
 fn assemble_views_marks_notspawned_when_session_id_absent() {
-    use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
+    use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 
     let tmp = tempfile::tempdir().unwrap();
     let parent_dir = tmp.path();
@@ -303,7 +309,7 @@ fn assemble_views_marks_notspawned_when_session_id_absent() {
 /// spawn is not issued again before the child exists.
 #[test]
 fn assemble_views_marks_spawn_requested_when_a_pending_spawn_request_marker_file_exists() {
-    use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
+    use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 
     let tmp = tempfile::tempdir().unwrap();
     let parent_dir = tmp.path();
@@ -360,7 +366,7 @@ fn assemble_views_marks_spawn_requested_when_a_pending_spawn_request_marker_file
 /// (closed, cleaned, restarted) while the branch and its PR stay.
 #[test]
 fn assemble_views_reports_the_pr_of_a_branch_whose_child_session_is_gone() {
-    use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
+    use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 
     // Given — n1 owns a branch but no session points at it any more
     let tmp = tempfile::tempdir().unwrap();
@@ -412,9 +418,9 @@ fn assemble_views_reports_the_pr_of_a_branch_whose_child_session_is_gone() {
 /// returns an open PR for a node's branch, `assemble_views` must map it to `PrLiveStatus::Open`.
 #[test]
 fn assemble_views_reports_propen_when_mock_returns_open_pr() {
-    use tddy_changeset::api::changeset::{Changeset, WorkItem, WorkQueue};
-    use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
-    use tddy_changeset::api::store::write_changeset_atomic_on;
+    use tddy_changeset_api::api::changeset::{Changeset, WorkItem, WorkQueue};
+    use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+    use tddy_changeset_api::api::store::write_changeset_atomic_on;
     use tddy_workflow::ids::WorkflowState;
 
     let tmp = tempfile::tempdir().unwrap();

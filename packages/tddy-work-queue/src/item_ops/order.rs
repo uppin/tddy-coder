@@ -1,6 +1,6 @@
 //! The operator's reading order: `display_order` numbering and the one-step move.
 
-use tddy_changeset::api::changeset::WorkItem;
+use tddy_changeset_api::api::changeset::WorkItem;
 
 use super::SessionWorkQueue;
 
@@ -10,13 +10,13 @@ use super::SessionWorkQueue;
 /// Idempotent: a stack whose nodes are all numbered comes out unchanged, so every mutator can call
 /// it unconditionally as its first act. That is what makes a stack written before the field existed
 /// self-healing — the *next* write, about whatever it is about, records a total reading order, and
-/// [`tddy_changeset::api::changeset::WorkQueue::display_order`]'s topological fallback stops applying to it.
+/// [`tddy_changeset_api::api::changeset::WorkQueue::display_order`]'s topological fallback stops applying to it.
 ///
 /// Topological order, not `nodes` array order: the array has never been ordered by anything, so
 /// numbering from it would freeze an arbitrary sequence into the operator's view. Existing numbers
 /// are never rewritten — a gap left by a delete is harmless in a sort key, and closing it would move
 /// rows nobody touched.
-pub fn assign_missing_display_order(stack: &mut tddy_changeset::api::changeset::WorkQueue) {
+pub fn assign_missing_display_order(stack: &mut tddy_changeset_api::api::changeset::WorkQueue) {
     let mut next = next_display_order(stack);
     for node_id in numbering_order(stack) {
         let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) else {
@@ -32,13 +32,13 @@ pub fn assign_missing_display_order(stack: &mut tddy_changeset::api::changeset::
 /// The order the unnumbered nodes are numbered in: topological, with **declaration order** — the
 /// position in `WorkQueue.nodes` — as the tie-break between nodes that are ready at the same time.
 ///
-/// The tie-break is the whole reason this is not [`tddy_changeset::api::changeset::WorkQueue::topo_order`], whose
+/// The tie-break is the whole reason this is not [`tddy_changeset_api::api::changeset::WorkQueue::topo_order`], whose
 /// Kahn queue is seeded from a `BTreeMap` and so breaks ties by node id *lexicographically*: ten
 /// independent nodes `n1…n10` come out `n1, n10, n2, …`. The web's `topoSortWorkItems` places every
 /// ready node in declaration order, so that is the list a legacy plan was actually rendered as, and
 /// the first number written must agree with it — otherwise the operator's first "Move up" swaps a
 /// pair they never saw side by side and the list reshuffles under them.
-fn numbering_order(stack: &tddy_changeset::api::changeset::WorkQueue) -> Vec<String> {
+fn numbering_order(stack: &tddy_changeset_api::api::changeset::WorkQueue) -> Vec<String> {
     let known: std::collections::HashSet<&str> =
         stack.nodes.iter().map(|n| n.node_id.as_str()).collect();
     let mut placed: std::collections::HashSet<&str> = std::collections::HashSet::new();
@@ -68,7 +68,7 @@ fn numbering_order(stack: &tddy_changeset::api::changeset::WorkQueue) -> Vec<Str
 }
 
 /// One past the highest position any node records, or `0` for a stack that records none.
-pub(super) fn next_display_order(stack: &tddy_changeset::api::changeset::WorkQueue) -> u32 {
+pub(super) fn next_display_order(stack: &tddy_changeset_api::api::changeset::WorkQueue) -> u32 {
     stack
         .nodes
         .iter()
@@ -91,9 +91,9 @@ pub fn move_work_item(
     session: &SessionWorkQueue<'_>,
     node_id: &str,
     direction: &str,
-) -> Result<tddy_changeset::api::changeset::WorkQueue, String> {
+) -> Result<tddy_changeset_api::api::changeset::WorkQueue, String> {
     let session_dir = session.session_dir;
-    use tddy_changeset::api::store::{read_session_stack, update_stack_atomic};
+    use tddy_changeset_api::api::store::{read_session_stack, update_stack_atomic};
     const OP: &str = "move_work_item";
 
     let up = match direction {
@@ -106,7 +106,7 @@ pub fn move_work_item(
         }
     };
 
-    let stack = tddy_changeset::api::store::read_session_stack(session.fs.clone(), session_dir)
+    let stack = tddy_changeset_api::api::store::read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
         .unwrap_or_default();
     if stack.node(node_id).is_none() {
@@ -127,7 +127,7 @@ pub fn move_work_item(
 /// Swap `node_id`'s position with the row above (`up`) or below it, or leave the stack alone when
 /// there is no such row. Every node is numbered by the time this runs.
 fn swap_with_neighbour(
-    stack: &mut tddy_changeset::api::changeset::WorkQueue,
+    stack: &mut tddy_changeset_api::api::changeset::WorkQueue,
     node_id: &str,
     up: bool,
 ) {

@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use tddy_changeset::api::changeset::WorkQueue;
-use tddy_changeset::api::store::WorkQueueGraph;
+use tddy_changeset_api::api::changeset::WorkQueue;
+use tddy_changeset_api::api::store::WorkQueueGraph;
 use tddy_fs_contract::Fs;
 use tddy_workflow::ids::WorkflowState;
 
@@ -54,7 +54,7 @@ pub fn effective_base_ref(node_id: &str, views: &[NodeView], default_branch: &st
     // Walk each parent; if all are merged, collapse to default_branch.
     // Otherwise return the branch of the nearest unmerged parent. A parent whose branch is not
     // known yet names no ref, so it is skipped exactly like an absent one — same rule as
-    // `tddy_changeset::api::changeset::WorkQueue::effective_base_refs`.
+    // `tddy_changeset_api::api::changeset::WorkQueue::effective_base_refs`.
     for parent_id in &node.parent_dep_ids {
         let Some(parent_view) = views.iter().find(|v| &v.node_id == parent_id) else {
             continue;
@@ -78,7 +78,7 @@ pub fn assemble_views(
     stack: &WorkQueue,
     gh: &dyn GithubPrApi,
     _default_branch: &str,
-) -> Result<Vec<NodeView>, tddy_session_store::api::error::WorkflowError> {
+) -> Result<Vec<NodeView>, tddy_session_store_api::api::error::WorkflowError> {
     assemble_views_with(fs, parent_dir, sessions_root, stack, |branch| {
         Ok(gh
             .get_open_pr(branch)?
@@ -99,11 +99,11 @@ pub(crate) fn assemble_views_with(
         &str,
     ) -> Result<
         Option<(u64, String)>,
-        tddy_session_store::api::error::WorkflowError,
+        tddy_session_store_api::api::error::WorkflowError,
     >,
-) -> Result<Vec<NodeView>, tddy_session_store::api::error::WorkflowError> {
-    use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
-    use tddy_changeset::api::store::{read_changeset_on, resolve_stack_node_branch};
+) -> Result<Vec<NodeView>, tddy_session_store_api::api::error::WorkflowError> {
+    use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+    use tddy_changeset_api::api::store::{read_changeset_on, resolve_stack_node_branch};
 
     let order = stack.topo_order()?;
 

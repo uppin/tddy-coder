@@ -7,13 +7,13 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::api::changeset::LinkedSession;
-use tddy_changeset::api::changeset::{Changeset, WorkItem};
-use tddy_changeset::api::session_lifecycle::unified_session_dir_path;
-use tddy_changeset::api::session_metadata::{write_session_metadata_on, SessionMetadata};
-use tddy_changeset::api::session_target::SessionTarget;
-use tddy_changeset::api::session_work_queue::SessionWorkQueues;
-use tddy_changeset::api::store::write_changeset_on;
+use tddy_changeset_api::api::changeset::LinkedSession;
+use tddy_changeset_api::api::changeset::{Changeset, WorkItem};
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
+use tddy_changeset_api::api::session_target::SessionTarget;
+use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
+use tddy_changeset_api::api::store::write_changeset_on;
 use tddy_fs_testing::Fs;
 use tddy_host_roster::{AutoHost, RosterHostKind, RosterSessionSource, SessionDirRosterSource};
 

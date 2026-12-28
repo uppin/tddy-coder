@@ -2,7 +2,7 @@
 //! bottom first, then free members. Members are ordinary items recording `member_of`.
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::api::changeset::{
+use tddy_changeset_api::api::changeset::{
     AssignedPr, LinkedSession, WorkItem, WorkItemFile, WorkQueue,
 };
 use tddy_work_queue::item_ops::groups::{

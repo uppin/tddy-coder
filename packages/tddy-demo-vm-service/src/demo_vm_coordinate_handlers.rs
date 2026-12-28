@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::activity_hub;
-use tddy_changeset::api::session_lifecycle::{
+use tddy_changeset_api::api::session_lifecycle::{
     unified_session_dir_path, validate_session_id_segment,
 };
 use tddy_rpc::{Request, Response, Status};

@@ -1,7 +1,7 @@
 //! A group's rolled-up status (`#pr-groups` 1/5), derived from its members' own statuses.
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::api::changeset::{GithubPrStatus, PrInternalStatus, WorkItem};
+use tddy_changeset_api::api::changeset::{GithubPrStatus, PrInternalStatus, WorkItem};
 use tddy_service_interface::proto::work_queue::{GroupAttentionView, PrStatusView, WorkItemStatus};
 use tddy_work_queue::group_rollup::{
     member_facts, rollup, rollup_view, AttentionReason, CheckCounts, MemberAttention, MemberFacts,

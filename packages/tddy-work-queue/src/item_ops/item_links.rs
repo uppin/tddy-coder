@@ -8,11 +8,11 @@
 //! The link data lives on the item (`WorkItem::pr`, `WorkItem::linked_sessions`); the accessors below
 //! are how callers read it.
 
-use tddy_changeset::api::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 
 // The link records live on the item, so they are the changeset's types; re-exported as this module's
 // published surface.
-pub use tddy_changeset::api::changeset::{AssignedPr, LinkedSession};
+pub use tddy_changeset_api::api::changeset::{AssignedPr, LinkedSession};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ItemLinkError {
