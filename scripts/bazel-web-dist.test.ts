@@ -14,7 +14,7 @@ import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
 const ROOT = join(import.meta.dir, "..");
 const SCRIPT = join(import.meta.dir, "bazel-web-dist.sh");
 const TARGET = "//packages/tddy-web:dist";
-const BUILT = "bazel-out/k8-fastbuild/bin/packages/tddy-web/dist";
+const BUILT = "bazel-out/k8-opt/bin/packages/tddy-web/dist";
 
 /** A Bazel that built the bundle: one output directory holding the files the bundle has. */
 function aBazelThatBuilt(files: Record<string, string>): FakeBazel {
@@ -52,7 +52,9 @@ describe("bazel-web-dist.sh", () => {
 
     // Then
     expect(result.status).toBe(0);
-    expect(bazel.callsOf("build")).toEqual([["build", TARGET]]);
+    // `-c opt`, like the desktop app that embeds it, so that the two share one Vite run
+    expect(bazel.callsOf("build")).toEqual([["build", "-c", "opt", TARGET]]);
+    expect(bazel.callsOf("cquery")[0].slice(0, 3)).toEqual(["cquery", "-c", "opt"]);
     expect(result.staged).toEqual(["assets/index-abc.js", "index.html"]);
     expect(readFileSync(join(result.out, "assets/index-abc.js"), "utf8")).toBe("console.log(1)");
   });

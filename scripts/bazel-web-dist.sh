@@ -8,6 +8,9 @@
 # bundle from packages/tddy-web/dist, and the copy replaces what is there only after the build
 # succeeded.
 #
+# `-c opt`, as scripts/bazel-bins.sh builds the desktop app that embeds the bundle: with the same mode the
+# two share one Vite run.
+#
 # Runs on a host with neither nix nor bun, and on the bash 3.2 macOS ships.
 #
 # Exit status: 0 staged; 1 the build failed or the bundle is missing (nothing staged); 2 a wrong
@@ -39,14 +42,14 @@ case "$out" in
   *) out="$ROOT/$out" ;;
 esac
 
-"$BAZEL" build "$TARGET" || {
+"$BAZEL" build -c opt "$TARGET" || {
   echo "bazel-web-dist: the build failed; nothing staged" >&2
   exit 1
 }
 
 # The bundle is one output directory of the target; `bazel cquery` names its path under the
 # execution root, the way scripts/bazel-bins.sh finds its binaries.
-built="$("$BAZEL" cquery --output=starlark \
+built="$("$BAZEL" cquery -c opt --output=starlark \
   '--starlark:expr=[f.path for f in target.files.to_list()]' "$TARGET")" || {
   echo "bazel-web-dist: bazel cquery failed; nothing staged" >&2
   exit 1

@@ -328,8 +328,8 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
   outside the packages, and the node_modules links the build tools need that the packages' `:code` does
   not carry. The React compiler stays on, and `NODE_ENV` is production.
 - **Its build id is a hash of the sources.** The driver serves `src/buildId.ts` itself: the first 12 hex
-  digits of a SHA-256 over the declared source files, in sorted order, by path and content. The same
-  sources give the same bundle, so two builds share their results; nothing in the bundle holds a time, a
+  digits of a SHA-256 over the declared source files, in sorted order, by path in the repository and
+  content. The same sources give the same bundle on every platform and in both compilation modes; nothing in the bundle holds a time, a
   random value or a path of the build host. `buildId.ts` and `gen-build-id.mjs` stay, for the build that
   `bun run build` makes in the checkout.
 - **The production desktop app embeds it.** `tddy-desktop-production-lib` names `//packages/tddy-web:dist`

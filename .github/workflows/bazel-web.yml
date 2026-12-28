@@ -77,7 +77,7 @@ jobs:
   web-build:
     name: Web build
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

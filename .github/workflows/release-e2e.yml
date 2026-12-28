@@ -221,7 +221,7 @@ jobs:
             --set release --set dist ${DESKTOP} --bin examples/echo_server \
             --out target/release
           if [ "$BUNDLE" = true ]; then
-            scripts/bazel-run.sh build //packages/tddy-web:dist
+            scripts/bazel-run.sh build -c opt //packages/tddy-web:dist
           fi
 
       # From here on also after a failed or a cancelled build: the next run of the branch starts from

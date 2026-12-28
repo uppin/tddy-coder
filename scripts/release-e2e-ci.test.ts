@@ -148,7 +148,7 @@ describe("what is built, and when", () => {
       evaluate(step?.env?.BUNDLE, { needs: { gate: { outputs: { profile } } } }) as string;
 
     // Then
-    expect(step?.run).toContain("scripts/bazel-run.sh build //packages/tddy-web:dist");
+    expect(step?.run).toContain("scripts/bazel-run.sh build -c opt //packages/tddy-web:dist");
     expect(bundle("release")).toBe(true);
     expect(bundle("debug")).toBe(false);
   });
@@ -187,7 +187,7 @@ describe("what is built, and when", () => {
       // Then: one invocation of each, with what the profile asks for
       const lines = (file: string) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8").trim().split("\n") : []);
       expect(lines("bazel-bins.args")).toEqual(["--profile", "release", ...programs, "--out", "target/release"]);
-      expect(lines("bazel-run.args")).toEqual(wantsBundle ? ["build", "//packages/tddy-web:dist"] : []);
+      expect(lines("bazel-run.args")).toEqual(wantsBundle ? ["build", "-c", "opt", "//packages/tddy-web:dist"] : []);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

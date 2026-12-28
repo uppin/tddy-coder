@@ -339,12 +339,12 @@ def _web_bundle_impl(ctx):
         ),
         depset(ctx.files.npm),
     ]).to_list()
-    hashed = sorted([file for file in everything if "node_modules" not in file.path.split("/")], key = lambda file: file.path)
-    ctx.actions.write(manifest, "".join([file.path + "\n" for file in hashed]))
+    hashed = sorted([file for file in everything if "node_modules" not in file.path.split("/")], key = lambda file: (file.short_path, file.path))
+    ctx.actions.write(manifest, "".join(["%s\t%s\n" % (file.short_path, file.path) for file in hashed]))
 
     # The tree Vite works in is the packages' build directory under the output tree, where the
     # copies of the sources and the node_modules links are. The entry document and the config are
-    # source files, so links to them are staged beside them; the config's own imports resolve from
+    # source files, so copies of them are staged beside those; the config's own imports resolve from
     # there, the way they do in the checkout.
     staged = []
     for file in ctx.files.srcs:
@@ -362,7 +362,6 @@ def _web_bundle_impl(ctx):
 
     args = ctx.actions.args()
     args.add("--manifest", manifest.path)
-    args.add("--root", ctx.label.package)
     js_binary_lib.run_binary_action(
         ctx,
         arguments = [args],

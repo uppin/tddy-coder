@@ -414,7 +414,8 @@ function librariesOf(rules: Rule[], graph: Graph): Rule[] {
 
 /** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual`, the web packages' targets and the targets that need the web bundle out. */
 function split(mode: Selection["mode"], reason: string, seeds: string[], rules: Rule[], graph: Graph): Selection {
-  const kept = rules.filter((r) => !isManual(r) && !isWeb(r) && !webDependents(graph).has(r.label));
+  const needsBundle = webDependents(graph);
+  const kept = rules.filter((r) => !isManual(r) && !isWeb(r) && !needsBundle.has(r.label));
   return {
     mode,
     reason,

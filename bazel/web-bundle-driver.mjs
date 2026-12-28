@@ -1,14 +1,15 @@
 // The driver of `tddy_web_bundle` (bazel/web.bzl): runs Vite once over the declared inputs and
 // writes the bundle to the declared output directory, under the Node that rules_js brings.
 //
-//   web-bundle-driver --manifest <inputs file> --root <package directory>
+//   web-bundle-driver --manifest <inputs file>
 //
-// Both paths are relative to the exec root, which the js_binary launcher hands over as
-// JS_BINARY__EXECROOT. The manifest holds one path of the declared source files per line; Vite is
-// imported from the package's own node_modules and configured by the package's own vite.config.ts,
+// The path is relative to the exec root, which the js_binary launcher hands over as
+// JS_BINARY__EXECROOT. The manifest holds one declared source file per line: its path in the
+// repository, a tab, and its path under the exec root. Vite is imported from the package's own node_modules and configured by the package's own vite.config.ts,
 // which the dev servers and Cypress use unchanged. The one thing the driver serves itself is the
 // build id (src/buildId.ts): the first 12 hex digits of a SHA-256 over the declared source files, in
-// sorted order, by path and content. The same sources give the same bundle, so two builds share
+// sorted order, by path in the repository and content. The path under the exec root names the platform
+// and the compilation mode, which are no part of the bundle. The same sources give the same bundle, so two builds share
 // their results; nothing in the bundle holds a time, a random value or a path of the build host.
 
 import { createHash } from "node:crypto";
@@ -25,9 +26,7 @@ function parseArgs(argv) {
     }
     values.set(argv[i].slice(2), argv[i + 1]);
   }
-  for (const name of ["manifest", "root"]) {
-    if (!values.has(name)) throw new Error(`web-bundle-driver: --${name} is required`);
-  }
+  if (!values.has("manifest")) throw new Error("web-bundle-driver: --manifest is required");
   return values;
 }
 
@@ -43,9 +42,10 @@ function buildIdOf(manifest, workspace) {
   const hash = createHash("sha256");
   for (const line of readFileSync(manifest, "utf8").split("\n")) {
     if (line === "") continue;
-    hash.update(line);
+    const [name, path] = line.split("\t");
+    hash.update(name);
     hash.update("\0");
-    hash.update(readFileSync(resolve(workspace, line)));
+    hash.update(readFileSync(resolve(workspace, path)));
   }
   return hash.digest("hex").slice(0, 12);
 }
