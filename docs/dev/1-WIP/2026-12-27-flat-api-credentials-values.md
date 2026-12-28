@@ -96,10 +96,10 @@ Streak order: wave 1 n1, n2 (the orchestrator's biggest-cut-first readying order
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6)
-- [ ] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] The new targets of § Responsibility, each with its `crates.json` row when it is a crate or part, and a README first paragraph naming its class (rule 6) — the values joined the existing `api/` target of `tddy-credentials`; no new crate or part, so no new row
+- [x] Each caller of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, paths rewritten
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -140,6 +140,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge (guard_test and lines_test green; every `test` line of this node's acceptance list green)
 - [ ] Validate changes
 - [ ] Wrap docs

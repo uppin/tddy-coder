@@ -345,6 +345,11 @@ rows; the `T` rows stay at 53. It added `tddy-task/api` and the library part `td
 `tddy-session-actions` take `TaskStatus` and the child-exit channel from `tddy-task/api`;
 `tddy-daemon-kernel` and `tddy-worktree-service` take `IdleTimeoutTracker` from `tddy-task-idle`.
 
+`#flat-api` 3/9 ([#1458](https://github.com/uppin/tddy-coder/pull/1458)) deleted 3 rows (`P99`, `P224`, `T18`): 483 → 481 `P`
+rows and 53 → 52 `T` rows. `tddy-credential-sync`, `tddy-remote-shell` and the tests of `tddy-host-service` now
+depend on `tddy-credentials`' `:api` alone — the credential VALUES (`SecretString`, the records, the session-side
+vault values, the unlock key's wire form); the vaults, the throttle and the store stay in the implementation.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
