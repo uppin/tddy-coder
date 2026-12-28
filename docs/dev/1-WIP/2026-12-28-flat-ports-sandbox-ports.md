@@ -113,12 +113,10 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [x] The ports of § Responsibility that landed: the `:api`'s `PlanMaterializer`, `ExecReadProbe`, `ContextDirBuilder`, `ContextTree` and the `SandboxPorts` handle, implemented by `tddy-sandbox`'s `SandboxEffects`; `SandboxLog` is superseded (see `## Decisions & Trade-offs`)
-- [x] Each caller of the rows P497, P499, P504, P507 moved (production and tests), BUILD and Cargo deps switched
-- [ ] Each caller of the rows P422, P466, P525 moved — stopped at the `DaemonSessionHost` wall (see `## Decisions & Trade-offs`); their rows are restored while their edges stand
-- [x] Ports injected by wiring (`tddy-daemon`, `tddy-sandbox-app` to follow in the node that finishes the cut); moved tests green in their new package (`tddy-sandbox-darwin/whole/wiring-tests`)
-- [x] Rows P497, P499, P504, P507 deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Rows P422, P466, P525 deleted; guard green with those cuts
+- [x] The ports of § Responsibility: the contract's `PlanMaterializer`, `ExecReadProbe`, `ContextDirBuilder`, `ContextTree` and the `SandboxPorts` handle, implemented by `tddy-sandbox`'s `SandboxEffects` and re-exported by the `:api`; `SandboxLog` is superseded (see `## Decisions & Trade-offs`)
+- [x] Each caller of the seven rows moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring (`tddy-daemon`, `tddy-sandbox-app`, `tddy-tools-cli`); moved tests green in their new package (`tddy-sandbox-darwin/whole/wiring-tests`)
+- [x] Rows P507, P497, P499, P504, P422, P466, P525 deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated
 
 ## Technical Changes
@@ -152,7 +150,7 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator via the orchestrator, 2026-12-27): shared libraries are the `library` / `contract` classes only; `tddy-fs-contract` is the one shared Fs port.
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **`SandboxLog` is superseded by an ownership move** (decided by this stage, 2026-12-28). The egress-log diagnostics (`append_line_on`, `format_egress_logs_on`, `format_sandbox_diagnostics_on`) and the runner env (`process_jail_env`, `scratch_runner_env`, `session_id_from_env`) moved into `tddy-sandbox-runner`, whose protocol they are — the `TDDY_SANDBOX_*` env keys and the log names are what the runner reads and writes. Every user already depended on the runner (rows P14, P22, P23, P161, P225, P227, P300, P377), so no edge is added, no log port is threaded through the daemon-sandbox and agent-launch call graphs, and the tests that read real egress logs keep the real formatting. The `:api` gained the four remaining ports (`PlanMaterializer`, `ExecReadProbe`, `ContextDirBuilder`, `ContextTree`) plus the `SandboxPorts` handle the wiring injects, implemented by `tddy-sandbox`'s `SandboxEffects`.
-- **Partial cut — rows P422, P466, P525 stand** (decided by this stage, 2026-12-28). Cutting them moves their callers' spawn and context-sync paths behind the ports, and every injection route for those paths runs through `tddy-session-lifecycle`'s `DaemonSessionHost`: `LaunchSessions`, `SplitSessions` and `LocalExecTools` are all built from host fields in `handler_state`, and the host is constructed by `DaemonSessionHost::new`, whose 149 call sites (production wiring plus test hosts across six packages) would all need the ports — or the host grows a `HostPorts`-style unwired default and a `with_sandbox_ports` installer, which forces every suite that drives a real jail or a real context sync through the host (`agent-launch`'s `host_launch_*`, the `sandboxed_*` suites of `tddy-session-lifecycle` and `tddy-daemon-rpc`, the context suites of `tddy-session-files`) to move to wiring-tests packages, far beyond the one move this changeset planned (`tddy-daemon-sandbox`'s materialising tests). Neither route could be verified in this stage (no cargo; Bazel scoped to the touched packages; the callers' tests run on CI), so the stage cut the four rows whose injection routes it could finish and verify — P507, P497, P499, P504 — and restored the three rows whose edges stand. Options for the finisher: (a) thread the ports through `DaemonSessionHost::new` and update the call sites, with CI as the verifier; (b) the `HostPorts`-unwired installer plus the wiring-test moves; (c) split the finish into its own node on the changeset's stack.
+- **Partial cut superseded — all seven rows cut** (2026-12-28). The stage first cut four rows (P507, P497, P499, P504) and parked the other three on the `DaemonSessionHost` call-site count; the orchestrator overruled the park (a long call-site list is mechanical work, not a design change), and the finish threads the ports through `DaemonSessionHost::new` with the test call sites answered by `tddy-sandbox-testing`'s `a_sandbox_ports()` fixture — a real fake over the ports' contract, so no production fallback exists anywhere.
 
 
 ## TODO
@@ -162,6 +160,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge (P507, P497, P499, P504 cut; P422, P466, P525 stand — see `## Decisions & Trade-offs`)
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
