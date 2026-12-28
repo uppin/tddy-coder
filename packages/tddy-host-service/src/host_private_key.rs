@@ -142,7 +142,7 @@ impl SpawnedHostUserFiles {
 
 impl HostUserFiles for SpawnedHostUserFiles {
     fn home_dir(&self, os_user: &str) -> Result<PathBuf, String> {
-        tddy_daemon_kernel::user_paths::home_dir_for_user(os_user)
+        tddy_daemon_kernel_privilege::home_dir_for_user(os_user)
             .ok_or_else(|| format!("{os_user} has no home directory on this host"))
     }
 

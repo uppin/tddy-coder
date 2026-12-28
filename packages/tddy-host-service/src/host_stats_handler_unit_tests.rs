@@ -9,7 +9,7 @@ use tokio_stream::{Stream, StreamExt};
 use crate::host_stats::{DiskUsage, HostStats};
 use crate::service::HostServiceImpl;
 use std::sync::atomic::{AtomicU32, Ordering};
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_service_interface::proto::host::HostService;
 
 /// Deterministic host-stats double returning fixed per-core CPU and disk figures.
@@ -50,7 +50,7 @@ impl HostStats for FakeHostStats {
     }
 }
 
-fn make_unit_config() -> tddy_daemon_kernel::config::DaemonConfig {
+fn make_unit_config() -> tddy_daemon_kernel_config::DaemonConfig {
     let yaml = "";
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.yaml");
@@ -60,7 +60,7 @@ fn make_unit_config() -> tddy_daemon_kernel::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
+    tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_service() -> HostServiceImpl {

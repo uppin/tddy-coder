@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_daemon_kernel::config::ScreenSharingConfig;
+use tddy_daemon_kernel_config::ScreenSharingConfig;
 
 use crate::host_tooling::ProbeOutcome;
 use crate::remote_desktop_probe::{
@@ -106,9 +106,9 @@ pub(crate) fn with_x11_channels(
         }
     };
 
-    let x11vnc_present = binary_is_present(
-        &tddy_daemon_kernel::config::resolve_x11vnc_binary_path(screen_sharing),
-    );
+    let x11vnc_present = binary_is_present(&tddy_daemon_kernel_config::resolve_x11vnc_binary_path(
+        screen_sharing,
+    ));
     let mut readings = endpoints;
     readings.extend(
         displays

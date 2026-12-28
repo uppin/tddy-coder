@@ -288,7 +288,7 @@ pub struct SubprocessHostToolingProbe {
     user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
     remote_desktop: Arc<dyn RemoteDesktopProbe>,
     /// Where X11 displays are listed from and how x11vnc resolves; `None` lists no X11 channels.
-    x11_channels: Option<tddy_daemon_kernel::config::ScreenSharingConfig>,
+    x11_channels: Option<tddy_daemon_kernel_config::ScreenSharingConfig>,
     /// Lists the booted iOS Simulators, with the bridge binary that would stream them; `None`
     /// lists none.
     ios_simulators: Option<IosSimulatorListing>,
@@ -306,7 +306,7 @@ impl SubprocessHostToolingProbe {
     /// operator's explicit `screen_sharing` paths are the ones checked for existence.
     #[must_use]
     pub fn for_config(
-        config: &tddy_daemon_kernel::config::DaemonConfig,
+        config: &tddy_daemon_kernel_config::DaemonConfig,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
@@ -320,7 +320,7 @@ impl SubprocessHostToolingProbe {
         }
         .listing_x11_displays_for(config)
         .listing_ios_simulators_through(
-            tddy_daemon_kernel::config::resolve_ios_simulator_binary_path(config).into(),
+            tddy_daemon_kernel_config::resolve_ios_simulator_binary_path(config).into(),
         )
     }
 
@@ -390,7 +390,7 @@ impl SubprocessHostToolingProbe {
     #[must_use]
     pub fn listing_x11_displays_for(
         mut self,
-        config: &tddy_daemon_kernel::config::DaemonConfig,
+        config: &tddy_daemon_kernel_config::DaemonConfig,
     ) -> Self {
         self.x11_channels = Some(config.screen_sharing.clone().unwrap_or_default());
         self
@@ -832,9 +832,9 @@ mod tests {
     fn a_config_listing_x11_displays_in(
         socket_dir: &std::path::Path,
         x11vnc: &std::path::Path,
-    ) -> tddy_daemon_kernel::config::DaemonConfig {
-        tddy_daemon_kernel::config::DaemonConfig {
-            screen_sharing: Some(tddy_daemon_kernel::config::ScreenSharingConfig {
+    ) -> tddy_daemon_kernel_config::DaemonConfig {
+        tddy_daemon_kernel_config::DaemonConfig {
+            screen_sharing: Some(tddy_daemon_kernel_config::ScreenSharingConfig {
                 x11_socket_dir: socket_dir.display().to_string(),
                 x11vnc_binary_path: x11vnc.display().to_string(),
                 ..Default::default()

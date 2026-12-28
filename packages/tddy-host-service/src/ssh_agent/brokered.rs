@@ -230,7 +230,7 @@ pub(crate) fn brokered_probe_as_user(
     runner: &dyn BrokeredUserRunner,
     os_user: &str,
 ) -> Result<BrokeredAgentProbeResult, String> {
-    let uid = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)
+    let uid = tddy_daemon_kernel_privilege::resolve_pty_os_user(os_user)
         .map_err(|reason| format!("could not look for {os_user}'s ssh-agent socket: {reason}"))?
         .uid;
     let script = agent_probe_shell_script(&well_known_agent_candidates(uid));

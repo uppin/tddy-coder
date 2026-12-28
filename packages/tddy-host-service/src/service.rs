@@ -11,9 +11,9 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::host::{
     AddHostKeyRequest, AddHostKeyResponse, AnswerHostPromptRequest, AnswerHostPromptResponse,
@@ -85,7 +85,7 @@ pub struct HostServiceImpl {
     /// (`#key-unlock` 3/7). The daemon wires it from the session tokens' verified claims; a
     /// service built without one cannot tell an operator's sign-in from an agent's token, so
     /// [`Self::operator_only`] refuses every caller rather than guess.
-    caller_resolver: Option<tddy_daemon_kernel::SessionCallerResolver>,
+    caller_resolver: Option<tddy_daemon_kernel_api::api::SessionCallerResolver>,
     /// Who is reachable **right now**, which is what routing is decided against. Distinct from
     /// `host_registry`, which remembers every host ever seen.
     eligible_daemon_source: Arc<dyn EligibleDaemonSource>,
@@ -178,11 +178,11 @@ impl HostServiceImpl {
         let caller =
             resolve(token).ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
         match caller.principal {
-            tddy_daemon_kernel::CallerPrincipal::Operator => Ok(caller.login),
-            tddy_daemon_kernel::CallerPrincipal::Agent
-            | tddy_daemon_kernel::CallerPrincipal::Relay => Err(Status::permission_denied(
-                "host prompts answer to the operator, not to an agent",
-            )),
+            tddy_daemon_kernel_api::api::CallerPrincipal::Operator => Ok(caller.login),
+            tddy_daemon_kernel_api::api::CallerPrincipal::Agent
+            | tddy_daemon_kernel_api::api::CallerPrincipal::Relay => Err(
+                Status::permission_denied("host prompts answer to the operator, not to an agent"),
+            ),
         }
     }
 }
