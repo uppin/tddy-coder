@@ -11,7 +11,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tddy_semantic_index::semantic_index::{run_semantic_index_blocking, semantic_index_env};
 use tddy_semantic_index::Embedder;
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 use tempfile::TempDir;
 use tokio::time::timeout;
 
@@ -80,7 +80,7 @@ async fn blocking_index_writes_the_database_to_the_session_dir_and_returns_its_p
     // Given — a worktree to index and a separate session directory
     let worktree = a_worktree_with("lib.rs", "fn connect() { open a database connection }");
     let session = tempfile::tempdir().expect("session dir");
-    let registry = TaskRegistry::new();
+    let tasks = MemTasks::new();
 
     // When — the blocking index step runs to completion
     let db_path = timeout(
@@ -90,7 +90,7 @@ async fn blocking_index_writes_the_database_to_the_session_dir_and_returns_its_p
             worktree.path(),
             session.path(),
             StubEmbedder,
-            &registry,
+            &tasks,
             "sess-1",
         ),
     )
@@ -116,7 +116,7 @@ async fn blocking_index_aborts_with_an_error_when_indexing_fails() {
     // Given — a worktree and an embedder that always fails
     let worktree = a_worktree_with("lib.rs", "fn a() {}");
     let session = tempfile::tempdir().expect("session dir");
-    let registry = TaskRegistry::new();
+    let tasks = MemTasks::new();
 
     // When — the blocking index step runs with the failing embedder
     let result = timeout(
@@ -126,7 +126,7 @@ async fn blocking_index_aborts_with_an_error_when_indexing_fails() {
             worktree.path(),
             session.path(),
             FailingEmbedder,
-            &registry,
+            &tasks,
             "sess-1",
         ),
     )

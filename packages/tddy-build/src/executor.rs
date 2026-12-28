@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tddy_actions::tool::{ProcessToolHost, ResolvedTool, ToolHost, ToolRegistry};
 use tddy_actions::ProcessRuntime;
-use tddy_task::{TaskHandle, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{TaskHandle, TaskStatus, TasksFactory};
 
 use crate::action_convert::build_action_to_spec;
 use crate::action_sandbox::ActionSandbox;
@@ -26,7 +26,6 @@ use crate::proto::{ActionCacheEntry, BuildAction, FileFingerprint};
 const TOOL_LINK_ROOT: &str = ".tddy-build/tools";
 
 /// Options controlling a build run.
-#[derive(Debug, Clone)]
 pub struct ExecuteOptions {
     /// Bypass cache read and write.
     pub no_cache: bool,
@@ -40,19 +39,26 @@ pub struct ExecuteOptions {
     pub hermetic: bool,
     /// The filesystem port the run's cache, tool links and fingerprints go through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The source of the task registry each action's run spawns on: a fresh one per action,
+    /// as the caller hands the factory in.
+    pub tasks: std::sync::Arc<dyn TasksFactory>,
 }
 
 impl ExecuteOptions {
-    /// A cached, real (not dry), unconfined run through `fs`; override the other fields with
-    /// struct-update syntax.
+    /// A cached, real (not dry), unconfined run through `fs`, each action spawned on a fresh
+    /// registry from `tasks`; override the other fields with struct-update syntax.
     #[must_use]
-    pub fn on(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    pub fn on(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        tasks: std::sync::Arc<dyn TasksFactory>,
+    ) -> Self {
         Self {
             no_cache: false,
             dry_run: false,
             cache_mode: CacheMode::ReadWrite,
             hermetic: false,
             fs,
+            tasks,
         }
     }
 }
@@ -355,7 +361,7 @@ async fn run_one(
     let outcome = if hermetic {
         run_hermetic(run, action, &closure).await?
     } else {
-        run_action(&*opts.fs, run.repo_root, target_id, action, &closure).await?
+        run_action(opts, run.repo_root, target_id, action, &closure).await?
     };
 
     if outcome.exit_code == 0 && use_cache && opts.cache_mode.writes() {
@@ -380,12 +386,13 @@ async fn run_one(
 }
 
 async fn run_action(
-    fs: &dyn tddy_fs_contract::Fs,
+    opts: &ExecuteOptions,
     repo_root: &Path,
     target_id: &str,
     action: &BuildAction,
     closure: &[ResolvedTool],
 ) -> Result<ActionOutcome, BuildError> {
+    let fs = &*opts.fs;
     let argv = action.command.clone();
     if argv.is_empty() {
         return Err(BuildError::Exec(format!(
@@ -404,8 +411,8 @@ async fn run_action(
         spec.env.insert("PATH".to_string(), path_with(&links));
     }
 
-    let registry = TaskRegistry::new();
-    let handle = ProcessRuntime::spawn(&registry, spec, "tddy-build")
+    let tasks = opts.tasks.new_tasks();
+    let handle = ProcessRuntime::spawn(tasks.as_ref(), spec, "tddy-build")
         .await
         .map_err(|e| BuildError::Exec(e.to_string()))?;
     wait_task_terminal(&handle).await;

@@ -1,12 +1,12 @@
 //! The indexing task: walk → chunk → embed → store, modeled as a [`TaskBody`] so the daemon can
-//! spawn it on a `TaskRegistry` and block on its terminal status before launching the agent
+//! spawn it through the `Tasks` port and block on its terminal status before launching the agent
 //! (mirrors `tddy_session_catalog::PopulateCatalogTask`).
 
 use std::path::PathBuf;
 
 use anyhow::Context;
 use async_trait::async_trait;
-use tddy_task::{TaskBody, TaskContext, TaskStatus};
+use tddy_task_api::api::{TaskBody, TaskContext, TaskStatus};
 
 use crate::chunk::chunk_worktree_on;
 use crate::embed::Embedder;

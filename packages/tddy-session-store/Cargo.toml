@@ -29,6 +29,8 @@ tddy-workflow = { path = "../tddy-workflow" }
 # `session_actions/runtime.rs` runs every manifest as a task on the action runtime. Neither crate
 # depends on `tddy-core`, so these add no cycle.
 tddy-actions = { path = "../tddy-actions" }
+# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
+# re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
 
 [dev-dependencies]

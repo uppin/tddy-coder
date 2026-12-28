@@ -242,6 +242,12 @@ fn installed_languages() -> Result<index_client::ColdLanguages> {
 fn main() {
     let log_dest = init_logging();
 
+    // The task source behind session actions: fresh registries from this process, one per
+    // session dir, so `wait` / `stop` reuse the one `start` spawned the job on.
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+        tddy_task::TaskRegistryFactory,
+    ));
+
     let args = match Args::try_parse() {
         Ok(args) => args,
         Err(err) => {
@@ -343,7 +349,13 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
             tddy_bsp::build_cli::run_build_list(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
         }
         Some(Subcommand::Build(s)) => {
-            tddy_bsp::build_cli::run_build(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+            tddy_bsp::build_cli::run_build(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                    as std::sync::Arc<dyn tddy_task::TasksFactory>,
+                s,
+            )
+            .await?
         }
         Some(Subcommand::PtyRelay(s)) => pty_relay::run_pty_relay(*s, connector).await?,
         Some(Subcommand::Remote(s)) => remote_cli::run_remote(&tddy_fs::DiskFs, s).await?,

@@ -6,7 +6,8 @@ use serde_json::json;
 use tddy_actions::{
     ActionSpec, ChannelMode, PipelineRuntime, PipelineSpec, PipelineStage, SessionActionExtras,
 };
-use tddy_task::{TaskRegistry, TaskStatus};
+use tddy_task_api::api::TaskStatus;
+use tddy_task_contract::MemTasks;
 
 #[tokio::test]
 async fn pipeline_action_runs_mapper_primary_transform_and_validates_output() {
@@ -59,8 +60,8 @@ async fn pipeline_action_runs_mapper_primary_transform_and_validates_output() {
         }),
     };
 
-    let registry = TaskRegistry::new();
-    let handle = PipelineRuntime::spawn(&registry, spec, "pipeline-session")
+    let tasks = MemTasks::new();
+    let handle = PipelineRuntime::spawn(&tasks, spec, "pipeline-session")
         .await
         .expect("pipeline spawn");
 
@@ -142,8 +143,8 @@ async fn pipeline_action_survives_a_transform_that_never_reads_stdin() {
         }),
     };
 
-    let registry = TaskRegistry::new();
-    let handle = PipelineRuntime::spawn(&registry, spec, "pipeline-session-large")
+    let tasks = MemTasks::new();
+    let handle = PipelineRuntime::spawn(&tasks, spec, "pipeline-session-large")
         .await
         .expect("pipeline spawn");
 
@@ -169,7 +170,7 @@ async fn pipeline_action_survives_a_transform_that_never_reads_stdin() {
     );
 }
 
-async fn wait_terminal(handle: &tddy_task::TaskHandle) {
+async fn wait_terminal(handle: &tddy_task_api::api::TaskHandle) {
     let mut rx = handle.status_watch();
     loop {
         if rx.borrow().is_terminal() {

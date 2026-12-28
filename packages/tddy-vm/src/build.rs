@@ -1293,7 +1293,7 @@ pub async fn build_vm_image(
         repo_root,
         &graph,
         build_target,
-        &ExecuteOptions::on(fs),
+        &ExecuteOptions::on(fs, std::sync::Arc::new(tddy_task::TaskRegistryFactory)),
         tddy_build::BuildMode::Compile,
         &registry,
     )

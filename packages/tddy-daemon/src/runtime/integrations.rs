@@ -57,6 +57,11 @@ impl Registries {
         let task_registry = tddy_task::TaskRegistry::new().with_store(Arc::new(
             tddy_task::TaskStore::new(Arc::new(tddy_fs::DiskFs), tddy_data_dir.join("tasks")),
         ));
+        // The task source behind session actions: fresh registries from this process, one per
+        // session dir, so `wait` / `stop` reuse the one `start` spawned the job on.
+        tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+            tddy_task::TaskRegistryFactory,
+        ));
         let shared_cli_manager = Arc::new(
             tddy_session_lifecycle::cli_session_manager::CliSessionManager::with_task_registry(
                 std::sync::Arc::new(tddy_fs::DiskFs),

@@ -7,7 +7,11 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-actions/contract:tddy-actions-contract",
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-task",
+        "//packages/tddy-task/api",
     ],
-    dev_deps = ["//packages/tddy-fs-testing"],
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        # The in-memory fake of the `Tasks` port the action-runtime tests run on.
+        "//packages/tddy-task/contract:tddy-task-contract",
+    ],
 )

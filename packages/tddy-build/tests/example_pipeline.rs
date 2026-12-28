@@ -8,6 +8,7 @@ use tddy_build::discovery::discover_build_manifests_on;
 use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
+use tddy_task_contract::MemTasks;
 
 fn example_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/pipeline")
@@ -74,7 +75,10 @@ async fn pipeline_builds_successfully_through_a_tool_target() {
         dir.path(),
         &graph,
         "app:build",
-        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        &ExecuteOptions::on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            std::sync::Arc::new(MemTasks::new()),
+        ),
         tddy_build::BuildMode::Compile,
         &PluginRegistry::new(),
     )
@@ -95,7 +99,10 @@ async fn pipeline_builds_successfully_through_a_tool_target() {
 async fn cache_hits_on_rerun_and_misses_after_input_edit() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
+    let opts = ExecuteOptions::on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        std::sync::Arc::new(MemTasks::new()),
+    );
     let registry = PluginRegistry::new();
     let graph = load(dir.path());
 

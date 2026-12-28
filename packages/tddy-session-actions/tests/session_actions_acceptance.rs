@@ -165,6 +165,11 @@ fn validate_arguments_must_reject_integer_for_string_property() {
 /// (stdout/stderr/exit_code).
 #[test]
 fn run_manifest_command_must_return_ok_with_invocation_record() {
+    // Running a command spawns it on the injected task source; the program's wiring injects the
+    // real one, this test the port's fake.
+    tddy_session_actions::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+        tddy_task_contract::MemTasks::new(),
+    ));
     // Given
     let session = unique_temp_session_dir("invoke");
     fs::create_dir_all(&session).expect("mkdir session");

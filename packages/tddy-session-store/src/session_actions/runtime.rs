@@ -1,4 +1,4 @@
-//! ProcessRuntime-backed session action execution.
+//! ProcessRuntime-backed session action execution, on the `Tasks` port.
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use tddy_actions::{
     action_spec_from_session_manifest, ActionSpec, ProcessRuntime, SessionManifestFields,
 };
-use tddy_task::{TaskHandle, TaskId, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{TaskHandle, TaskId, TaskStatus, Tasks, TasksFactory};
 
 use super::error::SessionActionsError;
 use super::invoke::finalize_invocation_record;
@@ -32,22 +32,41 @@ pub fn block_on<F: Future>(f: F) -> F::Output {
     tokio_runtime().block_on(f)
 }
 
-static SESSION_REGISTRIES: OnceLock<DashMap<PathBuf, Arc<TaskRegistry>>> = OnceLock::new();
+/// The source of the task registries behind session actions, injected once by the program's
+/// wiring: the daemon, the coder CLI, the tools CLI and the sandbox app each call
+/// [`set_tasks_factory`] at startup, and the tests of the jobs API inject the port's fake.
+static TASKS_FACTORY: OnceLock<Arc<dyn TasksFactory>> = OnceLock::new();
 
-fn registries() -> &'static DashMap<PathBuf, Arc<TaskRegistry>> {
-    SESSION_REGISTRIES.get_or_init(DashMap::new)
+/// The per-session task sources, keyed by canonical session dir: `wait` / `stop` reuse the one
+/// `start` spawned the job on.
+static SESSION_TASKS: OnceLock<DashMap<PathBuf, Arc<dyn Tasks>>> = OnceLock::new();
+
+/// Inject the source of the task registries behind session actions. The first registration
+/// wins: a second injection is a no-op, so a test suite that sets the fake once per test still
+/// runs against the first one.
+pub fn set_tasks_factory(factory: Arc<dyn TasksFactory>) {
+    let _ = TASKS_FACTORY.set(factory);
 }
 
-/// Per-session task registry for async jobs (`wait` / `stop` reuse the same registry).
-pub fn session_task_registry(session_dir: &Path) -> Arc<TaskRegistry> {
+/// The injected task source, or an error naming the wiring that was skipped.
+fn tasks_factory() -> Result<Arc<dyn TasksFactory>, SessionActionsError> {
+    TASKS_FACTORY
+        .get()
+        .cloned()
+        .ok_or(SessionActionsError::TasksNotInjected)
+}
+
+/// Per-session task source for async jobs (`wait` / `stop` reuse the same one).
+pub fn session_tasks(session_dir: &Path) -> Result<Arc<dyn Tasks>, SessionActionsError> {
     let key = session_dir
         .canonicalize()
         .unwrap_or_else(|_| session_dir.to_path_buf());
-    registries()
-        .entry(key)
-        .or_insert_with(|| Arc::new(TaskRegistry::new()))
-        .value()
-        .clone()
+    let map = SESSION_TASKS.get_or_init(DashMap::new);
+    if let Some(existing) = map.get(&key) {
+        return Ok(existing.clone());
+    }
+    let tasks = tasks_factory()?.new_tasks();
+    Ok(map.entry(key).or_insert(tasks).value().clone())
 }
 
 /// Build a session-action [`ActionSpec`] from a parsed manifest.
@@ -67,11 +86,11 @@ pub fn action_manifest_to_spec(m: &ActionManifest, working_dir: Option<PathBuf>)
 }
 
 pub(crate) async fn spawn_manifest_task(
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     spec: ActionSpec,
     session_key: &str,
 ) -> Result<Arc<TaskHandle>, SessionActionsError> {
-    ProcessRuntime::spawn(registry, spec, session_key)
+    ProcessRuntime::spawn(tasks, spec, session_key)
         .await
         .map_err(|e| SessionActionsError::CommandSpawn {
             program: "session-action".into(),
@@ -139,22 +158,22 @@ pub fn run_manifest_blocking(
     working_dir: PathBuf,
 ) -> Result<Value, SessionActionsError> {
     let spec = action_manifest_to_spec(manifest, Some(working_dir));
-    let registry = TaskRegistry::new();
-    let handle = block_on(spawn_manifest_task(&registry, spec, &manifest.id))?;
+    let tasks = tasks_factory()?.new_tasks();
+    let handle = block_on(spawn_manifest_task(tasks.as_ref(), spec, &manifest.id))?;
     block_on(wait_task_terminal(&handle));
     manifest_record_from_handle(manifest, &handle)
 }
 
-/// Start a manifest asynchronously; returns the task handle and session registry.
+/// Start a manifest asynchronously; returns the task handle and the session's task source.
 pub fn start_manifest_async(
     session_dir: &Path,
     manifest: &ActionManifest,
     working_dir: PathBuf,
-) -> Result<(Arc<TaskHandle>, Arc<TaskRegistry>), SessionActionsError> {
+) -> Result<(Arc<TaskHandle>, Arc<dyn Tasks>), SessionActionsError> {
     let spec = action_manifest_to_spec(manifest, Some(working_dir));
-    let registry = session_task_registry(session_dir);
-    let handle = block_on(spawn_manifest_task(registry.as_ref(), spec, &manifest.id))?;
-    Ok((handle, registry))
+    let tasks = session_tasks(session_dir)?;
+    let handle = block_on(spawn_manifest_task(tasks.as_ref(), spec, &manifest.id))?;
+    Ok((handle, tasks))
 }
 
 /// Schedule log mirroring once the task reaches a terminal state.
@@ -170,17 +189,17 @@ pub fn schedule_async_log_mirror(
     });
 }
 
-/// Poll task status from the session registry.
+/// Poll task status from the session's task source.
 pub fn task_status_for_job(
-    registry: &TaskRegistry,
+    tasks: &dyn Tasks,
     task_id: &str,
 ) -> Result<Option<TaskStatus>, SessionActionsError> {
     Ok(block_on(async {
-        registry.get_by_str(task_id).await.map(|h| h.status())
+        tasks.get_by_str(task_id).await.map(|h| h.status())
     }))
 }
 
-/// Request cancellation via the session task registry.
-pub fn cancel_task_in_registry(registry: &TaskRegistry, task_id: &str) -> bool {
-    block_on(registry.cancel_task(&TaskId(task_id.to_string())))
+/// Request cancellation through the session's task source.
+pub fn cancel_task_on(tasks: &dyn Tasks, task_id: &str) -> bool {
+    block_on(tasks.cancel_task(&TaskId(task_id.to_string())))
 }

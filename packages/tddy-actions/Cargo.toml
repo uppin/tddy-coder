@@ -21,6 +21,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 thiserror = "1"
+# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
+# re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
 tokio = { version = "1", features = ["rt", "sync", "time", "process", "macros", "io-util"] }
 tokio-util = { version = "0.7", features = ["rt"] }
@@ -28,6 +30,8 @@ tokio-util = { version = "0.7", features = ["rt"] }
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# The in-memory fake of the `Tasks` port the action-runtime tests run on.
+tddy-task-contract = { path = "../tddy-task/contract" }
 pretty_assertions = { workspace = true }
 serial_test = "3"
 tempfile = "3"

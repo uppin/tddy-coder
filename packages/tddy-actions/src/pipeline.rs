@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use tddy_task::{
-    ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskRegistry, TaskStatus,
+use tddy_task_api::api::{
+    ChannelKind, Retention, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskLabels, TaskSpec,
+    TaskStatus, Tasks,
 };
 
 use tddy_actions_api::api::ActionError;
@@ -17,7 +18,7 @@ pub struct PipelineRuntime;
 
 impl PipelineRuntime {
     pub async fn spawn(
-        registry: &TaskRegistry,
+        tasks: &dyn Tasks,
         spec: ActionSpec,
         session_id: impl Into<String>,
     ) -> Result<Arc<TaskHandle>, ActionError> {
@@ -33,7 +34,15 @@ impl PipelineRuntime {
         ];
         let kind = spec.kind.clone();
         let body = PipelineActionBody { spec };
-        Ok(registry.spawn(body, kind, session_id, channels).await)
+        let task_spec = TaskSpec {
+            kind,
+            session_id: session_id.into(),
+            labels: TaskLabels::default(),
+            retention: Retention::Default,
+            channels,
+            with_log: false,
+        };
+        Ok(tasks.spawn_with(Box::new(body), task_spec).await)
     }
 }
 

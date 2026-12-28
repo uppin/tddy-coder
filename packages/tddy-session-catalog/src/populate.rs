@@ -1,12 +1,12 @@
 //! The catalog populate task: discovers action manifests + build targets and rebuilds the store.
-//! Modeled as a [`tddy_task::TaskBody`] so it is observable and cancellable via the `TaskRegistry`.
+//! Modeled as a [`TaskBody`] so it is observable and cancellable through the `Tasks` port.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use sqlx::SqlitePool;
-use tddy_task::{TaskBody, TaskContext, TaskStatus};
+use tddy_task_api::api::{TaskBody, TaskContext, TaskStatus};
 
 use super::entry::{project_package, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind};
 use super::provider::BuildCatalogProvider;
