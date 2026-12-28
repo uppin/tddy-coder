@@ -36,8 +36,9 @@ The allowlist only shrinks (§ Allowlist). Baseline (master with #1385): 540 row
 
 ## Responsibility
 
-- Kernel `:api` gains `UserDirs { home_dir_for_user, sessions_base_for_user, projects_path_for_user, repos_base_for_user }` and `ProcessAsUser { resolve_user, run_output }`
-- `packages/tddy-daemon-kernel/privilege` — **new library part**: the privilege types and the drop planners
+- Kernel `:api` gains `UserDirs { sessions_base_for_user, projects_path_for_user, repos_base_for_user }` (the per-user tddy-data-root path layout, the kernel's `OsUserDirs` its real resolver) and the `NoHeldSessions` null holder beside the `HeldSessions` port
+- `packages/tddy-daemon-kernel/privilege` — **new library part**: the account resolvers, the privilege types and drop planners, and the environment and `PATH` a child impersonating a user runs with (the per-user settings read, the program lookup, the tool-path anchoring)
+- The run-as-user machinery (`spawn_as_user`'s run entry points, `pre_exec_stages`, `toolchain` with the config-to-toolchain mapping) returns to `tddy-spawn`, its owner — see `## Decisions & Trade-offs`
 - Deleting the rows P40, P60, P343, P361, P403 from `tools/flat-dependencies/allowlist.json` **and** their `MAY_STAY` lines in `tools/flat-dependencies/guard_test.py`, and making the guard pass by cutting the edges — production and tests both (a row dies only when both are clean).
 
 ## Boundaries
@@ -110,10 +111,10 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated
 
 ## Technical Changes
@@ -148,6 +149,14 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Policy** (operator via the orchestrator, 2026-12-27): shared libraries are the `library` / `contract` classes only; `tddy-fs-contract` is the one shared Fs port.
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **Fakes live in each caller's tests**, which is allowed (a test may implement an `:api` trait).
+- **`ProcessAsUser` was not built** (green-stage decision, recorded): its only planned consumer was `tddy-cli-sessions`' `run_output_as_user`, and the run machinery returned to `tddy-spawn`, whose deep edge `P65` the crate already holds — so the one-line import covers it. A port with no consumer would be dead surface; p16 may yet add one if a consumer appears. Alternatives: inject the port through `tddy-cli-sessions`' tmux free functions (every `run_tmux_as_user` call site, four files, no behaviour gained), or keep the machinery in the kernel (impossible: `tddy-spawn` could then neither re-export it for `tddy-daemon-rpc` nor use `pre_exec_stages` without a new forbidden edge in one direction or the other).
+- **`UserDirs` carries the three tddy-data-root resolvers** (not the four the discovery listed): `home_dir_for_user` is a passwd lookup and lives in the `privilege` library beside the other account lookups (`resolve_pty_os_user`, `resolve_target_account`), where `tddy-spawn`'s tests reach it without a fake. The port is implemented by the kernel's `OsUserDirs` and injected by the daemon wiring; `tddy-app-debug` and `tddy-worktree-service` hold it.
+- **The `privilege` library holds the whole "becoming another OS user" surface**, not only the drop planners: the passwd/group resolvers (stateless libc value reads, like the config library's Fs-port reads are parameter-injected), the planners, and from `spawn_as_user` its pure half (`merge_spawn_child_path`, `find_program_on_spawn_child_path`, `resolve_tool_path`, the token variables) and from `user_paths` the per-user `~/.tddy/config.yaml` read. The kernel re-exports every name, so the callers whose kernel rows stay this tranche changed nothing.
+- **The run machinery returned to `tddy-spawn`** (`spawn_as_user`'s run entry points, `pre_exec_stages`, `toolchain` with the config-to-toolchain mapping): the spawn subsystem is its owner, `tddy_spawn::spawner::…` keeps resolving for `tddy-daemon-rpc` and the rest, and host-service/session-lifecycle/session-split re-pointed `use` paths only (their rows to `tddy-spawn` — P193, P308, P334 — already exist).
+- **The LiveKit identity builders take the daemon's routing id as a parameter** (`livekit_spawn_daemon_instance_id`, `livekit_creds_from_config`): `daemon_identity` stays kernel-side for p16 to deliver as a value, and the four callers (agent-launch, session-lifecycle, telegram-control, the daemon wiring) hand the id in — the same function, resolved by the caller that owns the config.
+- **`NoHeldSessions` moved into the kernel api**: the port's null holder belongs beside the port, and `tddy-worktree-service` (whose kernel edge this PR cuts) constructs it as its default.
+- **Two Given-phase smoke lines dropped** from `worktrees_rpc` and `worktree_files_rpc`: they smoke-tested the kernel's passwd resolution for the current user, whose subject left this crate's graph with the port; the tests' own NOT_FOUND assertions are unchanged.
+- **Guide § Metrics / § Allowlist numbers not written here** (orchestrator rule: no row counts in docs); the numbers are the wrap stage's to record from `allowlist.json` and `MAY_STAY`, the source of truth.
 
 ## TODO
 
@@ -156,6 +165,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
