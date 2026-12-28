@@ -1,0 +1,68 @@
+# Build, type-check and test react-commons with Bazel, npm packages included - PRD
+
+**Date**: 2026-12-28
+**PRD Type**: Technical Improvement
+**Streak:** `#bazel-web` 1/7
+
+## Affected Features
+
+- **Primary Feature**: [Bazel build](../bazel.md)
+
+## Summary
+
+Bazel fetches npm packages by checksum, type-checks `tddy-react-commons` into declarations and runs its unit tests with a pinned bun. A new check runs that on CI. Hosts that cannot reach the public npm registry set one line.
+
+## Background
+
+Nothing web is known to Bazel. `web.yml` is switched off, so no check runs a web unit test.
+
+## Proposed Changes
+
+- `MODULE.bazel`: `aspect_rules_js` 3.6.1, `aspect_rules_ts` 3.10.1, TypeScript 5.9.3, bun 1.3.11 by checksum; `common --repo_env=DO_NOT_TRACK=1` in `.bazelrc`
+- `pnpm-lock.yaml`, `pnpm-workspace.yaml` (public registry; no package may run install scripts, and each one that has a script is listed there with how it is covered) and `scripts/web-lockfile.ts write|check`, which derives the lock from `bun.lock`
+- `scripts/bazel-host-registry.sh`: writes the host's override into `~/.bazelrc` from `~/.npmrc`
+- `bazel/web.bzl`: `tddy_web_package` → `:types`, `:code`, `:unit`; every target tagged `web`
+- `packages/tddy-react-commons/BUILD.bazel`
+- `.github/workflows/bazel-web.yml`, a workflow of its own for the job group `Web tests`: its own jobs, concurrency group and cache keys (master's results, plus one set per PR that a failed run saves too)
+- Rust jobs leave `web` targets out (`scripts/bazel-changed.ts`, `bazel-lint.sh`, `bazel-test.sh`)
+
+**What stays the same**
+
+- the other packages (library-packages)
+- Cypress (component-tests), the bundles (app-bundle, storybook-bundle)
+- `bun install`, which developers and the Vite dev servers keep
+
+## Requirements
+
+1. Generate the lock and prove it names bun's versions; `check` runs in `Generated code`
+2. Make the registry a per-host override: rewrite plus `block registry.npmjs.org`, so an unreachable private registry fails and never falls back
+3. Refuse to write an override when `~/.npmrc` names no registry or the public one; keep other downloader lines the host has
+4. Generate Bazel's copy of `package.json` with a `types` entry per export
+5. Run bun tests with the package's own `bunfig.toml`, plus `scripts/test-each.ts`
+6. Keep web targets off the Rust shards, and Rust targets off the web job
+7. List every npm package with an install script (discovery, Exploration 4); `check` fails for one that is not listed
+8. Give the web job a fixed number of runners, so it cannot crowd out the Rust shards under the account's limit of 20 jobs
+9. Measure: job time cold and warm, cache size with and without the unpacked npm packages
+
+## Acceptance Criteria
+
+- [ ] the pnpm lock names the versions bun.lock names
+- [ ] a changed bun.lock makes the check fail and says how to write the lock
+- [ ] the lock holds no registry address
+- [ ] the registry in ~/.npmrc becomes the host's override
+- [ ] running it twice changes nothing
+- [ ] an override also blocks the public registry, so nothing falls back to it
+- [ ] a host without a private registry is told so and nothing is written
+- [ ] the crates redirect a host already has is kept
+- [ ] Bazel never reports usage to the vendor of the rules
+- [ ] no npm package may run a script when it is installed
+- [ ] a package that gains an install script fails the check until it is listed
+- [ ] web tests run in a workflow of their own and use no Rust job, cache key or concurrency group
+- [ ] a Rust job runs no web target
+- [ ] the web job restores master's results and saves its own, also when it fails
+- [ ] `:types` holds declarations and no code
+- [ ] `:unit` runs all 29 test files
+
+## Success
+
+`bazel test //packages/tddy-react-commons:unit` works on any host; `Web tests` runs it on CI.
