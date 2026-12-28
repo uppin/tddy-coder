@@ -101,7 +101,13 @@ pub trait GithubPrApi: Send + Sync {
     fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), WorkflowError>;
 
     /// Create a new PR; returns the PR number.
-    fn create_pr(&self, head: &str, base: &str, title: &str, body: &str) -> Result<u64, WorkflowError>;
+    fn create_pr(
+        &self,
+        head: &str,
+        base: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<u64, WorkflowError>;
 
     /// Disable auto-merge on a PR (e.g. after repoint to avoid premature merge).
     fn disable_auto_merge(&self, number: u64) -> Result<(), WorkflowError>;

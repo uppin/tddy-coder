@@ -4,7 +4,9 @@
 
 use serde_json::Value;
 
-use crate::api::pr_api::{pr_state_from_github, PrDetail, PrIssueComment, PrReview, PrReviewComment};
+use crate::api::pr_api::{
+    pr_state_from_github, PrDetail, PrIssueComment, PrReview, PrReviewComment,
+};
 
 /// A string field, or `""` when GitHub reports it as `null` (an empty PR body, a review with no
 /// text). Distinguishing "absent" from "empty" would not change any caller's decision.
