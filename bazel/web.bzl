@@ -141,7 +141,7 @@ def tddy_web_package(name, deps = [], npm_deps = [], test_deps = [], npm_test_de
       test_data: files its tests read that are outside the package.
     """
     npm_link_all_packages(name = "node_modules")
-    web_package_json(name = "package_json", src = "package.json", bun = _BUN)
+    web_package_json(name = "package_json", src = "package.json", bun = _BUN, tags = ["web"])
 
     npm = [":node_modules/" + dep for dep in npm_deps]
     only_tests = ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-utils/**"]

@@ -637,3 +637,10 @@ Newest last. Each: what happened, the fix, the PR.
     found the checkout's `node_modules`, and failed in a checkout without one, as on CI. A `js_library` copies the tests next to
     the `node_modules` Bazel made, and the runner takes its files with `gather_files_from_js_infos`. Run a new web target once
     in a worktree that has no `node_modules`. (#1521)
+97. **`npm_link_all_packages` puts targets without tags in the root package.** Each workspace package gets two aliases that are
+    not `manual`, and they name a target that a package without a `BUILD.bazel` has not. A change that selects everything put
+    them in the compilation of the Rust code, which failed; the web job, which names its packages, passed. A selection that
+    leaves web targets out by their tag also leaves out the labels below `node_modules`, and the job that downloads for the
+    Rust checks passes `-//:all`: with `//...` it would keep every npm package in their cache. After adding rules to the root package,
+    run the selection on the real graph: `scripts/bazel-run.sh query //... --output=streamed_jsonproto`, then
+    `scripts/bazel-affected.ts --changed-out`. (#1521)

@@ -301,7 +301,8 @@ repository's `.bazelrc` alone. Run by hand, use `bazel --nohome_rc …` for the 
 ## The web packages
 
 `tddy_web_package` (`bazel/web.bzl`) declares the targets of one web package. Each has the tag `web`, which the
-Rust checks leave out and the check [`Web tests`](ci.md#web-tests) selects.
+Rust checks leave out and the check [`Web tests`](ci.md#web-tests) selects. The Rust checks also leave out the links
+of npm packages below `node_modules`, which carry no tag.
 
 - **`:types`** type-checks the sources and holds only `.d.ts` files. A type error fails the build. A package compiles
   against the `:types` of the packages in its `deps`, never against their code.

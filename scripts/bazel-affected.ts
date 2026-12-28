@@ -238,8 +238,11 @@ export function selectTargets(changes: Change[], graph: Graph, options: { all?: 
 const RUST_LIBRARY = /^rust_(library|proc_macro|shared_library|static_library)$/;
 const RUST_RULE = /^rust_(library|binary|test|proc_macro|shared_library|static_library)$/;
 
+/** An npm package in the `node_modules` of the root or of a web package; its rules take no tags. */
+const NPM_LINK = /:(\.aspect_rules_js\/)?node_modules(\/|$)/;
+
 /** A target of a web package (bazel/web.bzl), which the Rust checks leave out; `Web tests` selects it. */
-const isWeb = (rule: Rule) => rule.tags.includes("web");
+const isWeb = (rule: Rule) => rule.tags.includes("web") || NPM_LINK.test(rule.label);
 
 /** The changed Rust code and what depends on it: what to build, lint, run and link. */
 export type ChangedScope = {

@@ -77,7 +77,7 @@ jobs:
 
       # Only the packages that call tddy_web_package are loaded: `//...` would resolve every Rust crate first.
       # .bazelrc starts tests through a Rust program, which one that is not in Rust passes through; `env` does
-      # the same without a compiler.
+      # the same without a compiler. Bazel keeps no unpacked downloads: they would double the saved entry.
       - name: Build and test the web packages
         id: work
         run: |
@@ -86,7 +86,7 @@ jobs:
           targets=()
           for file in "${files[@]}"; do targets+=("//${file%/BUILD.bazel}:all"); done
           scripts/bazel-run.sh test --keep_going --build_tag_filters=web --test_tag_filters=web \
-            --run_under=/usr/bin/env "${targets[@]}"
+            --repo_contents_cache= --run_under=/usr/bin/env "${targets[@]}"
 
       # Bazel keeps the reports outside the checkout, where the action does not look.
       - name: Collect the test reports
