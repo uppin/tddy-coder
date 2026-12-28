@@ -3,15 +3,15 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-bsp",
     deps = [
-        "//packages/tddy-actions",
-        "//packages/tddy-build",
+        # The build-engine port the provider, the service and the build dispatch go through.
+        "//packages/tddy-build/api:api",
+        # The plugins the registry lowers through — the five target-type crates.
         "//packages/tddy-build-buildroot",
         "//packages/tddy-build-docker",
         "//packages/tddy-build-qemu",
         "//packages/tddy-build-rust",
         "//packages/tddy-build-typescript",
         "//packages/tddy-core",
-        "//packages/tddy-daemon-sandbox",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",

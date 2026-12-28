@@ -511,9 +511,14 @@ impl BuildContext {
     pub(super) fn register_code_intelligence(&mut self, task_registry: &tddy_task::TaskRegistry) {
         let index_daemon_registry = &self.index_daemon_registry;
         // Register the build-catalog provider so a populated session catalog includes the
-        // repository's `BUILD.yaml` targets (discovery lives in `tddy-bsp` on top of
-        // `tddy-build`; `tddy-core` owns only the port).
-        tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs::DiskFs));
+        // repository's `BUILD.yaml` targets (discovery through the engine the daemon runs;
+        // `tddy-core` owns only the port).
+        tddy_bsp::register_catalog_provider(std::sync::Arc::new(
+            tddy_build::TddyBuildEngine::plain(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+            ),
+        ));
 
         // Reusable-LSP executor: a Rust-only executor sharing this daemon's task registry,
         // so `Lsp*` tool calls (relayed through tddy-tool-engine) resolve to a real, reused
@@ -527,6 +532,12 @@ impl BuildContext {
             std::sync::Arc::new(task_registry.clone()) as std::sync::Arc<dyn tddy_task::Tasks>,
             Duration::from_secs(300),
             std::sync::Arc::new(tddy_fs::DiskFs),
+            // The engine the daemon runs its builds with, serving the lsp executor's
+            // target resolution.
+            std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+            )),
         );
         self.tasks.lsp_idle_reaper = Some(lsp_executor.registry());
         let index_channel = index_daemon_registry.clone().map(|registry| {

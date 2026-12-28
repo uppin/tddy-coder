@@ -274,6 +274,10 @@ impl BuildContext {
             .rpc_entries
             .push(tddy_bsp::build_bsp_service_entry(
                 std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+                )),
                 bsp_session_resolver,
                 tddy_data_dir.clone(),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory)

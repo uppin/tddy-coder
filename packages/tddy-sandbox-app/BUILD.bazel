@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-sandbox-app",
     deps = [
         "//packages/tddy-actions",
+        "//packages/tddy-build",
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-core",
         "//packages/tddy-daemon-sandbox",

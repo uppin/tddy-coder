@@ -1,0 +1,21 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring-level acceptance tests of the BSP build server: the real build engine behind the
+# catalog provider, the BSP service and the session-catalog populate. A deep module may not
+# depend on another deep module's implementation even in tests; a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-bsp-whole",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-bsp",
+        "//packages/tddy-build",
+        "//packages/tddy-core",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-session-catalog",
+        "//packages/tddy-task",
+        "//packages/tddy-task/contract:tddy-task-contract",
+    ],
+)

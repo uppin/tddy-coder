@@ -9,13 +9,21 @@ tddy_rust_crate(
     ],
     bins = {"tddy-vm-build": "src/main.rs"},
     test_bins = {"tddy-vm-build": ":bin-tddy-vm-build"},
+    dev_deps = [
+        # The build_image acceptance drives the real build engine, constructed here like the
+        # vm wiring that runs it.
+        "//packages/tddy-build",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-task",
+    ],
     # `cloud_init_layer_parent_unit` creates its fixture images with the host's `qemu-img`, and the
     # two CLI suites (`#[ignore]`d, run by `scripts/bazel-vm-tests.sh`) boot a guest or build an image
-    # with Docker: non-hermetic targets, never hermetic `test-` ones.
+    # with Docker: non-hermetic targets, never hermetic `test-` ones. `build_image_acceptance`
+    # runs the host's `qemu-img convert` through the engine the same way.
     nonhermetic_tests = [
+        "tests/build_image_acceptance.rs",
         "tests/build_image_cli_acceptance.rs",
         "tests/cloud_init_cli_acceptance.rs",
         "tests/cloud_init_layer_parent_unit.rs",
     ],
-    dev_deps = ["//packages/tddy-fs-testing"],
 )

@@ -15,6 +15,7 @@ members = [
     "packages/tddy-build-buildroot",
     "packages/tddy-build-qemu",
     "packages/tddy-bsp",
+    "packages/tddy-bsp/whole",
     "packages/tddy-demo-runner",
     "packages/tddy-fs",
     "packages/tddy-fs/contract",

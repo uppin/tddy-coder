@@ -24,6 +24,10 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs"] }
 serde_yml = "0.0.12"
 
 [dev-dependencies]
+# The build_image acceptance drives the real build engine, constructed here like the vm wiring
+# that runs it.
+tddy-build = { path = "../tddy-build" }
+tddy-task = { path = "../tddy-task" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 assert_cmd = "2"

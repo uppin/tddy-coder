@@ -88,7 +88,7 @@ test //packages/tddy-app-debug:test-gate_conditions
 test //packages/tddy-app-debug:test-request_pump
 test //packages/tddy-app-debug:test-window_routing
 test //packages/tddy-bsp:tddy-bsp-unit
-test //packages/tddy-bsp:test-bsp_service_acceptance
+test //packages/tddy-bsp/whole:test-bsp_service_acceptance
 test //packages/tddy-bsp:test-fs_port
 test //packages/tddy-cli-sessions:nonhermetic-test-tmux_agent_end
 test //packages/tddy-cli-sessions:nonhermetic-test-tmux_clipboard
@@ -129,7 +129,7 @@ test //packages/tddy-daemon-kernel:test-telegram_extraction_shape
 test //packages/tddy-daemon-kernel:test-x11vnc_binary_resolution
 test //packages/tddy-daemon-sandbox:nonhermetic-test-action_sandbox_acceptance
 test //packages/tddy-daemon-sandbox:nonhermetic-test-declared_tools_workspace_jail_acceptance
-test //packages/tddy-daemon-sandbox:nonhermetic-test-hermetic_build_action_acceptance
+test //packages/tddy-build/whole:nonhermetic-test-hermetic_build_action_acceptance
 test //packages/tddy-daemon-sandbox:nonhermetic-test-sandbox_runner_spawn_smoke
 test //packages/tddy-daemon-sandbox:nonhermetic-test-sandbox_session_stdio_acceptance
 test //packages/tddy-daemon-sandbox:tddy-daemon-sandbox-unit
@@ -514,7 +514,7 @@ test //packages/tddy-tools:test-subagent_status_wait_acceptance
 test //packages/tddy-tools:test-subagent_system_prompt_mcp_surface
 test //packages/tddy-tools:test-subagent_tool_advertisement_acceptance
 test //packages/tddy-tools:test-worktree_route_acceptance
-test //packages/tddy-vm:nonhermetic-test-build_image_acceptance
+test //packages/tddy-vm-build:nonhermetic-test-build_image_acceptance
 test //packages/tddy-vm:nonhermetic-test-chained_overlay_unit
 test //packages/tddy-vm:nonhermetic-test-image_chain_acceptance
 test //packages/tddy-vm:nonhermetic-test-image_import_unit

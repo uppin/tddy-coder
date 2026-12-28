@@ -38,7 +38,7 @@ test //packages/tddy-coding-agent-specs:test-spec_turn_input_delivery_acceptance
 test //packages/tddy-coding-agent-specs:test-usage_section_acceptance
 test //packages/tddy-daemon-sandbox:nonhermetic-test-action_sandbox_acceptance
 test //packages/tddy-daemon-sandbox:nonhermetic-test-declared_tools_workspace_jail_acceptance
-test //packages/tddy-daemon-sandbox:nonhermetic-test-hermetic_build_action_acceptance
+test //packages/tddy-build/whole:nonhermetic-test-hermetic_build_action_acceptance
 test //packages/tddy-daemon-sandbox:nonhermetic-test-sandbox_runner_spawn_smoke
 test //packages/tddy-daemon-sandbox:nonhermetic-test-sandbox_session_stdio_acceptance
 test //packages/tddy-daemon-sandbox:tddy-daemon-sandbox-unit

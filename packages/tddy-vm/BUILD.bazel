@@ -3,7 +3,8 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-vm",
     deps = [
-        "//packages/tddy-build",
+        # The build-engine port the VM image build drives.
+        "//packages/tddy-build/api:api",
         "//packages/tddy-build-qemu",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-host-service",
@@ -16,9 +17,9 @@ tddy_rust_crate(
     # separate non-hermetic targets; on Linux the tests start the QEMU of //bazel:qemu
     # (scripts/bazel-vm-tests.sh puts it on their PATH), on macOS the dev shell's.
     # `build_image_acceptance`
-    # joins them because it now asserts on a missing qemu-img instead of skipping.
+    # joins them because it now asserts on a missing qemu-img instead of skipping. It lives in
+    # `tddy-vm-build` (the wiring that runs the build engine) since it drives the real engine.
     nonhermetic_tests = [
-        "tests/build_image_acceptance.rs",
         "tests/chained_overlay_unit.rs",
         "tests/image_chain_acceptance.rs",
         "tests/image_import_unit.rs",

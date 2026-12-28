@@ -1,5 +1,5 @@
 use crate::action_convert::build_action_to_spec;
-use crate::action_sandbox::ActionSandbox;
+use crate::api::sandbox::ActionSandbox;
 use crate::builtin::{self, ToolTarget, TOOL};
 use crate::error::BuildError;
 use crate::executor::ActionOutcome;

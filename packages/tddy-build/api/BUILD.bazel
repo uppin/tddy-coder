@@ -2,14 +2,27 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 # The interface of `tddy-build`: the plugin vocabulary (`BuildPlugin`, `LowerContext`,
 # `PluginRegistry`), the target metadata resolution, the open `BUILD.yaml` manifest
-# types, `BuildError` and the srcs/outputs helpers, with the build protocol re-exported
-# from the contract part that owns the build script.
+# types, `BuildError` and the srcs/outputs helpers, the hermetic-action port
+# (`ActionSandbox` / `ActionOutcome`), and the engine port (`BuildEngine`,
+# `BuildTargetLister`), with the build protocol re-exported from the contract part that
+# owns the build script.
 tddy_rust_api(
     crate_name = "tddy_build",
     crates = [
+        "futures",
         "serde",
+        "serde_json",
         "serde_yaml",
         "thiserror-2.0.18",
     ],
-    deps = ["//packages/tddy-build/proto:tddy-build-proto"],
+    proc_macro_crates = ["async-trait"],
+    deps = [
+        # The action and tool vocabulary the hermetic-action port names (`ActionSpec`,
+        # `ResolvedTool`): the actions `:api`, the interface of flat-api n5.
+        "//packages/tddy-actions/api:api",
+        # The build protocol: the contract part that owns the build script.
+        "//packages/tddy-build/proto:tddy-build-proto",
+        # The filesystem port `discover` walks.
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+    ],
 )

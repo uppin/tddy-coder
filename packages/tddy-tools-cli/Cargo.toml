@@ -24,6 +24,11 @@ tokio = { version = "1", features = ["full"] }
 # The `build`/`build-list` dispatch lives in tddy-bsp, which owns the one plugin registry — so the
 # six `tddy-build*` crates are its dependencies, not this one's.
 tddy-bsp = { path = "../tddy-bsp" }
+tddy-actions = { path = "../tddy-actions" }
+# The `build`/`build-list` subcommands run the build engine this wiring resolves: its
+# `<tddyhome>/tools` overrides and the hermetic sandbox the daemon's jail serves.
+tddy-build = { path = "../tddy-build" }
+tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 tddy-code-analysis = { path = "../tddy-code-analysis" }
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 tddy-discovery = { path = "../tddy-discovery" }

@@ -9,11 +9,15 @@ name = "tddy-demo"
 path = "src/main.rs"
 
 [dependencies]
+tddy-task = { path = "../tddy-task" }
 tddy-core = { path = "../tddy-core" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 clap = { version = "4", features = ["derive"] }
 tddy-coder = { path = "../tddy-coder" }
+# The build engine and the relayed build executor this binary wires, beside the coder.
+tddy-build = { path = "../tddy-build" }
+tddy-coder-cli = { path = "../tddy-coder-cli" }
 tddy-fs = { path = "../tddy-fs" }
 ctrlc = { version = "3", features = ["termination"] }
 crossterm = "0.29"

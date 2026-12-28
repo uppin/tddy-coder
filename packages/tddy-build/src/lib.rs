@@ -11,6 +11,10 @@
 //!
 //! The crate has no knowledge of any specific ecosystem target type (those live in plugin
 //! crates) and no sandbox dependency: hermetic actions run through the [`ActionSandbox`] port.
+//!
+//! Its callers reach the engine through the [`engine::BuildEngine`] port (the interface,
+//! `tddy_build_api::api::engine`), implemented here by [`engine::TddyBuildEngine`] and injected
+//! by the binaries that run builds.
 
 // The interface: the `tddy_build_api` crate, built from the `api/` directory beside this
 // file. The implementation depends on it and re-exports it, so `tddy_build::api::Type` is
@@ -18,11 +22,11 @@
 pub use tddy_build_api::api;
 
 pub mod action_convert;
-pub mod action_sandbox;
 pub mod builtin;
 pub mod cache;
 pub mod capabilities;
 pub mod discovery;
+pub mod engine;
 pub mod error;
 pub mod executor;
 pub mod graph;
@@ -32,14 +36,17 @@ pub mod manifest;
 pub mod plugin;
 pub mod service;
 
-pub use action_sandbox::ActionSandbox;
 pub use capabilities::{resolve_target_metadata, BuildMode, ResolvedMeta};
+pub use engine::TddyBuildEngine;
 pub use error::BuildError;
 pub use io::{outputs_to_decls, srcs_to_inputs, OutputSpec};
 pub use manifest::{
     load_build_manifest, BuildManifest, BuildTarget, TargetCapabilities, TargetConfig,
 };
 pub use plugin::{BuildPlugin, LowerContext, PluginRegistry};
+pub use tddy_build_api::api::{
+    ActionOutcome, ActionSandbox, BuildEngine, BuildListQuery, BuildRequest, BuildTargetLister,
+};
 
 // The build protocol: the generated proto types, from the contract part that owns the
 // build script (`tddy-build-proto`).
