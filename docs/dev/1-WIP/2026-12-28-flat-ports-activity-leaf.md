@@ -108,11 +108,11 @@ Streak order: wave 1 p1–p8 (blockers first), wave 2 p9–p14, wave 3 p15–p16
 
 ## Scope
 
-- [ ] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
-- [ ] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
-- [ ] Ports injected by wiring; moved tests green in their new package
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated
+- [x] The new targets of § Responsibility, each part with its `crates.json` row and a README first paragraph naming its class
+- [x] Each caller in § Flat-dependency classification moved (production and tests), BUILD and Cargo deps switched
+- [x] Ports injected by wiring; moved tests green in their new package
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [ ] Guide § Metrics / § Allowlist numbers updated — wrap-phase work; the no-row-counts rule bars before/after counts from this PR's docs and body (see `## Decisions`)
 
 ## Technical Changes
 
@@ -147,6 +147,14 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - **Tranche-3 scope** (orchestrator GO 2026-12-27; decided by this streak): the 84 rows whose cut is ready now; the other 98 rows of the 11 targets go to tranche 4, reasons in the discovery companion.
 - **On flat-api n1 (#1456)**: the codec names generated hook types from `tddy-service-interface`.
 - **Kept for tranche 4**: P357 (needs the kernel's `SessionNotification`), P119, P331, P26, P303, P144.
+- **`ProcessProbe` is two free functions in the api, not a trait** (green, this node): `is_pid_alive` and `signal_pid` are stateless `kill(2)` semantics with no session, disk or config state behind them; a port trait would have needed injection through a constructor that 300+ test call sites build through, or an unset default — a fallback. The changeset's `ProcessProbe { alive, signal }` wording names the two probes; the api's `process_probe` module carries them.
+- **No `ActivityRelay` in the api** (green, this node): P168's `relay_agent_activity` has no caller outside the implementation (only a doc comment in `tddy-demo-vm-service`); the row's other item, `user_sessions_path::sessions_base_for_user`, was a re-export of the kernel's `user_paths`, so the caller re-points there and takes no session-activity edge at all.
+- **`SessionLabels` is the existing port of `service/ports.rs`, moved to the api** (green, this node): the daemon's implementation of it was already injected into `ActivityPorts`; host-roster's owner resolution joins it, wired with the shared rule exactly as it read labels before (disk, no coding agents asked).
+- **`NotificationPublisher` is generic over the payload** (green, this node): the notification type is the kernel's, and an interface may not name a deep module; a caller monomorphises at `SessionNotification` and the wiring links the bus behind the port, so the types unify.
+- **The hook-status vocabulary moved to the `rules` part, `tddy-changeset` re-exports it** (green, this node): the api's `hook_request` needs it and an api may not name a deep module (`tddy-changeset`); as a library part its tests keep running in place, and `tddy-changeset`'s old paths keep resolving.
+- **The hook codec's inline tests moved to `tests/hook_request_unit.rs` and `tests/hook_decision_unit.rs`** (green, this node): the api target declares no unit-test target, so the tests follow the code into the implementation crate's test suite, unchanged in assertions.
+- **`session_owners` moved to the wiring-test package with the real-bus test** (green, this node): its label assertions name the shared rule's own behaviour, and the rule's implementation is the activity handling's — the same need class as the real bus. Its assertions are unchanged.
+- **Caller tests and Bazel lint are left to CI** (orchestrator, 2026-12-28, disk at the hold line): locally, callers were checked with scoped `:all` builds and the touched core packages with their own tests; the node's acceptance list runs whole on CI.
 
 ## TODO
 
@@ -155,6 +163,6 @@ Bazel only, scoped to this node's acceptance list plus the guard and lines tests
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
