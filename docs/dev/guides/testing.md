@@ -441,7 +441,7 @@ From the repository root, use **`./test -p <pkg>`** (or **`./verify`** for every
 
 Bazel gives every `tests/*.rs` target all the dependencies of its package (`tddy_rust_crate`, `bazel/rust.bzl`), so a
 suite that reads only a shell script links whatever its neighbours need. A suite is lean only in a lean package of its
-own. Under `packages/tddy-e2e` there are three:
+own. Beside the [e2e rigs](#livekit-and-grpc-terminal-rpc-e2e), `packages/tddy-e2e` holds three:
 
 | Package | Holds | Workspace crates it depends on |
 |---|---|---|
@@ -452,7 +452,7 @@ own. Under `packages/tddy-e2e` there are three:
 A new script test goes in `scripts`. A test that needs a crate of this repository is an integration test, not an e2e
 test, and goes in a package that declares that crate.
 
-CI runs the suites of `scripts` and `install-config`. It builds and lints those of `packages/tddy-e2e` itself without
+CI runs the suites of `scripts` and `install-config`. It builds and lints those of the rigs without
 running them (tag `e2e`, see [ci.md](./ci.md)), and the `vm` suites are `external` targets that `./vm-tests` runs.
 
 ## LiveKit and gRPC terminal RPC E2E

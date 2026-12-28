@@ -132,7 +132,7 @@ The `--daemon` flag starts a headless gRPC server (no TUI) suitable for systemd 
 
 ### E2E Testing
 
-The `tddy-e2e` package provides end-to-end tests using this gRPC interface:
+`packages/tddy-e2e/coder` holds the end-to-end tests that use this gRPC interface:
 
 - **gRPC-driven tests**: Connect as a client, send intents, assert on presenter events (e.g. `grpc_clarification`, `grpc_full_workflow` in `packages/tddy-e2e/coder/tests/`, which start `tddy-coder` through the `tddy-e2e-coder` rig)
 - **Terminal tests**: Read the terminal the program streams to a remote client and press its keys (`grpc_terminal_rpc`, `grpc_terminal_clients`, `grpc_terminal_snapshot`, in the same directory)

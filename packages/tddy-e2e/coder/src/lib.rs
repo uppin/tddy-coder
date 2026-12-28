@@ -1,7 +1,7 @@
 //! E2E rig of `tddy-coder`: starts the program and drives it as a remote client does, over gRPC and stdio, or as a person
 //! at its terminal does.
 //!
-//! It links the wire protocol and nothing else of this repository.
+//! It links the wire protocol and the screen reader, and nothing else of this repository.
 
 mod coder_process;
 mod own_terminal;

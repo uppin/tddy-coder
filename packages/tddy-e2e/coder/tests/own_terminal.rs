@@ -1,6 +1,29 @@
 //! `tddy-coder` in a terminal of its own, as a person starts it.
 
+use pretty_assertions::assert_eq;
 use tddy_e2e_coder::{a_coder, Key};
+
+/// The states the workflow passes, each named once however often it is announced; `grpc_full_workflow` has every
+/// announcement.
+const STATES: [&str; 17] = [
+    "Interviewing",
+    "Interviewed",
+    "Planned",
+    "AcceptanceTesting",
+    "AcceptanceTestsReady",
+    "RedTesting",
+    "RedTestsReady",
+    "GreenImplementing",
+    "GreenComplete",
+    "Evaluating",
+    "Evaluated",
+    "Validating",
+    "ValidateComplete",
+    "Refactoring",
+    "RefactorComplete",
+    "UpdatingDocs",
+    "DocsUpdated",
+];
 
 #[tokio::test]
 async fn a_question_is_shown_with_its_options_and_answered_with_a_key() {
@@ -36,6 +59,9 @@ async fn a_workflow_led_by_a_remote_client_ends_on_the_programs_own_terminal_too
 
     // Then
     assert!(run.outcome.ok, "workflow failed: {}", run.outcome.message);
+    let mut states: Vec<&str> = run.transitions.iter().map(|(_, to)| to.as_str()).collect();
+    states.dedup();
+    assert_eq!(states, STATES);
     terminal.wait_for("State: DocsUpdated").await;
     terminal.wait_for("Goal: end").await;
 }

@@ -48,4 +48,5 @@ test  //packages/tddy-workflow-recipes:test-tdd_small_acceptance
 test  //packages/tddy-workflow-recipes:test-tdd_small_hooks_smoke
 test  //packages/tddy-workflow-recipes:test-workflow_recipe_acceptance
 test  //packages/tddy-service:tddy-service-unit
+test  //packages/tddy-tui-testkit:test-large_echo_direct
 test  //packages/tddy-tui-testkit:test-virtual_tui

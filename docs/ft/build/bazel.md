@@ -80,8 +80,8 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   sets after the hermetic tests, and fails before Bazel starts when a tool one needs is missing; a set not named
   is built and not run. A test of a named set that skips itself (`SKIP: <why>`), or a target of one that leaves no
   log, fails the run, which names it. The `Rust tests` check names `host-tools`, `host-root`, `cgroups` and `qemu`.
-- The end-to-end suites build and test on Bazel too: those of `packages/tddy-e2e` and its parts (the PTY, gRPC and stdio workflows against
-  staged `tddy-coder` and `tddy-demo` binaries, and the script contracts against the repository's root scripts and
+- The end-to-end suites build and test on Bazel too: those of the packages below `packages/tddy-e2e` (the terminal, gRPC and stdio
+  workflows against the `tddy-coder` program, and the script contracts against the repository's root scripts and
   templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-server
   suites are `livekit` targets.
 - `tddy-daemon-rpc` (the daemon's RPC-family handlers, 39 workspace dependencies) builds and tests on Bazel: its library

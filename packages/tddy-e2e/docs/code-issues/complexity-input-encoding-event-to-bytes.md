@@ -1,10 +1,11 @@
-# complexity: assert_segmented_echo
+# complexity: event_to_bytes
 
-**Location:** `packages/tddy-tui-testkit/src/screen_parser.rs:192` — `assert_segmented_echo`
+**Location:** `packages/tddy-e2e/screen/src/input_encoding.rs:18` — `event_to_bytes`
+**Moved:** 2026-12-27 by `#e2e-rigs` 4/6 (#1470), from `packages/tddy-tui-testkit/src/input_encoding.rs:18`
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
-**Metrics:** **116 lines** · **nesting depth 3** · 6 parameters · 10 branch/match lines · 0 early exits
-**Thresholds breached:** length 116 > 60; parameters 6 > 5 (`/analyze-clean-code`)
+**Metrics:** **49 lines** · **nesting depth 5** · 1 parameters · 7 branch/match lines · 3 early exits
+**Thresholds breached:** nesting 5 > 4 (`/analyze-clean-code`)
 **Restructure:** `extract_method` — `/code-restructuring` territory
 **Status:** Open — **unclaimed**
 **Verified:** ⚠ **not hand-verified** — metrics are machine-measured and re-derivable; the finding itself has not been read by a person
@@ -13,16 +14,17 @@
 
 | Run | Lines | Nesting | Branches | Early exits | Note |
 |---|---|---|---|---|---|
-| 2026-09-18 | 116 | 3 | 10 | 0 | first detection |
+| 2026-09-18 | 49 | 5 | 7 | 3 | first detection |
+| 2026-12-27 | 49 | 5 | 7 | 3 | unchanged: the file moved as it was (#1470) |
 
 ## What the tool found
 
-The body is **116 lines**, 1.9x the 60-line ceiling at which `/analyze-clean-code` says a function must be refactored.
+The body reaches **nesting depth 5**, 1.2x the depth at which `/analyze-clean-code` says a function must be refactored. Depth, not length, is the dominant defect here: at depth 5 a reader tracking one branch is holding 4 enclosing conditions that the indentation alone no longer makes visible.
 
-The function carries **10 branch or match lines** and **0 early exits**
-(`return` / `?`). Its file is 307 lines total, 307 of them production, with **no `#[cfg(test)]` block**, across 5 functions.
+The function carries **7 branch or match lines** and **3 early exits**
+(`return` / `?`). Its file is 66 lines total, 66 of them production, with **no `#[cfg(test)]` block**, across 0 functions.
 
-**How this was found.** `/jev-restructuring` ranked it 71 of 3,503 production units by
+**How this was found.** `/jev-restructuring` ranked it 64 of 3,503 production units by
 semantic shape (Jev classified it `tangled_dispatch`). That ranking is **targeting only** and appears
 in no metric above — every number in this record comes from a structural scan and can be re-derived
 without an API call.
@@ -34,7 +36,7 @@ With no unit test in the file, nothing catches a behaviour change made while res
 
 ## What would close it
 
-Bring it under the `/analyze-clean-code` thresholds — length 116 > 60; parameters 6 > 5 — by `extract_method`
+Bring it under the `/analyze-clean-code` thresholds — nesting 5 > 4 — by `extract_method`
 along the branch structure. Anchor with `tddy-tools restructure anchors`, never by hand, then prove
 the seam with `restructure check --deep` against a warm index (`./run-index-daemon`).
 
