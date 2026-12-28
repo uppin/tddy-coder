@@ -12502,6 +12502,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-build-whole"
+version = "0.1.0"
+dependencies = [
+ "tddy-build",
+ "tddy-build-buildroot",
+ "tddy-build-docker",
+ "tddy-build-qemu",
+ "tddy-build-rust",
+ "tddy-build-typescript",
+ "tddy-fs-testing",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-changeset"
 version = "0.1.0"
 dependencies = [

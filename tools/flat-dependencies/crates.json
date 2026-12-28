@@ -88,6 +88,11 @@
       "class": "contract",
       "note": "The build protocol of tddy-build: the generated proto types (BuildAction, FileSet, OutputDecl and the cache types) and their serde converters \u2014 the contract part that owns the build script, which an :api cannot have."
     },
+    "tddy-build-whole": {
+      "path": "packages/tddy-build/whole",
+      "class": "wiring_tests_only",
+      "note": "The build plugins' example_* acceptance tests, which execute real builds: they drive the real tddy-build engine (graph, executor, action cache) with each plugin registered, over the fixtures under examples/."
+    },
 
     "tddy-build-buildroot": {
       "path": "packages/tddy-build-buildroot",
