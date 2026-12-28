@@ -59,6 +59,14 @@ fn a_restructure_run_in(workspace: &Path) -> Command {
     run.current_dir(workspace);
     run.env_remove("TDDY_INDEX_SOCKET");
     run.env_remove("TDDY_SOCKET");
+    // `restructure` resolves its git at the entry point. Under Bazel the stub git is named relative
+    // to the test's working directory, and the child starts in `workspace`.
+    if let Some(git) = std::env::var_os("TDDY_GIT_BIN") {
+        run.env(
+            "TDDY_GIT_BIN",
+            tddy_workspace_bins::absolute_program(&git.to_string_lossy()),
+        );
+    }
     run.arg("restructure");
     run
 }
