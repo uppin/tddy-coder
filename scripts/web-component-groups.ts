@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "./real-git";
-import { affectedPackages, readWorkspace } from "./web-affected";
+import { affectedPackages, COMPONENT_TEST_INPUTS, GLOBAL_INPUTS, readWorkspace } from "./web-affected";
 
 /** Specs of one package that run in one Cypress process. */
 export type SpecGroup = { package: string; index: number; specs: string[] };
@@ -37,7 +37,7 @@ export function componentTestGroups(specs: string[]): SpecGroup[] {
   return groups;
 }
 
-/** How many jobs of the check `Web tests` run the groups. */
+/** How many jobs `Web test shard` run the groups. */
 export const COMPONENT_SHARDS = 4;
 
 /** The groups of each shard: every group in one of them, and about as many specs in each. */
@@ -120,7 +120,7 @@ export function plan(argv: readonly string[], root: string): string {
   const workspace = readWorkspace(root);
   const affected = all
     ? new Set(workspace.packages.map((pkg) => pkg.name))
-    : affectedPackages(changedFiles(root, values.get("--base")!, values.get("--head")!), workspace);
+    : affectedPackages(changedFiles(root, values.get("--base")!, values.get("--head")!), workspace, [...GLOBAL_INPUTS, ...COMPONENT_TEST_INPUTS]);
   const groups = componentTestGroups(componentSpecs(root));
   return `shards=[${shardsToRun(groups, affected).join(", ")}]`;
 }

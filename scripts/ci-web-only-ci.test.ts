@@ -69,14 +69,15 @@ describe("web-only CI wiring", () => {
     expect(ci).toMatch(/echo_server[\s\S]{0,200}release-set|release-set[\s\S]{0,200}echo_server/);
   });
 
-  test("docs-only runs skip Web build and the test shards but keep Web lint", () => {
+  test("docs-only runs skip Web build and every web test job but keep Web lint", () => {
     // Given
     const web = workflow("web.yml");
     const bazelWeb = workflow("bazel-web.yml");
 
     // Then — both are Bazel checks, and no docs-only condition holds `Web lint` back
     expect(web.jobs.build).toBeUndefined();
-    expect(web.jobs.tests?.if ?? "").toContain("docs-only");
+    expect(web.jobs["rust-backed"]?.if ?? "").toContain("docs-only");
+    expect(bazelWeb.jobs["web-test-shard"]?.if ?? "").toContain("docs-only");
     expect(web.jobs.lint).toBeUndefined();
     expect(bazelWeb.jobs["web-lint"]?.if ?? "").not.toContain("docs-only");
     expect(bazelWeb.jobs["web-build"]?.if ?? "").toContain("docs-only");

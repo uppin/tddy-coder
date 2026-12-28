@@ -34,7 +34,8 @@ describe("the groups of component specs", () => {
     expect(Number(starlark![1])).toBe(GROUP_SIZE);
   });
 
-  test("hold every spec exactly once", () => {    const plain = specs().filter((spec) => !NEEDS_RUST.includes(packageOf(spec)));
+  test("hold every spec exactly once", () => {
+    const plain = specs().filter((spec) => !NEEDS_RUST.includes(packageOf(spec)));
 
     expect(plain.length).toBeGreaterThan(400);
     expect(componentTestGroups(plain).flatMap((group) => group.specs).sort()).toEqual(plain);

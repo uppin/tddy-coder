@@ -203,6 +203,8 @@ jobs:
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       # The diff needs history: the base commit of a pull request is not on the shallow clone.
       - uses: actions/checkout@v7
@@ -231,7 +233,8 @@ jobs:
   web-test-shard:
     name: Web test shard ${{ matrix.shard }} of 4
     needs: [gate, component-tests-plan]
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
+    # An empty matrix is an error, so a change that reaches no component group starts no job.
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only' && needs.component-tests-plan.outputs.shards != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -262,7 +265,7 @@ jobs:
       # The entry of `Web tests` on master holds the downloads and the code of every package; the
       # entry of this shard on master holds what its groups built; the entry of this pull request's
       # earlier run holds what only its change built.
-      - name: Take the downloads and results of master
+      - name: Take the results of master
         uses: actions/cache/restore@v6
         with:
           path: &cached |
@@ -271,17 +274,24 @@ jobs:
           key: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-master-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-master-
 
+      - name: Note what master's entry holds
+        run: |
+          mkdir -p ~/.cache/bazel-disk-cache ~/.cache/bazel-repository-cache
+          find ~/.cache/bazel-disk-cache ~/.cache/bazel-repository-cache -type f -print0 > "$RUNNER_TEMP/of-master"
+
       - name: Take the results of this shard on master
         uses: actions/cache/restore@v6
         with:
           path: *cached
+          key: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-shard-${{ matrix.shard }}-master-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-shard-${{ matrix.shard }}-master-
 
-      - name: Take the results of this pull request's earlier shards
-        if: github.event_name == 'pull_request'
+      - name: Take the results of this shard on this branch
+        if: steps.cache.outputs.branch != 'master'
         uses: actions/cache/restore@v6
         with:
           path: *cached
+          key: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-shard-${{ matrix.shard }}-${{ steps.cache.outputs.branch }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-shard-${{ matrix.shard }}-${{ steps.cache.outputs.branch }}-
 
       # Only the packages that declare component groups are loaded: `//...` would resolve every Rust
@@ -293,7 +303,8 @@ jobs:
           set -euo pipefail
           mapfile -t targets < <(bun scripts/web-component-groups.ts targets --shard "${{ matrix.shard }}")
           if [ "${#targets[@]}" -eq 0 ]; then echo "no groups in this shard" >&2; exit 0; fi
-          scripts/bazel-run.sh test --keep_going --run_under=/usr/bin/env --local_test_jobs=2 "${targets[@]}"
+          scripts/bazel-run.sh test --keep_going --run_under=/usr/bin/env --repo_contents_cache= \
+            --local_test_jobs=2 "${targets[@]}"
 
       # Bazel keeps the reports outside the checkout, where the action does not look.
       - name: Collect the test reports
@@ -312,6 +323,12 @@ jobs:
           annotate_only: true
           detailed_summary: true
 
+      # The shard's own entry holds what master's entry of `Web tests` does not: every run restores
+      # that one first.
+      - name: Leave out what master's entry holds
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        run: xargs -0 rm -f < "$RUNNER_TEMP/of-master"
+
       - name: Size of the cache
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
         run: du -sh ~/.cache/bazel-disk-cache ~/.cache/bazel-repository-cache
@@ -327,7 +344,7 @@ jobs:
     name: Drop superseded results
     needs: [web-tests, web-test-shard]
     if: >-
-      ${{ !cancelled() && needs.web-tests.result != 'skipped' && needs.web-test-shard.result != 'skipped'
+      ${{ !cancelled() && needs.web-tests.result != 'skipped'
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -40,7 +40,22 @@ export const GLOBAL_INPUTS: readonly string[] = [
   "bunfig.toml",
   "flake.nix",
   "flake.lock",
-  // The npm packages and the rules the web packages build and test with under Bazel.
+  ".github/workflows/web.yml",
+  ".github/workflows/storybook.yml",
+  ".github/workflows/build-gate.yml",
+  "scripts/web-affected.ts",
+  "scripts/web-ci.ts",
+  // Every package's vite.config.ts pre-bundles through it.
+  "scripts/vite-prebundle.ts",
+  // Every package's boundary rule test runs it.
+  "scripts/web-package-boundary.ts",
+];
+
+/**
+ * What the component tests are built from under Bazel, beside the global inputs. The Storybook is
+ * built without it, so it is a list of its own.
+ */
+export const COMPONENT_TEST_INPUTS: readonly string[] = [
   "MODULE.bazel",
   ".bazelrc",
   ".bazelversion",
@@ -49,17 +64,8 @@ export const GLOBAL_INPUTS: readonly string[] = [
   "bazel/web-bundle-driver.mjs",
   "bazel/web-component-driver.mjs",
   ".github/workflows/bazel-web.yml",
-  ".github/workflows/web.yml",
-  ".github/workflows/storybook.yml",
-  ".github/workflows/build-gate.yml",
-  "scripts/web-affected.ts",
-  "scripts/web-ci.ts",
-  // The scripts that deal the component specs to groups and shards.
+  // It deals the specs to groups and shards.
   "scripts/web-component-groups.ts",
-  // Every package's vite.config.ts pre-bundles through it.
-  "scripts/vite-prebundle.ts",
-  // Every package's boundary rule test runs it.
-  "scripts/web-package-boundary.ts",
 ];
 
 /** The subset of a `package.json` this script reads. */
@@ -84,8 +90,9 @@ export function readWorkspace(root: string): Workspace {
 export function affectedPackages(
   changedFiles: readonly string[],
   workspace: Workspace,
+  globalInputs: readonly string[] = GLOBAL_INPUTS,
 ): Set<string> {
-  if (changedFiles.some((file) => GLOBAL_INPUTS.includes(file))) {
+  if (changedFiles.some((file) => globalInputs.includes(file))) {
     return new Set(workspace.packages.map((pkg) => pkg.name));
   }
 
