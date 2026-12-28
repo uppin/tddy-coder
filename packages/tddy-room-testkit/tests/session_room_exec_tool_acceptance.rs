@@ -235,6 +235,7 @@ impl FacilitatingDaemon {
         let rooms = HubSessionRooms::new(hub.clone());
         let reach = HubSessionReach::new(hub.clone(), config.clone(), Arc::clone(&rooms));
         let service = DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
             resolver,
             sessions.path().to_path_buf(),
@@ -249,9 +250,8 @@ impl FacilitatingDaemon {
                 ),
             ),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-                tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
-                    tddy_fs_testing::DiskFs,
-                )),
+                &tddy_fs_testing::disk_fs(),
+                tddy_actions::testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", &claude_stub)],
             ),
         )
