@@ -12,7 +12,10 @@
 //! are published on the host's bus as the daemon's publish sites publish them; the orchestrator's
 //! calls are the real exec-tool calls its tddy-tools makes.
 //!
-//! Feature: docs/ft/daemon/1-WIP/PRD-2026-11-17-session-watch-monitor.md
+//! Feature: docs/ft/daemon/project-concept.md § Watching sessions — the delivery, waiting and
+//! wake sections; docs/ft/daemon/changelog/2026-11-17-watch-monitor.md — the stream lease and
+//! what the lapse returns (an unacknowledged event is handed once, by whichever of the wake or
+//! a tool answer acts first).
 
 mod support;
 
