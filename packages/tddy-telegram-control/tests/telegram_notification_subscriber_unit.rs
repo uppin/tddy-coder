@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 use async_trait::async_trait;
 use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
 use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
-use tddy_session_lifecycle::session_notifications::{
+use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_telegram_control::telegram_notifier::{

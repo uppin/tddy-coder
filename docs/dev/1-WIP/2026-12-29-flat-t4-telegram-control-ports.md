@@ -71,11 +71,18 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
+- Resumed 2026-12-29 after the first worker died on API quota (429) mid-flight: the remote carried only pass 1 + the contract; the implementation was salvaged from its retained worktree by classification against `master`, not copied blind (below).
+- Rebased by hand onto `0211b7170` (#1570 landed, so the `## Dependencies` sequencing fact is satisfied): the two contract commits replayed cleanly; the salvage was then taken as the diff against `master`, so the #1570 delta already upstream dropped out instead of being re-applied.
+- Salvage rule: a salvaged file counts only where it differs from `master` and serves a `## Plan` clause. Everything identical to `master` (the #1570 fallout, the P119/P254/T22/T44/T55 row deletions) was discarded; the telegram ports, adapters, repointed callers, test doubles and the three moved suites were kept after checking each against the operation it replaces (e.g. `close_session_room` was `rooms.close(id.trim())` verbatim; the identity port's body is the old `telegram_git_environment` body verbatim).
+- `LastDeliveredPerSession` moved into `telegram_session_subscriber.rs` verbatim and out of `tddy-session-activity`, per `## Responsibility` (the chat-side state stays in this crate); its one remaining mention is prose in that crate's docs, corrected at wrap.
+- `tddy-daemon`'s BUILD gained `//packages/tddy-projects/api:api`: the new `telegram_ports` adapter names `tddy_projects_api::api::ProjectData`, and every other crate naming that api lists the edge (not in the changeset's edge list because the daemon already depended on the implementation; the api edge is the same class the changeset allows itself).
+- The new wiring-tests member's `Cargo.lock` stanza was written by hand per [bazel.md](../../guides/bazel.md) and `bun scripts/cargo-lock.ts` is green on the staged tree (it reads members through `git ls-files`, so it only sees the new member once staged).
+- Docs are not wrapped yet: `/pr-wrap` follows CI green, because no Rust was compiled locally (the worker contract forbids it) and wrapping first would delete this plan before its builds have spoken. `#forcebuild` withheld per the CI cap; the orchestrator triggers the builds.
 
 ## TODO
 
 - [x] Record initial discovery (companion file)
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
+- [x] `/green`: implement per `## Plan` (see `## Decisions` — resumed after the first worker died on API quota; local checks in the PR, builds/tests on CI)
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)

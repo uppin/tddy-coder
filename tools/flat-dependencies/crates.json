@@ -924,6 +924,11 @@
       "class": "deep_module",
       "note": "The Telegram control plane: inbound session control, the session watcher, and Telegram's notification and presenter-event sinks"
     },
+    "tddy-telegram-control-whole-wiring-tests": {
+      "path": "packages/tddy-telegram-control/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-telegram-control that build a real DaemonSessionHost or resolve a real session identity, which the control plane's own tests may not name (no product code)"
+    },
     "tddy-terminal-rpc": {
       "path": "packages/tddy-terminal-rpc",
       "class": "deep_module",

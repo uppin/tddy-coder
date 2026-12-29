@@ -12,10 +12,12 @@
 //!
 //! It holds the chat-side state ([`active_elicitation`], [`telegram_tracked_session`],
 //! [`elicitation`], [`telegram_github_link`]) and sits between `tddy-telegram` (the transport) and
-//! [`tddy_session_lifecycle`] (the sessions it controls), because it needs both and each of them
-//! would close a cycle by holding it. No session crate names this crate or `tddy-telegram`: they
-//! reach Telegram only through `tddy_daemon_kernel::operator_channel::OperatorChannel`, which
-//! `tddy-daemon`'s `runtime` installs.
+//! the sessions it controls, which it reaches only through the ports in its own interface
+//! ([`api`]: the session catalog, the presenter ports, the project registry and the session
+//! identity), because it needs both and each of them would close a cycle by holding it. No
+//! session crate names this crate or `tddy-telegram`: they reach Telegram only through
+//! `tddy_daemon_kernel::operator_channel::OperatorChannel`, which `tddy-daemon`'s `runtime`
+//! installs.
 //!
 //! [`TelegramDaemonHooks`]: telegram_session_subscriber::TelegramDaemonHooks
 

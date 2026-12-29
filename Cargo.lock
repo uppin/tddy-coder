@@ -15936,6 +15936,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-telegram-control-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "pretty_assertions",
+ "serde",
+ "serde_yaml",
+ "tddy-actions",
+ "tddy-agent-launch",
+ "tddy-coding-agent-specs",
+ "tddy-core",
+ "tddy-daemon-kernel",
+ "tddy-discovery",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-git-exec-contract",
+ "tddy-host-service",
+ "tddy-projects",
+ "tddy-rpc",
+ "tddy-sandbox-testing",
+ "tddy-service-interface",
+ "tddy-session-activity",
+ "tddy-session-lifecycle",
+ "tddy-spawn",
+ "tddy-telegram-control",
+ "tddy-testing-commons",
+ "tddy-workspace-bins",
+ "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-terminal-rpc"
 version = "0.1.0"
 dependencies = [

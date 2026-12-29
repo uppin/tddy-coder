@@ -479,41 +479,6 @@ pub fn notification_for_presenter_event(
     })
 }
 
-/// Per-session dedupe of already-delivered notification text.
-///
-/// The bus publishes every reported status so an indicator can stay alive; a subscriber that turns
-/// each one into a message must suppress the repeats itself. Keyed by session so two sessions
-/// reporting the same thing are two notifications, not one.
-///
-/// `pub` rather than the `pub(crate)` it carried inside `tddy-daemon`: what needs it is the
-/// Telegram operator channel, which lives in `tddy-telegram-control` and keeps one per daemon on
-/// its hooks. A crate boundary runs between the two.
-#[derive(Default)]
-pub struct LastDeliveredPerSession {
-    last: StdMutex<HashMap<String, String>>,
-}
-
-impl LastDeliveredPerSession {
-    /// Records `text` as the session's most recent delivery and answers whether it differs from
-    /// the one before it — i.e. whether this notification is worth sending.
-    pub fn record_and_is_new(&self, session_id: &str, text: &str) -> bool {
-        let mut last = match self.last.lock() {
-            Ok(g) => g,
-            Err(poisoned) => {
-                // A poisoned dedupe map would otherwise suppress every later notification for
-                // every session; recovering it costs at most one repeated message.
-                log::warn!(
-                    target: "tddy_daemon::session_notifications",
-                    "notification dedupe map was poisoned; recovering it"
-                );
-                poisoned.into_inner()
-            }
-        };
-        let previous = last.insert(session_id.to_string(), text.to_string());
-        previous.as_deref() != Some(text)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

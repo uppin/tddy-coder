@@ -6,9 +6,9 @@
 //! `docs/ft/daemon/session-notifications.md` (FR2, FR3, FR7).
 //!
 //! Neither loop that feeds the channel is here. The presenter observer — connect, stream, publish
-//! to the notification bus — runs whether or not Telegram is configured, so it lives in
-//! `tddy_session_activity::presenter_observer_task`; the bus registers the channel through
-//! `tddy_session_activity::session_notifications::OperatorChannelSubscriber`.
+//! to the notification bus — runs whether or not Telegram is configured, so it lives behind the
+//! interface's presenter-observer port; the bus registers the channel through its own
+//! operator-channel subscriber.
 //!
 //! The module keeps its name from before the observer loop left it; it subscribes to nothing
 //! itself.
@@ -25,14 +25,46 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_service_interface::gen::ServerMessage;
-use tddy_session_activity::session_notifications::LastDeliveredPerSession;
 
 use crate::agent_notification_telegram::AgentNotificationTelegram;
 use crate::question_alert::QuestionAlert;
 use crate::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
-use tddy_session_lifecycle::config::DaemonConfig;
+use tddy_daemon_kernel::config::DaemonConfig;
 
 pub use crate::api::PENDING_QUESTION_ALERT_GRACE_PERIOD;
+
+/// Per-session dedupe of already-delivered notification text.
+///
+/// The bus publishes every reported status so an indicator can stay alive; a subscriber that
+/// turns each one into a message must suppress the repeats itself. Keyed by session so two
+/// sessions reporting the same thing are two notifications, not one. The chat-side state is
+/// this crate's own: it lived in the session-activity crate when the bus and the channel
+/// were one daemon, and stays with the channel that reads it.
+#[derive(Default)]
+pub struct LastDeliveredPerSession {
+    last: StdMutex<HashMap<String, String>>,
+}
+
+impl LastDeliveredPerSession {
+    /// Records `text` as the session's most recent delivery and answers whether it differs
+    /// from the one before it — i.e. whether this notification is worth sending.
+    pub fn record_and_is_new(&self, session_id: &str, text: &str) -> bool {
+        let mut last = match self.last.lock() {
+            Ok(g) => g,
+            Err(poisoned) => {
+                // A poisoned dedupe map would otherwise suppress every later notification
+                // for every session; recovering it costs at most one repeated message.
+                log::warn!(
+                    target: "tddy_daemon::session_notifications",
+                    "notification dedupe map was poisoned; recovering it"
+                );
+                poisoned.into_inner()
+            }
+        };
+        let previous = last.insert(session_id.to_string(), text.to_string());
+        previous.as_deref() != Some(text)
+    }
+}
 
 /// Shared handles for Telegram + watcher; installed as the daemon's operator channel, and used by
 /// the Telegram-started spawn path the same way.

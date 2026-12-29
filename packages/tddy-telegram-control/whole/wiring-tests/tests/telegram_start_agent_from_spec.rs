@@ -18,6 +18,8 @@
 mod in_memory_sender;
 #[path = "support/outbound_messages.rs"]
 mod outbound_messages;
+#[path = "support/telegram_ports.rs"]
+mod telegram_ports;
 
 use in_memory_sender::InMemoryTelegramSender;
 use outbound_messages::collect_outbound_messages;
@@ -389,7 +391,10 @@ impl AWorldBuilder {
             elicitation_select_options: Default::default(),
             elicitation_multi_select_meta: Default::default(),
             pending_elicitation_other: Default::default(),
-            cli_manager: manager,
+            projects: telegram_ports::RealProjectRegistry::new(tddy_fs_testing::disk_fs()),
+            identity: telegram_ports::RealSessionIdentity::new(tddy_fs_testing::disk_fs()),
+            presenter_intent: Arc::new(telegram_ports::RealPresenterIntent),
+            presenter_observer: Arc::new(telegram_ports::RealPresenterObserver),
             fs: tddy_fs_testing::disk_fs(),
         });
         let registry = coding_agents
@@ -405,6 +410,10 @@ impl AWorldBuilder {
             tddy_fs_testing::disk_fs(),
         )
         .with_coding_agents(registry)
+        .with_session_catalog(telegram_ports::RealSessionCatalog::new(
+            tddy_fs_testing::disk_fs(),
+            Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+        ))
         .with_session_starter(Arc::new(HostSessionStarter::new(Arc::clone(&host))));
 
         World {

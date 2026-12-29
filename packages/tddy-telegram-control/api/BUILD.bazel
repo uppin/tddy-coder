@@ -2,5 +2,11 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
     crate_name = "tddy_telegram_control",
-    deps = ["//packages/tddy-telegram/api:api"],
+    crates = ["anyhow"],
+    proc_macro_crates = ["async-trait"],
+    deps = [
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-projects/api:api",
+        "//packages/tddy-telegram/api:api",
+    ],
 )
