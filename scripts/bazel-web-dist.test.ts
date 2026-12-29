@@ -7,7 +7,7 @@ import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
 
 /**
  * `scripts/bazel-web-dist.sh` builds //packages/tddy-web:dist with Bazel and stages a writable copy
- * of the bundle, so `./release --desktop` and `publish.sh --build` need neither nix nor bun, and
+ * of the bundle, so `./release` (unless --headless) needs neither nix nor bun, and
  * `./install` keeps reading packages/tddy-web/dist.
  */
 
@@ -130,13 +130,13 @@ describe("bazel-web-dist.sh", () => {
 });
 
 describe("what a release calls", () => {
-  test("./release --desktop and publish.sh --build stage the bundle with this script, and run no bun", () => {
+  test("./release stages the bundle with this script and runs no bun; publish.sh takes it from ./release", () => {
     // Given
     const codeOf = (path: string) => readFileSync(join(ROOT, path), "utf8").replace(/^\s*#.*$/gm, "");
 
     // Then
     expect(codeOf("release")).toContain("scripts/bazel-web-dist.sh");
-    expect(codeOf("publish.sh")).toContain("scripts/bazel-web-dist.sh");
+    expect(codeOf("publish.sh")).not.toContain("scripts/bazel-web-dist.sh");
     expect(codeOf("release")).not.toContain("bun run build");
     expect(codeOf("publish.sh")).not.toContain("bun run build");
   });

@@ -3,7 +3,7 @@
 #
 #   scripts/bazel-web-dist.sh --out packages/tddy-web/dist
 #
-# `./release --desktop` and `publish.sh --build` call it, so a release needs neither nix nor bun to
+# `./release` calls it (unless --headless), so a release needs neither nix nor bun to
 # build the bundle: Bazel runs Vite itself (bazel/web.bzl). `./install` and the packaging read the
 # bundle from packages/tddy-web/dist, and the copy replaces what is there only after the build
 # succeeded.
