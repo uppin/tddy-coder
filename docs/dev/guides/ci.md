@@ -779,7 +779,7 @@ is far more headroom than the VM legs need.)
 
 ### Two traps this workflow guards against
 
-**KVM is optional to the code and mandatory in practice.** `VmAccel::host_default()`
+**KVM is optional to the code and mandatory in practice.** `tddy_vm::host_default_accel()`
 falls back to `Tcg` when `/dev/kvm` cannot be *opened* — and `/dev/kvm` on a
 GitHub runner is `root:kvm 0660`, visible but not openable. That fallback is
 correct but roughly an order of magnitude slower, which would blow the suite's
