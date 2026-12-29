@@ -266,7 +266,8 @@ pub fn accounts_service_over(
     config: &DaemonConfig,
     coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
 ) -> AccountsServiceImpl<SessionVaultAccountStore> {
-    let linking_provider = tddy_daemon_auth::github_account_linking_provider(config);
+    let linking_provider =
+        tddy_daemon_auth::github_account_linking_provider(config, &tddy_github::RealGitHubAuthPort);
     let store = Arc::new(SessionVaultAccountStore::new(
         Arc::clone(vaults) as Arc<dyn tddy_credentials::CredentialVaults>,
         subject_of.clone(),

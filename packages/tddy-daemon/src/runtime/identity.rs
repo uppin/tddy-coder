@@ -98,6 +98,7 @@ impl Identity {
                 vaults: Arc::clone(v) as Arc<dyn CredentialVaults>,
                 unlock_throttle: Arc::clone(&unlock_throttle) as Arc<dyn UnlockGate>,
             }),
+            &tddy_github::RealGitHubAuthPort,
         )?;
 
         // The room-JWT mint the web UI joins rooms through. Gated on the same session token as every

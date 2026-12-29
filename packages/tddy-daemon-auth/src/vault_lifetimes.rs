@@ -32,7 +32,7 @@ use std::time::Duration;
 
 use tddy_credentials_api::api::{CredentialVaults, PENDING_LOGIN_LIFETIME};
 use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};
-use tddy_github::REFRESH_TOKEN_TTL;
+use tddy_github_api::api::REFRESH_TOKEN_TTL;
 
 use crate::auth::{github_provider_kind, probe_writable_on};
 use crate::signing_key::auth_storage_looser_than_owner_only_on;

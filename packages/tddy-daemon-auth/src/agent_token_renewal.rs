@@ -1,6 +1,6 @@
 //! Renewing a session agent's own token before it runs out.
 //!
-//! An agent's token lives [`tddy_github::AGENT_TOKEN_TTL`] and the agent holds no refresh token.
+//! An agent's token lives [`tddy_github_api::api::AGENT_TOKEN_TTL`] and the agent holds no refresh token.
 //! Before this existed, an agent that outlived one TTL lost every `tddy-tools` call at once. An
 //! orchestrator has no shell, so it had no way out (session `01a20f10`, 2026-11-27). Its
 //! `tddy-tools --mcp` now renews the token over the daemon socket while it is still valid.
@@ -12,7 +12,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tddy_github::{SessionTokenError, TokenKind, TokenPrincipal, AGENT_TOKEN_TTL};
+use tddy_github_api::api::{SessionTokenError, TokenKind, TokenPrincipal, AGENT_TOKEN_TTL};
 
 use crate::signing_key::SessionTokens;
 
@@ -92,7 +92,7 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use tddy_github::{GitHubUser, SessionTokenVerifier};
+    use tddy_github_api::api::{GitHubUser, SessionTokenVerifier};
 
     use super::*;
     use crate::signing_key::{DaemonSigningKey, StandaloneKeyDirectory};

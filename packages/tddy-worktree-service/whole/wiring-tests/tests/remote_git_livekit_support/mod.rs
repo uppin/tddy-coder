@@ -269,6 +269,7 @@ async fn a_served_project_inner(
         "127.0.0.1",
         0,
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &tddy_github::RealGitHubAuthPort,
     )
     .expect("auth must build");
     let user_resolver: UserResolver = session.user_resolver.clone();

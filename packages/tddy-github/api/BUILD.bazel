@@ -6,6 +6,7 @@ tddy_rust_api(
         "serde_json",
     ],
     deps = [
+        "//packages/tddy-credentials/api:api",
         "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-rpc",
         "//packages/tddy-session-store/api:api",

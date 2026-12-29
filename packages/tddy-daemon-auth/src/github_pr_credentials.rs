@@ -81,7 +81,7 @@ pub fn retained_github_token(
     };
     vault
         .get(
-            &ProviderId::new(tddy_github::GITHUB_PROVIDER),
+            &ProviderId::new(tddy_github_api::api::GITHUB_PROVIDER),
             &AccountId::new(login),
         )
         .map(|record| record.map(|record| record.secret.expose().to_string()))

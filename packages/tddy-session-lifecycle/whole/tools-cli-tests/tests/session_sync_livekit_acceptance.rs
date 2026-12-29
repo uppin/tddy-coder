@@ -234,6 +234,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
         "127.0.0.1",
         0,
         std::sync::Arc::new(tddy_fs::DiskFs),
+        &tddy_github::RealGitHubAuthPort,
     )
     .expect("the daemon's auth must build");
     let user_resolver: UserResolver = session.user_resolver.clone();

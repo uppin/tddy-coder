@@ -3,7 +3,7 @@
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
-use tddy_github::{GitHubUser, SessionTokenSigner};
+use tddy_github_api::api::{GitHubUser, SessionTokenSigner};
 use tddy_rpc::{Request, Response, ServiceEntry, Status};
 use tddy_service::proto::local_token::{
     LocalTokenService as LocalTokenServiceTrait, MintLocalTokenRequest, MintLocalTokenResponse,

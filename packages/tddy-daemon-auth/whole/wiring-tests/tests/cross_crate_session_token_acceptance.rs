@@ -145,20 +145,32 @@ fn a_daemon_serving_a_common_room() -> (DaemonConfig, tempfile::TempDir) {
 }
 
 fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
-    build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
-        .expect("a configured daemon builds its auth entries")
-        .entries
-        .into_iter()
-        .find(|entry| entry.name == "auth.AuthService")
-        .expect("auth.AuthService is one of the entries")
+    build_auth_entries(
+        config,
+        "127.0.0.1",
+        8080,
+        tddy_fs_testing::disk_fs(),
+        &tddy_github::RealGitHubAuthPort,
+    )
+    .expect("a configured daemon builds its auth entries")
+    .entries
+    .into_iter()
+    .find(|entry| entry.name == "auth.AuthService")
+    .expect("auth.AuthService is one of the entries")
 }
 
 /// `token.TokenService`, gated by the identity function this crate produced.
 fn the_web_mint(config: &DaemonConfig) -> ServiceEntry {
-    let user_resolver = build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
-        .expect("a configured daemon builds its auth entries")
-        .user_resolver
-        .expect("a configured daemon has an identity function");
+    let user_resolver = build_auth_entries(
+        config,
+        "127.0.0.1",
+        8080,
+        tddy_fs_testing::disk_fs(),
+        &tddy_github::RealGitHubAuthPort,
+    )
+    .expect("a configured daemon builds its auth entries")
+    .user_resolver
+    .expect("a configured daemon has an identity function");
     build_token_service_entry(
         config,
         Some(&user_resolver),
