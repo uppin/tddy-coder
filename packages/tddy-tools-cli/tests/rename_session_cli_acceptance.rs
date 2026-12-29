@@ -120,11 +120,6 @@ impl Drop for AnAgentToolSocket {
     }
 }
 
-/// `tddy-tools` with none of the session environment inherited from whoever runs this suite, run
-/// from the system temp directory so no session is resolved in place of the environment each test
-/// sets — a checkout that is itself a tddy session's worktree would otherwise reach that
-/// session's real daemon through the runner's own environment.
-
 /// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
 /// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
 fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
@@ -134,6 +129,10 @@ fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::pa
     tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
 }
 
+/// `tddy-tools` with none of the session environment inherited from whoever runs this suite, run
+/// from the system temp directory so no session is resolved in place of the environment each test
+/// sets — a checkout that is itself a tddy session's worktree would otherwise reach that
+/// session's real daemon through the runner's own environment.
 fn tddy_tools_without_a_session_environment() -> Command {
     let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_tddy-tools"

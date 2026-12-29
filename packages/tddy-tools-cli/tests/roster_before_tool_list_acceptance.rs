@@ -99,11 +99,6 @@ impl RpcService for DaemonThatNeverAnswers {
     }
 }
 
-/// Serve [`DaemonServingOneAgentLate`] on a fresh Unix socket, one endpoint per connection — the
-/// server opens a connection for the roster subscription of its own.
-///
-/// `tag` names the socket: the tests run in parallel, and two binding one path would collide.
-
 /// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
 /// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
 fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
@@ -113,6 +108,10 @@ fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::pa
     tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
 }
 
+/// Serve [`DaemonServingOneAgentLate`] on a fresh Unix socket, one endpoint per connection — the
+/// server opens a connection for the roster subscription of its own.
+///
+/// `tag` names the socket: the tests run in parallel, and two binding one path would collide.
 fn a_daemon_socket_serving_one_agent_late(
     tag: &str,
 ) -> (std::path::PathBuf, tokio::task::JoinHandle<()>) {

@@ -50,19 +50,27 @@ pub(super) fn prepare_jail_dirs(
     })
 }
 
+/// The context files a jail is served, resolved by the caller from the session's agent.
+pub(super) struct ServedContext<'a> {
+    /// The context-file allow-list: the agent's spec `context_globs`.
+    pub globs: &'a [String],
+    /// The agent's guidance files: its spec's `instructions.files`.
+    pub guidance_files: &'a [std::path::PathBuf],
+}
+
 pub(super) fn prepare_jail_context_dir(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
     context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
-    // The context-file allow-list the jail is served: its agent's spec `context_globs`,
-    // resolved by the caller from the session's type.
-    globs: &[String],
-    // The agent's guidance files: its spec's `instructions.files`.
-    guidance_files: &[std::path::PathBuf],
+    served: ServedContext<'_>,
     started_agents: &[tddy_core::SessionAgentRecord],
     worktree_path: &Path,
     context_dir: &Path,
 ) -> Result<(), Status> {
+    let ServedContext {
+        globs,
+        guidance_files,
+    } = served;
     let replacement_pairs = roster_replacement_pairs(started_agents);
     let replacement_refs: Vec<Vec<&str>> = replacement_pairs
         .iter()

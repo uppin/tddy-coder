@@ -212,17 +212,20 @@ impl LaunchSessions {
             worktree_path,
             agents,
             &context_dir,
-            &tddy_session_files::context_files::context_globs(
-                self.coding_agents
+            crate::jail_session_files::ServedContext {
+                globs: &tddy_session_files::context_files::context_globs(
+                    self.coding_agents
+                        .agents()
+                        .get(session_agent.kind.name)
+                        .map(|spec| spec.agent.context_globs.as_slice()),
+                ),
+                guidance_files: self
+                    .coding_agents
                     .agents()
                     .get(session_agent.kind.name)
-                    .map(|spec| spec.agent.context_globs.as_slice()),
-            ),
-            self.coding_agents
-                .agents()
-                .get(session_agent.kind.name)
-                .map(|spec| spec.agent.instructions.files.as_slice())
-                .unwrap_or(&[]),
+                    .map(|spec| spec.agent.instructions.files.as_slice())
+                    .unwrap_or(&[]),
+            },
         )?;
 
         // Re-wire the managed workflow of a managed session: the controller resumes at the goal

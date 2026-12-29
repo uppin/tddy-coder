@@ -13389,6 +13389,7 @@ dependencies = [
  "tddy-git-exec",
  "tddy-metrics",
  "tddy-rpc",
+ "tddy-sandbox-testing",
  "tddy-session-activity",
  "tddy-session-lifecycle",
  "tddy-spawn",

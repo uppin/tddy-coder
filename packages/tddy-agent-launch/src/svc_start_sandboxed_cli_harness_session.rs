@@ -245,17 +245,20 @@ impl LaunchSessions {
             &self.git_program()?,
             &*self.fs,
             &*self.sandbox_ports.context_dirs,
-            &tddy_session_files::context_files::context_globs(
-                self.coding_agents
+            crate::jail_session_files::ServedContext {
+                globs: &tddy_session_files::context_files::context_globs(
+                    self.coding_agents
+                        .agents()
+                        .get(kind.spec_id)
+                        .map(|spec| spec.agent.context_globs.as_slice()),
+                ),
+                guidance_files: self
+                    .coding_agents
                     .agents()
                     .get(kind.spec_id)
-                    .map(|spec| spec.agent.context_globs.as_slice()),
-            ),
-            self.coding_agents
-                .agents()
-                .get(kind.spec_id)
-                .map(|spec| spec.agent.instructions.files.as_slice())
-                .unwrap_or(&[]),
+                    .map(|spec| spec.agent.instructions.files.as_slice())
+                    .unwrap_or(&[]),
+            },
             &started_agents,
             &worktree_path,
             &dirs.context_dir,

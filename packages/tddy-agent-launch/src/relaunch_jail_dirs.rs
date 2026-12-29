@@ -1,3 +1,4 @@
+use crate::jail_session_files::ServedContext;
 use tddy_git_exec_contract::GitProgram;
 use tddy_session_agents::roster_replacement::roster_replacement_pairs;
 
@@ -44,12 +45,12 @@ pub(super) fn refresh_relaunch_context_dir(
     worktree_path: &Path,
     agents: &[tddy_core::SessionAgentRecord],
     context_dir: &Path,
-    // The context-file allow-list the jail is served: its agent's spec `context_globs`,
-    // resolved by the caller from the session's agent.
-    globs: &[String],
-    // The agent's guidance files: its spec's `instructions.files`.
-    guidance_files: &[std::path::PathBuf],
+    served: ServedContext<'_>,
 ) -> Result<(), Status> {
+    let ServedContext {
+        globs,
+        guidance_files,
+    } = served;
     let replacement_pairs = roster_replacement_pairs(agents);
     let replacement_refs: Vec<Vec<&str>> = replacement_pairs
         .iter()
