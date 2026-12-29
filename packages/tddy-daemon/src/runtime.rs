@@ -379,11 +379,24 @@ fn this_process_os_user() -> Option<String> {
     None
 }
 
+/// Select `ring` as this process's rustls crypto provider, once.
+///
+/// The workspace compiles two providers into rustls (`ring` through the LiveKit/VNC stack,
+/// `aws-lc-rs` through reqwest and ironrdp), and rustls panics rather than choose between
+/// them the first time anything builds a TLS config — a worker thread at startup, in the
+/// shipped binaries. `ring` is the provider the signal-TLS test pins for the same reason
+/// (`tddy-livekit/tests/signal_tls.rs`). An error means a provider is already installed,
+/// which is the goal.
+fn install_crypto_provider() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 /// Assemble the daemon described by `config` for the host named in `options`.
 pub async fn build(
     mut config: DaemonConfig,
     options: RuntimeOptions,
 ) -> anyhow::Result<DaemonRuntime> {
+    install_crypto_provider();
     // Apply env overrides (e.g. from .env loaded by web-dev) before anything reads the config.
     apply_env_overrides(&mut config);
     // Once per start: a key that still loads but no longer does anything.
@@ -419,6 +432,21 @@ pub async fn build(
 }
 
 pub use crate::runtime::telegram_wiring::split_room_hosting;
+
+#[cfg(test)]
+mod crypto_provider {
+    use super::*;
+
+    #[test]
+    fn installing_the_provider_leaves_a_process_default() {
+        // When the bootstrap's provider is installed (twice: it is once-per-process)
+        install_crypto_provider();
+        install_crypto_provider();
+
+        // Then rustls has a default to build TLS configs from, instead of panicking
+        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+    }
+}
 
 #[cfg(test)]
 mod data_dir {
