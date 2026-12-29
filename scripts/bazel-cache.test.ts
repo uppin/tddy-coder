@@ -34,7 +34,7 @@ describe("the retention of compiled results", () => {
     ];
 
     // Then
-    expect(resultsToDelete(caches, { openPullRequests: [7, 70], branches: [MASTER] }).map((c) => c.id).sort()).toEqual([1, 3]);
+    expect(resultsToDelete(caches, { isRunning: () => false, openPullRequests: [7, 70], branches: [MASTER] }).map((c) => c.id).sort()).toEqual([1, 3]);
   });
 
   describe("an entry of master that a newer one replaced", () => {
@@ -47,7 +47,7 @@ describe("the retention of compiled results", () => {
       entry(5, `${RESULTS}pr-7-50-1`, pull(7), "2026-12-27T11:00:00Z"),
     ];
     const deleted = (pullRequestRunSince?: string) =>
-      resultsToDelete(caches, { openPullRequests: [7], branches: [MASTER], pullRequestRunSince: pullRequestRunSince === undefined ? undefined : Date.parse(pullRequestRunSince) }).map(({ id }) => id).sort();
+      resultsToDelete(caches, { isRunning: () => false, openPullRequests: [7], branches: [MASTER], pullRequestRunSince: pullRequestRunSince === undefined ? undefined : Date.parse(pullRequestRunSince) }).map(({ id }) => id).sort();
 
     test("stays while a pull request's run is going that may have started from it", () => {
       expect(deleted("2026-12-27T11:30:00Z")).toEqual([1, 4]);
@@ -57,6 +57,34 @@ describe("the retention of compiled results", () => {
     test("goes when there is no such run", () => {
       expect(deleted("2026-12-27T12:30:00Z")).toEqual([1, 2, 4]);
       expect(deleted()).toEqual([1, 2, 4]);
+    });
+  });
+
+  describe("an entry of a run that is not finished", () => {
+    // Given: two runs of master at a time. The older commit's run compiled later, so its entry is the newer one.
+    const caches = [
+      entry(1, `${RESULTS}master-20-1`, MASTER, "2026-12-29T02:52:54Z"),
+      entry(2, `${RESULTS}master-10-1`, MASTER, "2026-12-29T02:57:32Z"),
+      entry(3, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-29T02:00:00Z"),
+      entry(4, `${RESULTS}pr-7-40-1`, pull(7), "2026-12-29T02:30:00Z"),
+    ];
+    const deleted = (...running: number[]) =>
+      resultsToDelete(caches, { isRunning: (run) => running.includes(run), openPullRequests: [7], branches: [MASTER] }).map(({ id }) => id).sort();
+
+    test("stays though a newer one replaced it, because its later jobs start from it", () => {
+      expect(deleted(20, 10)).toEqual([3]);
+      expect(deleted(30)).toEqual([1]);
+    });
+
+    test("goes once its run is finished", () => {
+      expect(deleted(10)).toEqual([1, 3]);
+    });
+
+    test("of master stays when the caches are too large", () => {
+      const doomed = (...running: number[]) => overTheLimit(caches, { limit: 3 * 3 * GIB, isRunning: (run) => running.includes(run) }).map(({ id }) => id);
+
+      expect(doomed(20)).toEqual([3]);
+      expect(doomed()).toEqual([1]);
     });
   });
 
@@ -75,7 +103,7 @@ describe("the retention of compiled results", () => {
       entry(8, web("b", "pr-7-40-1"), pull(7), "2026-12-27T12:00:00Z"),
     ];
     const deleted = (pullRequestRunSince?: string) =>
-      resultsToDelete(caches, { openPullRequests: [7], branches: [MASTER], pullRequestRunSince: pullRequestRunSince === undefined ? undefined : Date.parse(pullRequestRunSince) }).map(({ id }) => id).sort();
+      resultsToDelete(caches, { isRunning: () => false, openPullRequests: [7], branches: [MASTER], pullRequestRunSince: pullRequestRunSince === undefined ? undefined : Date.parse(pullRequestRunSince) }).map(({ id }) => id).sort();
 
     test("goes once master has one of its family under a newer hash", () => {
       expect(deleted()).toEqual([1, 3]);
@@ -102,7 +130,7 @@ describe("the retention of compiled results", () => {
     ];
 
     // Then
-    expect(resultsToDelete(caches, { openPullRequests: [8], branches: [MASTER] }).map((c) => c.id)).toEqual([1]);
+    expect(resultsToDelete(caches, { isRunning: () => false, openPullRequests: [8], branches: [MASTER] }).map((c) => c.id)).toEqual([1]);
   });
 
   test("keeps the newest entry of a branch, and none of a branch that is deleted", () => {
@@ -114,7 +142,7 @@ describe("the retention of compiled results", () => {
     ];
 
     // Then
-    expect(resultsToDelete(caches, { openPullRequests: [], branches: [MASTER, "refs/heads/ci/kept"] }).map((c) => c.id).sort()).toEqual([1, 3]);
+    expect(resultsToDelete(caches, { isRunning: () => false, openPullRequests: [], branches: [MASTER, "refs/heads/ci/kept"] }).map((c) => c.id).sort()).toEqual([1, 3]);
   });
 
   test("keeps the newest entry of each shard of a ref, and of the entry without a shard", () => {
@@ -130,7 +158,7 @@ describe("the retention of compiled results", () => {
     ];
 
     // Then
-    expect(resultsToDelete(caches, { openPullRequests: [7], branches: [MASTER] }).map((c) => c.id).sort()).toEqual([2, 5]);
+    expect(resultsToDelete(caches, { isRunning: () => false, openPullRequests: [7], branches: [MASTER] }).map((c) => c.id).sort()).toEqual([2, 5]);
   });
 
   test("the retention of the downloads leaves them alone", () => {
@@ -169,7 +197,7 @@ describe("the retention of compiled results", () => {
     test("an entry of master that a newer one replaced goes before any of a pull request", () => {
       const replaced = entry(7, `${RESULTS}master-10-1`, MASTER, "2026-12-20T10:30:00Z");
 
-      expect(overTheLimit([...caches, replaced], { limit: 18 * GIB, isRunning: () => true }).map(({ id }) => id)).toEqual([7]);
+      expect(overTheLimit([...caches, replaced], { limit: 18 * GIB, isRunning: (run) => run !== 10 }).map(({ id }) => id)).toEqual([7]);
       expect(overTheLimit([...caches, replaced], { limit: 17 * GIB, isRunning: () => false }).map(({ id }) => id)).toEqual([7, 4]);
     });
 
