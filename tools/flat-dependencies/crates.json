@@ -214,6 +214,11 @@
       "class": "deep_module",
       "note": "The daemon's identity boundary \u2014 GitHub OAuth, session tokens, the LiveKit token mint and the OAuth loopback tunnel. Extracted from tddy-daemon"
     },
+    "tddy-daemon-auth/whole/wiring-tests": {
+      "path": "packages/tddy-daemon-auth/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the auth token services that mint real room tokens through the daemon's minter, which the auth crate's own tests may not name (no product code)"
+    },
     "tddy-daemon-extensions": {
       "path": "packages/tddy-daemon-extensions",
       "class": "contract",
@@ -993,6 +998,11 @@
       "path": "packages/tddy-worktree-service",
       "class": "deep_module",
       "note": "The git worktrees a daemon serves \u2014 listing, cleaning, sizing, restoring and reading them \u2014 served as worktree.WorktreeService"
+    },
+    "tddy-worktree-service/whole/wiring-tests": {
+      "path": "packages/tddy-worktree-service/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the git relay over a real LiveKit room with the real token minter, which the worktree service's own tests may not name (no product code)"
     },
     "tddy-zed-extensions": {
       "path": "packages/tddy-zed-extensions",

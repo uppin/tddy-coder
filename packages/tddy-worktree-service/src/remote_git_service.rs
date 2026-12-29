@@ -76,7 +76,7 @@ pub fn local_only_pack_execution_resolver() -> PackExecutionResolver {
 }
 
 /// Largest payload carried in one `GitServerFrame`. Kept well under
-/// `tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES` (60 000) so a git frame is never chunk-framed —
+/// `tddy_livekit_api::api::MAX_CHUNK_FRAME_BYTES` (60 000) so a git frame is never chunk-framed —
 /// a lost chunk wedges the call with no error, and a pack stream is exactly the workload that
 /// would produce oversized frames.
 pub const MAX_GIT_FRAME_BYTES: usize = 32 * 1024;

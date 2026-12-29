@@ -512,7 +512,7 @@ fn keeps_the_frame_budget_below_the_livekit_chunking_threshold() {
     // and a single lost frame wedges the call with no error
     // When / Then
     assert!(
-        MAX_GIT_FRAME_BYTES < tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES,
+        MAX_GIT_FRAME_BYTES < tddy_livekit_api::api::MAX_CHUNK_FRAME_BYTES,
         "a git frame must never need chunk framing"
     );
 }

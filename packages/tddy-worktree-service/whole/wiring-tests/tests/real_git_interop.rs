@@ -164,7 +164,7 @@ fn incompressible_bytes(len: usize) -> Vec<u8> {
 /// *reports* is the rate, so the ceiling can be re-measured on demand instead of guessed at.
 ///
 /// Run: `LIVEKIT_TESTKIT_WS_URL=<url> scripts/bazel-run.sh test --config=livekit
-/// //packages/tddy-worktree-service:nonhermetic-test-real_git_interop --test_arg=--ignored`
+/// //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-real_git_interop --test_arg=--ignored`
 /// Size: `TDDY_REMOTE_GIT_THROUGHPUT_BYTES=157286400` for 150 MiB.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]

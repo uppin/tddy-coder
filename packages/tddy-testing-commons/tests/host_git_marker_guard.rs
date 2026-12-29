@@ -35,11 +35,23 @@ fn rust_files_under(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every `packages/*/tests/**/*.rs` of the workspace.
+/// Every `packages/*/tests/**/*.rs` of the workspace, and those of the parts a package keeps
+/// under `whole/` (`whole/tests`, `whole/<part>/tests`).
 fn test_sources(root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for package in fs::read_dir(root.join("packages")).unwrap() {
-        rust_files_under(&package.unwrap().path().join("tests"), &mut found);
+        let package = package.unwrap().path();
+        rust_files_under(&package.join("tests"), &mut found);
+        let whole = package.join("whole");
+        rust_files_under(&whole.join("tests"), &mut found);
+        if let Ok(parts) = fs::read_dir(&whole) {
+            for part in parts {
+                let part = part.unwrap().path();
+                if !part.ends_with("tests") {
+                    rust_files_under(&part.join("tests"), &mut found);
+                }
+            }
+        }
     }
     found
 }

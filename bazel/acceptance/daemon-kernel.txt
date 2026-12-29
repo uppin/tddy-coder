@@ -141,8 +141,8 @@ test  //packages/tddy-worktree-service:test-worktree_size_calculator_acceptance
 test  //packages/tddy-worktree-service:test-worktree_sync_acceptance
 test  //packages/tddy-worktree-service:test-worktrees_acceptance
 test  //packages/tddy-worktree-service:test-worktrees_rpc
-nonhermetic-test livekit //packages/tddy-worktree-service:nonhermetic-test-real_git_interop
-nonhermetic-test livekit //packages/tddy-worktree-service:nonhermetic-test-remote_git_livekit_acceptance
+nonhermetic-test livekit //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-real_git_interop
+nonhermetic-test livekit //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-remote_git_livekit_acceptance
 test  //packages/tddy-worktree-service:test-remote_git_ssh_serve_acceptance
 nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
 nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
