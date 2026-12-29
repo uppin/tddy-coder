@@ -11,7 +11,6 @@ use std::time::Duration;
 
 use tddy_session_store_api::api::error::BackendError;
 
-use crate::api::acp_update::{AcpToolStatus, AcpUpdate};
 use crate::api::adapters::HeadlessRenderer;
 
 /// How to start the agent child: program, arguments, extra environment, working directory.
