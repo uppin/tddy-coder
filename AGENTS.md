@@ -16,7 +16,9 @@
 
 **Bun workspace**: Root `package.json` with `workspaces: ["packages/tddy-web"]`. Run `bun install` from repo root. See [Bun Workspace](#bun-workspace) for build and test commands.
 
-**Nix** provides the development environment (rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node).
+**Cargo is never run or touched here.** No `cargo build`, `check`, `test`, `clippy`, `fmt`, `run`, `update` or `metadata` — by agents or by dev scripts — and never hand-edit `Cargo.toml` or `Cargo.lock` to fix a build. All Rust build, check, lint and test goes through Bazel: `scripts/bazel-run.sh build //packages/<pkg>:all` to build, `scripts/bazel-run.sh build --nobuild //packages/<pkg>:all` for a compile/analysis check, `scripts/bazel-lint.sh //packages/<pkg>:all` to lint, and `./test -p <pkg>` (scoped) to test. Root and per-crate `Cargo.toml` and `Cargo.lock` stay in the tree only as inputs Bazel's crate_universe reads to resolve crates (`MODULE.bazel`: `crate.from_cargo`); they aren't a build system here. There's no documented non-cargo flow that updates `Cargo.lock` when dependencies change — `bun scripts/cargo-lock.ts` only checks it — so a change that needs a new lock resolution is an open gap to surface, not a reason to run cargo or to hand-write lock stanzas.
+
+**Nix** provides the development environment (rustc, rustfmt, clippy, rust-analyzer, bun, node). Bazel brings its own Rust toolchain and needs no nix shell; the shell's toolchain serves rust-analyzer only.
 
 **CI builds, tests and lints only the changed crates since 2026-12-27**, not the crates that depend on them, and runs
 no end-to-end or web test ([ci.md § What runs today](docs/dev/guides/ci.md#what-runs-today)). So check locally what

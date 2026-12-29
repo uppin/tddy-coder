@@ -212,18 +212,18 @@ triples (aarch64/x86_64 × darwin/linux) are resolved.
 
 ## Adding or upgrading a crate
 
-**What to edit.** Add or change the dependency in the member's `Cargo.toml` (`[dependencies]`,
-`[dev-dependencies]`, `[build-dependencies]`). `MODULE.bazel` stays as it is: the root manifest is
-crate_universe's only input, and it finds every member through it. Edit `MODULE.bazel` only when the
-crate's build script needs something the sandbox does not provide (a host tool, a pinned archive, a
-patch): the `crate.annotation` calls already there are the pattern, and each carries the reason.
+**What to edit.** Dependency declarations live in the member's `Cargo.toml` (`[dependencies]`,
+`[dev-dependencies]`, `[build-dependencies]`) because crate_universe reads them — they're Bazel inputs, not a
+cargo build. `MODULE.bazel` stays as it is: the root manifest is crate_universe's only input, and it finds
+every member through it. Edit `MODULE.bazel` only when the crate's build script needs something the sandbox
+does not provide (a host tool, a pinned archive, a patch): the `crate.annotation` calls already there are the
+pattern, and each carries the reason.
 
-**Bring `Cargo.lock` up to date in the same commit, by hand.** Bazel never writes the checked-in lock file:
-crate_universe copies it into a workspace of its own, lets cargo resolve there what the copy lacks, and builds with
-that. So a lock file that lags the manifests does not fail the build. It makes two builds of one commit differ, and
-says nothing. Add or change the crate's `[[package]]` stanza (`name`, `version`, `source`, `checksum`, `dependencies`)
-and the `dependencies` list of every crate that names it; the same goes for the crates it brings along. The checksum
-is the SHA-256 crates.io publishes for the `.crate` archive, and a wrong one fails the download.
+**Never run cargo, and never hand-edit `Cargo.lock` to fix a build.** Bazel never writes the checked-in lock
+file: crate_universe copies it into a workspace of its own, resolves there what the copy lacks, and builds with
+that. So a lock file that lags the manifests does not fail the build; it makes two builds of one commit differ,
+and says nothing. There's no documented non-cargo flow that brings `Cargo.lock` up to date when dependencies
+change — that's an open gap. Surface it instead of running cargo or hand-writing `[[package]]` stanzas.
 
 **Check the lock file**, in under a second:
 

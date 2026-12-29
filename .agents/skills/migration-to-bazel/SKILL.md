@@ -63,9 +63,11 @@ are a **backlog to burn down**, not a resting state. So:
    itself with features, or another workspace crate enabling a feature, turns it on for the whole
    workspace under cargo's unified resolver.
 
-   ```bash
-   ./dev cargo metadata --format-version 1 | jq -r '.resolve.nodes[] | select(.id | contains("/tddy-foo#")) | .features'
-   ```
+   Read them from the manifests instead — cargo is never run here: the member's own `Cargo.toml`
+   (`[dependencies]` / `[dev-dependencies]` with `features = …`), every other member that names it, and the
+   root `Cargo.toml`'s `[workspace.dependencies]`. The union of the features those declarations switch on is
+   the set `crate_features` lists; the first `scripts/bazel-run.sh build //packages/<pkg>:all` after the edit
+   confirms it, because crate_universe re-resolves from the same manifests.
 
 3. **Targets the macro gives you** — `tddy-foo` (library), `bin-<bin>`, `tddy-foo-unit` (in-crate
    tests, `cargo test --lib`), `test-<stem>` per `tests/<stem>.rs`; files under `tests/<dir>/` are
