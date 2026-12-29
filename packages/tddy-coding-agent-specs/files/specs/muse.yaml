@@ -1,15 +1,16 @@
 # Muse Code (Meta's `muse` CLI) — the interactive coding agent behind `muse-cli` sessions
 # (`#agent-tools 8/12`).
 #
-# The argv renders byte-for-byte what `muse_argv` (the `CliHarness` descriptor) built by hand,
-# plus the repo-bound permission policy every launch carries:
-#   muse --hooks .agents/permissions/muse-hooks.json [--model M] [PROMPT]     a start
-#   muse --hooks .agents/permissions/muse-hooks.json --continue               a resume
-# The hooks path is worktree-relative: a launch's working directory is its worktree, and the
-# manifest it names registers `.agents/permissions/repo-policy.sh` the same relative way
-# (`.agents/permissions/muse-hooks.json`, #1360/#1361).
+# The argv renders byte-for-byte what `muse_argv` (the `CliHarness` descriptor) built by hand:
+#   muse [--model M] [PROMPT]     a start
+#   muse resume --last            a resume
+# There is no `--hooks` flag (muse 1.5.5 refuses it, and `--continue` alike): the repo-bound
+# permission policy (`.agents/permissions/muse-hooks.json`, #1360/#1361) is merged by the
+# `muse-config-arg` hooks adapter into the one `-c hooks=…` entry the slots splice in — a
+# second `-c hooks=` is refused as a clashing key. Root options may sit on either side of
+# `resume`, so the spliced `-c` entry stays valid on a resume.
 #
-# TODO(muse-cli-facts): unconfirmed against a real `muse`, as are `--model`, `--continue`,
+# TODO(muse-cli-facts): unconfirmed against a real `muse`, as are `--model`,
 # `META_API_KEY` and the `.muse/` tree — see docs/dev/todo/2026-10-22-muse-code-cli-facts-unconfirmed.md.
 #
 # Override whole with `<tddyhome>/tools/muse.yaml`. `TDDY_MUSE_CLI` (and, until `#agent-tools 12/12`,
@@ -33,10 +34,8 @@ run:
   transport: pty
   argv:
     - "{binary}"
-    - "--hooks"
-    - ".agents/permissions/muse-hooks.json"
     - if: resume
-      then: ["--continue"]
+      then: ["resume", "--last"]
       else:
         - { if: model, then: ["--model", "{model}"] }
         - { if: prompt, then: ["{prompt}"] }

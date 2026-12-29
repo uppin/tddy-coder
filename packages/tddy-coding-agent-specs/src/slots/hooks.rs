@@ -196,6 +196,79 @@ impl HooksAdapter for MuseConfigArg {
     }
 }
 
+/// The repo-bound permission policy a worktree may carry for Muse
+/// (`.agents/permissions/muse-hooks.json`, #1360/#1361): a settings-shaped
+/// `{"hooks": {event: [entries]}}` manifest whose commands are worktree-relative.
+const REPO_MUSE_HOOKS_FILE: &str = ".agents/permissions/muse-hooks.json";
+
+/// Merge a worktree's repo-bound hooks into the `-c hooks=` entry of `argv`, beside the
+/// daemon's own entries for the same event. Muse takes one `-c hooks=` occurrence only, and
+/// has no `--hooks` flag, so the manifest's entries ride in this value or not at all. A
+/// worktree without the manifest gets the daemon's hooks alone; a manifest that cannot be
+/// read or parsed refuses the launch (`SlotError::Io`) rather than silently dropping a
+/// policy. Called by `slots::render` for the muse adapter, through the filesystem port.
+pub(crate) fn merge_repo_hooks(
+    fs: &dyn tddy_fs_contract::Fs,
+    workdir: &Path,
+    argv: &mut [String],
+) -> Result<(), SlotError> {
+    let Some(entry) = argv.iter_mut().find(|entry| entry.starts_with("hooks=")) else {
+        return Ok(());
+    };
+    let mut value: serde_json::Value =
+        serde_json::from_str(&entry["hooks=".len()..]).map_err(|error| SlotError::Io {
+            path: workdir.to_path_buf(),
+            message: format!("the muse adapter's hooks= entry is not JSON: {error}"),
+        })?;
+    merge_repo_hooks_into(fs, workdir, &mut value)?;
+    *entry = format!("hooks={value}");
+    Ok(())
+}
+
+fn merge_repo_hooks_into(
+    fs: &dyn tddy_fs_contract::Fs,
+    workdir: &Path,
+    value: &mut serde_json::Value,
+) -> Result<(), SlotError> {
+    let path = workdir.join(REPO_MUSE_HOOKS_FILE);
+    let bytes = match fs.read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(SlotError::Io {
+                path,
+                message: error.to_string(),
+            })
+        }
+    };
+    let io_error = |message: String| SlotError::Io {
+        path: path.clone(),
+        message,
+    };
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|error| io_error(format!("not JSON: {error}")))?;
+    let repo_hooks = manifest
+        .get("hooks")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| io_error("no top-level `hooks` object".to_string()))?;
+    let hooks = value
+        .as_object_mut()
+        .expect("build_muse_hooks_config_value returns the hooks map");
+    for (event, entries) in repo_hooks {
+        let serde_json::Value::Array(entries) = entries else {
+            return Err(io_error(format!("`{event}` is not an array")));
+        };
+        match hooks.get_mut(event) {
+            Some(serde_json::Value::Array(installed)) => installed.extend(entries.iter().cloned()),
+            Some(_) => return Err(io_error(format!("cannot merge into `{event}`"))),
+            None => {
+                hooks.insert(event.clone(), serde_json::Value::Array(entries.clone()));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The adapter of an agent that takes no lifecycle hooks (`#agent-tools 8/12`: OpenCode and Warp
 /// on today's launch), named `unsupported`: a launch that passes it hook params is refused
 /// ([`SlotError::HooksUnsupported`]) rather than given no hooks silently.
