@@ -7,6 +7,7 @@
 - `docs/ft` names the Bazel command or script where it told people to build or test this repository with cargo.
 - The entries on the type errors of the web tests carry the counts measured on 2026-12-29 (778 in five packages) and
   how to measure them.
+- The changesets of `tddy-session-create-web` and `tddy-terminal-web` link the entries that stay.
 - The entry on the `qemu-img` tests says what is missing: no CI job runs or counts them.
 
 ## Backlog
