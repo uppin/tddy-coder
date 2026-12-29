@@ -9,9 +9,7 @@ use crate::conversation_id::ConversationId;
 use crate::tool_effect::ToolEffect;
 use crate::worktree::{ConversationWorktrees, WorktreeError};
 
-/// The key a call's result carries its [`WorktreeChange`] under — or, when the call ran but its
-/// commit failed, `{"error": …}`.
-pub const WORKTREE_CHANGE_KEY: &str = "worktreeChange";
+pub use tddy_subagent_worktree_api::api::change_facts::WORKTREE_CHANGE_KEY;
 
 /// What one call produced, and what it changed.
 #[derive(Debug)]

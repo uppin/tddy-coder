@@ -13256,6 +13256,7 @@ dependencies = [
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
  "tddy-spawn",
+ "tddy-subagent-worktree",
  "tddy-tool-engine",
  "tddy-workspace-bins",
  "tempfile",

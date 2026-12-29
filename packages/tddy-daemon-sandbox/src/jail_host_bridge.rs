@@ -4,13 +4,13 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
-use tddy_git_exec_contract::GitProgram;
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
+use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_task::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 
@@ -91,8 +91,8 @@ pub(crate) struct DaemonToolHandler {
     pub(crate) worktree: PathBuf,
     /// The filesystem the tools and the activity log go through.
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    /// The git a subagent conversation's own worktree is cut and committed with.
-    pub(crate) git: GitProgram,
+    /// The per-call conversation rule.
+    pub(crate) conversations: Arc<dyn ConversationCalls>,
     pub(crate) task_registry: tddy_task::TaskRegistry,
     /// Extra env applied to spawned shell commands — for a managed session this carries the
     /// per-session `TDDY_SOCKET` (+ `PATH`) so host-side `tddy-tools transition` reaches the
@@ -149,7 +149,7 @@ impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
             crate::conversation_tool::execute_in_conversation(crate::conversation_tool::ToolCall {
                 fs: &self.fs,
                 worktree: &self.worktree,
-                git: &self.git,
+                conversations: &*self.conversations,
                 conversation_id,
                 tool_name,
                 args_json,
@@ -277,7 +277,7 @@ impl tddy_rpc::RpcService for NoCallbackSandboxService {
 pub async fn dial_and_bridge(
     session_id: &str,
     worktree_path: PathBuf,
-    git: GitProgram,
+    conversations: Arc<dyn ConversationCalls>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     handle: &mut tddy_sandbox::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
@@ -292,7 +292,7 @@ pub async fn dial_and_bridge(
     dial_and_bridge_with_egress(
         session_id,
         worktree_path,
-        git,
+        conversations,
         fs,
         handle,
         task_registry.clone(),
@@ -315,7 +315,7 @@ pub async fn dial_and_bridge(
 pub async fn dial_and_bridge_with_egress(
     session_id: &str,
     worktree_path: PathBuf,
-    git: GitProgram,
+    conversations: Arc<dyn ConversationCalls>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     handle: &mut tddy_sandbox::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
@@ -347,7 +347,7 @@ pub async fn dial_and_bridge_with_egress(
     let handler = DaemonToolHandler {
         worktree: worktree_path,
         fs,
-        git,
+        conversations,
         task_registry,
         session_env,
         session_dir,

@@ -1,20 +1,20 @@
 //! A subagent conversation's tool call arriving over the jail's session channel.
 //!
 //! That channel reaches [`DaemonToolHandler`](crate::sandbox_session) directly and never enters the
-//! exec-tool route, so it applies the conversation rule — the same
-//! [`run_in_conversation`] the route uses — itself.
+//! exec-tool route, so it applies the conversation rule — the [`ConversationCalls`] port — itself.
 
 use std::path::Path;
-use tddy_git_exec_contract::GitProgram;
 
-use tddy_subagent_worktree::{run_in_conversation, ConversationId, ConversationWorktrees};
+use tddy_subagent_worktree_api::api::conversation_call::{
+    ConversationCallRefused, ConversationCalls,
+};
 use tddy_task::TaskRegistry;
 use tddy_tool_engine::{execute_tool_with_env, ToolOutcome};
 
 /// One tool call as the jail's session channel delivers it.
 pub(crate) struct ToolCall<'a> {
     pub(crate) fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    pub(crate) git: &'a GitProgram,
+    pub(crate) conversations: &'a dyn ConversationCalls,
     /// The session worktree the call's session owns.
     pub worktree: &'a Path,
     /// The subagent conversation the call belongs to; empty for the session's own call.
@@ -33,7 +33,7 @@ pub(crate) struct ToolCall<'a> {
 pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
     let ToolCall {
         fs,
-        git,
+        conversations,
         worktree,
         conversation_id,
         tool_name,
@@ -48,30 +48,38 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
         )
         .await;
     }
-    let conversation = match ConversationId::parse(conversation_id) {
-        Ok(conversation) => conversation,
-        Err(unsafe_id) => return refused(unsafe_id.to_string()),
-    };
-    let worktrees = ConversationWorktrees::new(git.clone(), fs.clone(), worktree, session_id);
-    let run = run_in_conversation(&worktrees, &conversation, tool_name, |root| async move {
-        execute_tool_with_env(
-            &**fs, &root, tool_name, args_json, registry, session_id, env,
-        )
+    let prepared = match conversations
+        .prepare(worktree, session_id, conversation_id, tool_name)
         .await
-    })
-    .await;
-    match run {
-        Ok(run) => {
-            let result_json = run.merge(&run.output.result_json);
-            ToolOutcome {
-                result_json,
-                ..run.output
-            }
+    {
+        Ok(prepared) => prepared,
+        Err(ConversationCallRefused::UnsafeId(message)) => return refused(message),
+        Err(ConversationCallRefused::WorktreeNotPrepared {
+            conversation,
+            reason,
+        }) => {
+            return refused(format!(
+                "conversation {conversation}: its worktree could not be prepared ({reason}); \
+                 refusing to run the call in the session worktree instead"
+            ))
         }
-        Err(e) => refused(format!(
-            "conversation {conversation}: its worktree could not be prepared ({e}); refusing to \
-             run the call in the session worktree instead"
-        )),
+    };
+    let outcome = execute_tool_with_env(
+        &**fs,
+        &prepared.root,
+        tool_name,
+        args_json,
+        registry,
+        session_id,
+        env,
+    )
+    .await;
+    let result_json = conversations
+        .finish(worktree, session_id, prepared, &outcome.result_json)
+        .await;
+    ToolOutcome {
+        result_json,
+        ..outcome
     }
 }
 

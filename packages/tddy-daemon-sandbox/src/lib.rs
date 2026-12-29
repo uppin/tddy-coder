@@ -72,7 +72,7 @@ mod tests {
     fn the_jail_and_the_host_agree_where_conversation_worktrees_live() {
         assert_eq!(
             tddy_sandbox_runner::CONVERSATION_WORKTREES_DIR,
-            tddy_subagent_worktree::SUBAGENT_WORKTREES_DIR
+            tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR
         );
     }
 }

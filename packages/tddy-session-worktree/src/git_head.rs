@@ -8,6 +8,26 @@
 //! Product contract: `docs/ft/daemon/session-worktree-sync.md` AC1.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use tddy_session_worktree_api::api::head::HeadReader;
+
+/// The [`HeadReader`] that reads HEAD from the filesystem.
+pub struct FsHeadReader {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl FsHeadReader {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+}
+
+impl HeadReader for FsHeadReader {
+    fn read_head_commit(&self, worktree_root: &Path) -> String {
+        read_head_commit_on(&*self.fs, worktree_root)
+    }
+}
 
 /// The worktree's `HEAD` commit, read **from the filesystem** rather than by spawning git.
 ///

@@ -28,6 +28,7 @@
 //! points into the repository's common dir, which a jail mounting only the checkout cannot see.
 
 mod change_facts;
+mod conversation_calls;
 mod conversation_id;
 mod diff;
 mod git;
@@ -42,6 +43,7 @@ mod tool_effect;
 mod worktree;
 
 pub use change_facts::{FileCounts, LineCounts, WorktreeChange};
+pub use conversation_calls::GitConversationCalls;
 pub use conversation_id::{ConversationId, UnsafeConversationId};
 pub use diff::{ConversationDiff, DIFF_TEXT_CAP_BYTES};
 pub use range_pull::{PullRange, RangePullOutcome};

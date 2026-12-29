@@ -436,12 +436,81 @@ mod tests {
     use super::*;
     use crate::jail_host_bridge::DaemonToolHandler;
     use std::process::{Command, Stdio};
+    use tddy_subagent_worktree_api::api::conversation_call::{
+        BoxFuture, ConversationCallRefused, ConversationCalls, PreparedCall,
+    };
     use tddy_workspace_bins::git_stub::git_program;
 
     fn sandbox_runner_binary() -> PathBuf {
         std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
             .map(PathBuf::from)
             .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-sandbox-runner"))
+    }
+
+    /// The conversation port for a test that runs no conversation.
+    struct NoConversationCalls;
+
+    impl ConversationCalls for NoConversationCalls {
+        fn prepare<'a>(
+            &'a self,
+            _session_worktree: &'a Path,
+            _session_id: &'a str,
+            _conversation_id: &'a str,
+            _tool_name: &'a str,
+        ) -> BoxFuture<'a, Result<PreparedCall, ConversationCallRefused>> {
+            Box::pin(async {
+                Err(ConversationCallRefused::UnsafeId(
+                    "this test runs no conversation".into(),
+                ))
+            })
+        }
+
+        fn finish<'a>(
+            &'a self,
+            _session_worktree: &'a Path,
+            _session_id: &'a str,
+            _call: PreparedCall,
+            result_json: &'a str,
+        ) -> BoxFuture<'a, String> {
+            Box::pin(async move { result_json.to_string() })
+        }
+    }
+
+    /// Stands in for the git rule: every call runs at `root` and is marked as finished.
+    struct RootedConversationCalls {
+        root: PathBuf,
+    }
+
+    impl ConversationCalls for RootedConversationCalls {
+        fn prepare<'a>(
+            &'a self,
+            _session_worktree: &'a Path,
+            _session_id: &'a str,
+            conversation_id: &'a str,
+            tool_name: &'a str,
+        ) -> BoxFuture<'a, Result<PreparedCall, ConversationCallRefused>> {
+            Box::pin(async move {
+                Ok(PreparedCall {
+                    conversation_id: conversation_id.to_string(),
+                    tool_name: tool_name.to_string(),
+                    root: self.root.clone(),
+                    commits: true,
+                })
+            })
+        }
+
+        fn finish<'a>(
+            &'a self,
+            _session_worktree: &'a Path,
+            _session_id: &'a str,
+            _call: PreparedCall,
+            result_json: &'a str,
+        ) -> BoxFuture<'a, String> {
+            Box::pin(async move {
+                let result: serde_json::Value = serde_json::from_str(result_json).unwrap();
+                serde_json::json!({ "finished": result }).to_string()
+            })
+        }
     }
 
     /// **dial_and_bridge_drives_run_host_relay_over_a_stdio_sandbox_client**: `dial_and_bridge`
@@ -513,7 +582,7 @@ mod tests {
         dial_and_bridge(
             "dial-and-bridge-unit",
             tmp.path().join("worktree"),
-            git_program(),
+            Arc::new(NoConversationCalls),
             tddy_fs_testing::disk_fs(),
             &mut handle,
             task_registry,
@@ -553,7 +622,7 @@ mod tests {
         DaemonToolHandler {
             fs: tddy_fs_testing::disk_fs(),
             worktree,
-            git: git_program(),
+            conversations: Arc::new(NoConversationCalls),
             task_registry: tddy_task::TaskRegistry::default(),
             session_env: Arc::new(Vec::new()),
             session_dir,
@@ -613,26 +682,17 @@ mod tests {
     async fn a_conversations_call_runs_in_the_conversations_worktree() {
         use tddy_sandbox_runner::HostToolHandler;
 
-        // Given a session worktree that is a git checkout
+        // Given a conversation port that roots its calls outside the session worktree
         let tmp = tempfile::tempdir().unwrap();
         let worktree = tmp.path().join("worktree");
+        let conversation_root = tmp.path().join("conv-root");
         std::fs::create_dir_all(&worktree).unwrap();
-        for args in [
-            &["init", "-q", "-b", "master"][..],
-            &["config", "user.email", "developer@example.com"][..],
-            &["config", "user.name", "Developer"][..],
-            &["commit", "-q", "--allow-empty", "-m", "initial"][..],
-        ] {
-            let status = tddy_workspace_bins::git_stub::git_program()
-                .command()
-                .args(args)
-                .current_dir(&worktree)
-                .status()
-                .unwrap();
-            assert!(status.success(), "git {args:?}");
-        }
+        std::fs::create_dir_all(&conversation_root).unwrap();
         let hub = Arc::new(tddy_daemon_kernel::AgentActivityHub::default());
-        let handler = a_tool_handler(worktree.clone(), tmp.path().join("session"), hub);
+        let mut handler = a_tool_handler(worktree.clone(), tmp.path().join("session"), hub);
+        handler.conversations = Arc::new(RootedConversationCalls {
+            root: conversation_root.clone(),
+        });
 
         // When a conversation writes through the sandbox tool handler
         let outcome = handler
@@ -648,17 +708,11 @@ mod tests {
         let result: serde_json::Value = serde_json::from_str(&outcome.result_json).unwrap();
         assert_eq!(
             (
-                worktree
-                    .join("tmp/subagent-worktrees/explore/a.txt")
-                    .exists(),
+                conversation_root.join("a.txt").exists(),
                 worktree.join("a.txt").exists(),
-                result["worktreeChange"]["files"].clone(),
+                result.get("finished").is_some(),
             ),
-            (
-                true,
-                false,
-                serde_json::json!({ "created": 1, "updated": 0, "removed": 0 })
-            )
+            (true, false, true)
         );
     }
 

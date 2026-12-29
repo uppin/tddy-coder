@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::Arc;
+use tddy_session_worktree_api::api::head::HeadReader;
 
 use super::Presenter;
 use crate::presenter::intent::UserIntent;
@@ -66,9 +67,11 @@ impl Presenter {
         dir: PathBuf,
         worktree: Option<PathBuf>,
         source: impl Into<String>,
+        head_reader: Arc<dyn HeadReader>,
     ) {
         self.activity.dir = Some(dir);
         self.activity.worktree = worktree;
+        self.activity.head_reader = Some(head_reader);
         self.activity.source = source.into();
     }
 

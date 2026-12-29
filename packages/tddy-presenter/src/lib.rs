@@ -27,7 +27,6 @@ use tddy_changeset_api::api::store::{
 use tddy_changeset_api::api::{agent_activity, changeset, session_metadata};
 use tddy_log::{redirect_debug_output, resolve_log_defaults};
 use tddy_session_store_api::api::output;
-use tddy_session_worktree::git_head;
 use tddy_toolcall_api::api as toolcall;
 use tddy_workflow::progress::ProgressEvent;
 use tddy_workflow::questions::ClarificationQuestion;

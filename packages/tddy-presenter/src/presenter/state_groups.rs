@@ -17,6 +17,7 @@ use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
 
+use tddy_session_worktree_api::api::head::HeadReader;
 use tokio::sync::{broadcast, oneshot};
 
 use crate::agent_activity::AgentActivityRecord;
@@ -91,6 +92,8 @@ pub struct ActivityRecorder {
     /// empty `head_commit` and no paths, which is the documented "could not resolve" value
     /// (`docs/ft/daemon/session-worktree-sync.md` AC1); nothing else is read in its place.
     pub worktree: Option<PathBuf>,
+    /// Reads the commit [`Self::worktree`] is on. Wired together with it.
+    pub head_reader: Option<Arc<dyn HeadReader>>,
     /// Provenance written on persisted rows: `"coder"` or `"cursor-cli"`.
     pub source: String,
     /// Running rows awaiting their terminal `ToolResult`, keyed by `call_id`, so the terminal row
@@ -108,6 +111,7 @@ impl Default for ActivityRecorder {
         Self {
             dir: None,
             worktree: None,
+            head_reader: None,
             source: "coder".to_string(),
             pending: HashMap::new(),
             output_buffer: String::new(),

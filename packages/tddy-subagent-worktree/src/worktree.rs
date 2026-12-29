@@ -21,9 +21,7 @@ use crate::inherit;
 use crate::range_pull::PullRange;
 use crate::serialise;
 
-/// Where conversation worktrees live, relative to the session worktree. Added to the repository's
-/// `info/exclude` on first use, so it never shows in the caller's `git status`.
-pub const SUBAGENT_WORKTREES_DIR: &str = "tmp/subagent-worktrees";
+pub use tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR;
 
 /// Every conversation worktree of one session: the session worktree they are cut from and hand
 /// back to, and the session id their branches are namespaced by — sessions of one project share

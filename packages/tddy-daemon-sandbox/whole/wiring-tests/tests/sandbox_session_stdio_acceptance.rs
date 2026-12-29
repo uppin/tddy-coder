@@ -15,15 +15,46 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 use tddy_sandbox_fixtures::write_exec_plan;
-use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_daemon_sandbox::sandbox_session::{
     build_sandbox_runner_env, dial_and_bridge, pick_free_loopback_port, spawn_sandbox_runner,
     SandboxRunnerSpawn,
 };
+use tddy_subagent_worktree_api::api::conversation_call::{
+    BoxFuture, ConversationCallRefused, ConversationCalls, PreparedCall,
+};
 use tokio::sync::{broadcast, mpsc};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// The conversation port for a test that runs no conversation.
+struct NoConversationCalls;
+
+impl ConversationCalls for NoConversationCalls {
+    fn prepare<'a>(
+        &'a self,
+        _session_worktree: &'a std::path::Path,
+        _session_id: &'a str,
+        _conversation_id: &'a str,
+        _tool_name: &'a str,
+    ) -> BoxFuture<'a, Result<PreparedCall, ConversationCallRefused>> {
+        Box::pin(async {
+            Err(ConversationCallRefused::UnsafeId(
+                "this test runs no conversation".into(),
+            ))
+        })
+    }
+
+    fn finish<'a>(
+        &'a self,
+        _session_worktree: &'a std::path::Path,
+        _session_id: &'a str,
+        _call: PreparedCall,
+        result_json: &'a str,
+    ) -> BoxFuture<'a, String> {
+        Box::pin(async move { result_json.to_string() })
+    }
+}
 
 fn sandbox_runner_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
@@ -164,7 +195,8 @@ async fn real_daemon_session_drives_a_seatbelt_jailed_sandbox_runner_entirely_ov
         dial_and_bridge(
             session_id,
             worktree.clone(),
-            git_program(),
+            Arc::new(NoConversationCalls),
+            tddy_fs_testing::disk_fs(),
             &mut handle,
             task_registry,
             stdout_tx,

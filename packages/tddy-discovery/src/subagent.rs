@@ -58,7 +58,7 @@ pub use crate::api::subagent::{
     WorktreeSyncPort, DEFAULT_GLOB_PATH_CAP, DEFAULT_GREP_MATCH_CAP, GREP_CONTEXT_LINE_CEILING,
 };
 pub use repeated_calls::{RepeatedCall, RepeatedCalls, IDENTICAL_CALL_LIMIT};
-pub use tddy_subagent_worktree::{FileCounts, LineCounts, WorktreeChange};
+pub use tddy_subagent_worktree_api::api::change_facts::{FileCounts, LineCounts, WorktreeChange};
 
 /// The tool-loop methods on [`CodebaseAccess`]: the reads and writes a subagent's internal tool
 /// loop runs against the codebase it was given. The access enum itself is in the crate's

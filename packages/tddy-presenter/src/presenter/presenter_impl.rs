@@ -311,7 +311,12 @@ mod tests {
             tddy_fs_testing::disk_fs(),
         )
         .with_broadcast(tx);
-        p.set_agent_activity_context(session_dir.clone(), None, "coder");
+        p.set_agent_activity_context(
+            session_dir.clone(),
+            None,
+            "coder",
+            std::sync::Arc::new(crate::presenter::presenter_test_recipe::GitRevParseHeadReader),
+        );
         inject_workflow_events(
             &mut p,
             vec![

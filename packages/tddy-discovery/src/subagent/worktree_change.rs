@@ -4,7 +4,7 @@
 //! `worktreeChange` object. It is lifted out of the still-structured result here — not from the
 //! model-facing text — so the descriptor can report it beside, not inside, the tool's summary.
 
-use tddy_subagent_worktree::{WorktreeChange, WORKTREE_CHANGE_KEY};
+use tddy_subagent_worktree_api::api::change_facts::{WorktreeChange, WORKTREE_CHANGE_KEY};
 
 use super::ToolDispatch;
 
