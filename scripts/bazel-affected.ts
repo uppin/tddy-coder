@@ -198,13 +198,21 @@ const isRust = (rule: Rule) => RUST_RULE.test(rule.kind);
 const WORKSPACE_INPUTS: ReadonlySet<string> = new Set(["//:workspace-cargo-files", "//:Cargo.lock", "//:Cargo.toml"]);
 
 /**
- * What runs when the lines of the root files about crates of this workspace changed: the tests that read the whole
- * workspace, and every test that is not Rust, such as //tools/flat-dependencies:guard_test, which reads the edges of
- * every package and names no file of the one that changed.
+ * The tests that are not Rust, such as //tools/flat-dependencies:guard_test. They read the dependencies between the
+ * targets of every package and name no file of the one that changed.
  */
+const graphReaders = (graph: Graph) => graph.rules.filter((r) => isTest(r) && !isRust(r));
+
+/** What runs when the lines of the root files about crates of this workspace changed: every test of the whole workspace. */
 function workspaceReaders(graph: Graph): Rule[] {
-  const reading = new Set(reverseClosure(new Set(WORKSPACE_INPUTS), graph));
-  return graph.rules.filter((r) => isTest(r) && (!isRust(r) || reading.has(r)));
+  const reading = reverseClosure(new Set(WORKSPACE_INPUTS), graph);
+  return [...reading.filter((r) => isTest(r) && isRust(r)), ...graphReaders(graph)];
+}
+
+/** Whether a change can alter what the targets of a Rust package depend on: its BUILD.bazel or Cargo.toml. */
+function changesDependencies(changes: Change[], graph: Graph): boolean {
+  const packages = changes.filter(({ path }) => /\/(BUILD\.bazel|Cargo\.toml)$/.test(path)).map(({ path }) => packageOf(path, graph.packages));
+  return packages.length > 0 && graph.rules.some((r) => isRust(r) && packages.includes(packageOfLabel(r.label)));
 }
 
 /** A group that holds a whole crate, for the tests that read it. */
@@ -224,7 +232,8 @@ const isInNoProgram = (path: string, pkg: string) => {
  * the e2e rigs that start a program with the change in it. What depends on the change is built and tested, not linted.
  *
  * What depends on it follows from the changed targets, not from the changed files. A test that only reads a crate's
- * files, such as a check of the whole workspace, does not depend on the crate. It runs when the root files change.
+ * files, such as a check of the whole workspace, does not depend on the crate. It runs when the root files change. The
+ * tests of the dependencies between targets also run when a crate's BUILD.bazel or Cargo.toml changes.
  *
  * `workspace` is the verdict of `workspaceLines` on the change. Without one, the root files select everything.
  */
@@ -245,7 +254,8 @@ export function changedScope(changes: Change[], graph: Graph, options: { all?: b
   const packages = new Set(selected.map((r) => packageOfLabel(r.label)));
   const elsewhere = dependents.length > 0 ? `, and ${dependents.length} target(s) elsewhere depend on it` : "";
   const rootLines = changes.some(({ path }) => compared(path));
-  const readers = rootLines ? workspaceReaders(graph).filter((r) => !selected.includes(r)) : [];
+  const reading = rootLines ? workspaceReaders(graph) : changesDependencies(changes, graph) ? graphReaders(graph) : [];
+  const readers = reading.filter((r) => !selected.includes(r));
   const whole = rootLines ? ", and the root files say something only about crates of this workspace, so what reads the whole workspace runs" : "";
   return scopeOf("changed", `the change is in ${packages.size} package(s)${elsewhere}${whole}`, selected, graph, [...dependents, ...readers]);
 }

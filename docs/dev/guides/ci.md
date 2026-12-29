@@ -53,7 +53,9 @@ does not know, select everything. The reason the step prints names the file and 
 
 When only these lines differ, the root files select what a change of any file does, and also the tests that read the
 whole workspace: the readers of `//:workspace-cargo-files`, `//:Cargo.lock` and `//:Cargo.toml`, and every test that
-is neither Rust nor web, `//tools/flat-dependencies:guard_test` among them. They run and are not linted.
+is neither Rust nor web, `//tools/flat-dependencies:guard_test` among them. They run and are not linted. The tests that
+are neither Rust nor web also run when only a crate's `BUILD.bazel` or `Cargo.toml` changed, because they check the
+dependencies between targets.
 
 **An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built
 and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it.

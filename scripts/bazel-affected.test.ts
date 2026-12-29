@@ -614,8 +614,23 @@ describe("a change of the root files that only says something about crates of th
     expect(scope.reason).toBe("the change is in 1 package(s), and the root files say something only about crates of this workspace, so what reads the whole workspace runs");
   });
 
-  test("a crate's own Cargo.toml alone runs no test of the whole workspace", () => {
-    expect(changedScope([modified("packages/core/Cargo.toml")], WHOLE, { workspace: narrow }).tests).toEqual(["//packages/core:test-shape"]);
+  test.each(["packages/core/BUILD.bazel", "packages/core/Cargo.toml"])("%s alone runs the tests of the dependencies between targets beside the crate's own", (path) => {
+    const scope = changedScope([modified(path)], WHOLE, { workspace: narrow });
+
+    expect(scope.tests).toEqual(["//packages/core:test-shape", "//tools/guard:guard_test", "//tools/guard:lines_test"]);
+    expect(scope.check).toEqual(["//packages/core:core", "//packages/core:test-shape"]);
+  });
+
+  test("the BUILD.bazel of a package without Rust selects nothing", () => {
+    const graph = { ...WHOLE, packages: [...WHOLE.packages, "packages/page"], rules: [...WHOLE.rules, rule("//packages/page:page", "js_library", ["//packages/page:index.ts"], ["web"])] };
+
+    const scope = changedScope([modified("packages/page/BUILD.bazel")], graph, { workspace: narrow });
+
+    expect({ build: scope.build, tests: scope.tests }).toEqual({ build: [], tests: [] });
+  });
+
+  test("the code of a crate alone runs no test of the whole workspace", () => {
+    expect(changedScope([modified("packages/core/src/lib.rs")], WHOLE, { workspace: narrow }).tests).toEqual(["//packages/core:test-shape"]);
   });
 
   test.each([...ROOT_FILES, modified("packages/core/Cargo.toml")])("%o selects everything when the comparison says so, and says why", (change) => {
