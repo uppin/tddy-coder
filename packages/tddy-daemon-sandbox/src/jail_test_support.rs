@@ -34,7 +34,7 @@ pub(crate) fn a_jail_state_in(dir: &Path, runner: &[&str]) -> SandboxSessionStat
         .spawn()
         .expect("the stand-in runner starts");
     let pid = child.id();
-    let handle = tddy_sandbox::SandboxHandle::new(
+    let handle = tddy_sandbox_api::api::SandboxHandle::new(
         child,
         dir.join("profile.sb"),
         dir.join("unused.sock"),

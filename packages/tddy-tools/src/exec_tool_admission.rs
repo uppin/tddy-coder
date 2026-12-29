@@ -121,7 +121,8 @@ static EXEC_CATALOG_NAMES: LazyLock<HashSet<String>> = LazyLock::new(|| {
 pub fn is_advertised(name: &str, admitted: &[String]) -> bool {
     // The `Lsp*` tools are also an ordinary session's when its owner signalled a language server
     // (`TDDY_LSP_TOOLS`); an orchestrator is offered them by the daemon's admission instead.
-    if is_orchestrator_lsp_tool(name) && tddy_lsp_executor::lsp_tools::lsp_tools_enabled() {
+    if is_orchestrator_lsp_tool(name) && tddy_lsp_executor_api::api::lsp_tools::lsp_tools_enabled()
+    {
         return true;
     }
     !EXEC_CATALOG_NAMES.contains(name) || admitted.iter().any(|admitted| admitted == name)

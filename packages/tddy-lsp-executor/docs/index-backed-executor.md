@@ -1,5 +1,12 @@
 # The index-backed executor
 
+The registry-backed executor beside it, `TddyLspExecutor`, holds no registry of its own: the host
+injects `Arc<dyn LspServers>` ([`tddy-lsp`'s interface](../../tddy-lsp/docs/interface.md)) into
+`register` or `TddyLspExecutor::with_fs`, and owns and reaps what is behind it. The `Lsp*` tool catalog
+and its `TDDY_LSP_TOOLS` gate are this crate's interface, `tddy_lsp_executor_api::api::lsp_tools`, which
+`tddy-tools` reads without linking the executor. The test that drives the executor over the real
+registry and the fake language server is in `whole/wiring-tests`.
+
 `tddy_lsp_executor::index_backed` answers a session's `Lsp*` tools from the warm code-intelligence index
 the daemon manages, instead of from a rust-analyzer of this crate's own.
 

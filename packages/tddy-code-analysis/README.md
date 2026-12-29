@@ -11,6 +11,14 @@ Complexity is scored through a `ComplexityCache` keyed by a hash of the **conten
 long-lived host does not rescore an unchanged file and always rescores a changed one. The command
 line installs a pass-through cache that keeps nothing.
 
+## Interface
+
+`tddy_code_analysis_api::api` (built from `api/`) holds what an analysis answers with and refuses with,
+and the `CodeAnalysis` port: coverage capture, the report, duplicate tests and per-file complexity.
+`WarmCodeAnalysis` implements it over an injected filesystem port, keeping complexity scores for the
+life of the process. `tddy-index-daemon` serves its analysis RPCs through the port, and
+`tddy-index-daemon/whole` builds the implementation.
+
 ## CLI
 
 Exposed via `tddy-tools analyze`:

@@ -154,6 +154,7 @@ async fn an_open_conversation(scenario: serde_json::Value) -> OpenConversation {
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         ScenarioLauncher::new(&launcher_dir),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     let agent_id = service

@@ -16,6 +16,8 @@
 //! generous wait still expires, and it is the same rule `tddy-code-restructuring`'s live suites
 //! enforce with a mutex.
 
+mod no_analysis;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -59,6 +61,7 @@ fn a_host_over_real_rust_analyzers() -> tddy_rpc::ServiceEntry {
         git: tddy_workspace_bins::git_stub::git_program(),
         servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(900)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+        analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
 }
 

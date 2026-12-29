@@ -8,6 +8,10 @@
 //   COMPONENT_SPECS="cypress/component/A.cy.tsx cypress/component/B.cy.tsx" \
 //   XML_OUTPUT_FILE=/tmp/test.xml web-component-driver.mjs
 //
+// With STORYBOOK_STATIC set, the specs are end-to-end specs (`tddy_storybook_specs`): the driver
+// serves that directory, the built Storybook, on 127.0.0.1 and gives Cypress its address as
+// `baseUrl`, with the config cypress.storybook.config.ts.
+//
 // The run is one JUnit file at XML_OUTPUT_FILE, a suite per spec, and fails when a spec of the
 // group did not run, ran zero tests, or Cypress itself failed. Everything the run starts, the
 // Xvfb included, is stopped on every exit.
@@ -15,7 +19,7 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { claimPort } from "./web-component-port.mjs";
 
@@ -95,15 +99,43 @@ if (process.platform === "linux" && !process.env.DISPLAY) {
   process.env.DISPLAY = `:${display}`;
 }
 
-// The port of the Vite dev server the specs load from, claimed until this process ends.
-const { port } = await claimPort();
+/** Serves the files of `root` on 127.0.0.1, on a port the kernel hands out, until this process ends. */
+function serveDirectory(root) {
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const path = resolve(root, `.${decodeURIComponent(new URL(request.url).pathname)}`);
+      const file = Bun.file(path === root ? join(root, "index.html") : path);
+      if ((path !== root && !path.startsWith(root + sep)) || !(await file.exists())) return new Response("not found", { status: 404 });
+      return new Response(file);
+    },
+  });
+  process.on("exit", () => server.stop(true));
+  return `http://127.0.0.1:${server.port}`;
+}
 
+/** How Cypress finds what the specs load: the built Storybook, or the Vite dev server of the component tests. */
+async function whatTheSpecsLoad() {
+  const storybook = process.env.STORYBOOK_STATIC;
+  if (storybook) {
+    // Relative to the root of the runfiles tree; the test starts two directories below it.
+    const root = resolve(process.cwd(), "../..", storybook);
+    if (!(await Bun.file(join(root, "iframe.html")).exists())) throw new Error(`web-component-driver: no Storybook at ${root}`);
+    return { testingType: "e2e", configFile: "cypress.storybook.config.ts", config: { baseUrl: serveDirectory(root) } };
+  }
+  // The port of the Vite dev server the specs load from, claimed until this process ends.
+  const { port } = await claimPort();
+  return { testingType: "component", config: { port } };
+}
+
+const run = await whatTheSpecsLoad();
 const result = await cypress.run({
-  testingType: "component",
+  ...run,
   spec: specs.join(","),
   config: {
+    ...run.config,
     video: false,
-    port,
     // A failure is a failure.
     retries: 0,
   },

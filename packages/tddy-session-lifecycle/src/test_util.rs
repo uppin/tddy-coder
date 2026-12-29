@@ -84,8 +84,9 @@ fn config_from_mapping(
 fn new_connection_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> Arc<DaemonSessionHost> {
-    let service = Arc::new(test_host(fs, sessions_base));
+    let service = Arc::new(test_host(fs, sessions_base, sandbox_ports));
     service.install_sandbox_rpc_bridge();
     service
 }
@@ -179,11 +180,13 @@ pub fn coding_agents_with_binaries_over(
 pub fn test_host(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> DaemonSessionHost {
     test_host_with_config(
         std::sync::Arc::clone(&fs),
         sessions_base,
         test_config(std::sync::Arc::clone(&fs)),
+        sandbox_ports,
     )
 }
 
@@ -194,6 +197,7 @@ pub fn test_host_with_config(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     config: DaemonConfig,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> DaemonSessionHost {
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
@@ -217,6 +221,7 @@ pub fn test_host_with_config(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
         builtin_coding_agents(&fs),
+        sandbox_ports,
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
@@ -494,9 +499,10 @@ impl SessionService for TestDaemon {
 pub fn test_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
     TestDaemon {
-        inner: new_connection_service(fs, sessions_base),
+        inner: new_connection_service(fs, sessions_base, sandbox_ports),
     }
 }
 
@@ -505,8 +511,14 @@ pub fn test_service_with_config(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     config: DaemonConfig,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
-    let service = Arc::new(test_host_with_config(fs, sessions_base, config));
+    let service = Arc::new(test_host_with_config(
+        fs,
+        sessions_base,
+        config,
+        sandbox_ports,
+    ));
     service.install_sandbox_rpc_bridge();
     TestDaemon { inner: service }
 }

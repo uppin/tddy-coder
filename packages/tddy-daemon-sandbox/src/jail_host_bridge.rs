@@ -26,7 +26,7 @@ use tokio::sync::{broadcast, mpsc};
 /// race a peer that has not yet entered its dispatch loop (the stdio attach flake exercised by
 /// `in_jail_conversation_acceptance`).
 pub async fn bridge_sandbox_stdio<S: tddy_rpc::RpcService>(
-    handle: &mut tddy_sandbox::SandboxHandle,
+    handle: &mut tddy_sandbox_api::api::SandboxHandle,
     service: S,
 ) -> Result<
     (
@@ -279,7 +279,7 @@ pub async fn dial_and_bridge(
     worktree_path: PathBuf,
     git: GitProgram,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    handle: &mut tddy_sandbox::SandboxHandle,
+    handle: &mut tddy_sandbox_api::api::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
     stdout_tx: broadcast::Sender<Bytes>,
     capture: Arc<StdMutex<TerminalCapture>>,
@@ -317,7 +317,7 @@ pub async fn dial_and_bridge_with_egress(
     worktree_path: PathBuf,
     git: GitProgram,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    handle: &mut tddy_sandbox::SandboxHandle,
+    handle: &mut tddy_sandbox_api::api::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
     stdout_tx: broadcast::Sender<Bytes>,
     capture: Arc<StdMutex<TerminalCapture>>,

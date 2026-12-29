@@ -6,6 +6,8 @@
 //! asking the server anything, so the cross-plan bookkeeping is what these exercise — the
 //! re-resolution through a real outline is `tddy-code-restructuring`'s `live_plans_acceptance`.
 
+mod no_analysis;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -38,6 +40,7 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
         git: tddy_workspace_bins::git_stub::git_program(),
         servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+        analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
 }
 

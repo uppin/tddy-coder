@@ -10,7 +10,7 @@ use pretty_assertions::assert_eq;
 use tddy_actions_api::api::tool::{
     FileItem, HomeSection, PolicySection, RouteGuard, SecretItem, SecretItemSource, ToolHost,
 };
-use tddy_sandbox::{MountSpec, SecretSource, SecretSpec, SymlinkSpec};
+use tddy_sandbox_api::api::{MountSpec, SecretSource, SecretSpec, SymlinkSpec};
 use tddy_sandbox_recipes::{
     lower_files_on, lower_home, lower_policy, lower_secrets, FileGrants, HomeGrant, JailPaths,
 };

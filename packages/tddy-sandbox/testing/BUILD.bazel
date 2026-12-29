@@ -1,0 +1,17 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The sandbox host-effect ports' test fixture: a `SandboxPorts` whose answers match the real
+# implementation on this host for the plans and worktrees a test builds. A library for tests, so
+# every crate's tests that assemble a jail hold one port; nothing here runs in production.
+tddy_rust_crate(
+    name = "tddy-sandbox-testing",
+    testonly = True,
+    deps = [
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
+    ],
+    proc_macro_deps = [],
+    dev_deps = ["//packages/tddy-fs-testing"],
+)

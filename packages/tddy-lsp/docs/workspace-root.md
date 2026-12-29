@@ -4,7 +4,9 @@
 decides which running server — and so which tree — answers for it. The product contract is
 [Reusable LSP](../../../docs/ft/coder/reusable-lsp.md); this page is how the root is found.
 
-## `registry::workspace_root_for_on`
+## `api::workspace_root_for_on`
+
+Defined in the [interface](interface.md), and re-exported at `registry`.
 
 It follows `cargo locate-project --workspace`, bounded by the repository. Walking outward from the
 target directory:
@@ -20,7 +22,7 @@ rooted at its own workspace and served its own tree. Without that bound the encl
 workspace manifest would win, and every request from the worktree would be answered, checked and
 applied against another branch's files.
 
-## `registry::workspace_root_within_on` and `RustSupport`
+## `api::workspace_root_within_on` and `RustSupport`
 
 The restructure engine finds a Rust file's root through `RustSupport::workspace_root`
 (`tddy-code-restructuring/src/backends/rust/support.rs`), the Cargo rule as a language support

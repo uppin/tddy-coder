@@ -18,9 +18,9 @@ name: Bazel web
 #
 # The targets tagged `web-rust` start a Rust program, so they are not built here: the check
 # `Web tests with Rust programs` of release-e2e.yml runs them.
-#   Web test shard i/4  the component groups of one shard (bazel/web.bzl `tddy_component_tests`). A shard
-#                       starts when it holds a group of an affected package; its other groups come
-#                       from the cache
+#   Web test shard i/4  the component groups of one shard (bazel/web.bzl `tddy_component_tests`), and in one
+#                       of them the Storybook specs (//packages/tddy-web:storybook-specs). A shard starts
+#                       when it holds a group of an affected package; its other groups come from the cache
 #   Drop superseded results
 #                       deletes the cache entries that a newer one replaces (scripts/bazel-cache.ts)
 #
@@ -336,7 +336,7 @@ jobs:
           set -euo pipefail
           logs="$(scripts/bazel-run.sh info bazel-testlogs)"
           mkdir -p web-reports
-          (cd "$logs" && find . -path '*component-*' -name test.xml -exec cp --parents {} "$GITHUB_WORKSPACE/web-reports/" \;)
+          (cd "$logs" && find . \( -path '*component-*' -o -path '*storybook-specs*' \) -name test.xml -exec cp --parents {} "$GITHUB_WORKSPACE/web-reports/" \;)
 
       - name: Annotate the failed tests
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}

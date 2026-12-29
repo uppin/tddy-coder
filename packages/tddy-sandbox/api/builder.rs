@@ -16,26 +16,10 @@ use std::path::PathBuf;
 use crate::api::error::SandboxError;
 
 // The read-grant vocabulary is the rules library's, shared down; re-exported here so the
-// `tddy_sandbox::builder::ReadSpec` path a caller had keeps working.
+// `tddy_sandbox::builder::ReadSpec` path a caller had keeps working. The copy, symlink and secret
+// values are the contract crate's — the ports name them — re-exported for the same reason.
+pub use tddy_sandbox_contract::{CopySpec, SecretSource, SecretSpec, SymlinkSpec};
 pub use tddy_sandbox_rules::{ReadKind, ReadReason, ReadSpec};
-
-/// A file to copy into the writable jail tree before spawn.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CopySpec {
-    pub src: PathBuf,
-    pub dest: PathBuf,
-    /// Skip silently when `src` is missing instead of failing.
-    pub optional: bool,
-    /// chmod the destination after copying.
-    pub mode: Option<u32>,
-}
-
-/// A symlink to create inside the jail tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SymlinkSpec {
-    pub link: PathBuf,
-    pub target: PathBuf,
-}
 
 /// A host directory made available inside the jail (e.g. the project repo). On macOS the path is
 /// granted read — and write when `writable` — at its real location (Seatbelt has no path remap, so
@@ -64,34 +48,6 @@ impl MountSpec {
             host: host.into(),
             jail: None,
             writable: true,
-        }
-    }
-}
-
-/// A secret delivered out-of-band: written to a `0600` file under scratch and set on the inner
-/// child only — never placed in the broad env list or `sandbox-exec` argv.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SecretSpec {
-    pub env_name: String,
-    pub source: SecretSource,
-}
-
-/// Where a secret's value comes from.
-#[derive(Clone, PartialEq, Eq)]
-pub enum SecretSource {
-    /// A literal value supplied by the caller.
-    Value(String),
-    /// A host file whose contents are the secret.
-    HostFile(PathBuf),
-}
-
-/// A plan is logged and compared in tests, so a literal secret never reaches a `Debug` line: only
-/// the fact that one is held does.
-impl std::fmt::Debug for SecretSource {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Value(_) => f.write_str("Value(<redacted>)"),
-            Self::HostFile(path) => f.debug_tuple("HostFile").field(path).finish(),
         }
     }
 }
@@ -557,8 +513,7 @@ impl SandboxSpec {
     /// the `temp_dir_lookup` answers with, under a short session-derived name.
     ///
     /// Pure: the lookup — not this function — resolves the directory, canonicalizing the process's
-    /// temp through the filesystem port it holds. The implementation's `short_ipc_socket_path_on`
-    /// is that lookup for a caller with a port.
+    /// temp through the filesystem port it holds. A caller with a port is that lookup.
     pub fn short_ipc_socket_path(
         temp_dir_lookup: impl FnOnce() -> PathBuf,
         session_id: &str,

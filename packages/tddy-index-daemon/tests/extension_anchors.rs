@@ -8,6 +8,8 @@
 //! tree-sitter-toml grammar) in Zed's installed layout. The rust-analyzer the built-in Rust support
 //! launches does not exist: a file an extension language claims must need no language server.
 
+mod no_analysis;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -100,6 +102,7 @@ fn a_host_over(supports: SupportRegistry) -> tddy_rpc::ServiceEntry {
             git: tddy_workspace_bins::git_stub::git_program(),
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+            analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
         },
         Arc::new(supports),
     )

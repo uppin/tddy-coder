@@ -5,72 +5,59 @@
 //! the impl (mirroring how `tddy-coder` owns the concrete `BuildExecutor`).
 
 pub mod index_backed;
-pub mod lsp_tools;
 pub mod restructure_via_index;
+
+// The tool catalog is interface: the `tddy_lsp_executor_api` crate, built from `api/`.
+pub use tddy_lsp_executor_api::api::lsp_tools;
 
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde_json::{json, Value};
 use tddy_build_api::api::{BuildListQuery, BuildTargetLister};
 use tddy_core::toolcall::lsp::{register_lsp_executor, LspExecutor, LspQuery};
-use tddy_lsp::registry::workspace_root_for_on;
-use tddy_lsp::{
-    language_for_target_type, Diagnostic, DocumentSource, LanguageId, Location, LspAllowList,
-    LspKey, LspRegistry, LspService, Position, Range, SymbolInfo,
+use tddy_lsp_api::api::{
+    language_for_target_type, workspace_root_for_on, Diagnostic, DocumentSource, LanguageId,
+    Location, LspAllowList, LspKey, LspQueries, LspServers, Position, Range, SymbolInfo,
 };
-use tddy_task_api::api::Tasks;
 
-/// Register a process-global executor over `allow`, sharing `tasks` (so LSP
-/// servers appear as ordinary tasks) and reaping servers idle past `idle_timeout`.
+/// Register a process-global executor over `allow`, asking `servers` for the running servers.
 /// Build targets are listed through the injected `build_lister` — the engine the host
-/// wiring runs. Returns the underlying [`LspRegistry`] so the caller can drive an
-/// idle-reaper loop.
+/// wiring runs. The host owns the registry behind `servers`, and reaps it.
 pub fn register(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    tasks: std::sync::Arc<dyn Tasks>,
     allow: LspAllowList,
-    idle_timeout: Duration,
+    servers: std::sync::Arc<dyn LspServers>,
     build_lister: std::sync::Arc<dyn BuildTargetLister>,
-) -> LspRegistry {
-    let executor = TddyLspExecutor::with_fs(allow, tasks, idle_timeout, fs, build_lister);
-    let registry = executor.registry();
+) {
+    let executor = TddyLspExecutor::with_fs(allow, servers, fs, build_lister);
     register_lsp_executor(Arc::new(executor));
-    registry
 }
 
 /// Resolves a build target to its language server and serves LSP queries against a shared,
 /// reused server per (workspace root, language).
 pub struct TddyLspExecutor {
     allow: LspAllowList,
-    registry: LspRegistry,
+    servers: std::sync::Arc<dyn LspServers>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     build_lister: std::sync::Arc<dyn BuildTargetLister>,
 }
 
 impl TddyLspExecutor {
-    /// Build an executor over `allow`, spawning servers on `tasks`, listing build targets
-    /// through `build_lister`, and reading documents through `fs`.
+    /// Build an executor over `allow`, asking `servers` for the running servers, listing build
+    /// targets through `build_lister`, and reading documents through `fs`.
     pub fn with_fs(
         allow: LspAllowList,
-        tasks: std::sync::Arc<dyn Tasks>,
-        idle_timeout: Duration,
+        servers: std::sync::Arc<dyn LspServers>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         build_lister: std::sync::Arc<dyn BuildTargetLister>,
     ) -> Self {
-        let registry = LspRegistry::new(allow.clone(), tasks, idle_timeout);
         Self {
             allow,
-            registry,
+            servers,
             fs,
             build_lister,
         }
-    }
-
-    /// The underlying registry (e.g. for an idle-reaper loop).
-    pub fn registry(&self) -> LspRegistry {
-        self.registry.clone()
     }
 
     /// The allowed language for a target id, resolved from its `BUILD.yaml` `config.type`.
@@ -123,7 +110,7 @@ impl TddyLspExecutor {
         &self,
         repo_dir: &Path,
         query: &LspQuery,
-    ) -> Result<(Arc<LspService>, String), String> {
+    ) -> Result<(Arc<dyn LspQueries>, String), String> {
         let (language, key) = self.resolve(repo_dir, &query.target)?;
         let uri = file_uri(repo_dir, &query.file);
         let text = self
@@ -136,7 +123,7 @@ impl TddyLspExecutor {
             text,
         }];
         let service = self
-            .registry
+            .servers
             .bind_target(key, &srcs)
             .await
             .map_err(|e| e.to_string())?;
@@ -159,11 +146,7 @@ impl LspExecutor for TddyLspExecutor {
     fn diagnostics(&self, repo_dir: &Path, query: &LspQuery) -> Result<Value, String> {
         block_on(async {
             let (service, uri) = self.service_for(repo_dir, query).await?;
-            let diagnostics = service
-                .client
-                .diagnostics(&uri)
-                .await
-                .map_err(|e| e.to_string())?;
+            let diagnostics = service.diagnostics(&uri).await.map_err(|e| e.to_string())?;
             Ok(
                 json!({ "diagnostics": diagnostics.iter().map(diagnostic_json).collect::<Vec<_>>() }),
             )
@@ -174,7 +157,6 @@ impl LspExecutor for TddyLspExecutor {
         block_on(async {
             let (service, uri) = self.service_for(repo_dir, query).await?;
             let locations = service
-                .client
                 .definition(&uri, position(query))
                 .await
                 .map_err(|e| e.to_string())?;
@@ -186,7 +168,6 @@ impl LspExecutor for TddyLspExecutor {
         block_on(async {
             let (service, uri) = self.service_for(repo_dir, query).await?;
             let locations = service
-                .client
                 .references(&uri, position(query))
                 .await
                 .map_err(|e| e.to_string())?;
@@ -198,7 +179,6 @@ impl LspExecutor for TddyLspExecutor {
         block_on(async {
             let (service, uri) = self.service_for(repo_dir, query).await?;
             let hover = service
-                .client
                 .hover(&uri, position(query))
                 .await
                 .map_err(|e| e.to_string())?;
@@ -210,9 +190,9 @@ impl LspExecutor for TddyLspExecutor {
         block_on(async {
             let (service, uri) = self.service_for(repo_dir, query).await?;
             let symbols = if let Some(q) = &query.symbol_query {
-                service.client.workspace_symbols(q).await
+                service.workspace_symbols(q).await
             } else {
-                service.client.symbols(&uri).await
+                service.symbols(&uri).await
             }
             .map_err(|e| e.to_string())?;
             Ok(json!({ "symbols": symbols.iter().map(symbol_json).collect::<Vec<_>>() }))
@@ -229,12 +209,11 @@ impl LspExecutor for TddyLspExecutor {
         };
         block_on(async {
             let service = self
-                .registry
+                .servers
                 .get_or_spawn(key)
                 .await
                 .map_err(|e| e.to_string())?;
             let groups = service
-                .client
                 .workspace_diagnostics()
                 .await
                 .map_err(|e| e.to_string())?;
@@ -299,7 +278,6 @@ fn symbol_json(s: &SymbolInfo) -> Value {
 mod tests {
     use super::*;
     use tddy_build_api::api::{BuildError, BuildListQuery, BuildTargetLister};
-    use tddy_task_contract::MemTasks;
 
     /// A throwaway repo dir holding a single `BUILD.yaml`, cleaned up on drop.
     struct TempRepo {
@@ -363,11 +341,31 @@ mod tests {
         }
     }
 
+    /// Servers nothing starts: availability is decided from the build targets alone.
+    struct NoServers;
+
+    #[async_trait::async_trait]
+    impl LspServers for NoServers {
+        async fn get_or_spawn(
+            &self,
+            _key: LspKey,
+        ) -> Result<Arc<dyn LspQueries>, tddy_lsp_api::api::LspError> {
+            unreachable!("availability starts no server")
+        }
+
+        async fn bind_target(
+            &self,
+            _key: LspKey,
+            _srcs: &[DocumentSource],
+        ) -> Result<Arc<dyn LspQueries>, tddy_lsp_api::api::LspError> {
+            unreachable!("availability starts no server")
+        }
+    }
+
     fn rust_executor() -> TddyLspExecutor {
         TddyLspExecutor::with_fs(
             LspAllowList::rust_only(),
-            std::sync::Arc::new(MemTasks::new()),
-            Duration::from_secs(60),
+            std::sync::Arc::new(NoServers),
             tddy_fs_testing::disk_fs(),
             std::sync::Arc::new(YamlTargetLister),
         )

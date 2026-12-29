@@ -414,6 +414,11 @@
       "class": "deep_module",
       "note": "Warm rust-analyzer index served as code_index.CodeIndexService over gRPC and stdio, or run once in-process and exit"
     },
+    "tddy-index-daemon/whole/wiring-tests": {
+      "path": "packages/tddy-index-daemon/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the index daemon's analysis RPCs over the real code analysis (no product code)"
+    },
     "tddy-index-daemon-whole": {
       "path": "packages/tddy-index-daemon/whole",
       "class": "wiring",
@@ -468,6 +473,11 @@
       "path": "packages/tddy-log/config",
       "class": "library",
       "note": "The log sink's YAML configuration values: LogConfig and the selectors, policies, outputs and rotation settings it names"
+    },
+    "tddy-lsp-executor/whole/wiring-tests": {
+      "path": "packages/tddy-lsp-executor/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the LSP executor over the real LSP registry (no product code)"
     },
     "tddy-lsp": {
       "path": "packages/tddy-lsp",
@@ -599,6 +609,21 @@
       "class": "deep_module",
       "note": "Linux rootless cgroup v2 + namespaces sandbox implementation for tddy-sandbox"
     },
+    "tddy-sandbox-contract": {
+      "path": "packages/tddy-sandbox/contract",
+      "class": "contract",
+      "note": "The sandbox host-effect ports' contract: the PlanMaterializer, ExecReadProbe, ContextDirBuilder and ContextTree traits a wiring crate injects the implementation of, the SandboxPorts handle, and the copy, symlink and secret values they are asked about; no behaviour of its own."
+    },
+    "tddy-sandbox-testing": {
+      "path": "packages/tddy-sandbox/testing",
+      "class": "library_for_tests",
+      "note": "The sandbox host-effect ports' one test fixture: a_sandbox_ports answers what the real implementation answers on this host for the plans and worktrees a test builds; a suite that asserts the real git-aware context walk names the real implementation in a wiring-tests package."
+    },
+    "tddy-sandbox-darwin-whole-wiring-tests": {
+      "path": "packages/tddy-sandbox-darwin/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-sandbox-darwin that materialise real copies and probe real exec reads through the sandbox's host effects: no product code"
+    },
     "tddy-sandbox-darwin": {
       "path": "packages/tddy-sandbox-darwin",
       "class": "deep_module",
@@ -704,6 +729,11 @@
       "class": "deep_module",
       "note": "Session file I/O \u2014 workflow files, agent context sync, uploads, staged attachments and host documents. Extracted from tddy-daemon"
     },
+    "tddy-session-files-whole-wiring-tests": {
+      "path": "packages/tddy-session-files/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-session-files that exercise the real context walk over tddy-sandbox's SandboxEffects: no product code"
+    },
     "tddy-session-lifecycle": {
       "path": "packages/tddy-session-lifecycle",
       "class": "deep_module",
@@ -718,6 +748,11 @@
       "path": "packages/tddy-session-split",
       "class": "deep_module",
       "note": "Split and sandboxed-codebase sessions: the paired agent/codebase start, resume and teardown"
+    },
+    "tddy-session-split-whole-wiring-tests": {
+      "path": "packages/tddy-session-split/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-session-split that build the split context dir over the real context walk (tddy-sandbox's SandboxEffects): no product code"
     },
     "tddy-session-store": {
       "path": "packages/tddy-session-store",

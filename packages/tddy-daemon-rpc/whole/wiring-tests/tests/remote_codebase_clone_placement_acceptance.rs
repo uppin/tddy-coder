@@ -158,6 +158,7 @@ fn a_daemon(
         Arc::new(NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
@@ -420,6 +421,7 @@ async fn a_clone_coding_agent_of_a_remote_codebase_session_opens_on_its_conversa
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         launcher.clone(),
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     );
     let agent = service
         .list_subagents(Request::direct(ListSubagentsRequest {}))

@@ -4,22 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::complexity::FunctionComplexity;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct FunctionMetric {
-    pub file: String,
-    pub name: String,
-    pub line: u32,
-    pub complexity: u32,
-    pub covered: bool,
-    pub crap: f64,
-}
-
-#[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct JoinResult {
-    pub functions: Vec<FunctionMetric>,
-    pub join_rate: f64,
-    pub unmatched_functions: usize,
-}
+pub use tddy_code_analysis_api::api::{FunctionMetric, JoinResult};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RustFunctionRecord {

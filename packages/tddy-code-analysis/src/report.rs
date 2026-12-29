@@ -10,6 +10,8 @@ use crate::crap::{join_rust_function_metrics, FunctionMetric, JoinResult};
 use crate::duplicate_tests::DuplicateAnalysis;
 use crate::error::Result;
 
+pub use tddy_code_analysis_api::api::report_path;
+
 /// `coverage/report.html` with a Highest CRAP leaderboard, and the join it was built from.
 ///
 /// `cache` holds the complexity scores. A one-shot caller passes
@@ -60,13 +62,6 @@ pub fn generate_report_on(
     // command line to stderr, the daemon into its response), and a library that printed it would
     // corrupt the framing of any caller that speaks a protocol on its own stdout.
     Ok(joined)
-}
-
-/// Where [`generate_report_on`] writes its leaderboard, so a caller can say where to look for it
-/// without re-deriving the name.
-#[must_use]
-pub fn report_path(coverage_dir: &Path) -> std::path::PathBuf {
-    coverage_dir.join("report.html")
 }
 
 /// What the capture noted, above the leaderboard it qualifies.

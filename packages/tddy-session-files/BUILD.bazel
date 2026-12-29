@@ -11,7 +11,7 @@ tddy_rust_crate(
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-host-service",
         "//packages/tddy-rpc",
-        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox/api",
         "//packages/tddy-service-interface",
         "//packages/tddy-work-queue",
         "//packages/tddy-workflow",
@@ -19,6 +19,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-livekit",
         "//packages/tddy-workspace-bins",

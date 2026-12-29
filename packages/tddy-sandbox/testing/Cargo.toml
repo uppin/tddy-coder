@@ -1,0 +1,21 @@
+[package]
+name = "tddy-sandbox-testing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Test-only support for crates on the sandbox's host-effect ports: the a_sandbox_ports fixture, whose materialiser, probe and context-dir builder answer exactly what the real ones answer on this host for the plans a test builds, and whose context-tree walk is the real one's for the worktrees a test holds."
+
+[dependencies]
+# The port the fixtures implement.
+tddy-sandbox-contract = { path = "../contract" }
+# The file and git questions the fixtures answer through the shared contracts.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }
+# The rules the faithful answers are built from (the OS read baseline, glob matching, the preamble).
+tddy-sandbox-rules = { path = "../rules" }
+anyhow = "1"
+libc = "0.2"
+
+[dev-dependencies]
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tempfile = "3"

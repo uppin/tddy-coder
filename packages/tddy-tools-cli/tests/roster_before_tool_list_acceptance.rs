@@ -99,6 +99,15 @@ impl RpcService for DaemonThatNeverAnswers {
     }
 }
 
+/// The sandbox `:api`'s short tool-IPC socket path for `tag`, over the canonical per-user temp dir
+/// the disk filesystem answers — what `tddy_sandbox::short_ipc_socket_path_on` was.
+fn short_ipc_socket_path_on(fs: &dyn tddy_fs_contract::Fs, tag: &str) -> std::path::PathBuf {
+    let temp_dir = fs
+        .canonicalize(&std::env::temp_dir())
+        .unwrap_or_else(|_| std::env::temp_dir());
+    tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path(|| temp_dir, tag)
+}
+
 /// Serve [`DaemonServingOneAgentLate`] on a fresh Unix socket, one endpoint per connection — the
 /// server opens a connection for the roster subscription of its own.
 ///
@@ -115,7 +124,7 @@ fn a_daemon_socket_serving<S: RpcService + 'static>(
     tag: &str,
     service: fn() -> S,
 ) -> (std::path::PathBuf, tokio::task::JoinHandle<()>) {
-    let socket_path = tddy_sandbox::short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
+    let socket_path = short_ipc_socket_path_on(&tddy_fs::DiskFs, tag);
     let listener = tokio::net::UnixListener::bind(&socket_path).expect("bind stub daemon socket");
     let daemon = tokio::spawn(async move {
         loop {

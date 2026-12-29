@@ -389,6 +389,7 @@ impl ADaemonWithATarget {
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::clone(&manager),
             coding_agents_over(&self.sessions_base),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

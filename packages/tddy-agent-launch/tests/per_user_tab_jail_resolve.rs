@@ -103,6 +103,7 @@ async fn a_jailed_agent_tab_on_a_supervised_host_resolves_its_agent_under_the_se
         coding_agents: &agents,
         tddy_home: scratch.path(),
         host_home: scratch.path(),
+        sandbox_ports: &tddy_sandbox_testing::a_sandbox_ports(),
     };
     let root = scratch.path().join("tab");
     let launch = TabJailLaunch {

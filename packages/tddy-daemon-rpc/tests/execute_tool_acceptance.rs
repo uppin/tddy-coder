@@ -33,6 +33,7 @@ async fn list_exec_tools_returns_non_empty_catalog_with_valid_schemas() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -109,6 +110,7 @@ async fn execute_tool_path_traversal_returns_permission_denied_status() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -145,6 +147,7 @@ async fn execute_tool_unknown_tool_name_returns_is_error_not_rpc_error() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -182,6 +185,7 @@ async fn execute_tool_background_shell_then_await_round_trips() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When — launch a background shell: `echo hello` completes quickly
@@ -307,6 +311,7 @@ async fn execute_tool_connect_by_id_works_on_cli_session_worktree() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When

@@ -1,0 +1,7 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+# The interface of `tddy-lsp-executor`: the `Lsp*` tool catalog and its env gate.
+tddy_rust_api(
+    crate_name = "tddy_lsp_executor",
+    dev_crates = ["serial_test"],
+)

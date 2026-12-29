@@ -17,6 +17,8 @@
 //! registry; every wait on a stream or on the registry is bounded, so a missing event fails rather
 //! than hangs.
 
+mod no_analysis;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -258,6 +260,7 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
             git: tddy_workspace_bins::git_stub::git_program(),
             servers: servers.clone(),
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+            analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
         },
         Arc::new(supports),
     );
@@ -284,6 +287,7 @@ fn a_rust_host_letting_servers_go_after(idle_limit: Duration) -> AHost {
         git: tddy_workspace_bins::git_stub::git_program(),
         servers: servers.clone(),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+        analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     });
     AHost { entry, servers }
 }

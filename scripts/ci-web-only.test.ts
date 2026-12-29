@@ -215,11 +215,11 @@ describe("a web package's file that a Rust test reads", () => {
     // Then: exports_files — the enumeration the two tests above check — and the bundle target of
     // tddy-web, whose inputs are tagged `web` and which the Rust checks leave out
     // (scripts/bazel-affected.ts). `tddy_web_package` declares the package's own targets,
-    // `tddy_component_tests` its component groups, and `js_library` the Cypress drivers another
+    // `tddy_component_tests` its component groups, `tddy_storybook_specs` its end-to-end test, and `js_library` the Cypress drivers another
     // package's specs import, all tagged `web`, which the Rust checks leave out. `tddy_storybook_bundle`, the
     // `js_binary` that runs it and the `python_test` that reads its index are tagged `web` too. Any other rule kind could hide a file the
     // enumeration misses.
-    expect([...new Set(rules)].sort()).toEqual(["exports_files", "js_binary", "js_library", "load", "python_test", "tddy_component_tests", "tddy_storybook_bundle", "tddy_web_bundle", "tddy_web_package"]);
+    expect([...new Set(rules)].sort()).toEqual(["exports_files", "js_binary", "js_library", "load", "python_test", "tddy_component_tests", "tddy_storybook_bundle", "tddy_storybook_specs", "tddy_web_bundle", "tddy_web_package"]);
   });
 
   test("every listed Rust input exists, so a renamed one cannot leave the list behind", () => {

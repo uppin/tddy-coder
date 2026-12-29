@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_actions::{apply_result_kind, ActionSpec, ChannelMode};
-use tddy_sandbox::{
+use tddy_sandbox_api::api::{
     egress_log_path, SandboxError, SandboxHandle, SandboxPlan, SANDBOX_EXEC_STDERR_LOG,
     SANDBOX_EXEC_STDOUT_LOG,
 };
@@ -30,6 +30,7 @@ pub async fn spawn_sandbox_action(
     registry: &TaskRegistry,
     spec: ActionSpec,
     session_id: impl Into<String>,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<Arc<TaskHandle>, String> {
     if spec.sandbox.is_none() {
         return Err("missing sandbox request".to_string());
@@ -43,6 +44,7 @@ pub async fn spawn_sandbox_action(
         spec,
         session_id: session_id.clone(),
         pty_stdin_rx,
+        ports: std::sync::Arc::new(ports.clone()),
     };
     let kind = body.spec.kind.clone();
     Ok(registry.spawn(body, kind, session_id, channels).await)
@@ -86,11 +88,14 @@ struct SandboxActionBody {
     spec: ActionSpec,
     session_id: String,
     pty_stdin_rx: Option<mpsc::UnboundedReceiver<Bytes>>,
+    /// The sandbox host effects the jail is built and spawned with, injected by the wiring.
+    ports: std::sync::Arc<tddy_sandbox_api::api::SandboxPorts>,
 }
 
 #[async_trait]
 impl TaskBody for SandboxActionBody {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
+        let ports = self.ports;
         let sandbox = match self.spec.sandbox.as_ref() {
             Some(s) => s,
             None => {
@@ -111,12 +116,14 @@ impl TaskBody for SandboxActionBody {
                 sandbox.output_dir.clone(),
                 self.pty_stdin_rx,
                 &ctx,
+                &ports,
             )
             .await;
         }
 
         let plan = match build_action_sandbox_plan(
             &*self.fs,
+            &ports,
             &self.spec,
             &layout,
             &self.session_id,
@@ -152,6 +159,7 @@ impl TaskBody for SandboxActionBody {
                 combined_ch,
                 cancel,
                 pid_slot,
+                ports,
             )
         })
         .await;
@@ -166,6 +174,7 @@ impl TaskBody for SandboxActionBody {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_pty_confined_action(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     spec: &ActionSpec,
@@ -174,9 +183,10 @@ async fn run_pty_confined_action(
     _egress_dir: PathBuf,
     pty_stdin_rx: Option<mpsc::UnboundedReceiver<Bytes>>,
     ctx: &TaskContext,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> TaskStatus {
     let artifacts =
-        match build_action_runner_plan(&**fs, spec, layout, session_id, spec.env.clone()) {
+        match build_action_runner_plan(&**fs, ports, spec, layout, session_id, spec.env.clone()) {
             Ok(a) => a,
             Err(e) => {
                 return TaskStatus::Failed {
@@ -189,7 +199,7 @@ async fn run_pty_confined_action(
     let grpc_socket = artifacts.grpc_socket.clone();
     let egress = artifacts.egress_dir.clone();
 
-    let mut handle = match spawn_confined_plan(fs.clone(), artifacts.plan) {
+    let mut handle = match spawn_confined_plan(fs.clone(), artifacts.plan, ports) {
         Ok(h) => h,
         Err(e) => {
             return TaskStatus::Failed {
@@ -369,8 +379,10 @@ fn run_confined_plan_on(
     combined_ch: Option<Arc<TaskChannel>>,
     cancel: tokio_util::sync::CancellationToken,
     pid_slot: std::sync::Arc<std::sync::Mutex<Vec<u32>>>,
+    ports: std::sync::Arc<tddy_sandbox_api::api::SandboxPorts>,
 ) -> Result<ConfinedOutcome, String> {
-    let mut handle = spawn_confined_plan(fs.clone(), plan).map_err(|e| e.to_string())?;
+    let mut handle =
+        spawn_confined_plan(fs.clone(), plan, ports.as_ref()).map_err(|e| e.to_string())?;
     let fs = &*fs;
     let pid = handle.pid();
     pid_slot.lock().unwrap().push(pid);
@@ -461,28 +473,31 @@ fn read_bytes_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Vec<u8> {
 fn spawn_confined_plan(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<SandboxHandle, SandboxError> {
     if crate::sandbox_session::qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_darwin::spawn_plan(&*fs, plan)
+    tddy_sandbox_darwin::spawn_plan(&*fs, plan, ports.materializer.as_ref())
 }
 
 #[cfg(target_os = "linux")]
 fn spawn_confined_plan(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<SandboxHandle, SandboxError> {
     if crate::sandbox_session::qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_cgroups::spawn_plan_on(fs, plan)
+    tddy_sandbox_cgroups::spawn_plan_on(fs, plan, ports.materializer.as_ref())
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn spawn_confined_plan(
     _fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     _plan: SandboxPlan,
+    _ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<SandboxHandle, SandboxError> {
     Err(SandboxError::Unsupported {
         platform: std::env::consts::OS.to_string(),

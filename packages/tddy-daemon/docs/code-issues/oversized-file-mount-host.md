@@ -4,7 +4,7 @@
 **Category:** oversized-file
 **Detected:** 2026-12-09 — `/pr-wrap` step 3.5 file-length gate over PR #1187 (`#key-unlock` 1/7);
 measured to the first `#[cfg(test)]`
-**Metrics:** **569 production lines** (2026-12-28, #1484) · budget 500 · 1.14× over
+**Metrics:** **584 production lines** (2026-12-29, #1545) · budget 500 · 1.17× over
 **Restructure:** not designed — the runtime mount's per-subsystem `bind_*`/`build_*` helpers are the
 obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mechanical one
 **Status:** Open — regressed 2026-12-28 (553 → 556 → 558 → 569, still over budget); split deferred by the operator, 2026-12-19 (PR #1253 wrap), and again 2026-12-28 (PR #1463 wrap: open `#flat-api`/`#flat-ports` nodes share the file); **unclaimed**
@@ -31,6 +31,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-28 | 558 → 569 | **worse** by 11 in #1484 (`#flat-ports 12/16`): the wiring hands the lsp executor and the BSP service the injected build engine (two `TddyBuildEngine::plain` constructions, each with its task-registry factory). Split deferred, see the PR |
 
 | 2026-12-28 | 559 | **worse** by 6 (553 → 559): `#flat-ports` 14/16 (#1486), the composition root wires the two new discovery ports (`with_harness_profiles`, `with_agent_warmup`). Not split: a no-behaviour-change refactor node does not restructure its callers. Still over budget, stays open |
+| 2026-12-29 | 580 → 584 (+4) | #1545 (`#flat-t4` 6): the wiring builds the LSP registry itself and hands it to the executor. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-29-lsp-registry-wiring-grew-oversized-files.md) |
 
 ## What would close it
 

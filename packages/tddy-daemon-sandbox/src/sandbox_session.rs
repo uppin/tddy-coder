@@ -15,7 +15,7 @@ pub use crate::jail_host_bridge::*;
 pub use crate::runner_paths::*;
 pub use crate::runner_spawn::*;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tddy_sandbox::{SandboxContextDir, SandboxError};
+use tddy_sandbox_api::api::SandboxError;
 use tddy_task::ChildExit;
 use tddy_task::TerminalCapture;
 use tokio::sync::watch;
@@ -65,7 +65,7 @@ pub struct SandboxSessionStateInit {
     pub capture: Arc<StdMutex<TerminalCapture>>,
     pub stdin_tx: mpsc::UnboundedSender<Bytes>,
     pub ready_marker: PathBuf,
-    pub handle: tddy_sandbox::SandboxHandle,
+    pub handle: tddy_sandbox_api::api::SandboxHandle,
     pub managed_workflow: Option<Box<dyn SessionScopedResource>>,
 }
 
@@ -287,7 +287,7 @@ impl SandboxSessionManager {
 /// of blocking until `timeout`.
 pub async fn wait_for_sandbox_ready(
     fs: &dyn tddy_fs_contract::Fs,
-    handle: &mut tddy_sandbox::SandboxHandle,
+    handle: &mut tddy_sandbox_api::api::SandboxHandle,
     ready_marker: &Path,
     timeout: Duration,
     egress_dir: &Path,
@@ -304,7 +304,8 @@ pub async fn wait_for_sandbox_ready(
         }
         if let Some(reason) = handle.try_exit_diagnostic() {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
+            let logs =
+                tddy_sandbox_runner::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             log::error!(
                 target: "tddy_daemon_sandbox::sandbox_session",
                 "sandbox child died before ready marker: {reason}"
@@ -316,7 +317,8 @@ pub async fn wait_for_sandbox_ready(
         }
         if tokio::time::Instant::now() >= deadline {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
+            let logs =
+                tddy_sandbox_runner::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             return Err(format!(
                 "timed out waiting for sandbox ready marker at {} ({}s)\n{logs}",
                 ready_marker.display(),
@@ -349,7 +351,7 @@ pub fn build_sandbox_runner_env(
     tool_ipc_socket: &Path,
     egress_dir: &Path,
 ) -> std::collections::BTreeMap<String, String> {
-    tddy_sandbox::scratch_runner_env(
+    tddy_sandbox_runner::scratch_runner_env(
         scratch_home,
         scratch_tmp,
         session_id,
@@ -358,9 +360,17 @@ pub fn build_sandbox_runner_env(
     )
 }
 
-/// Recursively copy a directory tree (follows symlinks).
-pub fn copy_dir_all(fs: &dyn tddy_fs_contract::Fs, src: &Path, dst: &Path) -> Result<(), String> {
-    tddy_sandbox::copy_tree_on(fs, src, dst).map_err(|e| e.to_string())
+/// Recursively copy a directory tree (follows symlinks), through the context-dir builder the
+/// wiring injects.
+pub fn copy_dir_all(
+    fs: &dyn tddy_fs_contract::Fs,
+    src: &Path,
+    dst: &Path,
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
+) -> Result<(), String> {
+    context_dirs
+        .copy_tree(fs, src, dst)
+        .map_err(|e| e.to_string())
 }
 
 /// Prepare the jail's context dir from the worktree's agent configuration.
@@ -371,11 +381,14 @@ pub fn copy_dir_all(fs: &dyn tddy_fs_contract::Fs, src: &Path, dst: &Path) -> Re
 pub fn prepare_context_dir(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    dest: &Path,
     worktree_path: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
-) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create_on(git, fs, worktree_path, globs, guidance_files)
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
+) -> Result<(), String> {
+    context_dirs
+        .create_context_dir(git, fs, dest, worktree_path, globs, guidance_files)
         .map_err(|e| e.to_string())
 }
 
@@ -384,20 +397,15 @@ pub fn prepare_context_dir(
 pub fn prepare_context_dir_with_subagent(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    dest: &Path,
     worktree_path: &Path,
-    replacements: &[tddy_sandbox::SubagentReplacement<'_>],
-    globs: &[&str],
-    guidance_files: &[std::path::PathBuf],
-) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create_with_subagent_on(
-        git,
-        fs,
-        worktree_path,
-        replacements,
-        globs,
-        guidance_files,
-    )
-    .map_err(|e| e.to_string())
+    replacements: &[tddy_sandbox_api::api::SubagentReplacement<'_>],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
+) -> Result<(), String> {
+    context_dirs
+        .create_context_dir_with_subagent(git, fs, dest, worktree_path, replacements, allowed)
+        .map_err(|e| e.to_string())
 }
 
 /// Pick an ephemeral loopback TCP port on the host (for Seatbelt allow-listing before spawn).
@@ -491,7 +499,7 @@ mod tests {
             .spawn()
             .expect("spawn tddy-sandbox-runner directly");
 
-        let mut handle = tddy_sandbox::SandboxHandle::new(
+        let mut handle = tddy_sandbox_api::api::SandboxHandle::new(
             child,
             tmp.path().join("profile.sb"),
             tmp.path().join("unused.grpc.sock"),

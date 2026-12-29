@@ -388,6 +388,7 @@ mod tests {
         let host = tddy_session_lifecycle::test_util::test_host(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         );
         let handler = ExecToolRpcHandler::from_host(&host);
 

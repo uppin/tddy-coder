@@ -35,7 +35,8 @@ tddy-index-daemon = { path = "../tddy-index-daemon" }
 # states the rule — "reused by any AF_UNIX tonic client ... so the connector pattern lives in one
 # place" — and `tddy-sandbox-app` already depends on this crate for exactly that.
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
-# The `Lsp*` MCP tool catalog: owned by the crate that answers the calls.
+# The `Lsp*` MCP tool catalog: owned by the crate that answers the calls. Stands in for its `:api`,
+# which has its Bazel form alone.
 tddy-lsp-executor = { path = "../tddy-lsp-executor" }
 # The one exec-tool catalog. The crate that dispatches Read/Write/Shell/… also defines them; this
 # crate only puts them in MCP shape.

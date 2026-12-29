@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-sandbox-darwin",
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-service-interface",
     ],
@@ -21,6 +21,5 @@ tddy_rust_crate(
     nonhermetic_tag = "seatbelt",
     nonhermetic_tests = [
         "tests/profile_loopback_validity.rs",
-        "tests/seatbelt_confinement_acceptance.rs",
     ],
 )

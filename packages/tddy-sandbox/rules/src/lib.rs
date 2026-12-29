@@ -32,6 +32,6 @@ pub use preamble::{
     managed_codebase_preamble, prepend_preamble, with_stale_marker, without_stale_marker,
     SubagentReplacement, MANAGED_CODEBASE_PREAMBLE,
 };
-pub use reach::ContextReach;
+pub use reach::{root_relative, ContextReach};
 pub use reads::{system_baseline_reads, ReadKind, ReadReason, ReadSpec};
 pub use session::session_id_from;

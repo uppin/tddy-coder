@@ -9,7 +9,7 @@
 //! The gate is process-wide environment, so they are `#[serial]` against each other.
 
 use serial_test::serial;
-use tddy_lsp_executor::lsp_tools::{LSP_TOOLS_ENV, LSP_TOOL_NAMES};
+use tddy_lsp_executor_api::api::lsp_tools::{LSP_TOOLS_ENV, LSP_TOOL_NAMES};
 use tddy_tools::server::PermissionServer;
 
 #[test]

@@ -25,8 +25,8 @@ use futures_util::future::BoxFuture;
 use tddy_actions::tool::{Egress, ResolvedTool};
 use tddy_actions::{ActionSpec, OutputKind};
 use tddy_build_api::api::{ActionOutcome, ActionSandbox, BuildError};
-use tddy_sandbox::{
-    process_jail_env, EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan,
+use tddy_sandbox_api::api::{
+    EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan,
 };
 use tddy_sandbox_recipes::{
     build_process_plan, lower_network, lower_tools, HostBinaryLibraries, ProcessPlanRequest,
@@ -43,10 +43,12 @@ const EXIT_POLL: Duration = Duration::from_millis(50);
 const LAUNCHER: &str = r#"exec >"$1" 2>"$2"; shift 2; exec "$@""#;
 
 /// Runs `tddy-build` hermetic actions in a real jail.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct DaemonActionSandbox {
     /// The filesystem each jail is laid out and captured through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The sandbox host effects the jail is spawned with, injected by the wiring.
+    ports: tddy_sandbox_api::api::SandboxPorts,
     /// Where each action's jail (its writable tree, scratch and captured output) is created, one
     /// directory per action id. Must be absolute.
     work_dir: PathBuf,
@@ -54,8 +56,16 @@ pub struct DaemonActionSandbox {
 
 impl DaemonActionSandbox {
     /// A sandbox laying out each action's jail under `work_dir`.
-    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, work_dir: PathBuf) -> Self {
-        Self { fs, work_dir }
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        work_dir: PathBuf,
+        ports: tddy_sandbox_api::api::SandboxPorts,
+    ) -> Self {
+        Self {
+            fs,
+            work_dir,
+            ports,
+        }
     }
 }
 
@@ -65,7 +75,13 @@ impl ActionSandbox for DaemonActionSandbox {
         spec: &'a ActionSpec,
         tools: &'a [ResolvedTool],
     ) -> BoxFuture<'a, Result<ActionOutcome, BuildError>> {
-        Box::pin(run_in_jail(&self.fs, &self.work_dir, spec, tools))
+        Box::pin(run_in_jail(
+            &self.fs,
+            &self.work_dir,
+            spec,
+            tools,
+            &self.ports,
+        ))
     }
 }
 
@@ -124,15 +140,17 @@ async fn run_in_jail(
     work_dir: &Path,
     spec: &ActionSpec,
     tools: &[ResolvedTool],
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<ActionOutcome, BuildError> {
     spec.validate().map_err(|e| jail_error(&spec.id, e))?;
     let jail = ActionJail::under(work_dir, &spec.id);
     prepare_jail(&**fs, &jail, spec)?;
-    let plan = plan_action(fs, &jail, spec, tools)?;
+    let plan = plan_action(fs, &jail, spec, tools, ports)?;
 
     let exit_code = {
         let fs = fs.clone();
-        tokio::task::spawn_blocking(move || run_to_exit(fs, plan))
+        let ports = ports.clone();
+        tokio::task::spawn_blocking(move || run_to_exit(fs, plan, &ports))
     }
     .await
     .map_err(|e| BuildError::Exec(format!("hermetic action {}: {e}", spec.id)))?
@@ -195,6 +213,7 @@ fn plan_action(
     jail: &ActionJail,
     spec: &ActionSpec,
     tools: &[ResolvedTool],
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<SandboxPlan, BuildError> {
     let (egress, oauth_inbound) = lower_network(tools);
     refuse_hosts(tools, &egress)?;
@@ -218,7 +237,10 @@ fn plan_action(
     );
     extra_reads.extend(grants.reads);
 
-    let mut jail_env = process_jail_env(&jail.scratch.join("home"), &jail.scratch.join("tmp"));
+    let mut jail_env = tddy_sandbox_runner::process_jail_env(
+        &jail.scratch.join("home"),
+        &jail.scratch.join("tmp"),
+    );
     let baseline_path = jail_env.get("PATH").cloned().unwrap_or_default();
     jail_env.insert(
         "PATH".to_string(),
@@ -233,6 +255,7 @@ fn plan_action(
 
     let mut plan = build_process_plan(
         &**fs,
+        ports.probe.as_ref(),
         ProcessPlanRequest {
             project_root: jail.root.clone(),
             scratch_dir: jail.scratch.clone(),
@@ -301,8 +324,9 @@ fn launcher_argv(command: &[String], stdout: &Path, stderr: &Path) -> Vec<String
 fn run_to_exit(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<i32, SandboxError> {
-    let mut handle = spawn_sandbox_plan(fs, plan)?;
+    let mut handle = spawn_sandbox_plan(fs, plan, ports)?;
     loop {
         match handle.child_mut().try_wait() {
             Ok(Some(status)) => return Ok(status.code().unwrap_or(-1)),

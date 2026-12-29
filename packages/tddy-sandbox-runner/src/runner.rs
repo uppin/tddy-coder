@@ -26,10 +26,10 @@ use tddy_service_interface::tonic_sandbox::sandbox_service_server::{
     SandboxService as TonicSandboxService, SandboxServiceServer as TonicSandboxServiceServer,
 };
 
+use crate::{append_line_on, session_id_from_env};
 use tddy_fs_contract::Fs;
-use tddy_sandbox::{
-    append_line_on, egress_log_path, session_id_from_env, EgressPolicy, SANDBOX_RUNNER_FAILURE,
-    SANDBOX_RUNNER_LOG,
+use tddy_sandbox_api::api::{
+    egress_log_path, EgressPolicy, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
 };
 use tddy_task_api::api::{Tasks, TasksFactory};
 
@@ -329,7 +329,7 @@ pub struct SandboxRunnerArgs {
     /// When set, bind the in-jail egress HTTP shim on this loopback port.
     #[arg(long)]
     pub egress_shim_port: Option<u16>,
-    /// Which hosts the shim admits, as `tddy_sandbox::EgressPolicy::to_runner_arg` spells it:
+    /// Which hosts the shim admits, as `tddy_sandbox_api::api::EgressPolicy::to_runner_arg` spells it:
     /// `none`, `any` or `hosts:<host:port>,…` (`#agent-tools 3/12`). `any` is what every jail had
     /// before policies existed; a plan lowered from tools always passes its own.
     #[arg(long, default_value = "any")]
@@ -1314,8 +1314,9 @@ const EGRESS_PROXY_BYPASS: &str = "127.0.0.1,localhost";
 /// The environment that points a jailed tool call's subprocesses at the CONNECT egress shim.
 ///
 /// The jail's profile denies the network outright, so the shim is the only way out — and a build
-/// only finds it if it is told to. The jail's environment comes from `tddy_sandbox::
-/// scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left unconfigured would attempt
+/// only finds it if it is told to. The jail's environment comes from
+/// `tddy_sandbox_runner::scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left
+/// unconfigured would attempt
 /// a direct connect and be denied. Both casings are set because tooling splits on it (`curl` and
 /// `cargo` read the lowercase names, much of the Node and Go world the uppercase ones) and reading
 /// only the one that was skipped is indistinguishable from having no proxy at all.
@@ -2930,7 +2931,7 @@ mod tests {
 
     fn a_guard_admitting(host: &str, port: u16) -> Arc<EgressGuard> {
         Arc::new(EgressGuard::new(
-            EgressPolicy::Hosts(vec![tddy_sandbox::HostPattern::new(host, port)]),
+            EgressPolicy::Hosts(vec![tddy_sandbox_api::api::HostPattern::new(host, port)]),
             "shim-test",
             vec!["curl".to_string()],
         ))
@@ -3040,8 +3041,8 @@ mod tests {
             guard,
             EgressGuard::new(
                 EgressPolicy::Hosts(vec![
-                    tddy_sandbox::HostPattern::new("127.0.0.1", 8080),
-                    tddy_sandbox::HostPattern::new("*.statsig.com", 443),
+                    tddy_sandbox_api::api::HostPattern::new("127.0.0.1", 8080),
+                    tddy_sandbox_api::api::HostPattern::new("*.statsig.com", 443),
                 ]),
                 "sess-1",
                 vec!["curl".to_string(), "jq".to_string()],

@@ -1,0 +1,31 @@
+[package]
+name = "tddy-session-split-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-session-split that build the split context dir over the real context walk (tddy-sandbox's SandboxEffects): no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+serde_json = "1"
+tddy-core = { path = "../../../tddy-core" }
+tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+pretty_assertions = { workspace = true }
+tempfile = "3"
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
+tddy-fs = { path = "../../../tddy-fs" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+# The real context-walk implementation and its ports.
+tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
+tddy-sandbox-rules = { path = "../../../tddy-sandbox/rules" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-files = { path = "../../../tddy-session-files" }
+tddy-session-split = { path = "../.." }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

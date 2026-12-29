@@ -126,7 +126,7 @@ repos_base_path: "{repos}"
     DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
-fn test_service(
+fn test_service_with_gate(
     config: DaemonConfig,
     tddy_data_dir: PathBuf,
     gate: Arc<dyn GitKeyGate>,
@@ -161,6 +161,7 @@ fn test_service(
                 ),
             ),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
@@ -186,7 +187,7 @@ fn a_host_with(gate: Arc<dyn GitKeyGate>) -> (TestDaemon, tempfile::TempDir, tem
     let os_user = std::env::var("USER").expect("USER is set");
     let data_dir = tempfile::tempdir().unwrap();
     let repos_base = tempfile::tempdir().unwrap();
-    let service = test_service(
+    let service = test_service_with_gate(
         test_config(&os_user, repos_base.path()),
         data_dir.path().to_path_buf(),
         gate,

@@ -1,0 +1,14 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The sandbox host-effect ports' contract: the traits a wiring crate injects the implementation of,
+# the handle that carries them, and the values they are asked about. No behaviour of its own; the
+# implementation is `tddy-sandbox`'s `SandboxEffects`, and a test declares its own over the same
+# port (`tddy-sandbox-testing`).
+tddy_rust_crate(
+    name = "tddy-sandbox-contract",
+    deps = [
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
+    ],
+)

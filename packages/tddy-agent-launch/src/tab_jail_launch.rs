@@ -37,7 +37,7 @@ use tddy_daemon_sandbox::tool_jail::{
     build_tool_jail_plan, lower_tool_jail, ToolJailGrants, ToolJailInputs,
 };
 use tddy_rpc::Status;
-use tddy_sandbox::MountSpec;
+use tddy_sandbox_api::api::MountSpec;
 use tddy_sandbox_runner::{EgressGuard, ExecPlan};
 use tddy_task::TerminalCapture;
 
@@ -103,6 +103,7 @@ impl TabJailSpawn for LaunchSessions {
             scratch_dir: &dirs.scratch_dir,
             host: session_agent.agents.host(),
             route: route.as_ref(),
+            probe: self.sandbox_ports.probe.as_ref(),
         })?;
         // The session's worktree is the shell's whole point: mounted writable, as the tab's cwd.
         grants.mounts.push(MountSpec::read_write(&launch.worktree));
@@ -137,6 +138,7 @@ impl TabJailSpawn for LaunchSessions {
             coding_agents: &self.coding_agents,
             tddy_home: &self.tddy_data_dir,
             host_home: &host_home,
+            sandbox_ports: &self.sandbox_ports,
         };
         let plan = planner.plan_on_route_with_resolved(
             &canonical,
@@ -295,7 +297,7 @@ fn shell_exec_plan(launch: &TabJailLaunch, grants: &ToolJailGrants) -> ExecPlan 
 /// A tab jail's runner, planned and not yet spawned: its plan, the marker it writes when ready, and
 /// the guard that holds its relayed tunnels to its egress policy.
 struct PlannedTabJail {
-    plan: tddy_sandbox::SandboxPlan,
+    plan: tddy_sandbox_api::api::SandboxPlan,
     ready_marker: PathBuf,
     egress_guard: EgressGuard,
 }
@@ -318,11 +320,12 @@ impl LaunchSessions {
             ready_marker,
             egress_guard,
         } = self.plan_tab_jail(launch, dirs, grants, tool_ids, route)?;
-        let mut handle = spawn_sandbox_plan(self.fs.clone(), plan).map_err(|e| {
-            let mut status = sandbox_error_to_status(e);
-            status.message = format!("{}\n{}", status.message, egress_logs(&*self.fs, dirs));
-            status
-        })?;
+        let mut handle =
+            spawn_sandbox_plan(self.fs.clone(), plan, &self.sandbox_ports).map_err(|e| {
+                let mut status = sandbox_error_to_status(e);
+                status.message = format!("{}\n{}", status.message, egress_logs(&*self.fs, dirs));
+                status
+            })?;
         wait_for_sandbox_ready(
             &*self.fs,
             &mut handle,
@@ -376,8 +379,8 @@ impl LaunchSessions {
             launch.worktree.to_string_lossy().into_owned(),
         ]);
         let spawn = self.tab_runner_spawn(launch, dirs, runner_argv, &grants, shim_port, route);
-        let plan =
-            build_tool_jail_plan(&*self.fs, spawn, grants).map_err(sandbox_error_to_status)?;
+        let plan = build_tool_jail_plan(&*self.fs, &self.sandbox_ports, spawn, grants)
+            .map_err(sandbox_error_to_status)?;
         Ok(PlannedTabJail {
             plan,
             ready_marker,
@@ -403,7 +406,7 @@ impl LaunchSessions {
             egress_dir: dirs.egress_dir.clone(),
             profile_path: under_canonical_root(paths, dirs, &paths.profile),
             runner_argv,
-            env: tddy_sandbox::scratch_runner_env(
+            env: tddy_sandbox_runner::scratch_runner_env(
                 &dirs.scratch_dir.join("home"),
                 &dirs.scratch_tmp,
                 &launch.session_id,
@@ -429,7 +432,7 @@ impl LaunchSessions {
         &self,
         launch: &TabJailLaunch,
         dirs: &JailDirs,
-        mut handle: tddy_sandbox::SandboxHandle,
+        mut handle: tddy_sandbox_api::api::SandboxHandle,
         ready_marker: PathBuf,
         egress_guard: EgressGuard,
     ) -> Result<Arc<SandboxSessionState>, Status> {
@@ -478,5 +481,5 @@ impl LaunchSessions {
 
 /// The tab jail's egress log, for an error naming why its runner did not come up.
 fn egress_logs(fs: &dyn tddy_fs_contract::Fs, dirs: &JailDirs) -> String {
-    tddy_sandbox::format_egress_logs_on(fs, &dirs.egress_dir)
+    tddy_sandbox_runner::format_egress_logs_on(fs, &dirs.egress_dir)
 }

@@ -1,0 +1,19 @@
+[package]
+name = "tddy-lsp-executor-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-lsp-executor that drive the real LSP registry: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tddy-build = { path = "../../../tddy-build" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-lsp = { path = "../../../tddy-lsp" }
+tddy-lsp-executor = { path = "../.." }
+tddy-task = { path = "../../../tddy-task" }
+tddy-task-contract = { path = "../../../tddy-task/contract" }
+tddy-toolcall = { path = "../../../tddy-toolcall" }

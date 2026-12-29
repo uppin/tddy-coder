@@ -17,6 +17,8 @@
 //! this suite captures is exactly the journal an operator reading a daemon at its default level
 //! gets — which is what makes "no line per operation" an assertion rather than an intention.
 
+mod no_analysis;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
@@ -86,6 +88,7 @@ fn a_daemon_whose_log_is_captured() -> CodeIndexServiceImpl {
         git: tddy_workspace_bins::git_stub::git_program(),
         servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+        analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
 }
 

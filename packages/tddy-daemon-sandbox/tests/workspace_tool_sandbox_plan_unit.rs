@@ -12,7 +12,7 @@ use tddy_daemon_sandbox::workspace_tool_sandbox::{
     build_workspace_tool_plan, workspace_sandbox_platform_support, WorkspaceSandboxLayout,
     WorkspaceToolPlanRequest,
 };
-use tddy_sandbox::SandboxPlan;
+use tddy_sandbox_api::api::SandboxPlan;
 
 const SESSION_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a42";
 
@@ -38,6 +38,7 @@ fn a_session_on_disk() -> SessionOnDisk {
 fn a_workspace_tool_plan(session: &SessionOnDisk) -> SandboxPlan {
     build_workspace_tool_plan(
         tddy_fs_testing::disk_fs(),
+        &tddy_sandbox_testing::a_sandbox_ports(),
         WorkspaceToolPlanRequest {
             layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
             worktree_path: session.worktree.clone(),
@@ -306,7 +307,7 @@ fn a_host_with_no_sandbox_backend_refuses_a_workspace_jail_rather_than_running_o
     // Then
     assert!(matches!(
         support,
-        Err(tddy_sandbox::SandboxError::Unsupported { .. })
+        Err(tddy_sandbox_api::api::SandboxError::Unsupported { .. })
     ));
 }
 
@@ -319,6 +320,7 @@ const DECLARED_RG: &str = "/opt/homebrew/Cellar/ripgrep/14.1.1/bin/rg";
 fn a_plan_running_the_declared_rg(session: &SessionOnDisk) -> SandboxPlan {
     build_workspace_tool_plan(
         tddy_fs_testing::disk_fs(),
+        &tddy_sandbox_testing::a_sandbox_ports(),
         WorkspaceToolPlanRequest {
             layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
             worktree_path: session.worktree.clone(),
@@ -361,7 +363,7 @@ fn a_plan_with_a_declared_tool_puts_the_jail_bin_dir_first_on_path_and_links_the
     );
     assert_eq!(
         plan.symlinks,
-        vec![tddy_sandbox::SymlinkSpec {
+        vec![tddy_sandbox_api::api::SymlinkSpec {
             link: jail_bin.join("rg"),
             target: PathBuf::from(DECLARED_RG),
         }]
@@ -387,16 +389,17 @@ fn a_plan_with_a_declared_tool_never_makes_a_directory_executable_for_it() {
             .filter(|r| r.host == Path::new(DECLARED_RG))
             .cloned()
             .collect::<Vec<_>>(),
-        vec![
-            tddy_sandbox::ReadSpec::literal(DECLARED_RG, tddy_sandbox::ReadReason::BinaryDeps)
-                .executable()
-        ]
+        vec![tddy_sandbox_api::api::ReadSpec::literal(
+            DECLARED_RG,
+            tddy_sandbox_api::api::ReadReason::BinaryDeps
+        )
+        .executable()]
     );
     // … and no directory above it is executable
     let executable_dirs: Vec<_> = plan
         .reads
         .iter()
-        .filter(|r| r.exec && r.kind == tddy_sandbox::ReadKind::Subpath)
+        .filter(|r| r.exec && r.kind == tddy_sandbox_api::api::ReadKind::Subpath)
         .map(|r| r.host.clone())
         .filter(|host| Path::new(DECLARED_RG).starts_with(host))
         .collect();

@@ -1,0 +1,20 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-lsp-executor` that drive the real LSP registry: a deep module may not depend
+# on another deep module's implementation (even in tests), while a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-lsp-executor-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-build/api:api",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-lsp",
+        "//packages/tddy-lsp-executor",
+        "//packages/tddy-task/api",
+        "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-toolcall",
+    ],
+    # The tests start the fake language server through `CARGO_BIN_EXE_fake_lsp`.
+    test_bins = {"fake_lsp": "//packages/tddy-lsp:bin-fake_lsp"},
+)

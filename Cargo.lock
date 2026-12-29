@@ -12286,6 +12286,7 @@ dependencies = [
  "tddy-sandbox-fixtures",
  "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
+ "tddy-sandbox-testing",
  "tddy-semantic-index",
  "tddy-service-interface",
  "tddy-session-activity",
@@ -12513,6 +12514,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-fs-testing",
  "tddy-sandbox-cgroups",
+ "tddy-sandbox-testing",
  "tddy-task",
  "tddy-task-contract",
  "tempfile",
@@ -12967,6 +12969,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-runner",
+ "tddy-sandbox-testing",
  "tddy-screen-sharing",
  "tddy-service",
  "tddy-session-activity",
@@ -13206,6 +13209,8 @@ dependencies = [
  "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-testing",
  "tddy-service",
  "tddy-session-activity",
  "tddy-session-files",
@@ -13254,6 +13259,8 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
+ "tddy-sandbox-runner",
+ "tddy-sandbox-testing",
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -13293,6 +13300,7 @@ dependencies = [
  "tddy-sandbox-qemu",
  "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
+ "tddy-sandbox-testing",
  "tddy-service-interface",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
@@ -13413,6 +13421,7 @@ dependencies = [
  "tddy-git-exec",
  "tddy-metrics",
  "tddy-rpc",
+ "tddy-sandbox-testing",
  "tddy-session-activity",
  "tddy-session-lifecycle",
  "tddy-spawn",
@@ -13832,6 +13841,7 @@ dependencies = [
  "futures-util",
  "hyper-util",
  "log",
+ "tddy-code-analysis",
  "tddy-code-restructuring",
  "tddy-core",
  "tddy-fs",
@@ -13847,6 +13857,23 @@ dependencies = [
  "tokio-util",
  "tonic 0.12.3",
  "tower 0.5.3",
+]
+
+[[package]]
+name = "tddy-index-daemon-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
+ "tddy-code-analysis",
+ "tddy-code-restructuring",
+ "tddy-fs-testing",
+ "tddy-index-daemon",
+ "tddy-lsp",
+ "tddy-rpc",
+ "tddy-task",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -14110,7 +14137,6 @@ dependencies = [
  "log",
  "pretty_assertions",
  "serde_json",
- "serial_test",
  "tddy-build",
  "tddy-code-restructuring",
  "tddy-core",
@@ -14119,13 +14145,26 @@ dependencies = [
  "tddy-index-daemon",
  "tddy-lsp",
  "tddy-rpc",
- "tddy-task",
- "tddy-task-contract",
  "tempfile",
  "tokio",
  "tokio-stream",
  "tonic 0.12.3",
  "tower 0.5.3",
+]
+
+[[package]]
+name = "tddy-lsp-executor-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tddy-build",
+ "tddy-fs-testing",
+ "tddy-lsp",
+ "tddy-lsp-executor",
+ "tddy-task",
+ "tddy-task-contract",
+ "tddy-toolcall",
+ "tokio",
 ]
 
 [[package]]
@@ -14425,6 +14464,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-host-service",
  "tddy-rpc",
+ "tddy-sandbox-testing",
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-spawn",
@@ -14464,6 +14504,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-sandbox-contract",
  "tddy-sandbox-rules",
  "tddy-workspace-bins",
  "tempfile",
@@ -14533,6 +14574,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-sandbox-contract"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tddy-fs-contract",
+ "tddy-git-exec-contract",
+ "tddy-sandbox-rules",
+]
+
+[[package]]
 name = "tddy-sandbox-darwin"
 version = "0.1.0"
 dependencies = [
@@ -14572,6 +14623,7 @@ dependencies = [
  "tddy-sandbox",
  "tddy-sandbox-darwin",
  "tddy-sandbox-fixtures",
+ "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
  "tddy-service-interface",
  "tddy-session-tool-client",
@@ -14694,6 +14746,20 @@ dependencies = [
  "tddy-sandbox-runner",
  "tddy-task",
  "tokio",
+]
+
+[[package]]
+name = "tddy-sandbox-testing"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-git-exec-contract",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-rules",
+ "tempfile",
 ]
 
 [[package]]
@@ -15030,12 +15096,29 @@ dependencies = [
  "tddy-livekit",
  "tddy-rpc",
  "tddy-sandbox",
+ "tddy-sandbox-testing",
  "tddy-service-interface",
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-session-files-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "rstest 0.24.0",
+ "tddy-fs-testing",
+ "tddy-rpc",
+ "tddy-sandbox",
+ "tddy-service-interface",
+ "tddy-session-files",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]
@@ -15100,8 +15183,10 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-cgroups",
+ "tddy-sandbox-contract",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
+ "tddy-sandbox-testing",
  "tddy-service",
  "tddy-session-activity",
  "tddy-session-agents",
@@ -15173,6 +15258,7 @@ dependencies = [
  "tddy-projects",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
+ "tddy-sandbox-testing",
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-session-sync",
@@ -15217,6 +15303,7 @@ dependencies = [
  "tddy-room-client",
  "tddy-rpc",
  "tddy-sandbox",
+ "tddy-sandbox-testing",
  "tddy-semantic-index",
  "tddy-service-interface",
  "tddy-session-activity",
@@ -15231,6 +15318,32 @@ dependencies = [
  "tokio",
  "tokio-util",
  "uuid",
+]
+
+[[package]]
+name = "tddy-session-split-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "pretty_assertions",
+ "serde_json",
+ "tddy-coding-agent-specs",
+ "tddy-core",
+ "tddy-daemon-auth",
+ "tddy-daemon-extensions",
+ "tddy-daemon-kernel",
+ "tddy-fs",
+ "tddy-fs-testing",
+ "tddy-github-session-token",
+ "tddy-rpc",
+ "tddy-sandbox",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-rules",
+ "tddy-service-interface",
+ "tddy-session-files",
+ "tddy-session-split",
+ "tddy-workspace-bins",
+ "tempfile",
 ]
 
 [[package]]
@@ -15613,6 +15726,7 @@ dependencies = [
  "tddy-host-service",
  "tddy-projects",
  "tddy-rpc",
+ "tddy-sandbox-testing",
  "tddy-service-interface",
  "tddy-session-activity",
  "tddy-session-lifecycle",
@@ -15832,6 +15946,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-git-exec-contract",

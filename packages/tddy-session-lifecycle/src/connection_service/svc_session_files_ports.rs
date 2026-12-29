@@ -112,6 +112,7 @@ impl DaemonSessionHost {
     fn session_files_ports(self: &Arc<Self>) -> SessionFilesPorts {
         let for_tokens = Arc::clone(self);
         SessionFilesPorts {
+            context_tree: Arc::clone(&self.sandbox_ports.context_tree),
             git: crate::connection_service::handler_state::git_resolver(),
             // `resolve_os_user` already draws the crate's two distinct refusals — an unverifiable
             // token is `UNAUTHENTICATED`, a GitHub user with no `users[]` row is

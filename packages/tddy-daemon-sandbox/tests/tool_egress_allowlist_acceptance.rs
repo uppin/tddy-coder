@@ -19,7 +19,7 @@ use tddy_actions::tool::{Egress, HostPattern, NetworkSection, ResolvedTool};
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     build_workspace_tool_plan, WorkspaceSandboxLayout, WorkspaceToolPlanRequest,
 };
-use tddy_sandbox::{EgressPolicy, SandboxPlan};
+use tddy_sandbox_api::api::{EgressPolicy, SandboxPlan};
 use tddy_sandbox_recipes::lower_network;
 
 const SESSION_ID: &str = "tool-egress-allowlist";
@@ -69,6 +69,7 @@ fn a_session() -> ASession {
 fn a_workspace_jail_plan_running(session: &ASession, tools: Vec<ResolvedTool>) -> SandboxPlan {
     build_workspace_tool_plan(
         tddy_fs_testing::disk_fs(),
+        &tddy_sandbox_testing::a_sandbox_ports(),
         WorkspaceToolPlanRequest {
             layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
             worktree_path: session.worktree.clone(),
@@ -141,8 +142,8 @@ fn a_jail_whose_tool_declares_hosts_passes_its_runner_exactly_those_hosts_and_th
     assert_eq!(
         plan.network.egress,
         EgressPolicy::Hosts(vec![
-            tddy_sandbox::HostPattern::new("api.github.com", 443),
-            tddy_sandbox::HostPattern::new("*.githubusercontent.com", 8443),
+            tddy_sandbox_api::api::HostPattern::new("api.github.com", 443),
+            tddy_sandbox_api::api::HostPattern::new("*.githubusercontent.com", 8443),
         ])
     );
     assert_eq!(the_runner_values_of(&plan, "--egress-shim-port").len(), 1);

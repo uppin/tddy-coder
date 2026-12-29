@@ -107,18 +107,15 @@ impl SandboxContextDir {
         guidance_files: &[PathBuf],
     ) -> anyhow::Result<Self> {
         let dir = tempfile::tempdir()?;
-        copy_context_from_repo_on(git, fs, source_dir, dir.path(), globs, guidance_files)?;
-
-        let preamble = managed_codebase_preamble(replacements, guidance_files);
-        for filename in guidance_files {
-            let dest = dir.path().join(filename);
-            let body = if fs.exists(&dest) {
-                fs.read_to_string(&dest)?
-            } else {
-                String::new()
-            };
-            fs.write(&dest, prepend_preamble(&preamble, &body).as_bytes())?;
-        }
+        fill_context_dir_on(
+            git,
+            fs,
+            dir.path(),
+            source_dir,
+            replacements,
+            globs,
+            guidance_files,
+        )?;
 
         Ok(Self { dir })
     }
@@ -126,6 +123,37 @@ impl SandboxContextDir {
     pub fn path(&self) -> &Path {
         self.dir.path()
     }
+}
+
+/// Fill `dest` — the caller's, a directory it holds and drops — with everything `globs` names out
+/// of `source_dir`, the managed-codebase preamble leading `CLAUDE.md` and `AGENTS.md`.
+///
+/// `fs` is the filesystem port it goes through. This is what [`SandboxContextDir::create_on`] and
+/// the `:api`'s [`ContextDirBuilder`] both run; the temp dir's lifetime stays with whoever
+/// created it.
+pub(crate) fn fill_context_dir_on(
+    git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
+    dest: &Path,
+    source_dir: &Path,
+    replacements: &[SubagentReplacement<'_>],
+    globs: &[&str],
+    guidance_files: &[PathBuf],
+) -> anyhow::Result<()> {
+    copy_context_from_repo_on(git, fs, source_dir, dest, globs, guidance_files)?;
+
+    let preamble = managed_codebase_preamble(replacements, guidance_files);
+    for filename in guidance_files {
+        let dest_file = dest.join(filename);
+        let body = if fs.exists(&dest_file) {
+            fs.read_to_string(&dest_file)?
+        } else {
+            String::new()
+        };
+        fs.write(&dest_file, prepend_preamble(&preamble, &body).as_bytes())?;
+    }
+
+    Ok(())
 }
 
 /// Copy everything `globs` names out of a repo/worktree into a context directory.

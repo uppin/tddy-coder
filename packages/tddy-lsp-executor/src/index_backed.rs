@@ -29,7 +29,7 @@ use tddy_core::toolcall::lsp::{LspExecutor, LspQuery};
 use tddy_index_daemon::proto::code_index;
 use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_index_daemon::SupportRegistry;
-use tddy_lsp::{Diagnostic, Location, Position, Range, SymbolInfo};
+use tddy_lsp_api::api::{Diagnostic, Location, Position, Range, SymbolInfo};
 use tonic::transport::Channel;
 
 use crate::{block_on, diagnostic_json, location_json, symbol_json};
@@ -505,7 +505,7 @@ pub fn select_lsp_executor(
 mod tests {
     use super::*;
     use tddy_code_restructuring::{LanguageBackend, LanguageSupport, ServerHandle};
-    use tddy_lsp::{LanguageId, LaunchSpec};
+    use tddy_lsp_api::api::{LanguageId, LaunchSpec};
 
     /// An index nothing dials: availability is decided before any channel is asked for.
     struct AnUndialledIndex;
@@ -536,7 +536,11 @@ mod tests {
             Some(LaunchSpec::new("/opt/fake-ls"))
         }
 
-        fn workspace_root(&self, _file: &Path, root: &Path) -> Result<PathBuf, tddy_lsp::LspError> {
+        fn workspace_root(
+            &self,
+            _file: &Path,
+            root: &Path,
+        ) -> Result<PathBuf, tddy_lsp_api::api::LspError> {
             Ok(root.to_path_buf())
         }
 

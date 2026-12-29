@@ -175,9 +175,9 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | `REPO.bazel` | Directories Bazel never loads: `target`, `node_modules`, `.worktrees`, nix profiles, `tmp` |
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
-| `bazel/web.bzl` | The `tddy_web_package` macro, the `tddy_component_tests` macro and the `tddy_web_bundle` rule ([§ The web packages](#the-web-packages)) |
+| `bazel/web.bzl` | The `tddy_web_package`, `tddy_component_tests` and `tddy_storybook_specs` macros and the `tddy_web_bundle` rule ([§ The web packages](#the-web-packages)) |
 | `bazel/web-bundle-driver.mjs`, `//bazel:web-bundle-driver` | The driver the bundle action runs: Vite, the build id from the sources ([§ The web packages](#the-web-packages)) |
-| `bazel/web-component-driver.mjs`, `//bazel:web-component-driver` | The driver one component test runs: one Cypress process for the group's specs ([§ The web packages](#the-web-packages)) |
+| `bazel/web-component-driver.mjs`, `//bazel:web-component-driver` | The driver one component test, or the Storybook specs, run: one Cypress process for the specs ([§ The web packages](#the-web-packages)) |
 | `scripts/bazel-web-dist.sh` | Stages a writable copy of the built bundle where `./install` and the packaging read it |
 | `pnpm-lock.yaml`, `scripts/web-lockfile.ts` | The lock Bazel reads the npm packages from, and the script that derives it from `bun.lock` and checks the two |
 | `scripts/web-install-scripts.json` | The npm packages that have an install script, and how each is covered |
@@ -344,6 +344,13 @@ the same group size (ten; `scripts/bazel-web-cluster.test.ts` keeps the two equa
 groups to the shards of `Web test shard`. The Cypress program is the one of `MODULE.bazel`
 (`aspect_rules_cypress`, with the checksum of each platform given by hand). Every target carries the
 tags `web` and `component`; the check `Web tests` leaves them out.
+
+`tddy_storybook_specs` (also `bazel/web.bzl`) declares one test that runs a package's end-to-end specs against the
+built Storybook: `//packages/tddy-web:storybook-specs` ([ci.md § Web checks](ci.md#web-checks)). The Storybook is in
+its `data`, built by its own action. The same driver runs it: with `STORYBOOK_STATIC` set it serves that directory on
+127.0.0.1, on a port the kernel hands out, passes the address to Cypress as `baseUrl`, and runs the specs as
+end-to-end specs with the package's `cypress.storybook.config.ts`. It carries the tags `web` and `component`, as a
+component group does, and `scripts/web-component-groups.ts` deals it to a shard.
 
 **Tests that start a Rust program** name it as an input, so Bazel builds it from the same checkout, and carry the tag
 `web-rust`, which the checks of `bazel-web.yml` leave out of their tests and of their builds.
