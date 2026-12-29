@@ -1,6 +1,7 @@
 //! Shared fixtures for sandboxed claude-cli acceptance tests.
 
 pub mod executable_script;
+pub mod host_capability;
 
 use std::path::{Path, PathBuf};
 

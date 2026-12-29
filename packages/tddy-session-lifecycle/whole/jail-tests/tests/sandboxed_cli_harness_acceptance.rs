@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tddy_actions_testing::a_tool_host;
+#[cfg(target_os = "linux")]
+use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
@@ -189,8 +191,11 @@ fn a_sandboxed_start_on_the_meta_account(session_type: &str, model: &str) -> Sta
 #[tokio::test]
 async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -242,8 +247,11 @@ async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account()
 #[tokio::test]
 async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -278,8 +286,11 @@ async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
 #[tokio::test]
 async fn resuming_a_sandboxed_muse_session_relaunches_its_jail_continuing_on_the_account() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 

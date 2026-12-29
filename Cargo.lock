@@ -12582,6 +12582,7 @@ dependencies = [
  "tddy-daemon-sandbox-whole",
  "tddy-fs-testing",
  "tddy-sandbox-cgroups",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-testing",
  "tddy-task",
  "tddy-task-contract",
@@ -14899,6 +14900,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-sandbox",
+ "tddy-sandbox-fixtures",
  "tempfile",
 ]
 

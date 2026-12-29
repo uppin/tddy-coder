@@ -388,6 +388,8 @@ describe("bazel-changed.ts test --host-tools", () => {
       "--config=cgroups",
       "--test_tag_filters=host-tools,host-root,cgroups",
       "--test_arg=--show-output",
+      "--test_env=TDDY_HOST_OFFERS=host-tools,host-root,cgroups",
+      "--test_output=all",
     ]);
   });
 

@@ -653,8 +653,10 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   `bazel shutdown`, then Bazel inside a delegated unit (`systemd-run -p Delegate=yes …`, as
   `.github/workflows/bazel.yml` does). Where unprivileged user namespaces are refused (Ubuntu 24.04's
   `kernel.apparmor_restrict_unprivileged_userns=1`), the jail suites print `SKIP` and return, which libtest
-  **reports as passed**. The acceptance runner fails on that for a capability you name (below); after a bare
-  `bazel test`, read the `test.log` (with `--test_arg=--show-output`) before counting them as run.
+  **reports as passed**. They fail instead when `TDDY_HOST_OFFERS` names `cgroups`, as the acceptance runner
+  sets it for a capability you name (below). After a bare `bazel test`, pass
+  `--test_env=TDDY_HOST_OFFERS=cgroups`, or read the `test.log` (with `--test_arg=--show-output`) before counting
+  them as run.
 
 - **`--config=seatbelt`** (`nonhermetic_tag = "seatbelt"`): macOS tests that apply a seatbelt profile of
   their own (`sandbox-exec`, or a jail that does). macOS refuses a second profile inside Bazel's
@@ -689,9 +691,11 @@ naming the command:
 scripts/bazel-acceptance.sh --capabilities host-tools,host-root,cgroups,qemu bazel/acceptance/<node>.txt
 ```
 
-**Naming a capability says the host offers it, so each of its tests has to run there.** A test that finds its
+**Naming a capability says the host offers it, so each of its tests has to run there.** The runner passes the name
+to the tests as `TDDY_HOST_OFFERS`. A test asks `tddy_sandbox_fixtures::host_capability::host_offers`, which
+panics where a named capability is missing and prints `SKIP:` elsewhere. A test that finds its
 host unsuitable and returns says so on a line starting `SKIP:` or `Skipping:`, and libtest counts it as
-passed. The runner therefore runs a named capability with `--test_arg=--show-output` (libtest drops a passing
+passed. libtest may write the line after `test <name> ... `. The runner therefore runs a named capability with `--test_arg=--show-output` (libtest drops a passing
 test's output otherwise), reads each target's `test.log` and fails on such a line, naming the target, the
 test and the reason. A target that passed and wrote no log fails the run too: nothing then says it ran. A
 test that skips itself has to announce it this way; one that returns without a word passes unseen. Tests in

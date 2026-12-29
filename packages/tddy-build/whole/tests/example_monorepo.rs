@@ -1,6 +1,6 @@
 //! Exercises the typescript recipe plugin on a real, interdependent bun monorepo:
-//! deps-first ordering, real `bun run build`, and the action cache. Skips when bun
-//! is unavailable.
+//! deps-first ordering, real `bun run build`, and the action cache. The tests that
+//! run bun are ignored: they need it on the PATH.
 
 mod support;
 
@@ -96,11 +96,9 @@ fn ts_plugin_lowers_expected_bun_argv_and_workdir() {
 }
 
 #[tokio::test]
+#[ignore = "needs bun on the PATH"]
 async fn ts_monorepo_builds_with_real_bun() {
-    if !bun_available() {
-        eprintln!("SKIP: bun not available");
-        return;
-    }
+    assert!(bun_available(), "bun is not on the PATH");
 
     // Given
     let dir = staged();
@@ -128,11 +126,9 @@ async fn ts_monorepo_builds_with_real_bun() {
 }
 
 #[tokio::test]
+#[ignore = "needs bun on the PATH"]
 async fn ts_cache_hits_then_misses_after_source_edit() {
-    if !bun_available() {
-        eprintln!("SKIP: bun not available");
-        return;
-    }
+    assert!(bun_available(), "bun is not on the PATH");
 
     // Given
     let dir = staged();

@@ -845,10 +845,12 @@ mod a_daemon_that_cannot_search_the_users_directory {
     }
 
     #[tokio::test]
+    #[ignore = "needs a process that is root"]
     async fn is_served_the_users_handed_socket_on_the_first_session() {
-        if !is_root() {
-            return; // making another account's socket, and taking its identity, need root
-        }
+        assert!(
+            is_root(),
+            "making another account's socket, and taking its identity, need root"
+        );
         // Given a supervised daemon handed nobody's socket, and the daemon's account unable to
         // search nobody's directory
         let root = tempfile::tempdir().expect("a temp root");
@@ -886,10 +888,12 @@ mod a_daemon_that_cannot_search_the_users_directory {
     }
 
     #[tokio::test]
+    #[ignore = "needs a process that is root"]
     async fn is_served_the_users_handed_socket_on_a_second_session() {
-        if !is_root() {
-            return; // making another account's socket, and taking its identity, need root
-        }
+        assert!(
+            is_root(),
+            "making another account's socket, and taking its identity, need root"
+        );
         // Given a supervised daemon serving nobody's handed socket, its account unable to search
         // nobody's directory
         let root = tempfile::tempdir().expect("a temp root");

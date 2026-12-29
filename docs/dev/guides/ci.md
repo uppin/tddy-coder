@@ -142,8 +142,12 @@ and the job starts only when that list is not empty.
   `openssh-client` and `openssh-server`, and runs `scripts/bazel-changed.ts test --host-tools` inside a `systemd-run`
   unit with a delegated cgroup subtree (`Delegate=yes`), where Bazel starts its server: the `cgroups` tests make scopes
   under it.
-- **A test that skips itself fails the job** (`scripts/bazel-skips.sh`): the job offers the host, so each of its tests
-  has to run there. The test report counts such a test as passed; the log of the step names it and why.
+- **A test that finds a capability missing fails.** The job offers the host, and says so to the tests in
+  `TDDY_HOST_OFFERS=host-tools,host-root,cgroups`. A jail test asks `host_offers`
+  (`tddy-sandbox-fixtures`), which panics where a named capability is missing and prints `SKIP:` elsewhere.
+- **A test that skips itself fails the job** (`scripts/bazel-skips.sh`): the net under it, for a test that does not ask
+  `host_offers`. The test report counts such a test as passed; the log of the step names it and why.
+- **The log of the step holds the log of every test**, passing ones too (`--test_output=all`).
 - **A flaky test among these is not noticed.** Bazel never looks up the result of an `external` test, so a failure
   followed by a pass with the same inputs is not reported as flaky. No test is tried twice.
 - **Its check is `Rust tests with host tools`**, which passes when no such test was selected. The ruleset does not

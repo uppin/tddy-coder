@@ -27,6 +27,7 @@ tddy-build-typescript = { path = "../../tddy-build-typescript" }
 tddy-daemon-sandbox = { path = "../../tddy-daemon-sandbox" }
 tddy-daemon-sandbox-whole = { path = "../../tddy-daemon-sandbox/whole" }
 tddy-sandbox-cgroups = { path = "../../tddy-sandbox-cgroups" }
+tddy-sandbox-fixtures = { path = "../../tddy-sandbox-fixtures" }
 # `#fs-port`: the disk adapter the tests hand to the build.
 tddy-fs-testing = { path = "../../tddy-fs-testing" }
 # The task registry the hermetic-action suite spawns its actions on.

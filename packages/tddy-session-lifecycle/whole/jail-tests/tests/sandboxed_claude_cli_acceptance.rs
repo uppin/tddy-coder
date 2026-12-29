@@ -10,6 +10,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+#[cfg(target_os = "linux")]
+use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use futures_util::StreamExt;
 use tddy_core::session_metadata::read_session_metadata_on;
@@ -139,10 +141,11 @@ async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn sandboxed_claude_cli_starts_on_linux_with_the_cgroups_backend() {
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!(
-            "SKIP: host forbids unprivileged user namespaces (cannot create the sandbox here)"
-        );
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 

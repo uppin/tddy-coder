@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+#[cfg(target_os = "linux")]
+use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use futures_util::StreamExt;
 use tddy_core::session_metadata::read_session_metadata_on;
@@ -307,8 +309,11 @@ fn sandbox_cursor_start_request() -> StartSessionRequest {
 #[tokio::test]
 async fn sandboxed_cursor_cli_start_persists_metadata_and_empty_livekit() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -352,8 +357,11 @@ async fn sandboxed_cursor_cli_start_persists_metadata_and_empty_livekit() {
 #[tokio::test]
 async fn sandboxed_cursor_cli_connect_session_returns_empty_livekit() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -392,8 +400,11 @@ async fn sandboxed_cursor_cli_connect_session_returns_empty_livekit() {
 #[tokio::test]
 async fn sandboxed_cursor_cli_terminal_io_round_trips() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -470,8 +481,11 @@ async fn sandboxed_cursor_cli_terminal_io_round_trips() {
 #[tokio::test]
 async fn sandboxed_cursor_cli_start_wires_specialized_agents_env_and_metadata() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -541,8 +555,11 @@ async fn sandboxed_cursor_cli_start_wires_specialized_agents_env_and_metadata() 
 #[tokio::test]
 async fn cursor_cli_sandbox_start_succeeds_when_sandbox_backend_available() {
     #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 

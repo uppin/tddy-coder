@@ -202,7 +202,8 @@ while IFS= read -r tag; do
   fi
   marker="$(mktemp "${TMPDIR:-/tmp}/bazel-acceptance.XXXXXX")"
   tag_rc=0
-  extra=()
+  # The caller said this host offers it: a test that finds it missing fails instead of skipping itself.
+  extra=("--test_env=TDDY_HOST_OFFERS=$tag")
   if [[ "$tag" == qemu ]]; then
     # The tests start Bazel's QEMU (scripts/bazel-qemu.sh), first on the PATH they get; the rest is
     # the clean PATH bazel-run.sh gives, which holds the xorriso and ssh they still take from the

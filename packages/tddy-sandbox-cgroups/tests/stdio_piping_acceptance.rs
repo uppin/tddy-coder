@@ -4,12 +4,13 @@
 //!
 //! What the argv says decides nothing (`#agent-tools 10/12`); the backend's unit tests pin that half.
 //!
-//! Requires a host that permits unprivileged user namespaces; self-skips otherwise, same pattern
-//! as `jail_smoke.rs`.
+//! Requires a host that permits unprivileged user namespaces. Without them it fails or
+//! self-skips, the same way as `jail_smoke.rs`.
 #![cfg(target_os = "linux")]
 
 use std::io::Write;
 use std::path::Path;
+use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use tddy_sandbox_api::api::{
     EnvSpec, NetworkSpec, PolicySpec, ResourceLimits, SandboxPlan, SandboxSpec,
@@ -62,8 +63,11 @@ impl tddy_sandbox_api::api::PlanMaterializer for NothingToMaterialize {
 
 #[test]
 fn spawn_plan_pipes_stdin_and_stdout_when_the_plan_asks_for_stdio() {
-    if !unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 

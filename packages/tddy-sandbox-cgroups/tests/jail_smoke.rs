@@ -2,19 +2,24 @@
 //! and sees an isolated network namespace (only `lo`, no host interfaces → no direct egress).
 //!
 //! Requires a host that permits unprivileged user namespaces; on hosts that don't (e.g. Ubuntu with
-//! AppArmor's userns restriction), the jail can't be created and the test self-skips. Run it in a
-//! userns-capable environment (root, or a privileged container) to exercise the jail.
+//! AppArmor's userns restriction), the jail can't be created: the test fails where the host was said to offer `cgroups`
+//! (`host_offers`), and self-skips elsewhere. Run it in a userns-capable environment (root, or a
+//! privileged container) to exercise the jail.
 #![cfg(target_os = "linux")]
 
 use std::collections::BTreeMap;
+use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use tddy_sandbox_api::api::SandboxSpec;
 use tddy_sandbox_cgroups::{spawn_on, unprivileged_userns_available};
 
 #[test]
 fn runs_as_root_in_an_isolated_user_and_network_namespace() {
-    if !unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 

@@ -237,6 +237,7 @@ repos_base_path: "repos"
 
 /// Smoke: tddy-daemon starts and serves /api/config with daemon_mode: true.
 #[test]
+#[ignore = "needs a built tddy-daemon and packages/tddy-web/dist"]
 fn acceptance_daemon_starts_and_serves_config() {
     // Given
     let daemon_bin = tddy_workspace_bins::workspace_bin("tddy-daemon");
@@ -245,16 +246,17 @@ fn acceptance_daemon_starts_and_serves_config() {
         .unwrap()
         .parent()
         .unwrap();
-    if !daemon_bin.exists() {
-        eprintln!("Skipping: tddy-daemon not built. Run the test with ./test, which builds it");
-        return;
-    }
+    assert!(
+        daemon_bin.exists(),
+        "tddy-daemon is not built: {}",
+        daemon_bin.display()
+    );
 
     let web_dist = workspace_root.join("packages/tddy-web/dist");
-    if !web_dist.exists() || !web_dist.join("index.html").exists() {
-        eprintln!("Skipping: tddy-web dist not built. Run: bun run build in packages/tddy-web");
-        return;
-    }
+    assert!(
+        web_dist.join("index.html").exists(),
+        "tddy-web is not built: run `bun run build` in packages/tddy-web"
+    );
 
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(temp.path().join("users.yaml"), NO_USERS).unwrap();

@@ -308,6 +308,29 @@ describe("a test of a named capability that skips itself", () => {
     expect(bazel.callsOf("test")).toEqual([expect.arrayContaining(["--test_arg=--show-output"])]);
   });
 
+  test("is seen when libtest wrote its line after the test's name", () => {
+    // Given
+    const bazel = aBazelWhoseCgroupsTestPrints("runs_as_root_in_a_jail", `test jail::runs_as_root_in_a_jail ... ${SKIPPED}`);
+
+    // When
+    const result = accept(bazel, ["--capabilities", "cgroups", aCgroupsList()]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${NEEDS_CGROUPS}: jail::runs_as_root_in_a_jail: test jail::runs_as_root_in_a_jail ... ${SKIPPED}`);
+  });
+
+  test("is told which capability its host was said to offer", () => {
+    // Given
+    const bazel = aLoggingBazel();
+
+    // When
+    accept(bazel, ["--capabilities", "cgroups", aCgroupsList()]);
+
+    // Then
+    expect(bazel.callsOf("test")).toEqual([expect.arrayContaining(["--test_env=TDDY_HOST_OFFERS=cgroups"])]);
+  });
+
   test("is not one that only prints a word starting with skip", () => {
     // Given
     const bazel = aBazelWhoseCgroupsTestPrints("reads_the_prompt", "skipped 2 blank lines\nSKIP_QUESTIONS Build auth");

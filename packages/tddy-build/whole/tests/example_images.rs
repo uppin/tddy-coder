@@ -1,6 +1,6 @@
 //! Exercises the docker recipe plugin on a real, interdependent image set:
-//! deps-first ordering, lowered argv (incl. --iidfile), and — when a docker daemon
-//! is reachable — real `docker build` plus action-cache hit/miss.
+//! deps-first ordering, lowered argv (incl. --iidfile), and real `docker build` plus
+//! action-cache hit/miss, which needs a reachable docker daemon.
 
 mod support;
 
@@ -108,11 +108,11 @@ fn docker_plugin_lowers_iidfile_argv() {
 }
 
 #[tokio::test]
-async fn docker_images_build_and_cache_when_daemon_available() {
-    if !docker_up() {
-        eprintln!("SKIP: docker daemon not reachable");
-        return;
-    }
+async fn docker_images_build_and_cache() {
+    assert!(
+        docker_up(),
+        "the docker daemon is not reachable: `docker info` failed"
+    );
 
     // Given
     let dir = staged();
