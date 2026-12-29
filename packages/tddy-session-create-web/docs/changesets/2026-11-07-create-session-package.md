@@ -17,4 +17,4 @@
   exported surface; `.github/workflows/web-tddy-session-create-web.yml`.
 - The `CreateSessionPane.tsx` oversized-file record moved with the file (581 lines, unchanged).
 - Deferred: [support copies](../../../../docs/dev/todo/2026-11-07-create-session-cypress-support-duplicates-tddy-web.md),
-  [typecheck errors](../../../../docs/dev/todo/2026-11-07-create-session-package-typecheck-errors.md).
+  [typecheck errors](../../../../docs/dev/todo/2026-11-07-session-create-web-specs-do-not-typecheck.md).

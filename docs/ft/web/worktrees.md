@@ -35,7 +35,7 @@ Worktree RPCs always hit the local daemon today, so there is no host selector.
 |-------|--------|
 | Stats baseline | Per-worktree **`git diff --numstat HEAD`** (working tree vs **`HEAD`**). |
 | Cache location | **`TDDY_PROJECTS_STATS_ROOT`** or default **`~/.tddy/projects`** / **`{project_id}/worktree_stats.json`**. |
-| Tests | **`cargo test -p tddy-daemon`** — **`worktrees_acceptance`**, **`worktrees_rpc`**; Cypress **`WorktreesScreen.cy.tsx`**, **`WorktreesScreenDiskUsage.cy.tsx`**, **`WorktreesAppPage.cy.tsx`**, **`WorktreesStreamingAcceptance.cy.tsx`**; unit **`src/lib/worktreeList.test.ts`**. |
+| Tests | **`./test -p tddy-worktree-service --test worktrees_acceptance --test worktrees_rpc`**; Cypress **`WorktreesScreen.cy.tsx`**, **`WorktreesScreenDiskUsage.cy.tsx`**, **`WorktreesAppPage.cy.tsx`**, **`WorktreesStreamingAcceptance.cy.tsx`**; unit **`src/lib/worktreeList.test.ts`**. |
 
 ## Related documentation
 

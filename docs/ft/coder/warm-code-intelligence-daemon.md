@@ -181,7 +181,8 @@ graph, and `tddy-tools restructure warm` loads it by hand. With `--warm`, once t
 script runs `tddy-tools restructure warm` with the daemon's socket, from the checkout root, and returns
 when the crate graph is queryable, so the first real request does not wait for the load silently (more
 than five minutes on this workspace). The `tddy-tools` it runs is the one beside the daemon binary,
-built with the daemon (`cargo build -p tddy-index-daemon -p tddy-tools-cli`), and, with
+built with the daemon when the script builds it
+(`scripts/bazel-bins.sh --profile debug --bin tddy-index-daemon --bin tddy-tools --out target/debug`), and, with
 `TDDY_INDEX_DAEMON_BIN`, whatever sits next to that binary: when it is not an executable file the script
 says so and does not warm. The client's output goes to stderr with the rest of the narration, so stdout
 stays the one `export` line. A warm that fails is reported and changes nothing else: the daemon is

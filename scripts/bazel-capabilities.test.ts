@@ -262,6 +262,22 @@ describe("bazel-acceptance.sh --capabilities", () => {
   });
 });
 
+describe("bazel-acceptance.sh, an acceptance list", () => {
+  test.each(["macos-build", "macos-test"])("refuses %s as an unknown directive, before Bazel runs", (directive) => {
+    // Given
+    const bazel = aLoggingBazel();
+    const list = anAcceptanceList(`test ${HERMETIC}`, `${directive} ${HERMETIC}`);
+
+    // When
+    const result = accept(bazel, [list]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`unknown directive '${directive}'`);
+    expect(bazel.calls()).toEqual([]);
+  });
+});
+
 describe("a test of a named capability that skips itself", () => {
   const aCgroupsList = () => anAcceptanceList(`nonhermetic-test cgroups ${NEEDS_CGROUPS}`);
   const aBazelWhoseCgroupsTestPrints = (test: string, printed: string) =>

@@ -408,10 +408,10 @@ wrapper with `build` and `cloud-init` variants. The previous flat invocation
 
 ### Production tests (manual trigger only)
 
-The real-QEMU-boot tests (`packages/tddy-vm/tests/cloud_init_acceptance.rs`,
+The real-QEMU-boot tests (`packages/tddy-vm-testkit/tests/cloud_init_acceptance.rs`,
 `packages/tddy-vm-build/tests/cloud_init_cli_acceptance.rs`) are production tests per
 [docs/dev/guides/testing.md](../../dev/guides/testing.md#production-tests): `#[ignore]`d
-(excluded from `./test`/`./verify`/plain `cargo test`) *and* gated on
+(`./test` and `./verify` leave them out; `scripts/bazel-vm-tests.sh <suite>` runs them) *and* gated on
 `TDDY_CLOUDINIT_BASE_IMAGE` pointing at a real cloud-init-compatible qcow2 image — the
 same config the CLI's `--base-image` reads. They do not run at all, even with
 `--ignored`, unless a developer explicitly supplies that env var; there is no bundled
@@ -660,8 +660,8 @@ Per the developer's direction, this feature is only meaningfully proven by an en
 against a real VM with demonstrated control of it. Acceptance tests are therefore real-boot
 [production tests](../../dev/guides/testing.md#production-tests): `#[ignore]` + `#[serial]`
 *and* gated on an env var pointing at a real Debian cloud image, exactly like
-`cloud_init_acceptance.rs`. They are excluded from `./test`, `./verify`, and plain
-`cargo test`, and do not run even with `--ignored` unless the image variable is set.
+`cloud_init_acceptance.rs`. `./test` and `./verify` leave them out, `scripts/bazel-vm-tests.sh <suite>`
+runs them, and they do not run even with `--ignored` unless the image variable is set.
 
 The pure builders (argv assembly, user-data rendering, serial-shell state machine) also carry
 ordinary unit tests, and the two new RPCs carry `RpcBridge` dispatch tests with `MockVm` — but

@@ -43,4 +43,4 @@ For **local daemon + Vite** development (backend RPC and HMR frontend together),
 3. Storybook 9 launches and renders the Button story
 4. Cypress component test passes for the Button component
 5. Cypress e2e test visits Storybook and passes
-6. Existing Rust `cargo build` and `cargo test` are unaffected
+6. The Rust build and tests, which Bazel runs (`./test -p <pkg>`), are unaffected by the web workspace
