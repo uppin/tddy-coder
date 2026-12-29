@@ -17,6 +17,7 @@
 | 2026-12-26 | 1173 | **better** by 5 (1178 → 1173): `#flat-deps` 12/15 (#1382), the `DiskFs` wrappers are deleted and the port is passed in. Still over budget |
 | 2026-12-26 | 1178 | **worse** by 5 (1173 → 1178): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-28 | 1178 → 1180 | #1456 (`#flat-api` 1/9): touched by it and grown by 2 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
+| 2026-12-28 | 1180 → 1192 | #1486 (`#flat-ports` 14/16): touched by it and grown by 12 — the chat-completions port is threaded through the store's ACP entry points (P211). Not split: a no-behaviour-change refactor node does not restructure its callers. Still over budget, stays open |
 
 ## What would close it — candidate seams (not proven)
 

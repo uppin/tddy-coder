@@ -109,19 +109,24 @@ fn service_with_known_codebase_peer_and_config(
         }) as Arc<dyn EligibleDaemonSource>,
         common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
     };
-    TestDaemon::from_arc(Arc::new(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config.clone(),
-        resolver,
-        sessions_base,
-        user_resolver_valid(),
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_daemon_livekit::peer_routing::peer_routing_over(&config, Some(discovery)),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-    )))
+    TestDaemon::from_arc(Arc::new(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            config.clone(),
+            resolver,
+            sessions_base,
+            user_resolver_valid(),
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_daemon_livekit::peer_routing::peer_routing_over(&config, Some(discovery)),
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    ))
 }
 
 /// A managed claude-cli start request placing the codebase on `codebase_daemon_instance_id`.

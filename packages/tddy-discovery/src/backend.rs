@@ -345,6 +345,45 @@ mod tests {
         assert_eq!(backend.name(), "my-explorer");
     }
 
+    /// The credential a def carries authenticates every call its backend makes. A backend built
+    /// from that def without the key reaches a cloud provider and 401s on every call, which looks
+    /// to the operator like a broken assistant rather than a missing header.
+    #[tokio::test]
+    async fn invoke_authenticates_with_the_credential_the_def_carries() {
+        // Given — a mock server that answers anything, so the header is asserted rather than
+        // matched, and a def naming it with its credential
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(final_answer_response("src/lib.rs:1-1")),
+            )
+            .mount(&server)
+            .await;
+        let mut def = a_def(server.uri(), "accounts/fireworks/models/kimi-k2", 2);
+        def.api_key = Some("fw-live-secret".to_string());
+        let backend = SpecializedAgentBackend::from_def(&def, tddy_fs_testing::disk_fs());
+
+        // When
+        backend
+            .invoke(InvokeRequest {
+                prompt: "Where is the entry point?".to_string(),
+                ..InvokeRequest::default()
+            })
+            .await
+            .expect("invoke must succeed against the mock server");
+
+        // Then
+        let sent = server.received_requests().await.expect("recorded requests");
+        let authorization = sent[0]
+            .headers
+            .get("authorization")
+            .expect("the request must carry an Authorization header")
+            .to_str()
+            .expect("an ascii Authorization header");
+        assert_eq!(authorization, "Bearer fw-live-secret");
+    }
+
     /// The def's model id must be sent verbatim as the `model` field of the outgoing
     /// `/v1/chat/completions` request body — this is what lets the backend target a locally-served
     /// model tag (e.g. an Ollama model) rather than anything the binary chose for it.

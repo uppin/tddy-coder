@@ -510,6 +510,9 @@ impl FacilitatingDaemon {
                 &[("claude", claude_stub.as_path())],
             ),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_staging_base_dir(staging.path().to_path_buf())
         .with_session_rooms(rooms)
         .with_split_rooms(Arc::clone(&split_rooms));

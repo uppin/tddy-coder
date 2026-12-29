@@ -20,6 +20,8 @@ tddy-service = { path = "../tddy-service" }
 tddy-rpc = { path = "../tddy-rpc" }
 
 [dev-dependencies]
+# the discovery ports' api, which this crate's test hosts wire
+tddy-discovery = { path = "../tddy-discovery" }
 # `#fs-port`: the disk adapter the tests hand to the build.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 async-trait = "0.1"

@@ -377,6 +377,9 @@ fn connection_service(
         manager,
         agents,
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 fn create_test_repo_with_origin(dir: &Path) {

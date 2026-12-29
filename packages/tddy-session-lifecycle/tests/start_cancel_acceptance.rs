@@ -78,6 +78,9 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
             &[("claude", Path::new("/bin/cat"))],
         ),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// A [`ProjectCloner`] that reports it began and blocks until the start's token is cancelled.

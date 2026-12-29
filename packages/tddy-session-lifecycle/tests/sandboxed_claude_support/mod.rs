@@ -70,6 +70,28 @@ pub(crate) fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> D
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
+    .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
+}
+
+/// A warm-up gate that answers every seeded agent ready. These suites pin the roster and env
+/// wiring of a sandboxed start, not the gate: the gate's own behavior — probes, budgets, the
+/// failure a never-ready agent reports — is `tddy-discovery`'s suite
+/// (`specialized_agent_warmup_acceptance`). A host that seeded agents must still be wired a
+/// gate, because the unwired port refuses a seeded start rather than waving it through.
+struct AnAnsweringWarmup;
+
+#[async_trait::async_trait]
+impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
+    async fn warm_up_agents(
+        &self,
+        _defs: &[tddy_discovery_api::api::agent_def::SpecializedAgentDef],
+        _opts: &tddy_discovery_api::api::warmup::WarmupOptions,
+    ) -> Result<(), tddy_discovery_api::api::warmup::AgentWarmupError> {
+        Ok(())
+    }
 }
 
 /// `<sessions_base>/stub-bin` holding a link to the built `tddy-tools`: what the `claude` tool

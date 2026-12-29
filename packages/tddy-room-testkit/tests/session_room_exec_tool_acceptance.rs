@@ -257,6 +257,9 @@ impl FacilitatingDaemon {
                 &[("claude", &claude_stub)],
             ),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_staging_base_dir(staging.path().to_path_buf())
         .with_session_rooms(rooms)
         .with_session_reach(reach.clone());

@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_discovery::agent_def::SubagentTool;
+use tddy_discovery_api::api::agent_def::SubagentTool;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::models::{
     AssignableTool, CreateAssistantRequest, CreateAssistantResponse, CreateProviderRequest,

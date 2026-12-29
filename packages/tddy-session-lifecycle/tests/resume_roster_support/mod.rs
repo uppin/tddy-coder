@@ -262,7 +262,10 @@ fn a_session_host(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         agents,
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ));
     let host = match tab_jails {
         Some(spawn) => host.with_tab_jail_spawn(spawn),
         None => host,

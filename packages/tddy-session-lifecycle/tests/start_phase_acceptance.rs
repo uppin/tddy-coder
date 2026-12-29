@@ -113,6 +113,9 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
             &[("claude", Path::new("/bin/cat"))],
         ),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 fn a_repository_whose_origin_is_itself(dir: &Path) {

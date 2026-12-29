@@ -389,7 +389,10 @@ impl ADaemonWithATarget {
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::clone(&manager),
             coding_agents_over(&self.sessions_base),
-        );
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ));
         if let Some(shells) = shells {
             host = host.with_tab_target_shell(shells);
         }

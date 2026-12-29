@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
-use tddy_discovery::harness_profile::HarnessProfile;
+use tddy_discovery_api::api::harness_profile::HarnessProfile;
 use tddy_rpc::Code;
 use tddy_service_interface::proto::session::StartSessionRequest;
 

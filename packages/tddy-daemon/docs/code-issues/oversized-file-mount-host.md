@@ -30,6 +30,8 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-28 | 556 → 558 | **worse** by 2: #1481 (`#flat-ports` 10/16) — the wiring builds `OsUserDirs` and the daemon's routing id and hands them to `mount_app_debug`'s sources and the host build. Not split: stacked #1488 (kernel-peers) shares the file; deferred to the stack sweep |
 | 2026-12-28 | 558 → 569 | **worse** by 11 in #1484 (`#flat-ports 12/16`): the wiring hands the lsp executor and the BSP service the injected build engine (two `TddyBuildEngine::plain` constructions, each with its task-registry factory). Split deferred, see the PR |
 
+| 2026-12-28 | 559 | **worse** by 6 (553 → 559): `#flat-ports` 14/16 (#1486), the composition root wires the two new discovery ports (`with_harness_profiles`, `with_agent_warmup`). Not split: a no-behaviour-change refactor node does not restructure its callers. Still over budget, stays open |
+
 ## What would close it
 
 A measured production-line count at or below 500, by a split of the mount's builder methods into

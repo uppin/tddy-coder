@@ -180,6 +180,9 @@ async fn two_daemons() -> TwoDaemons {
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
     .with_staging_base_dir(staging_b.path().to_path_buf());
 
     // B's discovery participant: bare instance id, publishes the advertisement, serves no RPC.
@@ -243,6 +246,9 @@ async fn two_daemons() -> TwoDaemons {
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
     .with_staging_base_dir(staging_a.path().to_path_buf());
 
     // Wait until A discovers B, asked through `host.HostService` against A's own roster.

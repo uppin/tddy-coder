@@ -7,7 +7,7 @@
 //!
 //! PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md.
 
-use tddy_discovery::agent_def::SubagentTool;
+use tddy_discovery_api::api::agent_def::SubagentTool;
 use tddy_model_registry::{
     assistant_to_agent_def, capabilities_to_labels, registry_agent_def_with_credential,
     reported_capabilities_to_labels, truncate_provider_detail, ModelRegistryError,
@@ -40,6 +40,7 @@ async fn a_store() -> (tempfile::TempDir, ModelRegistryStore) {
         THIS_DAEMON,
         &dir.path().join("agents"),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
     )
     .await
     .expect("open the registry store");
@@ -565,6 +566,7 @@ async fn takes_over_tools_on_a_database_created_before_takeovers_existed() {
         THIS_DAEMON,
         &agents_dir,
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
     )
     .await
     .expect("open the registry store");
@@ -581,6 +583,7 @@ async fn takes_over_tools_on_a_database_created_before_takeovers_existed() {
         THIS_DAEMON,
         &agents_dir,
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
     )
     .await
     .expect("reopen the registry store");
@@ -1120,6 +1123,7 @@ async fn creates_the_database_owner_only_because_it_holds_plaintext_api_keys() {
         THIS_DAEMON,
         &dir.path().join("agents"),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
     )
     .await
     .expect("open the registry store");
@@ -1157,6 +1161,7 @@ async fn restricts_a_database_an_earlier_daemon_left_world_readable() {
             THIS_DAEMON,
             &dir.path().join("agents"),
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await
         .expect("open the registry store");
@@ -1174,6 +1179,7 @@ async fn restricts_a_database_an_earlier_daemon_left_world_readable() {
         THIS_DAEMON,
         &dir.path().join("agents"),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
     )
     .await
     .expect("reopen the registry store");
@@ -1583,6 +1589,7 @@ async fn treats_a_row_written_before_ownership_existed_as_unowned() {
         THIS_DAEMON,
         &dir.path().join("agents"),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
     )
     .await
     .expect("open the registry store");

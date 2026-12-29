@@ -1107,6 +1107,9 @@ fn a_session_host(
         manager,
         tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
     .with_session_tokens(this_daemons_session_tokens().clone())
 }
 

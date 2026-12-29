@@ -20,7 +20,7 @@ use std::time::Instant;
 
 use crate::agent_def::SpecializedAgentDef;
 
-pub use crate::api::warmup::WarmupOptions;
+pub use crate::api::warmup::{AgentWarmup, AgentWarmupError, NoAgentWarmup, WarmupOptions};
 
 /// Log target for the warm-up gate's step output.
 const LOG_TARGET: &str = "tddy_discovery::warmup";
@@ -28,28 +28,6 @@ const LOG_TARGET: &str = "tddy_discovery::warmup";
 /// Cap the transient error body captured for `last_error` so an oversized endpoint response does
 /// not bloat the eventual error message.
 const MAX_BODY_SNIPPET: usize = 200;
-
-/// A single agent's warm-up failure — carries everything needed for an actionable message: which
-/// agent, its endpoint, its model, and the last error observed before the budget elapsed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AgentWarmupError {
-    pub agent: String,
-    pub base_url: String,
-    pub model: String,
-    pub last_error: String,
-}
-
-impl std::fmt::Display for AgentWarmupError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "specialized agent '{}' at {} (model {}) did not become ready: {}",
-            self.agent, self.base_url, self.model, self.last_error
-        )
-    }
-}
-
-impl std::error::Error for AgentWarmupError {}
 
 /// How the probe's result maps onto the retry policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +85,21 @@ pub async fn warm_up_agents(
     }
 
     Ok(())
+}
+
+/// The canonical [`AgentWarmup`]: the probes above. The composition root injects it where a
+/// start runs the gate.
+pub struct WarmupProbes;
+
+#[async_trait::async_trait]
+impl AgentWarmup for WarmupProbes {
+    async fn warm_up_agents(
+        &self,
+        defs: &[SpecializedAgentDef],
+        opts: &WarmupOptions,
+    ) -> Result<(), AgentWarmupError> {
+        warm_up_agents(defs, opts).await
+    }
 }
 
 /// Warm up a single agent, retrying transient failures until `opts.timeout` elapses. Returns

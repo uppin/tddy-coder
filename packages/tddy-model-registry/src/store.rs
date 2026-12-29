@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Row, Sqlite, SqlitePool, Transaction};
-use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
+use tddy_discovery_api::api::agent_def::{SpecializedAgentDef, SubagentTool};
 use tddy_service_interface::proto::models::{
     AssistantEntry, ModelEntry, ProviderEntry, ProviderKind,
 };
@@ -101,6 +101,9 @@ pub struct ModelRegistryStore {
     /// taken at open time would admit exactly the collision this guard exists to refuse.
     agents_dir: PathBuf,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// Where the defs in `agents_dir` resolve from — the same source the session host resolves
+    /// `--agent` against, injected so the two can never disagree about what a name means.
+    agent_defs: std::sync::Arc<dyn tddy_discovery_api::api::agent_def::AgentDefSource>,
 }
 
 impl ModelRegistryStore {
@@ -112,11 +115,16 @@ impl ModelRegistryStore {
     /// against: a store opened without it would hand out assistant names that silently shadow an
     /// operator's YAML def, and a name guard nobody remembered to switch on is worse than none.
     /// The directory need not exist.
+    ///
+    /// `agent_defs` is the source those defs resolve from — the same port the session host
+    /// resolves `--agent` through, so this guard and the resolver can never disagree about what a
+    /// name means.
     pub async fn open_on(
         db_path: &Path,
         daemon_instance_id: &str,
         agents_dir: &Path,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        agent_defs: std::sync::Arc<dyn tddy_discovery_api::api::agent_def::AgentDefSource>,
     ) -> Result<Self, ModelRegistryError> {
         if let Some(parent) = db_path.parent() {
             if !parent.as_os_str().is_empty() {
@@ -153,6 +161,7 @@ impl ModelRegistryStore {
             reserved_coding_agent_ids: Vec::new(),
             agents_dir: agents_dir.to_path_buf(),
             fs: fs.clone(),
+            agent_defs,
         })
     }
 
@@ -727,7 +736,8 @@ impl ModelRegistryStore {
     /// The file of the `<tddyhome>/agents` def `name` already resolves to, or `None` when no def
     /// answers to it.
     ///
-    /// Whether a def answers is decided by [`load_agent_defs_on`] — the same call
+    /// Whether a def answers is decided by the injected
+    /// [`tddy_discovery_api::api::agent_def::AgentDefSource`] — the same call
     /// `DaemonSessionHost::resolvable_agent_defs` makes — so this guard and the resolver can
     /// never disagree about what `--agent <name>` means. A malformed YAML file therefore reserves
     /// nothing: it resolves to no agent, so no name is taken by it.
@@ -746,7 +756,9 @@ impl ModelRegistryStore {
                 ))
             }
         }
-        if !tddy_discovery::agent_def::load_agent_defs_on(&*self.fs, &self.agents_dir)
+        if !self
+            .agent_defs
+            .resolve_defs_on(&*self.fs, &self.agents_dir)
             .iter()
             .any(|def| def.name == name)
         {

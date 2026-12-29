@@ -53,6 +53,70 @@ const UNSUPPORTED_OPERATION: i64 = -32003;
 /// Resolves a session token to the operator it belongs to, as the daemon's own resolver does.
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
+// ---------------------------------------------------------------------------
+// The chat-completions port's fake
+// ---------------------------------------------------------------------------
+
+/// A real OpenAI-compatible POST per call — bearer auth and the transport budget from what the
+/// factory was built with — against the stub endpoint the registry names. The production
+/// client's wire behavior is `tddy-discovery`'s, tested there; this one stands at the port seam
+/// so the whole service flow is asserted end to end against the stub.
+struct StubHttpChatFactory;
+
+struct StubHttpChat {
+    base_url: String,
+    api_key: Option<String>,
+    http: reqwest::Client,
+}
+
+#[async_trait::async_trait]
+impl tddy_discovery_api::api::openai::ChatCompletionsFactory for StubHttpChatFactory {
+    fn for_base_url(
+        &self,
+        base_url: &str,
+        api_key: Option<String>,
+        connect_timeout: std::time::Duration,
+        request_timeout: std::time::Duration,
+    ) -> Arc<dyn tddy_discovery_api::api::openai::ChatCompletions> {
+        Arc::new(StubHttpChat {
+            base_url: base_url.to_string(),
+            api_key,
+            http: reqwest::Client::builder()
+                .connect_timeout(connect_timeout)
+                .timeout(request_timeout)
+                .build()
+                .expect("an http client builds unless the TLS backend cannot initialize"),
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl tddy_discovery_api::api::openai::ChatCompletions for StubHttpChat {
+    async fn complete(
+        &self,
+        request: tddy_discovery_api::api::openai::ChatCompletionRequest,
+    ) -> Result<
+        tddy_discovery_api::api::openai::ChatCompletionResponse,
+        Box<dyn std::error::Error + Send + Sync>,
+    > {
+        let url = format!(
+            "{}/v1/chat/completions",
+            self.base_url.trim_end_matches('/')
+        );
+        let mut post = self.http.post(&url).json(&request);
+        if let Some(api_key) = &self.api_key {
+            post = post.bearer_auth(api_key);
+        }
+        let response = post.send().await?;
+        let status = response.status();
+        let body = response.text().await?;
+        if !status.is_success() {
+            return Err(format!("OpenAI API error {status}: {body}").into());
+        }
+        Ok(serde_json::from_str(&body)?)
+    }
+}
+
 /// A plain assistant turn.
 const COMPLETION_SAYING_HELLO: &str = r#"{"choices":[{"index":0,
   "message":{"role":"assistant","content":"Ollama here, ready."},
@@ -178,6 +242,7 @@ async fn a_daemon_serving(stub: RoutedStubHttpEndpoint) -> Harness {
             THIS_DAEMON,
             &dir.path().join("agents"),
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await
         .expect("open the registry store"),
@@ -215,6 +280,7 @@ async fn a_daemon_serving(stub: RoutedStubHttpEndpoint) -> Harness {
         tddy_task::TaskRegistry::new(),
         user_resolver,
         workspace_roots,
+        Arc::new(StubHttpChatFactory),
     );
     Harness {
         _dir: dir,
@@ -812,6 +878,7 @@ async fn a_provider_that_accepts_the_connection_and_never_answers_fails_the_turn
             THIS_DAEMON,
             &dir.path().join("agents"),
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await
         .expect("open the registry store"),
@@ -838,6 +905,7 @@ async fn a_provider_that_accepts_the_connection_and_never_answers_fails_the_turn
         tddy_task::TaskRegistry::new(),
         user_resolver,
         no_roots,
+        Arc::new(StubHttpChatFactory),
     )
     .with_http_config(a_transport_budget_a_test_can_outlast());
     let harness = Harness {

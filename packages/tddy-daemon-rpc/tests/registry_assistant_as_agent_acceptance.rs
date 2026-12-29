@@ -173,6 +173,8 @@ async fn a_daemon_with_a_registry() -> Harness {
             THIS_DAEMON,
             &agents_dir,
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            // The same def source the daemon's session host resolves `--agent` through.
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await
         .expect("open the registry store")
@@ -215,6 +217,9 @@ async fn a_daemon_with_a_registry() -> Harness {
             ),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_model_registry(Arc::clone(&store)),
     );
 

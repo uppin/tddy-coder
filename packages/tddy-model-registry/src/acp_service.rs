@@ -26,6 +26,7 @@ use std::sync::Arc;
 use agent_client_protocol::{self as acp, Agent as _};
 use futures_util::StreamExt;
 use tddy_acp::provider_agent::{ProviderAcpAgent, ProviderAgentConfig};
+use tddy_discovery_api::api::openai::ChatCompletionsFactory;
 use tddy_rpc::{Request, Response, Status, Streaming};
 use tddy_service_interface::convert_acp::{prompt_response, prompt_text, session_update_message};
 use tddy_service_interface::proto::acp::{
@@ -56,6 +57,10 @@ pub struct ModelAcpService {
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
     http_config: ProviderHttp,
+    /// What builds the chat client a conversation's agent talks to its provider through — the
+    /// composition root's, so the chat reaches the provider the same way every other provider
+    /// call in this daemon does.
+    chat_completions: Arc<dyn ChatCompletionsFactory>,
 }
 
 impl ModelAcpService {
@@ -64,6 +69,7 @@ impl ModelAcpService {
         tasks: TaskRegistry,
         user_resolver: SessionUserResolver,
         workspace_roots: ChatWorkspaceRoots,
+        chat_completions: Arc<dyn ChatCompletionsFactory>,
     ) -> Self {
         Self {
             store,
@@ -71,6 +77,7 @@ impl ModelAcpService {
             user_resolver,
             workspace_roots,
             http_config: ProviderHttp::default(),
+            chat_completions,
         }
     }
 
@@ -99,6 +106,7 @@ impl AcpServiceTrait for ModelAcpService {
             user_resolver: Arc::clone(&self.user_resolver),
             workspace_roots: Arc::clone(&self.workspace_roots),
             http_config: self.http_config,
+            chat_completions: Arc::clone(&self.chat_completions),
         };
 
         std::thread::Builder::new()
@@ -133,6 +141,7 @@ struct StreamContext {
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
     http_config: ProviderHttp,
+    chat_completions: Arc<dyn ChatCompletionsFactory>,
 }
 
 /// The whole ACP conversation for one stream, on the thread that owns the agent.
@@ -351,6 +360,7 @@ async fn open_session(
                 )));
             }
         }),
+        &*context.chat_completions,
     );
 
     let opened = agent

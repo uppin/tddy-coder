@@ -194,27 +194,34 @@ fn a_session_host_in(
     let user = this_os_user();
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
-    let host = Arc::new(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config.clone(),
-        sessions_base_resolver,
-        data_dir,
-        user_resolver,
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_session_lifecycle::peer_routing::PeerRouting::new(
+    let host = Arc::new(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
             config.clone(),
-            Arc::new(
-                tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource::for_config(&config),
+            sessions_base_resolver,
+            data_dir,
+            user_resolver,
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_session_lifecycle::peer_routing::PeerRouting::new(
+                config.clone(),
+                Arc::new(
+                    tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource::for_config(
+                        &config,
+                    ),
+                ),
+                common_room.map(|forwarder| {
+                    tddy_daemon_kernel::peer_forwarding::CommonRoom::new(forwarder, &config)
+                }),
             ),
-            common_room.map(|forwarder| {
-                tddy_daemon_kernel::peer_forwarding::CommonRoom::new(forwarder, &config)
-            }),
-        ),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        manager,
-        agents,
-    ));
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            manager,
+            agents,
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    );
     host.install_sandbox_rpc_bridge();
     host
 }

@@ -201,6 +201,9 @@ impl World {
                     &tddy_fs_testing::disk_fs(),
                 ),
             )
+            .with_harness_profiles(std::sync::Arc::new(
+                tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+            ))
             .with_github_cli(GithubCli::at(gh)),
         )
     }

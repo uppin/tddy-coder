@@ -48,6 +48,9 @@ fn a_daemon_with_no_peers(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHos
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// An agent def under `<tddyhome>/agents` that takes `Grep` away from the main agent.
