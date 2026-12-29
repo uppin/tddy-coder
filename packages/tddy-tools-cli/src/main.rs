@@ -300,6 +300,8 @@ fn main() {
 
 async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     let connector = room_connector();
+    // Once, before a build action spawns its jail on this host's backend.
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
         .expect("the stdio framing is installed once, at startup");

@@ -1,0 +1,22 @@
+[package]
+name = "tddy-daemon-sandbox-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring of tddy-daemon-sandbox: the platform sandbox backend the programs install"
+
+[lib]
+name = "tddy_daemon_sandbox_whole"
+path = "src/lib.rs"
+
+[dependencies]
+tddy-daemon-sandbox = { path = ".." }
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+tddy-sandbox = { path = "../../tddy-sandbox" }
+tddy-sandbox-qemu = { path = "../../tddy-sandbox-qemu" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tddy-sandbox-darwin = { path = "../../tddy-sandbox-darwin" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tddy-sandbox-cgroups = { path = "../../tddy-sandbox-cgroups" }

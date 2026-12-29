@@ -4,7 +4,7 @@ mod profile;
 mod spawn;
 
 pub use profile::render_plan;
-pub use spawn::{detect_allow_read_paths, sandbox_exec_argv, spawn_plan};
+pub use spawn::{sandbox_exec_argv, spawn_plan};
 
 // The in-jail runner + host relay are platform-agnostic and live in `tddy-sandbox-runner` (shared
 // with the Linux cgroups backend, the daemon, the app, and tests). Re-exported here so existing

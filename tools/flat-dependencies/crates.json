@@ -254,6 +254,11 @@
       "class": "deep_module",
       "note": "The daemon's sandbox orchestration \u2014 jailed session lifecycle, the workspace tool sandbox, and the plans that describe them. Extracted from tddy-daemon"
     },
+    "tddy-daemon-sandbox-whole": {
+      "path": "packages/tddy-daemon-sandbox/whole",
+      "class": "wiring",
+      "note": "The choice between the platform sandbox backends, installed behind tddy-daemon-sandbox's SandboxBackend port"
+    },
     "tddy-daemon-sandbox-whole-wiring-tests": {
       "path": "packages/tddy-daemon-sandbox/whole/wiring-tests",
       "class": "wiring_tests_only",
@@ -738,6 +743,11 @@
       "path": "packages/tddy-session-lifecycle",
       "class": "deep_module",
       "note": "Session lifecycle RPC host and modules extracted from tddy-daemon"
+    },
+    "tddy-session-lifecycle-whole-jail-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/jail-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle that start a jailed session on the platform sandbox backend"
     },
     "tddy-session-lifecycle-whole-tools-cli-tests": {
       "path": "packages/tddy-session-lifecycle/whole/tools-cli-tests",

@@ -116,6 +116,8 @@ fn a_caller_token() -> &'static str {
 /// spawn stubbed. The jail is real; only the agent binary is not, because these tests are about
 /// what the kernel refuses, not about what Claude does.
 fn a_daemon(sessions_base: std::path::PathBuf) -> TestDaemon {
+    // Jails are spawned on this host's backend; the first install in a test process stands.
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     let user = current_os_user();
     let yaml = format!(
         r#"

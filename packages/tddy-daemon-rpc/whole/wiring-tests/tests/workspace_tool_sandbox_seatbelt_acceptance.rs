@@ -106,6 +106,8 @@ struct JailedWorkspace {
 }
 
 async fn a_sandboxed_workspace_session() -> JailedWorkspace {
+    // Jails are spawned on this host's backend; the first install in a test process stands.
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     let runner = sandbox_runner_binary();
     let tools = tools_binary();
     assert!(

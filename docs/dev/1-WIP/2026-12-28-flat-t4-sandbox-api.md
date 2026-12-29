@@ -150,3 +150,9 @@ Bazel only, scoped (node-brief Gates): `-Dwarnings` build of each changed packag
 - **Behaviour change (other OSes only):** `spawn_confined_plan`'s message "sandbox action execution requires macOS or
   Linux" becomes `spawn_sandbox_plan`'s "platform sandboxes are not available on this OS".
 - **T34 cut too**: its four users are among the moved session-lifecycle suites.
+- **Found while implementing (SB1 agent):** `tddy-session-lifecycle`'s `pub use tddy_daemon_sandbox::*` made `api`
+  ambiguous with `tddy_daemon_kernel::*`; the glob is now a named list. One more suite spawned a real jail from a
+  deep package (`a_project_home_main_set_up_in_a_sandbox_is_listed_with_session_role_project_home`, macOS only): it
+  moved to `whole/jail-tests/tests/project_home_main_in_a_sandbox_acceptance.rs`, sharing the fixtures by `#[path]`.
+  `tddy-daemon-sandbox/whole/wiring-tests` already existed on master, so it was reused; #1544 has not landed.
+
