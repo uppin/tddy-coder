@@ -13,3 +13,11 @@
   build a `FileProjectStore` from their own filesystem where they call a signature that takes the store.
 
 Docs: [project-service.md § The interface](../../../packages/tddy-projects/docs/project-service.md#the-interface-api).
+
+## Decisions
+
+- Fixed a lost wake-up in the `room_outbox_acceptance` test helper only: its publisher now signals
+  with `notify_one()` (which stores a permit, as `room_outbox.rs`'s drain does) instead of
+  `notify_waiters()` (which stores none, so a send landing before `has_sent` registered its waiter
+  was missed until the 1s timeout). No assertion was weakened or changed; the product code and this
+  PR's daemon-livekit sources are untouched.
