@@ -1,3 +1,17 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+# Repin Cargo.lock after a Cargo.toml dependency change, through Bazel only
+# (docs/dev/guides/bazel.md § Adding or upgrading a crate). rules_rust 0.75
+# generates no repin target for a crate.from_cargo workspace, so this is the
+# runnable form of its CARGO_BAZEL_REPIN mechanism. Run it with
+# `scripts/bazel-run.sh run --run_under=/usr/bin/env //:crates_repin`: the
+# --run_under override keeps .bazelrc's per-test runner, which expects a
+# libtest binary, out of the way.
+sh_binary(
+    name = "crates_repin",
+    srcs = ["//scripts:crates-repin.sh"],
+)
+
 # The workspace manifest and lockfile crate_universe resolves the third-party crates from (MODULE.bazel).
 exports_files([
     "Cargo.lock",

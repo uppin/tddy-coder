@@ -214,16 +214,34 @@ triples (aarch64/x86_64 × darwin/linux) are resolved.
 
 **What to edit.** Dependency declarations live in the member's `Cargo.toml` (`[dependencies]`,
 `[dev-dependencies]`, `[build-dependencies]`) because crate_universe reads them — they're Bazel inputs, not a
-cargo build. `MODULE.bazel` stays as it is: the root manifest is crate_universe's only input, and it finds
+second build system. `MODULE.bazel` stays as it is: the root manifest is crate_universe's only input, and it finds
 every member through it. Edit `MODULE.bazel` only when the crate's build script needs something the sandbox
 does not provide (a host tool, a pinned archive, a patch): the `crate.annotation` calls already there are the
 pattern, and each carries the reason.
 
-**Never run cargo, and never hand-edit `Cargo.lock` to fix a build.** Bazel never writes the checked-in lock
-file: crate_universe copies it into a workspace of its own, resolves there what the copy lacks, and builds with
-that. So a lock file that lags the manifests does not fail the build; it makes two builds of one commit differ,
-and says nothing. There's no documented non-cargo flow that brings `Cargo.lock` up to date when dependencies
-change — that's an open gap. Surface it instead of running cargo or hand-writing `[[package]]` stanzas.
+**Never run cargo, and never hand-edit `Cargo.lock` to fix a build.** Bring it up to date through Bazel,
+after any `Cargo.toml` dependency change, and commit the result in the same commit:
+
+```bash
+scripts/bazel-run.sh run --run_under=/usr/bin/env //:crates_repin
+```
+
+That is crate_universe's repin, wired up as a runnable target. The pinned rules_rust (0.75.0) generates no
+repin target for a `crate.from_cargo` workspace — there is no `@crates//:repin`; the runnable
+`crates_vendor -- --repin` form belongs to vendored mode, which this workspace does not use. What the
+extension does expose is `CARGO_BAZEL_REPIN`, which the root `BUILD.bazel`'s `//:crates_repin`
+([scripts/crates-repin.sh](../../../scripts/crates-repin.sh)) passes as `--repo_env` to a fetch of
+`@crates//:all` (Bazel 9 has no `sync` command): with it set, crate_universe splices the workspace again,
+re-resolves it, and — `skip_cargo_lockfile_overwrite` being unset — writes the resolved lock back over the
+checked-in `Cargo.lock`. The `--run_under=/usr/bin/env` keeps `.bazelrc`'s per-test runner, which expects a
+libtest binary, out of the way. Cargo is touched only inside that Bazel fetch, never by hand.
+
+The default repin value (`1`, i.e. `workspace`) re-resolves the workspace as the manifests now stand, so a
+lock file already in step comes back byte-identical. Pass another value after `--` only when you mean it:
+`eager` additionally takes every dependency to the newest version its requirement allows, and
+`<name>` or `<name>@<version>` pins one package. A lock file that lags the manifests does not fail the
+build — crate_universe resolves what the copy lacks in a workspace of its own — it only makes two builds of
+one commit differ, and says nothing, which is why the updated lock belongs in the same commit.
 
 **Check the lock file**, in under a second:
 

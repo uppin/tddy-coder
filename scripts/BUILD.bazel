@@ -4,6 +4,7 @@ load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 exports_files(
     [
         "bazel-bins.sh",
+        "crates-repin.sh",
         "dev-livekit.sh",
         "dev-process.sh",
         "package-deb.sh",
