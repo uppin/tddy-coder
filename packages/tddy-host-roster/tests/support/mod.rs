@@ -398,6 +398,15 @@ impl ARoster {
 
     /// [`ARoster::roster`] looking for session dirs through `fs`.
     pub fn roster_on(&self, fs: Arc<dyn tddy_fs_testing::Fs>) -> HostRoster {
+        self.roster_holding(fs, Arc::new(self.tasks.clone()))
+    }
+
+    /// [`ARoster::roster_on`] reading its lifecycle tasks from `tasks`.
+    pub fn roster_holding(
+        &self,
+        fs: Arc<dyn tddy_fs_testing::Fs>,
+        tasks: Arc<dyn Tasks>,
+    ) -> HostRoster {
         let base: PathBuf = self.base.path().to_path_buf();
         HostRoster::new(HostRosterDeps {
             fs,
@@ -409,7 +418,7 @@ impl ARoster {
             sessions: self.sessions.clone(),
             directory: self.directory.clone(),
             lifecycles: Arc::new(ResolverOver(self.lifecycles.clone())),
-            tasks: Arc::new(self.tasks.clone()),
+            tasks,
             disk: Arc::new(DiskOver(self.disks.clone(), self.clock.clone())),
             shells: Arc::clone(&self.shells) as Arc<dyn ShellForHost>,
             clock: self.clock.clone(),
