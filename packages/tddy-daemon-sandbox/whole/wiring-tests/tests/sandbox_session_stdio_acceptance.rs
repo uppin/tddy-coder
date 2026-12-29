@@ -222,7 +222,9 @@ fn sandboxed_session_spawn_argv_carries_stdio_and_no_grpc_flags() {
     let sources = [
         include_str!("../../../../tddy-agent-launch/src/jail_launch.rs"),
         include_str!("../../../../tddy-agent-launch/src/svc_start_sandboxed_claude_cli_session.rs"),
-        include_str!("../../../../tddy-agent-launch/src/svc_start_sandboxed_cli_harness_session.rs"),
+        include_str!(
+            "../../../../tddy-agent-launch/src/svc_start_sandboxed_cli_harness_session.rs"
+        ),
         include_str!("../../../../tddy-agent-launch/src/svc_relaunch_sandboxed_runner.rs"),
     ];
 
