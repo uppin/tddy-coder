@@ -120,7 +120,9 @@ Telegram's channel (`TelegramDaemonHooks`, in
 **from the activity-status path only**. It declines `Activity` (that kind exists for indicators;
 sending it would turn every tool call into a message) and declines `Presenter` (those elicitations
 already reach the channel through `on_presenter_event`, keyboards and per-chat FIFO included — taking
-them here would double-send). It dedupes per session with `LastDeliveredPerSession`. Recipients are
+them here would double-send). It dedupes per session with `LastDeliveredPerSession`, which lives in
+`tddy-telegram-control`'s `telegram_session_subscriber` since #1580 (the chat-side state stays in that
+crate). Recipients are
 tracked-first, falling back to the configured broadcast list; when the tracking map cannot be read at
 all it sends **nothing** rather than broadcasting.
 
