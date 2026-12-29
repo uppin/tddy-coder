@@ -359,7 +359,7 @@ fn chain_of<'a>(queue: &'a [ItemBranch], item_id: &str) -> Result<Chain<'a>, Com
 /// The queue's items that own a branch, each with its line parent. An item whose line edge is unknown
 /// (cyclic or dangling planned parents) is left out.
 pub fn item_branches(
-    queue: &tddy_core::changeset::WorkQueue,
+    queue: &tddy_changeset_api::api::changeset::WorkQueue,
     line: &[(String, LineEndpoint)],
 ) -> Vec<ItemBranch> {
     queue

@@ -12,12 +12,12 @@
 //! says which item already holds a PR, and the caller adopts the rest (`adopt_pr_as_work_item`)
 //! before adding them here.
 
-use tddy_core::changeset::{WorkItem, WorkItemGroup, WorkQueue};
+use tddy_changeset_api::api::changeset::{WorkItem, WorkItemGroup, WorkQueue};
 
 use super::next_free_node_id;
 use super::order::{assign_missing_display_order, next_display_order};
 
-pub use tddy_core::changeset::GroupStack;
+pub use tddy_changeset_api::api::changeset::GroupStack;
 
 /// Why a group operation was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]

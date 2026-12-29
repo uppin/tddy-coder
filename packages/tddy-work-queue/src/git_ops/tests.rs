@@ -114,7 +114,9 @@ impl WorkingCopy {
     }
 }
 
-fn assert_write_failed<T: std::fmt::Debug>(result: Result<T, tddy_core::WorkflowError>) -> String {
+fn assert_write_failed<T: std::fmt::Debug>(
+    result: Result<T, tddy_session_store_api::api::error::WorkflowError>,
+) -> String {
     match result {
         Err(e) => e.to_string(),
         Ok(value) => panic!("expected the call to fail, but it succeeded with {value:?}"),

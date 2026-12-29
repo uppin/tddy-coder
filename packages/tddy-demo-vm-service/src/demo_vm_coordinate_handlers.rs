@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use crate::activity_hub;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_api::api::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::demo_vm::{
     DemoVmState, GetDemoVmStatusRequest, GetDemoVmStatusResponse, StartDemoVmRequest,

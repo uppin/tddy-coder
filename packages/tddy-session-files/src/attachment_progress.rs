@@ -1,5 +1,5 @@
-use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_service_interface::proto::session::start_session_event::Event as StartSessionEventKind;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 
 use std::path::PathBuf;
 

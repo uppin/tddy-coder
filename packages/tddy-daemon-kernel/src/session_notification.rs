@@ -275,8 +275,9 @@ pub struct SessionNotification {
     /// client — the safe answer to an unresolvable owner is to deliver it to no one, never to
     /// everyone.
     pub os_user: String,
-    /// The session's display label — [`tddy_core::session_label::session_display_label`], so a
-    /// chat message and a drawer row name the same session identically.
+    /// The session's display label —
+    /// [`session_display_label`](tddy_changeset_api::api::session_label::session_display_label),
+    /// so a chat message and a drawer row name the same session identically.
     pub label: String,
     pub kind: SessionNotificationKind,
     pub source: SessionNotificationSource,
@@ -306,7 +307,7 @@ pub struct SessionNotification {
     /// notification published for a watch that asks for `activity` on its session; `None` for
     /// every other source, and for the tool-call notifications a session raises for its drawer
     /// alone. Server-side only.
-    pub activity: Option<tddy_core::agent_activity::ActivityItemNotice>,
+    pub activity: Option<tddy_changeset_api::api::agent_activity::ActivityItemNotice>,
     /// The key passphrase prompt the session waits on, for a
     /// [`SessionNotificationSource::PendingPassphrase`] notification; `None` for every other source
     /// (`#key-unlock` 2/7).

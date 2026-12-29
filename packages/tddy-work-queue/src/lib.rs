@@ -1,6 +1,6 @@
 //! The PR-stack data model and its git/GitHub operations.
 //!
-//! Everything here reads and writes a session's `Changeset.stack` (from `tddy-core`), drives `git`
+//! Everything here reads and writes a session's `Changeset.stack` (`tddy-changeset`'s), drives `git`
 //! (through `tddy-git`), or talks to the GitHub REST API (through `tddy-github`). None of it is a
 //! workflow recipe.
 //!
