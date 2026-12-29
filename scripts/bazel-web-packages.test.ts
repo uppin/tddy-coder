@@ -58,6 +58,17 @@ describe("the web packages under Bazel", () => {
   test("no Cypress suite is among the sources a package ships", () => {
     expect(existsSync(join(ROOT, "packages/tddy-terminal-web/src/engine/terminalEngineAttachContract.ts"))).toBe(false);
   });
+
+  test("none loads a module with require in a unit test, where the load counts against the test's time limit", () => {
+    // Given
+    const unitTests = webPackages().flatMap((name) =>
+      [...new Bun.Glob("src/**/*.test.{ts,tsx}").scanSync(join(ROOT, "packages", name))].map((file) => `packages/${name}/${file}`),
+    );
+
+    // Then
+    expect(unitTests.length).toBeGreaterThan(0);
+    expect(unitTests.filter((file) => /\brequire\(/.test(text(file)))).toEqual([]);
+  });
 });
 
 describe("the config files of the packages with component tests", () => {
