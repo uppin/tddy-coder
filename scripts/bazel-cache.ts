@@ -115,6 +115,14 @@ const lineOf = ({ key, ref }: CacheEntry) => {
   return `${ref} ${ref === MASTER_REF ? name.replace(WEB_TOOLS_HASH, "$1") : name}`;
 };
 
+/** Whether a run, by its id, is not finished. */
+type IsRunning = (run: number) => boolean;
+
+const ofRunningRun = ({ key }: CacheEntry, isRunning: IsRunning) => {
+  const run = RUN.exec(key)?.[1];
+  return run !== undefined && isRunning(Number(run));
+};
+
 const newestFirst = (caches: CacheEntry[]) => caches.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
 /**
@@ -122,11 +130,14 @@ const newestFirst = (caches: CacheEntry[]) => caches.toSorted((a, b) => Date.par
  * that ends in its run and attempt. So of a pull request, a branch or `master` only the newest is of use, and of a
  * closed pull request or a deleted branch none. `branches` are full refs, `refs/heads/…`.
  *
+ * The later jobs of a run fail without the entry of its first one. So an entry stays while its run is going, also when
+ * a newer one replaced it: two runs of `master` can overlap, as a push and a run started by hand do.
+ *
  * The entry of a pull request lacks what the one of `master` holds that its run started from, and the later jobs of
  * the run need both. So one of `master` stays if it was replaced after `pullRequestRunSince`: when the oldest of the
  * pull request runs that are not finished started. Without such a run it is undefined.
  */
-export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: number[]; branches: string[]; pullRequestRunSince?: number }): CacheEntry[] {
+export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: number[]; branches: string[]; pullRequestRunSince?: number; isRunning: IsRunning }): CacheEntry[] {
   /** When the entry looked at last in a line was saved, which is the one that replaced the next. */
   const replacedAt = new Map<string, number>();
   return newestFirst(caches.filter((cache) => cache.key.startsWith("bazel-changed-"))).filter((cache) => {
@@ -136,7 +147,7 @@ export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: 
     if (ref.startsWith("refs/heads/") && !live.branches.includes(ref)) return true;
     const replaced = replacedAt.get(lineOf(cache));
     replacedAt.set(lineOf(cache), Date.parse(cache.createdAt));
-    if (replaced === undefined) return false;
+    if (replaced === undefined || ofRunningRun(cache, live.isRunning)) return false;
     return ref !== MASTER_REF || live.pullRequestRunSince === undefined || replaced < live.pullRequestRunSince;
   });
 }
@@ -150,10 +161,10 @@ const LIMIT_BYTES = 8.5e9;
 /**
  * The entries of compiled results to delete so that all `caches` together fit the limit: first those of `master` that
  * a newer one replaced, then the oldest of pull requests and branches. The newest of `master` stay, which every run
- * starts from. The later jobs of a run fail without the entry of its first one, so the entry of a run that is not
- * finished stays; without the one of `master` they compile what it held.
+ * starts from, and so does every entry of a run that is not finished. Without the one of `master` that it started from,
+ * a pull request's run compiles what it held.
  */
-export function overTheLimit(caches: CacheEntry[], { limit, isRunning }: { limit: number; isRunning: (run: number) => boolean }): CacheEntry[] {
+export function overTheLimit(caches: CacheEntry[], { limit, isRunning }: { limit: number; isRunning: IsRunning }): CacheEntry[] {
   let total = caches.reduce((sum, { sizeInBytes }) => sum + sizeInBytes, 0);
   const oldestFirst = newestFirst(caches.filter(({ key }) => key.startsWith("bazel-changed-"))).toReversed();
   const ofMaster = oldestFirst.filter(({ ref }) => ref === MASTER_REF);
@@ -161,8 +172,7 @@ export function overTheLimit(caches: CacheEntry[], { limit, isRunning }: { limit
   const doomed: CacheEntry[] = [];
   for (const cache of [...replaced, ...oldestFirst.filter(({ ref }) => ref !== MASTER_REF)]) {
     if (total <= limit) break;
-    const run = cache.ref !== MASTER_REF && RUN.exec(cache.key)?.[1];
-    if (run && isRunning(Number(run))) continue;
+    if (ofRunningRun(cache, isRunning)) continue;
     doomed.push(cache);
     total -= cache.sizeInBytes;
   }
@@ -258,7 +268,15 @@ function retention(args: Extract<CliArgs, { command: "retention" }>): void {
   deleteCaches(caches, cachesToDelete(caches, { prefix: args.prefix }));
 }
 
-const isRunning = (run: number) => gh(["api", `repos/{owner}/{repo}/actions/runs/${run}`, "--jq", ".status"]).trim() !== "completed";
+/** Asks GitHub once for each run, whose shards save an entry each. */
+function runsOnGitHub(): IsRunning {
+  const asked = new Map<number, boolean>();
+  return (run) => {
+    const known = asked.get(run) ?? gh(["api", `repos/{owner}/{repo}/actions/runs/${run}`, "--jq", ".status"]).trim() !== "completed";
+    asked.set(run, known);
+    return known;
+  };
+}
 
 function resultsRetention({ closed }: Extract<CliArgs, { command: "results-retention" }>): void {
   const open = JSON.parse(gh(["pr", "list", "--state", "open", "--limit", "1000", "--json", "number"])) as { number: number }[];
@@ -271,7 +289,8 @@ function resultsRetention({ closed }: Extract<CliArgs, { command: "results-reten
   });
   const pullRequestRunSince = started.length > 0 ? Math.min(...started) : undefined;
   const openPullRequests = open.map(({ number }) => number).filter((number) => number !== closed);
-  const unused = resultsToDelete(caches, { openPullRequests, branches, pullRequestRunSince });
+  const isRunning = runsOnGitHub();
+  const unused = resultsToDelete(caches, { openPullRequests, branches, pullRequestRunSince, isRunning });
   const left = caches.filter((cache) => !unused.includes(cache));
   deleteCaches(caches, [...unused, ...overTheLimit(left, { limit: LIMIT_BYTES, isRunning })]);
 }
