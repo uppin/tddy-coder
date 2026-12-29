@@ -10,6 +10,8 @@ description = "Wiring tests of tddy-telegram-control that build a real DaemonSes
 [dev-dependencies]
 anyhow = "1"
 async-trait = "0.1"
+log = "0.4"
+serial_test = "3"
 pretty_assertions = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"

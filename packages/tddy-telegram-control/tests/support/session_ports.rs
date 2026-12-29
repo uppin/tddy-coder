@@ -5,6 +5,7 @@
 //! doubles stand in: the catalog reads session directories through `tddy_core` (the one
 //! session vocabulary this crate already names), the presenter ports record what they were
 //! asked to send, and the registry reads `projects.yaml` the way the file store does.
+#![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -14,7 +15,7 @@ use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::{read_changeset_on, read_session_metadata_on};
 use tddy_telegram_control::api::{
     BranchOwner, ListedSession, ListedSessionStatus, PresenterIntent, PresenterObserver,
-    ProjectRegistry, SessionCatalog,
+    ProjectRegistry, SessionCatalog, SessionIdentityPort,
 };
 
 /// The catalog over real session directories on a filesystem port: listing reads each
@@ -281,16 +282,17 @@ impl ProjectRegistry for YamlProjectRegistry {
     }
 }
 
-/// The workflow-spawn port bundle every fixture shares: the doubles above plus the
-/// interface's own no-identity.
-pub fn test_workflow_ports(
-    fs: Arc<dyn tddy_fs_contract::Fs>,
-) -> (
+/// The workflow-spawn port bundle every fixture shares.
+pub type WorkflowPorts = (
     Arc<dyn ProjectRegistry>,
-    Arc<dyn tddy_telegram_control::api::SessionIdentityPort>,
+    Arc<dyn SessionIdentityPort>,
     Arc<dyn PresenterIntent>,
     Arc<dyn PresenterObserver<tddy_daemon_kernel::operator_channel::SharedOperatorChannel>>,
-) {
+);
+
+/// The workflow-spawn port bundle every fixture shares: the doubles above plus the
+/// interface's own no-identity.
+pub fn test_workflow_ports(fs: Arc<dyn tddy_fs_contract::Fs>) -> WorkflowPorts {
     (
         YamlProjectRegistry::new(Arc::clone(&fs)),
         Arc::new(tddy_telegram_control::api::NoSessionIdentity),

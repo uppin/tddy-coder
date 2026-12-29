@@ -15,7 +15,7 @@ use outbound_messages::collect_outbound_messages;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use session_ports::{test_workflow_ports, FsSessionCatalog, YamlProjectRegistry};
+use session_ports::{FsSessionCatalog, YamlProjectRegistry};
 use tddy_core::changeset::{
     read_changeset_on, write_changeset_on, BranchWorktreeIntent, Changeset,
 };
@@ -1052,8 +1052,7 @@ async fn telegram_intent_then_project_pick_continues_flow() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d5c8f-71b0-79d1-8492-cfaf08fc6ab2";
     let session_dir = unified_session_dir_path(tmp.path(), session_id);
@@ -1122,8 +1121,7 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d5c8f-71b0-79d1-8492-cfaf08fc6ab2";
     let session_dir = unified_session_dir_path(tmp.path(), session_id);
@@ -1191,8 +1189,7 @@ async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d5c8f-71b0-79d1-8492-cfaf08fc6ab3";
     let session_dir = unified_session_dir_path(tmp.path(), session_id);
@@ -1460,8 +1457,7 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d6392-3cff-0001-aaaa-000000000001";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
@@ -1556,8 +1552,7 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "a9f84aa1-8d9b-4c2e-9f00-000000000001";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);

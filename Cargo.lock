@@ -15941,9 +15941,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "log",
  "pretty_assertions",
  "serde",
  "serde_yaml",
+ "serial_test",
  "tddy-actions",
  "tddy-agent-launch",
  "tddy-coding-agent-specs",
