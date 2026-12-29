@@ -53,6 +53,7 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 # production path here links the CLI.
 tddy-coder = { path = "../tddy-coder" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `OsUserShell` is held to the remote-shell contract (`#key-unlock` 1/7).
 # The shell contract is held by the crates' transports through the port's in-memory double,

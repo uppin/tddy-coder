@@ -1262,6 +1262,7 @@ pub(crate) fn spawn_generic_pty(
 }
 
 async fn start_tool_ipc_server(path: PathBuf, relay: Arc<SandboxSessionRelay>) -> Result<()> {
+    let framing = crate::stdio_framing()?;
     let _ = runner_fs().remove_file(&path);
     let (ready_tx, ready_rx) = oneshot::channel();
     tokio::spawn(async move {
@@ -1279,16 +1280,17 @@ async fn start_tool_ipc_server(path: PathBuf, relay: Arc<SandboxSessionRelay>) -
                 continue;
             };
             let relay = Arc::clone(&relay);
+            let framing = Arc::clone(&framing);
             tokio::spawn(async move {
                 let (read_half, write_half) = tokio::io::split(stream);
                 let service = ToolExecService { relay };
-                let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                    read_half,
-                    write_half,
-                    service,
+                let connection = framing.open(
+                    Box::new(read_half),
+                    Box::new(write_half),
+                    Arc::new(service),
                     tddy_rpc::RequestTransport::UnixSocket,
                 );
-                endpoint.run().await;
+                connection.run.await;
             });
         }
     });
@@ -1708,10 +1710,14 @@ async fn serve_over_stdio(service: SandboxRunnerService, ready_marker: &Path) ->
         .context("write ready marker")
         .inspect_err(|e| boot_log_error("write_ready_marker", format!("{e:#}")))?;
     sandbox_log_line("INFO", "SandboxService serving over stdio");
-    let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_process_stdio(
-        tddy_service_interface::proto::sandbox::SandboxServiceServer::new(service),
+    let framing = crate::stdio_framing()?;
+    let connection = framing.open(
+        Box::new(tokio::io::stdin()),
+        Box::new(tokio::io::stdout()),
+        Arc::new(tddy_service_interface::proto::sandbox::SandboxServiceServer::new(service)),
+        tddy_rpc::RequestTransport::Pipe,
     );
-    endpoint.run().await;
+    connection.run.await;
     Ok(())
 }
 

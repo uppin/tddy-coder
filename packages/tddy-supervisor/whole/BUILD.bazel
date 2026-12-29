@@ -6,6 +6,7 @@ tddy_rust_crate(
     bins = {"tddy-supervisor": "src/main.rs"},
     deps = [
         "//packages/tddy-fs",
+        "//packages/tddy-stdio",
         "//packages/tddy-supervisor",
     ],
 )

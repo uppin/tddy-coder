@@ -17,6 +17,7 @@ tokio = { version = "1", features = ["rt", "sync", "time"] }
 # on its own test kit): it drives the runner through this kit's `SessionChannel` driver.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tempfile = "3"
 tokio = { version = "1", features = ["full"] }

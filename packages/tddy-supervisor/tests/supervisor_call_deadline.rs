@@ -16,7 +16,6 @@ use std::time::Duration;
 use async_trait::async_trait;
 use prost::Message;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService};
-use tddy_stdio::StdioEndpoint;
 use tddy_supervisor::proto::supervisor::streamed_event::Event;
 use tddy_supervisor::proto::supervisor::{SpawnStreamedRequest, StreamedEvent, StreamedStarted};
 use tddy_supervisor::{SpawnRelayedRequest, SupervisorClient, SupervisorError};
@@ -67,13 +66,13 @@ fn a_supervisor_whose_clone_goes_quiet_after_starting() -> QuietAfterStartPeer {
     let accepting = tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             let (reader, writer) = stream.into_split();
-            let (_client, endpoint) = StdioEndpoint::from_duplex(
-                reader,
-                writer,
-                StartsThenGoesQuiet,
+            let connection = tddy_stdio_testing::framing().open(
+                Box::new(reader),
+                Box::new(writer),
+                std::sync::Arc::new(StartsThenGoesQuiet),
                 tddy_rpc::RequestTransport::UnixSocket,
             );
-            tokio::spawn(endpoint.run());
+            tokio::spawn(connection.run);
         }
     });
     QuietAfterStartPeer {
@@ -106,6 +105,7 @@ impl RpcService for StartsThenGoesQuiet {
 }
 
 async fn a_client_of(socket: &Path) -> SupervisorClient {
+    let _ = tddy_supervisor::install_stdio_framing(tddy_stdio_testing::framing());
     SupervisorClient::connect(socket)
         .await
         .expect("the socket accepts the connection")

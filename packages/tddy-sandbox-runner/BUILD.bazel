@@ -9,7 +9,6 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox/api",
         "//packages/tddy-service-interface",
-        "//packages/tddy-stdio",
         "//packages/tddy-stdio/contract:tddy-stdio-contract",
         "//packages/tddy-tool-engine",
         "//packages/tddy-task/api",

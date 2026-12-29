@@ -242,6 +242,7 @@ async fn a_runner_with_its_shim_enforcing(
         initial_cols: 80,
         initial_rows: 24,
     };
+    let _ = tddy_sandbox_runner::install_stdio_framing(tddy_stdio_testing::framing());
     tokio::spawn(async move {
         let _ = tddy_sandbox_runner::run_sandbox_runner(
             args,

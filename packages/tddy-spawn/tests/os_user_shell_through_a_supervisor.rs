@@ -85,6 +85,8 @@ fn a_supervisor_in(root: &Path) -> PathBuf {
         ),
     )
     .unwrap();
+    // Both the supervisor run here and the client that connects to it open channels with it.
+    let _ = tddy_supervisor::install_stdio_framing(tddy_stdio_testing::framing());
     std::thread::spawn(move || {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()

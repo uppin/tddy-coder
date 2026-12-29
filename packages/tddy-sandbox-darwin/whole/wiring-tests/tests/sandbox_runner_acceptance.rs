@@ -54,6 +54,8 @@ async fn wait_for_ready(ready_marker: &Path, egress: &Path, timeout: Duration) {
 
 /// The runner's args and egress dir, and the exec plan that runs `stub_agent` in its PTY.
 fn runner_args(tmp: &Path, stub_agent: &Path) -> (SandboxRunnerArgs, PathBuf, PathBuf) {
+    // Every suite here runs the runner in this process.
+    let _ = tddy_sandbox_runner::install_stdio_framing(tddy_stdio_testing::framing());
     let context_dir = tmp.join("context");
     let egress = tmp.join("egress");
     std::fs::create_dir_all(&context_dir).unwrap();
