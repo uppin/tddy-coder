@@ -234,6 +234,11 @@ command: [echo]
     /// manifest argv and reports the child's output.
     #[test]
     fn establish_list_invoke_round_trip() {
+        // The program's wiring injects the real task source at startup (`main`); this test
+        // runs in-process, so it injects the same before invoking.
+        tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
+            tddy_task::TaskRegistryFactory,
+        ));
         // Given
         let session = tempfile::tempdir().unwrap();
         let worktree = tempfile::tempdir().unwrap();

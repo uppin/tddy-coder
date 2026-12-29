@@ -43,8 +43,8 @@ use tokio::task::JoinHandle;
 
 use crate::codebase_mode::CodebaseMode;
 use crate::spawn::{
-    build_sandbox_mounts, build_workspace_tools_runner_argv, canonicalize_exec_path, spawn_trace,
-    spawn_trace_quietly, WorkspaceToolsRunnerArgs,
+    build_sandbox_mounts, build_workspace_tools_runner_argv, canonicalize_exec_path, sandbox_ports,
+    spawn_trace, spawn_trace_quietly, WorkspaceToolsRunnerArgs,
 };
 
 /// How long the jail is given to write its ready marker. The same budget
@@ -423,8 +423,10 @@ pub async fn provision_with_interrupt(
         ),
     );
 
+    let ports = sandbox_ports();
     let mut plan = build_sandbox_plan(
         &tddy_fs::DiskFs,
+        &ports,
         SandboxRunnerSpawn {
             project_root: sandbox_root.clone(),
             scratch_dir: scratch_dir.clone(),
@@ -475,8 +477,8 @@ pub async fn provision_with_interrupt(
             .push(ReadSpec::metadata(ancestor, ReadReason::Custom));
     }
 
-    let mut handle =
-        spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
+    let mut handle = spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan, &ports)
+        .map_err(|e| {
             let logs = tddy_sandbox_runner::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
             anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
         })?;
