@@ -18,7 +18,7 @@ use livekit::prelude::*;
 use prost::Message;
 use serial_test::serial;
 
-use tddy_core::{Presenter, PresenterEvent, SharedBackend, ViewConnection};
+use tddy_core::{stub_shared_backend, Presenter, PresenterEvent, ViewConnection};
 use tddy_livekit::client::RpcClient;
 use tddy_livekit::participant::LiveKitParticipant;
 use tddy_livekit_testkit::LiveKitTestkit;
@@ -104,7 +104,7 @@ fn a_running_presenter() -> (
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);
-    let backend = SharedBackend::stub();
+    let backend = stub_shared_backend();
     let output_dir = std::env::temp_dir().join(format!("tddy-acp-lk-out-{nanos}"));
     std::fs::create_dir_all(&output_dir).unwrap();
     presenter.start_workflow(

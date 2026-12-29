@@ -19,9 +19,7 @@ use tddy_service_interface::proto::session_agents_svc::{
     SessionAgentRoster, StreamSessionAgentsRequest,
 };
 
-use tddy_session_tool_client::{
-    detect_session_tool_transport, SessionToolEnvelope, SessionToolTransport,
-};
+use tddy_session_tool_client_api::api::{SessionToolEnvelope, SessionToolTransport};
 
 use super::registry::LiveAgentRoster;
 use super::seed::session_agent_roster;
@@ -310,7 +308,7 @@ pub fn decide_roster_subscription(
 pub async fn follow_session_agent_roster(on_change: impl Fn() + Send + Sync + 'static) {
     let roster = session_agent_roster();
     let Some(transport) = decide_roster_subscription(
-        detect_session_tool_transport(),
+        super::link::installed_facilitating_daemon().detect_transport(),
         RosterMutability::declared_by_the_spawn_environment(),
         roster,
     ) else {
@@ -543,5 +541,7 @@ async fn connect_roster_stream(
     ),
     String,
 > {
-    super::link::connect_facilitating_daemon(transport).await
+    super::link::installed_facilitating_daemon()
+        .connect(transport)
+        .await
 }

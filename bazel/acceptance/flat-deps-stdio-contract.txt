@@ -139,7 +139,7 @@ test //packages/tddy-daemon-sandbox:test-jail_main_recording
 test //packages/tddy-daemon-sandbox:test-jail_terminal_snapshot_acceptance
 test //packages/tddy-daemon-sandbox:test-sandbox_app_dependency_reverses
 test //packages/tddy-daemon-sandbox:test-sandbox_runner_inspect
-test //packages/tddy-daemon-sandbox:test-sandbox_stdio_seatbelt_acceptance
+test //packages/tddy-daemon-sandbox/whole/wiring-tests:test-sandbox_stdio_seatbelt_acceptance
 test //packages/tddy-daemon-sandbox:test-task_service_log_acceptance
 test //packages/tddy-daemon-sandbox:test-task_service_peer_cancel
 test //packages/tddy-daemon-sandbox:test-tool_catalog_sync

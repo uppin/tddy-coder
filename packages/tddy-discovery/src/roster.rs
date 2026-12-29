@@ -43,6 +43,7 @@ mod stream;
 pub use conversation::{
     AgentConversationLink, RemoteAgentSession, RemoteConversationHandle, NO_TRANSPORT,
 };
+pub use link::{install_facilitating_daemon, FacilitatingDaemonAlreadyInstalled};
 pub use registry::{
     AddressableAgent, AgentStatus, CatalogVisibility, ConversationState, ConversationSummary,
     LiveAgentRoster, RosterError, RosterStatusReport, Takeover, WithdrawnExecTools,

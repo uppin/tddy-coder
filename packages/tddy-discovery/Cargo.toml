@@ -33,7 +33,11 @@ tddy-agent-backend = { path = "../tddy-agent-backend" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # roster: how a jail reaches its facilitating daemon at all — the transport `session_agents` was
 # already detecting when it lived in `tddy-tools`.
+# (`//packages/tddy-session-tool-client/api` in BUILD.bazel; this stands in for cargo, where the
+# `:api` has no package of its own).
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
+# roster/seed: `session_id_from`, from the sandbox `:api`; likewise a stand-in.
+tddy-sandbox = { path = "../tddy-sandbox" }
 prost = "0.13"
 # roster/registry: the conversation id minted for a call that named none.
 uuid = { version = "1", features = ["v4"] }

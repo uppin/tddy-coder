@@ -12,6 +12,17 @@ presenter, so it names neither; the presenter drains its queue through
 
 `tddy-core` re-exports this crate whole (`pub use tddy_toolcall::*;`), so every `tddy_core::toolcall::…` path consumers name resolves unchanged. New code should name `tddy_toolcall` directly.
 
+## Interface (`api/`, `//packages/tddy-toolcall/api`)
+
+`tddy_toolcall_api::api` holds what a caller names without running the relay: `SubmitResultChannel` and the
+process-wide submit result (`store_submit_result`, `take_submit_result_for_goal`), the transition port
+(`TransitionHandler`, `TransitionRelayOutcome`) with its registration slot, `ToolCallRequest`,
+`ToolCallResponse` and `RedactedToken`, and the `ssh-key` values with `SshKeyHandler`. This crate re-exports
+it as `tddy_toolcall::api` and at its old `toolcall::…` paths. The presenter, the workflow engine and the
+agent backends depend on the `:api`. The two slots are rendezvous points between the listener and the
+workflow; they hold no decision and no I/O. The listener, the client, the other executors' slots and every
+dispatch function are in the implementation.
+
 ## Toolcall (`toolcall`)
 
 - **store_submit_result / take_submit_result_for_goal**: Shared storage for submit results. Presenter writes via tool executor; workflow reads. Key: goal name; Value: JSON string.

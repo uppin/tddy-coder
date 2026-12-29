@@ -136,8 +136,7 @@ pub async fn run_agent_session(config: AgentSessionConfig) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::MockBackend;
-    use crate::test_support::LinearTestRecipe;
+    use crate::test_support::{LinearTestRecipe, ScriptedBackend};
 
     /// Serializes tests that register the *process-global* transition handler, which they otherwise
     /// race over under the default parallel test runner.
@@ -155,8 +154,8 @@ mod tests {
 
         // Given a linear recipe (a->b->c) and an agent scripted to commit a->b then b->c
         let recipe = Arc::new(LinearTestRecipe);
-        let mock = MockBackend::new(tddy_fs_testing::disk_fs());
-        mock.push_ok_driving_transitions(
+        let mock = ScriptedBackend::new(
+            "mock",
             "done",
             vec![("b".to_string(), false), ("c".to_string(), false)],
         );
@@ -222,8 +221,8 @@ mod tests {
 
         // Given an agent scripted to make a provisional a->b (subagent) then an authoritative a->b
         let recipe = Arc::new(LinearTestRecipe);
-        let mock = MockBackend::new(tddy_fs_testing::disk_fs());
-        mock.push_ok_driving_transitions(
+        let mock = ScriptedBackend::new(
+            "mock",
             "done",
             vec![
                 ("b".to_string(), true),  // subagent: provisional, must not commit

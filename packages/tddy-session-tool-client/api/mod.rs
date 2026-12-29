@@ -1,6 +1,9 @@
 //! The interface of `tddy-session-tool-client`: protocol constants, transport/envelope value
 //! types, and client bounds. Holds no I/O, no transport implementation, and no deep-module edges.
 
+mod facilitating_daemon;
+pub use facilitating_daemon::FacilitatingDaemon;
+
 use std::path::PathBuf;
 use std::time::Duration;
 

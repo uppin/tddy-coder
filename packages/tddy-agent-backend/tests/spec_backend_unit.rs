@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use pretty_assertions::assert_eq;
 use tddy_agent_backend::provider_route::{RouteSupport, RoutedAgent};
 use tddy_agent_backend::{
-    AcpAgentCommand, CodingBackend, SharedBackend, SpecAcpBackend, SpecBackend, SpecBackendRefusal,
-    SpecTransport,
+    stub_shared_backend, AcpAgentCommand, CodingBackend, SpecAcpBackend, SpecBackend,
+    SpecBackendRefusal, SpecTransport,
 };
 
 /// Which `coding_agent` turn sections a spec declares.
@@ -164,7 +164,7 @@ fn an_acp_spec_backend_reports_its_transport() {
 #[test]
 fn the_shared_stub_backend_is_named_stub() {
     // When
-    let backend = SharedBackend::stub();
+    let backend = stub_shared_backend();
 
     // Then
     assert_eq!(backend.name(), "stub");

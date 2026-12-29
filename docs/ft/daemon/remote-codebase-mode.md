@@ -361,7 +361,7 @@ travel back over the hop.
 | Workspace roster admission, refusal naming the entry, no session left behind | `packages/tddy-session-agents/tests/workspace_roster_admission.rs`, `packages/tddy-session-lifecycle/tests/workspace_seed_admission_integration.rs` |
 | `DaemonHttpRpcClient` framing and error mapping | `packages/tddy-session-tool-client/tests/daemon_http_rpc_acceptance.rs` |
 | `ExecuteTool`, `ListExecTools` and `ConversationWorktree` speak protobuf to the daemon's `/rpc` mount (`connect_router` over the generated handlers, a recording service behind them) | `packages/tddy-session-tool-client/tests/{execute_tool,list_exec_tools,conversation_reply}_protobuf_acceptance.rs` |
-| The roster stream opens over `DaemonHttp` against the daemon's `/rpc` mount | `packages/tddy-daemon-rpc/tests/roster_stream_over_daemon_http_integration.rs` |
+| The roster stream opens over `DaemonHttp` against the daemon's `/rpc` mount | `packages/tddy-daemon-rpc/whole/wiring-tests/tests/roster_stream_over_daemon_http_integration.rs` |
 | The conversation link opens over the relay transport | `packages/tddy-tools/tests/relay_conversation_link_acceptance.rs` |
 | `clone` placement on a workspace session; diff and pull through the relay's HTTP endpoint reach the codebase host | `packages/tddy-daemon-rpc/tests/remote_codebase_clone_placement_acceptance.rs` — relay and codebase host in **one process**, an in-process forwarder standing in for the LiveKit hop |
 

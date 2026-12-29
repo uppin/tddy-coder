@@ -11,11 +11,12 @@ pub(crate) mod test_support;
 // Every layer the presenter orchestrates, named at the `crate::` paths these modules used inside
 // `tddy-core`.
 #[cfg(test)]
-use tddy_agent_backend::QuestionOption;
+use tddy_workflow::questions::QuestionOption;
 // The changeset record values and the store's reads and writes, through the changeset `:api` —
 // the store's surface (the changeset.yaml and work-queue I/O over the filesystem port, the
 // session-directory creators) is the interface's `store` module.
-use tddy_agent_backend::{backend, ClarificationQuestion, ProgressEvent, SharedBackend};
+use backend::SharedBackend;
+use tddy_agent_backend_api::api::backend;
 use tddy_agent_skills::feature_start_slash;
 use tddy_changeset_api::api::changeset::get_session_for_tag;
 use tddy_changeset_api::api::changeset::GithubPrStatus;
@@ -27,7 +28,9 @@ use tddy_changeset_api::api::{agent_activity, changeset, session_metadata};
 use tddy_log::{redirect_debug_output, resolve_log_defaults};
 use tddy_session_store_api::api::output;
 use tddy_session_worktree::git_head;
-use tddy_toolcall::toolcall;
+use tddy_toolcall_api::api as toolcall;
+use tddy_workflow::progress::ProgressEvent;
+use tddy_workflow::questions::ClarificationQuestion;
 use tddy_workflow_engine::{workflow, WorkflowEngine, WorkflowRecipe};
 
 pub use post_workflow::{
