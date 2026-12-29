@@ -3,13 +3,19 @@
  *
  *   bun scripts/bazel-changed.ts build --selection <dir>
  *   bun scripts/bazel-changed.ts test --selection <dir> [--shard 3of6] [--discard-tested] [--failed-tests <file>]
+ *   bun scripts/bazel-changed.ts test --host-tools --selection <dir> [--discard-tested] [--failed-tests <file>]
  *   bun scripts/bazel-changed.ts lint --selection <dir>
  *
- * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. In CI each command is a job, and the last two
- * start from what the first compiled. `test` also links the programs, which the lint needs none of.
+ * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. In CI each command is a job, and all but the
+ * first start from what that compiled. `test` also links the programs, which the lint needs none of.
  *
- * Not run: tests that need something of the host (tagged `external`). They are linted when they changed. `test` links
- * them, and the programs, when they depend on what changed: nothing else shows that they still compile.
+ * `test` runs no test that needs something of the host (tagged `external`). They are linted when they changed. `test`
+ * links them, and the programs, when they depend on what changed: nothing else shows that they still compile.
+ *
+ * `test --host-tools` runs those of them that `<dir>/host-tests.txt` lists, with the host's tools, root and cgroups
+ * (`--config=host-tools`, `host-root`, `cgroups`). It first asks `scripts/bazel-capabilities.sh` for what they need,
+ * and a test that skips itself fails it (`scripts/bazel-skips.sh`). The cgroup tests need the Bazel server it starts
+ * to be in a delegated cgroup: stop a running one, and run this inside such a unit.
  *
  * `--shard 3of6` tests or lints what `scripts/bazel-changed-shards.ts` gives to the third of six shards, and no other.
  *
@@ -24,6 +30,7 @@ import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, r
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { HOST_CAPABILITIES } from "./bazel-affected";
 import { targetsOfShard } from "./bazel-changed-shards";
 
 /** The fields of one line of Bazel's `--build_event_json_file` this script reads. */
@@ -129,6 +136,9 @@ const root = resolve(import.meta.dir, "..");
 /** Runs a script of this repository with its output on this one's stderr. */
 const run = (script: string, ...args: string[]) => spawnSync(join(root, "scripts", script), args, { cwd: root, stdio: ["ignore", 2, 2] }).status ?? 1;
 
+/** The PATH `scripts/bazel-run.sh` gives Bazel, and so the tests `--config=host-tools` forwards it to. */
+const CLEAN_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+
 /** The labels a file of the selection holds; the file must exist. */
 const labelsOf = (file: string) => readFileSync(file, "utf8").split("\n").filter((line) => line !== "");
 
@@ -158,35 +168,32 @@ function patternFile(dir: string, targets: string[]): string {
   return file;
 }
 
-/** Runs `bazel test` on `tests`, builds `linked` with them, and gives back its events. */
-async function eventsOfTesting(tests: string[], linked: string[], discardsTested: boolean): Promise<BuildEvent[]> {
+/**
+ * Runs `bazel test` with `flags` on `targets`, deleting the programs of `discarded` as their tests are done, and gives
+ * back its events and its exit status.
+ */
+async function runTests(flags: string[], targets: string[], discarded: string[]): Promise<{ events: BuildEvent[]; status: number }> {
   const dir = mkdtempSync(join(tmpdir(), "bazel-changed-"));
   const events = join(dir, "events.json");
-  const bin = discardsTested ? spawnSync(join(root, "scripts/bazel-run.sh"), ["info", "bazel-bin"], { cwd: root, encoding: "utf8" }).stdout.trim() : "";
-  if (discardsTested && !bin) throw new Error("bazel-changed: Bazel does not say where the test programs are");
-  const discard = discardTested(events, bin, discardsTested ? tests : []);
+  const bin = discarded.length > 0 ? spawnSync(join(root, "scripts/bazel-run.sh"), ["info", "bazel-bin"], { cwd: root, encoding: "utf8" }).stdout.trim() : "";
+  if (discarded.length > 0 && !bin) throw new Error("bazel-changed: Bazel does not say where the test programs are");
+  const discard = discardTested(events, bin, discarded);
   const timer = setInterval(discard.poll, 500);
   const bazel = spawn(
     join(root, "scripts/bazel-run.sh"),
-    ["test", ...COMMON, "--test_tag_filters=-external,-web", `--build_event_json_file=${events}`, `--target_pattern_file=${patternFile(dir, [...tests, ...linked])}`],
+    ["test", ...COMMON, ...flags, `--build_event_json_file=${events}`, `--target_pattern_file=${patternFile(dir, targets)}`],
     { cwd: root, stdio: ["ignore", 2, 2] },
   );
-  await new Promise((done) => bazel.on("close", done).on("error", done));
+  const status = await new Promise<number>((done) => bazel.on("close", (code) => done(code ?? 1)).on("error", () => done(1)));
   clearInterval(timer);
   discard.poll();
-  if (discardsTested) console.error(`bazel-changed: discarded ${discard.total.programs} test program(s), ${Math.round(discard.total.bytes / 1e6)} MB`);
+  if (discarded.length > 0) console.error(`bazel-changed: discarded ${discard.total.programs} test program(s), ${Math.round(discard.total.bytes / 1e6)} MB`);
   const lines = existsSync(events) ? readFileSync(events, "utf8").split("\n").filter((line) => line.trim() !== "") : [];
-  return lines.map((line) => JSON.parse(line) as BuildEvent);
+  return { events: lines.map((line) => JSON.parse(line) as BuildEvent), status };
 }
 
-type TestOptions = { shard?: string; discards: boolean; failedTests?: string };
-
-async function test(selection: string, { shard, discards, failedTests }: TestOptions): Promise<boolean> {
-  const { targets: tests, count } = targetsIn(join(selection, "tests.txt"), shard);
-  const { targets: linked, count: linkedCount } = targetsIn(join(selection, "link.txt"), shard);
-  console.error(`bazel-changed: running the tests of ${count}, and linking ${linkedCount} that depend on the change`);
-  if (tests.length + linked.length === 0) return true;
-  const verdict = verdictOf(await eventsOfTesting(tests, linked, discards), tests);
+/** Says how the tests went, and writes the failed ones to `failedTests`. */
+function reportTests(verdict: Verdict, failedTests?: string): boolean {
   if (failedTests) writeFileSync(failedTests, verdict.failedTests.map((label) => `${label}\n`).join(""));
   const report = (what: string, labels: string[]) => {
     if (labels.length > 0) console.error(`bazel-changed: ${what}:\n${labels.map((label) => `  ${label}`).join("\n")}`);
@@ -197,6 +204,46 @@ async function test(selection: string, { shard, discards, failedTests }: TestOpt
   report("failed besides the tests", verdict.other);
   console.error(`bazel-changed: ${verdict.ran} test target(s): ${verdict.failedTests.length} failed, ${verdict.cached} passed before with the same inputs`);
   return testsPass(verdict);
+}
+
+type TestOptions = { shard?: string; discards: boolean; failedTests?: string };
+
+async function test(selection: string, { shard, discards, failedTests }: TestOptions): Promise<boolean> {
+  const { targets: tests, count } = targetsIn(join(selection, "tests.txt"), shard);
+  const { targets: linked, count: linkedCount } = targetsIn(join(selection, "link.txt"), shard);
+  console.error(`bazel-changed: running the tests of ${count}, and linking ${linkedCount} that depend on the change`);
+  if (tests.length + linked.length === 0) return true;
+  const { events } = await runTests(["--test_tag_filters=-external,-web"], [...tests, ...linked], discards ? tests : []);
+  return reportTests(verdictOf(events, tests), failedTests);
+}
+
+async function testWithHostTools(selection: string, { discards, failedTests }: TestOptions): Promise<boolean> {
+  const { targets: tests, count } = targetsIn(join(selection, "host-tests.txt"));
+  console.error(`bazel-changed: running with the host's tools the tests of ${count}`);
+  if (tests.length === 0) return true;
+  const offered = spawnSync(join(root, "scripts/bazel-capabilities.sh"), ["require", ...HOST_CAPABILITIES], {
+    env: { ...process.env, PATH: CLEAN_PATH },
+    stdio: ["ignore", 2, 2],
+  });
+  if (offered.status !== 0) {
+    console.error(`bazel-changed: this host does not offer the capabilities ${HOST_CAPABILITIES.join(", ")}`);
+    return false;
+  }
+  const marker = join(mkdtempSync(join(tmpdir(), "bazel-changed-")), "started");
+  writeFileSync(marker, "");
+  const flags = [
+    ...HOST_CAPABILITIES.map((capability) => `--config=${capability}`),
+    // Each config filters for its own tag alone, and the last one would decide.
+    `--test_tag_filters=${HOST_CAPABILITIES.join(",")}`,
+    "--test_arg=--show-output", // for bazel-skips.sh: libtest drops what a passing test printed
+  ];
+  const { events, status } = await runTests(flags, tests, discards ? tests : []);
+  const verdict = verdictOf(events, tests);
+  const passed = reportTests(verdict, failedTests);
+  const ofThisPlatform = tests.filter((label) => !verdict.skippedTests.includes(label));
+  const skippedNothing = ofThisPlatform.length === 0 || run("bazel-skips.sh", String(status), marker, ...ofThisPlatform) === 0;
+  if (!skippedNothing) console.error("bazel-changed: a test did not run on this host, which fails the run");
+  return passed && skippedNothing;
 }
 
 function lint(selection: string, shard?: string): boolean {
@@ -212,20 +259,26 @@ function lint(selection: string, shard?: string): boolean {
   return canaries && clean;
 }
 
-const USAGE = "usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, for test and lint [--shard 3of6], and for test [--discard-tested] [--failed-tests <file>]";
+const USAGE = "usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, for test and lint [--shard 3of6], and for test [--discard-tested] [--failed-tests <file>] [--host-tools, without --shard]";
 
 function argumentsOf(args: string[]) {
   try {
     const { positionals, values } = parseArgs({
       args,
       allowPositionals: true,
-      options: { selection: { type: "string" }, shard: { type: "string" }, "discard-tested": { type: "boolean" }, "failed-tests": { type: "string" } },
+      options: {
+        selection: { type: "string" },
+        shard: { type: "string" },
+        "discard-tested": { type: "boolean" },
+        "failed-tests": { type: "string" },
+        "host-tools": { type: "boolean" },
+      },
     });
     const [command, ...rest] = positionals;
-    const { selection, shard, "discard-tested": discards = false, "failed-tests": failedTests } = values;
-    const ofTests = discards || failedTests !== undefined;
-    const known = command === "test" || (command === "lint" && !ofTests) || (command === "build" && !ofTests && !shard);
-    if (known && selection && rest.length === 0) return { command, selection: resolve(selection), shard, discards, failedTests };
+    const { selection, shard, "discard-tested": discards = false, "failed-tests": failedTests, "host-tools": hostTools = false } = values;
+    const ofTests = discards || failedTests !== undefined || hostTools;
+    const known = (command === "test" && !(hostTools && shard)) || (command === "lint" && !ofTests) || (command === "build" && !ofTests && !shard);
+    if (known && selection && rest.length === 0) return { command, selection: resolve(selection), shard, discards, failedTests, hostTools };
   } catch {
     // an option there is none of
   }
@@ -234,7 +287,8 @@ function argumentsOf(args: string[]) {
 }
 
 if (import.meta.main) {
-  const { command, selection, ...options } = argumentsOf(process.argv.slice(2));
-  const passed = command === "build" ? build(selection) : command === "lint" ? lint(selection, options.shard) : await test(selection, options);
+  const { command, selection, hostTools, ...options } = argumentsOf(process.argv.slice(2));
+  const testing = hostTools ? testWithHostTools : test;
+  const passed = command === "build" ? build(selection) : command === "lint" ? lint(selection, options.shard) : await testing(selection, options);
   process.exit(passed ? 0 : 1);
 }

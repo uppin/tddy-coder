@@ -623,6 +623,10 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   `TDDY_RG_BINARY` names it to the tests. Only the macOS half of `tddy-daemon-sandbox`'s
   `declared_tools_workspace_jail_acceptance` still runs the host's `rg`.
 
+On CI the `host-tools`, `host-root` and `cgroups` tests run for the code a change reaches, in the job
+`Test changed Rust code with host tools` ([ci.md § Tests with host tools](ci.md#tests-with-host-tools)). The `livekit`,
+`qemu` and `seatbelt` sets are not run by it.
+
 A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
 target hermetically. The runner then **runs** the capabilities the caller names, each in a
 `bazel test --config=<tag>` of its own after the hermetic run, and reports the rest as built and not run,

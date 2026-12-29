@@ -92,6 +92,7 @@ describe("the changed Rust code", () => {
     check: inCore("bin-core", "build-script_", "core", "core-unit", "nonhermetic-test-size", "test-shape"),
     tests: inCore("core-unit", "test-shape"),
     link: [],
+    "host-tests": inCore("nonhermetic-test-size"),
   };
   /** What a change to the production code of `core` selects: the package, and what uses it. */
   const CORE_AND_DEPENDENTS = {
@@ -101,6 +102,7 @@ describe("the changed Rust code", () => {
     check: ALL_OF_CORE.check,
     tests: ["//packages/app:test-installer", ...ALL_OF_CORE.tests],
     link: [],
+    "host-tests": ALL_OF_CORE["host-tests"],
   };
 
   test.each([
@@ -294,6 +296,69 @@ describe("the changed Rust code", () => {
   });
 });
 
+describe("the tests that need host tools", () => {
+  const onHost = (name: string, ...capabilities: string[]): Rule => ({
+    ...rule(`//packages/core:nonhermetic-test-${name}`, "rust_test", [`//packages/core:tests/${name}.rs`, "//packages/core:core"], [...NONHERMETIC, ...capabilities]),
+    sources: [`//packages/core:tests/${name}.rs`],
+  });
+  const RUN_ON_CI = [onHost("tmux", "host-tools"), onHost("root", "host-root"), onHost("jail", "cgroups"), onHost("either-jail", "cgroups", "seatbelt")];
+  const STAY_OFF = [
+    onHost("room", "livekit"),
+    onHost("boot", "qemu"),
+    onHost("page", "host-tools", "web"),
+    onHost("program", "host-tools", "web-rust"),
+    onHost("tmux-room", "host-tools", "livekit"),
+    onHost("tmux-guest", "host-tools", "qemu"),
+    onHost("macos-jail", "seatbelt"),
+  ];
+  const USES_CORE: Rule = {
+    ...rule("//packages/app:nonhermetic-test-tabs", "rust_test", ["//packages/app:tests/tabs.rs", "//packages/core:core"], [...NONHERMETIC, "host-tools"]),
+    sources: ["//packages/app:tests/tabs.rs"],
+  };
+  const HOSTED: Graph = {
+    packages: ["", "packages/core", "packages/app"],
+    rules: [
+      { ...rule("//packages/core:core", "rust_library", ["//packages/core:src/lib.rs"]), sources: ["//packages/core:src/lib.rs"] },
+      ...RUN_ON_CI,
+      ...STAY_OFF,
+      USES_CORE,
+    ],
+  };
+  const labels = (rules: Rule[]) => rules.map((r) => r.label).sort();
+  const selectionOf = (...changes: Change[]) => changedScope(changes, HOSTED);
+
+  test("of a changed package and of what depends on it are listed to run with the host's tools", () => {
+    // When
+    const selected = selectionOf(modified("packages/core/src/lib.rs"));
+
+    // Then
+    expect(selected["host-tests"]).toEqual(labels([...RUN_ON_CI, USES_CORE]));
+  });
+
+  test("are still linked by the required checks, and are in none of their runs", () => {
+    // When
+    const { build, check, tests, link } = selectionOf(modified("packages/core/src/lib.rs"));
+
+    // Then
+    // Of the targets of this package, the one tagged `web` belongs to the web checks
+    const ofCore = labels([...RUN_ON_CI, ...STAY_OFF].filter((r) => !r.tags.includes("web")));
+    expect({ check, tests, link }).toEqual({ check: ["//packages/core:core", ...ofCore].sort(), tests: [], link: [USES_CORE.label] });
+    expect(build).toEqual(["//packages/app:nonhermetic-test-tabs", "//packages/core:core", ...ofCore].sort());
+  });
+
+  test("a changed one is selected alone", () => {
+    expect(selectionOf(modified("packages/core/tests/tmux.rs"))["host-tests"]).toEqual(["//packages/core:nonhermetic-test-tmux"]);
+  });
+
+  test("a changed test that needs a server, a guest or macOS is not listed", () => {
+    expect(selectionOf(modified("packages/core/tests/macos-jail.rs"), modified("packages/core/tests/room.rs"))["host-tests"]).toEqual([]);
+  });
+
+  test("are all listed when everything is selected", () => {
+    expect(changedScope([], HOSTED, { all: true })["host-tests"]).toEqual(labels([...RUN_ON_CI, USES_CORE]));
+  });
+});
+
 describe("the web rules", () => {
   const ROOT = join(import.meta.dir, "..");
   /** The Bazel files a package or another rule file could load the web rules from. */
@@ -384,6 +449,7 @@ describe("a Rust target that reaches the web bundle", () => {
       check: [],
       tests: [],
       link: [],
+      "host-tests": [],
     });
   });
 });

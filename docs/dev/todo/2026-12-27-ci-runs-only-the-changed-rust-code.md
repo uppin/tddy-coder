@@ -11,35 +11,21 @@ test on the host shows, reaches `master` unseen.
 
 | # | Check | Where | To switch it on |
 |---|---|---|---|
-| 1 | Tests that need something of the host (tag `external`). The end-to-end tests (tag `e2e`) are back: they run when a program they start changed | `--test_tag_filters` in `scripts/bazel-changed.ts` | drop the filter. These tests also need the setup [under the table](#what-the-external-tests-need) |
+| 1 | The `qemu` tests that need something of the host (tags `external` and `qemu`) | `NOT_OFFERED` in `scripts/bazel-affected.ts`, and the job `Test changed Rust code with host tools` in `bazel.yml` | run them in that job. They also need the setup [under the table](#what-the-qemu-tests-need) |
 | 2 | `Bazel cache` (the downloads every Bazel job restores) and its retention | `bazel.yml` | delete the prefix from `bazel-cache` |
 | 3 | `Rust build (shipped)`, whose deployment set the VM tests install | `ci.yml` | delete the prefix from `rust-build` |
 | 4 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
 | 5 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
 | 6 | The coverage capture: a real capture through Bazel (`scripts/bazel-coverage-check.ts`). Run it by hand until it is back | no job runs it | a step, with a time limit of its own, in a job that has already built `tddy-tools` |
 
-### What the `external` tests need
+### What the `qemu` tests need
 
-On an `ubuntu-24.04` runner, before and around the test run:
+Beyond what the job `Test changed Rust code with host tools` sets up:
 
-- **Packages** (`sudo apt-get install -y --no-install-recommends pkg-config tmux openssh-client openssh-server ripgrep xorriso`):
-  `pkg-config` for the `-sys` build scripts that probe the host; `tmux`, OpenSSH and `ripgrep`, which the
-  `host-tools` tests run; `xorriso`, which the `qemu` tests start to make the seed ISOs (QEMU itself is
-  `//bazel:qemu`, which Bazel builds). `scripts/bazel-capabilities.sh` names what each capability needs.
-- **User namespaces** (`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`): the jail suites make
-  unprivileged user namespaces, which the image's AppArmor policy refuses. Without this they skip themselves, which
-  the runner reports as a failure. It would also make Bazel switch its own actions to `linux-sandbox`, which
-  `.bazelrc`'s `ci` config does not let it.
-- **A delegated cgroup**: the `cgroups` tests make scopes under their own cgroup, which they inherit from the Bazel
-  server. So stop a server already running in the runner's cgroup, and let the run start one inside a unit whose
-  cgroup subtree is delegated to this user:
-
-  ```bash
-  scripts/bazel-run.sh shutdown
-  sudo systemd-run --pipe --wait --collect --quiet --same-dir \
-    -p Delegate=yes -p User="$(id -un)" -p LimitNOFILE=65536 -p TasksMax=infinity --setenv=HOME="$HOME" -- \
-    "$PWD/scripts/bazel-acceptance.sh" --capabilities host-tools,host-root,cgroups,qemu <list>
-  ```
+- **A package:** `xorriso`, which these tests start to make the seed ISOs; `ssh` and `ssh-keygen` are in the job
+  already. QEMU itself is `//bazel:qemu`, which Bazel builds (`scripts/bazel-qemu.sh` puts it first on the tests' `PATH`,
+  as `scripts/bazel-acceptance.sh --capabilities qemu` does). `scripts/bazel-capabilities.sh` names what the capability
+  needs.
 
 The prefix is `inputs.disabled_checks && ` in a job's `if`. Each PR also takes its jobs out of `SWITCHED_OFF` in
 `scripts/switched-off-checks.test.ts`, and the last one deletes that file, the input and this entry.

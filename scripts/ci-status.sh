@@ -11,8 +11,9 @@
 # the check runs published by mikepenz/action-junit-report (see
 # .github/workflows/ci.yml and .github/workflows/bazel-web.yml), so a red check tells
 # you *which tests* failed without downloading or parsing any artifact. The
-# Bazel shards publish no check run of their own: theirs come from the report
-# each shard left as an artifact of a bazel.yml run on the head.
+# Bazel test jobs publish no check run of their own: theirs come from the report
+# each shard, and the job for the tests that need host tools, left as an artifact
+# of a bazel.yml run on the head.
 #
 # A draft PR is not built (see docs/dev/guides/ci.md § Draft PRs): its checks
 # report *skipped*, which is not green. The script says so up front. To build a
@@ -104,7 +105,7 @@ BAZEL_RUNS="$(gh api "repos/$REPO/actions/workflows/bazel.yml/runs?head_sha=$SHA
 BAZEL_RUN=""
 for run in $BAZEL_RUNS; do
   BAZEL_RUN="${BAZEL_RUN:-$run}"
-  # No artifact yet is an error to gh, and only means no shard of that run has finished.
+  # No artifact yet is an error to gh, and only means no test job of that run has finished.
   if gh run download "$run" --repo "$REPO" --pattern 'bazel-report-*' --dir "$REPORTS" >/dev/null 2>&1; then
     BAZEL_RUN="$run"
     break
@@ -115,7 +116,11 @@ for report in $SHARD_REPORTS; do
   shard="$(basename "$report" .txt)"
   echo "Rust tests ${shard/-/ }: $(head -n 1 "$report")"
 done
-if [[ -n "$BAZEL_RUN" && -z "$SHARD_REPORTS" ]]; then
+HOST_REPORT="$(find "$REPORTS" -name 'host-tools.txt')"
+if [[ -n "$HOST_REPORT" ]]; then
+  echo "Rust tests with host tools: $(head -n 1 "$HOST_REPORT")"
+fi
+if [[ -n "$BAZEL_RUN" && -z "$SHARD_REPORTS$HOST_REPORT" ]]; then
   echo "(Bazel run $BAZEL_RUN: no shard report)"
 fi
 echo
@@ -126,7 +131,7 @@ if [[ "$SHOW_FAILURES" != 1 ]]; then
 fi
 
 echo "── failing tests ──────────────────────────────────────"
-for report in $SHARD_REPORTS; do
+for report in $SHARD_REPORTS $HOST_REPORT; do
   tail -n +2 "$report"
 done
 # Each failed test becomes an annotation carrying its name, file, line and the
