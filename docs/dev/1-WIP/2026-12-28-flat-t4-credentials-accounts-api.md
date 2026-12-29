@@ -17,9 +17,10 @@ for the `use` paths and the constructor lines named below.
 
 ## Rows cut
 
-P1 tddy-accounts→tddy-credentials · P101 tddy-daemon-auth→tddy-credentials · P105 tddy-daemon-kernel→tddy-accounts ·
+Cut here: P1 tddy-accounts→tddy-credentials · P105 tddy-daemon-kernel→tddy-accounts ·
 P178 tddy-github→tddy-credentials · P188 tddy-host-service→tddy-accounts · P235 tddy-screen-sharing→tddy-credentials ·
-T4 tddy-daemon-auth→tddy-accounts · T25 tddy-screen-sharing→tddy-credential-sync
+T25 tddy-screen-sharing→tddy-credential-sync. Deferred with step D: P101 tddy-daemon-auth→tddy-credentials and
+T4 tddy-daemon-auth→tddy-accounts (their allowlist rows stay until D lands).
 
 ## Boundaries
 
@@ -37,6 +38,10 @@ T4 tddy-daemon-auth→tddy-accounts · T25 tddy-screen-sharing→tddy-credential
   `cross_crate_session_token_acceptance` and the mint tests of `src/auth.rs` there. Step D adds to **that same part**.
   Run step D after #1546 lands, rebased on master. Both PRs edit `src/auth.rs`'s `mod tests`; the second to land merges
   the two lists of moved tests. If #1546 has not landed when [G] reaches step D, stop and ask the orchestrator.
+  **Status (2026-12-29):** #1546 is still open and `packages/tddy-daemon-auth/whole/wiring-tests` exists on neither
+  master nor this branch, so step D (D1–D7) and the identity wiring E2 that builds on D3 are deferred. This branch
+  cuts the other six rows; daemon-auth only adapts to the new `CredentialVaultPorts` signature of `tddy-github`.
+  D lands as a follow-up on top of #1546, deleting P101 and T4 then.
 
 ## Plan
 
