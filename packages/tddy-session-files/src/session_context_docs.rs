@@ -80,7 +80,7 @@ fn manifest_for_recipe(
     }
     match workflow_recipe_and_manifest_from_cli_name(
         git,
-        plumbing,
+        plumbing.clone(),
         recipe_name,
         std::sync::Arc::clone(fs),
     ) {
@@ -250,6 +250,7 @@ pub fn context_docs_for_session_on(
 /// type-aware content fetch exists.
 pub fn read_session_context_doc_utf8_on(
     git: &GitProgram,
+    plumbing: &std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     recipe_name: &str,
     session_dir: &Path,
@@ -267,7 +268,7 @@ pub fn read_session_context_doc_utf8_on(
         ));
     }
 
-    let Some(manifest) = manifest_for_recipe(git, fs, recipe_name) else {
+    let Some(manifest) = manifest_for_recipe(git, plumbing, fs, recipe_name) else {
         return Err(Status::permission_denied(
             "no context docs are available for this recipe",
         ));
@@ -464,6 +465,7 @@ mod tests {
         // When — reading it by its allowlisted basename
         let content = read_session_context_doc_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
             "bugfix",
             session.path(),
@@ -485,6 +487,7 @@ mod tests {
         // When — attempting to read it through the context-doc surface
         let result = read_session_context_doc_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
             "bugfix",
             session.path(),
@@ -504,6 +507,7 @@ mod tests {
         // When — a traversal basename tries to escape the artifacts root
         let result = read_session_context_doc_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
             "bugfix",
             session.path(),
@@ -668,6 +672,7 @@ mod tests {
         // When — the manifest-only reader is asked for it
         let result = read_session_context_doc_utf8_on(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
             "bugfix",
             session.path(),

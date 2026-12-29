@@ -277,6 +277,7 @@ mod tests {
         // Given
         let r = TddSmallRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -306,6 +307,7 @@ mod exploration_artifact_tests {
         // Given
         let recipe = TddSmallRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 

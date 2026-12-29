@@ -273,6 +273,7 @@ mod tests {
         let backend = Arc::new(StubBackend::new());
         let recipe = BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
         let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
@@ -306,6 +307,7 @@ mod tests {
         // Given
         let r: std::sync::Arc<dyn WorkflowRecipe> = std::sync::Arc::new(BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         ));
 
@@ -332,6 +334,7 @@ mod tests {
         // Given
         let r = BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -353,6 +356,7 @@ mod exploration_artifact_tests {
         // Given
         let recipe = BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 

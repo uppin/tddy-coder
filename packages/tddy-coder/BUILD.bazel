@@ -13,6 +13,7 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github",
         "//packages/tddy-pty",
@@ -27,7 +28,6 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
     ],
     dev_deps = [
-        "//packages/tddy-git",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-fs-testing",

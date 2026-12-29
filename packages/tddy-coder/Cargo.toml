@@ -32,6 +32,7 @@ tddy-bsp = { path = "../tddy-bsp" }
 tddy-build = { path = "../tddy-build" }
 tddy-tui = { path = "../tddy-tui" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+tddy-git = { path = "../tddy-git" }
 # The agent-def values, the def source and the backend factory the specialized-agent runs go
 # through are the :api (`tddy_discovery_api`); the implementation stays out of this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }
@@ -64,7 +65,6 @@ tokio-util = { version = "0.7", features = ["compat"] }
 libc = "0.2"
 
 [dev-dependencies]
-tddy-git = { path = "../tddy-git" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

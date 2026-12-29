@@ -374,6 +374,7 @@ mod planning_intent_tests {
         // Given
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -413,6 +414,7 @@ mod planning_intent_tests {
         // Given
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
         let current = GoalId::new("interview");
@@ -439,6 +441,7 @@ mod planning_intent_tests {
     fn goal_instructions_returns_per_goal_static_instructions() {
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
         let red = r.goal_instructions(&GoalId::new("red"));
@@ -455,6 +458,7 @@ mod planning_intent_tests {
         // Given
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -474,6 +478,7 @@ mod exploration_artifact_tests {
         // Given
         let recipe = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 

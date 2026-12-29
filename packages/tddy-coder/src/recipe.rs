@@ -45,7 +45,12 @@ pub(crate) fn disk_recipe(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     name: &str,
 ) -> Result<Arc<dyn WorkflowRecipe>, String> {
-    resolve_workflow_recipe_from_cli_name(git, name.trim(), fs.clone())
+    resolve_workflow_recipe_from_cli_name(
+        git,
+        std::sync::Arc::new(tddy_git::GitCli),
+        name.trim(),
+        fs.clone(),
+    )
 }
 
 #[cfg(test)]
@@ -56,6 +61,7 @@ mod tests {
     fn resolver_matches_exported_function() {
         let a = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
             "tdd",
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
