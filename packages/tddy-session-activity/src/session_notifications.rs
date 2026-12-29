@@ -177,8 +177,7 @@ impl SessionNotificationSubscriber for OperatorChannelSubscriber {
 }
 
 /// A subscriber that records what it was offered — the library's own test double, kept beside the
-/// bus (as `InMemoryTelegramSender` is kept beside the Telegram sender) so a spec in any crate can
-/// assert what a publish reached without writing its own.
+/// bus so a spec in any crate can assert what a publish reached without writing its own.
 pub struct RecordingSessionNotificationSubscriber {
     /// `None` wants every notification; `Some(kind)` wants that kind only.
     wanted_kind: Option<SessionNotificationKind>,

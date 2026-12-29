@@ -20,7 +20,7 @@ pub struct CatalogCapabilities {
 
 /// A build target handed across the [`BuildCatalogProvider`] port.
 ///
-/// Deliberately free of `tddy-build` types so `tddy-core` keeps no dependency on it. Carries the rich
+/// Deliberately free of `tddy-build` types so the catalog keeps no dependency on it. Carries the rich
 /// projection the BSP layer needs; primitive fields only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildTargetCatalogEntry {
