@@ -2,11 +2,11 @@
 //!
 //! Once a language server is available for the session (signalled by the `TDDY_LSP_TOOLS`
 //! env gate set by the owner), these five tools are merged into `tddy-tools`' MCP server and
-//! dispatched over the session-tool transport to the owner's [`crate::TddyLspExecutor`]. The names
+//! dispatched over the session-tool transport to the owner's `TddyLspExecutor`. The names
 //! carry no language prefix — one interface serves every language.
 //!
-//! The catalog lives here rather than in `tddy-tools` because this crate is what answers the calls:
-//! the operations and their argument shapes are LSP-executor facts. How they are dressed up as MCP
+//! The catalog lives here rather than in `tddy-tools` because it is the interface of the executor
+//! that answers the calls: the operations and their argument shapes are LSP-executor facts. How they are dressed up as MCP
 //! tool definitions stays in the crate that speaks MCP.
 
 /// Env var the owner sets per session when ≥1 language server is available. Its presence

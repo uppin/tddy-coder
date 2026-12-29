@@ -3,7 +3,7 @@
 **Location:** `packages/tddy-sandbox-app/src/main.rs`
 **Category:** oversized-file
 **Detected:** 2026-10-22 by `/pr-wrap` step 3.5 file-length gate on PR #670 (`#provider-route` 9/9)
-**Metrics:** **1,027 production lines** (2026-12-28, #1484; 1,021 before it) (counted to the first test module) · budget 500
+**Metrics:** **1,031 production lines** (2026-12-29, #1545; 1,027 before it) (counted to the first test module) · budget 500
 **Thresholds breached:** length 1027 > 500
 **Restructure:** required — not designed, `/code-restructuring` territory
 **Status:** Open — regressed 2026-12-28 (1,021 → 1,027 in #1484, `#flat-ports` 12/16; split deferred, see the PR) — **unclaimed**
@@ -21,6 +21,8 @@
 **Worse by 1:** 957 → 958 production lines (#825, `#agent-tools` 19/19): the banner names a `home: { kind: path }` home (`HomeSection::Path`). Not split: restructuring deferred to the `#agent-tools` sweep node (n20) by the developer. **Status:** Open — regressed 2026-11-06 by #825.
 
 **Worse by 6 (2026-12-28, #1484, `#flat-ports` 12/16):** 1,021 → **1,027 production lines**: the wiring hands the lsp executor the injected build engine (one `TddyBuildEngine::plain` construction with its task-registry factory). Split deferred, see the PR.
+
+**Worse by 4 (2026-12-29, #1545, `#flat-t4` 6):** 1,027 → **1,031 production lines**: the wiring builds the LSP registry itself and hands it to the executor. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-29-lsp-registry-wiring-grew-oversized-files.md).
 
 ## What the tool found
 

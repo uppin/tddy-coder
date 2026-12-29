@@ -1,0 +1,1 @@
+tddy-lsp-executor/whole/wiring-tests — the executor's wiring test over the real LSP registry and the fake language server (class `wiring_tests_only`): a deep module may not depend on another deep module's implementation, even in its tests, while a tests-only wiring part may.

@@ -538,10 +538,14 @@ impl BuildContext {
         // With an `index_daemon:` section the session's `Lsp*` tools ask the managed index instead
         // (the registry above), so no second rust-analyzer is started; this executor then answers
         // nothing and its registry, which the reaper drives, stays empty.
-        let lsp_executor = tddy_lsp_executor::TddyLspExecutor::with_fs(
+        let lsp_registry = tddy_lsp::LspRegistry::new(
             tddy_lsp::LspAllowList::rust_only(),
             std::sync::Arc::new(task_registry.clone()) as std::sync::Arc<dyn tddy_task::Tasks>,
             Duration::from_secs(300),
+        );
+        let lsp_executor = tddy_lsp_executor::TddyLspExecutor::with_fs(
+            tddy_lsp::LspAllowList::rust_only(),
+            std::sync::Arc::new(lsp_registry.clone()),
             std::sync::Arc::new(tddy_fs::DiskFs),
             // The engine the daemon runs its builds with, serving the lsp executor's
             // target resolution.
@@ -550,7 +554,7 @@ impl BuildContext {
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
             )),
         );
-        self.tasks.lsp_idle_reaper = Some(lsp_executor.registry());
+        self.tasks.lsp_idle_reaper = Some(lsp_registry);
         let index_channel = index_daemon_registry.clone().map(|registry| {
             Arc::new(registry) as Arc<dyn tddy_lsp_executor::index_backed::IndexChannel>
         });

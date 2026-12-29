@@ -2,6 +2,7 @@
 //! Each is one request whose `result` is read into the crate's own domain shapes.
 
 use serde_json::{json, Value};
+use tddy_lsp_api::api::LspQueries;
 
 use super::parse::{
     parse_diagnostics, parse_location, parse_locations, parse_range, position_params,
@@ -141,5 +142,36 @@ impl LspClient {
             })
             .unwrap_or_default();
         Ok(symbols)
+    }
+}
+
+#[async_trait::async_trait]
+impl LspQueries for LspClient {
+    async fn diagnostics(&self, uri: &str) -> Result<Vec<Diagnostic>, LspError> {
+        LspClient::diagnostics(self, uri).await
+    }
+
+    async fn workspace_diagnostics(&self) -> Result<Vec<(String, Vec<Diagnostic>)>, LspError> {
+        LspClient::workspace_diagnostics(self).await
+    }
+
+    async fn definition(&self, uri: &str, pos: Position) -> Result<Vec<Location>, LspError> {
+        LspClient::definition(self, uri, pos).await
+    }
+
+    async fn references(&self, uri: &str, pos: Position) -> Result<Vec<Location>, LspError> {
+        LspClient::references(self, uri, pos).await
+    }
+
+    async fn hover(&self, uri: &str, pos: Position) -> Result<Option<String>, LspError> {
+        LspClient::hover(self, uri, pos).await
+    }
+
+    async fn symbols(&self, uri: &str) -> Result<Vec<SymbolInfo>, LspError> {
+        LspClient::symbols(self, uri).await
+    }
+
+    async fn workspace_symbols(&self, query: &str) -> Result<Vec<SymbolInfo>, LspError> {
+        LspClient::workspace_symbols(self, query).await
     }
 }

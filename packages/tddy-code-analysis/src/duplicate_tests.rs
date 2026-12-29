@@ -2,31 +2,10 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use serde::{Deserialize, Serialize};
-
 use crate::coverage::{PerTestRustFile, RustRegion};
 use crate::error::{AnalysisError, Result};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct DuplicateGroup {
-    pub signature_size: usize,
-    pub tests: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct SubsetRelation {
-    pub subset: String,
-    pub superset: String,
-    pub subset_size: usize,
-    pub superset_size: usize,
-    pub ratio: f64,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct DuplicateAnalysis {
-    pub identical: Vec<DuplicateGroup>,
-    pub subsets: Vec<SubsetRelation>,
-}
+pub use tddy_code_analysis_api::api::{DuplicateAnalysis, DuplicateGroup, SubsetRelation};
 
 /// Signature key for a Rust region (`s:` or `b:` prefix).
 pub fn rust_region_key(repo_rel: &str, region: &RustRegion) -> String {

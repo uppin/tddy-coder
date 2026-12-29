@@ -19,6 +19,7 @@ futures-util = "0.3"
 hyper-util = { version = "0.1", features = ["client", "client-legacy"] }
 log = "0.4"
 tokio-util = { version = "0.7", features = ["rt"] }
+tddy-code-analysis = { path = "../../tddy-code-analysis" }
 tddy-code-restructuring = { path = "../../tddy-code-restructuring" }
 tddy-core = { path = "../../tddy-core" }
 tddy-fs = { path = "../../tddy-fs" }

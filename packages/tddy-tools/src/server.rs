@@ -205,7 +205,7 @@ impl PermissionServer {
         // LSP tools: the single language-agnostic `Lsp*` set is exposed only when the owner
         // signalled (via `TDDY_LSP_TOOLS`) that a language server is available for the repo.
         // They forward over the same session-tool transport as the exec tools.
-        if tddy_lsp_executor::lsp_tools::lsp_tools_enabled() {
+        if tddy_lsp_executor_api::api::lsp_tools::lsp_tools_enabled() {
             tool_router.merge(dynamic_tool_router(&lsp_tool_defs()));
         }
         // Restructure tools: exposed only when the host signalled (via `TDDY_RESTRUCTURE_TOOLS`)
@@ -1016,7 +1016,7 @@ pub fn exec_tool_catalog() -> Vec<RemoteToolDef> {
 /// split `mcp_primitives` documents: what leaves this crate is a tool's implementation, not the
 /// shape of an MCP tool.
 fn lsp_tool_defs() -> Vec<RemoteToolDef> {
-    tddy_lsp_executor::lsp_tools::lsp_tool_catalog()
+    tddy_lsp_executor_api::api::lsp_tools::lsp_tool_catalog()
         .into_iter()
         .map(|tool| RemoteToolDef {
             name: tool.name.to_string(),

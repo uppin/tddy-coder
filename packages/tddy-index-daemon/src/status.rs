@@ -7,7 +7,7 @@
 //! than silently folding into `Internal` — the same mistake, one level up, as reporting "the index
 //! did not settle" as "your plan is malformed".
 
-use tddy_code_analysis::AnalysisError;
+use tddy_code_analysis_api::api::AnalysisError;
 use tddy_code_restructuring::RestructureError;
 use tddy_lsp::LspError;
 use tddy_rpc::Status;

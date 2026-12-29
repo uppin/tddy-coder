@@ -12,13 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_code_analysis::complexity_cache::cached_file_complexity;
-use tddy_code_analysis::coverage::{capture_coverage_on, CaptureProgress};
-use tddy_code_analysis::duplicate_tests::DuplicateAnalysis;
-use tddy_code_analysis::report::{
-    generate_duplicate_tests_report_on, generate_report_on, report_path,
-};
-use tddy_code_analysis::AnalysisError;
+use tddy_code_analysis_api::api::{report_path, AnalysisError, CaptureProgress, DuplicateAnalysis};
 use tddy_rpc::Status;
 use tokio_util::sync::CancellationToken;
 
@@ -54,7 +48,7 @@ pub(crate) async fn serve_coverage(
         let captured = {
             let events = events.clone();
             let stopped = cancel;
-            let fs = index.fs_arc();
+            let analysis = index.analysis();
             tokio::task::spawn_blocking(move || {
                 // The capture checks this between tests, so the disconnect a failed send below
                 // reports costs the rest of one test rather than the rest of the run.
@@ -62,7 +56,7 @@ pub(crate) async fn serve_coverage(
                     let stopped = stopped.clone();
                     move || stopped.is_cancelled()
                 };
-                capture_coverage_on(&*fs, &crate_path, &coverage_dir, &cancelled, &mut |progress| {
+                analysis.capture_coverage(&crate_path, &coverage_dir, &cancelled, &mut |progress| {
                     if stopped.is_cancelled() {
                         return;
                     }
@@ -103,19 +97,16 @@ async fn joint_report(
 ) -> Result<ReportResponse, Status> {
     let coverage_dir = under(&root, &request.coverage_dir, "coverage directory")?;
     let crate_path = under(&root, &request.crate_path, "crate path")?;
-    let scores = index.complexity_scores();
+    let analysis = index.analysis();
 
     let _queued = index.hold(&root).await;
     let written = report_path(&coverage_dir);
     let joint = {
         let coverage_dir = coverage_dir.clone();
-        let fs = index.fs_arc();
-        tokio::task::spawn_blocking(move || {
-            generate_report_on(&*fs, &coverage_dir, &crate_path, scores.as_ref())
-        })
-        .await
-        .map_err(|failure| joined("report", &failure))?
-        .map_err(|refusal| status_of_analysis(&refusal))?
+        tokio::task::spawn_blocking(move || analysis.generate_report(&coverage_dir, &crate_path))
+            .await
+            .map_err(|failure| joined("report", &failure))?
+            .map_err(|refusal| status_of_analysis(&refusal))?
     };
 
     Ok(ReportResponse {
@@ -158,10 +149,9 @@ pub(crate) async fn serve_duplicate_tests(
         ));
         let analysed = {
             let cancelled = move || cancel.is_cancelled();
-            let fs = index.fs_arc();
+            let analysis = index.analysis();
             tokio::task::spawn_blocking(move || {
-                generate_duplicate_tests_report_on(
-                    &*fs,
+                analysis.generate_duplicate_tests_report(
                     &coverage_dir,
                     &out_dir,
                     min_signature,
@@ -216,12 +206,12 @@ async fn scored_file(
             file.display()
         )));
     }
-    let scores = index.complexity_scores();
+    let analysis = index.analysis();
     let fs = index.fs_arc();
 
     let scored = tokio::task::spawn_blocking(move || {
         let source = fs.read_to_string(&file)?;
-        cached_file_complexity(scores.as_ref(), &source)
+        analysis.file_complexity(&source)
     })
     .await
     .map_err(|failure| joined("complexity", &failure))?
@@ -271,7 +261,7 @@ async fn cancel_when_nobody_is_listening(
 /// What an analysis produced, having reported its refusal into its own stream if it had one.
 async fn reported<T>(
     events: &EventSender<AnalyzeEvent>,
-    outcome: Result<tddy_code_analysis::Result<T>, tokio::task::JoinError>,
+    outcome: Result<tddy_code_analysis_api::api::Result<T>, tokio::task::JoinError>,
     activity: &Activity,
 ) -> Option<T> {
     let (refusal, stopped) = match outcome {

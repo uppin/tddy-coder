@@ -13,6 +13,8 @@
 //! lives in `tddy-code-restructuring`'s own suite and a run here still ends only when its caller
 //! does.
 
+mod no_analysis;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -56,6 +58,7 @@ fn a_host_over_a_server_that_never_becomes_ready() -> tddy_rpc::ServiceEntry {
             Duration::from_secs(60),
         ),
         wait_heartbeat: THE_CADENCE,
+        analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
 }
 

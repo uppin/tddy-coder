@@ -6,6 +6,7 @@ tddy_rust_crate(
     bins = {"tddy-index-daemon": "src/main.rs"},
     bin_unit_tests = ["tddy-index-daemon"],
     deps = [
+        "//packages/tddy-code-analysis",
         "//packages/tddy-code-restructuring",
         "//packages/tddy-core",
         "//packages/tddy-fs",

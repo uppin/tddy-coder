@@ -10,10 +10,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_build_api::api::{load_build_manifest, BuildError, BuildListQuery, BuildTargetLister};
-use tddy_core::toolcall::lsp::{LspExecutor, LspQuery};
-use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList};
+use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
 use tddy_lsp_executor::TddyLspExecutor;
 use tddy_task_contract::MemTasks;
+use tddy_toolcall::toolcall::lsp::{LspExecutor, LspQuery};
 
 /// A stand-in for the real build lister: reads the repo's `BUILD.yaml` and summarizes its
 /// targets, the part of the engine this contract does not exercise.
@@ -110,9 +110,12 @@ async fn two_targets_in_one_workspace_share_one_server_and_resolve_queries() {
     allow.allow(LanguageId::RUST, LaunchSpec::new(fake_lsp_program()));
     let tasks: std::sync::Arc<dyn tddy_task_api::api::Tasks> = std::sync::Arc::new(MemTasks::new());
     let executor = Arc::new(TddyLspExecutor::with_fs(
-        allow,
-        tasks.clone(),
-        Duration::from_secs(60),
+        allow.clone(),
+        Arc::new(LspRegistry::new(
+            allow,
+            tasks.clone(),
+            Duration::from_secs(60),
+        )),
         tddy_fs_testing::disk_fs(),
         Arc::new(YamlTargetLister),
     ));
