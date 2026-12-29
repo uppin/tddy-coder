@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use async_trait::async_trait;
-use tddy_credentials::{AccountId, ProviderId};
+use tddy_credentials_api::api::{AccountId, ProviderId};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::accounts::{
     AccountsService, BeginLinkAccountRequest, BeginLinkAccountResponse, ConnectCoderAccountRequest,

@@ -10,12 +10,12 @@ path = "src/lib.rs"
 
 [dependencies]
 tddy-credential-sync = { path = "../tddy-credential-sync" }
-tddy-credentials = { path = "../tddy-credentials" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # The prompt vocabulary the vault gate shares with the key gate: `PromptWait`, `AskpassOutcome`
 # (#vault-prompt 3/5) — now the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage
-# Bazel builds); a Cargo manifest names no interface, so none is listed here.
+# Bazel builds); a Cargo manifest names no interface, so none is listed here. The same holds for the
+# vault's interface (`tddy_credentials_api`): the accounts crate names no vault implementation.
 async-trait = "0.1"
 log = "0.4"
 prost = "0.13"

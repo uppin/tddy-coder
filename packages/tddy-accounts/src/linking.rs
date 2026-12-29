@@ -13,7 +13,9 @@
 //! [`account_linking_acceptance`](../tests/account_linking_acceptance.rs) asserts it over the
 //! serialised response rather than over the struct.
 
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
+};
 
 /// Metadata key holding the provider's own immutable identifier for the account.
 ///

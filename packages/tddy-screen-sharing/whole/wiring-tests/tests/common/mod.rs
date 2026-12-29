@@ -21,7 +21,9 @@ use prost::Message as _;
 use tddy_changeset_api::api::session_metadata::{
     write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
-use tddy_credentials::{AccountId, CredentialRecord, CredentialStore, SecretString, SessionVaults};
+use tddy_credentials::{
+    AccountId, CredentialRecord, CredentialStore, CredentialVaults, SecretString, SessionVaults,
+};
 use tddy_daemon_extensions::bridge_readiness::{BridgeReadiness, FailureKind};
 use tddy_daemon_extensions::desktop_inspect::{AdvertisedMethod, InspectReport};
 use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig, ScreenSharingConfig};
@@ -971,7 +973,8 @@ impl DaemonBuilder {
         .with_bridge_ready_timeout(self.ready_timeout)
         .with_x11vnc_accept_timeout(self.x11vnc_accept_timeout);
         let service = match &vaults {
-            Some(vaults) => service.with_credential_vaults(Some(Arc::clone(vaults))),
+            Some(vaults) => service
+                .with_credential_vaults(Some(Arc::clone(vaults) as Arc<dyn CredentialVaults>)),
             None => service.with_target_store(Arc::new(TheSessionsCredentials::default())),
         };
 

@@ -6,7 +6,9 @@
 //! at the provider metadata — a record linked before `subject_id` existed still yields its token.
 
 use tddy_accounts::{acting_identity, acting_token, IdentityError, PROVIDER_GITHUB};
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
+};
 
 fn github() -> ProviderId {
     ProviderId::new(PROVIDER_GITHUB)

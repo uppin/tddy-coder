@@ -13,7 +13,9 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
+};
 
 use crate::store::AccountsError;
 
@@ -502,7 +504,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use pretty_assertions::assert_eq;
-    use tddy_credentials::{ProviderId, FIRST_VERSION};
+    use tddy_credentials_api::api::{ProviderId, FIRST_VERSION};
 
     use super::*;
 

@@ -14,7 +14,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_credentials::{CredentialStore, SessionVaults, UnlockKey};
+use tddy_credentials::{
+    CredentialStore, CredentialVaultPorts, CredentialVaults, SessionVaults, UnlockKey,
+    UnlockThrottle,
+};
 use tddy_daemon_auth::github_pr_credentials::{
     pr_lookup_for_caller, retained_github_token, PrLookup,
 };
@@ -66,10 +69,10 @@ impl ADaemon {
 
     /// A fresh daemon process over the same disk: its own, empty set of open vaults.
     pub fn running(&self) -> ARunningDaemon {
-        self.running_with(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            self.storage(),
-        ))
+        self.running_with(
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage()),
+            Arc::new(UnlockThrottle::default()),
+        )
     }
 
     /// A fresh daemon process whose pending sign-ins wait `lifetime`, reading the time from
@@ -83,6 +86,7 @@ impl ADaemon {
             SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_pending_lifetime(lifetime),
+            Arc::new(UnlockThrottle::default()),
         )
     }
 
@@ -97,23 +101,20 @@ impl ADaemon {
             SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_idle_lifetime(Some(idle)),
+            Arc::new(UnlockThrottle::default()),
         )
     }
 
     /// A fresh daemon process whose `UnlockVault` is throttled through `throttle` — the daemon's
     /// one throttle, which its vault passphrase prompt shares (`#vault-prompt` 3/5).
-    pub fn running_sharing(
-        &self,
-        throttle: Arc<tddy_credentials::UnlockThrottle>,
-    ) -> ARunningDaemon {
-        let running = self.running();
-        ARunningDaemon {
-            service: running.service.with_unlock_throttle(throttle),
-            vaults: running.vaults,
-        }
+    pub fn running_sharing(&self, throttle: Arc<UnlockThrottle>) -> ARunningDaemon {
+        self.running_with(
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage()),
+            throttle,
+        )
     }
 
-    fn running_with(&self, vaults: SessionVaults) -> ARunningDaemon {
+    fn running_with(&self, vaults: SessionVaults, throttle: Arc<UnlockThrottle>) -> ARunningDaemon {
         let key = DaemonSigningKey::load_or_generate_on(
             &tddy_fs_testing::DiskFs,
             &self.home.path().join("signing.key"),
@@ -128,7 +129,10 @@ impl ADaemon {
             tokens.signer().clone(),
             Arc::clone(tokens.verifier()) as Arc<dyn SessionTokenAuthority>,
         )
-        .with_credential_vaults(Arc::clone(&vaults));
+        .with_credential_vaults(CredentialVaultPorts {
+            vaults: Arc::clone(&vaults) as Arc<dyn CredentialVaults>,
+            unlock_throttle: throttle,
+        });
         ARunningDaemon { service, vaults }
     }
 

@@ -15,7 +15,9 @@ use tddy_accounts::{
     record_for_link, removal_allowed, stamped_record, LinkedIdentity, RemovalRefusal, META_SUBJECT,
     META_SUBJECT_ID,
 };
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
+};
 
 const GITHUB: &str = "github";
 const WHEN_THE_LINK_COMPLETED: u64 = 1_758_240_000;

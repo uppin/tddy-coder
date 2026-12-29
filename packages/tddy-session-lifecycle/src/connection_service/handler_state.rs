@@ -106,7 +106,7 @@ impl DaemonSessionHost {
     /// The credential vaults an operator's GitHub token is read from when a PR status is looked up
     /// on their behalf, when they are wired.
     #[must_use]
-    pub fn credential_vaults(&self) -> Option<Arc<tddy_daemon_auth::SessionVaults>> {
+    pub fn credential_vaults(&self) -> Option<Arc<tddy_credentials::SessionVaults>> {
         self.installs.credential_vaults.clone()
     }
 

@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use tddy_daemon_auth::SessionVaults;
+use tddy_credentials::SessionVaults;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_github::conditional::{
     ConditionalRead, GhCliConditionalRead, RestConditionalRead, GITHUB_API_BASE,

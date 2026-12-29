@@ -1,0 +1,10 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_accounts",
+    proc_macro_crates = ["async-trait"],
+    deps = [
+        "//packages/tddy-rpc",
+        "//packages/tddy-ssh-key/api:api",
+    ],
+)

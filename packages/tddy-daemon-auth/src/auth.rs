@@ -527,8 +527,7 @@ fn auth_service_entry<P: GitHubOAuthProvider>(
         provider,
         tokens.signer().clone(),
         Arc::clone(tokens.verifier()) as Arc<dyn tddy_github::SessionTokenAuthority>,
-    )
-    .with_unlock_throttle(unlock_throttle);
+    );
     let service = if vaults_without_passphrase {
         service.with_vaults_without_passphrase()
     } else {
@@ -539,7 +538,10 @@ fn auth_service_entry<P: GitHubOAuthProvider>(
         None => service,
     };
     let server = AuthServiceServer::new(match credential_vaults {
-        Some(vaults) => service.with_credential_vaults(vaults),
+        Some(vaults) => service.with_credential_vaults(tddy_credentials::CredentialVaultPorts {
+            vaults,
+            unlock_throttle,
+        }),
         None => service,
     });
     ServiceEntry {

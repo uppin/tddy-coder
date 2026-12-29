@@ -285,7 +285,7 @@ pub struct DaemonRuntime {
     pub tasks: RuntimeTasks,
     /// The credential vaults the auth and accounts services share, when `auth_storage` is set.
     /// Private, read through [`DaemonRuntime::credential_vaults`].
-    credential_vaults: Option<Arc<tddy_daemon_auth::SessionVaults>>,
+    credential_vaults: Option<Arc<tddy_credentials::SessionVaults>>,
 }
 
 impl DaemonRuntime {
@@ -297,7 +297,7 @@ impl DaemonRuntime {
     /// The very vaults this runtime's services hold open — one handle, not a second instance over
     /// the same directory, whose in-memory open state would be its own. `None` without
     /// `auth_storage`, where nothing keeps a credential.
-    pub fn credential_vaults(&self) -> Option<&Arc<tddy_daemon_auth::SessionVaults>> {
+    pub fn credential_vaults(&self) -> Option<&Arc<tddy_credentials::SessionVaults>> {
         self.credential_vaults.as_ref()
     }
 

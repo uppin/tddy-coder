@@ -7,7 +7,9 @@
 
 use pretty_assertions::assert_eq;
 use tddy_accounts::{resolve_account, AccountResolution};
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
+};
 
 // ---------------------------------------------------------------------------
 // Builders

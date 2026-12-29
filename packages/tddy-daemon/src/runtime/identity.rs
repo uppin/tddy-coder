@@ -2,7 +2,8 @@
 //! signing identity, the room-token minter and the auth entries every other service is gated by.
 
 use super::*;
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, SessionVaults};
+use tddy_credentials::SessionVaults;
+use tddy_daemon_auth::{DaemonSigningKey, SessionTokens};
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_daemon_livekit::common_room_supervisor::CommonRoomTarget;
 use tddy_daemon_livekit::livekit_peer_discovery::{AdvertisedSigningKey, CommonRoomPeerRegistry};
@@ -33,7 +34,7 @@ pub(super) struct Identity {
     pub(super) credential_vaults: Option<Arc<SessionVaults>>,
     /// The daemon's one throttle over vault passphrases — the `Arc` the auth entries throttle
     /// `UnlockVault` through, shared with the launch gate's vault prompt (`#vault-prompt` 3/5).
-    pub(super) unlock_throttle: Arc<tddy_daemon_auth::UnlockThrottle>,
+    pub(super) unlock_throttle: Arc<tddy_credentials::UnlockThrottle>,
     pub(super) advertised_signing_key: AdvertisedSigningKey,
     pub(super) rpc_entries: Vec<tddy_rpc::ServiceEntry>,
 }

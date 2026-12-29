@@ -24,7 +24,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use base64::Engine;
 
-use tddy_credentials::{AccountId, ProviderId, SecretString, SessionVaults};
+use tddy_credentials::{
+    AccountId, CredentialVaultPorts, CredentialVaults, ProviderId, SecretString, SessionVaults,
+    UnlockThrottle,
+};
 use tddy_github::provider::{DeviceLoginPoll, DeviceLoginStart, GitHubOAuthProvider, GitHubUser};
 use tddy_github::{
     AuthServiceImpl, RealGitHubProvider, SessionClaims, SessionTokenAuthority, SessionTokenError,
@@ -38,6 +41,14 @@ use tddy_service_interface::proto::auth::{
 const GRANTED_TOKEN: &str = "gho_granted_by_the_operator";
 
 const THE_PASSPHRASE: &str = "correct horse battery staple";
+
+/// What a daemon hands its auth service: `vaults`, behind a throttle of their own.
+fn the_ports_over(vaults: &Arc<SessionVaults>) -> CredentialVaultPorts {
+    CredentialVaultPorts {
+        vaults: Arc::clone(vaults) as Arc<dyn CredentialVaults>,
+        unlock_throttle: Arc::new(UnlockThrottle::default()),
+    }
+}
 
 /// The operator's GitHub token as they would find it: their vault, created with a first
 /// passphrase (which seals the token their login left waiting), then read.
@@ -64,8 +75,8 @@ async fn a_service_whose_open_vault_can_no_longer_be_written() -> (
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
-    let service =
-        a_signed_service(ProviderWithARealCredential).with_credential_vaults(Arc::clone(&vaults));
+    let service = a_signed_service(ProviderWithARealCredential)
+        .with_credential_vaults(the_ports_over(&vaults));
     exchange(&service, "login-code", "s").await;
     vaults
         .create("operator", &SecretString::new(THE_PASSPHRASE))
@@ -178,8 +189,8 @@ async fn retains_a_real_logins_access_token_under_its_github_login() {
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
-    let service =
-        a_signed_service(ProviderWithARealCredential).with_credential_vaults(Arc::clone(&vaults));
+    let service = a_signed_service(ProviderWithARealCredential)
+        .with_credential_vaults(the_ports_over(&vaults));
 
     // When
     exchange(&service, "login-code", "s").await;
@@ -260,7 +271,7 @@ async fn retains_no_github_token_for_a_stub_login() {
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
-    let service = a_signed_service(stub).with_credential_vaults(Arc::clone(&vaults));
+    let service = a_signed_service(stub).with_credential_vaults(the_ports_over(&vaults));
 
     // When the demo operator signs in and creates their vault
     let resp = exchange(&service, "demo-code", &state).await;
@@ -286,9 +297,12 @@ async fn retains_no_github_token_for_a_stub_login() {
 async fn keeps_the_github_token_out_of_everything_the_client_receives() {
     // Given
     let storage = tempfile::tempdir().expect("a temporary directory");
-    let service = a_signed_service(ProviderWithARealCredential).with_credential_vaults(Arc::new(
-        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path()),
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        storage.path(),
     ));
+    let service = a_signed_service(ProviderWithARealCredential)
+        .with_credential_vaults(the_ports_over(&vaults));
 
     // When
     let resp = exchange(&service, "login-code", "s").await;

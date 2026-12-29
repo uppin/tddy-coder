@@ -22,8 +22,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message as _;
-use tddy_credentials::{
-    AccountId, CredentialRecord, SecretString, SessionVaults, VaultState, FIRST_VERSION,
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, CredentialVaults, SecretString, VaultState, FIRST_VERSION,
 };
 use tddy_daemon_extensions::desktop_inspect::{
     read_inspect_report, AdvertisedMethod, InspectTarget, INSPECT_FLAG,
@@ -280,12 +280,12 @@ pub fn is_remembered_desktop_account(account: &AccountId) -> bool {
 
 /// The host-desktop credentials operators asked to be remembered, in each operator's own vault.
 pub struct RememberedDesktopCredentials {
-    vaults: Arc<SessionVaults>,
+    vaults: Arc<dyn CredentialVaults>,
 }
 
 impl RememberedDesktopCredentials {
     #[must_use]
-    pub fn new(vaults: Arc<SessionVaults>) -> Self {
+    pub fn new(vaults: Arc<dyn CredentialVaults>) -> Self {
         Self { vaults }
     }
 
@@ -318,7 +318,7 @@ impl RememberedDesktopCredentials {
     /// Asked before a bridge starts, so an operator who ticked Remember with a sealed vault is
     /// told it cannot be done rather than finding out at the next open.
     pub fn can_remember(&self, operator: &str) -> Result<(), TargetError> {
-        open_vault(&self.vaults, operator).map(drop)
+        open_vault(&*self.vaults, operator).map(drop)
     }
 
     /// Seal `answer` in `operator`'s vault as this desktop's remembered credential, replacing any
@@ -330,7 +330,7 @@ impl RememberedDesktopCredentials {
         target_id: &str,
         answer: &DesktopCredentialAnswer,
     ) -> Result<(), TargetError> {
-        let vault = open_vault(&self.vaults, operator)?;
+        let vault = open_vault(&*self.vaults, operator)?;
         let account = remembered_account(daemon_instance_id, target_id);
         let version = next_version(
             vault
@@ -372,7 +372,7 @@ impl RememberedDesktopCredentials {
             .insert(META_REFUSED.to_string(), "true".to_string());
         record.version = next_version(Some(&record));
         record.updated_at = now_unix_seconds()?;
-        open_vault(&self.vaults, operator)?
+        open_vault(&*self.vaults, operator)?
             .put(record)
             .map_err(|error| refusal_of(operator, error))
     }
@@ -383,7 +383,7 @@ impl RememberedDesktopCredentials {
         daemon_instance_id: &str,
         target_id: &str,
     ) -> Result<Option<CredentialRecord>, TargetError> {
-        open_vault(&self.vaults, operator)?
+        open_vault(&*self.vaults, operator)?
             .get(
                 &screen_sharing_provider(),
                 &remembered_account(daemon_instance_id, target_id),

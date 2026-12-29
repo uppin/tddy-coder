@@ -73,7 +73,7 @@ fn resolve_coder_credential_source(
     match credential_vaults {
         Some(vaults) => {
             let coder_accounts = Arc::new(tddy_accounts::CoderAccounts::new(
-                Arc::clone(vaults),
+                Arc::clone(vaults) as Arc<dyn tddy_credentials::CredentialVaults>,
                 user_resolver.clone(),
                 Arc::new(
                     crate::coder_deployment_probe::HttpCoderDeploymentProbe::new(

@@ -84,12 +84,6 @@ use format::{
 
 pub use unlock::MAX_UNLOCK_SLOTS;
 
-/// The shortest passphrase a vault is created or reset under, in characters.
-///
-/// The passphrase is the one secret that opens the vault after a restart with no browser key, and
-/// Argon2id only slows guessing down; it cannot make a four-letter word safe.
-pub const MIN_PASSPHRASE_CHARS: usize = 8;
-
 /// How many of one subject's old vaults a reset keeps set aside beside the live one.
 ///
 /// A reset **never deletes**: past this many, it is refused, and the operator removes an old

@@ -1,0 +1,19 @@
+[package]
+name = "tddy-accounts-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-accounts over a real credential vault: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+pretty_assertions = { workspace = true }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tddy-accounts = { path = "../.." }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
