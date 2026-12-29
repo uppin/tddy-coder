@@ -112,6 +112,8 @@ function aRunnerWhoseCapabilitiesPass(): string {
   copyFileSync(join(ROOT, "snapshot-mode"), join(root, "snapshot-mode"));
   copyFileSync(join(ROOT, "scripts/bazel-run.sh"), join(root, "scripts/bazel-run.sh"));
   copyFileSync(join(ROOT, "scripts/bazel-qemu.sh"), join(root, "scripts/bazel-qemu.sh"));
+  copyFileSync(join(ROOT, "scripts/bazel-skips.sh"), join(root, "scripts/bazel-skips.sh"));
+  chmodSync(join(root, "scripts/bazel-skips.sh"), 0o755);
   writeFileSync(join(root, "scripts/bazel-capabilities.sh"), "#!/usr/bin/env bash\nexit 0\n");
   chmodSync(join(root, "scripts/bazel-capabilities.sh"), 0o755);
   return root;
