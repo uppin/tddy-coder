@@ -62,6 +62,7 @@ tddy_rust_crate(
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-session-tool-client",
         "//packages/tddy-spawn",
+        "//packages/tddy-supervisor",
         "//packages/tddy-stdio",
         "//packages/tddy-ssh-key",
         "//packages/tddy-task",

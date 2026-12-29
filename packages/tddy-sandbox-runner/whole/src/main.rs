@@ -36,6 +36,8 @@ struct Cli {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    tddy_sandbox_runner::install_stdio_framing(tddy_stdio::framing())
+        .expect("the stdio framing is installed once, at startup");
     let _ = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"))
         .try_init();
     let cli = Cli::parse();

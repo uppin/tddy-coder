@@ -5,7 +5,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
-        "//packages/tddy-stdio",
+        "//packages/tddy-stdio/contract:tddy-stdio-contract",
         "//packages/tddy-users-file",
     ],
     # build.rs compiles proto/supervisor.proto with prost-build and tddy-codegen's service generator.
@@ -78,6 +78,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
+        "//packages/tddy-stdio-testing",
         "//packages/tddy-testing-commons",
     ],
 )

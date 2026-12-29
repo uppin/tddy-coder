@@ -147,6 +147,8 @@ impl BuildContext {
         let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio::framing());
         // Jails are spawned on this host's backend.
         let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+        // The daemon calls the supervisor's privileged socket over this one.
+        let _ = tddy_supervisor::install_stdio_framing(tddy_stdio::framing());
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         if let Some(metrics) = &metrics {
             agent_tool_sockets.install_metrics(metrics.clone());

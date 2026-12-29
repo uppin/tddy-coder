@@ -13,6 +13,11 @@ pub mod exec_plan;
 pub mod host_relay;
 pub mod jail_env;
 pub mod runner;
+mod stdio_framing;
+
+pub use stdio_framing::{
+    install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
+};
 
 pub use conversation_root::CONVERSATION_WORKTREES_DIR;
 pub use egress_log::{append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on};

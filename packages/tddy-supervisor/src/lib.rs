@@ -49,6 +49,7 @@ pub mod services;
 pub mod signals;
 pub mod socket;
 pub mod spawn_broker;
+mod stdio_framing;
 mod streamed;
 pub mod supervisor;
 pub mod user_sockets;
@@ -79,6 +80,9 @@ pub use socket::{
     user_socket_fd_name, SocketSource, MAX_HANDED_OVER_LISTENERS, SD_LISTEN_FDS_START,
     SERVICE_SOCKET_FD_NAME, USER_SOCKET_FD_NAME_PREFIX,
 };
+pub use stdio_framing::{
+    install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
+};
 pub use supervisor::Supervisor;
 
 /// Run the supervisor through `fs`: load config, start declared services, serve the privileged
@@ -91,6 +95,8 @@ pub async fn run_on(
         config::SupervisorConfig::load_on(&*fs, config_path)
             .map_err(|error| anyhow::anyhow!("{}: {error}", config_path.display()))?,
     );
+    // A supervisor that cannot speak on its socket refuses to start at all.
+    let framing = crate::stdio_framing()?;
 
     // Signal streams first: a service that dies the instant it is exec'd would otherwise raise its
     // `SIGCHLD` before anything was listening for it, and the supervisor would wait forever for a
@@ -130,6 +136,7 @@ pub async fn run_on(
     let server = tokio::spawn(crate::server::listener::serve(
         listener,
         Arc::clone(&surface),
+        framing,
     ));
 
     wait_for_shutdown_and_stop(config, terminate, interrupt, supervisor, reaper, server).await;
