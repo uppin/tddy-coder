@@ -14339,10 +14339,21 @@ dependencies = [
  "libc",
  "log",
  "portable-pty",
+ "tddy-pty-terminal",
  "tddy-task",
  "tddy-task-contract",
  "tddy-task-terminal",
  "tokio",
+]
+
+[[package]]
+name = "tddy-pty-terminal"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libc",
+ "portable-pty",
 ]
 
 [[package]]
@@ -14738,7 +14749,7 @@ dependencies = [
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-pty",
+ "tddy-pty-terminal",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-service-interface",
@@ -15846,6 +15857,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-remote-shell",
+ "tddy-remote-shell-redact",
  "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-service-interface",
@@ -15869,7 +15881,10 @@ dependencies = [
  "serde_json",
  "tddy-changeset",
  "tddy-fs-testing",
+ "tddy-remote-shell",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-work-queue",
  "tempfile",
@@ -15976,6 +15991,7 @@ dependencies = [
  "tddy-git-exec",
  "tddy-git-exec-contract",
  "tddy-livekit",
+ "tddy-pty",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-sandbox",
@@ -15984,6 +16000,7 @@ dependencies = [
  "tddy-stdio",
  "tddy-task",
  "tddy-task-contract",
+ "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-tools",
@@ -16329,10 +16346,14 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum 0.8.9",
+ "futures-util",
  "pretty_assertions",
+ "rstest 0.24.0",
  "serial_test",
  "tddy-connectrpc",
+ "tddy-core",
  "tddy-daemon-auth",
+ "tddy-daemon-kernel",
  "tddy-daemon-kernel-config",
  "tddy-daemon-livekit",
  "tddy-fs-testing",
@@ -16341,12 +16362,15 @@ dependencies = [
  "tddy-livekit-testkit",
  "tddy-projects",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-service-interface",
+ "tddy-testing-commons",
  "tddy-workspace-bins",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
+ "uuid",
 ]
 
 [[package]]

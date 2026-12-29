@@ -112,11 +112,11 @@ impl PackSpawner for ScriptedPackSpawner {
         });
 
         Ok(GitChildRelay::from_streamed(
-            tddy_remote_shell::StreamedExec {
+            tddy_remote_shell_api::api::StreamedExec {
                 stdin: Box::new(stdin_writer),
                 stdout: Box::new(stdout_reader),
                 stderr: Box::new(stderr_reader),
-                exit: tddy_remote_shell::StreamedExit::new(async move {
+                exit: tddy_remote_shell_api::api::StreamedExit::new(async move {
                     exit_rx.await.unwrap_or(Ok(1))
                 }),
             },

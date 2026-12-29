@@ -66,7 +66,7 @@ pub fn resolve_project_repo(
 }
 
 /// Where a Serve spawn runs pack verbs. Local is today's `main_repo_path`. Remote streams the
-/// verb through the remote-shell port (`tddy_remote_shell::RemoteShell`, its ssh transport) —
+/// verb through the remote-shell port (`tddy_remote_shell_api::api::RemoteShell`, its ssh transport) —
 /// this crate cannot take `tddy_tool_engine::Shell` because that crate already depends on this
 /// one.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -14,7 +14,7 @@
 use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_remote_shell::{ExecOutput, ExecRequest, RemoteShell};
+use tddy_remote_shell_api::api::{ExecOutput, ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 
 use crate::worktree_sync::{

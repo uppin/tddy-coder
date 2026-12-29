@@ -9,7 +9,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 
 use portable_pty::{native_pty_system, MasterPty, PtyPair, PtySize};
-use tddy_pty::terminal_writer;
+use tddy_pty_terminal::terminal_writer;
 
 /// A terminal somebody else reads key by key, as a tmux server reads its client's.
 struct ATerminalReadKeyByKey {

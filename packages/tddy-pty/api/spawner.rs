@@ -1,0 +1,24 @@
+//! The port a PTY is spawned through.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use tddy_task_api::api::{TaskHandle, Tasks};
+use tokio::sync::oneshot;
+
+use super::{PtyExitHook, PtyReady, PtyRegistry, PtySpawnSpec};
+
+/// Spawns a process inside a PTY as a task of a [`Tasks`] source.
+#[async_trait]
+pub trait PtySpawner: Send + Sync {
+    /// Spawn `spec`, reporting the open PTY on `ready_tx`, and run `exit_hook` once the process has
+    /// exited (or been cancelled), before the terminal is removed from `pty_registry`.
+    async fn spawn_with_exit_hook(
+        &self,
+        tasks: &dyn Tasks,
+        pty_registry: &PtyRegistry,
+        spec: PtySpawnSpec,
+        ready_tx: oneshot::Sender<Result<PtyReady, String>>,
+        exit_hook: Option<PtyExitHook>,
+    ) -> Arc<TaskHandle>;
+}

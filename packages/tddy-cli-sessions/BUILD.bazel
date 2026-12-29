@@ -19,7 +19,7 @@ tddy_rust_crate(
         "//packages/tddy-task/api",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-task/terminal:tddy-task-terminal",
-        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-terminal-rpc/api:api",
     ],
     dev_deps = [
         "//packages/tddy-stdio-testing",

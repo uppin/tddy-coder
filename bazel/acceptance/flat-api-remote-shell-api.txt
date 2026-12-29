@@ -244,8 +244,9 @@ test //packages/tddy-spawn:tddy-spawn-unit
 test //packages/tddy-spawn:test-os_user_shell
 test //packages/tddy-spawn:test-os_user_shell_through_a_supervisor
 test //packages/tddy-tool-engine:tddy-tool-engine-unit
-test //packages/tddy-tool-engine:nonhermetic-test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine:test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine/whole/wiring-tests:nonhermetic-test-remote_shell_over_ssh_acceptance
 test //packages/tddy-worktree-service:tddy-worktree-service-unit
 test //packages/tddy-worktree-service:test-remote_git_ssh_serve_acceptance
 test //packages/tddy-worktree-service:test-remote_pack_over_shell_acceptance
-test //packages/tddy-worktree-service:test-worktree_loss
+test //packages/tddy-worktree-service/whole/wiring-tests:test-worktree_loss

@@ -28,59 +28,18 @@ mod daemon_http;
 mod grpc_terminal;
 mod room;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Result;
+use tddy_pty_api::api::PtySpawner;
 use tddy_room_client::RoomConnector;
 use tddy_task_api::api::TasksFactory;
+
+pub use tddy_terminal_rpc_api::api::PtyRelayConfig;
 
 use crate::pty_relay::daemon_http::connectrpc_post;
 use crate::pty_relay::daemon_http::exchange_stub_session_token;
 use crate::pty_relay::room::run_livekit_session;
-
-/// Everything a relay needs to attach, with the argument parsing already done.
-///
-/// The four dispatch modes are not an enum because they are not disjoint at the CLI: `--sandbox`,
-/// `--model` and `--initial-prompt` describe the session both gRPC start-and-connect and the
-/// LiveKit start path create, and `--daemon-url` is read by three of the four. An enum would have
-/// to repeat those fields per variant, and [`run_pty_relay`] would still have to reject the
-/// combinations the CLI can express — which it does here, in one place, with a message naming the
-/// two flags that conflict.
-#[derive(Debug, Clone)]
-pub struct PtyRelayConfig {
-    /// Working directory for the spawned command in local PTY mode.
-    pub dir: PathBuf,
-    /// LiveKit server URL. Its presence is what makes the LiveKit modes reachable.
-    pub livekit_url: Option<String>,
-    pub livekit_api_key: String,
-    pub livekit_api_secret: String,
-    /// LiveKit room to join; the relay falls back to `tddy-lobby`.
-    pub livekit_room: Option<String>,
-    /// Local participant identity in the room.
-    pub client_identity: String,
-    /// Connect-only: the running session's LiveKit identity, `daemon-<instance>-<session>`.
-    pub server_identity: Option<String>,
-    /// Start-and-connect: the daemon's own LiveKit identity in the common room.
-    pub daemon_identity: Option<String>,
-    /// Daemon HTTP base URL, used for auth and for the connectrpc terminal calls.
-    pub daemon_url: String,
-    /// Session token for `StartSession`. When `None`, one is exchanged via stub auth.
-    pub session_token: Option<String>,
-    /// Project the new session is created in. Mutually exclusive with `session_id`.
-    pub project_id: Option<String>,
-    pub agent: Option<String>,
-    pub model: String,
-    pub session_type: String,
-    pub initial_prompt: Option<String>,
-    pub permission_mode: Option<String>,
-    /// Start claude-cli inside darwin Seatbelt (macOS only).
-    pub sandbox: bool,
-    /// Attach to this already-running session. Mutually exclusive with `project_id`.
-    pub session_id: Option<String>,
-    /// Command and arguments to run in local PTY mode.
-    pub cmd: Vec<String>,
-}
 
 /// The room a relay joins when its config names none.
 const LOBBY_ROOM: &str = "tddy-lobby";
@@ -98,6 +57,7 @@ pub async fn run_pty_relay(
     config: PtyRelayConfig,
     connector: Arc<dyn RoomConnector>,
     tasks: Arc<dyn TasksFactory>,
+    pty: Arc<dyn PtySpawner>,
 ) -> Result<()> {
     if config.session_id.is_some() && config.project_id.is_some() {
         anyhow::bail!("use either --session-id (connect) or --project-id (start), not both");
@@ -120,16 +80,20 @@ pub async fn run_pty_relay(
               LiveKit session:        pty-relay --daemon-identity ID --project-id ID [--livekit-url ws://...]"
         );
     }
-    run_local_pty(config, tasks).await
+    run_local_pty(config, tasks, pty).await
 }
 
 // ---------------------------------------------------------------------------
 // Local PTY mode  (delegates to tddy-terminal-rpc's shared PTY runtime)
 // ---------------------------------------------------------------------------
 
-async fn run_local_pty(config: PtyRelayConfig, tasks: Arc<dyn TasksFactory>) -> Result<()> {
+async fn run_local_pty(
+    config: PtyRelayConfig,
+    tasks: Arc<dyn TasksFactory>,
+    pty: Arc<dyn PtySpawner>,
+) -> Result<()> {
     let cwd = config.dir.canonicalize().unwrap_or(config.dir);
-    crate::local_pty_relay::run(config.cmd, cwd, Vec::new(), tasks).await
+    crate::local_pty_relay::run(config.cmd, cwd, Vec::new(), tasks, pty).await
 }
 
 // ---------------------------------------------------------------------------

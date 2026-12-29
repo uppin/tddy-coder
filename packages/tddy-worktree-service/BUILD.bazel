@@ -14,7 +14,7 @@ tddy_rust_crate(
         "//packages/tddy-github/api:api",
         "//packages/tddy-github-inbox",
         "//packages/tddy-projects",
-        "//packages/tddy-remote-shell",
+        "//packages/tddy-remote-shell/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-ssh-key/api:api",
@@ -28,10 +28,4 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
-    # These start the host's `tmux` (the stand-in target machine of `tddy-testing-commons`):
-    # `bazel test --config=host-tools`, which forwards the host's `PATH`.
-    nonhermetic_tests = {
-        "tests/target_worktree_actions_acceptance.rs": "host-tools",
-        "tests/target_worktree_stats_acceptance.rs": "host-tools",
-    },
 )

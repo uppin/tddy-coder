@@ -16,7 +16,13 @@ async fn runs_a_fast_exiting_command_to_completion() {
     let tasks = std::sync::Arc::new(tddy_task_contract::MemTasks::new());
     let result = tokio::time::timeout(
         std::time::Duration::from_secs(30),
-        tddy_terminal_rpc::local_pty_relay::run(argv, cwd, Vec::new(), tasks),
+        tddy_terminal_rpc::local_pty_relay::run(
+            argv,
+            cwd,
+            Vec::new(),
+            tasks,
+            std::sync::Arc::new(tddy_pty::NativePtySpawner),
+        ),
     )
     .await;
 

@@ -146,7 +146,7 @@ pub fn pty_terminal_service(handle: Arc<pty_handle::PtyHandle>) -> Arc<dyn tddy_
 fn snapshot_and_subscribe(
     handle: &pty_handle::PtyHandle,
 ) -> Result<(ScreenSnapshot, broadcast::Receiver<bytes::Bytes>), tddy_rpc::Status> {
-    tddy_terminal_rpc::session::snapshot_and_subscribe(&handle.capture, || {
+    tddy_terminal_rpc_api::api::snapshot_and_subscribe(&handle.capture, || {
         handle.stdout_tx.subscribe()
     })
 }

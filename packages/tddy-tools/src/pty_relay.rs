@@ -33,13 +33,12 @@
 //! `tddy_terminal_rpc::pty_relay` — it already owned the local PTY runtime this subcommand
 //! delegates into, and **PR #475 (`#unbundle` node 6) serves the terminal session RPCs from that
 //! crate**. What is left here is the clap surface: the twenty `#[arg]`s below, their defaults, and
-//! the one function that turns them into a [`tddy_terminal_rpc::pty_relay::PtyRelayConfig`].
+//! the one function that turns them into a [`tddy_terminal_rpc_api::api::PtyRelayConfig`].
 //! `tddy-terminal-rpc` has no `clap` and gains none.
 
-use anyhow::Result;
 use clap::Args;
 
-use tddy_terminal_rpc::pty_relay::PtyRelayConfig;
+use tddy_terminal_rpc_api::api::PtyRelayConfig;
 
 #[derive(Args)]
 pub struct PtyRelayArgs {
@@ -132,18 +131,10 @@ pub struct PtyRelayArgs {
     pub cmd: Vec<String>,
 }
 
-/// Run the `pty-relay` subcommand: hand the parsed arguments to the relay in
-/// `tddy-terminal-rpc`, which picks its dispatch mode from which of them are set.
-pub async fn run_pty_relay(
-    args: PtyRelayArgs,
-    connector: std::sync::Arc<dyn tddy_room_client::RoomConnector>,
-    tasks: std::sync::Arc<dyn tddy_task_contract::TasksFactory>,
-) -> Result<()> {
-    tddy_terminal_rpc::pty_relay::run_pty_relay(args.into_config(), connector, tasks).await
-}
-
 impl PtyRelayArgs {
-    fn into_config(self) -> PtyRelayConfig {
+    /// The relay's configuration as these arguments say it; `tddy-terminal-rpc` picks its
+    /// dispatch mode from which of them are set.
+    pub fn into_config(self) -> PtyRelayConfig {
         PtyRelayConfig {
             dir: self.dir,
             livekit_url: self.livekit_url,

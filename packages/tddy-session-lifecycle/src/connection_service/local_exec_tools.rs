@@ -190,6 +190,7 @@ impl LocalExecTools {
                         std::sync::Arc::clone(&self.fs),
                         worktree_root.to_path_buf(),
                         ssh_host,
+                        &tddy_remote_shell::OpenSshShells,
                     )
                 } else {
                     match self.user_shells.shell_for(os_user) {
@@ -201,6 +202,7 @@ impl LocalExecTools {
                             std::sync::Arc::clone(&self.fs),
                             worktree_root.to_path_buf(),
                             "",
+                            &tddy_remote_shell::OpenSshShells,
                         ),
                         Err(reason) => return refused(reason),
                     }

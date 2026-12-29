@@ -363,11 +363,12 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
             tddy_bsp::build_cli::run_build(local_build_engine()?, s).await?
         }
         Some(Subcommand::PtyRelay(s)) => {
-            pty_relay::run_pty_relay(
-                *s,
+            tddy_terminal_rpc::pty_relay::run_pty_relay(
+                s.into_config(),
                 connector,
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory)
                     as std::sync::Arc<dyn tddy_task_contract::TasksFactory>,
+                std::sync::Arc::new(tddy_pty::NativePtySpawner),
             )
             .await?
         }

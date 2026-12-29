@@ -13,7 +13,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use tddy_remote_shell::{ExecRequest, RemoteShell};
+use tddy_remote_shell_api::api::{ExecRequest, RemoteShell};
 
 const SCRIPT: &str = include_str!("bazel_cache_gc.sh");
 

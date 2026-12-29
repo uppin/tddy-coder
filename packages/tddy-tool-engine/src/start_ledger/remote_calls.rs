@@ -62,10 +62,10 @@ pub(super) fn remote_call_record(call: StartRemoteCall) -> RemoteCallRecord {
     };
     RemoteCallRecord {
         host: call.host,
-        command: tddy_remote_shell::command_head(&call.command),
+        command: tddy_remote_shell_redact::command_head(&call.command),
         duration_ms: call.duration_ms,
         outcome,
         exit_code: (outcome == RemoteCallOutcome::Exited).then_some(call.exit_code),
-        stderr_tail: tddy_remote_shell::scrub_credentials(&call.stderr_tail),
+        stderr_tail: tddy_remote_shell_redact::scrub_credentials(&call.stderr_tail),
     }
 }

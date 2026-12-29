@@ -1,0 +1,13 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_terminal_rpc",
+    crates = [
+        "bytes",
+        "tokio",
+    ],
+    deps = [
+        "//packages/tddy-rpc",
+        "//packages/tddy-task/terminal:tddy-task-terminal",
+    ],
+)

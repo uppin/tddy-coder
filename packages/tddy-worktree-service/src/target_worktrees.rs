@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::SessionTarget;
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 
 /// The shell of a session's target, resolved for `subject` — who the calling session's token
@@ -140,7 +140,7 @@ fn quoted(text: &str) -> String {
 /// Whether `command` exits zero on the target. Only a failure to run it at all is an error.
 async fn succeeds_on_target(shell: &dyn RemoteShell, command: String) -> Result<bool, Status> {
     let output = shell
-        .exec(tddy_remote_shell::ExecRequest::new(command))
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(command))
         .await
         .map_err(|e| Status::internal(e.to_string()))?;
     Ok(output.status == 0)
@@ -153,7 +153,7 @@ pub(crate) async fn run_on_target(
     command: String,
 ) -> Result<Vec<u8>, Status> {
     let output = shell
-        .exec(tddy_remote_shell::ExecRequest::new(command))
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(command))
         .await
         .map_err(|e| Status::internal(e.to_string()))?
         .success_or_exited()
@@ -253,7 +253,10 @@ async fn remove_worktree_or_leave_it(
             quoted(repo_root),
             quoted(worktree)
         );
-        match shell.exec(tddy_remote_shell::ExecRequest::new(cmd)).await {
+        match shell
+            .exec(tddy_remote_shell_api::api::ExecRequest::new(cmd))
+            .await
+        {
             Ok(out) if out.status == 0 => return Ok(WorktreeRemovalOutcome::RemovedByGit),
             Ok(out) => {
                 log::warn!(
@@ -287,7 +290,7 @@ async fn remove_worktree_or_leave_it(
     }
 
     let rm_out = shell
-        .exec(tddy_remote_shell::ExecRequest::new(format!(
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(format!(
             "rm -rf {}",
             quoted(worktree)
         )))

@@ -303,7 +303,8 @@ test //packages/tddy-spawn:test-supervisor_routing
 test //packages/tddy-spawn:test-usage_context_spawn
 test //packages/tddy-spawn:test-worker_concurrency_acceptance
 test //packages/tddy-tool-engine:nonhermetic-test-grep_context_acceptance
-test //packages/tddy-tool-engine:nonhermetic-test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine:test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine/whole/wiring-tests:nonhermetic-test-remote_shell_over_ssh_acceptance
 test //packages/tddy-tool-engine:nonhermetic-test-search_window_engine
 test //packages/tddy-tool-engine:tddy-tool-engine-unit
 test //packages/tddy-tool-engine:test-automation_event_tools

@@ -1,4 +1,5 @@
-//! The interface of `tddy-remote-shell`: the [`RemoteShell`] port and the values a caller of the
+//! The interface of `tddy-remote-shell`: the [`RemoteShell`] port, the [`SshShells`] port that opens
+//! one, and the values a caller of the
 //! port names — a command, its output, the argv a local PTY runs, the error a call fails with, and
 //! the Coder credentials one transport is built from. No transport, no redaction, no I/O.
 
@@ -10,8 +11,10 @@ pub use tddy_remote_shell_contract::{
 };
 
 mod coder;
+mod ssh_shells;
 
 pub use coder::{CoderCredentials, CoderWorkspaceRef};
+pub use ssh_shells::SshShells;
 
 /// The stable path of the target's own ssh agent, as a word for the **target's** shell to expand:
 /// `$HOME` is the target login's home, never this host's.

@@ -79,6 +79,7 @@ async fn serve_without_ssh_config_host_still_packs_the_local_repo() {
     // When
     let (relay, frames) = GitChildRelay::spawn_pack_verb(
         &tddy_workspace_bins::git_stub::git_program(),
+        None,
         &execution,
         argv,
         host_path_env(),

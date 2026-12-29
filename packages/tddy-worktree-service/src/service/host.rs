@@ -169,7 +169,7 @@ impl WorktreeServiceImpl {
         &self,
         session_token: &str,
         session: &TargetSession,
-    ) -> Result<Arc<dyn tddy_remote_shell::RemoteShell>, Status> {
+    ) -> Result<Arc<dyn tddy_remote_shell_api::api::RemoteShell>, Status> {
         let subject = (self.user_resolver)(session_token)
             .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
         self.target_shells

@@ -21,7 +21,7 @@ pub use coder::{CoderCredentials, CoderShell, CoderWorkspaceRef};
 pub use local::LocalShell;
 pub use pinned_agent::{command_with_pinned_agent, PinnedAgentShell};
 pub use recorded::RecordedShell;
-pub use ssh::SshShell;
+pub use ssh::{OpenSshShells, SshShell};
 
 // The interface: the `tddy_remote_shell_api` crate, built from the `api/` directory beside this
 // file. The implementation depends on it and re-exports it.
@@ -30,7 +30,7 @@ pub use tddy_remote_shell_api::api::{
     AgentForwarding, ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCall,
     InteractiveCommand, InteractiveExit, RemoteCallId, RemoteCallOutcome, RemoteCallReport,
     RemoteCallSink, RemoteCallStart, RemoteShell, RemoteShellError, ShellAddress, ShellOutput,
-    ShellStdin, StreamedExec, StreamedExit, UnreachableKind, DEFAULT_EXEC_DEADLINE,
+    ShellStdin, SshShells, StreamedExec, StreamedExit, UnreachableKind, DEFAULT_EXEC_DEADLINE,
     TDDY_AGENT_LINK,
 };
 

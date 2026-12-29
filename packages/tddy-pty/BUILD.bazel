@@ -2,7 +2,9 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-pty",
+    has_api = True,
     deps = [
+        "//packages/tddy-pty/terminal:tddy-pty-terminal",
         "//packages/tddy-task/api",
         "//packages/tddy-task/terminal:tddy-task-terminal",
     ],
