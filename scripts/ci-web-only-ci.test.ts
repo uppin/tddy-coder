@@ -50,16 +50,6 @@ describe("web-only CI wiring", () => {
     expect(ci.jobs["generated-code"]?.if ?? "").not.toContain("outputs.mode");
   });
 
-  test("web.yml stages tddy-coder and echo_server from the snapshot on web-only runs", () => {
-    // Given
-    const web = text("web.yml");
-
-    // Then — the snapshot is the source on the fast path, and no cargo build serves it there
-    expect(web).toContain("releases/download/snapshot");
-    expect(web).toContain("SHA256SUMS");
-    expect(web).toContain("outputs.mode");
-  });
-
   test("the snapshot staging includes examples/echo_server", () => {
     // Given
     const ci = text("release-e2e.yml");
@@ -71,14 +61,10 @@ describe("web-only CI wiring", () => {
 
   test("docs-only runs skip Web build and every web test job but keep Web lint", () => {
     // Given
-    const web = workflow("web.yml");
     const bazelWeb = workflow("bazel-web.yml");
 
     // Then — both are Bazel checks, and no docs-only condition holds `Web lint` back
-    expect(web.jobs.build).toBeUndefined();
-    expect(web.jobs["rust-backed"]?.if ?? "").toContain("docs-only");
     expect(bazelWeb.jobs["web-test-shard"]?.if ?? "").toContain("docs-only");
-    expect(web.jobs.lint).toBeUndefined();
     expect(bazelWeb.jobs["web-lint"]?.if ?? "").not.toContain("docs-only");
     expect(bazelWeb.jobs["web-build"]?.if ?? "").toContain("docs-only");
   });

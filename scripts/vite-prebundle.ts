@@ -94,7 +94,7 @@ export function prebundledDeps(packageDir: string): { entries: string[]; include
  * belongs in `PREBUNDLED` (or whose importer belongs in the scanned `entries`). Vite's own optimiser
  * messages are copied out too, so a scan that failed outright shows up as well.
  *
- * Lines go to stderr and, when `VITE_PREBUNDLE_LOG_DIR` is set (CI sets it), are appended to
+ * Lines go to stderr and, when `VITE_PREBUNDLE_LOG_DIR` is set, are appended to
  * `<dir>/<package>.log`, so they survive however the dev server's output is captured. It only
  * observes: nothing is retried, held back or failed because of it.
  */

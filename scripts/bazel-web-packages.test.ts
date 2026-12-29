@@ -76,6 +76,7 @@ describe("Web lint", () => {
     const names = (file: string) => Object.values((Bun.YAML.parse(text(`.github/workflows/${file}`)) as { jobs: Record<string, { name?: string }> }).jobs).map((job) => job.name);
 
     expect(names("bazel-web.yml")).toContain("Web lint");
-    expect(names("web.yml")).not.toContain("Web lint");
+    const others = readdirSync(join(ROOT, ".github/workflows")).filter((file) => file !== "bazel-web.yml");
+    expect(others.flatMap(names)).not.toContain("Web lint");
   });
 });

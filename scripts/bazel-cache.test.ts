@@ -60,6 +60,38 @@ describe("the retention of compiled results", () => {
     });
   });
 
+  describe("an entry of the web checks, whose key holds a hash of the Bazel module and version", () => {
+    const web = (hash: string, rest: string) => `bazel-changed-web-v1-Linux-X64-${hash.repeat(64)}-${rest}`;
+    // Given: master moved from hash `a` to hash `b` at 11:00, for the unsharded job and for shard 1
+    const caches = [
+      entry(1, web("a", "master-10-1"), MASTER, "2026-12-27T10:00:00Z"),
+      entry(2, web("b", "master-20-1"), MASTER, "2026-12-27T11:00:00Z"),
+      entry(3, web("a", "shard-1-master-10-1"), MASTER, "2026-12-27T10:00:00Z"),
+      entry(4, web("b", "shard-1-master-20-1"), MASTER, "2026-12-27T11:00:00Z"),
+      // no newer one of its family: another shard, another host
+      entry(5, web("a", "shard-2-master-10-1"), MASTER, "2026-12-27T10:00:00Z"),
+      entry(6, web("a", "master-10-1").replace("X64", "ARM64"), MASTER, "2026-12-27T10:00:00Z"),
+      entry(7, web("a", "pr-7-30-1"), pull(7), "2026-12-27T09:00:00Z"),
+      entry(8, web("b", "pr-7-40-1"), pull(7), "2026-12-27T12:00:00Z"),
+    ];
+    const deleted = (pullRequestRunSince?: string) =>
+      resultsToDelete(caches, { openPullRequests: [7], branches: [MASTER], pullRequestRunSince: pullRequestRunSince === undefined ? undefined : Date.parse(pullRequestRunSince) }).map(({ id }) => id).sort();
+
+    test("goes once master has one of its family under a newer hash", () => {
+      expect(deleted()).toEqual([1, 3]);
+    });
+
+    test("stays while a pull request's run is going that may have started from it", () => {
+      expect(deleted("2026-12-27T10:30:00Z")).toEqual([]);
+    });
+
+    test("goes before the entries of pull requests when the caches are too large", () => {
+      const doomed = overTheLimit(caches, { limit: 6 * 3 * GIB, isRunning: () => false });
+
+      expect(doomed.map(({ id }) => id).sort()).toEqual([1, 3]);
+    });
+  });
+
   test("keeps none of a pull request that is closed, and touches no other cache", () => {
     // Given
     const caches = [

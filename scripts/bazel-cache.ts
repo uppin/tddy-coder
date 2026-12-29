@@ -102,8 +102,18 @@ export function cachesToDelete(caches: CacheEntry[], options: { prefix: string; 
 /** `…-<run>-<attempt>`, the end of the key of an entry of compiled results. */
 const RUN = /-(\d+)-\d+$/;
 
-/** What an entry of compiled results holds, and whose it is: the entries of one line replace each other. */
-const lineOf = ({ key, ref }: CacheEntry) => `${ref} ${key.replace(RUN, "")}`;
+/** The hash of `MODULE.bazel` and `.bazelversion` in the key of an entry of the web checks, after os and arch. */
+const WEB_TOOLS_HASH = /^(bazel-changed-web-v1-[^-]+-[^-]+-)[0-9a-f]{64}-/;
+
+/**
+ * What an entry of compiled results holds, and whose it is: the entries of one line replace each other. On `master`
+ * the hash is not part of it: after a change of the hashed files nothing saves under the old hash again, so the newer
+ * hash's entry of the same os, arch and shard replaces the old one's.
+ */
+const lineOf = ({ key, ref }: CacheEntry) => {
+  const name = key.replace(RUN, "");
+  return `${ref} ${ref === MASTER_REF ? name.replace(WEB_TOOLS_HASH, "$1") : name}`;
+};
 
 const newestFirst = (caches: CacheEntry[]) => caches.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 

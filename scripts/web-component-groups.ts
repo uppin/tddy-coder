@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "./real-git";
-import { affectedPackages, COMPONENT_TEST_INPUTS, GLOBAL_INPUTS, readWorkspace } from "./web-affected";
+import { affectedPackages, COMPONENT_TEST_INPUTS, GLOBAL_INPUTS, readWorkspace } from "./web-workspace";
 
 /** Specs of one package that run in one Cypress process. */
 export type SpecGroup = { package: string; index: number; specs: string[] };

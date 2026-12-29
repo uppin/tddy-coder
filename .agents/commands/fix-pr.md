@@ -146,7 +146,8 @@ Do **not** `gh pr ready` to get a build — a PR is marked ready only after its 
 | `Rust lint` | `scripts/bazel-lint.sh` over everything |
 | `Rust build` | `scripts/bazel-bins.sh`: the shipped binaries, built with Bazel (`.github/workflows/ci.yml`) |
 | `Rust tests` | the Bazel test shards (`.github/workflows/bazel.yml`) |
-| `web / <package> tests` (seven, one per JS workspace package; each runs only when the PR affects its package) | that package's `bun install --frozen-lockfile`, its build, and its `test:ci` and `cypress:component:ci` |
+| `Web lint` · `Web build` · `Web tests` · `Web test shard i of 4` | the Bazel targets tagged `web` (`.github/workflows/bazel-web.yml`): type checks, the dashboard bundle and the Storybook, unit tests, component specs. A shard starts only when the PR reaches one of its packages. Not required |
+| `Web tests with Rust programs` | the web tests that start Rust programs (`.github/workflows/release-e2e.yml`), when the PR reaches them. Not required |
 
 `VM boot control` (`.github/workflows/vm-tests.yml`) also runs on PRs but is **not required** — treat
 a red one as a report, not a merge blocker, and say so.

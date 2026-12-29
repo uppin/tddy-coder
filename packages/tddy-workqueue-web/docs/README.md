@@ -44,4 +44,4 @@ Product behaviour: [docs/ft/coder/pr-stacking.md](../../../docs/ft/coder/pr-stac
 `test-utils/builders.ts`) and `bun run cypress:component` — 4 specs: the project stack view, the
 planned-PR list's Start-session flow, and the workflow chat's resume and presenter room. The
 drawer-driven planned-PR row specs live in `tddy-session-web` and open the stack view at its route.
-CI: `.github/workflows/web.yml` (`Web lint` typechecks it; the `Web tests` shards run its suites).
+CI: `.github/workflows/bazel-web.yml` (`Web lint` typechecks it; `Web tests` and its shards run its suites).

@@ -78,5 +78,5 @@ Product behaviour: [docs/ft/web/session-drawer.md](../../../docs/ft/web/session-
 
 `bun test src` — the helpers' suites, the seam rules and the boundary rule (builders and the
 `toContainSessionIdsInOrder` matcher in `test-utils/`) and `bun run cypress:component` — the runtime and
-terminal specs (#860), the inspector, agent and code-pane specs (#861) and the drawer-driven specs (#862). CI: `.github/workflows/web.yml` (`Web tests` shards run its suites; `Web lint`
+terminal specs (#860), the inspector, agent and code-pane specs (#861) and the drawer-driven specs (#862). CI: `.github/workflows/bazel-web.yml` (`Web tests` and its shards run its suites; `Web lint`
 excludes it until its moved drawer specs typecheck — `docs/dev/todo/2026-11-07-session-web-specs-do-not-typecheck.md`).

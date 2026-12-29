@@ -14,9 +14,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test src && bun run cypress:component",
-    "test:ci": "bun test src --reporter=junit --reporter-outfile=../../reports/junit/ui-web.xml",
-    "cypress:component": "CYPRESS_DISABLE_REACT_COMPILER=1 ELECTRON_EXTRA_LAUNCH_ARGS='--disable-gpu --no-sandbox' cypress run --component",
-    "cypress:component:ci": "bun run cypress:component -- --reporter junit --reporter-options 'mochaFile=../../reports/junit/ui-web-component-[hash].xml'"
+    "cypress:component": "CYPRESS_DISABLE_REACT_COMPILER=1 ELECTRON_EXTRA_LAUNCH_ARGS='--disable-gpu --no-sandbox' cypress run --component"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",

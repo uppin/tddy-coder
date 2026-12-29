@@ -284,7 +284,8 @@ jobs:
         run: >-
           ./dev bun test --timeout 30000
           ./scripts/automerge.test.ts
-          ./scripts/web-affected.test.ts
+          ./scripts/web-workspace.test.ts
+          ./scripts/web-is-on-bazel.test.ts
           ./scripts/web-workflows.test.ts
           ./scripts/web-bundle.test.ts
           ./scripts/bazel-web-packages.test.ts
@@ -300,7 +301,6 @@ jobs:
           ./scripts/linux-desktop-sysroot.test.ts
           ./scripts/libwebrtc-pin.test.ts
           ./scripts/linux-desktop-packages.test.ts
-          ./scripts/web-ci.test.ts
           ./scripts/cargo-free.test.ts
           ./scripts/cargo-lock.test.ts
           ./scripts/workspace-cargo-files.test.ts
