@@ -72,8 +72,8 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, b
       'for a in "$@"; do case "$a" in --*) ;; *) command="$a"; break ;; esac; done',
       `[ -f '${dir}'/"$command.out" ] && cat '${dir}'/"$command.out"`,
       `for a in "$@"; do case "$a" in --execution_log_json_file=*) [ -f '${dir}'/"$command.log" ] && cp '${dir}'/"$command.log" "\${a#*=}" ;; esac; done`,
-      // One process per answer, not per argument: a lint names thousands.
-      `while IFS=$'\\t' read -r argument text; do printf '%s\\n' "$@" | grep -qxF -- "$argument" && printf '%b\\n' "$text"; done < '${dir}/says'`,
+      // One process for all arguments and answers: a lint names thousands, and every call runs this.
+      `printf '%s\\n' "$@" | awk -F'\\t' 'NR == FNR { asked[$0]; next } $1 in asked { sub(/^[^\\t]*\\t/, ""); gsub(/\\\\n/, "\\n"); print }' - '${dir}/says'`,
       `printf '%s\\n' "$@" | grep -qxFf '${dir}/failing' && exit 1`,
       `[ -f '${dir}'/"$command.exit" ] && exit "$(cat '${dir}'/"$command.exit")"`,
       "exit 0",

@@ -106,39 +106,50 @@ members() {
   sed -n '/^members = \[/,/^\]/p' "$ROOT/Cargo.toml" | sed -n 's/^ *"\([^"]*\)",.*/\1/p'
 }
 
-# The crate roots cargo finds by convention beside a member's library and binaries, relative to it.
-roots_of() {
-  local file
-  for file in "$ROOT/$1"/{tests,benches,examples}/*.rs "$ROOT/$1/build.rs"; do
-    [[ ! -f "$file" ]] || printf '%s\n' "${file#"$ROOT/$1/"}"
+# The crate roots cargo finds by convention beside a member's library and binaries, one a line: the member,
+# a tab, and the file relative to it. The workspace has almost 200 members, so nothing here and below starts
+# a program for each of them.
+roots_by_member() {
+  local member file
+  for member in $(members); do
+    for file in "$ROOT/$member"/{tests,benches,examples}/*.rs "$ROOT/$member/build.rs"; do
+      [[ ! -f "$file" ]] || printf '%s\t%s\n' "$member" "${file#"$ROOT/$member/"}"
+    done
   done
 }
 
-# Those of every member, by absolute path.
+# The same, by absolute path.
 roots_outside_the_library() {
   local member file
-  for member in $(members); do
-    for file in $(roots_of "$member"); do printf '%s\n' "$ROOT/$member/$file"; done
-  done
+  while IFS=$'\t' read -r member file; do printf '%s\n' "$ROOT/$member/$file"; done < <(roots_by_member)
 }
 
 # Of those, the ones no Bazel target declares, so clippy never sees them: what the member's BUILD.bazel
 # lists as `excluded_tests`, and an example, bench or build script it does not name.
 uncovered_files() {
-  local member file build excluded
+  local member
   for member in $(members); do
     [[ -f "$ROOT/$member/BUILD.bazel" ]] || die "$member has no BUILD.bazel, so nothing in it is linted"
-    build="$(sed 's/#.*//' "$ROOT/$member/BUILD.bazel")"
-    excluded="$(awk '/excluded_tests *=/ { open = 1 } open { print } open && /\]/ { open = 0 }' <<<"$build")"
-    for file in $(roots_of "$member"); do
-      case "$file" in
-        tests/*) [[ "$excluded" == *"\"$file\""* ]] || continue ;;
-        build.rs) [[ "$build" != *"build_script = True"* && "$build" != *'"build.rs"'* ]] || continue ;;
-        *) [[ "$build" != *"\"$file\""* ]] || continue ;;
-      esac
-      printf '%s\n' "$member/$file"
-    done
   done
+  roots_by_member | ROOT="$ROOT" awk -F'\t' '
+    function read_build(member,    path, line, listing) {
+      build = excluded = ""
+      path = ENVIRON["ROOT"] "/" member "/BUILD.bazel"
+      while ((getline line < path) > 0) {
+        sub(/#.*/, "", line)
+        build = build line "\n"
+        if (line ~ /excluded_tests *=/) listing = 1
+        if (listing) excluded = excluded line "\n"
+        if (line ~ /\]/) listing = 0
+      }
+      close(path)
+    }
+    $1 != member { member = $1; read_build(member) }
+    { named = "\"" $2 "\"" }
+    $2 ~ /^tests\// { if (index(excluded, named)) print $1 "/" $2; next }
+    $2 == "build.rs" && index(build, "build_script = True") { next }
+    !index(build, named) { print $1 "/" $2 }
+  '
 }
 
 fix_format=false

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
@@ -375,17 +375,35 @@ function uncoveredFiles(script = SCRIPT): string[] {
   return listed.stdout.split("\n").filter((line) => line !== "");
 }
 
-/** The lint script of a workspace with one member, `packages/a`, that holds `files`. */
-function theLintOfAMemberWith(files: Record<string, string>): string {
+/** The lint script of a workspace whose `members`, by default `packages/a` alone, each hold `files`. */
+function theLintOfAMemberWith(files: Record<string, string>, members = ["packages/a"]): string {
   const tree = mkdtempSync(join(tmpdir(), "bazel-lint-"));
   const write = (path: string, text: string) => {
     mkdirSync(dirname(join(tree, path)), { recursive: true });
     writeFileSync(join(tree, path), text);
   };
-  write("Cargo.toml", 'members = [\n    "packages/a",\n]\n');
+  write("Cargo.toml", `members = [\n${members.map((member) => `    "${member}",\n`).join("")}]\n`);
   write("scripts/bazel-lint.sh", readFileSync(SCRIPT, "utf8"));
-  for (const [path, text] of Object.entries(files)) write(`packages/a/${path}`, text);
+  for (const member of members) {
+    for (const [path, text] of Object.entries(files)) write(`${member}/${path}`, text);
+  }
   return join(tree, "scripts/bazel-lint.sh");
+}
+
+/** How many programs `script` starts to list the files clippy cannot see. */
+function programsStartedToList(script: string): number {
+  const bin = mkdtempSync(join(tmpdir(), "bazel-lint-bin-"));
+  const started = join(bin, "started");
+  writeFileSync(started, "");
+  for (const program of ["awk", "cat", "grep", "sed", "sort", "tr"]) {
+    const shim = join(bin, program);
+    writeFileSync(shim, `#!/bin/sh\necho ${program} >> '${started}'\nexec '${Bun.which(program)}' "$@"\n`);
+    chmodSync(shim, 0o755);
+  }
+  const bazel = aFakeBazel();
+  const listed = runLint(script, { ...bazel, env: { ...bazel.env, PATH: `${bin}:${process.env.PATH}` } }, ["--list-uncovered"]);
+  expect(listed.status).toBe(0);
+  return readFileSync(started, "utf8").split("\n").length - 1;
 }
 
 describe("the files clippy cannot see", () => {
@@ -410,6 +428,21 @@ describe("the files clippy cannot see", () => {
       "packages/a/tests/left_out.rs",
     ]);
   });
+
+  // The workspace has almost 200 members. A few programs for each take seconds on a busy host.
+  test("are found without starting a program for each member", () => {
+    // Given
+    const files = { "BUILD.bazel": 'tddy_rust_crate(\n    name = "a",\n)\n', "tests/on_bazel.rs": "", "build.rs": "" };
+    const twenty = Array.from({ length: 20 }, (_, i) => `packages/m${i}`);
+
+    // When
+    const ofOne = programsStartedToList(theLintOfAMemberWith(files));
+    const ofTwenty = programsStartedToList(theLintOfAMemberWith(files, twenty));
+
+    // Then
+    expect(ofOne).toBeGreaterThan(0);
+    expect(ofTwenty).toBe(ofOne);
+  });
 });
 
 describe("the canaries", () => {
@@ -422,6 +455,22 @@ describe("the canaries", () => {
     expect([...LABELS].sort()).toEqual(declared.sort());
   });
 });
+
+/** A crate's root file and the files of its modules, however deep, by path in the repository. */
+function sourcesOf(root: string): string[] {
+  const sources: string[] = [];
+  const visit = (file: string, modulesIn: string) => {
+    sources.push(file);
+    for (const [, path, name] of read(file).matchAll(/^(?:#\[path = "([^"]+)"\]\s*)?(?:pub(?:\([^)]*\))? )?mod (\w+);/gm)) {
+      const candidates = path ? [join(dirname(file), path)] : [join(modulesIn, `${name}.rs`), join(modulesIn, name, "mod.rs")];
+      const found = candidates.find((candidate) => existsSync(join(ROOT, candidate)));
+      if (!found) throw new Error(`${file}: no file for its module ${name}`);
+      visit(found, path || found.endsWith("/mod.rs") ? dirname(found) : join(modulesIn, name));
+    }
+  };
+  visit(root, dirname(root));
+  return sources;
+}
 
 describe("what would leave a target unlinted", () => {
   const bazelFiles = () =>
@@ -438,7 +487,7 @@ describe("what would leave a target unlinted", () => {
     expect(bazelFiles().filter((path) => skippingTag.test(read(path)))).toEqual([]);
   });
 
-  test("a binary whose own file holds tests has a target that compiles them", () => {
+  test("a binary that holds tests, in its own file or in a module of it, has a target that compiles them", () => {
     // Given
     const untested: string[] = [];
     for (const file of bazelFiles().filter((path) => path.endsWith("BUILD.bazel"))) {
@@ -446,7 +495,7 @@ describe("what would leave a target unlinted", () => {
       const named = /bin_unit_tests *= *\[([^\]]*)\]/.exec(build)?.[1] ?? "";
       for (const [, bins] of build.matchAll(/\bbins *= *\{([^}]*)\}/g)) {
         for (const [, name, source] of bins.matchAll(/"([^"]+)": *"([^"]+)"/g)) {
-          const holdsTests = /^\s*#\[cfg\((all\()?test\b/m.test(read(join(dirname(file), source)));
+          const holdsTests = sourcesOf(join(dirname(file), source)).some((path) => /^\s*#\[cfg\((all\()?test\b/m.test(read(path)));
           if (holdsTests && !named.includes(`"${name}"`)) untested.push(`${dirname(file)}: ${name}`);
         }
       }
