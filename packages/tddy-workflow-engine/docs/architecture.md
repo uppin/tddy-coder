@@ -7,7 +7,7 @@ transitions through the controller, caches actions, and chooses the goal a conti
 resumes at.
 
 Workspace dependencies: `tddy-workflow`, `tddy-graph`, `tddy-session-store`, the changeset store's
-`:api`, `tddy-toolcall`, `tddy-agent-backend`. The graph primitives (`Task`, `Context`, `Graph`,
+`:api`, the `:api`s of `tddy-toolcall` and `tddy-agent-backend`. The graph primitives (`Task`, `Context`, `Graph`,
 `FlowRunner`, `SessionStorage`, `RunnerHooks`) physically live in `tddy-graph`; `workflow::{context,
 graph, hooks, runner, session, task}` are inline re-export modules over it, and
 `workflow::task` also re-exports `BackendInvokeTask`.

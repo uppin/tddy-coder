@@ -6,7 +6,7 @@ The presenter (MVP): application state and workflow orchestration behind every v
 post-workflow elicitation that follows a run. Session token usage is not here: the daemon streams
 it (`ActivityService.StreamSessionUsage`, `tddy-session-activity`). The top of the carved stack; it depends on every crate beneath it (`tddy-workflow`, `tddy-log`,
 `tddy-agent-skills`, `tddy-session-store`, the changeset store's `:api`, `tddy-session-worktree`,
-`tddy-toolcall`, `tddy-agent-backend`, `tddy-workflow-engine`).
+the `:api`s of `tddy-toolcall` and `tddy-agent-backend`, `tddy-workflow-engine`).
 
 `tddy-core` re-exports this crate whole (`pub use tddy_presenter::*;`), so every `tddy_core::{presenter, post_workflow}::…` path consumers name resolves unchanged. New code should name `tddy_presenter` directly.
 The `cfg(test)` `test_support` module lives here, beside the one presenter unit test that uses it.

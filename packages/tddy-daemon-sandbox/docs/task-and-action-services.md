@@ -132,7 +132,7 @@ On a macOS developer host:
 
 - `action_sandbox_acceptance::sandboxed_bash_pty_action_streams_output` does not finish, so a local
   run skips it (`--skip sandboxed_bash_pty_action_streams_output`).
-- `tests/sandbox_stdio_seatbelt_acceptance.rs` (`#![cfg(target_os = "macos")]`) does not compile:
+- `whole/wiring-tests/tests/sandbox_stdio_seatbelt_acceptance.rs` (`#![cfg(target_os = "macos")]`) does not compile:
   three `E0425`, `SandboxHandle` not imported. Linux CI never builds it, so a macOS run excludes that
   binary.
 - `sandbox_session_stdio_acceptance::real_daemon_session_drives_a_seatbelt_jailed_sandbox_runner_entirely_over_stdio`
