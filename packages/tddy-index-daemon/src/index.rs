@@ -246,8 +246,8 @@ impl WorkspaceIndex {
         .expect("flushing the plans does not panic")
     }
 
-    #[must_use]
     /// The filesystem port this index runs its file I/O through.
+    #[must_use]
     pub fn fs(&self) -> &dyn tddy_fs_contract::Fs {
         &*self.fs
     }
