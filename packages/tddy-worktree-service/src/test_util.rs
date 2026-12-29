@@ -89,14 +89,18 @@ pub fn test_service(
     tddy_data_dir: PathBuf,
     os_user: &str,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
 ) -> WorktreeServiceImpl {
     WorktreeServiceImpl::new(
         git,
         test_config_for_os_user(os_user),
         tddy_data_dir,
         test_user_resolver(),
-        fs,
-        Arc::new(TestDataDir),
+        crate::WorktreeHostPorts {
+            fs,
+            projects,
+            user_dirs: Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
 }

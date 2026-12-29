@@ -86,7 +86,7 @@ pub(crate) async fn require_tmux_on_the_target(shell: &dyn RemoteShell) -> Resul
 /// with an `origin`: a project that is not registered refuses the start at its worktree step, and
 /// a repo without an `origin` has no remote for git to reach.
 pub(crate) async fn the_git_url_of_a_target_start(
-    fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn tddy_projects::project_storage::ProjectStore,
     tddy_data_dir: &Path,
     req: &StartSessionRequest,
     os_user: &str,
@@ -101,7 +101,7 @@ pub(crate) async fn the_git_url_of_a_target_start(
         return None;
     }
     tddy_session_split::service_util::find_registered_project(
-        fs,
+        projects,
         tddy_data_dir,
         os_user,
         project_id,
@@ -303,7 +303,7 @@ impl LaunchSessions {
             return Ok(());
         };
         let Some(git_url) = the_git_url_of_a_target_start(
-            &*self.fs,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             &self.tddy_data_dir,
             req,
             os_user,

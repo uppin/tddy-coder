@@ -41,7 +41,6 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-task-idle = { path = "../tddy-task/idle" }
 tokio-stream = "0.1"
 tddy-service-interface = { path = "../tddy-service-interface" }
-tddy-projects = { path = "../tddy-projects" }
 # The port a pack verb on a remote checkout is streamed through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 # `SessionRooms`: the port a removal closes the checkout's rooms through.

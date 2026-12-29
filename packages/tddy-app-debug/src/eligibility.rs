@@ -7,6 +7,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use tddy_projects_api::api::ProjectStore;
+
 /// One project as eligibility reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectRef {
@@ -26,8 +28,8 @@ pub trait ProjectSource: Send + Sync {
 
 /// The production source: every mapped OS user's `projects.yaml` under this daemon's data dir.
 pub struct RegistryProjectSource {
-    /// The filesystem the registries are read through.
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The registries are read through this port.
+    store: Arc<dyn ProjectStore>,
     tddy_data_dir: Option<PathBuf>,
     users: tddy_daemon_kernel_config::LiveUsers,
     /// The per-user path layout (`#flat-ports` p10): the kernel's real resolver, built and
@@ -38,13 +40,13 @@ pub struct RegistryProjectSource {
 impl RegistryProjectSource {
     #[must_use]
     pub fn new(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        store: Arc<dyn ProjectStore>,
         tddy_data_dir: Option<PathBuf>,
         users: tddy_daemon_kernel_config::LiveUsers,
         user_dirs: std::sync::Arc<dyn tddy_daemon_kernel_api::api::UserDirs>,
     ) -> Self {
         Self {
-            fs,
+            store,
             tddy_data_dir,
             users,
             user_dirs,
@@ -67,18 +69,17 @@ impl ProjectSource for RegistryProjectSource {
             if !read_dirs.insert(projects_dir.clone()) {
                 continue;
             }
-            let rows =
-                match tddy_projects::project_storage::read_projects_on(&*self.fs, &projects_dir) {
-                    Ok(rows) => rows,
-                    Err(e) => {
-                        log::warn!(
+            let rows = match self.store.read_projects(&projects_dir) {
+                Ok(rows) => rows,
+                Err(e) => {
+                    log::warn!(
                         "app debug eligibility: the project registry at {} is unreadable, so none \
                          of its projects count: {e}",
                         projects_dir.display()
                     );
-                        continue;
-                    }
-                };
+                    continue;
+                }
+            };
             projects.extend(rows.into_iter().map(|row| ProjectRef {
                 project_id: row.project_id,
                 name: row.name,
@@ -175,6 +176,7 @@ impl Eligibility {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_projects_api::api::ProjectData;
 
     /// The user-dir layout the tests hand the sources: the config dir is the single source of
     /// truth, exactly as the kernel's real resolver answers, and the per-user fallbacks the tests
@@ -253,18 +255,78 @@ mod tests {
         );
     }
 
-    /// Writes a `projects.yaml` holding one project under `<data_dir>/projects/`.
-    fn a_registry_with_one_project(data_dir: &std::path::Path, project_id: &str, git_url: &str) {
-        let projects_dir = data_dir.join("projects");
-        std::fs::create_dir_all(&projects_dir).expect("create the projects dir");
-        std::fs::write(
-            projects_dir.join("projects.yaml"),
-            format!(
-                "projects:\n  - project_id: {project_id}\n    name: {project_id}\n    \
-                 git_url: {git_url}\n    main_repo_path: /work/{project_id}\n"
-            ),
-        )
-        .expect("write projects.yaml");
+    /// The registries the tests hand the source, keyed by projects directory.
+    #[derive(Default)]
+    struct Registries(std::collections::HashMap<PathBuf, Vec<ProjectData>>);
+
+    impl ProjectStore for Registries {
+        fn find_project(
+            &self,
+            _projects_dir: &std::path::Path,
+            _project_id: &str,
+        ) -> anyhow::Result<Option<ProjectData>> {
+            unimplemented!("eligibility reads whole registries")
+        }
+
+        fn find_project_by_ref(
+            &self,
+            _projects_dir: &std::path::Path,
+            _project_ref: &str,
+        ) -> anyhow::Result<Option<ProjectData>> {
+            unimplemented!("eligibility reads whole registries")
+        }
+
+        fn read_projects(
+            &self,
+            projects_dir: &std::path::Path,
+        ) -> anyhow::Result<Vec<ProjectData>> {
+            Ok(self.0.get(projects_dir).cloned().unwrap_or_default())
+        }
+
+        fn main_repo_path_for_host(
+            &self,
+            _projects_dir: &std::path::Path,
+            _project_id: &str,
+            _host_key: &str,
+        ) -> anyhow::Result<Option<String>> {
+            unimplemented!("eligibility reads no checkout path")
+        }
+
+        fn effective_remote_name_for_project(
+            &self,
+            _git: &tddy_projects_api::api::GitProgram,
+            _projects_dir: &std::path::Path,
+            _project_id: &str,
+            _repo_root: &std::path::Path,
+        ) -> anyhow::Result<String> {
+            unimplemented!("eligibility runs no git")
+        }
+    }
+
+    /// Registers one project under `<data_dir>/projects/`.
+    fn a_registry_with_one_project(
+        registries: &mut Registries,
+        data_dir: &std::path::Path,
+        project_id: &str,
+        git_url: &str,
+    ) {
+        registries.0.insert(
+            data_dir.join("projects"),
+            vec![ProjectData {
+                project_id: project_id.to_string(),
+                name: project_id.to_string(),
+                git_url: git_url.to_string(),
+                main_repo_path: format!("/work/{project_id}"),
+                main_branch_ref: None,
+                remote_name: None,
+                host_repo_paths: Default::default(),
+                accounts: Vec::new(),
+                local_gh: false,
+                home_session_id: None,
+                orchestrator_defaults: None,
+                lifecycle: Default::default(),
+            }],
+        );
     }
 
     // Restated from the planned `a_peers_project_never_makes_this_daemon_eligible` (operator,
@@ -277,14 +339,21 @@ mod tests {
         // with a second one on the same remote
         let this_daemon = tempfile::tempdir().expect("this daemon's data dir");
         let a_peer = tempfile::tempdir().expect("a peer daemon's data dir");
+        let mut registries = Registries::default();
         a_registry_with_one_project(
+            &mut registries,
             this_daemon.path(),
             "local",
             "git@github.com:uppin/tddy-coder.git",
         );
-        a_registry_with_one_project(a_peer.path(), "peer", "git@github.com:uppin/tddy-coder.git");
+        a_registry_with_one_project(
+            &mut registries,
+            a_peer.path(),
+            "peer",
+            "git@github.com:uppin/tddy-coder.git",
+        );
         let source = RegistryProjectSource::new(
-            tddy_fs_testing::disk_fs(),
+            Arc::new(registries),
             Some(this_daemon.path().to_path_buf()),
             tddy_daemon_kernel_config::LiveUsers::new(vec![
                 tddy_daemon_kernel_config::UserMapping {

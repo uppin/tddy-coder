@@ -8,7 +8,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_projects::project_storage;
+use tddy_projects_api::api::ProjectStore;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 use tddy_session_activity::session_deletion::{
@@ -28,7 +28,7 @@ pub async fn delete_session_directory_via_shell(
     shell: &dyn RemoteShell,
     sessions_base: &Path,
     session_id: &str,
-    projects_dir: Option<&Path>,
+    projects: Option<(&dyn ProjectStore, &Path)>,
     agents: Option<&CodingAgentRegistry>,
 ) -> Result<(), Status> {
     let session_id = session_id.trim();
@@ -52,9 +52,9 @@ pub async fn delete_session_directory_via_shell(
         .and_then(|m| m.repo_path.clone())
         .filter(|worktree| records_its_own_worktree(fs, &session_dir, Path::new(worktree)));
 
-    let repo_root = projects_dir
+    let repo_root = projects
         .zip(metadata.as_ref().map(|m| m.project_id.as_str()))
-        .and_then(|(pd, pid)| project_storage::find_project_on(fs, pd, pid).ok().flatten())
+        .and_then(|((store, pd), pid)| store.find_project(pd, pid).ok().flatten())
         .map(|project| project.main_repo_path);
 
     let in_session_dir_worktree = session_worktree
@@ -126,7 +126,7 @@ pub async fn delete_session_directory_as_user(
     os_user: &str,
     sessions_base: &Path,
     session_id: &str,
-    projects_dir: Option<&Path>,
+    projects: Option<(&dyn ProjectStore, &Path)>,
     agents: Option<&CodingAgentRegistry>,
 ) -> Result<(), Status> {
     match supervised_shell_for_user(fs, os_user) {
@@ -136,7 +136,7 @@ pub async fn delete_session_directory_as_user(
                 &shell,
                 sessions_base,
                 session_id,
-                projects_dir,
+                projects,
                 agents,
             )
             .await
@@ -146,7 +146,7 @@ pub async fn delete_session_directory_as_user(
             &**fs,
             sessions_base,
             session_id,
-            projects_dir,
+            projects,
             agents,
         ),
     }

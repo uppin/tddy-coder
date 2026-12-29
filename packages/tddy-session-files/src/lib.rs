@@ -76,3 +76,5 @@ pub use host_documents::{contained_in_scope_root_on, validate_relative_path};
 
 #[cfg(all(test, unix))]
 mod service_tests;
+#[cfg(all(test, unix))]
+mod test_projects;

@@ -1,13 +1,15 @@
 //! ConnectionService worktree RPCs (`ListWorktreesForProject`, `RemoveWorktree`).
 
+mod in_memory_projects;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_projects_api::api::ProjectData;
 use tddy_rpc::Code;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::worktree::*;
-use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;
@@ -46,8 +48,11 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
         config,
         tddy_data_dir,
         user_resolver,
-        tddy_fs_testing::disk_fs(),
-        std::sync::Arc::new(TestDataDir),
+        tddy_worktree_service::WorktreeHostPorts {
+            fs: tddy_fs_testing::disk_fs(),
+            projects: in_memory_projects::shared(),
+            user_dirs: std::sync::Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
 }
@@ -187,7 +192,7 @@ async fn list_worktrees_refresh_returns_git_worktree_rows() {
         lifecycle: Default::default(),
     };
 
-    project_storage::add_project_on(&tddy_fs_testing::DiskFs, &projects_dir, project).unwrap();
+    in_memory_projects::shared().add(&projects_dir, project);
 
     // When
     let res = service
@@ -280,8 +285,7 @@ async fn clean_worktree_primary_is_failed_precondition() {
     let main_repo_path = repo.canonicalize().unwrap();
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project_on(
-        &tddy_fs_testing::DiskFs,
+    in_memory_projects::shared().add(
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -297,8 +301,7 @@ async fn clean_worktree_primary_is_failed_precondition() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         },
-    )
-    .unwrap();
+    );
 
     // When the primary worktree path is passed to CleanWorktree
     let err = service
@@ -357,8 +360,7 @@ async fn clean_worktree_clears_secondary_and_invalidates_cache() {
 
     let main_repo_path = repo.canonicalize().unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project_on(
-        &tddy_fs_testing::DiskFs,
+    in_memory_projects::shared().add(
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -374,8 +376,7 @@ async fn clean_worktree_clears_secondary_and_invalidates_cache() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         },
-    )
-    .unwrap();
+    );
 
     // Populate the stats cache via a refreshing list.
     service
@@ -473,8 +474,7 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
     let main_repo_path = repo.canonicalize().unwrap();
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project_on(
-        &tddy_fs_testing::DiskFs,
+    in_memory_projects::shared().add(
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -490,8 +490,7 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         },
-    )
-    .unwrap();
+    );
 
     let session_id = "restore-sess-1";
     let session_dir = data_dir.path().join("sessions").join(session_id);

@@ -13,6 +13,8 @@
 #[allow(dead_code)]
 mod remote_git_livekit_support;
 
+mod in_memory_projects;
+
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};

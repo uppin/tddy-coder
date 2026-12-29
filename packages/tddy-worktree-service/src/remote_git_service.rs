@@ -31,6 +31,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tokio::sync::{mpsc, oneshot, Mutex, OwnedSemaphorePermit, Semaphore};
 
+use tddy_projects_api::api::ProjectStore;
 use tddy_remote_shell_api::api::SshShells;
 use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
@@ -180,6 +181,7 @@ pub struct RemoteGitServiceImpl {
     projects_dir_resolver: ProjectsDirResolver,
     config: Arc<DaemonConfig>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    projects: Arc<dyn ProjectStore>,
     pack_execution_resolver: PackExecutionResolver,
     pack_spawner: Arc<dyn PackSpawner>,
     held_sessions: Arc<dyn tddy_daemon_kernel_api::api::live_sessions::HeldSessions>,
@@ -194,6 +196,15 @@ struct AdmittedGitStream {
     slot: GitStreamSlot,
 }
 
+/// What the daemon that hosts the service gives it to reach its host, for the SSH-backed
+/// constructor. One struct rather than three more positional arguments because
+/// [`RemoteGitServiceImpl::new_with_pack_execution_resolver`] would otherwise take eight.
+pub struct RemoteGitHostPorts {
+    pub ssh_shells: Arc<dyn SshShells>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub projects: Arc<dyn ProjectStore>,
+}
+
 impl RemoteGitServiceImpl {
     pub fn new(
         git: GitProgram,
@@ -201,6 +212,7 @@ impl RemoteGitServiceImpl {
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        projects: Arc<dyn ProjectStore>,
     ) -> Self {
         Self::assemble(
             RealPackSpawner {
@@ -212,6 +224,7 @@ impl RemoteGitServiceImpl {
             config,
             local_only_pack_execution_resolver(),
             fs,
+            projects,
         )
     }
 
@@ -221,9 +234,13 @@ impl RemoteGitServiceImpl {
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
         pack_execution_resolver: PackExecutionResolver,
-        ssh_shells: Arc<dyn SshShells>,
-        fs: Arc<dyn tddy_fs_contract::Fs>,
+        ports: RemoteGitHostPorts,
     ) -> Self {
+        let RemoteGitHostPorts {
+            ssh_shells,
+            fs,
+            projects,
+        } = ports;
         Self::assemble(
             RealPackSpawner {
                 git,
@@ -234,6 +251,7 @@ impl RemoteGitServiceImpl {
             config,
             pack_execution_resolver,
             fs,
+            projects,
         )
     }
 
@@ -244,12 +262,14 @@ impl RemoteGitServiceImpl {
         config: Arc<DaemonConfig>,
         pack_execution_resolver: PackExecutionResolver,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        projects: Arc<dyn ProjectStore>,
     ) -> Self {
         Self {
             user_resolver,
             projects_dir_resolver,
             config,
             fs,
+            projects,
             pack_execution_resolver,
             pack_spawner: Arc::new(pack_spawner),
             held_sessions: Arc::new(tddy_daemon_kernel_api::api::live_sessions::NoHeldSessions),
@@ -291,7 +311,8 @@ impl RemoteGitServiceImpl {
                 "cannot resolve the project registry of os_user '{os_user}'"
             ))
         })?;
-        let repo_path = resolve_project_repo(self.fs.as_ref(), &projects_dir, &open.project_ref)?;
+        let repo_path =
+            resolve_project_repo(self.projects.as_ref(), &projects_dir, &open.project_ref)?;
         let verb = resolve_git_verb(&open.verb)?;
         Ok(AuthorizedGitRequest {
             github_user,

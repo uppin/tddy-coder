@@ -320,6 +320,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
     let split_rooms = Arc::new(RecordedSplitRooms::default());
     let rest_of_the_host = Arc::new(TheRestOfTheHost);
     let split = SplitSessions {
+        projects: Arc::new(NoProjects),
         git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         fs: tddy_fs_testing::disk_fs(),
         sandbox_ports: tddy_sandbox_testing::a_sandbox_ports(),
@@ -454,6 +455,53 @@ fn a_toolchain_holding_tddy_tools() -> tempfile::TempDir {
     toolchain
 }
 
+/// A project registry nothing here reads.
+struct NoProjects;
+
+impl tddy_projects_api::api::ProjectStore for NoProjects {
+    fn find_project(
+        &self,
+        _projects_dir: &std::path::Path,
+        _project_id: &str,
+    ) -> anyhow::Result<Option<tddy_projects_api::api::ProjectData>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn find_project_by_ref(
+        &self,
+        _projects_dir: &std::path::Path,
+        _project_ref: &str,
+    ) -> anyhow::Result<Option<tddy_projects_api::api::ProjectData>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn read_projects(
+        &self,
+        _projects_dir: &std::path::Path,
+    ) -> anyhow::Result<Vec<tddy_projects_api::api::ProjectData>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn main_repo_path_for_host(
+        &self,
+        _projects_dir: &std::path::Path,
+        _project_id: &str,
+        _host_key: &str,
+    ) -> anyhow::Result<Option<String>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn effective_remote_name_for_project(
+        &self,
+        _git: &tddy_projects_api::api::GitProgram,
+        _projects_dir: &std::path::Path,
+        _project_id: &str,
+        _repo_root: &std::path::Path,
+    ) -> anyhow::Result<String> {
+        unimplemented!("these tests read no project")
+    }
+}
+
 /// The agent topic as a host with no room integration and no agents builds it.
 fn an_agent_roster_with_nothing_attached(
     config: DaemonConfig,
@@ -463,6 +511,8 @@ fn an_agent_roster_with_nothing_attached(
 ) -> AgentRoster {
     let clones = Arc::new(SessionAgentCloneStore::new());
     AgentRoster {
+        projects: Arc::new(NoProjects),
+        remote_git_repo_path: "tddy-remote-git-repo".to_string(),
         fs: tddy_fs_testing::disk_fs(),
         config,
         tddy_data_dir: data_dir.to_path_buf(),

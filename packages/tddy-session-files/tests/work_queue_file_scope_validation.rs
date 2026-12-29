@@ -9,6 +9,8 @@
 //! the root the scope resolves to; the cross-host fetch through the RPC is pinned by the spawn
 //! acceptance tests.
 
+mod no_projects;
+
 use std::path::Path;
 
 use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
@@ -117,6 +119,7 @@ fn resolves_under_the_owning_sessions_work_queue_files_directory() {
             os_user: std::env::var("USER").expect("USER").as_str(),
             tddy_data_dir: data.path(),
             staging_base_dir: Path::new("/nonexistent-staging-base"),
+            projects: &no_projects::NoProjects,
         },
         HostDocumentScope::WorkQueueFile,
         OWNER_SESSION,
@@ -152,6 +155,7 @@ fn a_file_outside_the_scope_root_is_refused_even_when_it_exists() {
             os_user: std::env::var("USER").expect("USER").as_str(),
             tddy_data_dir: data.path(),
             staging_base_dir: Path::new("/nonexistent-staging-base"),
+            projects: &no_projects::NoProjects,
         },
         HostDocumentScope::WorkQueueFile,
         OWNER_SESSION,

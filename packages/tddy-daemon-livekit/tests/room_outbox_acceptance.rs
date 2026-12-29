@@ -60,7 +60,7 @@ impl OutboxPublisher for ARoomPublisher {
             .lock()
             .unwrap()
             .push(String::from_utf8_lossy(payload).to_string());
-        self.sent_signal.notify_waiters();
+        self.sent_signal.notify_one();
         Ok(())
     }
 }

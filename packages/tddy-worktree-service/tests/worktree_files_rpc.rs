@@ -4,13 +4,15 @@
 //! `.git`-excluded), size-capped UTF-8 reads, worktree-list validation, and traversal/auth
 //! rejection. Handlers are not implemented yet.
 
+mod in_memory_projects;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_projects_api::api::ProjectData;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::worktree::*;
-use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;
@@ -51,8 +53,11 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
         config,
         tddy_data_dir,
         user_resolver,
-        tddy_fs_testing::disk_fs(),
-        std::sync::Arc::new(TestDataDir),
+        tddy_worktree_service::WorktreeHostPorts {
+            fs: tddy_fs_testing::disk_fs(),
+            projects: in_memory_projects::shared(),
+            user_dirs: std::sync::Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
 }
@@ -131,8 +136,7 @@ fn a_project_with_worktree(os_user: &str) -> Fixture {
 
     let main_repo_path = repo.canonicalize().unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project_on(
-        &tddy_fs_testing::DiskFs,
+    in_memory_projects::shared().add(
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -148,8 +152,7 @@ fn a_project_with_worktree(os_user: &str) -> Fixture {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         },
-    )
-    .unwrap();
+    );
 
     Fixture {
         service,

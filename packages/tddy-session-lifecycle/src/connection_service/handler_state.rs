@@ -181,6 +181,15 @@ impl DaemonSessionHost {
         }
     }
 
+    /// The project registry this host keeps on its filesystem.
+    pub(crate) fn project_store(
+        &self,
+    ) -> std::sync::Arc<tddy_projects::project_storage::FileProjectStore> {
+        std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+            std::sync::Arc::clone(&self.fs),
+        ))
+    }
+
     /// The same fields, owned, plus this host's callbacks: the handle the agent topic's methods
     /// live on, for the places a borrowed state cannot go (a task, a `'static` closure).
     ///
@@ -190,6 +199,8 @@ impl DaemonSessionHost {
         AgentRoster {
             git: git_resolver(),
             fs: std::sync::Arc::clone(&self.fs),
+            projects: self.project_store(),
+            remote_git_repo_path: tddy_projects::project_provision::resolve_remote_git_repo_path(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_resolver: self.user_resolver.clone(),
@@ -220,6 +231,7 @@ impl DaemonSessionHost {
         SplitSessions {
             git: git_resolver(),
             fs: std::sync::Arc::clone(&self.fs),
+            projects: self.project_store(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),

@@ -2,6 +2,8 @@
 //! against a scripted GitHub. These exercise n2's inbox behaviour on purpose — reading through it is
 //! the point — so they go green once n2 is green.
 
+mod in_memory_projects;
+
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -318,6 +320,7 @@ async fn the_stream_sends_the_view_of_the_pr_on_the_sessions_branch() {
         data_dir.path().to_path_buf(),
         &current_os_user(),
         tddy_fs_testing::disk_fs(),
+        in_memory_projects::shared(),
     );
     service.attach_pull_requests(Arc::new(ProjectsOfAcmeApp(an_inbox_over(&github))));
 

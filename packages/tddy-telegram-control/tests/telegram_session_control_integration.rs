@@ -19,7 +19,7 @@ use tddy_core::changeset::{
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
-use tddy_projects::project_storage::{self, ProjectData};
+use tddy_session_lifecycle::project_storage::{self, ProjectData};
 use tddy_telegram_control::telegram_session_control::{
     map_elicitation_callback_to_presenter_input, parent_candidates_page_for_chain_picker,
     read_changeset_routing_snapshot_on, ChainWorkflowCommand, StartWorkflowCommand,

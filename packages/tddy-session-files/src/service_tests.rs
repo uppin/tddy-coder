@@ -94,6 +94,7 @@ impl AHost {
                 let ports = tddy_sandbox_testing::a_sandbox_ports();
                 ports.context_tree
             },
+            projects: Arc::new(crate::test_projects::Projects::default()),
         }
     }
 
@@ -386,6 +387,7 @@ fn refuses_a_staged_file_whose_upload_never_completed() {
             os_user: OS_USER,
             tddy_data_dir: &host.tddy_data_dir,
             staging_base_dir: &host.staging_base_dir,
+            projects: &crate::test_projects::Projects(Vec::new()),
         },
         HostDocumentScope::StagedAttachment,
         "",
@@ -421,6 +423,7 @@ fn serves_a_staged_file_once_its_upload_completed() {
             os_user: OS_USER,
             tddy_data_dir: &host.tddy_data_dir,
             staging_base_dir: &host.staging_base_dir,
+            projects: &crate::test_projects::Projects(Vec::new()),
         },
         HostDocumentScope::StagedAttachment,
         "",

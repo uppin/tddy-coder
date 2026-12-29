@@ -60,7 +60,7 @@ pub trait SessionListing: Send + Sync {
 /// canonicalized through it.
 pub fn primary_checkout_holder(
     fs: &dyn tddy_fs_contract::Fs,
-    projects: &[tddy_projects::project_storage::ProjectData],
+    projects: &[tddy_projects_api::api::ProjectData],
     live_sessions: &LiveSessions,
     listing: &dyn SessionListing,
     path: &Path,
@@ -104,8 +104,8 @@ mod tests {
     use super::*;
     use std::fs;
 
-    fn a_project_at(path: &Path) -> tddy_projects::project_storage::ProjectData {
-        tddy_projects::project_storage::ProjectData {
+    fn a_project_at(path: &Path) -> tddy_projects_api::api::ProjectData {
+        tddy_projects_api::api::ProjectData {
             project_id: "proj-1".to_string(),
             name: "proj-1".to_string(),
             git_url: String::new(),

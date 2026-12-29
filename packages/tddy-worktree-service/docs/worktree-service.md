@@ -12,10 +12,15 @@ and restoring them, and browsing and reading the files inside one — served as
 | the inspector | `worktree_sync`, `pull_request_view` | a session worktree's sync state, ff-only pull and plain push; a session's PR view read through the GitHub inbox |
 | `stream.rs` | 1 | `MpscWorktreeStatsStream`, `MpscResultStream`, `worktree_file_frames` — the streaming adapters. `MpscResultStream::into_receiver` hands back the channel a stream wraps. `tddy-session-lifecycle` re-exports the type at `connection_service::MpscResultStream` rather than defining its own |
 | the worktrees | `worktrees`, `worktree_files` | `git worktree list` parsing, the stats cache, path validation against a repo root, and the code-pane file gate |
-| the projects | `project_storage`, `project_provision` | the per-daemon `projects.yaml` registry and the provisioning a session start needs |
 | branches | `branch_owner`, `branch_intent`, `base_sync_cache` | who owns a branch, what a caller meant by one, and the memoised base comparison |
 | `remote_git_service` | 1 | every project served as a git remote over any tddy-rpc transport |
 | `test_util.rs` | 1 | shared helpers, ungated, because the `tests/` suites reach for them |
+
+The project registry is not this crate's. `WorktreeServiceImpl` and `RemoteGitServiceImpl` read it
+through `tddy-projects`' `ProjectStore` port
+([`project.ProjectService`](../../tddy-projects/docs/project-service.md#the-interface-api)), which the
+daemon's wiring hands over; `WorktreeServiceImpl` takes it in `WorktreeHostPorts`, beside the filesystem
+and the user directories.
 
 ## Methods
 

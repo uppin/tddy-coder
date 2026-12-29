@@ -19,6 +19,8 @@
 //!
 //! PRD: docs/ft/daemon/agent-context-sync.md.
 
+mod no_projects;
+
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -65,6 +67,7 @@ fn a_context_host_allowing_a_read_to_take(budget: Duration) -> AContextHost {
         .expect("the guidance file");
 
     let ports = SessionFilesPorts {
+        projects: Arc::new(no_projects::NoProjects),
         os_users: Arc::new(|token: &str| {
             if token == TOKEN {
                 Ok(OS_USER.to_string())

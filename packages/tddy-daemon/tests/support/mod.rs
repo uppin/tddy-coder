@@ -30,11 +30,11 @@ use tddy_index_daemon::proto::code_index as index;
 use tddy_index_daemon::proto::code_index::{CodeIndexService, CodeIndexServiceTonicAdapter};
 use tddy_index_daemon::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
 use tddy_index_daemon::EventStream;
+use tddy_projects::project_storage::{self, ProjectData};
 use tddy_service::proto::code_navigation::{
     CodeIndexPhase, CodeIndexProgress, CodeIndexState, CodeLocation, SourcePosition, SourceRange,
 };
 use tddy_task::TaskRegistry;
-use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::test_util::{current_os_user, require_git, test_service};
 use tempfile::TempDir;
 use tokio::sync::{mpsc, watch};
@@ -80,6 +80,9 @@ pub fn a_project_with_a_session_on_its_worktree() -> AProjectWithASession {
         data_dir.path().to_path_buf(),
         &os_user,
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+            tddy_fs_testing::disk_fs(),
+        )),
     );
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("a projects directory");

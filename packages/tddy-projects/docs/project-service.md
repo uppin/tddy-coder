@@ -26,6 +26,21 @@ The handlers that serve these RPCs live in
 [`tddy-daemon-rpc`](../../tddy-daemon-rpc/docs/architecture.md) (`src/project/`); this crate owns the
 trait they implement, the storage and the provisioning.
 
+## The interface: `api/`
+
+`packages/tddy-projects/api` (crate `tddy_projects_api`, re-exported as `tddy_projects::api`) is what a
+caller of the registry names, so that it does not depend on the storage behind it. It holds the value
+types (`ProjectData`, `ProjectLifecycle`, `OrchestratorDefaults`, `AccountAssignment`), the pure check
+`refuse_if_deleted`, the `ProjectHandler` trait and the `ProjectStore` port. The old paths under
+`project_storage` and the crate root re-export them.
+
+`ProjectStore` carries what production callers outside this crate read: `find_project`,
+`find_project_by_ref`, `read_projects`, `main_repo_path_for_host` and
+`effective_remote_name_for_project`. It has no write method. `project_storage::FileProjectStore`
+implements it over `projects.yaml` on a filesystem port; a program's wiring builds one and injects it.
+The worktree service, the remote-git service, session deletion, pack execution, host documents, split
+sessions, hosted agent clones and app-debug eligibility all take the port.
+
 ## Soft delete
 
 `ProjectData.lifecycle` (`ProjectLifecycle`) is flattened onto the row as `deleted_at`, `deleted_by`

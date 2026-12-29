@@ -8,7 +8,7 @@ dashboard windows and the write-ahead audit trail. Feature doc:
 
 It is a library crate: `tddy-daemon` builds one `AppDebug` instance and wires it; `tddy-daemon-rpc`
 serves tool calls through it. It depends only on workspace crates (`tddy-service`, `tddy-rpc`,
-`tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-github`, `tddy-projects`, the `tddy-changeset` api; plus `sha2`,
+`tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-github`, the `tddy-projects` and `tddy-changeset` apis; plus `sha2`,
 `tokio-stream` and `async-trait`, already in the tree) and adds no new external dependency.
 
 ## The one instance
@@ -47,7 +47,8 @@ nor accepted.
   `None`.
 - `ProjectSource` is the port eligibility reads: every project in this daemon's own registries,
   deleted ones included. The production source, `RegistryProjectSource`, reads every mapped OS
-  user's `projects.yaml` under this daemon's data dir — never the peer rows `ListProjects` fans in,
+  user's `projects.yaml` under this daemon's data dir, through the `ProjectStore` port the daemon's wiring
+  gives it — never the peer rows `ListProjects` fans in,
   which is what keeps a peer's project from making this daemon eligible.
 - `Eligibility::eligible_projects` filters that set to live, non-deleted projects whose normalised
   `git_url` is in the list; `is_eligible` answers for one project id.

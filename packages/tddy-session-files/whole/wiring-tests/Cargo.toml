@@ -8,6 +8,7 @@ description = "Wiring tests of tddy-session-files that exercise the real context
 [dependencies]
 
 [dev-dependencies]
+anyhow = "1"
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 # The real context-walk implementation and its ports.
 tddy-sandbox = { path = "../../../tddy-sandbox" }

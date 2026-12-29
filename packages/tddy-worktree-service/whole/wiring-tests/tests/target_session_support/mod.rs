@@ -13,10 +13,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_core::SessionTarget;
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_projects_api::api::ProjectData;
 use tddy_remote_shell::{RemoteShell, SshShell};
 use tddy_rpc::Status;
 use tddy_testing_commons::remote_target::StandInSshTarget;
-use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::target_worktrees::TargetShells;
 use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
@@ -143,8 +143,7 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         .projects_path_for_user(&os_user, Some(data_dir.path()))
         .unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project_on(
-        &tddy_fs_testing::DiskFs,
+    crate::in_memory_projects::shared().add(
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -160,8 +159,7 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         },
-    )
-    .unwrap();
+    );
 
     let session_dir = data_dir.path().join("sessions").join(SESSION_ID);
     std::fs::create_dir_all(&session_dir).unwrap();
@@ -200,8 +198,11 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         config_for(&os_user),
         data_dir.path().to_path_buf(),
         user_resolver,
-        tddy_fs_testing::disk_fs(),
-        std::sync::Arc::new(TestDataDir),
+        tddy_worktree_service::WorktreeHostPorts {
+            fs: tddy_fs_testing::disk_fs(),
+            projects: crate::in_memory_projects::shared(),
+            user_dirs: std::sync::Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
     .with_target_shells(Arc::new(shells));

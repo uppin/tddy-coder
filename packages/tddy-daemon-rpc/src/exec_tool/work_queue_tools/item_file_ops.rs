@@ -188,6 +188,7 @@ fn read_source(
             os_user: &files.os_user,
             tddy_data_dir: &files.tddy_data_dir,
             staging_base_dir: &files.staging_base_dir,
+            projects: &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
         },
         scope,
         &session_id,

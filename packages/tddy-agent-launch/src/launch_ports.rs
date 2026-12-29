@@ -301,6 +301,7 @@ impl LaunchSessions {
             peer_routing: &self.peer_routing,
             fs: &*self.fs,
             git: &self.git,
+            projects: &*self.agent_roster.projects,
         }
     }
 

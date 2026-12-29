@@ -17,6 +17,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_model_registry::ModelRegistryStore;
+use tddy_projects_api::api::ProjectStore;
 use tddy_room_client::RoomConnector;
 
 use crate::session_agent_clone::{HostedAgentClones, SessionAgentCloneStore};
@@ -27,6 +28,10 @@ use crate::session_agent_roster::SessionAgentRosterStore;
 pub struct AgentRosterState<'a> {
     /// Where session, project and agent-def files are read and written.
     pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// This host's project registry.
+    pub projects: &'a Arc<dyn ProjectStore>,
+    /// The `tddy-remote-git-repo` binary a clone provisioned from another daemon fetches through.
+    pub remote_git_repo_path: &'a str,
     /// The daemon's configuration.
     pub config: &'a DaemonConfig,
     /// The daemon's data root — the parent of every user's sessions and projects.

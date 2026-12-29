@@ -3,6 +3,7 @@ use tddy_daemon_extensions::SessionRooms as WorktreeRoomCloser;
 use tddy_git_exec_contract::GitProgram;
 
 use super::project_main_repo_on_host;
+use tddy_projects_api::api::ProjectStore;
 
 use crate::{
     target_worktrees::TargetSession,
@@ -30,6 +31,13 @@ use tddy_daemon_kernel_config::DaemonConfig;
 
 use super::WorktreeServiceImpl;
 
+/// What the daemon that hosts the service gives it to reach its host.
+pub struct WorktreeHostPorts {
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub projects: Arc<dyn ProjectStore>,
+    pub user_dirs: Arc<dyn UserDirs>,
+}
+
 impl WorktreeServiceImpl {
     /// A service reading and writing this daemon's own stats cache under `tddy_data_dir`.
     pub fn new(
@@ -37,14 +45,19 @@ impl WorktreeServiceImpl {
         config: DaemonConfig,
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
-        fs: Arc<dyn tddy_fs_contract::Fs>,
-        user_dirs: Arc<dyn UserDirs>,
+        ports: WorktreeHostPorts,
         daemon_instance_id: String,
     ) -> Self {
+        let WorktreeHostPorts {
+            fs,
+            projects,
+            user_dirs,
+        } = ports;
         let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
         Self {
             git,
             fs: Arc::clone(&fs),
+            projects,
             worktree_stats_cache: Arc::new(WorktreeStatsCache::new(
                 cache_root.clone(),
                 Arc::clone(&fs),
@@ -232,7 +245,7 @@ impl WorktreeServiceImpl {
         project_id: &str,
     ) -> Result<PathBuf, Status> {
         project_main_repo_on_host(
-            self.fs.as_ref(),
+            self.projects.as_ref(),
             self.user_dirs.as_ref(),
             &self.tddy_data_dir,
             os_user,

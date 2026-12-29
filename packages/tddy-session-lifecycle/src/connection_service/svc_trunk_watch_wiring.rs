@@ -469,7 +469,7 @@ impl SessionPullRequests for DaemonSessionHost {
     ) -> Option<PullRequestSummary> {
         let watching = self.installs.trunk_watching.as_ref()?;
         let (_, row) = super::service_util::find_registered_project(
-            self.fs.as_ref(),
+            &*self.project_store(),
             &self.tddy_data_dir,
             os_user,
             project_id,

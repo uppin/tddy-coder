@@ -208,9 +208,13 @@ impl BuildContext {
         let shared_session_rooms = &self.registries.shared_session_rooms;
         // RemoteGitService — every project this daemon serves, usable as a git remote by any
         // client that can join the room (`GIT_SSH_COMMAND=tddy-remote-git-repo`).
+        let projects = std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ));
         let pack_execution_resolver =
         tddy_session_lifecycle::remote_git_pack_execution::pack_execution_resolver_from_sessions(
             std::sync::Arc::new(tddy_fs::DiskFs),
+            projects.clone(),
             sessions_base_resolver.clone(),
             projects_dir_resolver.clone(),
         );
@@ -221,8 +225,11 @@ impl BuildContext {
             projects_dir_resolver,
             config_arc.clone(),
             pack_execution_resolver,
-            std::sync::Arc::new(tddy_remote_shell::OpenSshShells),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            tddy_session_lifecycle::remote_git_service::RemoteGitHostPorts {
+                ssh_shells: std::sync::Arc::new(tddy_remote_shell::OpenSshShells),
+                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                projects,
+            },
         )
         .with_held_sessions(self.registries.held_sessions.clone()),
     );

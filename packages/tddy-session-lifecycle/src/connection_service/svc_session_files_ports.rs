@@ -132,6 +132,7 @@ impl DaemonSessionHost {
             // budget an operator already tunes rather than a second key to discover.
             context_read_deadline: self.config.spawn_worker_request_timeout(),
             fs: Arc::clone(&self.fs),
+            projects: self.project_store(),
         }
     }
 }

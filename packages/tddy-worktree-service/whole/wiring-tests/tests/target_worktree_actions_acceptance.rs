@@ -11,6 +11,8 @@
 
 mod target_session_support;
 
+mod in_memory_projects;
+
 use pretty_assertions::assert_eq;
 use tddy_remote_shell::SshShell;
 use tddy_rpc::{Code, Request, Status};
