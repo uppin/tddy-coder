@@ -576,3 +576,77 @@ describe("command line", () => {
     expect(changes).toEqual([]);
   });
 });
+
+describe("a change of the root files that only says something about crates of this workspace", () => {
+  const python = (name: string, inputs: string[], tags: string[] = []) => rule(`//tools/guard:${name}`, "python_test", inputs, tags);
+  /** A workspace with tests that read all of it: one of a crate's, and Python tests of the whole graph. */
+  const WHOLE: Graph = {
+    packages: ["", "packages/core", "packages/app", "tools/guard"],
+    rules: [
+      { ...rule("//packages/core:core", "rust_library", ["//packages/core:src/lib.rs"]), sources: ["//packages/core:src/lib.rs"] },
+      rule("//packages/core:test-shape", "rust_test", ["//packages/core:tests/shape.rs", "//packages/core:core"]),
+      { ...rule("//packages/app:app", "rust_library", ["//packages/app:src/lib.rs"]), sources: ["//packages/app:src/lib.rs"] },
+      rule("//packages/app:test-members", "rust_test", ["//packages/app:app", "//:workspace-cargo-files"]),
+      rule("//:workspace-cargo-files", "filegroup", ["//:Cargo.lock", "//:Cargo.toml", "//packages/core:core-cargo-files"]),
+      rule("//:flat_dependency_rules", "genquery", ["//packages/core:BUILD.bazel"]),
+      python("guard_test", ["//:Cargo.toml", "//:flat_dependency_rules"]),
+      python("lines_test", ["//tools/guard:lines.py"]),
+      python("web_guard_test", ["//:web-packages.json"], ["web"]),
+    ],
+  };
+  const READERS = ["//packages/app:test-members", "//tools/guard:guard_test", "//tools/guard:lines_test"];
+  const ROOT_FILES = [modified("Cargo.lock"), modified("Cargo.toml"), modified("BUILD.bazel")];
+  const narrow = { narrow: true as const };
+
+  test.each(ROOT_FILES)("%o runs the tests that read the whole workspace, and links and lints no crate for it", (change) => {
+    const scope = changedScope([change], WHOLE, { workspace: narrow });
+
+    expect({ scope: scope.scope, tests: scope.tests, check: scope.check, link: scope.link }).toEqual({ scope: "changed", tests: READERS, check: [], link: [] });
+  });
+
+  test("the crate that changed is selected beside them, as for any change", () => {
+    const changes = [...ROOT_FILES, modified("packages/core/Cargo.toml")];
+
+    const scope = changedScope(changes, WHOLE, { workspace: narrow });
+
+    expect(scope.check).toEqual(["//packages/core:core", "//packages/core:test-shape"]);
+    expect(scope.tests).toEqual([...READERS, "//packages/core:test-shape"].sort());
+    expect(scope.reason).toBe("the change is in 1 package(s), and the root files say something only about crates of this workspace, so what reads the whole workspace runs");
+  });
+
+  test.each(["packages/core/BUILD.bazel", "packages/core/Cargo.toml"])("%s alone runs the tests of the dependencies between targets beside the crate's own", (path) => {
+    const scope = changedScope([modified(path)], WHOLE, { workspace: narrow });
+
+    expect(scope.tests).toEqual(["//packages/core:test-shape", "//tools/guard:guard_test", "//tools/guard:lines_test"]);
+    expect(scope.check).toEqual(["//packages/core:core", "//packages/core:test-shape"]);
+  });
+
+  test("the BUILD.bazel of a package without Rust selects nothing", () => {
+    const graph = { ...WHOLE, packages: [...WHOLE.packages, "packages/page"], rules: [...WHOLE.rules, rule("//packages/page:page", "js_library", ["//packages/page:index.ts"], ["web"])] };
+
+    const scope = changedScope([modified("packages/page/BUILD.bazel")], graph, { workspace: narrow });
+
+    expect({ build: scope.build, tests: scope.tests }).toEqual({ build: [], tests: [] });
+  });
+
+  test("the code of a crate alone runs no test of the whole workspace", () => {
+    expect(changedScope([modified("packages/core/src/lib.rs")], WHOLE, { workspace: narrow }).tests).toEqual(["//packages/core:test-shape"]);
+  });
+
+  test.each([...ROOT_FILES, modified("packages/core/Cargo.toml")])("%o selects everything when the comparison says so, and says why", (change) => {
+    const workspace = { narrow: false as const, reason: "the third-party crate libc is newly asked for" };
+
+    const scope = changedScope([change], WHOLE, { workspace });
+
+    expect({ scope: scope.scope, reason: scope.reason }).toEqual({ scope: "everything", reason: workspace.reason });
+    expect(scope.check).toContain("//packages/app:app");
+  });
+
+  test.each(ROOT_FILES)("%o selects everything when nothing has compared the files", (change) => {
+    expect(changedScope([change], WHOLE).scope).toBe("everything");
+  });
+
+  test("another file that changes every target still does", () => {
+    expect(changedScope([...ROOT_FILES, modified("MODULE.bazel")], WHOLE, { workspace: narrow }).reason).toBe("MODULE.bazel");
+  });
+});

@@ -312,7 +312,7 @@ describe("bazel-changed.ts test --host-tools", () => {
   const aRepository = ({ offersTheTools = true } = {}) => {
     const root = mkdtempSync(join(tmpdir(), "host-repo-"));
     mkdirSync(join(root, "scripts"));
-    for (const file of ["scripts/bazel-changed.ts", "scripts/bazel-changed-shards.ts", "scripts/bazel-affected.ts", "scripts/real-git.ts", "scripts/bazel-run.sh", "scripts/bazel-skips.sh", "snapshot-mode", ".bazelversion"]) {
+    for (const file of ["scripts/bazel-changed.ts", "scripts/bazel-changed-shards.ts", "scripts/bazel-affected.ts", "scripts/real-git.ts", "scripts/workspace-lines.ts", "scripts/bazel-run.sh", "scripts/bazel-skips.sh", "snapshot-mode", ".bazelversion"]) {
       copyFileSync(join(ROOT, file), join(root, file));
       chmodSync(join(root, file), 0o755);
     }

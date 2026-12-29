@@ -26,10 +26,36 @@ Bazel's own list of inputs decides that, so a pull request is "documentation onl
 reads what it changed. **A target that depends on a changed one, however indirectly, is built and, when it is
 a test, run. It is not linted.** The dependents follow from the changed targets, not from the changed files, so a test
 that only reads a crate's files is not one of them. A crate's tests, its documentation and its Markdown outside `src/`
-have no dependents. Everything is selected when the module, the flags, `bazel/`, the root manifests
-or the lint changed. The rules of the web packages, `bazel/web.bzl` and the `bazel/web-*` programs, are the exception:
+have no dependents. Everything is selected when the module, the flags, `bazel/`, the third-party crates
+or the lint changed ([which changes of the manifests](#the-root-files-and-the-manifests)). The rules of the web packages, `bazel/web.bzl` and the `bazel/web-*` programs, are the exception:
 no Rust target uses them, so a change to them selects no Rust code. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
 the last commit whose own run passed, so it also covers the commits whose runs a newer one replaced while they waited.
+
+### The root files and the manifests
+
+`Cargo.lock`, the root `Cargo.toml` and the root `BUILD.bazel` name the crates of this workspace as well as the
+third-party ones. A change of them selects everything unless all of this holds (`scripts/workspace-lines.ts`, which
+compares the files at the merge-base and at the head):
+
+- `Cargo.lock`: only the packages without a `source` differ, each of them is a member of the workspace, and a crate
+  whose `Cargo.toml` is as before locks the same third-party crates.
+- root `Cargo.toml`: only `members` and `exclude` of `[workspace]` differ.
+- root `BUILD.bazel`: only entries of its lists of our crates differ: `_ON_BAZEL`, `FLAT_DEPENDENCY_PACKAGES` and the
+  `-cargo-files` entries of `workspace-cargo-files`.
+- The workspace asks the same of each third-party crate. crate_universe unifies features over the whole workspace, so
+  for each crate, version requirement, target and normal or build dependency, the features all members ask for
+  together and the default features are compared, with the features of our own crates resolved. Features that one
+  crate asks another of ours for on one target only have to be as before.
+
+A crate's own `Cargo.toml` is compared the same way, so one that asks for a new third-party feature selects
+everything, also with `Cargo.lock` as it was. A file that is missing or does not parse, and a shape the comparison
+does not know, select everything. The reason the step prints names the file and the crate.
+
+When only these lines differ, the root files select what a change of any file does, and also the tests that read the
+whole workspace: the readers of `//:workspace-cargo-files`, `//:Cargo.lock` and `//:Cargo.toml`, and every test that
+is neither Rust nor web, `//tools/flat-dependencies:guard_test` among them. They run and are not linted. The tests that
+are neither Rust nor web also run when only a crate's `BUILD.bazel` or `Cargo.toml` changed, because they check the
+dependencies between targets.
 
 **An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built
 and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it.
