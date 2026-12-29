@@ -62,10 +62,12 @@ impl WorkQueueRpcHandler {
         let session_dir_for_op = session_dir.clone();
         let repo_root_for_op = repo_root.clone();
         let git = crate::resolved_git()?;
+        let plumbing = crate::git_plumbing();
         let fs = std::sync::Arc::clone(&self.fs);
         let report = tokio::task::spawn_blocking(move || {
             tddy_work_queue::item_ops::pull_base_into_node_branch(
                 &git,
+                &*plumbing,
                 &tddy_work_queue::item_ops::SessionWorkQueue {
                     fs,
                     session_dir: &session_dir_for_op,

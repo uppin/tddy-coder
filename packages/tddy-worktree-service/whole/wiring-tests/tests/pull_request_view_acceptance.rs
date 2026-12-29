@@ -141,7 +141,7 @@ async fn the_view_carries_the_pr_its_checks_conversation_and_commits() {
     let inbox = an_inbox_over(&github);
 
     // When
-    let view = pull_request_view(&inbox, &the_repo(), "feat/one")
+    let view = pull_request_view(inbox.as_ref(), &the_repo(), "feat/one")
         .await
         .expect("the view");
 
@@ -185,7 +185,7 @@ async fn a_branch_without_a_pr_is_a_view_that_does_not_exist() {
     let inbox = an_inbox_over(&github);
 
     // When
-    let view = pull_request_view(&inbox, &repo, "feat/none")
+    let view = pull_request_view(inbox.as_ref(), &repo, "feat/none")
         .await
         .expect("the view");
 
@@ -200,7 +200,7 @@ async fn a_cold_branch_has_no_summary_and_makes_no_request() {
     let inbox = an_inbox_over(&github);
 
     // When
-    let summary = pull_request_summary(&inbox, &the_repo(), "feat/one");
+    let summary = pull_request_summary(inbox.as_ref(), &the_repo(), "feat/one");
 
     // Then
     assert_eq!((summary, github.request_count()), (None, 0));
@@ -217,7 +217,7 @@ async fn a_cached_branch_summarises_its_pr_number_and_state() {
         .expect("pr for head");
 
     // When
-    let summary = pull_request_summary(&inbox, &the_repo(), "feat/one");
+    let summary = pull_request_summary(inbox.as_ref(), &the_repo(), "feat/one");
 
     // Then
     assert_eq!(
@@ -283,7 +283,7 @@ impl SessionPullRequests for ProjectsOfAcmeApp {
         _project_id: &str,
         branch: &str,
     ) -> Option<PullRequestSummary> {
-        pull_request_summary(&self.0, &the_repo(), branch)
+        pull_request_summary(self.0.as_ref(), &the_repo(), branch)
     }
 }
 

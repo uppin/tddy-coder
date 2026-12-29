@@ -1,0 +1,28 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-work-queue` that run the real git plumbing or the real GitHub inbox: a
+# deep module may not depend on another deep module's implementation (even in tests), while a
+# tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-work-queue-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-changeset/api:api",
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-git",
+        "//packages/tddy-git/api:api",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-github/api:api",
+        "//packages/tddy-github-inbox",
+        "//packages/tddy-github-inbox/api:api",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-session-store/api:api",
+        "//packages/tddy-work-queue",
+        "//packages/tddy-workspace-bins",
+    ],
+    # The fixture module of the crate under test, compiled in by path.
+    test_compile_data = ["//packages/tddy-work-queue:tddy-work-queue-cargo-files"],
+)

@@ -28,6 +28,5 @@ tddy_rust_crate(
         "//packages/tddy-stdio-testing",
         "//packages/tddy-coding-agent-specs/files:tddy-coding-agent-specs-files",
         "//packages/tddy-fs-testing",
-        "//packages/tddy-github",
     ],
 )

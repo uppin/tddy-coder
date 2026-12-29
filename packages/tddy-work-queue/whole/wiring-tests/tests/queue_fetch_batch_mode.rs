@@ -19,6 +19,7 @@ fn queue_fetches_run_ssh_in_batch_mode() {
     // When the commit flow fetches
     let fetched = CommitFlow::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         repo.clone.clone(),
     )
     .fetch();

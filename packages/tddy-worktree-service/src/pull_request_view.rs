@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrState};
-use tddy_github_inbox::{
-    EventKind, GithubInbox, InboxError, InboxEvent, PrConversation, RepoSlug, RowKey,
+use tddy_github_inbox_api::api::{
+    EventKind, GithubInboxReads, InboxError, InboxEvent, PrConversation, RepoSlug, RowKey,
 };
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionEntry;
@@ -18,7 +18,7 @@ use tokio::sync::mpsc;
 /// The inbox a session's PRs are read through, and the repository they live in.
 #[derive(Clone)]
 pub struct PullRequestSite {
-    pub inbox: Arc<GithubInbox>,
+    pub inbox: Arc<dyn GithubInboxReads>,
     pub repo: RepoSlug,
 }
 
@@ -56,7 +56,7 @@ pub struct PullRequestSummary {
 /// The cached summary of `branch`'s PR, without any request — `None` when nothing is cached yet or
 /// the branch has no PR. Session listing calls this; it must never wait on GitHub.
 pub fn pull_request_summary(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     branch: &str,
 ) -> Option<PullRequestSummary> {
@@ -156,7 +156,7 @@ fn conversation_view(conversation: PrConversation) -> Vec<PullRequestComment> {
 
 /// `branch`'s PR view: the PR, its checks at the head, its conversation and its commits.
 pub async fn pull_request_view(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     branch: &str,
 ) -> Result<SessionPullRequestView, InboxError> {
@@ -165,7 +165,7 @@ pub async fn pull_request_view(
 
 /// The view and the head commit its checks were read at (`None` without a PR).
 async fn read_view(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     branch: &str,
 ) -> Result<(SessionPullRequestView, Option<String>), InboxError> {
@@ -241,7 +241,7 @@ fn inbox_failure_text(error: &InboxError) -> String {
 
 /// The view as the stream sends it: a failed read is reported on the view, and the watch goes on.
 async fn current_view(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     branch: &str,
 ) -> (SessionPullRequestView, Option<String>) {
@@ -260,7 +260,7 @@ async fn current_view(
 
 /// Watch `branch`'s PR view through `inbox`.
 pub fn watch_pull_request(
-    inbox: Arc<GithubInbox>,
+    inbox: Arc<dyn GithubInboxReads>,
     repo: RepoSlug,
     branch: String,
 ) -> PullRequestWatch {
@@ -275,7 +275,7 @@ pub fn watch_pull_request(
         let mut changed = true;
         loop {
             if changed {
-                let (view, head_sha) = current_view(&inbox, &repo, &branch).await;
+                let (view, head_sha) = current_view(&*inbox, &repo, &branch).await;
                 shown = head_sha.map(|head| (view.number, head));
                 if sender.send(view).is_err() {
                     return;

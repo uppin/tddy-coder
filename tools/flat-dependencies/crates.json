@@ -1009,6 +1009,11 @@
       "class": "deep_module",
       "note": "The PR-stack data model and its git/GitHub operations"
     },
+    "tddy-work-queue-whole-wiring-tests": {
+      "path": "packages/tddy-work-queue/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-work-queue that run the real git plumbing or the real GitHub inbox (no product code)"
+    },
     "tddy-workflow": {
       "path": "packages/tddy-workflow",
       "class": "contract",
@@ -1037,7 +1042,7 @@
     "tddy-worktree-service/whole/wiring-tests": {
       "path": "packages/tddy-worktree-service/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Wiring tests of the git relay over a real LiveKit room with the real token minter, and of tddy-worktree-service over tddy-remote-shell's real transports, which the worktree service's own tests may not name (no product code)"
+      "note": "Wiring tests of the git relay over a real LiveKit room with the real token minter, of tddy-worktree-service over tddy-remote-shell's real transports, and of the PR view through the real GitHub inbox, which the worktree service's own tests may not name (no product code)"
     },
     "tddy-zed-extensions": {
       "path": "packages/tddy-zed-extensions",

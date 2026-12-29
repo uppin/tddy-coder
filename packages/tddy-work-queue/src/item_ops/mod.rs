@@ -35,7 +35,7 @@ pub use order::{assign_missing_display_order, move_work_item};
 pub use pull_base::{
     pull_base_into_node_branch, BaseSyncStrategy, PullBaseReport, PullBaseRequest,
 };
-pub use repoint::repoint_work_item;
+pub use repoint::{repoint_work_item, RepointRequest};
 
 use order::next_display_order;
 

@@ -103,7 +103,8 @@ impl WorkQueueRpcHandler {
         );
         let response = match site {
             Ok(site) => {
-                let graph = lineage::queue_graph(&site.inbox, &site.repo, &queue, trunk).await;
+                let graph =
+                    lineage::queue_graph(site.inbox.as_ref(), &site.repo, &queue, trunk).await;
                 let gh_stack = self
                     .gh_stack_of(&sessions_base, &call.address.queue_id, &queue)
                     .await;

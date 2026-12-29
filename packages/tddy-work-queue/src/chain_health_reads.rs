@@ -4,11 +4,13 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_changeset_api::api::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::{PrDetail, PrState};
-use tddy_github_inbox::{GithubInbox, PrCommit, RepoSlug};
+use tddy_github_inbox_api::api::{GithubInboxReads, PrCommit, RepoSlug};
 
 use crate::chain_health::{leaks, line_state, Leak, LineState};
 use crate::commit_flow::{item_branches, shared_for, ItemBranch};
@@ -28,7 +30,7 @@ fn is_live(pr: &PrDetail) -> bool {
 
 /// The open PR of `branch` and its commits, when the inbox can read both.
 async fn live_pr_commits(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     branch: &str,
 ) -> Option<(PrDetail, Vec<PrCommit>)> {
@@ -44,18 +46,25 @@ async fn live_pr_commits(
     Some((pr, commits))
 }
 
+/// Where a behind count is read: the `git` program, its plumbing, and the checkout that holds
+/// the remote tips.
+struct GitAt<'a> {
+    git: &'a GitProgram,
+    plumbing: &'a Arc<dyn GitPlumbing>,
+    repo_root: Option<&'a PathBuf>,
+}
+
 /// The behind count of `item` against its line `parent`, from remote tips; `None` when the parent is
 /// merged, planned (no live PR / no branch) or a tip cannot be read.
 async fn behind_of(
-    git: &GitProgram,
-    inbox: &GithubInbox,
+    at: GitAt<'_>,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
-    repo_root: Option<&PathBuf>,
     item_branch: &str,
     parent: &LineEndpoint,
     parent_branch: Option<&str>,
 ) -> Option<u32> {
-    let repo_root = repo_root?.clone();
+    let repo_root = at.repo_root?.clone();
     let parent_branch = parent_branch?.to_string();
     // A parent item is read only while its own PR is live: once it merged (or before it has one) the
     // item's line edge points at a branch that no longer is, or not yet is, the thing to be behind.
@@ -66,7 +75,8 @@ async fn behind_of(
         }
     }
     let item_branch = item_branch.to_string();
-    let git = git.clone();
+    let git = at.git.clone();
+    let plumbing = Arc::clone(at.plumbing);
     tokio::task::spawn_blocking(move || {
         let tip = |branch: &str| -> Option<String> {
             let out = git
@@ -81,7 +91,8 @@ async fn behind_of(
                 .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
         };
         let (base_sha, head_sha) = (tip(&parent_branch)?, tip(&item_branch)?);
-        tddy_git::count_divergence(&git, &repo_root, &base_sha, &head_sha)
+        plumbing
+            .count_divergence(&git, &repo_root, &base_sha, &head_sha)
             .ok()
             .map(|(behind, _ahead)| behind)
     })
@@ -92,7 +103,7 @@ async fn behind_of(
 /// `item`'s line ancestors, nearest first, each with its live PR's commits (an ancestor with no live
 /// PR carries nothing to leak from).
 async fn live_ancestors(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     item: &ItemBranch,
     by_id: &HashMap<&str, &ItemBranch>,
@@ -119,7 +130,8 @@ async fn live_ancestors(
 /// Every branch-owning item's chain health. `line` is the queue's line edges (inbox, else planned).
 pub async fn queue_chain_health(
     git: &GitProgram,
-    inbox: &GithubInbox,
+    plumbing: &Arc<dyn GitPlumbing>,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     queue: &WorkQueue,
     line: &[(String, LineEndpoint)],
@@ -127,7 +139,7 @@ pub async fn queue_chain_health(
 ) -> Vec<ItemChainHealth> {
     if let Some(root) = &repo_root {
         // Remote tips only; a failed fetch leaves the last known tips, which is a reading, not a guess.
-        let flow = shared_for(git, root);
+        let flow = shared_for(git, plumbing, root);
         let _ = tokio::task::spawn_blocking(move || flow.fetch()).await;
     }
     let items = item_branches(queue, line);
@@ -148,10 +160,13 @@ pub async fn queue_chain_health(
             LineEndpoint::Trunk(b) | LineEndpoint::External(b) => Some(b.as_str()),
         };
         let behind = behind_of(
-            git,
+            GitAt {
+                git,
+                plumbing,
+                repo_root: repo_root.as_ref(),
+            },
             inbox,
             repo,
-            repo_root.as_ref(),
             &item.branch,
             &item.line_parent,
             parent_branch,

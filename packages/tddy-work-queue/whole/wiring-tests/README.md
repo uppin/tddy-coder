@@ -1,0 +1,1 @@
+tddy-work-queue/whole/wiring-tests — the work-queue wiring tests that run the real git plumbing (`tddy-git`'s `GitCli`) or the real GitHub inbox (class `wiring_tests_only`): a deep module may not depend on another deep module's implementation, even in its tests, while a tests-only wiring part may.

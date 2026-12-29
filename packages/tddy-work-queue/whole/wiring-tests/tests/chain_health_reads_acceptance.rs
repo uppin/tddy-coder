@@ -177,10 +177,12 @@ async fn an_item_behind_its_parent_with_the_parents_commit_in_its_pr_is_flagged_
     let clone = a_clone_where_two_is_behind_one(scratch.path());
     let queue = the_queue();
     let line = line_edges_through_inbox(&inbox, &repo, &queue, "main").await;
+    let plumbing: Arc<dyn tddy_git::api::GitPlumbing> = Arc::new(tddy_git::GitCli);
 
     // When
     let health = queue_chain_health(
         &tddy_workspace_bins::git_stub::git_program(),
+        &plumbing,
         &inbox,
         &repo,
         &queue,
@@ -227,10 +229,12 @@ async fn without_a_checkout_the_line_is_unknown_rather_than_guessed() {
     let inbox = GithubInbox::new(Arc::new(ReadsThrough(github)));
     let queue = the_queue();
     let line = line_edges_through_inbox(&inbox, &repo, &queue, "main").await;
+    let plumbing: Arc<dyn tddy_git::api::GitPlumbing> = Arc::new(tddy_git::GitCli);
 
     // When
     let health = queue_chain_health(
         &tddy_workspace_bins::git_stub::git_program(),
+        &plumbing,
         &inbox,
         &repo,
         &queue,

@@ -456,7 +456,7 @@ impl SessionPullRequests for DaemonSessionHost {
             .feed_for(&row, &subscription, &repo)
             .map_err(Status::failed_precondition)?;
         Ok(PullRequestSite {
-            inbox: Arc::clone(&watching.inbox),
+            inbox: watching.inbox.clone(),
             repo,
         })
     }
@@ -476,6 +476,6 @@ impl SessionPullRequests for DaemonSessionHost {
         )
         .ok()?;
         let repo = repo_of_project(&row).ok()?;
-        pull_request_summary(&watching.inbox, &repo, branch)
+        pull_request_summary(&*watching.inbox, &repo, branch)
     }
 }

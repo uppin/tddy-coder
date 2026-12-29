@@ -24,10 +24,9 @@ serde_json = "1"
 serde_yaml = "0.9"
 tokio = { version = "1", features = ["rt", "macros", "fs", "sync", "time", "process", "io-util"] }
 tddy-core = { path = "../tddy-core" }
-# The PR tab reads GitHub only through the daemon's inbox (`#workqueue` 4/14).
-tddy-github-inbox = { path = "../tddy-github-inbox" }
-# The PR, check-run and state types the inbox's rows are made of.
-tddy-github = { path = "../tddy-github" }
+# The PR tab reads GitHub only through the daemon's inbox (`#workqueue` 4/14), named by its
+# interface (`tddy_github_inbox_api`, the `api/` subpackage Bazel builds); a Cargo manifest
+# names no interface, so none is listed here.
 # The kernel's interface values (`SessionUserResolver`, `HeldSessions`, the frame constant, the
 # `UserDirs` port — Bazel-only target, no manifest), the config values, and the account/privilege
 # layer the git relay impersonates through (`#flat-ports` p10). All library material, so this

@@ -78,7 +78,7 @@ impl WorkQueueRpcHandler {
                 match site {
                     Ok(site) => {
                         tddy_work_queue::inbox_reads::pr_status_view_through_inbox(
-                            &site.inbox,
+                            site.inbox.as_ref(),
                             &site.repo,
                             branch,
                         )

@@ -14,6 +14,7 @@
 //! PRD: docs/ft/coder/pr-stacking.md § Full control over the plan.
 //! Changeset: docs/dev/changesets/2026-07-30-pr-stack-full-control.md.
 
+#[path = "../../../tests/common/mod.rs"]
 mod common;
 
 use std::path::Path;
@@ -86,6 +87,7 @@ fn a_move_whose_rebase_conflicts_records_the_git_failure_on_the_node_and_leaves_
     // When — the operator moves n3 under n2
     let result = set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         repo.path(),
         "n3",

@@ -2,22 +2,7 @@
 
 use tokio::sync::mpsc;
 
-use crate::{EventKind, InboxEvent, InboxSubscription, RowKey};
-
-impl RowKey {
-    /// The kind of change a subscriber hears when this row changes.
-    pub fn event_kind(&self) -> EventKind {
-        match self {
-            RowKey::Pr { .. } | RowKey::PrForHead { .. } | RowKey::PrCommits { .. } => {
-                EventKind::Pr
-            }
-            RowKey::ChecksAt { .. } => EventKind::Checks,
-            RowKey::Conversation { .. } => EventKind::Comments,
-            RowKey::BranchCommits { .. } => EventKind::Push,
-            RowKey::Stack { .. } => EventKind::Stack,
-        }
-    }
-}
+use crate::{EventKind, InboxEvent, InboxSubscription};
 
 struct Subscriber {
     kinds: Vec<EventKind>,
@@ -37,7 +22,7 @@ impl Subscribers {
             kinds: kinds.to_vec(),
             sender,
         });
-        InboxSubscription { receiver }
+        InboxSubscription::new(receiver)
     }
 
     /// Whether anyone is listening, without forgetting the ones that dropped.

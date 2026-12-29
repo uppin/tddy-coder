@@ -1,6 +1,7 @@
 //! Planned-node writers: add, update, delete, and the plan-level parent rewrite.
 
 use std::path::Path;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
@@ -316,8 +317,10 @@ fn remove_node_reparenting_children(
 /// effective base, force-pushed with lease, and its open PR re-targeted.
 ///
 /// [`repoint_work_item`]: super::repoint_work_item
+#[allow(clippy::too_many_arguments)]
 pub fn set_work_item_parents(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     session: &SessionWorkQueue<'_>,
     repo_root: &Path,
     node_id: &str,
@@ -360,6 +363,7 @@ pub fn set_work_item_parents(
     if let Some(branch) = moved.branch.as_deref() {
         realign_node_to_effective_base(
             git,
+            plumbing,
             OP,
             session,
             repo_root,
