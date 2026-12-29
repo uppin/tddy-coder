@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
@@ -456,6 +456,22 @@ describe("the canaries", () => {
   });
 });
 
+/** A crate's root file and the files of its modules, however deep, by path in the repository. */
+function sourcesOf(root: string): string[] {
+  const sources: string[] = [];
+  const visit = (file: string, modulesIn: string) => {
+    sources.push(file);
+    for (const [, path, name] of read(file).matchAll(/^(?:#\[path = "([^"]+)"\]\s*)?(?:pub(?:\([^)]*\))? )?mod (\w+);/gm)) {
+      const candidates = path ? [join(dirname(file), path)] : [join(modulesIn, `${name}.rs`), join(modulesIn, name, "mod.rs")];
+      const found = candidates.find((candidate) => existsSync(join(ROOT, candidate)));
+      if (!found) throw new Error(`${file}: no file for its module ${name}`);
+      visit(found, path || found.endsWith("/mod.rs") ? dirname(found) : join(modulesIn, name));
+    }
+  };
+  visit(root, dirname(root));
+  return sources;
+}
+
 describe("what would leave a target unlinted", () => {
   const bazelFiles = () =>
     git(["ls-files", "*BUILD.bazel", "*.bzl"], ROOT)
@@ -471,7 +487,7 @@ describe("what would leave a target unlinted", () => {
     expect(bazelFiles().filter((path) => skippingTag.test(read(path)))).toEqual([]);
   });
 
-  test("a binary whose own file holds tests has a target that compiles them", () => {
+  test("a binary that holds tests, in its own file or in a module of it, has a target that compiles them", () => {
     // Given
     const untested: string[] = [];
     for (const file of bazelFiles().filter((path) => path.endsWith("BUILD.bazel"))) {
@@ -479,7 +495,7 @@ describe("what would leave a target unlinted", () => {
       const named = /bin_unit_tests *= *\[([^\]]*)\]/.exec(build)?.[1] ?? "";
       for (const [, bins] of build.matchAll(/\bbins *= *\{([^}]*)\}/g)) {
         for (const [, name, source] of bins.matchAll(/"([^"]+)": *"([^"]+)"/g)) {
-          const holdsTests = /^\s*#\[cfg\((all\()?test\b/m.test(read(join(dirname(file), source)));
+          const holdsTests = sourcesOf(join(dirname(file), source)).some((path) => /^\s*#\[cfg\((all\()?test\b/m.test(read(path)));
           if (holdsTests && !named.includes(`"${name}"`)) untested.push(`${dirname(file)}: ${name}`);
         }
       }
