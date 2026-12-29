@@ -122,7 +122,11 @@ async fn a_sandboxed_workspace_session() -> JailedWorkspace {
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().expect("sessions tempdir");
     register_project(sessions.path(), repo.path());
-    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     // A host file that is emphatically not in the worktree, and not under the session directory
     // either — the two trees the jail legitimately holds.

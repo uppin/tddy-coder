@@ -258,6 +258,10 @@ impl AFacilitatingDaemon {
                 });
         prepare_split_agent_wiring(
             &tddy_fs_testing::DiskFs,
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+                .ports()
+                .context_tree
+                .as_ref(),
             &spec,
             &self.rooms,
             &self.config,
@@ -300,6 +304,9 @@ fn a_codebase_with_no_guidance(root: &Path, spec: &CodingAgentSpec) -> LocalWork
         spec.agent.instructions.files.clone(),
         64 * 1024 * 1024,
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree,
     )
 }
 

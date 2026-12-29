@@ -4,7 +4,7 @@
 
 #![cfg(target_os = "macos")]
 
-use tddy_sandbox::{SandboxBuilder, SecretSource};
+use tddy_sandbox_api::api::{SandboxBuilder, SecretSource};
 
 /// **the_oauth_secret_is_passed_to_the_claude_child_and_never_appears_in_the_sandbox_exec_argv**:
 /// a declared secret is delivered out-of-band — the `sandbox-exec`/`env -i` argv carries only the

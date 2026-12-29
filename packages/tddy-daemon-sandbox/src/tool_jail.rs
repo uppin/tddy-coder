@@ -16,10 +16,10 @@ use std::path::{Path, PathBuf};
 use tddy_actions::tool::{FileItem, PolicySection, ResolvedTool, SecretItem, ToolDef, ToolHost};
 use tddy_core::provider_route::HarnessRoute;
 use tddy_rpc::Status;
-use tddy_sandbox::builder::MachPolicy;
-use tddy_sandbox::{
-    process_exec_reads, EgressPolicy, HostPattern, MountSpec, PolicySpec, ReadSpec, SandboxError,
-    SandboxPlan, SecretSpec, SymlinkSpec,
+use tddy_sandbox_api::api::builder::MachPolicy;
+use tddy_sandbox_api::api::{
+    EgressPolicy, HostPattern, MountSpec, PolicySpec, ReadSpec, SandboxError, SandboxPlan,
+    SecretSpec, SymlinkSpec,
 };
 use tddy_sandbox_recipes::homes::HomeError;
 use tddy_sandbox_recipes::{
@@ -49,6 +49,8 @@ pub struct ToolJailInputs<'a> {
     pub host: &'a dyn ToolHost,
     /// The provider route the session runs on; `None` for the tool's own vendor.
     pub route: Option<&'a HarnessRoute>,
+    /// The exec-read probe the jail's reads are lowered from, injected by the wiring.
+    pub probe: &'a dyn tddy_sandbox_api::api::ExecReadProbe,
 }
 
 /// What a tool jail's plan is granted, lowered from a tool's definition.
@@ -86,6 +88,7 @@ pub fn lower_tool_jail(inputs: &ToolJailInputs<'_>) -> Result<ToolJailGrants, St
         scratch_dir,
         host,
         route,
+        probe,
     } = *inputs;
     let tool_def = defs.iter().find(|def| def.id == tool.id).ok_or_else(|| {
         Status::internal(format!("no definition for the jail's tool {}", tool.id))
@@ -121,7 +124,7 @@ pub fn lower_tool_jail(inputs: &ToolJailInputs<'_>) -> Result<ToolJailGrants, St
     let tool_grants = lower_tools(closure, &bin_dir, &HostBinaryLibraries(fs.clone()));
     // What the binary itself needs to run under the jail: the OS baseline, toolchain directories
     // and its loader dependencies.
-    let mut reads = process_exec_reads(&tool.binary);
+    let mut reads = probe.process_exec_reads(&tool.binary);
     reads.extend(tool_grants.reads);
     reads.extend(file_grants.reads);
     let mut symlinks = tool_grants.symlinks;
@@ -231,10 +234,11 @@ fn url_host(value: &str) -> Option<HostPattern> {
 /// runner's argv would imply.
 pub fn build_tool_jail_plan(
     fs: &dyn tddy_fs_contract::Fs,
+    ports: &tddy_sandbox_api::api::SandboxPorts,
     spawn: SandboxRunnerSpawn,
     grants: ToolJailGrants,
 ) -> Result<SandboxPlan, SandboxError> {
-    let mut plan = build_sandbox_plan(fs, spawn)?;
+    let mut plan = build_sandbox_plan(fs, ports, spawn)?;
     plan.reads.extend(grants.reads);
     plan.symlinks.extend(grants.symlinks);
     plan.policy = grants.policy;

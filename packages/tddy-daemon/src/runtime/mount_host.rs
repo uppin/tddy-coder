@@ -437,6 +437,7 @@ impl BuildContext {
             self.operator_channel(),
             Arc::clone(shared_cli_manager),
             coding_agents,
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
         )
         // The daemon's one shared task registry — the same one the session manager holds as its
         // `Tasks` port, handed to the host concretely for what only the registry does (the

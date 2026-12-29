@@ -42,7 +42,12 @@ async fn a_registered_jail(manager: &SandboxSessionManager) -> Arc<Mutex<Termina
         capture: Arc::clone(&capture),
         stdin_tx,
         ready_marker: unused.clone(),
-        handle: tddy_sandbox::SandboxHandle::new(child, unused.clone(), unused.clone(), unused),
+        handle: tddy_sandbox_api::api::SandboxHandle::new(
+            child,
+            unused.clone(),
+            unused.clone(),
+            unused,
+        ),
         managed_workflow: None,
     });
     manager.insert(SESSION.to_string(), Arc::new(state)).await;

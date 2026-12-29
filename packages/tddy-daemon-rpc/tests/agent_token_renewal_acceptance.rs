@@ -13,8 +13,11 @@ const SESSION: &str = "01a20f10-orchestrator";
 
 fn a_signing_daemon() -> (TestDaemon, SignedTestCredentials, tempfile::TempDir) {
     let sessions = tempfile::tempdir().expect("a sessions base");
-    let (host, credentials) =
-        signing_test_host(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
+    let (host, credentials) = signing_test_host(
+        tddy_fs_testing::disk_fs(),
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     (TestDaemon::from_host(host), credentials, sessions)
 }
 

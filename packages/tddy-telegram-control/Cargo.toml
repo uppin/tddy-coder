@@ -53,6 +53,7 @@ tddy-telegram = { path = "../tddy-telegram" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 
 [dev-dependencies]
+tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 # `the_telegram_line_exists_exactly_for_the_modes_that_await_the_operator`: the mode gate's cases.
 rstest = { workspace = true }
 # the discovery ports' api, which this crate's test hosts wire

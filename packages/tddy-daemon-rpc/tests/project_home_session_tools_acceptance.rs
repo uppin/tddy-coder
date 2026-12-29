@@ -145,7 +145,11 @@ async fn a_workspace_in(service: &TestDaemon, project_id: &str) -> String {
 async fn a_project_home_world() -> World {
     let sessions = tempfile::tempdir().unwrap();
     a_project_home_world_on(
-        test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf()),
+        test_service(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        ),
         sessions,
     )
     .await
@@ -184,6 +188,7 @@ async fn a_claude_capable_project_home_world() -> World {
             tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", std::path::Path::new("/bin/cat"))],
         ),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

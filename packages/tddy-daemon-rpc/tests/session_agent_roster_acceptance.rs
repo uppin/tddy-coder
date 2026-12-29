@@ -130,6 +130,7 @@ impl RosteredSession {
         test_service(
             tddy_fs_testing::disk_fs(),
             self._sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
     }
 }
@@ -150,7 +151,11 @@ fn a_session_with_agents_available(agents: &[(&str, &str)]) -> RosteredSession {
     .expect("write session metadata");
 
     RosteredSession {
-        service: test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf()),
+        service: test_service(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        ),
         session_id,
         _sessions: sessions,
     }
@@ -683,7 +688,11 @@ async fn reads_a_session_written_before_rosters_existed_as_having_no_agents() {
          specialized_agents:\n  - fastcontext\n",
     )
     .expect("write legacy session metadata");
-    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
 
     // When
     let roster = service

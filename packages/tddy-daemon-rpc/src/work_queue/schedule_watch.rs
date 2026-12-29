@@ -383,6 +383,7 @@ mod tests {
             tddy_fs_testing::disk_fs(),
             stacks.base().to_path_buf(),
             "dev",
+            tddy_sandbox_testing::a_sandbox_ports(),
         );
         let restarted = super::super::WorkQueueRpcHandler::from_host(&host);
 

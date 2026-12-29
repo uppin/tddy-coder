@@ -20,7 +20,7 @@ use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::{write_session_provider_account_on, SessionProviderAccount};
 use tddy_daemon_sandbox::tool_jail::route_hosts;
 use tddy_rpc::Code;
-use tddy_sandbox::HostPattern;
+use tddy_sandbox_api::api::HostPattern;
 
 use crate::harness_from_spec::{cli_launcher, resolve_session_agent, CliSessionAgent};
 use crate::session_acting_identity::SessionAccountAccess;

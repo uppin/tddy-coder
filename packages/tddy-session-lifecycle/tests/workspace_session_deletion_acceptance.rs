@@ -104,6 +104,7 @@ async fn deleting_a_workspace_session_removes_its_git_worktree() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     let started = service
@@ -148,6 +149,7 @@ async fn deleting_a_workspace_session_deregisters_the_worktree_from_git() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     let started = service

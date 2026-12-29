@@ -18,13 +18,13 @@ use std::sync::{Arc, OnceLock};
 use nix::mount::MsFlags;
 use nix::sched::{unshare, CloneFlags};
 use nix::sys::statvfs::FsFlags;
-use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
+use tddy_sandbox_api::api::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
 
 use setup_report::{SetupReport, SetupStep, SetupWriter};
 
 /// Map a plan's read grants to read-only bind-mount operations applied inside the rootless jail.
 ///
-/// Each [`tddy_sandbox::ReadSpec`] becomes a `(source, target, flags)` tuple: an `MS_BIND` mount
+/// Each [`tddy_sandbox_api::api::ReadSpec`] becomes a `(source, target, flags)` tuple: an `MS_BIND` mount
 /// remounted `MS_RDONLY` (plus `MS_NOEXEC` for non-exec reads). Pure (no syscalls) so the mapping
 /// is unit-testable without mounting — the actual `mount(2)` calls happen in `apply_bind_mounts`,
 /// after the spawn has added the restrictions of the host's own mounts
@@ -42,7 +42,7 @@ use setup_report::{SetupReport, SetupStep, SetupWriter};
 /// their own answer there — an empty placeholder directory at each granted path, so the path
 /// resolves without the ancestor's entries coming with it.
 pub fn plan_to_bind_mounts(plan: &SandboxPlan) -> Vec<(PathBuf, PathBuf, MsFlags)> {
-    use tddy_sandbox::ReadKind;
+    use tddy_sandbox_api::api::ReadKind;
     let mut mounts: Vec<(PathBuf, PathBuf, MsFlags)> = plan
         .reads
         .iter()
@@ -68,9 +68,9 @@ pub fn plan_to_bind_mounts(plan: &SandboxPlan) -> Vec<(PathBuf, PathBuf, MsFlags
     mounts
 }
 
-/// Map a plan's [`tddy_sandbox::ResourceLimits`] onto the cgroup v2 [`CgroupLimits`] applied to the
+/// Map a plan's [`tddy_sandbox_api::api::ResourceLimits`] onto the cgroup v2 [`CgroupLimits`] applied to the
 /// jail scope. Pure so the mapping is unit-testable.
-pub fn cgroup_limits_from(limits: &tddy_sandbox::ResourceLimits) -> CgroupLimits {
+pub fn cgroup_limits_from(limits: &tddy_sandbox_api::api::ResourceLimits) -> CgroupLimits {
     CgroupLimits {
         memory_max: limits.memory_max,
         cpu_max: limits.cpu_max.clone(),
@@ -98,6 +98,7 @@ pub(crate) fn stdio_mode_of(plan: &SandboxPlan) -> bool {
 pub fn spawn_plan_on(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
+    materializer: &dyn tddy_sandbox_api::api::PlanMaterializer,
 ) -> Result<SandboxHandle, SandboxError> {
     plan.spec.validate()?;
     for dir in [
@@ -113,9 +114,14 @@ pub fn spawn_plan_on(
         return Err(userns_unsupported_error());
     }
 
-    tddy_sandbox::materialize_copies_on(fs.as_ref(), &plan.copies).map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_symlinks_on(fs.as_ref(), &plan.symlinks).map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_secrets_on(fs.as_ref(), &plan.env.secrets, &plan.spec.scratch_dir)
+    materializer
+        .copies(fs.as_ref(), &plan.copies)
+        .map_err(SandboxError::Io)?;
+    materializer
+        .symlinks(fs.as_ref(), &plan.symlinks)
+        .map_err(SandboxError::Io)?;
+    materializer
+        .secrets(fs.as_ref(), &plan.env.secrets, &plan.spec.scratch_dir)
         .map_err(SandboxError::Io)?;
 
     let grpc_socket = arg_value(&plan.spec.command, "--grpc-uds")
@@ -348,7 +354,8 @@ pub fn spawn_on(
     // cgroup scope created before spawn so limits apply from the start. A host without a writable
     // cgroup v2 subtree fails fast (no silent degrade to an unlimited process). The delegated base
     // is prepared (and the daemon relocated) before the child is forked.
-    let base = detect_and_prepare_base(fs.as_ref(), &tddy_sandbox::CgroupConfig::default())?;
+    let base =
+        detect_and_prepare_base(fs.as_ref(), &tddy_sandbox_api::api::CgroupConfig::default())?;
     let scope = scope_dir_in(&base, &session_name_from(&spec), next_seq());
     fs.create_dir_all(&scope)
         .map_err(|e| cgroup_unsupported_error(&scope, &e))?;
@@ -566,7 +573,7 @@ pub fn delegated_cgroup_base_from(mount_root: &Path, relative: &str) -> PathBuf 
 /// Pure precedence resolver: config `base_override` wins; else derive from `/proc/self/cgroup`
 /// joined with (config `mount_root` -> `cgroup2_mount_root_from(mountinfo)` -> `default_mount_root`).
 pub fn resolve_cgroup_base(
-    cfg: &tddy_sandbox::CgroupConfig,
+    cfg: &tddy_sandbox_api::api::CgroupConfig,
     proc_self_cgroup: &str,
     mountinfo: &str,
     default_mount_root: &Path,
@@ -584,7 +591,7 @@ pub fn resolve_cgroup_base(
 }
 
 /// Pure: configured controllers, or `[memory, cpu, pids]` when unset.
-pub fn controllers_or_default(cfg: &tddy_sandbox::CgroupConfig) -> Vec<String> {
+pub fn controllers_or_default(cfg: &tddy_sandbox_api::api::CgroupConfig) -> Vec<String> {
     if cfg.controllers.is_empty() {
         vec!["memory".to_string(), "cpu".to_string(), "pids".to_string()]
     } else {
@@ -648,7 +655,7 @@ pub fn move_pid_into_scope(
 /// or the error so every later spawn is fail-fast and never re-degrades.
 fn detect_and_prepare_base(
     fs: &dyn tddy_fs_contract::Fs,
-    cfg: &tddy_sandbox::CgroupConfig,
+    cfg: &tddy_sandbox_api::api::CgroupConfig,
 ) -> Result<PathBuf, SandboxError> {
     static PREPARED_BASE: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     let result = PREPARED_BASE.get_or_init(|| {
@@ -867,7 +874,7 @@ pub fn userns_unsupported_error() -> SandboxError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_sandbox::{
+    use tddy_sandbox_api::api::{
         CgroupConfig, EnvSpec, NetworkSpec, PolicySpec, ReadReason, ReadSpec, ResourceLimits,
         SandboxPlan, SandboxSpec,
     };
@@ -978,7 +985,7 @@ mod tests {
     fn maps_a_writable_mount_to_a_read_write_bind_mount() {
         // Given — a writable mount
         let mut plan = a_plan(vec![], ResourceLimits::default());
-        plan.mounts = vec![tddy_sandbox::MountSpec::read_write("/work/proj")];
+        plan.mounts = vec![tddy_sandbox_api::api::MountSpec::read_write("/work/proj")];
 
         // When
         let mounts = plan_to_bind_mounts(&plan);

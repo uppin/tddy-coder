@@ -15,6 +15,7 @@ tddy_rust_crate(
         "//packages/tddy-lsp-executor",
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox-darwin",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-service",

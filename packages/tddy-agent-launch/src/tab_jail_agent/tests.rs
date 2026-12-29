@@ -38,6 +38,8 @@ struct ASandboxedSession {
     host_home: PathBuf,
     coding_agents: HostCodingAgents,
     fs: std::sync::Arc<dyn tddy_fs_testing::Fs>,
+    /// The sandbox ports the fixture's jails are planned with.
+    ports: std::sync::Arc<tddy_sandbox_api::api::SandboxPorts>,
     _dirs: Vec<tempfile::TempDir>,
 }
 
@@ -92,6 +94,7 @@ fn a_sandboxed_claude_session() -> ASandboxedSession {
         tddy_home: path(2),
         host_home: path(3),
         coding_agents: coding_agents_with_stubs(&path(4)),
+        ports: std::sync::Arc::new(tddy_sandbox_testing::a_sandbox_ports()),
         _dirs: dirs,
     }
 }
@@ -103,6 +106,7 @@ impl ASandboxedSession {
             coding_agents: &self.coding_agents,
             tddy_home: &self.tddy_home,
             host_home: &self.host_home,
+            sandbox_ports: &self.ports,
         }
     }
 
@@ -153,6 +157,7 @@ impl ASandboxedSession {
             scratch_dir: &self.the_mains_sandbox_root().join(".work"),
             host: self.coding_agents.host(),
             route: None,
+            probe: self.ports.probe.as_ref(),
         })
         .expect("the main's grants for claude lower")
     }

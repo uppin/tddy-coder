@@ -47,8 +47,9 @@ impl SignedTestCredentials {
 pub fn signing_test_host(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> (DaemonSessionHost, SignedTestCredentials) {
-    signing_test_host_as(fs, sessions_base, "testdev")
+    signing_test_host_as(fs, sessions_base, "testdev", sandbox_ports)
 }
 
 /// [`signing_test_host`], whose daemon maps [`TEST_USER`] to `os_user` — an OS user that resolves
@@ -57,6 +58,7 @@ pub fn signing_test_host_as(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     os_user: &str,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> (DaemonSessionHost, SignedTestCredentials) {
     let key_home = tempfile::tempdir().expect("create temp dir for the host's signing key");
     let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
@@ -115,6 +117,7 @@ pub fn signing_test_host_as(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
         builtin_coding_agents(&fs),
+        sandbox_ports,
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

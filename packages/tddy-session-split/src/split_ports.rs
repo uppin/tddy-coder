@@ -118,6 +118,9 @@ pub struct SplitSessions {
     pub git: GitResolver,
     /// The filesystem a split session reads and writes through: the host's.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The sandbox's host effects: the context tree a split's context sync walks and writes
+    /// through. Injected by the composition root.
+    pub sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
     pub config: DaemonConfig,
     pub tddy_data_dir: std::path::PathBuf,
     pub staging_base_dir: std::path::PathBuf,

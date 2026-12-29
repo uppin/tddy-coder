@@ -434,7 +434,7 @@ async fn await_the_host_relay(
             // The jailed runner's own log, the way the production spawn path reports a sandbox
             // failure: all this test can see from outside is "it refused", and the reason was
             // written in there.
-            tddy_sandbox::format_egress_logs_on(&tddy_fs_testing::DiskFs, egress_dir)
+            tddy_sandbox_runner::format_egress_logs_on(&tddy_fs_testing::DiskFs, egress_dir)
         );
     }
 }
@@ -536,7 +536,11 @@ async fn a_daemon_with_one_agent_attached(model_base_url: &str) -> DaemonServing
     )
     .expect("write session metadata");
 
-    let daemon = test_service(tddy_fs_testing::disk_fs(), data_dir.path().to_path_buf());
+    let daemon = test_service(
+        tddy_fs_testing::disk_fs(),
+        data_dir.path().to_path_buf(),
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+    );
     let service = daemon.as_arc();
     service.install_sandbox_rpc_bridge();
 

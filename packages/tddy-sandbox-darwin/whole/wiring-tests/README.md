@@ -6,3 +6,5 @@ Flat-dependency class: `wiring_tests_only` (`testonly`). Tests of `tddy-sandbox-
 
 - `sandbox_runner_acceptance.rs` runs the in-jail runner and dispatches a session tool call through
   the real in-session client.
+- `seatbelt_confinement_acceptance.rs` materialises real copies into the jail and probes real exec
+  reads through the sandbox's host effects. It is macOS seatbelt, nonhermetic.

@@ -20,9 +20,9 @@ use std::sync::Mutex;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::Status;
-use tddy_sandbox_api::api::{ContextEntry, ContextManifest};
+use tddy_sandbox_rules::{ContextEntry, ContextManifest};
 use tddy_session_files::context_sync::{ContextSource, ContextSyncer};
-use tddy_session_lifecycle::split_session::build_split_context_dir_on;
+use tddy_session_split::split_session::build_split_context_dir_on;
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -66,6 +66,12 @@ fn a_codebase_host() -> ACodebaseHost {
     }
 }
 
+/// A link name with stray whitespace names no link the host holds, so a tick silently treats it as a
+/// different one. A literal mangled when a suite is moved fails here rather than in the syncer.
+fn assert_a_clean_link_name(rel_path: &str) {
+    assert_eq!(rel_path, rel_path.trim(), "link name {rel_path:?}");
+}
+
 impl ACodebaseHost {
     fn holding(self, rel_path: &str, contents: &str) -> Self {
         self.files
@@ -91,6 +97,7 @@ impl ACodebaseHost {
     }
 
     fn relink(&self, rel_path: &str, target: &str) {
+        assert_a_clean_link_name(rel_path);
         self.links
             .lock()
             .expect("lock")
@@ -98,6 +105,7 @@ impl ACodebaseHost {
     }
 
     fn unlink(&self, rel_path: &str) {
+        assert_a_clean_link_name(rel_path);
         self.links.lock().expect("lock").remove(rel_path);
     }
 
@@ -145,14 +153,14 @@ impl ContextSource for ACodebaseHost {
         let links = self.links.lock().expect("lock");
         let file_entries = files.iter().map(|(rel_path, bytes)| ContextEntry {
             rel_path: rel_path.clone(),
-            sha256: tddy_sandbox_api::api::sha256_hex(bytes),
+            sha256: tddy_sandbox_rules::sha256_hex(bytes),
             size_bytes: bytes.len() as u64,
             symlink_target: None,
         });
         // A link carries no bytes; its identity is where it points, so retargeting it moves its hash.
         let link_entries = links.iter().map(|(rel_path, target)| ContextEntry {
             rel_path: rel_path.clone(),
-            sha256: tddy_sandbox_api::api::sha256_hex(target.as_bytes()),
+            sha256: tddy_sandbox_rules::sha256_hex(target.as_bytes()),
             size_bytes: 0,
             symlink_target: Some(target.clone()),
         });
@@ -175,7 +183,7 @@ impl ContextSource for ACodebaseHost {
 
 /// The split agent as a host with no operator overrides holds it.
 fn the_split_agent() -> tddy_coding_agent_specs::CodingAgentSpec {
-    tddy_session_lifecycle::split_session::split_agent_spec(
+    tddy_session_split::split_session::split_agent_spec(
         &tddy_coding_agent_specs::CodingAgentRegistry::builtin()
             .expect("the built-in coding agents load"),
     )
@@ -216,6 +224,10 @@ fn a_split_context_dir_is_populated_from_the_codebase_host_at_setup() {
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -247,6 +259,10 @@ fn the_populated_claude_md_still_opens_with_the_managed_codebase_preamble() {
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -259,7 +275,7 @@ fn the_populated_claude_md_still_opens_with_the_managed_codebase_preamble() {
     let claude_md = read(&context_dir, "CLAUDE.md");
     assert!(
         claude_md.starts_with(
-            tddy_sandbox_api::api::managed_codebase_preamble(
+            tddy_sandbox_rules::managed_codebase_preamble(
                 &[],
                 &[
                     std::path::PathBuf::from("CLAUDE.md"),
@@ -287,6 +303,10 @@ fn a_setup_fetch_that_fails_fails_the_build_rather_than_yielding_a_partial_dir()
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -318,6 +338,10 @@ fn a_tick_with_nothing_changed_fetches_the_manifest_and_transfers_no_content() {
         .holding(".claude/settings.json", "{}\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -333,6 +357,7 @@ fn a_tick_with_nothing_changed_fetches_the_manifest_and_transfers_no_content() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
     let reads_after_setup = host.reads();
     let manifests_after_setup = host.manifests();
@@ -364,6 +389,10 @@ fn a_tick_after_an_edit_transfers_only_the_file_that_changed() {
         .holding(".claude/settings.json", "{}\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -379,6 +408,7 @@ fn a_tick_after_an_edit_transfers_only_the_file_that_changed() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
     let reads_after_setup = host.reads();
 
@@ -409,6 +439,10 @@ fn a_tick_deletes_a_file_the_project_removed() {
         .holding(".claude/skills/old/SKILL.md", "# retracted\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -424,6 +458,7 @@ fn a_tick_deletes_a_file_the_project_removed() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -449,6 +484,10 @@ fn a_tick_never_deletes_the_preamble_file_the_agent_reads_its_orientation_from()
     let host = a_codebase_host().holding("CLAUDE.md", "# Project rules\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -464,6 +503,7 @@ fn a_tick_never_deletes_the_preamble_file_the_agent_reads_its_orientation_from()
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -494,6 +534,10 @@ fn a_deletion_recorded_for_a_path_outside_the_context_dir_never_reaches_the_file
     let host = a_codebase_host().holding("CLAUDE.md", "# Project rules\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -517,6 +561,7 @@ fn a_deletion_recorded_for_a_path_outside_the_context_dir_never_reaches_the_file
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -544,6 +589,10 @@ fn a_corrupt_sync_record_re_syncs_in_full_instead_of_wedging_the_session() {
     let host = a_codebase_host().holding("CLAUDE.md", "# Project rules\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -560,6 +609,7 @@ fn a_corrupt_sync_record_re_syncs_in_full_instead_of_wedging_the_session() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -593,6 +643,10 @@ fn a_preamble_file_that_is_not_utf8_fails_the_sync_rather_than_being_written_bar
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -622,6 +676,10 @@ fn a_failing_tick_keeps_the_session_and_marks_the_guidance_stale() {
     let host = a_codebase_host().holding("CLAUDE.md", "# Project rules\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -637,6 +695,7 @@ fn a_failing_tick_keeps_the_session_and_marks_the_guidance_stale() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -668,6 +727,10 @@ fn a_tick_that_recovers_clears_the_staleness_warning() {
     let host = a_codebase_host().holding("CLAUDE.md", "# Project rules\n");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -683,6 +746,7 @@ fn a_tick_that_recovers_clears_the_staleness_warning() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
     host.unreachable("peer link dropped");
     let _ = syncer.tick(&host);
@@ -735,6 +799,7 @@ fn the_co_located_source_produces_the_same_manifest_as_a_remote_one() {
         ],
         A_GENEROUS_CAP,
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
     let from_local = ContextSource::manifest(&local).expect("local manifest");
     let from_remote = remote.manifest().expect("remote manifest");
@@ -760,10 +825,15 @@ fn a_co_located_tick_picks_up_an_edit_to_the_worktree_beside_it() {
         ],
         A_GENEROUS_CAP,
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
     let session_dir = a_session_dir();
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -779,6 +849,7 @@ fn a_co_located_tick_picks_up_an_edit_to_the_worktree_beside_it() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -822,6 +893,10 @@ fn a_rebuild_drops_a_path_the_project_retracted_while_the_session_was_stopped() 
         );
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -834,6 +909,10 @@ fn a_rebuild_drops_a_path_the_project_retracted_while_the_session_was_stopped() 
     // When
     build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -869,6 +948,10 @@ fn a_tick_after_a_rebuild_that_retracted_a_path_has_nothing_left_to_repair() {
         );
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -879,6 +962,10 @@ fn a_tick_after_a_rebuild_that_retracted_a_path_has_nothing_left_to_repair() {
     host.remove(".claude/skills/retracted/SKILL.md");
     build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -897,6 +984,7 @@ fn a_tick_after_a_rebuild_that_retracted_a_path_has_nothing_left_to_repair() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     )
     .tick(&host)
     .expect("the tick must succeed");
@@ -937,6 +1025,10 @@ fn a_guidance_file_served_under_a_redundant_dot_slash_still_leads_with_the_pream
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -949,7 +1041,7 @@ fn a_guidance_file_served_under_a_redundant_dot_slash_still_leads_with_the_pream
     let claude_md = read(&context_dir, "CLAUDE.md");
     assert!(
         claude_md.starts_with(
-            tddy_sandbox_api::api::managed_codebase_preamble(
+            tddy_sandbox_rules::managed_codebase_preamble(
                 &[],
                 &[
                     std::path::PathBuf::from("CLAUDE.md"),
@@ -979,6 +1071,10 @@ fn a_path_served_with_backslash_separators_lands_in_the_directory_the_agent_read
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1010,6 +1106,10 @@ fn a_link_the_codebase_host_serves_is_recreated_as_a_symlink() {
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1039,6 +1139,10 @@ fn a_skill_reached_through_a_recreated_link_reads_back_its_bytes() {
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1069,6 +1173,10 @@ fn a_link_to_a_target_no_glob_names_is_synced_together_with_its_target() {
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1097,6 +1205,10 @@ fn a_served_path_no_glob_names_and_no_link_reaches_is_still_refused() {
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1128,6 +1240,10 @@ fn a_served_link_pointing_out_of_the_context_dir_is_refused() {
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1158,6 +1274,10 @@ fn a_served_link_to_a_secret_shaped_target_is_refused() {
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1187,6 +1307,10 @@ fn a_tick_after_a_link_is_retargeted_repoints_the_symlink() {
         .linking(".claude/skills", ".agents/skills");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1202,6 +1326,7 @@ fn a_tick_after_a_link_is_retargeted_repoints_the_symlink() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -1227,6 +1352,10 @@ fn a_tick_that_drops_a_link_removes_the_symlink_and_keeps_its_target() {
         .linking(".claude/skills", ".agents/skills");
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1242,6 +1371,7 @@ fn a_tick_that_drops_a_link_removes_the_symlink_and_keeps_its_target() {
             std::path::PathBuf::from("AGENTS.md"),
         ],
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
 
     // When
@@ -1274,6 +1404,10 @@ fn a_directory_root_link_is_recreated_so_its_files_read_through_it() {
     // When
     let context_dir = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1304,6 +1438,10 @@ fn a_served_link_at_a_preamble_path_is_refused() {
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1336,6 +1474,10 @@ fn a_served_file_beneath_a_served_link_is_refused() {
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1368,6 +1510,10 @@ fn nested_served_links_cannot_write_outside_the_context_dir() {
     // When
     let refusal = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree
+            .as_ref(),
         &the_split_agent(),
         session_dir.path(),
         &[],
@@ -1416,6 +1562,7 @@ fn a_co_located_read_answers_from_the_manifest_it_serves() {
         ],
         A_GENEROUS_CAP,
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        a_real_sandbox(),
     );
     ContextSource::manifest(&source).expect("manifest");
     std::os::unix::fs::symlink(
@@ -1433,4 +1580,12 @@ fn a_co_located_read_answers_from_the_manifest_it_serves() {
             .code(),
         tddy_rpc::Code::PermissionDenied
     );
+}
+
+/// The real context walk: `tddy-sandbox`'s `SandboxEffects`, the implementation of the
+/// context-tree port this suite's syncer walks through.
+fn a_real_sandbox() -> std::sync::Arc<dyn tddy_sandbox::ContextTree> {
+    std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+        .ports()
+        .context_tree
 }

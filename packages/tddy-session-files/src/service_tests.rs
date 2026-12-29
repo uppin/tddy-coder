@@ -90,6 +90,10 @@ impl AHost {
             context_read_deadline: std::time::Duration::from_secs(300),
             fs: Arc::new(tddy_fs_testing::DiskFs),
             git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
+            context_tree: {
+                let ports = tddy_sandbox_testing::a_sandbox_ports();
+                ports.context_tree
+            },
         }
     }
 

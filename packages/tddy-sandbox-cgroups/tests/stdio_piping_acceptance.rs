@@ -9,14 +9,57 @@
 #![cfg(target_os = "linux")]
 
 use std::io::Write;
+use std::path::Path;
 
-use tddy_sandbox::{EnvSpec, NetworkSpec, PolicySpec, ResourceLimits, SandboxPlan, SandboxSpec};
+use tddy_sandbox_api::api::{
+    EnvSpec, NetworkSpec, PolicySpec, ResourceLimits, SandboxPlan, SandboxSpec,
+};
 use tddy_sandbox_cgroups::{spawn_plan_on, unprivileged_userns_available};
 
 /// **spawn_plan_pipes_stdin_and_stdout_when_the_plan_asks_for_stdio**: a plan with `stdio` set
 /// gets the jailed process's stdin/stdout piped back to the caller — instead of stdout being
 /// redirected to the egress log — so `SandboxHandle::take_stdio()` returns `Some` and bytes
 /// written to the piped stdin actually reach the jailed process.
+/// The materialiser the test answers with: this jail's plan materialises nothing, so a real
+/// copy, symlink or secret is refused rather than silently skipped.
+struct NothingToMaterialize;
+
+impl tddy_sandbox_api::api::PlanMaterializer for NothingToMaterialize {
+    fn copies(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        copies: &[tddy_sandbox_api::api::CopySpec],
+    ) -> Result<(), String> {
+        assert!(copies.is_empty(), "this jail's plan materialises no copies");
+        Ok(())
+    }
+
+    fn symlinks(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        symlinks: &[tddy_sandbox_api::api::SymlinkSpec],
+    ) -> Result<(), String> {
+        assert!(
+            symlinks.is_empty(),
+            "this jail's plan materialises no symlinks"
+        );
+        Ok(())
+    }
+
+    fn secrets(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        secrets: &[tddy_sandbox_api::api::SecretSpec],
+        _scratch_dir: &Path,
+    ) -> Result<(), String> {
+        assert!(
+            secrets.is_empty(),
+            "this jail's plan materialises no secrets"
+        );
+        Ok(())
+    }
+}
+
 #[test]
 fn spawn_plan_pipes_stdin_and_stdout_when_the_plan_asks_for_stdio() {
     if !unprivileged_userns_available() {
@@ -57,8 +100,12 @@ fn spawn_plan_pipes_stdin_and_stdout_when_the_plan_asks_for_stdio() {
     };
 
     // When
-    let mut handle = spawn_plan_on(std::sync::Arc::new(tddy_fs_testing::DiskFs), plan)
-        .expect("spawn a cgroups jail that talks over stdio");
+    let mut handle = spawn_plan_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        plan,
+        &NothingToMaterialize,
+    )
+    .expect("spawn a cgroups jail that talks over stdio");
 
     // Then
     let (mut stdin, mut stdout) = handle

@@ -21,6 +21,8 @@ use tddy_daemon_kernel::SessionUserResolver;
 
 /// Implementation of the `actions.ActionService` RPC service.
 pub struct ActionServiceImpl {
+    /// The sandbox host effects a sandboxed action's jail is spawned with, injected by the wiring.
+    ports: tddy_sandbox_api::api::SandboxPorts,
     /// The filesystem sandboxed actions go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     registry: TaskRegistry,
@@ -34,12 +36,14 @@ impl ActionServiceImpl {
         registry: TaskRegistry,
         catalog: ActionCatalog,
         user_resolver: SessionUserResolver,
+        ports: tddy_sandbox_api::api::SandboxPorts,
     ) -> Self {
         Self {
             fs,
             registry,
             catalog,
             user_resolver,
+            ports,
         }
     }
 
@@ -331,9 +335,15 @@ impl ActionService for ActionServiceImpl {
 
         let spec = spec_from_start_request(&*self.fs, &req.kind, &req.params_json, req.sandbox)?;
         let handle = if req.sandbox {
-            SandboxRuntime::spawn(self.fs.clone(), &self.registry, spec, req.session_id)
-                .await
-                .map_err(|e| Status::internal(e.to_string()))?
+            SandboxRuntime::spawn(
+                self.fs.clone(),
+                &self.registry,
+                spec,
+                req.session_id,
+                &self.ports,
+            )
+            .await
+            .map_err(|e| Status::internal(e.to_string()))?
         } else {
             ProcessRuntime::spawn(&self.registry, spec, req.session_id)
                 .await

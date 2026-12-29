@@ -190,6 +190,7 @@ fn a_managed_session() -> AManagedSession {
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         launcher.clone(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
     AManagedSession {
         service,

@@ -686,6 +686,7 @@ impl ADaemonServingAJailedSession {
         let daemon = tddy_session_lifecycle::test_util::test_service(
             tddy_fs_testing::disk_fs(),
             data_dir.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         );
         daemon
             .sandbox_sessions()

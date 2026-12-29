@@ -184,8 +184,12 @@ impl CodebaseHost {
         let repo = a_git_repo_with_origin();
         let sessions = tempfile::tempdir().expect("sessions tempdir");
         register_project(sessions.path(), repo.path());
-        let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf())
-            .with_workspace_sandbox_provisioner(provisioner);
+        let service = test_service(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_workspace_sandbox_provisioner(provisioner);
         Self {
             service,
             sessions,
@@ -251,6 +255,7 @@ impl CodebaseHost {
         test_service(
             tddy_fs_testing::disk_fs(),
             self.sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_workspace_sandbox_provisioner(provisioner)
     }

@@ -231,6 +231,9 @@ pub struct LaunchSessions {
     /// The filesystem launches read and write through — `DiskFs` in production, `MemFs` in a
     /// test that drives a launch without touching disk.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The sandbox's host effects: the materialiser, probe and context-dir builder every jail
+    /// launch is built and spawned with. Injected by the composition root.
+    pub sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
     /// The one `WatchSessions` feed per OS user, shared by every watcher and built from this
     /// handle's fields on first use.
     pub session_list_feeds: Arc<crate::session_list_feed_ports::SessionListFeeds>,

@@ -121,6 +121,7 @@ async fn a_session_paired_with(split_agent: Option<SplitAgentPlacement>) -> ASes
     let service = std::sync::Arc::new(test_service(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
     ));
 
     let started = service

@@ -57,8 +57,12 @@ async fn a_disconnected_clients_parked_approval_is_released_not_left_until_close
     routes.register_launch(CONVERSATION, SESSION, TEST_TOKEN);
     let permissions = Arc::new(ParkedPermissions::default());
     routes.register_permissions(CONVERSATION, Arc::clone(&permissions));
-    let host = test_host(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf())
-        .with_approval_routes(Arc::clone(&routes));
+    let host = test_host(
+        tddy_fs_testing::disk_fs(),
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_approval_routes(Arc::clone(&routes));
     let service = Arc::new(ExecToolServiceImpl::new(Arc::new(
         ExecToolRpcHandler::from_host(&host),
     )));

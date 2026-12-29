@@ -8,6 +8,7 @@ description = "Wiring-level acceptance tests of the tddy-build plugins: they dri
 [dependencies]
 
 [dev-dependencies]
+tddy-sandbox-testing = { path = "../../tddy-sandbox/testing" }
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
 tddy-actions = { path = "../../tddy-actions" }

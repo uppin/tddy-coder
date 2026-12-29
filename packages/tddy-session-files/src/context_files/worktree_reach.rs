@@ -4,13 +4,11 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
-use tddy_sandbox::{
-    context_reach_on, is_withheld_through_a_link, matches_context_globs, root_relative,
-    ContextReach,
-};
+use tddy_sandbox_api::api::root_relative;
+use tddy_sandbox_api::api::{is_withheld_through_a_link, matches_context_globs, ContextReach};
 use tddy_worktree_service::worktree_files::{canonicalize_root_on, validate_rel_path_shape};
 
-/// The walk's answer about the worktree ([`tddy_sandbox::context_reach`]), taken at most once per
+/// The walk's answer about the worktree ([`tddy_sandbox_api::api::context_reach`]), taken at most once per
 /// read and shared across a batch, because the batch is one read of one worktree — or handed in
 /// already taken, by a source answering a whole tick's reads from the walk its manifest came from.
 ///
@@ -24,12 +22,14 @@ pub(super) struct WorktreeReach<'a> {
     guidance_files: &'a [std::path::PathBuf],
     walked: Option<Cow<'a, ContextReach>>,
     git: &'a GitProgram,
+    tree: &'a dyn tddy_sandbox_api::api::ContextTree,
 }
 
 impl<'a> WorktreeReach<'a> {
     pub(super) fn of(
         git: &'a GitProgram,
         fs: &'a dyn tddy_fs_contract::Fs,
+        tree: &'a dyn tddy_sandbox_api::api::ContextTree,
         worktree_root: &'a Path,
         globs: &'a [&'a str],
         guidance_files: &'a [std::path::PathBuf],
@@ -37,6 +37,7 @@ impl<'a> WorktreeReach<'a> {
         Self {
             git,
             fs,
+            tree,
             worktree_root,
             globs,
             guidance_files,
@@ -47,6 +48,7 @@ impl<'a> WorktreeReach<'a> {
     pub(super) fn already_walked(
         git: &'a GitProgram,
         fs: &'a dyn tddy_fs_contract::Fs,
+        tree: &'a dyn tddy_sandbox_api::api::ContextTree,
         worktree_root: &'a Path,
         globs: &'a [&'a str],
         guidance_files: &'a [std::path::PathBuf],
@@ -55,6 +57,7 @@ impl<'a> WorktreeReach<'a> {
         Self {
             git,
             fs,
+            tree,
             worktree_root,
             globs,
             guidance_files,
@@ -66,20 +69,21 @@ impl<'a> WorktreeReach<'a> {
         let reach = match self.walked.take() {
             Some(reach) => reach,
             None => Cow::Owned(
-                context_reach_on(
-                    self.git,
-                    self.fs,
-                    self.worktree_root,
-                    self.globs,
-                    self.guidance_files,
-                )
-                .map_err(|e| {
-                    log::error!(
-                        "resolve_allow_listed_context_file: walking {:?} failed: {e}",
-                        self.worktree_root
-                    );
-                    Status::internal(format!("failed to walk the context tree: {e}"))
-                })?,
+                self.tree
+                    .reach(
+                        self.git,
+                        self.fs,
+                        self.worktree_root,
+                        self.globs,
+                        self.guidance_files,
+                    )
+                    .map_err(|e| {
+                        log::error!(
+                            "resolve_allow_listed_context_file: walking {:?} failed: {e}",
+                            self.worktree_root
+                        );
+                        Status::internal(format!("failed to walk the context tree: {e}"))
+                    })?,
             ),
         };
         Ok(self.walked.insert(reach))
@@ -103,24 +107,24 @@ impl<'a> WorktreeReach<'a> {
 ///    glob must name it, the walk must list it, or the walk lists the requested name as a preamble
 ///    file read from it (`CLAUDE.md -> docs/agent-rules.md` is listed as `CLAUDE.md` carrying that
 ///    file's bytes, so it is served them). Neither name may be readable under a withheld name
-///    through any travelling link ([`tddy_sandbox::is_withheld_through_a_link`]). A path served
+///    through any travelling link ([`tddy_sandbox_api::api::is_withheld_through_a_link`]). A path served
 ///    only because a link reaches it must resolve to itself — a second link inside a pulled-in
 ///    tree is a second hop, and the walk does not take it either.
 ///
-/// The fourth check is the rule [`tddy_sandbox::ContextManifest::of_worktree`]'s walk applies to
+/// The fourth check is the rule [`tddy_sandbox_api::api::ContextManifest::of_worktree`]'s walk applies to
 /// the entries it lists. It has to be applied here as well as there, because the walk decides what
 /// to *advertise* while this decides what to *serve*, and this one is handed a caller-supplied name.
 ///
 /// Containment in the root is not a substitute for it. `.claude/creds -> ../.env` canonicalizes to
 /// a path squarely inside the worktree, so every check above passes — and the file served under
 /// that allow-listed name is the repository's `.env`. Nor is "some link reaches it" a blanket
-/// pass: [`tddy_sandbox::allow_listed_link`] withholds secret-shaped targets and
-/// [`tddy_sandbox::CONTEXT_EXCLUDE_GLOBS`] from every link, so `.claude/creds` and
+/// pass: [`tddy_sandbox_api::api::allow_listed_link`] withholds secret-shaped targets and
+/// [`tddy_sandbox_api::api::CONTEXT_EXCLUDE_GLOBS`] from every link, so `.claude/creds` and
 /// `.claude/hooksalias.json -> settings.local.json` — the hooks file the daemon owns — stay
 /// refused. On the split path those bytes would cross to another host and land in the agent's
 /// readable working directory.
 ///
-/// [`tddy_sandbox::root_relative`] is shared with the walk rather than re-derived here for the
+/// [`tddy_sandbox_api::api::root_relative`] is shared with the walk rather than re-derived here for the
 /// blunt reason that a re-derivation is what went wrong: the rule was added to the walk alone, and
 /// the reader kept serving what the manifest had already refused to name.
 pub(super) fn resolve_allow_listed_context_file(
@@ -191,7 +195,8 @@ pub(super) fn resolve_allow_listed_context_file(
     } else {
         // Reached only through a link, so it must *be* the file the link reaches, not a further
         // link inside the pulled-in tree.
-        tddy_sandbox::normalized_context_path(&rel_slashed).as_deref() == Some(&*resolved_rel)
+        tddy_sandbox_api::api::normalized_context_path(&rel_slashed).as_deref()
+            == Some(&*resolved_rel)
     };
     if !target_allowed {
         log::warn!(

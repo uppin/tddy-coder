@@ -20,11 +20,51 @@
 use std::io::Read;
 use std::path::Path;
 
-use tddy_sandbox::{
+use tddy_sandbox_api::api::{
     system_baseline_reads, EnvSpec, MountSpec, NetworkSpec, PolicySpec, ReadReason, ReadSpec,
     ResourceLimits, SandboxPlan, SandboxSpec,
 };
 use tddy_sandbox_cgroups::{spawn_plan_on, unprivileged_userns_available};
+
+/// The materialiser the test answers with: this jail's plan materialises nothing, so a real
+/// copy, symlink or secret is refused rather than silently skipped.
+struct NothingToMaterialize;
+
+impl tddy_sandbox_api::api::PlanMaterializer for NothingToMaterialize {
+    fn copies(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        copies: &[tddy_sandbox_api::api::CopySpec],
+    ) -> Result<(), String> {
+        assert!(copies.is_empty(), "this jail's plan materialises no copies");
+        Ok(())
+    }
+
+    fn symlinks(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        symlinks: &[tddy_sandbox_api::api::SymlinkSpec],
+    ) -> Result<(), String> {
+        assert!(
+            symlinks.is_empty(),
+            "this jail's plan materialises no symlinks"
+        );
+        Ok(())
+    }
+
+    fn secrets(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        secrets: &[tddy_sandbox_api::api::SecretSpec],
+        _scratch_dir: &Path,
+    ) -> Result<(), String> {
+        assert!(
+            secrets.is_empty(),
+            "this jail's plan materialises no secrets"
+        );
+        Ok(())
+    }
+}
 
 #[test]
 fn a_read_linked_into_a_restricted_mount_is_readable_and_not_writable_in_the_jail() {
@@ -44,8 +84,12 @@ fn a_read_linked_into_a_restricted_mount_is_readable_and_not_writable_in_the_jai
     );
 
     // When
-    let mut handle = spawn_plan_on(std::sync::Arc::new(tddy_fs_testing::DiskFs), plan)
-        .expect("spawn a jail that reads from a nosuid,nodev,noexec mount");
+    let mut handle = spawn_plan_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        plan,
+        &NothingToMaterialize,
+    )
+    .expect("spawn a jail that reads from a nosuid,nodev,noexec mount");
 
     // Then
     let (_stdin, mut stdout) = handle.take_stdio().expect("the plan asks for stdio");
@@ -83,9 +127,13 @@ fn a_mount_that_cannot_be_made_fails_the_spawn_naming_its_paths() {
     }];
 
     // When
-    let refused = spawn_plan_on(std::sync::Arc::new(tddy_fs_testing::DiskFs), plan)
-        .err()
-        .expect("a file cannot be bound onto a directory");
+    let refused = spawn_plan_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        plan,
+        &NothingToMaterialize,
+    )
+    .err()
+    .expect("a file cannot be bound onto a directory");
 
     // Then
     let message = refused.to_string();
@@ -113,8 +161,12 @@ fn a_dynamically_linked_program_runs_in_a_jail_holding_the_platform_read_grants(
     plan.reads = system_baseline_reads();
 
     // When
-    let mut handle = spawn_plan_on(std::sync::Arc::new(tddy_fs_testing::DiskFs), plan)
-        .expect("spawn a jail holding the platform read grants");
+    let mut handle = spawn_plan_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        plan,
+        &NothingToMaterialize,
+    )
+    .expect("spawn a jail holding the platform read grants");
 
     // Then
     let (_stdin, mut stdout) = handle.take_stdio().expect("the plan asks for stdio");
@@ -151,8 +203,12 @@ fn a_writable_mount_inside_a_read_only_grant_is_writable_and_the_grant_itself_is
     plan.mounts = vec![MountSpec::read_write(&worktree)];
 
     // When
-    let mut handle =
-        spawn_plan_on(std::sync::Arc::new(tddy_fs_testing::DiskFs), plan).expect("spawn the jail");
+    let mut handle = spawn_plan_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        plan,
+        &NothingToMaterialize,
+    )
+    .expect("spawn the jail");
 
     // Then
     let status = handle.child_mut().wait().expect("await the jailed process");

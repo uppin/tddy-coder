@@ -7,9 +7,7 @@ use std::path::PathBuf;
 use std::sync::PoisonError;
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
-use tddy_sandbox::{
-    context_manifest_of_worktree_on, context_reach_on, ContextEntry, ContextManifest, ContextReach,
-};
+use tddy_sandbox_api::api::{ContextEntry, ContextManifest, ContextReach};
 
 /// The co-located half's source: the worktree beside the agent, read directly.
 ///
@@ -31,6 +29,8 @@ pub struct LocalWorktreeSource {
     max_bytes: u64,
     /// The filesystem port the manifest and reads go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The context tree the manifest, reach and reads are walked with, injected by the wiring.
+    tree: std::sync::Arc<dyn tddy_sandbox_api::api::ContextTree>,
     /// The walk the last manifest was taken with, which that tick's reads are answered from.
     ///
     /// A tick is one manifest and then a read per path it fetches. Answering each read with a
@@ -49,10 +49,12 @@ impl LocalWorktreeSource {
         guidance_files: Vec<std::path::PathBuf>,
         max_bytes: u64,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        tree: std::sync::Arc<dyn tddy_sandbox_api::api::ContextTree>,
     ) -> Self {
         Self {
             git,
             fs,
+            tree,
             worktree_root,
             globs,
             guidance_files,
@@ -77,23 +79,27 @@ impl ContextSource for LocalWorktreeSource {
             );
             Status::internal(format!("failed to read local context manifest: {e}"))
         };
-        let manifest = context_manifest_of_worktree_on(
-            &self.git,
-            self.fs.as_ref(),
-            &self.worktree_root,
-            &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
-            &self.guidance_files,
-            self.max_bytes,
-        )
-        .map_err(|e| failed(format!("{e:#}")))?;
-        let reach = context_reach_on(
-            &self.git,
-            self.fs.as_ref(),
-            &self.worktree_root,
-            &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
-            &self.guidance_files,
-        )
-        .map_err(|e| failed(format!("{e:#}")))?;
+        let manifest = self
+            .tree
+            .manifest(
+                &self.git,
+                self.fs.as_ref(),
+                &self.worktree_root,
+                &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
+                &self.guidance_files,
+                self.max_bytes,
+            )
+            .map_err(|e| failed(format!("{e:#}")))?;
+        let reach = self
+            .tree
+            .reach(
+                &self.git,
+                self.fs.as_ref(),
+                &self.worktree_root,
+                &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
+                &self.guidance_files,
+            )
+            .map_err(|e| failed(format!("{e:#}")))?;
         *self.held_reach() = Some(reach);
         Ok(manifest)
     }
@@ -103,6 +109,7 @@ impl ContextSource for LocalWorktreeSource {
             Some(reach) => read_context_file_bytes_within_on(
                 &self.git,
                 self.fs.as_ref(),
+                self.tree.as_ref(),
                 &self.worktree_root,
                 rel_path,
                 &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -113,10 +120,13 @@ impl ContextSource for LocalWorktreeSource {
             None => read_context_file_bytes_on(
                 &self.git,
                 self.fs.as_ref(),
+                self.tree.as_ref(),
                 &self.worktree_root,
                 rel_path,
-                &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
-                &self.guidance_files,
+                tddy_sandbox_api::api::ContextAllowList {
+                    globs: &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
+                    guidance_files: &self.guidance_files,
+                },
                 self.max_bytes,
             ),
         }
