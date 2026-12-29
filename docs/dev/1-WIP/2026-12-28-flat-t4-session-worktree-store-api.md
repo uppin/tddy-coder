@@ -355,3 +355,5 @@ Workspace crates only.
   `tddy-session-worktree`.
 - The daemon-sandbox conversation test splits into a port-routing test, which stays, and a real-git test, which moves
   to subagent-worktree's wiring tests. The assertions are unchanged.
+- `tddy-core` re-exports `tddy_changeset::api` explicitly: with `tddy-session-worktree` now re-exporting an `api`
+  too, the two root globs were ambiguous under `-Dwarnings`. `tddy_core::api` means what it did.

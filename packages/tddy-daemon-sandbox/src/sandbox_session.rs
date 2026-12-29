@@ -439,7 +439,6 @@ mod tests {
     use tddy_subagent_worktree_api::api::conversation_call::{
         BoxFuture, ConversationCallRefused, ConversationCalls, PreparedCall,
     };
-    use tddy_workspace_bins::git_stub::git_program;
 
     fn sandbox_runner_binary() -> PathBuf {
         std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
