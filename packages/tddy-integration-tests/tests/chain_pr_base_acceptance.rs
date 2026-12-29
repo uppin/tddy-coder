@@ -110,6 +110,7 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
         .unwrap();
 
     let path_optional = setup_worktree_for_session_with_optional_chain_base(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
@@ -163,6 +164,7 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let wt = setup_worktree_for_session_with_optional_chain_base(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
@@ -212,6 +214,7 @@ fn chain_pr_changeset_persists_worktree_base_choice() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     setup_worktree_for_session_with_optional_chain_base(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
@@ -271,6 +274,7 @@ fn chain_pr_resume_uses_persisted_base() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let resolved = resolve_persisted_worktree_integration_base_for_session(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &session_dir,
