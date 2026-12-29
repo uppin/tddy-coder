@@ -404,7 +404,7 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
   (`../../tddy-web/dist`) finds the bundle. The production targets stay `manual`, and no Rust check builds
   the bundle: `scripts/bazel-affected.ts` leaves every target that reaches a `web`-tagged target out of
   what the Rust checks select.
-- **The releases take it from the same build.** `./release --desktop` and `publish.sh --build` stage it
+- **The releases take it from the same build.** `./release` (unless `--headless`) and, through it, `publish.sh --build` stage it
   with `scripts/bazel-web-dist.sh --out packages/tddy-web/dist`, which builds with `-c opt` like the app, so
   both share one Vite run, and the release run's build job builds
   `//packages/tddy-web:dist` beside the binaries and uploads it as the `tddy-web-dist` artifact the

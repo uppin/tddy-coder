@@ -152,7 +152,7 @@ The targets of a web package:
   tried twice. A change repeats only the groups it reaches.
 
 **The dashboard bundle is one target, `//packages/tddy-web:dist`.** The desktop app embeds it and the releases
-ship it, from the same build as the Rust binaries: `./release --desktop`, `publish.sh --build` and the release
+ship it, from the same build as the Rust binaries: `./release` (unless `--headless`), `publish.sh --build` through it, and the release
 run take it from Bazel and need no bun. The same sources give the same files on every platform, and a missing
 package fails the build
 ([guide § The web packages](../../dev/guides/bazel.md#the-web-packages)).

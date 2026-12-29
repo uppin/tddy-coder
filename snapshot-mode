@@ -354,8 +354,8 @@ cmd_build_local() {
   fi
   sha="$(git rev-parse HEAD)" || exit 1
   cache="$(snapshot_mode_cache_dir "$sha")"
-  echo "snapshot-mode: building the snapshot set with ./release → ${cache}"
-  ./release
+  echo "snapshot-mode: building the snapshot set with ./release --headless → ${cache}"
+  ./release --headless
   bash scripts/stage-release-set.sh target/release "$cache"
   # The example the web-side suites exec, beside the installed set like the CI tarball has it.
   scripts/bazel-bins.sh --profile release --bin examples/echo_server --out "$cache"

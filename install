@@ -42,8 +42,11 @@
 #               daemon spawns are installed too, ~/.tddy/desktop.yaml is rendered from
 #               desktop.yaml.production if it does not exist, and nothing already there is
 #               overwritten. See "desktop install" below for its own environment overrides.
-#   --build     Optional. Run ./release before copying binaries. With --desktop it runs
-#               ./release --desktop, which additionally builds the tddy-web bundle and then the
+#   --build     Optional. Run ./release before copying binaries. With --systemd it runs
+#               ./release, which builds the tddy-web bundle alongside the binaries — or
+#               ./release --headless when --headless is given, so no bundle is built for an
+#               install that ships none. With --desktop it runs
+#               ./release --desktop, which additionally builds the
 #               application itself, because the .app embeds that bundle rather than reading it
 #               from disk. It builds ONLY what this script installs — the .app on macOS, the
 #               binary on Linux — and not the dmg/deb/appimage installers, which nothing here
@@ -1428,8 +1431,13 @@ if [[ "$NO_SYSTEMCTL" != "1" ]] && ! "$want_user"; then
 fi
 
 if "$want_build"; then
-  echo "install: running ${ROOT_DIR}/release"
-  "${ROOT_DIR}/release"
+  if "$want_headless"; then
+    echo "install: running ${ROOT_DIR}/release --headless"
+    "${ROOT_DIR}/release" --headless
+  else
+    echo "install: running ${ROOT_DIR}/release"
+    "${ROOT_DIR}/release"
+  fi
 fi
 
 # tddy-supervisor is required only where it is installed: a --user install runs the daemon directly.
@@ -1481,7 +1489,7 @@ if "$want_headless"; then
   echo "install: --headless — skipping tddy-web bundle requirement (no web UI will be served)"
 elif [[ ! -f "${WEB_DIST_SRC}/index.html" ]]; then
   echo "install: missing built tddy-web bundle: ${WEB_DIST_SRC}/index.html" >&2
-  echo "install: run from repo root: ./dev bun run build  (or: cd packages/tddy-web && bun run build)" >&2
+  echo "install: run ./release from repo root (it builds the bundle), or use --build" >&2
   echo "install: or pass --headless to install without the web UI" >&2
   exit 1
 fi

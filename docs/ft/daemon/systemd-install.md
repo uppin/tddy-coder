@@ -17,7 +17,7 @@ sudo ./install --systemd --update-systemd-unit # also rewrite the unit files fro
 - **`./release`** (and so **`--build`**) builds with Bazel: it needs **bazelisk** or **bazel** on
   `/usr/local/bin` or `/usr/bin`, and no nix. Under `sudo`, the caller's `TDDY_BAZEL` is not passed
   on. See [the Bazel guide](../../dev/guides/bazel.md).
-- Web dashboard: build **`packages/tddy-web`** (`bun run build`) so **`packages/tddy-web/dist`** exists before install if you want the bundle copied.
+- Web dashboard: **`./release`** builds **`packages/tddy-web/dist`** alongside the binaries, so it exists before install if you want the bundle copied. Without `--build`, run **`./release`** first; with **`--headless`** no bundle is required or copied.
 - **Codex ACP:** run **`./dev bun install`** from the repo root so **`node_modules/@zed-industries/codex-acp-<os>-<arch>/bin/codex-acp`** exists; **`./install`** copies it to **`$INSTALL_BIN_DIR/codex-acp`**.
 
 ### Flags
@@ -25,9 +25,9 @@ sudo ./install --systemd --update-systemd-unit # also rewrite the unit files fro
 | Flag | Purpose |
 |------|---------|
 | `--systemd` | Required. Install binaries, config templates and unit files; enable+start the service. |
-| `--build` | Run `./release` before copying binaries. |
+| `--build` | Run `./release` before copying binaries (with `--headless`, `./release --headless`). |
 | `--user` | Per-user install (`systemctl --user`, XDG paths, no supervisor, no root). |
-| `--headless` | Do not require or ship the **tddy-web** bundle (daemon still serves `/rpc` + `/api/config`). |
+| `--headless` | Do not require or ship the **tddy-web** bundle (daemon still serves `/rpc` + `/api/config`); with `--build` it is forwarded to `./release`, so no bundle is built either. |
 | `--update-systemd-unit` | Replace an existing unit file; default preserves an existing file so local edits (e.g. **Delegate=**) are kept. A host installed before the supervisor existed has no `tddy-supervisor.*` unit, so it gets one without this flag — it is only needed to pull template changes (e.g. `Conflicts=`, `ListenStream=`) into a host that already has them. |
 
 ## Paths and defaults
