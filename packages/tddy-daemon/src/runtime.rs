@@ -25,6 +25,7 @@ mod mount_entries;
 mod mount_host;
 mod mount_socket;
 mod tasks;
+mod telegram_ports;
 mod telegram_wiring;
 
 // The key gate the daemon-run git settles its SSH key through (`#key-unlock` 5/7): built by

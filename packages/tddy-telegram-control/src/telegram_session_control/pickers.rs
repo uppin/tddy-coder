@@ -103,14 +103,19 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("Telegram workflow spawn is not configured");
         };
         let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
-        let default_ref = default_ref_of(&deps.git, &*self.fs, &projects_dir, &project.project_id)?;
+        let default_ref = default_ref_of(
+            &*deps.projects,
+            &deps.git,
+            &projects_dir,
+            &project.project_id,
+        )?;
         let repo_path = Path::new(&project.main_repo_path);
         if !repo_path.exists() {
             anyhow::bail!("project main repo path does not exist");
         }
         let remote = remote_of(
+            &*deps.projects,
             &deps.git,
-            &*self.fs,
             &projects_dir,
             &project.project_id,
             repo_path,
@@ -298,8 +303,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let intent = cs.workflow.as_ref().and_then(|w| w.branch_worktree_intent);
         let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
         let remote = remote_of(
+            &*deps.projects,
             &deps.git,
-            &*self.fs,
             &projects_dir,
             &project.project_id,
             repo_path,
@@ -325,8 +330,12 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                     .selected_branch_to_work_on = None;
             }
             if intent == Some(BranchWorktreeIntent::NewBranchFromBase) {
-                let default_ref =
-                    default_ref_of(&deps.git, &*self.fs, &projects_dir, &project.project_id)?;
+                let default_ref = default_ref_of(
+                    &*deps.projects,
+                    &deps.git,
+                    &projects_dir,
+                    &project.project_id,
+                )?;
                 let wf = cs.workflow.get_or_insert_with(Default::default);
                 wf.selected_integration_base_ref = Some(default_ref);
                 wf.selected_branch_to_work_on = None;
@@ -463,27 +472,17 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             .ok_or_else(|| TelegramPickRefusal::UnknownSessionType { session_type }.into())
     }
 
-    /// The session that already owns `branch`, by the one rule every surface shares
-    /// ([`tddy_session_lifecycle::branch_owner::find_session_owning_branch`]). The scan reads
-    /// changesets from disk, so it runs off the reactor.
-    async fn session_owning_branch(
-        &self,
-        branch: &str,
-    ) -> anyhow::Result<Option<tddy_session_lifecycle::branch_owner::SessionClaim>> {
+    /// The session that already owns `branch`, by the one rule every surface shares (the
+    /// session catalog's branch-owner reading). The scan reads changesets from disk, so it
+    /// runs off the reactor.
+    async fn session_owning_branch(&self, branch: &str) -> anyhow::Result<Option<BranchOwner>> {
         let sessions_base = self.sessions_base.clone();
         let branch = branch.to_string();
-        let fs = std::sync::Arc::clone(&self.fs);
+        let catalog = Arc::clone(&self.session_catalog);
         let live = self.held_sessions.live_sessions().await;
+        let live_ids: Vec<String> = live.ids().map(str::to_string).collect();
         tokio::task::spawn_blocking(move || {
-            tddy_session_lifecycle::branch_owner::find_session_owning_branch(
-                &*fs,
-                &tddy_session_lifecycle::session_reader::DaemonSessionListing::new(
-                    std::sync::Arc::clone(&fs),
-                    live,
-                ),
-                &sessions_base,
-                &branch,
-            )
+            catalog.session_owning_branch(&sessions_base, &branch, &live_ids)
         })
         .await
         .map_err(|e| anyhow::anyhow!("branch owner scan join: {e}"))?

@@ -16,6 +16,8 @@
 mod in_memory_sender;
 #[path = "support/outbound_messages.rs"]
 mod outbound_messages;
+#[path = "support/session_ports.rs"]
+mod session_ports;
 
 use in_memory_sender::InMemoryTelegramSender;
 use outbound_messages::collect_outbound_messages;
@@ -32,7 +34,6 @@ use tddy_daemon_extensions::{
     SessionStarter,
 };
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_telegram_control::telegram_session_control::{
     parse_telegram_branch_conflict_callback, telegram_agent_pick_callback, telegram_model_choices,
     telegram_model_pick_callback, CapturedTelegramMessage, StartClaudeCommand,
@@ -123,7 +124,7 @@ fn register_project(projects_dir: &Path, repo_path: &Path) {
 fn build_harness(
     sessions_base: std::path::PathBuf,
     projects_dir: std::path::PathBuf,
-    manager: Arc<CliSessionManager>,
+    manager: Arc<session_ports::HeldSessionsDouble>,
 ) -> (
     TelegramSessionControlHarness<InMemoryTelegramSender>,
     Arc<InMemoryTelegramSender>,
@@ -145,7 +146,12 @@ fn build_harness(
         elicitation_select_options: Arc::new(Mutex::new(HashMap::new())),
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
-        cli_manager: Arc::clone(&manager),
+        projects: session_ports::YamlProjectRegistry::new(tddy_fs_testing::disk_fs()),
+        identity: Arc::new(tddy_telegram_control::api::NoSessionIdentity),
+        presenter_intent: Arc::new(session_ports::RecordingPresenterIntent::default()),
+        presenter_observer: Arc::new(session_ports::RecordingPresenterObserver::<
+            tddy_daemon_kernel::operator_channel::SharedOperatorChannel,
+        >::default()),
         fs: tddy_fs_testing::disk_fs(),
     });
     let tracked: SharedTelegramTrackedSessionCoordinator =
@@ -163,6 +169,9 @@ fn build_harness(
         tddy_coding_agent_specs::CodingAgentRegistry::builtin().expect("the built-in agents load"),
     ))
     .with_held_sessions(manager)
+    .with_session_catalog(session_ports::FsSessionCatalog::new(
+        tddy_fs_testing::disk_fs(),
+    ))
     .with_session_starter(Arc::new(AStarterReportingTheBranchHeld));
     (harness, sender, tracked)
 }
@@ -187,22 +196,7 @@ async fn a_session_owning(world: &World, session_id: &str, branch: &str) {
         .with_status("active")
         .build();
     write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &meta);
-    world
-        .manager
-        .start_with_options(
-            session_id,
-            sessions_base.to_path_buf(),
-            "claude-opus-4-8",
-            vec!["/bin/cat".to_string()],
-            "claude-cli",
-            None,
-            None,
-            Vec::new(),
-            Vec::new(),
-            None,
-        )
-        .await
-        .expect("the main terminal must start");
+    world.manager.mark_live(session_id);
 }
 
 /// Everything `/start-claude` needs, with the session already past the project pick.
@@ -214,7 +208,7 @@ struct World {
     sender: Arc<InMemoryTelegramSender>,
     tracked: SharedTelegramTrackedSessionCoordinator,
     session_id: String,
-    manager: Arc<CliSessionManager>,
+    manager: Arc<session_ports::HeldSessionsDouble>,
 }
 
 impl World {
@@ -257,7 +251,7 @@ async fn a_world_at_the_branch_pick() -> World {
     let projects_tmp = tempfile::tempdir().unwrap();
     register_project(projects_tmp.path(), repo_dir.path());
 
-    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let manager = session_ports::HeldSessionsDouble::new();
     let (mut harness, sender, tracked) = build_harness(
         sessions_tmp.path().to_path_buf(),
         projects_tmp.path().to_path_buf(),

@@ -1,6 +1,10 @@
 use crate::config::DaemonConfig;
 use crate::runtime::integrations::{Plugins, Registries};
 use crate::runtime::tasks::{TelegramIdentityCheck, TelegramInbound};
+use crate::runtime::telegram_ports::{
+    DaemonPresenterIntent, DaemonPresenterObserver, DaemonProjectRegistry, DaemonSessionCatalog,
+    DaemonSessionIdentity,
+};
 use crate::runtime::RuntimeOptions;
 use std::collections::HashMap;
 use std::path::Path;
@@ -134,7 +138,7 @@ pub(super) fn build_telegram(
     );
 
     let sessions_base =
-        match tddy_session_lifecycle::user_sessions_path::tddy_data_root_matching_child(
+        match tddy_session_activity::user_sessions_path::tddy_data_root_matching_child(
             &user,
             Some(tddy_data_dir),
         ) {
@@ -184,7 +188,14 @@ pub(super) fn build_telegram(
             elicitation_select_options: elicitation_select_options.clone(),
             elicitation_multi_select_meta: elicitation_multi_select_meta.clone(),
             pending_elicitation_other: Arc::new(StdMutex::new(HashMap::new())),
-            cli_manager: Arc::clone(&registries.shared_cli_manager),
+            projects: Arc::new(DaemonProjectRegistry::new(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))),
+            identity: Arc::new(DaemonSessionIdentity::new(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))),
+            presenter_intent: Arc::new(DaemonPresenterIntent),
+            presenter_observer: Arc::new(DaemonPresenterObserver),
             fs: std::sync::Arc::new(tddy_fs::DiskFs),
         },
     ));
@@ -198,6 +209,10 @@ pub(super) fn build_telegram(
             Some(telegram_tracked),
             std::sync::Arc::new(tddy_fs::DiskFs),
         )
+        .with_session_catalog(Arc::new(DaemonSessionCatalog::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            Arc::clone(&coding_agents),
+        )))
         .with_session_rooms(registries.shared_session_rooms.clone())
         // Late-bound: the host owns the sandbox manager and is built after this harness, so the
         // live set (terminals and sandboxed runners) is bound in `install_session_host`.

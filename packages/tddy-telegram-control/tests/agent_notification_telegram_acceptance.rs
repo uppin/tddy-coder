@@ -3,8 +3,8 @@
 //! never de-duplicated.
 //!
 //! Feature doc `docs/ft/daemon/session-notifications.md` § Agent-written notifications (`#home-inbox` 1/8). The path
-//! under test is the real one from the bus onwards: the notification is published onto a
-//! `SessionNotificationBus` that has Telegram's operator channel registered, and the assertions read
+//! under test is the real one from the operator channel onwards: the notification is offered to
+//! Telegram's channel as the bus's subscriber would offer it, and the assertions read
 //! what an in-memory Bot API was asked to send.
 
 #[path = "support/in_memory_sender.rs"]
@@ -14,12 +14,10 @@ use in_memory_sender::InMemoryTelegramSender;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
+use tddy_daemon_kernel::operator_channel::OperatorChannel;
 use tddy_daemon_kernel::session_notification::{
     AgentNotification, NotificationLevel, SessionNotification, SessionNotificationKind,
     SessionNotificationSource,
-};
-use tddy_session_activity::session_notifications::{
-    OperatorChannelSubscriber, SessionNotificationBus,
 };
 use tddy_telegram_api::api::RecordedHtmlMessage;
 use tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator;
@@ -86,10 +84,10 @@ impl AgentNotificationBuilder {
     }
 }
 
-/// A daemon whose bus has Telegram's operator channel on it, broadcasting to one configured chat —
+/// A daemon whose operator channel is Telegram's, broadcasting to one configured chat —
 /// no chat tracks the session, so the configured list is who receives it.
 struct ADaemonWithTelegram {
-    bus: SessionNotificationBus,
+    channel: Arc<TelegramDaemonHooks>,
     bot_api: Arc<InMemoryTelegramSender>,
 }
 
@@ -115,13 +113,14 @@ impl ADaemonWithTelegram {
             Arc::clone(&bot_api) as Arc<dyn TelegramSender + Send + Sync>,
             Arc::new(tokio::sync::Mutex::new(watcher)),
         ));
-        let bus = SessionNotificationBus::new()
-            .with_subscriber(Arc::new(OperatorChannelSubscriber::new(channel)));
-        Self { bus, bot_api }
+        Self { channel, bot_api }
     }
 
     async fn publish(&self, notification: SessionNotification) {
-        self.bus.publish(notification).await;
+        // The channel as the bus's subscriber would offer it: wanted, then delivered.
+        if self.channel.wants_notification(&notification) {
+            let _ = self.channel.on_notification(&notification).await;
+        }
     }
 
     fn html_sent(&self) -> Vec<RecordedHtmlMessage> {
@@ -202,7 +201,7 @@ fn a_long_multibyte_body(steps: usize) -> String {
 
 #[tokio::test]
 async fn an_agent_notification_reaches_its_chats_as_html_with_the_title_bold_and_the_link_last() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When an agent's notification is published
@@ -226,7 +225,7 @@ async fn an_agent_notification_reaches_its_chats_as_html_with_the_title_bold_and
 
 #[tokio::test]
 async fn a_body_over_4096_bytes_arrives_in_several_html_messages_each_well_formed() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
     let steps = 130;
 
@@ -269,7 +268,7 @@ async fn a_body_over_4096_bytes_arrives_in_several_html_messages_each_well_forme
 
 #[tokio::test]
 async fn without_sound_the_message_is_sent_silently() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When an agent's notification asks for no sound
@@ -284,7 +283,7 @@ async fn without_sound_the_message_is_sent_silently() {
 
 #[tokio::test]
 async fn two_identical_agent_notifications_are_both_delivered() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When an agent sends the same notification twice

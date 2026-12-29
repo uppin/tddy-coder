@@ -8,6 +8,8 @@
 
 #[path = "support/in_memory_sender.rs"]
 mod in_memory_sender;
+#[path = "support/session_ports.rs"]
+mod session_ports;
 
 use in_memory_sender::InMemoryTelegramSender;
 use std::collections::HashMap;
@@ -16,7 +18,17 @@ use std::sync::{Arc, Mutex};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
-use tddy_session_lifecycle::project_storage::{self, ProjectData};
+use tddy_projects_api::api::ProjectData;
+
+/// Write `projects.yaml` registering `projects`, in the registry's own file shape.
+fn write_projects(projects_dir: &Path, projects: &[ProjectData]) {
+    #[derive(serde::Serialize)]
+    struct ProjectsFile<'a> {
+        projects: &'a [ProjectData],
+    }
+    let contents = serde_yaml::to_string(&ProjectsFile { projects }).unwrap();
+    std::fs::write(projects_dir.join("projects.yaml"), contents).unwrap();
+}
 use tddy_telegram_control::telegram_session_control::{
     TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };
@@ -49,12 +61,7 @@ impl ADaemonWithOneProject {
             std::fs::create_dir_all(dir).unwrap();
         }
         std::fs::create_dir_all(unified_session_dir_path(&sessions_base, SESSION_ID)).unwrap();
-        project_storage::write_projects_on(
-            &tddy_fs_testing::DiskFs,
-            &projects_dir,
-            &[a_project_at(&repo)],
-        )
-        .unwrap();
+        write_projects(&projects_dir, &[a_project_at(&repo)]);
         Self {
             _root: root,
             sessions_base,
@@ -109,11 +116,12 @@ impl ADaemonWithOneProject {
             elicitation_select_options: Arc::new(Mutex::new(HashMap::new())),
             elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
             pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
-            cli_manager: Arc::new(
-                tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
-                    tddy_fs_testing::disk_fs(),
-                ),
-            ),
+            projects: session_ports::YamlProjectRegistry::new(tddy_fs_testing::disk_fs()),
+            identity: Arc::new(tddy_telegram_control::api::NoSessionIdentity),
+            presenter_intent: Arc::new(session_ports::RecordingPresenterIntent::default()),
+            presenter_observer: Arc::new(session_ports::RecordingPresenterObserver::<
+                tddy_daemon_kernel::operator_channel::SharedOperatorChannel,
+            >::default()),
             fs: tddy_fs_testing::disk_fs(),
         });
         let harness = TelegramSessionControlHarness::with_workflow_spawn(

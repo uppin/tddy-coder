@@ -7,19 +7,22 @@
 mod in_memory_sender;
 #[path = "support/outbound_messages.rs"]
 mod outbound_messages;
+#[path = "support/session_ports.rs"]
+mod session_ports;
 
 use in_memory_sender::InMemoryTelegramSender;
 use outbound_messages::collect_outbound_messages;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use session_ports::{FsSessionCatalog, YamlProjectRegistry};
 use tddy_core::changeset::{
     read_changeset_on, write_changeset_on, BranchWorktreeIntent, Changeset,
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
-use tddy_session_lifecycle::project_storage::{self, ProjectData};
+use tddy_projects_api::api::ProjectData;
 use tddy_telegram_control::telegram_session_control::{
     map_elicitation_callback_to_presenter_input, parent_candidates_page_for_chain_picker,
     read_changeset_routing_snapshot_on, ChainWorkflowCommand, StartWorkflowCommand,
@@ -50,8 +53,20 @@ fn harness_with_sender(
         sessions_base,
         sender.clone(),
         tddy_fs_testing::disk_fs(),
-    );
+    )
+    .with_session_catalog(FsSessionCatalog::new(tddy_fs_testing::disk_fs()));
     (h, sender)
+}
+
+/// Write `projects.yaml` registering `projects`, in the registry's own file shape.
+fn write_projects(projects_dir: &std::path::Path, projects: &[ProjectData]) {
+    #[derive(serde::Serialize)]
+    struct ProjectsFile<'a> {
+        projects: &'a [ProjectData],
+    }
+    std::fs::create_dir_all(projects_dir).unwrap();
+    let contents = serde_yaml::to_string(&ProjectsFile { projects }).unwrap();
+    std::fs::write(projects_dir.join("projects.yaml"), contents).unwrap();
 }
 
 fn harness_with_workflow_projects(
@@ -77,11 +92,12 @@ fn harness_with_workflow_projects(
         elicitation_select_options: Arc::new(Mutex::new(HashMap::new())),
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
-        cli_manager: Arc::new(
-            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
-                tddy_fs_testing::disk_fs(),
-            ),
-        ),
+        projects: YamlProjectRegistry::new(tddy_fs_testing::disk_fs()),
+        identity: Arc::new(tddy_telegram_control::api::NoSessionIdentity),
+        presenter_intent: Arc::new(session_ports::RecordingPresenterIntent::default()),
+        presenter_observer: Arc::new(session_ports::RecordingPresenterObserver::<
+            tddy_daemon_kernel::operator_channel::SharedOperatorChannel,
+        >::default()),
         fs: tddy_fs_testing::disk_fs(),
     });
     let h = TelegramSessionControlHarness::with_workflow_spawn(
@@ -91,7 +107,8 @@ fn harness_with_workflow_projects(
         Some(workflow_spawn),
         None,
         tddy_fs_testing::disk_fs(),
-    );
+    )
+    .with_session_catalog(FsSessionCatalog::new(tddy_fs_testing::disk_fs()));
     (h, sender)
 }
 
@@ -1019,8 +1036,7 @@ async fn telegram_intent_then_project_pick_continues_flow() {
     std::fs::create_dir_all(&projects_dir).unwrap();
     let repo_path = tmp.path().join("fake-repo");
     std::fs::create_dir_all(&repo_path).unwrap();
-    project_storage::write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    write_projects(
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1036,8 +1052,7 @@ async fn telegram_intent_then_project_pick_continues_flow() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d5c8f-71b0-79d1-8492-cfaf08fc6ab2";
     let session_dir = unified_session_dir_path(tmp.path(), session_id);
@@ -1090,8 +1105,7 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
     let clone = init_repo_with_n_origin_branches(tmp.path(), 11);
-    project_storage::write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    write_projects(
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1107,8 +1121,7 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d5c8f-71b0-79d1-8492-cfaf08fc6ab2";
     let session_dir = unified_session_dir_path(tmp.path(), session_id);
@@ -1160,8 +1173,7 @@ async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
     let clone = init_repo_with_n_origin_branches(tmp.path(), 10);
-    project_storage::write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    write_projects(
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1177,8 +1189,7 @@ async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d5c8f-71b0-79d1-8492-cfaf08fc6ab3";
     let session_dir = unified_session_dir_path(tmp.path(), session_id);
@@ -1399,11 +1410,12 @@ fn harness_with_workflow_projects_and_agents(
         elicitation_select_options: Arc::new(Mutex::new(HashMap::new())),
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
-        cli_manager: Arc::new(
-            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
-                tddy_fs_testing::disk_fs(),
-            ),
-        ),
+        projects: YamlProjectRegistry::new(tddy_fs_testing::disk_fs()),
+        identity: Arc::new(tddy_telegram_control::api::NoSessionIdentity),
+        presenter_intent: Arc::new(session_ports::RecordingPresenterIntent::default()),
+        presenter_observer: Arc::new(session_ports::RecordingPresenterObserver::<
+            tddy_daemon_kernel::operator_channel::SharedOperatorChannel,
+        >::default()),
         fs: tddy_fs_testing::disk_fs(),
     });
     let h = TelegramSessionControlHarness::with_workflow_spawn(
@@ -1413,7 +1425,8 @@ fn harness_with_workflow_projects_and_agents(
         Some(workflow_spawn),
         None,
         tddy_fs_testing::disk_fs(),
-    );
+    )
+    .with_session_catalog(FsSessionCatalog::new(tddy_fs_testing::disk_fs()));
     (h, sender)
 }
 
@@ -1428,8 +1441,7 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
 
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
-    project_storage::write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    write_projects(
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1445,8 +1457,7 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "019d6392-3cff-0001-aaaa-000000000001";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
@@ -1525,8 +1536,7 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
 
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
-    project_storage::write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    write_projects(
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1542,8 +1552,7 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         }],
-    )
-    .expect("write projects");
+    );
 
     let session_id = "a9f84aa1-8d9b-4c2e-9f00-000000000001";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
@@ -1624,9 +1633,12 @@ async fn telegram_chain_parent_tap_persists_previous_session_id_on_child() {
     let child_dir = unified_session_dir_path(tmp.path(), &child_id);
 
     // Use the actual parent candidate's session id tail so the callback is format-stable.
-    let parent_page =
-        parent_candidates_page_for_chain_picker(&tddy_fs_testing::DiskFs, tmp.path(), &child_id)
-            .expect("parent page must load");
+    let parent_page = parent_candidates_page_for_chain_picker(
+        &*FsSessionCatalog::new(tddy_fs_testing::disk_fs()),
+        tmp.path(),
+        &child_id,
+    )
+    .expect("parent page must load");
     let parent = parent_page.first().expect("at least one parent candidate");
     let parent_tail = &parent.session_id[parent.session_id.len().saturating_sub(8)..];
     let cb = TelegramCallback {
@@ -1651,7 +1663,7 @@ fn parent_candidates_page_for_chain_picker_excludes_child_and_caps_page() {
 
     // When / Then
     let page = parent_candidates_page_for_chain_picker(
-        &tddy_fs_testing::DiskFs,
+        &*FsSessionCatalog::new(tddy_fs_testing::disk_fs()),
         tmp.path(),
         exclude.as_str(),
     )

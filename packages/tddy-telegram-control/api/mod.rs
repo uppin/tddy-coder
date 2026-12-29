@@ -1,11 +1,24 @@
 //! The interface of `tddy-telegram-control`: pure command, callback, outcome, and display value
 //! types, shortcut callback prefixes, and notification timing/size constants.
 //!
-//! Depends only on `//packages/tddy-telegram/api:api` and `std`; no deep-module types and no I/O.
+//! The ports name only other interfaces (`tddy-telegram`'s, `tddy-projects`' and the git-exec
+//! contract) and `std`; no deep-module types and no I/O.
 
 use std::time::Duration;
 
 use tddy_telegram_api::api::InlineKeyboardRows;
+
+pub mod presenter_ports;
+pub mod project_registry;
+pub mod session_catalog;
+pub mod session_identity;
+
+pub use presenter_ports::{PresenterIntent, PresenterObserver};
+pub use project_registry::{NoProjectRegistry, ProjectRegistry};
+pub use session_catalog::{
+    BranchOwner, ListedSession, ListedSessionStatus, NoSessionCatalog, SessionCatalog,
+};
+pub use session_identity::{NoSessionIdentity, SessionIdentityPort};
 
 /// The most a single Telegram message may carry, in bytes of UTF-8.
 pub const TELEGRAM_HTML_MESSAGE_MAX_BYTES: usize = 4096;

@@ -21,7 +21,7 @@ use crate::telegram_session_control::{chunk_telegram_text, CB_ENTER};
 use crate::telegram_tracked_session::{
     SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
-use tddy_session_lifecycle::config::DaemonConfig;
+use tddy_daemon_kernel::config::DaemonConfig;
 
 // The sender port is `tddy-telegram`'s interface, re-exported so callers keep naming
 // `telegram_notifier::TelegramSender`.
@@ -1239,11 +1239,11 @@ mod acceptance_unit_tests {
     use async_trait::async_trait;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
-    use tddy_session_lifecycle::config::DaemonConfig;
+    use tddy_daemon_kernel::config::DaemonConfig;
 
     fn daemon_cfg_with_test_telegram() -> DaemonConfig {
         DaemonConfig {
-            telegram: Some(tddy_session_lifecycle::config::TelegramConfig {
+            telegram: Some(tddy_daemon_kernel::config::TelegramConfig {
                 enabled: true,
                 bot_token: "x".to_string(),
                 chat_ids: vec![42],
