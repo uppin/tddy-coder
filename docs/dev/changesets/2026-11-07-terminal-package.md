@@ -13,4 +13,4 @@ host components and travel with `feature/web-split/session`; the terminal types 
 Package detail: [tddy-terminal-web](../../packages/tddy-terminal-web/docs/changesets/2026-11-07-terminal-package.md),
 [tddy-web](../../packages/tddy-web/docs/changesets/2026-11-07-terminal-package.md).
 Product description: [terminal-package.md](../ft/web/terminal-package.md).
-Deferred: [package typecheck errors](../todo/2026-11-07-terminal-package-typecheck-errors.md).
+Deferred: [package typecheck errors](../todo/2026-11-07-terminal-web-does-not-typecheck.md).

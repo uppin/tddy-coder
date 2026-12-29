@@ -18,4 +18,4 @@ Package detail: [tddy-session-create-web](../../packages/tddy-session-create-web
 [tddy-ui-web](../../packages/tddy-ui-web/docs/changesets/2026-11-07-create-session-package.md).
 Product description: [create-session-package.md](../ft/web/create-session-package.md).
 Deferred: [package support copies `tddy-web`'s](../todo/2026-11-07-create-session-cypress-support-duplicates-tddy-web.md),
-[package typecheck errors](../todo/2026-11-07-create-session-package-typecheck-errors.md).
+[package typecheck errors](../todo/2026-11-07-session-create-web-specs-do-not-typecheck.md).
