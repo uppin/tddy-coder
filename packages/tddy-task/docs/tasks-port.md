@@ -28,11 +28,11 @@ waits on a task depends on the interface and names neither the contract nor the 
 
 `TaskRegistry` (in `tddy-task` itself) implements `Tasks` in `src/registry_port.rs`, beside the
 inherent registry it delegates to. The wiring crates build the registry and inject it:
-`tddy-daemon` and `tddy-sandbox-app` hand `Arc<dyn Tasks>` to `LspRegistry` /
-`TddyLspExecutor::with_fs`, `tddy-tools-cli` passes a `TaskRegistryFactory` to a cold restructure
+`tddy-daemon` and `tddy-sandbox-app` hand `Arc<dyn Tasks>` to `LspRegistry`,
+`tddy-tools-cli` passes a `TaskRegistryFactory` to a cold restructure
 run, and `tddy-index-daemon` builds its `LspRegistry` over one. The LSP chain — `tddy-lsp`,
-`tddy-lsp-executor`, `tddy-code-restructuring`, `tddy-zed-extensions` — holds the port, never the
-registry: a restructure run takes an `Arc<dyn TasksFactory>` parameter, and every test that
+`tddy-code-restructuring`, `tddy-zed-extensions` — holds the port, never the
+registry (`tddy-lsp-executor` sees neither: it is handed the running servers): a restructure run takes an `Arc<dyn TasksFactory>` parameter, and every test that
 spawns language servers runs against `MemTasks`.
 
 The crates that run terminals hold the port too: `tddy-pty`, `tddy-terminal-rpc`,
