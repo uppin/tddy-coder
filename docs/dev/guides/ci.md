@@ -576,6 +576,10 @@ pinned hash, and lets it install the tools `bun.lock` names into
 repository `node_modules` (`vite-prebundle.test.ts` is reported as not run
 without one) and a second run installs nothing.
 
+Every step that installs `bun` in a workflow names the version that `MODULE.bazel` pins, which is also the one of the nix
+shell. `scripts/bazel-ci.test.ts` fails when one names another version or none. So a bump changes them all in one pull
+request, and a release of `bun` changes no check by itself.
+
 bun is the only package manager here: `scripts/no-npm-no-yarn.test.ts` fails when
 a script, a workflow, a `package.json`, a Bazel file or a Rust program calls
 `npm`, `npx`, `yarn` or `corepack`. Run a package's program with `bun x`.

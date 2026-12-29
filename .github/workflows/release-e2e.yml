@@ -92,6 +92,8 @@ jobs:
 
       # On master the answer needs neither the tree, bun nor Bazel.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
         if: github.ref != 'refs/heads/master'
 
       - uses: ./.github/actions/bazel-setup
@@ -153,6 +155,8 @@ jobs:
 
       - &setup-bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
 
       - &bazel-setup
         uses: ./.github/actions/bazel-setup
@@ -760,6 +764,8 @@ jobs:
       # Bun names the .deb's version and installs codex-acp; dpkg-deb, readelf, curl, tar and
       # node are the runner image's own.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
 
       # The .deb: package-deb.sh reads the shipped set from install's INSTALLED_BINARIES, so the
       # deb's binary list cannot drift from what ./install ships. The web bundle is this run's own
@@ -902,6 +908,8 @@ jobs:
       # Bun names the .deb's version and installs codex-acp; dpkg-deb, readelf, curl, tar and
       # node are the runner image's own.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
 
       - name: Build the .deb
         id: deb
