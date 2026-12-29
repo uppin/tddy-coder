@@ -594,16 +594,7 @@ pub fn iso_tool_command(
 
 // ── Boot argv ─────────────────────────────────────────────────────────────────────
 
-/// A host directory exported into the guest over virtio-9p.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NinePShare {
-    /// The directory on the host to export.
-    pub host_path: String,
-    /// The tag the guest mounts it by (`mount -t 9p <mount_tag> …`).
-    pub mount_tag: String,
-    /// Whether the guest may write through the share.
-    pub writable: bool,
-}
+pub use crate::api::NinePShare;
 
 /// Configuration needed to boot the overlay with its seed ISO attached, for
 /// [`cloud_init_boot_argv`].

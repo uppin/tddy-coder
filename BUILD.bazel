@@ -319,6 +319,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-coding-agent-specs/files",
     "tddy-bsp/whole",
     "tddy-build/whole",
+    "tddy-vm/api",
     "tddy-credential-sync/api",
     "tddy-credentials/api",
     "tddy-daemon-livekit/api",

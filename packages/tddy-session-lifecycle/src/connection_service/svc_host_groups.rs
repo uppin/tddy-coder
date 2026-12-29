@@ -68,6 +68,9 @@ pub(crate) struct HostPorts {
     /// [`tddy_discovery_api::api::warmup::NoAgentWarmup`] until
     /// [`DaemonSessionHost::with_agent_warmup`].
     pub(super) agent_warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
+    /// What runs a session's demo VM. `None`, which refuses a start, until the composition root
+    /// installs one with [`DaemonSessionHost::with_demo_vm`].
+    pub(super) demo_vm: Option<Arc<dyn tddy_vm_api::api::Vm>>,
 }
 impl HostPorts {
     /// The unwired port set: every surface refuses or no-ops until the composition root
@@ -87,6 +90,7 @@ impl HostPorts {
             coder_credentials: Arc::new(tddy_agent_launch::coder_target::NoCoderAccounts),
             harness_profiles: Arc::new(tddy_discovery_api::api::harness_profile::NoHarnessProfiles),
             agent_warmup: Arc::new(tddy_discovery_api::api::warmup::NoAgentWarmup),
+            demo_vm: None,
         }
     }
 }

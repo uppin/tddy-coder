@@ -13,7 +13,7 @@ use tddy_vm::cloud_init::{
     reset_cloud_init_and_reboot, seed_iso_argv, CloudInitBootConfig, CloudInitOutcome,
     CloudInitUser, CloudInitUserData, IsoTool, NinePShare,
 };
-use tddy_vm::{UefiFirmware, VmAccel, VmArch};
+use tddy_vm::{UefiFirmware, VmArch};
 
 /// The `runcmd` entries of a rendered document, in the order cloud-init will run them.
 fn rendered_runcmd(rendered: &str) -> Vec<String> {
@@ -124,7 +124,7 @@ fn a_boot_config() -> CloudInitBootConfig {
         cpus: 2,
         ssh_host_port: 2222,
         arch: VmArch::host(),
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         firmware: None,
         nine_p_shares: vec![],
     }

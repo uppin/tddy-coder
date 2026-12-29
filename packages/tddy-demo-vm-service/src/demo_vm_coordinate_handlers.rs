@@ -13,6 +13,13 @@ use tddy_service_interface::proto::demo_vm::{
 };
 
 impl activity_hub::DemoVmState {
+    /// The installed VM backend.
+    fn vm_backend(&self) -> Result<Arc<dyn tddy_vm_api::api::Vm>, Status> {
+        self.vm
+            .clone()
+            .ok_or_else(|| Status::failed_precondition("no VM backend is installed on this host"))
+    }
+
     pub async fn start_demo_vm_at_coordinate(
         &self,
         request: Request<StartDemoVmRequest>,
@@ -42,12 +49,12 @@ impl activity_hub::DemoVmState {
             .ok_or_else(|| Status::failed_precondition("demo-plan.md has no build_target"))?;
         // ssh_host_port defaults to 2222; the first hostfwd entry is the app port, not SSH.
         let ssh_host_port: u16 = 2222;
-        let config = tddy_vm::VmConfig {
+        let config = tddy_vm_api::api::VmConfig {
             qcow2_path,
             extra_hostfwd: demo_plan
                 .hostfwd
                 .iter()
-                .map(|p| tddy_vm::PortForward {
+                .map(|p| tddy_vm_api::api::PortForward {
                     host_port: p.host_port,
                     guest_port: p.guest_port,
                 })
@@ -60,15 +67,15 @@ impl activity_hub::DemoVmState {
             // Apple Silicon machine, and `virt` has no BIOS for it to fall back to.
             // TCG likewise matches the previous behaviour and avoids making the demo path
             // newly dependent on the daemon user's access to /dev/kvm.
-            arch: tddy_vm::VmArch::X86_64,
-            accel: tddy_vm::VmAccel::Tcg,
+            arch: tddy_vm_api::api::VmArch::X86_64,
+            accel: tddy_vm_api::api::VmAccel::Tcg,
             // The resources the launcher hard-coded before they were configurable.
             memory: "512M".to_string(),
             cpus: 1,
             // The demo images boot through their own BIOS; they carry no cloud-init seed
             // and share nothing from the host.
             firmware: None,
-            login: tddy_vm::VmLogin {
+            login: tddy_vm_api::api::VmLogin {
                 username: "root".to_string(),
                 private_key_path: None,
             },
@@ -102,6 +109,8 @@ impl activity_hub::DemoVmState {
             }
         }
 
+        let vm_impl = self.vm_backend()?;
+
         // Mark as booting and spawn the boot task.
         {
             let mut state = self.demo_vm_state.lock().await;
@@ -118,8 +127,6 @@ impl activity_hub::DemoVmState {
         let state_ref = Arc::clone(&self.demo_vm_state);
         let session_id = req.session_id.clone();
         tokio::spawn(async move {
-            use tddy_vm::Vm as _;
-            let vm_impl = tddy_vm::QemuVm;
             match vm_impl.boot(&config).await {
                 Ok(vm) => {
                     let mut state = state_ref.lock().await;
@@ -167,8 +174,7 @@ impl activity_hub::DemoVmState {
 
         match handle {
             Some(activity_hub::DemoVmHandle::Running { vm, .. }) => {
-                use tddy_vm::Vm as _;
-                let vm_impl = tddy_vm::QemuVm;
+                let vm_impl = self.vm_backend()?;
                 match vm_impl.shutdown(vm).await {
                     Ok(()) => {
                         log::info!("stop_demo_vm: shutdown ok session_id={}", req.session_id);

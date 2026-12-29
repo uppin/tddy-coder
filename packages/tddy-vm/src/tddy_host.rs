@@ -24,7 +24,7 @@ use crate::cloud_init::{
 use crate::guest_toolchain::{release_prerequisites_command, GUEST_BAZEL_CONFIG_COMMAND};
 use crate::library::VmLibrary;
 use crate::qemu::uefi_firmware_for;
-use crate::vm::{VmAccel, VmArch, VmError};
+use crate::vm::{VmArch, VmError};
 
 /// The virtio-9p `mount_tag` reserved for the operator's working copy. The host side of
 /// the bake must attach the share under this tag for [`tddy_host_user_data`]'s mount step
@@ -446,7 +446,7 @@ pub async fn build_tddy_host_image(
         iso_tool: IsoTool::Xorriso,
         ssh_public_key: None,
         arch,
-        accel: VmAccel::host_default(),
+        accel: crate::vm::host_default_accel(),
         firmware: uefi_firmware_for(&*fs, arch, &scratch_dir, &options.name)?,
         nine_p_shares: vec![NinePShare {
             host_path: options.source_dir.display().to_string(),

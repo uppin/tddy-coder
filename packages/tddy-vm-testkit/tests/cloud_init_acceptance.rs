@@ -35,7 +35,7 @@ use tddy_vm::cloud_init::{
 };
 use tddy_vm::qemu::{ensure_uefi_vars_file_on, resolve_uefi_code_path};
 use tddy_vm::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
-use tddy_vm::{UefiFirmware, VmAccel, VmArch, VmLibrary};
+use tddy_vm::{UefiFirmware, VmArch, VmLibrary};
 use tddy_vm_testkit::{require_base_image, BootedGuest};
 use tempfile::tempdir;
 
@@ -126,7 +126,7 @@ async fn builds_a_ready_to_use_provisioned_qcow2_by_baking_cloud_init_into_an_ov
         iso_tool: IsoTool::Xorriso,
         ssh_public_key: None,
         arch: VmArch::host(),
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         firmware: a_host_firmware(dir.path(), "cloud-init-demo"),
         nine_p_shares: vec![],
     };
@@ -181,7 +181,7 @@ async fn the_overlay_records_the_image_it_was_baked_from_as_a_relative_backing_f
         iso_tool: IsoTool::Xorriso,
         ssh_public_key: None,
         arch: VmArch::host(),
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         firmware: a_host_firmware(dir.path(), "cloud-init-backing"),
         nine_p_shares: vec![],
     };
@@ -252,7 +252,7 @@ async fn a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh() {
         iso_tool: IsoTool::Xorriso,
         ssh_public_key: None,
         arch: VmArch::host(),
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         firmware: a_host_firmware(dir.path(), PREPARED_BASE_NAME),
         nine_p_shares: vec![],
     };
@@ -318,7 +318,7 @@ fn a_vm_manifest(name: &str, prepared_base: &str, ssh_host_port: u16) -> VmManif
             ssh_host_port,
             port_forwards: vec![],
             arch: VmArch::host(),
-            accel: VmAccel::host_default(),
+            accel: tddy_vm::host_default_accel(),
         },
         login: LoginPolicy {
             username: PROVISIONED_USERNAME.to_string(),

@@ -15282,6 +15282,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-usage",
+ "tddy-vm",
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workflow-recipes",

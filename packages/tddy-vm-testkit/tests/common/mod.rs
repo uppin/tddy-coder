@@ -19,7 +19,7 @@ use tddy_vm::cloud_init::{
     CloudInitUserData, IsoTool, NinePShare,
 };
 use tddy_vm::qemu::uefi_firmware_for;
-use tddy_vm::vm::{PortForward, VmAccel, VmArch, VmConfig, VmLogin};
+use tddy_vm::vm::{PortForward, VmArch, VmConfig, VmLogin};
 use tddy_vm::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 use tddy_vm_testkit::recipes::{GUEST_PASSWORD, TDDY_SERVICE_USERNAME};
 use tddy_vm_testkit::BootedGuest;
@@ -77,7 +77,7 @@ pub fn an_acceptance_run_policy(ssh_host_port: u16) -> RunPolicy {
         ssh_host_port,
         port_forwards: vec![],
         arch: VmArch::host(),
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
     }
 }
 

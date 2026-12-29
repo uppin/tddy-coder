@@ -27,7 +27,7 @@ fn a_vm_manifest() -> VmManifest {
                 guest_port: 80,
             }],
             arch: VmArch::host(),
-            accel: VmAccel::host_default(),
+            accel: tddy_vm::host_default_accel(),
         },
         login: LoginPolicy {
             username: "tddy".to_string(),
@@ -122,7 +122,7 @@ login:
     // necessarily was, since that is all the older build could run
     assert_eq!(decoded.name, "web");
     assert_eq!(decoded.run.arch, VmArch::host());
-    assert_eq!(decoded.run.accel, VmAccel::host_default());
+    assert_eq!(decoded.run.accel, tddy_vm::host_default_accel());
 }
 
 #[test]

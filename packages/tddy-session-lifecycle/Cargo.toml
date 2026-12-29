@@ -115,6 +115,7 @@ thiserror = "2"
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-session-split = { path = "../tddy-session-split" }
 tddy-demo-vm-service = { path = "../tddy-demo-vm-service" }
+tddy-vm = { path = "../tddy-vm" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 # The key-lifetime and site config the session's `ssh-key` handler is built from (`#key-unlock`
 # 4/7) — now the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds);

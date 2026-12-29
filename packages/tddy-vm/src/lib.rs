@@ -15,6 +15,8 @@ pub mod tddy_host;
 pub mod vm;
 pub mod vm_manifest;
 
+pub use tddy_vm_api::api;
+
 pub use build::{build_image_on, ImageFormat, VmImageRecord};
 pub use cloud_init::{
     build_cloud_init_image_on, classify_serial_line, cloud_init_boot_argv,
@@ -40,8 +42,8 @@ pub use registry::{VmManager, VmSpec, VmState};
 pub use run_record::{OsProcessProbe, ProcessProbe, VmRunRecord, RUN_RECORD_FILE};
 pub use service::{SessionUserResolver, VmServiceImpl};
 pub use vm::{
-    ForwardHandle, PortForward, RunningVm, UefiFirmware, VerifyResult, Vm, VmAccel, VmArch,
-    VmConfig, VmError, VmLogin,
+    host_default_accel, ForwardHandle, PortForward, RunningVm, UefiFirmware, VerifyResult, Vm,
+    VmAccel, VmArch, VmConfig, VmError, VmLogin,
 };
 pub use vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 

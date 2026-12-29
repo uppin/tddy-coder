@@ -383,7 +383,7 @@ fn a_manifest_with_disk_size(
             ssh_host_port: 2222,
             port_forwards: vec![],
             arch: tddy_vm::VmArch::host(),
-            accel: tddy_vm::VmAccel::host_default(),
+            accel: tddy_vm::host_default_accel(),
         },
         login: tddy_vm::vm_manifest::LoginPolicy {
             username: "tddy".to_string(),
