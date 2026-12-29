@@ -251,6 +251,10 @@ is `src/auth_service/vault.rs`, with the unlock throttle in `src/auth_service/va
   `UnlockVaultRequest` and `ResetVaultRequest` print redacted (`tddy-service`'s
   `auth_redacted_debug.rs`).
 
+## The builder port: `GitHubAuthPort`
+
+`api/auth_port.rs` holds `GitHubAuthPort` and `GitHubProviderChoice`, so a caller builds the providers and the `auth.AuthService` entry without depending on this crate. `RealGitHubAuthPort` (`src/auth_port.rs`) implements it. `tddy-daemon-auth` names only `tddy-github/api` and takes the port in its builders; `tddy-daemon` wiring injects the real implementation. The api also re-exports the session-token values a caller names, so naming one needs no implementation edge.
+
 ## Tests
 
 | Suite | Covers |

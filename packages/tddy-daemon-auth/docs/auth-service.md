@@ -41,6 +41,8 @@ live in the LiveKit plugin — [oauth-loopback-tunnel.md](../../tddy-daemon-live
 their own protos, so no client migrated — which is why the identity boundary could be drawn early
 without a breaking change riding along.
 
+This crate depends on `tddy-github/api` only, never on the `tddy-github` implementation. The providers and `AuthServiceImpl` construction sit behind the `GitHubAuthPort` port in that api (`api/auth_port.rs`); `tddy-daemon` wiring injects `RealGitHubAuthPort`. The sign-in suites that need the real provider run in `whole/wiring-tests`, and the other suites inject a test double for the port.
+
 ## Which sign-in `github:` registers
 
 `build_auth_entries_admitting` reads the `github:` block through one private decision,
@@ -115,8 +117,8 @@ as a plain `Option<u64>` — a negative or non-numeric value fails the config lo
 setting — and nothing more. `vault_lifetimes::VaultLifetimes::of(github)`, applied by `credential_vault_storage` once it has a `github:` block, applies the defaults, `0` =
 never, and the ceiling, `tddy_github::REFRESH_TOKEN_TTL`: a value past it is an `Err` naming the
 setting and its limit (`github.pending_login_ttl_seconds is at most 604800 …`), so **the daemon does
-not start** — with or without `auth_storage`. It lives here because this crate already depends on
-`tddy-github`, and the kernel must not. `tests/vault_lifetime_config_acceptance.rs` pins it from
+not start** — with or without `auth_storage`. It lives here because this crate already names the
+session-token values through `tddy-github/api`, and the kernel must not. `tests/vault_lifetime_config_acceptance.rs` pins it from
 yaml through `build_auth_entries` and `credential_vault_storage`. At startup
 `credential_vault_storage` logs the lifetime at `info` (target `tddy_daemon::auth`).
 `SessionVaults` checks the lifetime on every access.
