@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use sqlx::SqlitePool;
-use tddy_session_catalog_api::api::{BuildTargetListing, SessionCatalogs};
+use tddy_session_catalog_api::api::{BuildTargetListing, SessionCatalogSources, SessionCatalogs};
 use tddy_task_api::api::{Retention, TaskHandle, TaskLabels, TaskSpec, Tasks};
 
 use super::entry::CatalogEntry;
@@ -178,14 +178,17 @@ pub struct SqliteSessionCatalogs;
 impl SessionCatalogs for SqliteSessionCatalogs {
     async fn open_and_populate(
         &self,
-        fs: Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
-        repo_root: Option<&Path>,
-        tddy_data_dir: &Path,
-        tasks: &dyn Tasks,
-        session_id: &str,
-        actions: Arc<dyn ActionSummaryLister>,
+        sources: SessionCatalogSources<'_>,
     ) -> Result<Arc<dyn BuildTargetListing>, String> {
+        let SessionCatalogSources {
+            fs,
+            repo_root,
+            tddy_data_dir,
+            tasks,
+            session_id,
+            actions,
+        } = sources;
         let catalog = SessionCatalog::open_and_populate_on(
             session_dir,
             CatalogSources {

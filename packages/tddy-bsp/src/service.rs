@@ -19,7 +19,9 @@ use tddy_service_interface::proto::bsp::{
     SourceItem, SourcesItem, WorkspaceBuildTargetsRequest, WorkspaceBuildTargetsResponse,
     WorkspaceReloadRequest, WorkspaceReloadResponse,
 };
-use tddy_session_catalog_api::api::{BuildTargetListing, BuildTargetSummary, SessionCatalogs};
+use tddy_session_catalog_api::api::{
+    BuildTargetListing, BuildTargetSummary, SessionCatalogSources, SessionCatalogs,
+};
 use tddy_task_api::api::TasksFactory;
 use tokio::sync::Mutex;
 
@@ -98,17 +100,20 @@ impl BspServiceImpl {
     /// Open + populate a fresh catalog handle (re-scans `BUILD.yaml`).
     async fn open_catalog(&self) -> Result<Arc<dyn BuildTargetListing>, Status> {
         let tasks = self.tasks.new_tasks();
+        let session_id = self.session_id();
         self.catalogs
             .open_and_populate(
-                Arc::clone(&self.fs),
                 &self.session_dir,
-                Some(&self.repo_root),
-                &self.tddy_data_dir,
-                tasks.as_ref(),
-                &self.session_id(),
-                Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
-                    Arc::clone(&self.fs),
-                )),
+                SessionCatalogSources {
+                    fs: Arc::clone(&self.fs),
+                    repo_root: Some(&self.repo_root),
+                    tddy_data_dir: &self.tddy_data_dir,
+                    tasks: tasks.as_ref(),
+                    session_id: &session_id,
+                    actions: Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
+                        Arc::clone(&self.fs),
+                    )),
+                },
             )
             .await
             .map_err(Status::internal)

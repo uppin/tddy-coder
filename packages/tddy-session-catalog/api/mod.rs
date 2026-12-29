@@ -74,20 +74,31 @@ pub trait BuildCatalogProvider: Send + Sync {
     fn discover(&self, repo_root: &Path) -> Result<Vec<BuildTargetCatalogEntry>, String>;
 }
 
+/// What [`SessionCatalogs::open_and_populate`] opens a session's catalog from, and on.
+pub struct SessionCatalogSources<'a> {
+    /// The filesystem the session directory is canonicalised on, to register the catalog.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The repository whose build targets are listed, when the session has one.
+    pub repo_root: Option<&'a Path>,
+    /// The tddy data dir the populate scan reads.
+    pub tddy_data_dir: &'a Path,
+    /// Where the populate task is spawned.
+    pub tasks: &'a dyn tddy_task_api::api::Tasks,
+    /// The session the catalog belongs to.
+    pub session_id: &'a str,
+    /// Discovers the action manifests.
+    pub actions: Arc<dyn tddy_session_store_api::api::session_actions::ActionSummaryLister>,
+}
+
 /// Opens a session's catalog and starts the scan that fills it.
 #[async_trait]
 pub trait SessionCatalogs: Send + Sync {
-    /// Open the catalog of `session_dir` and populate it on `tasks`, returning its build targets
-    /// to be listed. The error is the catalog's own, as text.
+    /// Open the catalog of `session_dir` and populate it from `sources`, returning its build
+    /// targets to be listed. The error is the catalog's own, as text.
     async fn open_and_populate(
         &self,
-        fs: Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
-        repo_root: Option<&Path>,
-        tddy_data_dir: &Path,
-        tasks: &dyn tddy_task_api::api::Tasks,
-        session_id: &str,
-        actions: Arc<dyn tddy_session_store_api::api::session_actions::ActionSummaryLister>,
+        sources: SessionCatalogSources<'_>,
     ) -> Result<Arc<dyn BuildTargetListing>, String>;
 }
 

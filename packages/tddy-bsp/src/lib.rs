@@ -122,15 +122,8 @@ mod unbundle_service_entry_tests {
         impl tddy_session_catalog_api::api::SessionCatalogs for UnusedCatalogs {
             async fn open_and_populate(
                 &self,
-                _fs: Arc<dyn tddy_fs_contract::Fs>,
                 _session_dir: &Path,
-                _repo_root: Option<&Path>,
-                _tddy_data_dir: &Path,
-                _tasks: &dyn tddy_task_api::api::Tasks,
-                _session_id: &str,
-                _actions: Arc<
-                    dyn tddy_session_store_api::api::session_actions::ActionSummaryLister,
-                >,
+                _sources: tddy_session_catalog_api::api::SessionCatalogSources<'_>,
             ) -> Result<Arc<dyn tddy_session_catalog_api::api::BuildTargetListing>, String>
             {
                 unreachable!("the entry's name is decided at construction")
