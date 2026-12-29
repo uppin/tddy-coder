@@ -4,10 +4,17 @@
  */
 
 import React from "react";
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { anInMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { DaemonSettingsScreen } from "../../../src/settings/DaemonSettingsScreen";
-import { DaemonConfigService } from "tddy-client-web/gen/daemon_config_pb";
+import {
+  DaemonConfigService,
+  GetConfigResponseSchema,
+  GetIntegrationStatusResponseSchema,
+  UpdateConfigResponseSchema,
+  type IntegrationState,
+} from "tddy-client-web/gen/daemon_config_pb";
 import { TEST_IDS, byTestId } from "../testIds";
 
 export const SESSION_TOKEN = "tok";
@@ -46,29 +53,32 @@ export function aDaemonWithLiveKitSwitchedOff() {
 function aDaemonServing() {
   return anInMemoryRpcBackend().onUnary(
     DaemonConfigService.method.getConfig,
-    () => aDaemonConfiguration(),
+    () => create(GetConfigResponseSchema, aDaemonConfiguration()),
   );
+}
+
+/** What a daemon answers `UpdateConfig` with: the fields it can only apply after a restart. */
+export function anUpdateAnswer(restartRequired: string[] = []) {
+  return create(UpdateConfigResponseSchema, { restartRequired });
 }
 
 /** A daemon that applies every update to itself immediately. */
 export function aDaemonConfigBackend() {
-  return aDaemonServing().onUnary(DaemonConfigService.method.updateConfig, () => ({
-    restartRequired: [],
-  }));
+  return aDaemonServing().onUnary(DaemonConfigService.method.updateConfig, () => anUpdateAnswer());
 }
 
 /** A daemon whose LiveKit is switched off and which applies every update immediately. */
 export function aDaemonConfigBackendWithLiveKitSwitchedOff() {
   return anInMemoryRpcBackend()
-    .onUnary(DaemonConfigService.method.getConfig, () => aDaemonWithLiveKitSwitchedOff())
-    .onUnary(DaemonConfigService.method.updateConfig, () => ({ restartRequired: [] }));
+    .onUnary(DaemonConfigService.method.getConfig, () =>
+      create(GetConfigResponseSchema, aDaemonWithLiveKitSwitchedOff()),
+    )
+    .onUnary(DaemonConfigService.method.updateConfig, () => anUpdateAnswer());
 }
 
 /** A daemon that persists an update but cannot apply `fields` while running. */
 export function aDaemonThatCannotApply(fields: string[]) {
-  return aDaemonServing().onUnary(DaemonConfigService.method.updateConfig, () => ({
-    restartRequired: fields,
-  }));
+  return aDaemonServing().onUnary(DaemonConfigService.method.updateConfig, () => anUpdateAnswer(fields));
 }
 
 /** A daemon that refuses updates with `message`. */
@@ -81,7 +91,7 @@ export function aDaemonRefusingUpdates(code: Code, message: string) {
  * daemon answers. The timestamp is minted at answer time, so a slow mount cannot age the line.
  */
 export function aLiveKitIntegration(fields: {
-  state: number;
+  state: IntegrationState;
   secondsAgo: number;
   error?: string;
   missingFields?: string[];
@@ -102,15 +112,15 @@ export function aDaemonReportingIntegrations(
 ) {
   let read = 0;
   return aDaemonConfigBackend().onUnary(DaemonConfigService.method.getIntegrationStatus, () => {
-    const { secondsAgo, ...answer } = answers[Math.min(read, answers.length - 1)];
+    const answer = answers[Math.min(read, answers.length - 1)];
     read += 1;
-    return { integrations: [{ ...answer, sinceUnixMs: BigInt(Date.now() - secondsAgo * 1000) }] };
+    return anIntegrationStatusAnswer([answer]);
   });
 }
 
 /** Telegram's entry, as `GetIntegrationStatus` reports it. */
 export function aTelegramIntegration(fields: {
-  state: number;
+  state: IntegrationState;
   secondsAgo: number;
   error?: string;
   missingFields?: string[];
@@ -120,12 +130,12 @@ export function aTelegramIntegration(fields: {
 
 /** The `GetIntegrationStatus` answer carrying `integrations`, timestamped at answer time. */
 function anIntegrationStatusAnswer(integrations: ReturnType<typeof aLiveKitIntegration>[]) {
-  return {
+  return create(GetIntegrationStatusResponseSchema, {
     integrations: integrations.map(({ secondsAgo, ...entry }) => ({
       ...entry,
       sinceUnixMs: BigInt(Date.now() - secondsAgo * 1000),
     })),
-  };
+  });
 }
 
 /** A daemon that reports every one of `integrations` on each status read. */

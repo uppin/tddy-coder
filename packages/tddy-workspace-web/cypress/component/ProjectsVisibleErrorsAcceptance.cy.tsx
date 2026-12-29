@@ -22,6 +22,7 @@ import {
   mountProjectsContent,
 } from "../support/rpc/projectsAppPageFixtures";
 import { projectsScreenPage } from "../support/pages/projectsScreenPage";
+import { listedBranches, listedProjects } from "../support/rpc/projectResponses";
 
 const noBranches = () =>
   Promise.resolve<{ branches: string[]; defaultRemote: string }>({ branches: [], defaultRemote: "" });
@@ -165,9 +166,9 @@ it("clears the list error once a later poll succeeds", () => {
     .onUnary(ProjectService.method.listProjects, () => {
       calls += 1;
       if (calls === 1) throw new ConnectError("registry busy", Code.Unavailable);
-      return { projects: [aProject()] };
+      return listedProjects([aProject()]);
     })
-    .onUnary(ProjectService.method.listProjectBranches, () => ({ branches: [], defaultRemote: "" }));
+    .onUnary(ProjectService.method.listProjectBranches, () => listedBranches([], ""));
   cy.clock();
   mountProjectsContent(backend);
   projectsScreenPage.loadError().should("contain.text", "registry busy");

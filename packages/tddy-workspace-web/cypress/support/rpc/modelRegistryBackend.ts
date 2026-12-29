@@ -11,17 +11,34 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
-import { type ProjectEntry } from "tddy-client-web/gen/project_pb";
-import { ListProjectsResponseSchema, ProjectEntrySchema } from "tddy-client-web/gen/project_pb";
+import { ProjectEntrySchema, type ProjectEntry } from "tddy-client-web/gen/project_pb";
 import {
+  AssignableToolSchema,
+  AssistantEntrySchema,
+  CreateAssistantResponseSchema,
+  CreateProviderResponseSchema,
+  DeleteAssistantResponseSchema,
+  DeleteProviderResponseSchema,
+  ListAssignableToolsResponseSchema,
+  ListAssistantsResponseSchema,
+  ListModelsResponseSchema,
+  ListProvidersResponseSchema,
+  LoadModelResponseSchema,
+  ModelEntrySchema,
   ModelLoadState,
   ModelRegistryService,
+  ProviderEntrySchema,
   ProviderKind,
+  RefreshProviderModelsResponseSchema,
+  UnloadModelResponseSchema,
+  UpdateAssistantResponseSchema,
   type AssignableTool,
   type AssistantEntry,
   type ModelEntry,
   type ProviderEntry,
 } from "tddy-client-web/gen/models_pb";
+
+export { listedProjects } from "./projectResponses";
 
 /** The daemon a fixture belongs to unless a builder overrides it. */
 export const FIXTURE_DAEMON = "workstation-1";
@@ -32,7 +49,7 @@ export const FIXTURE_DAEMON = "workstation-1";
 
 /** A keyless local Ollama provider — the default any test starts from. */
 export function anOllamaProvider(overrides: Partial<ProviderEntry> = {}): ProviderEntry {
-  return {
+  return create(ProviderEntrySchema, {
     providerId: "prov-ollama",
     kind: ProviderKind.OLLAMA,
     label: "Local Ollama",
@@ -41,12 +58,12 @@ export function anOllamaProvider(overrides: Partial<ProviderEntry> = {}): Provid
     daemonInstanceId: FIXTURE_DAEMON,
     enumerationError: "",
     ...overrides,
-  } as ProviderEntry;
+  });
 }
 
 /** A cloud provider — models on it are never resident, so load/unload is unsupported. */
 export function aCloudProvider(overrides: Partial<ProviderEntry> = {}): ProviderEntry {
-  return {
+  return create(ProviderEntrySchema, {
     providerId: "prov-fireworks",
     kind: ProviderKind.FIREWORKS,
     label: "Fireworks",
@@ -55,12 +72,12 @@ export function aCloudProvider(overrides: Partial<ProviderEntry> = {}): Provider
     daemonInstanceId: FIXTURE_DAEMON,
     enumerationError: "",
     ...overrides,
-  } as ProviderEntry;
+  });
 }
 
 /** A chat-capable local model that is not currently resident. */
 export function anLlmModel(overrides: Partial<ModelEntry> = {}): ModelEntry {
-  return {
+  return create(ModelEntrySchema, {
     modelId: "qwen3:32b",
     providerId: "prov-ollama",
     label: "Qwen3 32B",
@@ -69,12 +86,12 @@ export function anLlmModel(overrides: Partial<ModelEntry> = {}): ModelEntry {
     daemonInstanceId: FIXTURE_DAEMON,
     sizeBytes: 20_000_000_000n,
     ...overrides,
-  } as ModelEntry;
+  });
 }
 
 /** An embedding model — no chat surface applies to it. */
 export function anEmbeddingModel(overrides: Partial<ModelEntry> = {}): ModelEntry {
-  return {
+  return create(ModelEntrySchema, {
     modelId: "nomic-embed-text",
     providerId: "prov-ollama",
     label: "Nomic Embed Text",
@@ -83,12 +100,12 @@ export function anEmbeddingModel(overrides: Partial<ModelEntry> = {}): ModelEntr
     daemonInstanceId: FIXTURE_DAEMON,
     sizeBytes: 274_000_000n,
     ...overrides,
-  } as ModelEntry;
+  });
 }
 
 /** A cloud model — residency does not apply. */
 export function aCloudModel(overrides: Partial<ModelEntry> = {}): ModelEntry {
-  return {
+  return create(ModelEntrySchema, {
     modelId: "accounts/fireworks/models/kimi-k2",
     providerId: "prov-fireworks",
     label: "Kimi K2",
@@ -97,11 +114,11 @@ export function aCloudModel(overrides: Partial<ModelEntry> = {}): ModelEntry {
     daemonInstanceId: FIXTURE_DAEMON,
     sizeBytes: 0n,
     ...overrides,
-  } as ModelEntry;
+  });
 }
 
 export function anAssistant(overrides: Partial<AssistantEntry> = {}): AssistantEntry {
-  return {
+  return create(AssistantEntrySchema, {
     assistantId: "asst-1",
     name: "repo-reader",
     label: "Repo Reader",
@@ -113,7 +130,7 @@ export function anAssistant(overrides: Partial<AssistantEntry> = {}): AssistantE
     replaces: [],
     daemonInstanceId: FIXTURE_DAEMON,
     ...overrides,
-  } as AssistantEntry;
+  });
 }
 
 /**
@@ -134,11 +151,6 @@ export function aProject(overrides: Partial<Omit<ProjectEntry, "$typeName">> = {
   });
 }
 
-/** What a daemon answers `SessionService.ListProjects` with. */
-export function listedProjects(projects: ProjectEntry[]) {
-  return create(ListProjectsResponseSchema, { projects });
-}
-
 /** The exec catalog as the daemon advertises it — the web renders no tool list of its own. */
 export const EXEC_CATALOG: AssignableTool[] = (
   [
@@ -153,7 +165,7 @@ export const EXEC_CATALOG: AssignableTool[] = (
     ["ReadLints", false],
     ["SemanticSearch", false],
   ] as Array<[string, boolean]>
-).map(([name, isMutating]) => ({ name, description: `${name} tool`, isMutating }) as AssignableTool);
+).map(([name, isMutating]) => create(AssignableToolSchema, { name, description: `${name} tool`, isMutating }));
 
 // ---------------------------------------------------------------------------
 // Backend
@@ -207,11 +219,13 @@ export function aModelRegistryBackend(fixture: ModelRegistryFixture = {}): InMem
       );
     }
     model.loadState = state;
-    return { model };
+    return model;
   };
 
   return anInMemoryRpcBackend()
-    .onUnary(ModelRegistryService.method.listProviders, () => ({ providers }))
+    .onUnary(ModelRegistryService.method.listProviders, () =>
+      create(ListProvidersResponseSchema, { providers }),
+    )
     .onUnary(ModelRegistryService.method.createProvider, (req) => {
       const provider = anOllamaProvider({
         providerId: `prov-${providers.length + 1}`,
@@ -221,7 +235,7 @@ export function aModelRegistryBackend(fixture: ModelRegistryFixture = {}): InMem
         hasCredential: req.apiKey.length > 0,
       });
       providers.push(provider);
-      return { provider };
+      return create(CreateProviderResponseSchema, { provider });
     })
     .onUnary(ModelRegistryService.method.deleteProvider, (req) => {
       const index = indexOf(
@@ -235,19 +249,27 @@ export function aModelRegistryBackend(fixture: ModelRegistryFixture = {}): InMem
       for (let i = models.length - 1; i >= 0; i -= 1) {
         if (models[i].providerId === req.providerId) models.splice(i, 1);
       }
-      return {};
+      return create(DeleteProviderResponseSchema);
     })
-    .onUnary(ModelRegistryService.method.listModels, () => ({ models }))
-    .onUnary(ModelRegistryService.method.refreshProviderModels, (req) => ({
-      models: models.filter((m) => m.providerId === req.providerId),
-    }))
+    .onUnary(ModelRegistryService.method.listModels, () => create(ListModelsResponseSchema, { models }))
+    .onUnary(ModelRegistryService.method.refreshProviderModels, (req) =>
+      create(RefreshProviderModelsResponseSchema, {
+        models: models.filter((m) => m.providerId === req.providerId),
+      }),
+    )
     .onUnary(ModelRegistryService.method.loadModel, (req) =>
-      setLoadState(req.providerId, req.modelId, ModelLoadState.LOADED),
+      create(LoadModelResponseSchema, {
+        model: setLoadState(req.providerId, req.modelId, ModelLoadState.LOADED),
+      }),
     )
     .onUnary(ModelRegistryService.method.unloadModel, (req) =>
-      setLoadState(req.providerId, req.modelId, ModelLoadState.NOT_LOADED),
+      create(UnloadModelResponseSchema, {
+        model: setLoadState(req.providerId, req.modelId, ModelLoadState.NOT_LOADED),
+      }),
     )
-    .onUnary(ModelRegistryService.method.listAssistants, () => ({ assistants }))
+    .onUnary(ModelRegistryService.method.listAssistants, () =>
+      create(ListAssistantsResponseSchema, { assistants }),
+    )
     .onUnary(ModelRegistryService.method.createAssistant, (req) => {
       const assistant = anAssistant({
         assistantId: `asst-${assistants.length + 1}`,
@@ -261,7 +283,7 @@ export function aModelRegistryBackend(fixture: ModelRegistryFixture = {}): InMem
         replaces: req.replaces,
       });
       assistants.push(assistant);
-      return { assistant };
+      return create(CreateAssistantResponseSchema, { assistant });
     })
     .onUnary(ModelRegistryService.method.updateAssistant, (req) => {
       const assistant =
@@ -279,7 +301,7 @@ export function aModelRegistryBackend(fixture: ModelRegistryFixture = {}): InMem
       assistant.usageNotes = req.usageNotes;
       assistant.tools = req.tools;
       assistant.replaces = req.replaces;
-      return { assistant };
+      return create(UpdateAssistantResponseSchema, { assistant });
     })
     .onUnary(ModelRegistryService.method.deleteAssistant, (req) => {
       const index = indexOf(
@@ -288,7 +310,9 @@ export function aModelRegistryBackend(fixture: ModelRegistryFixture = {}): InMem
         `no such assistant: ${req.assistantId}`,
       );
       assistants.splice(index, 1);
-      return {};
+      return create(DeleteAssistantResponseSchema);
     })
-    .onUnary(ModelRegistryService.method.listAssignableTools, () => ({ tools: assignableTools }));
+    .onUnary(ModelRegistryService.method.listAssignableTools, () =>
+      create(ListAssignableToolsResponseSchema, { tools: assignableTools }),
+    );
 }

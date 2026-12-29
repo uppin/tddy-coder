@@ -10,6 +10,7 @@
  * PRD: docs/ft/web/projects-screen-multi-host.md.
  */
 
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import React from "react";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { ProjectsContent } from "../../src/projects/ProjectsContent";
@@ -18,9 +19,18 @@ import { aClientsPortDouble, anAuthDouble } from "tddy-client-web/testkit";
 import { aHostConnection } from "../support/rpc/hostConnections";
 import { ProjectsScreen } from "../../src/projects/ProjectsScreen";
 import { type ProjectEntry } from "tddy-client-web/gen/project_pb";
-import { ProjectService } from "tddy-client-web/gen/project_pb";
+import {
+  AddProjectToHostResponseSchema,
+  CreateProjectResponseSchema,
+  DeleteProjectResponseSchema,
+  ProjectEntrySchema,
+  ProjectService,
+  SetProjectDefaultBranchResponseSchema,
+  UpdateProjectResponseSchema,
+} from "tddy-client-web/gen/project_pb";
 import type { DaemonHost } from "tddy-client-web";
 import { projectsScreenPage } from "../support/pages/projectsScreenPage";
+import { listedBranches, listedProjects } from "../support/rpc/projectResponses";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -34,8 +44,8 @@ const DAEMON_HOSTS: DaemonHost[] = [
   { instanceId: REMOTE_HOST, label: "server-2 (this daemon)" },
 ];
 
-function aProject(overrides: Partial<ProjectEntry>): ProjectEntry {
-  return {
+function aProject(overrides: MessageInitShape<typeof ProjectEntrySchema>): ProjectEntry {
+  return create(ProjectEntrySchema, {
     projectId: "proj-alpha",
     name: "alpha",
     gitUrl: "https://example.com/alpha.git",
@@ -45,7 +55,7 @@ function aProject(overrides: Partial<ProjectEntry>): ProjectEntry {
     defaultRemote: "",
     accounts: [],
     ...overrides,
-  } as ProjectEntry;
+  });
 }
 
 /** No-op branch loader for presentational tests that don't exercise the default-branch dropdown. */
@@ -63,8 +73,8 @@ function aProjectsBackend(
 ): InMemoryRpcBackend {
   const state = [...projects];
   return anInMemoryRpcBackend()
-    .onUnary(ProjectService.method.listProjects, () => ({ projects: state }))
-    .onUnary(ProjectService.method.listProjectBranches, () => ({ branches, defaultRemote }))
+    .onUnary(ProjectService.method.listProjects, () => listedProjects(state))
+    .onUnary(ProjectService.method.listProjectBranches, () => listedBranches(branches, defaultRemote))
     .onUnary(ProjectService.method.createProject, (req) => {
       const project = aProject({
         projectId: "proj-new",
@@ -73,14 +83,14 @@ function aProjectsBackend(
         daemonInstanceId: LOCAL_HOST,
       });
       state.push(project);
-      return { project };
+      return create(CreateProjectResponseSchema, { project });
     })
     .onUnary(ProjectService.method.setProjectDefaultBranch, (req) => {
       for (const p of state) {
         if (p.projectId === req.projectId) p.mainBranchRef = req.mainBranchRef;
       }
       const project = state.find((p) => p.projectId === req.projectId)!;
-      return { project };
+      return create(SetProjectDefaultBranchResponseSchema, { project });
     })
     .onUnary(ProjectService.method.updateProject, (req) => {
       for (const p of state) {
@@ -90,12 +100,12 @@ function aProjectsBackend(
         if (req.mainRepoPath !== "") p.mainRepoPath = req.mainRepoPath;
       }
       const project = state.find((p) => p.projectId === req.projectId)!;
-      return { project };
+      return create(UpdateProjectResponseSchema, { project });
     })
     .onUnary(ProjectService.method.deleteProject, (req) => {
       const at = state.findIndex((p) => p.projectId === req.projectId);
       if (at >= 0) state.splice(at, 1);
-      return {};
+      return create(DeleteProjectResponseSchema);
     });
 }
 
@@ -305,9 +315,11 @@ it("sends the add-to-host RPC directly to the chosen host's daemon", () => {
   // selected daemon (which serves the screen) is the local host.
   const backend = aProjectsBackend([
     aProject({ projectId: "proj-alpha", daemonInstanceId: LOCAL_HOST }),
-  ]).onUnary(ProjectService.method.addProjectToHost, () => ({
-    project: aProject({ projectId: "proj-alpha", daemonInstanceId: REMOTE_HOST }),
-  }));
+  ]).onUnary(ProjectService.method.addProjectToHost, () =>
+    create(AddProjectToHostResponseSchema, {
+      project: aProject({ projectId: "proj-alpha", daemonInstanceId: REMOTE_HOST }),
+    }),
+  );
 
   // When — the recording provider captures the host every client is connected for
   const { targets } = mountProjectsRecordingHostConnections(backend);

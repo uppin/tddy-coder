@@ -12,6 +12,7 @@
  * PRD: docs/ft/daemon/1-WIP/PRD-2026-09-19-keyring-assignments.md § Proposed Changes.
  */
 
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import React from "react";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { ProjectsContent } from "../../src/projects/ProjectsContent";
@@ -21,10 +22,15 @@ import {
   type AssignableAccount,
 } from "../../src/projects/ProjectsScreen";
 import { type ProjectEntry } from "tddy-client-web/gen/project_pb";
-import { AccountsService } from "tddy-client-web/gen/accounts_pb";
-import { ProjectService } from "tddy-client-web/gen/project_pb";
+import { AccountsService, ListAccountsResponseSchema } from "tddy-client-web/gen/accounts_pb";
+import {
+  ProjectEntrySchema,
+  ProjectService,
+  SetProjectAccountsResponseSchema,
+} from "tddy-client-web/gen/project_pb";
 import type { DaemonHost } from "tddy-client-web";
 import { projectsScreenPage } from "../support/pages/projectsScreenPage";
+import { listedBranches, listedProjects } from "../support/rpc/projectResponses";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -45,8 +51,8 @@ function anAssignment(provider: string, accountId: string) {
   return { provider, accountId };
 }
 
-function aProject(overrides: Partial<ProjectEntry>): ProjectEntry {
-  return {
+function aProject(overrides: MessageInitShape<typeof ProjectEntrySchema>): ProjectEntry {
+  return create(ProjectEntrySchema, {
     projectId: PROJECT_ID,
     name: "alpha",
     gitUrl: "https://example.com/alpha.git",
@@ -56,7 +62,7 @@ function aProject(overrides: Partial<ProjectEntry>): ProjectEntry {
     defaultRemote: "",
     accounts: [],
     ...overrides,
-  } as ProjectEntry;
+  });
 }
 
 const noBranches = () =>
@@ -69,12 +75,7 @@ const noBranches = () =>
 function aProjectsScreen(options: {
   project: ProjectEntry;
   accounts: AssignableAccount[];
-  onSetProjectAccounts?: (input: {
-    projectId: string;
-    accounts: { provider: string; accountId: string }[];
-    localGh: boolean;
-    daemonInstanceId: string;
-  }) => void;
+  onSetProjectAccounts?: React.ComponentProps<typeof ProjectsScreen>["onSetProjectAccounts"];
 }) {
   return (
     <ProjectsScreen
@@ -94,16 +95,15 @@ function aProjectsScreen(options: {
 function aProjectsBackend(projects: ProjectEntry[]): InMemoryRpcBackend {
   const state = [...projects];
   return anInMemoryRpcBackend()
-    .onUnary(ProjectService.method.listProjects, () => ({ projects: state }))
-    .onUnary(ProjectService.method.listProjectBranches, () => ({
-      branches: [],
-      defaultRemote: "origin",
-    }))
+    .onUnary(ProjectService.method.listProjects, () => listedProjects(state))
+    .onUnary(ProjectService.method.listProjectBranches, () => listedBranches([], "origin"))
     .onUnary(ProjectService.method.setProjectAccounts, (req) => {
       for (const p of state) {
         if (p.projectId === req.projectId) p.accounts = req.accounts;
       }
-      return { project: state.find((p) => p.projectId === req.projectId)! };
+      return create(SetProjectAccountsResponseSchema, {
+        project: state.find((p) => p.projectId === req.projectId)!,
+      });
     });
 }
 
@@ -203,7 +203,7 @@ it("shows the assigned account selected at its own provider", () => {
   // Given a project assigned a github account and nothing at cloudflare
   cy.mount(
     aProjectsScreen({
-      project: aProject({ accounts: [anAssignment("github", "acct-hubot")] } as Partial<ProjectEntry>),
+      project: aProject({ accounts: [anAssignment("github", "acct-hubot")] }),
       accounts: [
         anAccount("github", "acct-octocat", "Octocat"),
         anAccount("github", "acct-hubot", "Hubot"),
@@ -228,7 +228,7 @@ it("sends every provider's assignment when one provider's account is chosen", ()
     aProjectsScreen({
       project: aProject({
         accounts: [anAssignment("cloudflare", "acct-zone")],
-      } as Partial<ProjectEntry>),
+      }),
       accounts: [
         anAccount("github", "acct-octocat", "Octocat"),
         anAccount("cloudflare", "acct-zone", "Zone admin"),
@@ -255,7 +255,7 @@ it("sends the remaining assignments when a provider is returned to unassigned", 
     aProjectsScreen({
       project: aProject({
         accounts: [anAssignment("github", "acct-octocat"), anAssignment("cloudflare", "acct-zone")],
-      } as Partial<ProjectEntry>),
+      }),
       accounts: [
         anAccount("github", "acct-octocat", "Octocat"),
         anAccount("cloudflare", "acct-zone", "Zone admin"),
@@ -281,11 +281,8 @@ it("sends the remaining assignments when a provider is returned to unassigned", 
 it("assigns an account over the daemon and shows it after the list refreshes", () => {
   // Given a daemon serving one unassigned project and a vault holding one github account
   const backend = aProjectsBackend([aProject({})])
-    .onUnary(ProjectService.method.listProjectBranches, () => ({
-      branches: [],
-      defaultRemote: "origin",
-    }))
-    .onUnary(AccountsService.method.listAccounts, () => ({
+    .onUnary(ProjectService.method.listProjectBranches, () => listedBranches([], "origin"))
+    .onUnary(AccountsService.method.listAccounts, () => create(ListAccountsResponseSchema, {
       providers: [
         {
           provider: "github",
