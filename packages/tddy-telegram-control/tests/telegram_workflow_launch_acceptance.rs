@@ -6,6 +6,10 @@
 //! remote is needed: a daemon without LiveKit is refused by the spawn itself, and a chain child
 //! whose parent session is gone is refused while its integration base is being merged.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -13,7 +17,6 @@ use std::sync::{Arc, Mutex};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
 use tddy_projects::project_storage::{self, ProjectData};
-use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
     TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };

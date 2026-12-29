@@ -3,6 +3,10 @@
 //! These tests encode the target behavior for **gated workflow keyboards**, **Enter session** replay,
 //! and **structured Telegram traffic logs**. They are expected to fail until production wiring lands.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Once};
 
@@ -15,17 +19,17 @@ use tddy_service_interface::gen::{
     AppModeProto, AppModeSelect, ClarificationQuestionProto, ModeChanged, QuestionOptionProto,
     ServerMessage,
 };
-use tddy_telegram::active_elicitation::{
+use tddy_telegram_control::active_elicitation::{
     ActiveElicitationCoordinator, SharedActiveElicitationCoordinator,
 };
-use tddy_telegram::telegram_tracked_session::{
-    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
-};
 use tddy_telegram_control::telegram_notifier::{
-    ElicitationSelectOptionsCache, InMemoryTelegramSender, TelegramSessionWatcher,
+    ElicitationSelectOptionsCache, TelegramSessionWatcher,
 };
 use tddy_telegram_control::telegram_session_control::{
     StartWorkflowCommand, TelegramSessionControlHarness, CB_ENTER,
+};
+use tddy_telegram_control::telegram_tracked_session::{
+    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
 
 const AUTHORIZED_CHAT: i64 = 424_242;

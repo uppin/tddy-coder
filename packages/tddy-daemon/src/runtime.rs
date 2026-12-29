@@ -48,7 +48,7 @@ use crate::runtime::tasks::CredentialSyncPublishWatch;
 use crate::runtime::tasks::LocalSocketTransport;
 use crate::runtime::tasks::OauthLoopbackTunnel;
 use tddy_daemon_livekit::common_room_supervisor::{cloned_entries, PeerDiscoveryHandles};
-use tddy_telegram_control::telegram_notifier::TelegramSender;
+use tddy_telegram::TelegramSender;
 
 /// Which process is hosting this runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -8,6 +8,10 @@
 //! Telegram's operator channel registered, and the assertions read what an in-memory Bot API was
 //! asked to send.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
@@ -18,13 +22,11 @@ use tddy_daemon_kernel::session_notification::{
 use tddy_session_activity::session_notifications::{
     OperatorChannelSubscriber, SessionNotificationBus,
 };
-use tddy_telegram::active_elicitation::ActiveElicitationCoordinator;
-use tddy_telegram::sender::RecordedHtmlMessage;
-use tddy_telegram::telegram_tracked_session::TelegramTrackedSessionCoordinator;
-use tddy_telegram_control::telegram_notifier::{
-    InMemoryTelegramSender, TelegramSender, TelegramSessionWatcher,
-};
+use tddy_telegram_api::api::RecordedHtmlMessage;
+use tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator;
+use tddy_telegram_control::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
+use tddy_telegram_control::telegram_tracked_session::TelegramTrackedSessionCoordinator;
 
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000601";
 const LABEL: &str = "my-feature-branch";

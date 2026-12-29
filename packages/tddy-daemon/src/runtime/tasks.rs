@@ -177,7 +177,7 @@ pub(super) struct TelegramInbound {
     pub(super) harness: Arc<
         Mutex<
             tddy_telegram_control::telegram_session_control::TelegramSessionControlHarness<
-                tddy_telegram_control::telegram_notifier::TeloxideSender,
+                tddy_telegram::TeloxideSender,
             >,
         >,
     >,

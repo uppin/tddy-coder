@@ -5,7 +5,7 @@ use crate::runtime::RuntimeOptions;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex as StdMutex};
-use tddy_telegram_control::telegram_notifier::TelegramSender;
+use tddy_telegram::TelegramSender;
 use teloxide::prelude::Bot;
 use tokio::sync::Mutex;
 
@@ -39,7 +39,7 @@ fn reporting_sender(
     telegram_status: &tddy_daemon_extensions::IntegrationReporter,
 ) -> Arc<dyn TelegramSender + Send + Sync> {
     Arc::new(tddy_telegram::status::ReportingSender::new(
-        tddy_telegram_control::telegram_notifier::TeloxideSender::new(bot.clone()),
+        tddy_telegram::TeloxideSender::new(bot.clone()),
         telegram_status.clone(),
         bot_token,
     ))
@@ -99,8 +99,7 @@ pub(super) fn build_telegram(
     };
 
     let bot = Bot::new(tg.bot_token.clone());
-    let teloxide_sender =
-        Arc::new(tddy_telegram_control::telegram_notifier::TeloxideSender::new(bot.clone()));
+    let teloxide_sender = Arc::new(tddy_telegram::TeloxideSender::new(bot.clone()));
     let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let sender = reporting_sender(&bot, &tg.bot_token, &plugins.telegram_status);
     let identity_check = Some(TelegramIdentityCheck::new(
@@ -113,10 +112,10 @@ pub(super) fn build_telegram(
     let elicitation_multi_select_meta: tddy_telegram_control::telegram_notifier::ElicitationMultiSelectMetaCache =
         Arc::new(StdMutex::new(HashMap::new()));
     let active_elicitation = Arc::new(StdMutex::new(
-        tddy_telegram::active_elicitation::ActiveElicitationCoordinator::new(),
+        tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator::new(),
     ));
     let telegram_tracked = Arc::new(StdMutex::new(
-        tddy_telegram::telegram_tracked_session::TelegramTrackedSessionCoordinator::new(),
+        tddy_telegram_control::telegram_tracked_session::TelegramTrackedSessionCoordinator::new(),
     ));
     let watcher = Arc::new(Mutex::new(
         tddy_telegram_control::telegram_notifier::TelegramSessionWatcher::with_elicitation_caches_coordinator_and_tracked(

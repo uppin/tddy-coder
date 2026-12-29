@@ -2,15 +2,17 @@
 //!
 //! Grounded in PRD Testing Plan — outbound keyboards + recommended metadata wiring.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use tddy_service_interface::gen::app_mode_proto::Variant;
 use tddy_service_interface::gen::server_message::Event;
 use tddy_service_interface::gen::{
     AppModeMultiSelect, AppModeProto, ClarificationQuestionProto, ModeChanged, QuestionOptionProto,
     ServerMessage,
 };
-use tddy_telegram_control::telegram_notifier::{
-    InMemoryTelegramSender, InlineKeyboardRows, TelegramSessionWatcher,
-};
+use tddy_telegram_control::telegram_notifier::{InlineKeyboardRows, TelegramSessionWatcher};
 use tddy_telegram_control::telegram_session_control::parse_elicitation_multi_select_shortcut;
 
 const AUTHORIZED_CHAT: i64 = 424_242;

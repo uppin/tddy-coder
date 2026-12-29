@@ -13,7 +13,7 @@ use tddy_rpc::{MultiRpcService, RpcBridge};
 
 use crate::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_telegram_control::telegram_notifier::{send_daemon_lifecycle_message, TelegramSender};
+use tddy_telegram::{send_daemon_lifecycle_message, TelegramSender};
 
 /// Everything [`run_server`] and [`run_server_on`] need to bring the daemon's HTTP surface up.
 ///

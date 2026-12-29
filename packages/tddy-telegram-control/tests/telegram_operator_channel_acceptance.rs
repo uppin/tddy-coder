@@ -7,6 +7,10 @@
 //! call into a message, and a presenter's elicitations already reach the chat through
 //! `on_presenter_event`, keyboards attached — taking them off the bus too would send each twice.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
@@ -14,14 +18,12 @@ use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_telegram::active_elicitation::ActiveElicitationCoordinator;
-use tddy_telegram::telegram_tracked_session::{
+use tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator;
+use tddy_telegram_control::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
+use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
+use tddy_telegram_control::telegram_tracked_session::{
     SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
-use tddy_telegram_control::telegram_notifier::{
-    InMemoryTelegramSender, TelegramSender, TelegramSessionWatcher,
-};
-use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
 
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000101";
 const LABEL: &str = "my-feature-branch";

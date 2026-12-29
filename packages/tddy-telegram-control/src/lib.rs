@@ -10,7 +10,8 @@
 //! - [`telegram_session_subscriber`] — [`TelegramDaemonHooks`], the daemon's shared Telegram
 //!   handles, and the operator channel the session host and the notification bus are wired with.
 //!
-//! It sits between [`tddy_telegram`] (the transport, and the chat-side state) and
+//! It holds the chat-side state ([`active_elicitation`], [`telegram_tracked_session`],
+//! [`elicitation`], [`telegram_github_link`]) and sits between `tddy-telegram` (the transport) and
 //! [`tddy_session_lifecycle`] (the sessions it controls), because it needs both and each of them
 //! would close a cycle by holding it. No session crate names this crate or `tddy-telegram`: they
 //! reach Telegram only through `tddy_daemon_kernel::operator_channel::OperatorChannel`, which
@@ -23,10 +24,19 @@
 // for existing callers.
 pub use tddy_telegram_control_api::api;
 
+pub mod active_elicitation;
 pub mod agent_notification_telegram;
+pub mod elicitation;
 pub mod question_alert;
 pub mod telegram_bot;
+pub mod telegram_github_link;
 pub mod telegram_multi_select_shortcuts;
 pub mod telegram_notifier;
 pub mod telegram_session_control;
 pub mod telegram_session_subscriber;
+pub mod telegram_tracked_session;
+
+/// The recording sender the unit tests share with the integration suites.
+#[cfg(test)]
+#[path = "../tests/support/in_memory_sender.rs"]
+mod in_memory_sender;
