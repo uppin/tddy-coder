@@ -209,6 +209,7 @@ impl QueueGit for DaemonQueueWorld<'_> {
         })?;
         tddy_work_queue::git_ops::rebase_onto(
             &tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?,
+            &*crate::git_plumbing(),
             &self.repo_root,
             &base_ref,
             &old_base,

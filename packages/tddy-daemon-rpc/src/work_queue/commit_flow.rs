@@ -90,7 +90,7 @@ pub(crate) async fn read_flow<T: Send + 'static>(
     site: &FlowSite,
     read: impl FnOnce(&CommitFlow, &[ItemBranch]) -> Result<T, CommitFlowError> + Send + 'static,
 ) -> Result<T, String> {
-    let flow = commit_flow::shared_for(git, &site.repo_root);
+    let flow = commit_flow::shared_for(git, &crate::git_plumbing(), &site.repo_root);
     let items = site.items.clone();
     tokio::task::spawn_blocking(move || {
         flow.fetch()?;

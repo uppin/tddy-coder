@@ -220,11 +220,14 @@ fn repointing_a_branchless_node_to_the_default_branch_drops_its_stranded_parent(
     // When — the operator repoints n2 onto the default branch, which no parent owns
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n2",
-        DEFAULT_BRANCH,
-        Some(DEFAULT_BRANCH),
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n2",
+            default_branch: DEFAULT_BRANCH,
+            target_base_branch: Some(DEFAULT_BRANCH),
+        },
         &gh,
     )
     .expect("repointing a branchless node should succeed");
@@ -252,11 +255,14 @@ fn repointing_a_branchless_node_makes_no_github_call() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n2",
-        DEFAULT_BRANCH,
-        Some(DEFAULT_BRANCH),
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n2",
+            default_branch: DEFAULT_BRANCH,
+            target_base_branch: Some(DEFAULT_BRANCH),
+        },
         &gh,
     )
     .expect("repointing a branchless node should succeed");
@@ -287,11 +293,14 @@ fn repointing_retains_the_parent_that_owns_the_target_base_branch() {
     // When — the operator repoints onto the surviving predecessor's branch
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n3",
-        DEFAULT_BRANCH,
-        Some(LIVE_BASE_BRANCH),
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n3",
+            default_branch: DEFAULT_BRANCH,
+            target_base_branch: Some(LIVE_BASE_BRANCH),
+        },
         &gh,
     )
     .expect("repointing onto a surviving parent should succeed");
@@ -322,11 +331,14 @@ fn repointing_collapses_a_multi_parent_node_onto_the_single_target_parent() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n4",
-        DEFAULT_BRANCH,
-        Some(LIVE_BASE_BRANCH),
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n4",
+            default_branch: DEFAULT_BRANCH,
+            target_base_branch: Some(LIVE_BASE_BRANCH),
+        },
         &gh,
     )
     .expect("repointing a multi-parent node should succeed");
@@ -357,11 +369,14 @@ fn repointing_drops_a_parent_whose_pull_request_is_not_recorded_as_merged() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n2",
-        DEFAULT_BRANCH,
-        Some(DEFAULT_BRANCH),
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n2",
+            default_branch: DEFAULT_BRANCH,
+            target_base_branch: Some(DEFAULT_BRANCH),
+        },
         &gh,
     )
     .expect("repointing should succeed");
@@ -390,11 +405,14 @@ fn repointing_onto_an_explicit_target_re_targets_the_nodes_own_open_pull_request
     // `work_queue_repoint_acceptance.rs` covers)
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n2",
-        DEFAULT_BRANCH,
-        Some(DEFAULT_BRANCH),
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n2",
+            default_branch: DEFAULT_BRANCH,
+            target_base_branch: Some(DEFAULT_BRANCH),
+        },
         &gh,
     )
     .expect("repointing should succeed");
@@ -423,11 +441,14 @@ fn repointing_without_a_target_drops_merged_parents_only() {
     // When — no target is named, so the original rule applies
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n2",
-        DEFAULT_BRANCH,
-        None,
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n2",
+            default_branch: DEFAULT_BRANCH,
+            target_base_branch: None,
+        },
         &gh,
     )
     .expect("repointing should succeed");

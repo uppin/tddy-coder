@@ -75,8 +75,6 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-# `github_credential`'s test-only client: the GitHub REST client a token is asked for on behalf of.
-tddy-github = { path = "../tddy-github" }
 # `workspace_exec_tool_names`: the exec vocabulary the router tests walk — the files library, all
 # the tests need of the spec crate.
 tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }

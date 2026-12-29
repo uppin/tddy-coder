@@ -49,7 +49,12 @@ fn a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
 
     // When the commit flow fetches
     let (fetched, took) = a_fetch_that_must_end(move || {
-        CommitFlow::new(tddy_workspace_bins::git_stub::git_program(), clone).fetch()
+        CommitFlow::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            clone,
+        )
+        .fetch()
     });
 
     // Then it fails at the bound, saying the fetch was killed for not answering
@@ -76,6 +81,7 @@ fn a_single_ref_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
     let (fetched, _) = a_fetch_that_must_end(move || {
         fetch_ref(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git::GitCli,
             &clone,
             "origin",
             "feat/one",

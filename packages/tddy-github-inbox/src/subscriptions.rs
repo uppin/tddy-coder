@@ -37,7 +37,7 @@ impl Subscribers {
             kinds: kinds.to_vec(),
             sender,
         });
-        InboxSubscription { receiver }
+        InboxSubscription::new(receiver)
     }
 
     /// Whether anyone is listening, without forgetting the ones that dropped.

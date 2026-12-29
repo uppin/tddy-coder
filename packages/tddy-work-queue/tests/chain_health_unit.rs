@@ -1,7 +1,7 @@
 //! Leaked commits and line state per work item (`#workqueue` 12/14).
 
 use pretty_assertions::assert_eq;
-use tddy_github_inbox::PrCommit;
+use tddy_github_inbox_api::api::PrCommit;
 use tddy_work_queue::chain_health::{leaks, line_state, Leak, LineState};
 
 fn a_commit(sha: &str, subject: &str, date: &str) -> PrCommit {

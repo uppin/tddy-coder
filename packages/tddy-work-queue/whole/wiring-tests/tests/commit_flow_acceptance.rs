@@ -123,6 +123,7 @@ fn a_commit_pushed_to_an_ancestor_after_the_cut_is_in_the_items_inbox_attributed
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
     let flow = CommitFlow::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         repo.an_analysis_clone(),
     );
     flow.fetch().expect("fetch");
@@ -144,6 +145,7 @@ fn an_items_outbox_equals_its_successors_inbox_entries_from_it() {
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
     let flow = CommitFlow::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         repo.an_analysis_clone(),
     );
     flow.fetch().expect("fetch");
@@ -167,6 +169,7 @@ fn one_commit_can_be_clean_for_one_item_and_conflicting_for_the_next() {
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
     let flow = CommitFlow::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         repo.an_analysis_clone(),
     );
     flow.fetch().expect("fetch");
@@ -193,6 +196,7 @@ fn trunk_commits_are_an_external_source_listed_first() {
     repo.push_to("master", "g.txt", "g\ntrunk\n", "trunk moved");
     let flow = CommitFlow::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         repo.an_analysis_clone(),
     );
     flow.fetch().expect("fetch");
@@ -222,7 +226,11 @@ fn the_analysis_changes_no_local_branch_index_or_worktree() {
         git(&clone, &["rev-parse", "HEAD"]),
         git(&clone, &["status", "--porcelain"]),
     );
-    let flow = CommitFlow::new(tddy_workspace_bins::git_stub::git_program(), &clone);
+    let flow = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
+        &clone,
+    );
 
     // When
     flow.fetch().expect("fetch");
@@ -249,6 +257,7 @@ fn unchanged_tips_answer_from_the_cache() {
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
     let flow = CommitFlow::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         repo.an_analysis_clone(),
     );
     flow.fetch().expect("fetch");
@@ -267,6 +276,7 @@ fn an_items_own_commits_are_those_beyond_its_line_parent() {
     let repo = AStackedRepo::new();
     let flow = CommitFlow::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         repo.an_analysis_clone(),
     );
     flow.fetch().expect("fetch");

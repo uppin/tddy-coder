@@ -3,7 +3,7 @@ name = "tddy-worktree-service-whole-wiring-tests"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Wiring tests of tddy-worktree-service over LiveKit and the real remote-shell transports: no product code"
+description = "Wiring tests of tddy-worktree-service over LiveKit and the real remote-shell transports, reading the PR view through the real GitHub inbox: no product code"
 
 [dependencies]
 
@@ -17,6 +17,7 @@ rstest = { workspace = true }
 serial_test = "3"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync", "time", "process", "io-util", "rt"] }
+tokio-stream = "0.1"
 uuid = { version = "1", features = ["v4", "v7"] }
 tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-core = { path = "../../../tddy-core" }
@@ -25,6 +26,7 @@ tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
 tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-github-inbox = { path = "../../../tddy-github-inbox" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-livekit = { path = "../../../tddy-livekit" }
 tddy-livekit-testkit = { path = "../../../tddy-livekit-testkit" }

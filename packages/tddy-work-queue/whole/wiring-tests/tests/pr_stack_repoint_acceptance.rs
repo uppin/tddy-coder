@@ -172,11 +172,14 @@ fn repoint_work_item_drops_a_merged_parent_from_the_node_parents() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n2",
-        "master",
-        None,
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n2",
+            default_branch: "master",
+            target_base_branch: None,
+        },
         &gh,
     )
     .expect("repoint should succeed");
@@ -208,11 +211,14 @@ fn repoint_work_item_retargets_the_open_pr_base_to_the_effective_base() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &session(dir),
         dir,
-        "n2",
-        "master",
-        None,
+        &tddy_work_queue::item_ops::RepointRequest {
+            node_id: "n2",
+            default_branch: "master",
+            target_base_branch: None,
+        },
         &gh,
     )
     .expect("repoint should succeed");

@@ -109,7 +109,8 @@ impl WorkQueueRpcHandler {
                         Ok(git) => {
                             queue_chain_health(
                                 &git,
-                                &site.inbox,
+                                &crate::git_plumbing(),
+                                &*site.inbox,
                                 &site.repo,
                                 &record.stack,
                                 &line,

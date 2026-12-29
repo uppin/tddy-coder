@@ -9,9 +9,14 @@
 //! `remote_checkout` (a checkout on a target, through the remote-shell port) — and every item is
 //! re-exported at the crate root.
 
+pub use tddy_git_api::api;
+
 pub mod as_user_branches;
 pub mod as_user_worktree;
 pub mod ssh_exec;
+
+mod plumbing;
+pub use plumbing::GitCli;
 
 mod divergence;
 pub use divergence::count_divergence;

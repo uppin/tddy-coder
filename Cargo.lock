@@ -15919,7 +15919,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
- "tddy-github",
  "tddy-github-session-token",
  "tddy-host-service",
  "tddy-rpc",
@@ -16098,7 +16097,6 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
- "tddy-github",
  "tddy-index-daemon",
  "tddy-lsp-executor",
  "tddy-room-client",
@@ -16377,10 +16375,8 @@ dependencies = [
  "tddy-changeset-fixtures",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-git",
  "tddy-git-exec-contract",
  "tddy-github",
- "tddy-github-inbox",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
@@ -16389,6 +16385,24 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-work-queue-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "pretty_assertions",
+ "rstest 0.24.0",
+ "tddy-changeset-fixtures",
+ "tddy-fs-testing",
+ "tddy-git",
+ "tddy-github-inbox",
+ "tddy-sandbox-fixtures",
+ "tddy-work-queue",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -16485,9 +16499,6 @@ dependencies = [
  "tddy-fs-mem",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
- "tddy-github",
- "tddy-github-inbox",
-
  "tddy-remote-shell",
  "tddy-remote-shell-testing",
  "tddy-rpc",
@@ -16519,6 +16530,7 @@ dependencies = [
  "tddy-daemon-kernel-config",
  "tddy-daemon-livekit",
  "tddy-fs-testing",
+ "tddy-github-inbox",
  "tddy-github-session-token",
  "tddy-livekit",
  "tddy-livekit-testkit",
@@ -16533,6 +16545,7 @@ dependencies = [
  "tddy-worktree-service",
  "tempfile",
  "tokio",
+ "tokio-stream",
  "uuid",
 ]
 

@@ -160,14 +160,17 @@ impl WorkQueueRpcHandler {
             };
             tddy_work_queue::item_ops::repoint_work_item(
                 &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                &*crate::git_plumbing(),
                 &tddy_work_queue::item_ops::SessionWorkQueue {
                     fs,
                     session_dir: &session_dir_for_op,
                 },
                 &repo_root,
-                &node_id,
-                &default_branch,
-                target_base_branch.as_deref(),
+                &tddy_work_queue::item_ops::RepointRequest {
+                    node_id: &node_id,
+                    default_branch: &default_branch,
+                    target_base_branch: target_base_branch.as_deref(),
+                },
                 &gh,
             )
         })

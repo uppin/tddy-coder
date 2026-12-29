@@ -10,7 +10,7 @@ use tddy_changeset_api::api::changeset::WorkQueue;
 use tddy_changeset_api::api::store::resolve_stack_node_branch;
 use tddy_fs_contract::Fs;
 use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrState};
-use tddy_github_inbox::{GithubInbox, InboxError, RepoSlug};
+use tddy_github_inbox_api::api::{GithubInboxReads, InboxError, RepoSlug};
 use tddy_service_interface::proto::work_queue::{
     PrStatusView, WorkItemCheck, WorkItemStatus, WorkQueueStatusView,
 };
@@ -20,7 +20,7 @@ use crate::assess::{self, NodeView};
 /// `branch`'s PR as the wire's `PrStatusView`; `unavailable` (never "no PR") when the inbox could not
 /// read it.
 pub async fn pr_status_view_through_inbox(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     branch: &str,
 ) -> PrStatusView {
@@ -51,7 +51,7 @@ pub async fn assemble_views_through_inbox(
     parent_dir: &Path,
     sessions_root: &Path,
     queue: &WorkQueue,
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
 ) -> Result<Vec<NodeView>, tddy_session_store_api::api::error::WorkflowError> {
     // The only await points: one inbox read per branch an item stands on, before the (synchronous,
@@ -102,7 +102,7 @@ pub struct ItemCheckSummary {
 /// An item has a PR when it records an assigned one or its branch has one. An item whose PR or checks
 /// the inbox cannot read is left out rather than summarised as zeros: no summary is not "all green".
 pub async fn item_check_summaries(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     queue: &WorkQueue,
 ) -> Vec<ItemCheckSummary> {
@@ -139,7 +139,7 @@ pub async fn item_check_summaries(
 /// One snapshot of `StreamWorkQueueStatus`: every item's PR state (its assigned PR's head branch, else
 /// its own branch) and, for a PR'ed item, its check counts.
 pub async fn work_queue_status_view(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     queue: &WorkQueue,
 ) -> WorkQueueStatusView {

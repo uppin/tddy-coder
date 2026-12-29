@@ -181,6 +181,7 @@ async fn an_item_behind_its_parent_with_the_parents_commit_in_its_pr_is_flagged_
     // When
     let health = queue_chain_health(
         &tddy_workspace_bins::git_stub::git_program(),
+        &std::sync::Arc::new(tddy_git::GitCli),
         &inbox,
         &repo,
         &queue,
@@ -231,6 +232,7 @@ async fn without_a_checkout_the_line_is_unknown_rather_than_guessed() {
     // When
     let health = queue_chain_health(
         &tddy_workspace_bins::git_stub::git_program(),
+        &std::sync::Arc::new(tddy_git::GitCli),
         &inbox,
         &repo,
         &queue,

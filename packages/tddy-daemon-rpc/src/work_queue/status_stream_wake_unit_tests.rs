@@ -61,7 +61,7 @@ impl SessionPullRequests for ASite {
         _session_token: &str,
     ) -> Result<PullRequestSite, tddy_rpc::Status> {
         Ok(PullRequestSite {
-            inbox: Arc::clone(&self.inbox),
+            inbox: self.inbox.clone(),
             repo: RepoSlug {
                 owner: "acme".to_string(),
                 name: "app".to_string(),

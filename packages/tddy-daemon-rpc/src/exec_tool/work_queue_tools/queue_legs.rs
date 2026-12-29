@@ -92,7 +92,8 @@ impl DaemonStackTools {
         };
         let found = tddy_work_queue::chain_health_reads::queue_chain_health(
             &git,
-            &site.inbox,
+            &crate::git_plumbing(),
+            &*site.inbox,
             &site.repo,
             queue,
             &line,
