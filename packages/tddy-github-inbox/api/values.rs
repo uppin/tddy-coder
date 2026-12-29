@@ -48,6 +48,21 @@ pub enum RowKey {
     },
 }
 
+impl RowKey {
+    /// The kind of change a subscriber hears when this row changes.
+    pub fn event_kind(&self) -> EventKind {
+        match self {
+            RowKey::Pr { .. } | RowKey::PrForHead { .. } | RowKey::PrCommits { .. } => {
+                EventKind::Pr
+            }
+            RowKey::ChecksAt { .. } => EventKind::Checks,
+            RowKey::Conversation { .. } => EventKind::Comments,
+            RowKey::BranchCommits { .. } => EventKind::Push,
+            RowKey::Stack { .. } => EventKind::Stack,
+        }
+    }
+}
+
 /// A row's value as last read, with the ETag that revalidates it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cached<T> {
