@@ -25,6 +25,21 @@ pub fn catalog_db_path(session_dir: &Path) -> PathBuf {
     session_dir.join(CATALOG_DB_FILENAME)
 }
 
+/// What [`SessionCatalog::open_and_populate_on`] populates a session's catalog from, and on.
+pub struct CatalogSources<'a> {
+    /// The filesystem the session directory is canonicalised on, to register the catalog.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The repository whose manifests and build targets are listed, when the session has one.
+    pub repo_root: Option<&'a Path>,
+    pub tddy_data_dir: &'a Path,
+    /// Where the populate task is spawned.
+    pub tasks: &'a dyn Tasks,
+    pub session_id: &'a str,
+    pub build_provider: Option<Arc<dyn BuildCatalogProvider>>,
+    /// Discovers the action manifests.
+    pub actions: Arc<dyn ActionSummaryLister>,
+}
+
 /// A per-session catalog: its sqlite pool plus the optional populate task the first read awaits.
 pub struct SessionCatalog {
     pool: SqlitePool,
@@ -58,19 +73,21 @@ impl SessionCatalog {
     }
 
     /// Open the catalog at `<session_dir>/catalog.db`, spawn the [`super::PopulateCatalogTask`]
-    /// on `tasks`, register the handle in the process-global map, and return it. The scan runs
+    /// on [`CatalogSources::tasks`], register the handle in the process-global map, and return it. The scan runs
     /// asynchronously; reads block until it is terminal.
-    #[allow(clippy::too_many_arguments)]
     pub async fn open_and_populate_on(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
-        repo_root: Option<&Path>,
-        tddy_data_dir: &Path,
-        tasks: &dyn Tasks,
-        session_id: &str,
-        build_provider: Option<Arc<dyn BuildCatalogProvider>>,
-        actions: Arc<dyn ActionSummaryLister>,
+        sources: CatalogSources<'_>,
     ) -> Result<Arc<SessionCatalog>, CatalogError> {
+        let CatalogSources {
+            fs,
+            repo_root,
+            tddy_data_dir,
+            tasks,
+            session_id,
+            build_provider,
+            actions,
+        } = sources;
         let db = catalog_db_path(session_dir);
         let pool = store::open_pool(&db).await?;
 

@@ -95,16 +95,18 @@ impl BspServiceImpl {
     async fn open_catalog(&self) -> Result<Arc<SessionCatalog>, Status> {
         let tasks = self.tasks.new_tasks();
         SessionCatalog::open_and_populate_on(
-            Arc::clone(&self.fs),
             &self.session_dir,
-            Some(&self.repo_root),
-            &self.tddy_data_dir,
-            tasks.as_ref(),
-            &self.session_id(),
-            tddy_session_catalog::build_catalog_provider(),
-            Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
-                Arc::clone(&self.fs),
-            )),
+            tddy_session_catalog::CatalogSources {
+                fs: Arc::clone(&self.fs),
+                repo_root: Some(&self.repo_root),
+                tddy_data_dir: &self.tddy_data_dir,
+                tasks: tasks.as_ref(),
+                session_id: &self.session_id(),
+                build_provider: tddy_session_catalog::build_catalog_provider(),
+                actions: Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
+                    Arc::clone(&self.fs),
+                )),
+            },
         )
         .await
         .map_err(|e| Status::internal(e.to_string()))

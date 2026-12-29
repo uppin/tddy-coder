@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use tddy_session_catalog::read::catalog_db_path;
 use tddy_session_catalog::{
-    BuildCatalogProvider, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind, SessionCatalog,
+    BuildCatalogProvider, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind, CatalogSources,
+    SessionCatalog,
 };
 use tddy_session_store::session_actions::{
     ActionListResult, ActionSummary, DiscoveryQuery, FsActionSummaryLister,
@@ -195,14 +196,16 @@ async fn a_populated_session() -> PopulatedSession {
     });
     let tasks = MemTasks::new();
     let catalog = SessionCatalog::open_and_populate_on(
-        tddy_fs_testing::disk_fs(),
         &session_dir,
-        Some(&repo_root),
-        &data_dir,
-        &tasks,
-        "session-red",
-        Some(provider),
-        Arc::new(FsActionSummaryLister::new(tddy_fs_testing::disk_fs())),
+        CatalogSources {
+            fs: tddy_fs_testing::disk_fs(),
+            repo_root: Some(&repo_root),
+            tddy_data_dir: &data_dir,
+            tasks: &tasks,
+            session_id: "session-red",
+            build_provider: Some(provider),
+            actions: Arc::new(FsActionSummaryLister::new(tddy_fs_testing::disk_fs())),
+        },
     )
     .await
     .expect("open_and_populate");

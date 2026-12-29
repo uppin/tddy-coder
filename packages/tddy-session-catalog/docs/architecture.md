@@ -85,8 +85,8 @@ store in one transaction.
 
 **`SessionCatalog`** holds the pool and, optionally, the populate task's handle.
 
-- **open_and_populate_on(fs, session_dir, repo_root, tddy_data_dir, tasks, session_id, provider, actions)**
-  opens `<session_dir>/catalog.db`, spawns the populate task on the passed `Tasks` port, and
+- **open_and_populate_on(session_dir, CatalogSources { fs, repo_root, tddy_data_dir, tasks, session_id,
+  build_provider, actions })** opens `<session_dir>/catalog.db`, spawns the populate task on the passed `Tasks` port, and
   registers the catalog in a process-global map keyed by the canonical session directory.
 - **session_catalog_on(session_dir)** looks a registered catalog up, canonicalising the path the same
   way.

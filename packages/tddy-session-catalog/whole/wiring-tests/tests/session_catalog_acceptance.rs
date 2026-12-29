@@ -9,7 +9,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_session_catalog::{BuildCatalogProvider, BuildTargetCatalogEntry, SessionCatalog};
+use tddy_session_catalog::{
+    BuildCatalogProvider, BuildTargetCatalogEntry, CatalogSources, SessionCatalog,
+};
 use tddy_session_store::session_actions::{ActionSummary, DiscoveryQuery, FsActionSummaryLister};
 use tddy_task_contract::MemTasks;
 use tokio::time::timeout;
@@ -96,14 +98,16 @@ async fn opening_a_worktree_scans_and_exposes_a_queryable_targets_catalog() {
 
     // When — the worktree-open populate flow runs, then the catalog is queried.
     let catalog = SessionCatalog::open_and_populate_on(
-        tddy_fs_testing::disk_fs(),
         &session_dir,
-        Some(&repo_root),
-        &tddy_data_dir,
-        &tasks,
-        "session-accept",
-        Some(provider),
-        Arc::new(FsActionSummaryLister::new(tddy_fs_testing::disk_fs())),
+        CatalogSources {
+            fs: tddy_fs_testing::disk_fs(),
+            repo_root: Some(&repo_root),
+            tddy_data_dir: &tddy_data_dir,
+            tasks: &tasks,
+            session_id: "session-accept",
+            build_provider: Some(provider),
+            actions: Arc::new(FsActionSummaryLister::new(tddy_fs_testing::disk_fs())),
+        },
     )
     .await
     .expect("open_and_populate must succeed");
