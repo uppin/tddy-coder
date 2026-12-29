@@ -219,6 +219,7 @@ mod test_port {
 
     struct NoService;
 
+    #[async_trait]
     impl tddy_rpc::RpcService for NoService {
         async fn handle_rpc(
             &self,

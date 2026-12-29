@@ -85,3 +85,11 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
   and `scripts/cargo-lock.ts` pass locally; guard, scoped builds and tests are CI's to
   quote (`#forcebuild` withheld for orchestrator staggering).
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)
+  - CI fix round (dispatch 52550460610): rebased onto `c620353e5` (#1572) by hand, no
+    conflicts. Added `#[async_trait]` to the three `NoService: RpcService` test doubles
+    (`src/test_port.rs`, `auth_storage_posture_warning_acceptance.rs`,
+    `vault_lifetime_config_acceptance.rs`) — E0195 against the `#[async_trait]` trait.
+    Added the missing `tddy-github` dep (Cargo + BUILD + Cargo.lock) to
+    `tddy-worktree-service/whole/wiring-tests`, whose `remote_git_livekit_support`
+    names `tddy_github::RealGitHubAuthPort` — E0433. `#forcebuild` withheld again for
+    orchestrator staggering; wrap waits on that green.

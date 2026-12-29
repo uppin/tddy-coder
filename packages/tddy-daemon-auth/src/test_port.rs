@@ -50,6 +50,7 @@ impl GitHubOAuthProvider for NoProvider {
 
 struct NoService;
 
+#[async_trait]
 impl tddy_rpc::RpcService for NoService {
     async fn handle_rpc(&self, _service: &str, _method: &str, _message: &RpcMessage) -> RpcResult {
         RpcResult::Unary(Err(Status::unimplemented(
