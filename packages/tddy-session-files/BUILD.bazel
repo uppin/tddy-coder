@@ -20,7 +20,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",
-        "//packages/tddy-livekit",
+        "//packages/tddy-livekit/api",
         "//packages/tddy-workspace-bins",
     ],
 )

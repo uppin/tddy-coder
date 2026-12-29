@@ -1395,7 +1395,7 @@ fn the_bridge_is_handed_the_token_minted_for_its_room_and_identity() {
         vec![(
             "tddy-lobby".to_string(),
             "screenshare-desk-1".to_string(),
-            Duration::from_secs(tddy_livekit::token::DEFAULT_LIVEKIT_JWT_TTL_SECS)
+            Duration::from_secs(tddy_livekit_api::api::DEFAULT_LIVEKIT_JWT_TTL_SECS)
         )]
     );
 }

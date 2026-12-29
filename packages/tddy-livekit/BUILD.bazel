@@ -5,6 +5,7 @@ tddy_rust_crate(
     # `build.rs` only asks the linker for `-ObjC` on macOS; the third-party `webrtc-sys` build script is what needs
     # the pinned libwebrtc (`crate.annotation` in MODULE.bazel).
     build_script = True,
+    has_api = True,
     deps = [
         "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-fs/contract:tddy-fs-contract",

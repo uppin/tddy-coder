@@ -26,9 +26,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// Safe upper bound for a single LiveKit data-channel message. Stays under the ~64 KB SCTP
-/// negotiated maximum with headroom for the frame header.
-pub const MAX_CHUNK_FRAME_BYTES: usize = 60_000;
+pub use crate::api::MAX_CHUNK_FRAME_BYTES;
 
 /// Monotonic source of outbound message ids for this process. A `message_id` only needs to be
 /// unique among one sender's concurrently in-flight messages (the receiver keeps a separate
