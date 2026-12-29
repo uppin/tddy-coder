@@ -116,7 +116,7 @@ const configFile = join(root, "vite.config.bazel.ts");
 copyFileSync(join(root, "vite.config.ts"), configFile);
 
 // Serves src/buildId.ts itself: the module content is the build id, not what the checkout holds
-// (which a `bun run build` rewrites with a timestamp). No other module is touched.
+// (the id of the dev server and the tests). No other module is touched.
 const buildIdPlugin = {
   name: "tddy:bazel-build-id",
   enforce: "pre",

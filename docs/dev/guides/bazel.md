@@ -378,8 +378,9 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
 - **Its build id is a hash of the sources.** The driver serves `src/buildId.ts` itself: the first 12 hex
   digits of a SHA-256 over the declared source files, in sorted order, by path in the repository and
   content. The same sources give the same bundle on every platform and in both compilation modes; nothing
-  in the bundle holds a time, a random value or a path of the build host. `buildId.ts` and `gen-build-id.mjs` stay, for the build that
-  `bun run build` makes in the checkout.
+  in the bundle holds a time, a random value or a path of the build host. In the checkout `buildId.ts` holds
+  `development`, which the dev server and the tests show; `bun run build` serves the module with the time of
+  the build (`packages/tddy-web/vite.build.config.ts`). No build writes the file.
 - **Vite works in the staged tree only.** The driver gives it a copy of the config inside that tree: Vite
   resolves a config to its real place, and the aliases in it would pull sources in from the output tree and
   bundle them a second time. The driver also has Vite resolve a package that several web packages link to

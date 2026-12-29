@@ -1,2 +1,3 @@
-// Auto-generated at build time by scripts/gen-build-id.mjs
-export const BUILD_ID = "2026-12-05T22-14-05";
+// What the dev server and the tests show. A bundle gets its own id from the build that makes it:
+// bazel/web-bundle-driver.mjs (Bazel) or vite.build.config.ts (`bun run build`).
+export const BUILD_ID = "development";

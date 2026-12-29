@@ -268,7 +268,8 @@ Recorded in `docs/dev/todo/`:
 [`tddy-service` depends on `tddy-tui`](../todo/2026-09-10-tddy-service-depends-on-tddy-tui-so-every-service-crate-builds-the-tui.md),
 [the moved modules are over the file budget](../todo/2026-09-10-the-auth-and-livekit-modules-are-over-budget-and-were-moved-unsplit.md),
 [log targets still name `tddy_daemon`](../todo/2026-09-10-log-targets-across-the-extracted-crates-still-name-tddy-daemon.md),
-[`buildId.ts` is a committed build artifact](../todo/2026-09-10-buildid-ts-is-a-committed-build-artifact.md).
+`buildId.ts` is a committed build artifact
+([resolved](2026-12-29-web-build-id-is-not-committed.md)).
 
 Narrowed rather than closed:
 [the daemon's secret stores still truncate in place](../todo/2026-08-16-the-daemon-s-secret-stores-still-truncate-in-place.md)
