@@ -65,6 +65,33 @@ const allSteps = () => Object.values(bazel().jobs).flatMap(steps);
 const indexRunning = (of: Job, pattern: RegExp) => steps(of).findIndex((step) => pattern.test(step.run ?? ""));
 const stepRunning = (of: Job, pattern: RegExp) => steps(of).find((step) => pattern.test(step.run ?? ""));
 
+describe("bun in the workflows", () => {
+  /** The version of the bun that Bazel runs the web tests with. */
+  const pinned = () => [...new Set([...readFileSync(join(ROOT, "MODULE.bazel"), "utf8").matchAll(/bun\/releases\/download\/bun-v([0-9.]+)\//g)].map(([, version]) => version))];
+  /** The steps of every workflow and of every action of this repository, with the file they are in. */
+  const everyStep = () => {
+    const actions = readdirSync(join(ROOT, ".github", "actions")).map((name) => `.github/actions/${name}/action.yml`);
+    const workflows = readdirSync(WORKFLOWS).filter((file) => /\.ya?ml$/.test(file));
+    return [
+      ...workflows.flatMap((file) => Object.entries(workflow(file).jobs).flatMap(([key, of]) => steps(of).map((step) => ({ at: `${file}: ${key}`, step })))),
+      ...actions.flatMap((at) => (Bun.YAML.parse(readFileSync(join(ROOT, at), "utf8")) as { runs: { steps: Step[] } }).runs.steps.map((step) => ({ at, step }))),
+    ];
+  };
+
+  test("every step that installs bun names the version MODULE.bazel pins, so a release of bun changes no check", () => {
+    // Given
+    const installs = everyStep().filter(({ step }) => step.uses?.startsWith("oven-sh/setup-bun@"));
+
+    // When
+    const others = installs.filter(({ step }) => step.with?.["bun-version"] !== pinned()[0]).map(({ at, step }) => `${at}: ${step.with?.["bun-version"] ?? "the newest"}`);
+
+    // Then
+    expect(pinned()).toHaveLength(1);
+    expect(installs).not.toEqual([]);
+    expect(others).toEqual([]);
+  });
+});
+
 describe("the Bazel workflow", () => {
   test("is its own workflow, named Bazel, on pull requests, master pushes and dispatches", () => {
     // When

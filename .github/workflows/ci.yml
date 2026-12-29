@@ -90,6 +90,8 @@ jobs:
           df -h /
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
 
       # pkg-config and the Bazel repository cache, as the other Bazel jobs do; the action is
       # what .github/actions/bazel-setup owns. Docker and curl, which scripts/bazel-livekit.sh
