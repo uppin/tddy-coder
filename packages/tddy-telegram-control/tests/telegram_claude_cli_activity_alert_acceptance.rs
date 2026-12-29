@@ -6,6 +6,10 @@
 //! session, the watcher fires `on_claude_cli_activity_status_changed`, which sends to the
 //! tracked chats.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -17,11 +21,11 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::session_notifications::{
     OperatorChannelSubscriber, SessionNotificationBus,
 };
-use tddy_telegram::telegram_tracked_session::{
+use tddy_telegram_control::telegram_notifier::TelegramSessionWatcher;
+use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
+use tddy_telegram_control::telegram_tracked_session::{
     SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
-use tddy_telegram_control::telegram_notifier::{InMemoryTelegramSender, TelegramSessionWatcher};
-use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -116,7 +120,7 @@ fn make_service(
     let watcher = TelegramSessionWatcher::with_elicitation_select_options_coordinator_and_tracked(
         Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
         Arc::new(std::sync::Mutex::new(
-            tddy_telegram::active_elicitation::ActiveElicitationCoordinator::new(),
+            tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator::new(),
         )),
         Arc::clone(&tracked),
     );

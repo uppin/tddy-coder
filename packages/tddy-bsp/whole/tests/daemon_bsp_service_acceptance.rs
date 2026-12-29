@@ -42,13 +42,16 @@ fn a_service(session_dir: PathBuf, repo_root: PathBuf) -> DaemonBspService {
         a_resolver_for(session_dir, repo_root),
         PathBuf::from("/unused"),
         Arc::new(tddy_task_contract::MemTasks::new()),
+        Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
     )
 }
 
 #[tokio::test]
 async fn a_valid_session_lists_that_sessions_build_targets() {
     // Given — a repo with one target, reachable via the resolver for token "good".
-    tddy_bsp::register_catalog_provider(a_build_engine());
+    tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
+        a_build_engine(),
+    ));
     let repo = tempfile::tempdir().expect("repo tempdir");
     std::fs::create_dir_all(repo.path().join("packages/foo")).expect("mkdir");
     std::fs::write(repo.path().join("packages/foo/BUILD.yaml"), A_RUST_LIBRARY)

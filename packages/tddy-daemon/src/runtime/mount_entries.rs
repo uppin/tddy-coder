@@ -287,6 +287,7 @@ impl BuildContext {
                 tddy_data_dir.clone(),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory)
                     as std::sync::Arc<dyn tddy_task::TasksFactory>,
+                std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
             ));
     }
 

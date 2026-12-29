@@ -1,0 +1,36 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-worktree-service` that serve a git remote over a real LiveKit room, with the
+# real token minter: a deep module may not depend on another deep module's implementation (even in
+# tests), while a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-worktree-service-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-connectrpc",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-github/session-token:tddy-github-session-token",
+        "//packages/tddy-livekit",
+        "//packages/tddy-livekit-testkit",
+        "//packages/tddy-projects",
+        "//packages/tddy-remote-shell",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-workspace-bins",
+        "//packages/tddy-worktree-service",
+    ],
+    # These join a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`) and drive the real `tddy-remote-git-repo`
+    # binary (staged below): `bazel test --config=livekit`, through `scripts/bazel-livekit.sh`.
+    nonhermetic_tests = {
+        "tests/real_git_interop.rs": "livekit",
+        "tests/remote_git_livekit_acceptance.rs": "livekit",
+    },
+    # The two livekit suites run the real client binary beside the test (`remote_git_repo_binary`):
+    # a target not named like its binary, so one staged directory (lesson 72).
+    test_bins = {"tddy-remote-git-repo": "//packages/tddy-remote-git-repo-cli:tddy-remote-git-repo-cli"},
+    stage_test_bins = True,
+)

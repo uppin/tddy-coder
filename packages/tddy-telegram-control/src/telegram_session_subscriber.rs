@@ -328,7 +328,7 @@ fn settles_a_pending_question(notification: &SessionNotification) -> bool {
 #[async_trait]
 impl OperatorChannel for TelegramDaemonHooks {
     fn id(&self) -> &'static str {
-        tddy_telegram::status::TELEGRAM_INTEGRATION_ID
+        tddy_telegram_api::api::TELEGRAM_INTEGRATION_ID
     }
 
     async fn on_presenter_event(

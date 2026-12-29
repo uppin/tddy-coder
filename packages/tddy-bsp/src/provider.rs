@@ -1,4 +1,4 @@
-//! The enriched [`tddy_session_catalog::BuildCatalogProvider`] over the injected build engine.
+//! The enriched [`BuildCatalogProvider`] over the injected build engine.
 //!
 //! `tddy-session-catalog` owns the port and has no build dependency; the concrete provider
 //! lives here and projects each `BUILD.yaml` target into a rich catalog entry. Registered on
@@ -9,9 +9,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_build_api::api::{resolve_target_metadata, BuildAction, BuildEngine, BuildMode};
-use tddy_session_catalog::{
-    register_build_catalog_provider, BuildCatalogProvider, BuildTargetCatalogEntry,
-    CatalogCapabilities,
+use tddy_session_catalog_api::api::{
+    BuildCatalogProvider, BuildTargetCatalogEntry, CatalogCapabilities,
 };
 
 use crate::plugins::plugin_registry;
@@ -102,15 +101,7 @@ fn collect_sources_outputs(actions: &[BuildAction]) -> (Vec<String>, Vec<String>
     (sources, outputs)
 }
 
-/// The provider the wiring registers, exposed for its wiring-level acceptance tests.
-pub fn build_catalog_provider(
-    engine: Arc<dyn BuildEngine>,
-) -> Arc<dyn tddy_session_catalog::BuildCatalogProvider> {
+/// The provider the wiring registers with the session catalog.
+pub fn build_catalog_provider(engine: Arc<dyn BuildEngine>) -> Arc<dyn BuildCatalogProvider> {
     Arc::new(TddyBuildCatalogProvider { engine })
-}
-
-/// Register the build-catalog provider (idempotent — first registration wins), over the build
-/// engine the host's wiring runs.
-pub fn register_catalog_provider(engine: Arc<dyn BuildEngine>) {
-    register_build_catalog_provider(build_catalog_provider(engine));
 }

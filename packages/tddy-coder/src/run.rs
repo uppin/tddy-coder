@@ -1684,7 +1684,9 @@ fn run_daemon(
         let logs = session_artifact_dir.join("logs");
         let _ = tddy_fs_contract::Fs::create_dir_all(&**fs, &logs);
         tddy_core::toolcall::set_toolcall_log_dir(fs.clone(), &logs);
-        tddy_bsp::register_catalog_provider(build_engine.clone());
+        tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
+            build_engine.clone(),
+        ));
         // Populate `<session_dir>/catalog.db` in the background (written for later reads).
         spawn_session_catalog_populate(
             fs,
@@ -2091,6 +2093,7 @@ fn run_daemon(
                         std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
                         tddy_data_dir.clone(),
                         std::sync::Arc::clone(&tasks_factory),
+                        std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
                     ),
                 )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
             });
@@ -3169,7 +3172,9 @@ fn run_full_workflow_tui(
         tddy_core::toolcall::set_toolcall_log_dir(fs.clone(), &logs);
     }
 
-    tddy_bsp::register_catalog_provider(build_engine.clone());
+    tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
+        build_engine.clone(),
+    ));
     // Populate `<session_dir>/catalog.db` in the background (written for later reads).
     if let Some(catalog_session_dir) = args.session_dir.clone() {
         spawn_session_catalog_populate(

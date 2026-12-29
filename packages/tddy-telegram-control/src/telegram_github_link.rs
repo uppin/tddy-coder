@@ -1,7 +1,6 @@
 //! Telegram user ↔ GitHub login binding for OAuth and workflow OS-user resolution.
 //!
-//! Acceptance tests in `packages/tddy-daemon/tests/telegram_github_link.rs` exercise this module
-//! through the daemon's facade re-export; they stay there until the rest of the subsystem follows.
+//! Acceptance tests: `packages/tddy-telegram-control/tests/telegram_github_link.rs`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

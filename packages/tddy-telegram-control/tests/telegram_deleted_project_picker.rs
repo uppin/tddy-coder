@@ -4,16 +4,21 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Renaming, deleting and restoring a project.
 //! Changeset: docs/dev/changesets/2026-11-15-project-update-and-soft-delete.md
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+#[path = "support/outbound_messages.rs"]
+mod outbound_messages;
+
+use in_memory_sender::InMemoryTelegramSender;
+use outbound_messages::collect_outbound_messages;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
-use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
-    collect_outbound_messages, StartClaudeCommand, TelegramSessionControlHarness,
-    TelegramWorkflowSpawn,
+    StartClaudeCommand, TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };
 
 const AUTHORIZED_CHAT: i64 = 777_002;

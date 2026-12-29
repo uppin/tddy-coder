@@ -16,22 +16,16 @@ use tddy_daemon_kernel::operator_channel::awaits_operator;
 use tddy_service_interface::gen::server_message::Event;
 use tddy_service_interface::gen::{ModeChanged, ServerMessage};
 
+use crate::active_elicitation::{ActiveElicitationCoordinator, SharedActiveElicitationCoordinator};
 use crate::telegram_session_control::{chunk_telegram_text, CB_ENTER};
-use tddy_session_lifecycle::config::DaemonConfig;
-use tddy_telegram::active_elicitation::{
-    ActiveElicitationCoordinator, SharedActiveElicitationCoordinator,
-};
-use tddy_telegram::telegram_tracked_session::{
+use crate::telegram_tracked_session::{
     SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
+use tddy_session_lifecycle::config::DaemonConfig;
 
-// The transport half of this module now lives in `tddy-telegram`. Re-exported under the original
-// path so every caller — six daemon modules and the integration suites — keeps naming
-// `telegram_notifier::TelegramSender` exactly as before. `#unbundle` node 2, M4.
-pub use tddy_telegram::sender::{
-    send_daemon_lifecycle_message, send_telegram_via_teloxide, send_telegram_with_inline_keyboard,
-    InMemoryTelegramSender, InlineKeyboardRows, TelegramSender, TeloxideSender,
-};
+// The sender port is `tddy-telegram`'s interface, re-exported so callers keep naming
+// `telegram_notifier::TelegramSender`.
+pub use tddy_telegram_api::api::{InlineKeyboardRows, TelegramSender};
 
 /// Telegram Bot API maximum message length for outbound body text before splitting (`send_message`).
 const TELEGRAM_MESSAGE_BODY_MAX_UTF8: usize = 4096;
@@ -477,11 +471,9 @@ impl TelegramSessionWatcher {
                 }
             };
             let primary = match self.active_elicitation.lock() {
-                Ok(coord) => {
-                    tddy_telegram::active_elicitation::should_emit_primary_elicitation_keyboard(
-                        &coord, cid, sid,
-                    )
-                }
+                Ok(coord) => crate::active_elicitation::should_emit_primary_elicitation_keyboard(
+                    &coord, cid, sid,
+                ),
                 Err(e) => {
                     log::error!(
                         target: "tddy_daemon::telegram",
@@ -604,10 +596,7 @@ impl TelegramSessionWatcher {
         };
         let next_label = session_telegram_label(next_sid).unwrap_or_else(|| next_sid.to_string());
         let Some(action_line2) =
-            tddy_telegram::elicitation::telegram_elicitation_line_for_mode_changed(
-                &next_label,
-                &mc_replay,
-            )
+            crate::elicitation::telegram_elicitation_line_for_mode_changed(&next_label, &mc_replay)
         else {
             return Ok(());
         };
@@ -632,7 +621,7 @@ impl TelegramSessionWatcher {
                 false,
             )
             .await?;
-        let sig = tddy_telegram::elicitation::elicitation_signature_for_mode_changed(&mc_replay);
+        let sig = crate::elicitation::elicitation_signature_for_mode_changed(&mc_replay);
         self.last_elicitation_signature
             .insert(next_sid.to_string(), sig);
         Ok(())
@@ -675,7 +664,7 @@ impl TelegramSessionWatcher {
                 true,
             )
             .await?;
-        let sig = tddy_telegram::elicitation::elicitation_signature_for_mode_changed(mc);
+        let sig = crate::elicitation::elicitation_signature_for_mode_changed(mc);
         self.last_elicitation_signature
             .insert(session_id.to_string(), sig);
         let mut replayed: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -719,7 +708,7 @@ impl TelegramSessionWatcher {
             "send_mode_changed_elicitation: session_id={}",
             session_id
         );
-        let sig = tddy_telegram::elicitation::elicitation_signature_for_mode_changed(mc);
+        let sig = crate::elicitation::elicitation_signature_for_mode_changed(mc);
         if self.last_elicitation_signature.get(session_id) == Some(&sig) {
             log::debug!(
                 target: "tddy_daemon::telegram",
@@ -729,7 +718,7 @@ impl TelegramSessionWatcher {
             return Ok(());
         }
         let Some(action_line) =
-            tddy_telegram::elicitation::telegram_elicitation_line_for_mode_changed(label, mc)
+            crate::elicitation::telegram_elicitation_line_for_mode_changed(label, mc)
         else {
             log::debug!(
                 target: "tddy_daemon::telegram",
@@ -856,7 +845,7 @@ impl TelegramSessionWatcher {
                     log::info!(
                         target: "tddy_daemon::telegram",
                         "{}",
-                        tddy_telegram::telegram_tracked_session::format_inbound_mode_changed_traffic_log(
+                        crate::telegram_tracked_session::format_inbound_mode_changed_traffic_log(
                             cid, session_id,
                         )
                     );
@@ -1246,6 +1235,7 @@ mod acceptance_unit_tests {
     #![allow(clippy::field_reassign_with_default)]
 
     use super::*;
+    use crate::in_memory_sender::InMemoryTelegramSender;
     use async_trait::async_trait;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};

@@ -6,7 +6,7 @@
 //! puts on the wire is a sequence of frames a client can rebuild the file from.
 //!
 //! The frame budget is the point of the last of those. A payload above
-//! `tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES` is chunk-framed by the transport, and one lost
+//! `tddy_livekit_api::api::MAX_CHUNK_FRAME_BYTES` is chunk-framed by the transport, and one lost
 //! chunk frame wedges the call with no error at all — so a handler that returned a whole file in
 //! one oversized frame would round-trip perfectly in a test and fail silently in production.
 

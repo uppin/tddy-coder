@@ -172,18 +172,31 @@ fn no_telegram_module_is_left_in_session_lifecycle() {
 }
 
 /// AC4 — the new crate sits between the transport and the lifecycle, depending on both.
+///
+/// The transport is named through its interface only (`tddy-telegram/api`): the interface
+/// is a Bazel-only crate no manifest names, so that edge is read from the source that
+/// names it, as the port assertions above read theirs.
 #[test]
 fn the_control_crate_depends_on_the_transport_and_the_lifecycle() {
-    // Given the new crate's [dependencies]
+    // Given the new crate's [dependencies] and the module sending through the sender port
     let dependencies = dependencies_of("tddy-telegram-control");
+    let sender_user = source_of("tddy-telegram-control", "agent_notification_telegram.rs");
 
-    // Then it names both crates it sits between
-    for needed in ["tddy-telegram", "tddy-session-lifecycle"] {
-        assert!(
-            dependencies.contains_key(needed),
-            "`tddy-telegram-control` does not depend on `{needed}`"
-        );
-    }
+    // Then it names the session machinery it drives
+    assert!(
+        dependencies.contains_key("tddy-session-lifecycle"),
+        "`tddy-telegram-control` does not depend on `tddy-session-lifecycle`"
+    );
+
+    // And the transport's interface, never the transport crate itself
+    assert!(
+        sender_user.contains("tddy_telegram_api::api::TelegramSender"),
+        "`tddy-telegram-control` does not name the `tddy-telegram` interface's `TelegramSender`"
+    );
+    assert!(
+        !dependencies.contains_key("tddy-telegram"),
+        "`tddy-telegram-control` depends on the `tddy-telegram` crate, not only its interface"
+    );
 }
 
 /// AC4 — and neither of them depends back, in any dependency table.

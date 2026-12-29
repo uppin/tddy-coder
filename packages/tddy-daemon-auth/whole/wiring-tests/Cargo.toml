@@ -1,0 +1,23 @@
+[package]
+name = "tddy-daemon-auth-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-daemon-auth that mint real room tokens through the daemon's minter: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+base64 = "0.22"
+livekit-api = "0.5"
+prost = "0.13"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tddy-daemon-auth = { path = "../.." }
+tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
+tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-github = { path = "../../../tddy-github" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-service = { path = "../../../tddy-service" }

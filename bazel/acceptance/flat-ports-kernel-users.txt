@@ -91,8 +91,8 @@ test //packages/tddy-terminal-rpc:test-terminal_kind_unit
 test //packages/tddy-terminal-rpc:test-terminal_kind_wrappers_unit
 test //packages/tddy-terminal-rpc:test-terminal_session_bidi_acceptance
 test //packages/tddy-terminal-rpc:test-terminal_session_service_acceptance
-test //packages/tddy-worktree-service:nonhermetic-test-real_git_interop
-test //packages/tddy-worktree-service:nonhermetic-test-remote_git_livekit_acceptance
+test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-real_git_interop
+test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-remote_git_livekit_acceptance
 test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
 test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
 test //packages/tddy-worktree-service:tddy-worktree-service-unit

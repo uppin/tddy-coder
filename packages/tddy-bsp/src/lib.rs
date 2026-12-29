@@ -4,7 +4,7 @@
 //! - [`service::BspServiceImpl`] — the `bsp.BspService` RPC implementation (enumerate targets,
 //!   sources/output paths, reload, compile/test/run) served over the workspace's protobuf/Connect +
 //!   LiveKit transports.
-//! - [`provider`] — the enriched [`tddy_session_catalog::BuildCatalogProvider`] that projects
+//! - [`provider`] — the enriched [`tddy_session_catalog_api::api::BuildCatalogProvider`] that projects
 //!   `BUILD.yaml` targets (capabilities/tags/languages/sources/outputs/deps) into the per-session
 //!   catalog.
 //! - [`plugins::plugin_registry`] — the build-plugin set (`tddy-build` knows no target types; this
@@ -22,7 +22,7 @@ pub mod provider;
 pub mod service;
 
 pub use plugins::plugin_registry;
-pub use provider::{build_catalog_provider, register_catalog_provider};
+pub use provider::build_catalog_provider;
 pub use service::BspServiceImpl;
 
 /// The `bsp.BspService` entry the daemon's wiring layer registers.
@@ -40,6 +40,7 @@ pub fn build_bsp_service_entry(
     session_paths: bsp_service::SessionPathsResolver,
     tddy_data_dir: std::path::PathBuf,
     tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    catalogs: std::sync::Arc<dyn tddy_session_catalog_api::api::SessionCatalogs>,
 ) -> tddy_rpc::ServiceEntry {
     let server = tddy_service_interface::BspServiceServer::new(bsp_service::DaemonBspService::new(
         fs,
@@ -47,6 +48,7 @@ pub fn build_bsp_service_entry(
         session_paths,
         tddy_data_dir,
         tasks,
+        catalogs,
     ));
     tddy_rpc::ServiceEntry {
         name: "bsp.BspService",
@@ -114,12 +116,27 @@ mod unbundle_service_entry_tests {
             }
         }
 
+        struct UnusedCatalogs;
+
+        #[async_trait::async_trait]
+        impl tddy_session_catalog_api::api::SessionCatalogs for UnusedCatalogs {
+            async fn open_and_populate(
+                &self,
+                _session_dir: &Path,
+                _sources: tddy_session_catalog_api::api::SessionCatalogSources<'_>,
+            ) -> Result<Arc<dyn tddy_session_catalog_api::api::BuildTargetListing>, String>
+            {
+                unreachable!("the entry's name is decided at construction")
+            }
+        }
+
         let entry = super::build_bsp_service_entry(
             tddy_fs_testing::disk_fs(),
             Arc::new(AnUnusedEngine),
             an_unused_session_path_resolver(),
             std::path::PathBuf::from("/unused"),
             std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
+            Arc::new(UnusedCatalogs),
         );
 
         // Then

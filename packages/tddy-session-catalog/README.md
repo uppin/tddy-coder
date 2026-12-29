@@ -20,16 +20,19 @@ it opened a catalog. Only the crates that actually use the catalog depend on thi
 | `store` | the pool, the schema, writes and indexed reads |
 | `populate` | `PopulateCatalogTask`, the `tddy_task` that scans a session into the store |
 | `read` | `SessionCatalog`: open, populate, and block list queries until the populate task is terminal |
-| `provider` | the `BuildCatalogProvider` port and its process-global registration |
+| `provider` | the process-global registration of the `BuildCatalogProvider` port |
 | `error` | `CatalogError` |
+
+`api/` (`tddy_session_catalog_api`) holds the catalog values and the ports `BuildCatalogProvider`,
+`SessionCatalogs` and `BuildTargetListing`, for callers that must not compile SQLite.
 
 Schema, read path and port details: [docs/architecture.md](docs/architecture.md).
 
 ## Consumers
 
 There is **no facade at `tddy_core::session_catalog`**, because one would make `tddy-core` depend on
-`sqlx` again. The catalog's consumers name this crate directly: `tddy-coder` (worktree-open
-populate), `tddy-bsp` (the enriched `BUILD.yaml` provider and `bsp.BspService`), and through
-`tddy-bsp`, `tddy-tools` and the daemon.
+`sqlx` again. `tddy-coder` (worktree-open populate) and
+`tddy-daemon` name this crate, in their wiring; `tddy-bsp` (the enriched `BUILD.yaml` provider and
+`bsp.BspService`) names only its interface.
 
 Feature: [session-catalog.md](../../docs/ft/coder/session-catalog.md).

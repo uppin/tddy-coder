@@ -127,6 +127,21 @@ raises no drawer indicator. That is recorded as a `TODO(session-notifications)` 
 publishing needs the bus and the sessions base on `TelegramWorkflowSpawn`, which every inbound-control
 harness constructs by hand.
 
+## Chat-side state
+
+The state a chat keeps between messages is this crate's, since this crate is its only consumer:
+`active_elicitation` (the per-chat elicitation lease and queue), `telegram_tracked_session` (the
+session a chat has entered, and inbound traffic logging), `elicitation` (the chat line a presenter
+gate asks with) and `telegram_github_link`
+([telegram-github-link.md](telegram-github-link.md)). `tddy-telegram` is the transport and the
+integration status, and this crate names only its interface (`tddy-telegram/api`): the wiring in
+`tddy-daemon` builds the `TeloxideSender`, and `run_telegram_bot` is generic over the
+`TelegramSender` it is handed.
+
+The recording sender is test support, not product code: `tests/support/in_memory_sender.rs`
+(`InMemoryTelegramSender`, also compiled into the unit tests) and
+`tests/support/outbound_messages.rs` (`collect_outbound_messages`, the replies one chat received).
+
 ## Log targets
 
 Log targets keep their `tddy_daemon::` names: `tddy_daemon::telegram`,

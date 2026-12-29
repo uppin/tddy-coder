@@ -392,15 +392,20 @@ note. `tddy-host-service` set the same precedent in node 1.
 
 ```bash
 ./test -p tddy-daemon-auth
+./test -p tddy-daemon-auth-whole-wiring-tests
 ```
+
+The suites that mint real room tokens need `tddy-daemon-livekit`'s minter, so they live in the tests-only
+part `whole/wiring-tests`.
 
 | Suite | Covers |
 |---|---|
 | `tests/auth_service_acceptance.rs` | `GetAuthUrl`, `ExchangeCode`, `GetAuthStatus`, `RefreshSession` and `Logout` answering from this crate, plus a refusal of a token signed by a key this daemon does not know |
 | `tests/device_login_acceptance.rs` | a daemon holding only a public `client_id` registering `auth.AuthService`, refusing `GetAuthUrl` `failed_precondition` and declaring the `device` flow; a stub daemon declaring `redirect`; a started device login handing out the stub's code, verification URI, expiry and interval; an approved login yielding the session `ExchangeCode` would have, whose token then authenticates `GetAuthStatus` |
 | `first_login_admission.rs` (inline) | every non-`InProcess` transport admitting an unmapped first login and leaving `users.yaml` byte-identical; `InProcess` enrolling into `users.yaml`, in memory and on reload; a deployment whose files have gone refused `failed_precondition` with nobody mapped |
-| `tests/token_service_acceptance.rs` | `MintLiveKitToken` and `token.TokenService` minting room JWTs against `config.livekit.api_secret` (its only job), each verified with `livekit_api::access_token::TokenVerifier` — and a server holding a *different* secret refusing the same JWT, without which the positive cases assert nothing |
-| `tests/cross_crate_session_token_acceptance.rs` | a token signed here authenticating a call to a service in another crate. The far side is `tddy-service` deliberately: this crate cannot reach the daemon's own services, which is exactly the property below |
+| `whole/wiring-tests/tests/token_mint_acceptance.rs` | the two mints this crate serves, over the daemon's real room-token minter: what a minted JWT grants, the refusals, and the common-room switch |
+| `whole/wiring-tests/tests/token_service_acceptance.rs` | `MintLiveKitToken` and `token.TokenService` minting room JWTs against `config.livekit.api_secret` (its only job), each verified with `livekit_api::access_token::TokenVerifier` — and a server holding a *different* secret refusing the same JWT, without which the positive cases assert nothing |
+| `whole/wiring-tests/tests/cross_crate_session_token_acceptance.rs` | a token signed here authenticating a call to a service in another crate. The far side is `tddy-service` deliberately: this crate cannot reach the daemon's own services, which is exactly the property below |
 | `tests/per_daemon_signing_identity_acceptance.rs` | daemon A's token verifying on daemon B once B's directory holds A's key — B's directory is asked for exactly A's key id — and an unseen key id refused with no fallback |
 | `agent_token_renewal.rs` (inline) | an agent token near expiry renewed past its old expiry with the same identity, principal and session; an expired token refused, never revived; a user's token refused; a renewal for another session refused; another daemon's token refused with the unknown-key-id error |
 | `tests/auth_without_livekit_acceptance.rs` | a daemon with no `livekit:` block completing a sign-in through the served `ExchangeCode`, and the token it returns resolving to that login |

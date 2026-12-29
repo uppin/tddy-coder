@@ -422,7 +422,6 @@ LOCKED_ROWS = {
     ("T45", "tddy-tool-engine", "tddy-work-queue"),
     ("T48", "tddy-tools", "tddy-github"),
     ("T51", "tddy-workflow-recipes", "tddy-work-queue"),
-    ("T52", "tddy-worktree-service", "tddy-daemon-auth"),
     ("T53", "tddy-worktree-service", "tddy-daemon-livekit"),
     ("T54", "tddy-worktree-service", "tddy-livekit"),
     ("T55", "tddy-worktree-service", "tddy-session-lifecycle"),

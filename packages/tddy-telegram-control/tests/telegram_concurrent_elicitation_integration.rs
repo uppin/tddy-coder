@@ -2,6 +2,10 @@
 //!
 //! PRD: `Telegram: concurrent sessions with single visible question` (Testing Plan §2).
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::sync::Arc;
 
 use tddy_service_interface::gen::app_mode_proto::Variant;
@@ -10,7 +14,7 @@ use tddy_service_interface::gen::{
     AppModeMultiSelect, AppModeProto, AppModeRunning, AppModeSelect, ClarificationQuestionProto,
     ModeChanged, QuestionOptionProto, ServerMessage,
 };
-use tddy_telegram_control::telegram_notifier::{InMemoryTelegramSender, TelegramSessionWatcher};
+use tddy_telegram_control::telegram_notifier::TelegramSessionWatcher;
 use tddy_telegram_control::telegram_session_control::TelegramSessionControlHarness;
 
 const AUTHORIZED_CHAT: i64 = 424_242;

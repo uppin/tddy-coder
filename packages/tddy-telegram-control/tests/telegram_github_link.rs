@@ -2,13 +2,16 @@
 //!
 //! Integration tests for Telegram ↔ GitHub binding and OS-user resolution.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use tddy_daemon_kernel::config::{DaemonConfig, UserMapping};
 use tddy_github::{GitHubUser, StubGitHubProvider};
-use tddy_telegram::telegram_github_link::{
+use tddy_telegram_control::telegram_github_link::{
     complete_telegram_link_via_stub_exchange, resolved_os_user_for_telegram_workflow,
     TelegramGithubMappingStore, TelegramOAuthStateSigner,
 };
-use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
     StartWorkflowCommand, TelegramSessionControlHarness,
 };

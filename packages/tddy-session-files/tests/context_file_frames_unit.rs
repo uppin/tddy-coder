@@ -12,7 +12,7 @@
 //! PRD: docs/ft/daemon/agent-context-sync.md § Design.
 
 use pretty_assertions::assert_eq;
-use tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES;
+use tddy_livekit_api::api::MAX_CHUNK_FRAME_BYTES;
 use tddy_session_files::context_files::{
     context_file_batch_frames, context_file_frames, CONTEXT_FILE_FRAME_BYTES,
 };

@@ -12,6 +12,13 @@
 //!
 //! PRD: docs/ft/daemon/session-branch-conflict.md
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+#[path = "support/outbound_messages.rs"]
+mod outbound_messages;
+
+use in_memory_sender::InMemoryTelegramSender;
+use outbound_messages::collect_outbound_messages;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -26,15 +33,13 @@ use tddy_daemon_extensions::{
 };
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
-use tddy_telegram::telegram_tracked_session::{
-    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
-};
-use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
-    collect_outbound_messages, parse_telegram_branch_conflict_callback,
-    telegram_agent_pick_callback, telegram_model_choices, telegram_model_pick_callback,
-    CapturedTelegramMessage, StartClaudeCommand, TelegramAgentChoices,
-    TelegramSessionControlHarness, TelegramWorkflowSpawn,
+    parse_telegram_branch_conflict_callback, telegram_agent_pick_callback, telegram_model_choices,
+    telegram_model_pick_callback, CapturedTelegramMessage, StartClaudeCommand,
+    TelegramAgentChoices, TelegramSessionControlHarness, TelegramWorkflowSpawn,
+};
+use tddy_telegram_control::telegram_tracked_session::{
+    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
 
 const AUTHORIZED_CHAT: i64 = 777_101;

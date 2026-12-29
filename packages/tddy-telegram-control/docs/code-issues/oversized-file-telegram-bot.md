@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-11-06 | 788 → 798 | first record. 788 on `origin/feature/agent-tools/cli-dispatch-collapse` (#823) → 798 after `#agent-tools 18/19` (#824): **+10** — the `/start-agent` message branch (+15 in `telegram_message_handler`), the claude/cursor model-callback branches folded into one `tcm:` branch plus the `tsa:` agent pick (−6 in `telegram_callback_handler`) |
+| 2026-12-28 | 798 → 809 | #1546 (`#flat-t4` 7): **+11**, rustfmt wrapping of the signatures that became generic over `S: TelegramSender`; no content added. Not split in a move-only node. Still over budget, stays open |
 
 ## What the tool found
 

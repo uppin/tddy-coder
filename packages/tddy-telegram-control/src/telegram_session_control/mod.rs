@@ -2,7 +2,7 @@
 //!
 //! Bridges Telegram-style commands/callbacks to session directories (`changeset.yaml`) and the same
 //! presenter input encodings as the web client. The daemon binary's [`crate::telegram_bot`] module
-//! dispatches inbound updates to [`TelegramSessionControlHarness`]; integration tests use [`InMemoryTelegramSender`].
+//! dispatches inbound updates to [`TelegramSessionControlHarness`]; integration tests use a recording [`TelegramSender`].
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -23,12 +23,17 @@ use tddy_core::{
 };
 use uuid::Uuid;
 
+use crate::active_elicitation::{ActiveElicitationCoordinator, SharedActiveElicitationCoordinator};
+use crate::telegram_github_link::TelegramGithubMappingStore;
 use crate::telegram_multi_select_shortcuts::{CHOOSE_NONE_CB_PREFIX, CHOOSE_RECOMMENDED_CB_PREFIX};
 use crate::telegram_notifier::{
     session_telegram_label, ElicitationMultiSelectMetaCache, ElicitationSelectOptionsCache,
-    InMemoryTelegramSender, InlineKeyboardRows, TelegramSender,
+    InlineKeyboardRows, TelegramSender,
 };
 use crate::telegram_session_subscriber::TelegramDaemonHooks;
+use crate::telegram_tracked_session::{
+    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
+};
 use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
 use tddy_session_lifecycle::config::DaemonConfig;
 use tddy_session_lifecycle::presenter_intent_client;
@@ -37,13 +42,6 @@ use tddy_session_lifecycle::session_list_enrichment::SessionListStatusDisplay;
 use tddy_session_lifecycle::user_sessions_path::projects_path_for_user;
 use tddy_spawn::spawn_worker;
 use tddy_spawn::spawner::{self, SpawnOptions};
-use tddy_telegram::active_elicitation::{
-    ActiveElicitationCoordinator, SharedActiveElicitationCoordinator,
-};
-use tddy_telegram::telegram_github_link::TelegramGithubMappingStore;
-use tddy_telegram::telegram_tracked_session::{
-    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
-};
 
 // ---------------------------------------------------------------------------
 // Public types (contract under test)
@@ -442,25 +440,4 @@ pub fn read_changeset_routing_snapshot_on(
     let raw = fs.read_to_string(&path)?;
     let snap: ChangesetRoutingSnapshot = serde_yaml::from_str(&raw)?;
     Ok(snap)
-}
-
-pub fn collect_outbound_messages(
-    sender: &InMemoryTelegramSender,
-    chat_id: i64,
-) -> Vec<CapturedTelegramMessage> {
-    log::debug!(
-        target: "tddy_daemon::telegram_session_control",
-        "collect_outbound_messages: chat_id={}",
-        chat_id
-    );
-    sender
-        .recorded_with_keyboards()
-        .into_iter()
-        .filter(|(cid, _, _)| *cid == chat_id)
-        .map(|(chat_id, text, inline_keyboard)| CapturedTelegramMessage {
-            chat_id,
-            text,
-            inline_keyboard,
-        })
-        .collect()
 }

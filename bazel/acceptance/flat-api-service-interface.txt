@@ -568,8 +568,8 @@ test //packages/tddy-work-queue:test-waves_unit
 test //packages/tddy-work-queue:test-work_item_annotations_unit
 test //packages/tddy-work-queue:test-work_item_files_unit
 test //packages/tddy-work-queue:test-work_item_groups_unit
-test //packages/tddy-worktree-service:nonhermetic-test-real_git_interop
-test //packages/tddy-worktree-service:nonhermetic-test-remote_git_livekit_acceptance
+test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-real_git_interop
+test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-remote_git_livekit_acceptance
 test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
 test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
 test //packages/tddy-worktree-service:tddy-worktree-service-unit

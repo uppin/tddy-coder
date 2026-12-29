@@ -139,8 +139,8 @@ describe("the LiveKit suites", () => {
         "packages/tddy-livekit-testkit",
         "packages/tddy-session-lifecycle/tests/session_room_acceptance.rs",
         "packages/tddy-session-lifecycle/whole",
-        "packages/tddy-worktree-service/tests/real_git_interop.rs",
-        "packages/tddy-worktree-service/tests/remote_git_livekit_acceptance.rs",
+        "packages/tddy-worktree-service/whole/wiring-tests/tests/real_git_interop.rs",
+        "packages/tddy-worktree-service/whole/wiring-tests/tests/remote_git_livekit_acceptance.rs",
       ),
     ).toEqual([]);
   });

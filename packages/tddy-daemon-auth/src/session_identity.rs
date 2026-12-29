@@ -148,7 +148,7 @@ mod tests {
     /// A room-token minter over no LiveKit block — the identity is built with one regardless,
     /// and `auth.LiveKitTokenService` is what refuses to mint from it.
     fn a_minter() -> Arc<dyn RoomTokenMinter> {
-        tddy_daemon_livekit::room_tokens::room_token_minter(None)
+        Arc::new(tddy_daemon_extensions::NoRoomTokens)
     }
 
     #[test]

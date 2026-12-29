@@ -12,7 +12,7 @@ use tddy_service_interface::gen::{
     AppModeDocumentReview, AppModeDone, AppModeFeatureInput, AppModeMarkdownViewer,
     AppModeMultiSelect, AppModeProto, AppModeRunning, AppModeSelect, AppModeTextInput, ModeChanged,
 };
-use tddy_telegram::elicitation::telegram_elicitation_line_for_mode_changed;
+use tddy_telegram_control::elicitation::telegram_elicitation_line_for_mode_changed;
 
 fn a_mode_change_to(variant: Variant) -> ModeChanged {
     ModeChanged {

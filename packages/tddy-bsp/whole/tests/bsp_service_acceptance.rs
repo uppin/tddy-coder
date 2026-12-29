@@ -63,7 +63,9 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
             tddy_fs_testing::disk_fs(),
             std::sync::Arc::new(tddy_task::TaskRegistryFactory),
         ));
-    tddy_bsp::register_catalog_provider(Arc::clone(&build_engine));
+    tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
+        Arc::clone(&build_engine),
+    ));
 
     let repo = tempfile::tempdir().expect("repo tempdir");
     std::fs::create_dir_all(repo.path().join("packages/foo/src")).expect("mkdir packages/foo/src");
@@ -80,6 +82,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
         repo.path().to_path_buf(),
         data.path().to_path_buf(),
         std::sync::Arc::new(MemTasks::new()),
+        std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
     ));
     BspHarness {
         bridge: RpcBridge::new(server),

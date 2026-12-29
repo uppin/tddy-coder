@@ -3,6 +3,13 @@
 //! Integration acceptance tests: Telegram inbound control plane → session + changeset + presenter inputs.
 //! Integration tests for [`tddy_telegram_control::telegram_session_control`] (harness + sender recording).
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+#[path = "support/outbound_messages.rs"]
+mod outbound_messages;
+
+use in_memory_sender::InMemoryTelegramSender;
+use outbound_messages::collect_outbound_messages;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -13,12 +20,11 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
 use tddy_projects::project_storage::{self, ProjectData};
-use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
-    collect_outbound_messages, map_elicitation_callback_to_presenter_input,
-    parent_candidates_page_for_chain_picker, read_changeset_routing_snapshot_on,
-    ChainWorkflowCommand, StartWorkflowCommand, TelegramCallback, TelegramSessionControlHarness,
-    TelegramWorkflowSpawn, WorkflowTransitionKind, SESSIONS_PAGE_SIZE,
+    map_elicitation_callback_to_presenter_input, parent_candidates_page_for_chain_picker,
+    read_changeset_routing_snapshot_on, ChainWorkflowCommand, StartWorkflowCommand,
+    TelegramCallback, TelegramSessionControlHarness, TelegramWorkflowSpawn, WorkflowTransitionKind,
+    SESSIONS_PAGE_SIZE,
 };
 
 const AUTHORIZED_CHAT: i64 = 424_242;
