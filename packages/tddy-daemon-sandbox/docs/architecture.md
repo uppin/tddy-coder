@@ -1,0 +1,57 @@
+# tddy-daemon-sandbox architecture
+
+`tddy-daemon-sandbox` orchestrates jailed sessions and workspace tool sandboxes (see
+[task-and-action-services.md](task-and-action-services.md) for the two RPC services it serves and
+[jail-exit-watch.md](jail-exit-watch.md) for exit watching). Since `#flat-t4` 11 (PR #1550) it
+names no platform backend: the backend choice lives in wiring, behind a port in its interface.
+
+## Parts
+
+| Part | Class | Role |
+|------|-------|------|
+| `packages/tddy-daemon-sandbox/api` (`tddy_daemon_sandbox_api`) | `:api` | Values and a port only — no state, no spawn. Holds `SessionScopedResource`, `RUNNER_PID_FILE`, `workspace_sandbox_platform_support()`, the `SandboxBackend` port, and `NoSandboxBackend` / `SandboxBackendAlreadyInstalled`. |
+| `packages/tddy-daemon-sandbox` (`tddy_daemon_sandbox`) | deep | Plan building, session and tool-sandbox orchestration, and spawning through the port. It re-exports each api value at its old path, and holds the backend install slot (`src/sandbox_backend_slot.rs`, beside the stdio-framing slot). It depends on no backend crate. |
+| `packages/tddy-daemon-sandbox/whole` (`tddy_daemon_sandbox_whole`) | wiring | `PlatformSandboxBackend`: QEMU when `TDDY_SANDBOX_BACKEND=qemu`, else Seatbelt on macOS and cgroups + namespaces on Linux, checked per spawn. `install_platform_sandbox_backend()` installs it. |
+
+Light callers that need only the shared values depend on the `:api`, not the deep crate:
+`tddy-cli-sessions` (`SessionScopedResource`), `tddy-daemon-livekit` and `tddy-session-activity`
+(`RUNNER_PID_FILE`, `workspace_sandbox_platform_support`).
+
+## The backend port and install slot
+
+`SandboxBackend::spawn_plan(fs, plan, materializer)` spawns an already-assembled `SandboxPlan`
+(the plan, materializer and handle types come from `tddy-sandbox/api`). `tddy-daemon-sandbox`
+reads the installed backend from a process-wide `OnceLock` slot:
+
+- `install_sandbox_backend(backend)` — called once at startup by the binary, because the binary
+  chooses the implementation; a second install fails with `SandboxBackendAlreadyInstalled`.
+- `sandbox_backend()` — fails with `NoSandboxBackend` until installed, which converts to
+  `SandboxError::Unsupported` naming the missing install, so a caller that forgot it fails
+  loudly rather than falling back to an unconfined spawn.
+
+Programs that install the platform backend: `tddy-daemon` (`runtime/build_context.rs`),
+`tddy-sandbox-app` and `tddy-tools-cli` (each `let _ =` beside the stdio-framing install).
+The slot shape follows the crate's existing stdio-framing slot; a parameter was rejected because
+`SandboxPorts` is a contract that cannot name `SandboxPlan`, and threading a second handle would
+change every caller in agent-launch, session-lifecycle, daemon-rpc, session-split and sandbox-app.
+
+The macOS toolchain probe `detect_allow_read_paths` lives in the deep crate's `runner_paths.rs`
+(beside its own `otool` probe), so building a plan never needs a backend.
+
+## Tests that spawn a real jail are wiring tests
+
+A suite that spawns a real jail must install a backend, so it cannot live in a deep package:
+
+- daemon-sandbox jail suites: `packages/tddy-daemon-sandbox/whole/wiring-tests`
+- session-lifecycle jail suites: `packages/tddy-session-lifecycle/whole/jail-tests`
+- daemon-rpc jail suites: `packages/tddy-daemon-rpc/whole/wiring-tests`
+- darwin's `profile_loopback_validity` suite: `packages/tddy-sandbox-darwin/whole/wiring-tests`
+
+Each installs the platform backend (beside its framing install) before spawning.
+
+## Still open
+
+`tddy-daemon-sandbox` still depends on `tddy-sandbox-recipes` (row `P160`). Cutting it needs a
+recipes `:api` plus a `SandboxRecipes` port installed beside `SandboxBackend` — follow-up node
+SR2, after C1 #1539 puts `HarnessRoute` in an api. Folding recipes into daemon-sandbox was
+rejected: it deletes a crate and grows a deep module.
