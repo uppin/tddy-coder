@@ -456,6 +456,55 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
             timeout = "long",
         )
 
+def tddy_storybook_specs(name, specs, storybook, deps = [], npm_deps = []):
+    """Declares one test that runs a package's end-to-end specs against the built Storybook.
+
+    One Cypress process runs the specs, through the driver bazel/web-component-driver.mjs, which
+    serves the Storybook on 127.0.0.1. The package's `cypress.storybook.config.ts` configures the run;
+    list it in `config_srcs` of `tddy_component_tests` so that it is type-checked. The test carries
+    the tags `web` and `component`, so it runs in the `Web test shard` jobs
+    (scripts/web-component-groups.ts names it) and not in `Web tests`.
+
+    Args:
+      name: the target name.
+      specs: the spec files, relative to the package.
+      storybook: the `tddy_storybook_bundle` the specs visit. It is built by its own action, never in the test.
+      deps: the web packages whose code the specs and the support files import, by label of their package.
+      npm_deps: the npm packages they resolve, beside `cypress`.
+    """
+
+    # A library of their own, for the reason the component groups have one.
+    files = name + "_files"
+    js_library(
+        name = files,
+        srcs = specs + native.glob(["cypress/support/**"]) + ["cypress.storybook.config.ts", "tsconfig.json"],
+        tags = ["web"],
+        testonly = True,
+    )
+    cypress_module_test(
+        name = name,
+        runner = "//bazel:web-component-driver",
+        cypress = ":node_modules/cypress",
+        chdir = native.package_name(),
+        data = _without_duplicates(
+            [":" + files, ":code_for_tests", storybook, "//bazel:bun", "//bazel:web-component-port"] +
+            [dep + ":code_for_tests" for dep in deps] +
+            [":node_modules/" + _component_dep_name(dep) for dep in deps] +
+            npm_links(npm_deps),
+        ),
+        disable_sandbox = False,
+        env = {
+            "COMPONENT_SPECS": " ".join(specs),
+            "COMPONENT_BUN": "$(location //bazel:bun)",
+            "ELECTRON_EXTRA_LAUNCH_ARGS": _COMPONENT_ENV["ELECTRON_EXTRA_LAUNCH_ARGS"],
+            "STORYBOOK_STATIC": "$(rootpath %s)" % storybook,
+        },
+        no_copy_to_bin = ["//bazel:bun"],
+        tags = ["web", "component", "block-network"],
+        # A browser and its specs, on a runner that runs other tests beside it.
+        timeout = "moderate",
+    )
+
 def _bundle_inputs(ctx):
     """The declared files of a bundle action."""
 

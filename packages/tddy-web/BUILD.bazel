@@ -1,4 +1,4 @@
-load("//bazel:web.bzl", "tddy_component_tests", "tddy_web_bundle", "tddy_web_package")
+load("//bazel:web.bzl", "tddy_component_tests", "tddy_storybook_specs", "tddy_web_bundle", "tddy_web_package")
 
 # The worktree sort order, which `tddy-tool-engine`'s `worktree_tools_parity` reads.
 exports_files(
@@ -110,6 +110,8 @@ tddy_component_tests(
     # The Playwright config and its specs run in Node too; the testkit is what `cypress.config.ts`
     # imports from the package. `vite.build.config.ts` is the config of `bun run build`.
     config_srcs = [
+        "cypress.storybook.config.ts",
+        "cypress/support/headlessBrowser.ts",
         "cypress/support/livekitDockerTestkit.ts",
         "playwright.config.ts",
         "scripts/build-id-plugin.ts",
@@ -122,4 +124,22 @@ tddy_component_tests(
         "tddy-client-web",
         "vite",
     ],
+)
+
+# The end-to-end specs that need the built Storybook and nothing else.
+tddy_storybook_specs(
+    name = "storybook-specs",
+    specs = [
+        "cypress/e2e/storybook.cy.ts",
+        "cypress/e2e/terminal-scroll-modes-stories.cy.ts",
+        "cypress/e2e/terminal-stories.cy.ts",
+        "cypress/e2e/terminal-view-cap-stories.cy.ts",
+    ],
+    storybook = "//packages/tddy-storybook:static",
+    # What `cypress/support/testIds.ts` imports, itself and through the dialog whose ids it re-exports.
+    deps = [
+        "//packages/tddy-client-web",
+        "//packages/tddy-tauri-web",
+    ],
+    npm_deps = ["typescript"],
 )

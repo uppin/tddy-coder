@@ -6,11 +6,11 @@ import { isBuiltin } from "node:module";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { claimPort } from "../bazel/web-component-port.mjs";
-import { COMPONENT_SHARDS, componentTestGroups, dealToShards, GROUP_SIZE, shardsToRun } from "./web-component-groups";
+import { COMPONENT_SHARDS, componentTestGroups, dealToShards, GROUP_SIZE, shardGroups, shardsToRun, STORYBOOK_SPECS, targets } from "./web-component-groups";
 
 /**
- * The Cypress component tests as Bazel tests: which group runs which spec, and the shards of
- * `Web tests` that run the groups.
+ * The Cypress specs as Bazel tests: which group runs which component spec, which end-to-end specs run
+ * against the built Storybook, and the shards of `Web tests` that run them.
  */
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
@@ -206,5 +206,60 @@ describe("the shards of Web tests", () => {
     // On master the shard's own entry must keep them: it is the one the others leave out.
     expect(steps[ofMaster].if).toBeUndefined();
     expect(steps[ofShard].if).toBe("steps.cache.outputs.branch != 'master'");
+  });
+});
+
+/** The e2e specs that no Bazel target runs: each starts a Rust program, or joins a LiveKit server, or both. */
+const E2E_SPECS_OUTSIDE_BAZEL = [
+  "app-connect-flow.cy.ts",
+  "app-routing-daemon.cy.ts",
+  "github-auth-flow.cy.ts",
+  "terminal-concurrent-sessions.cy.ts",
+  "terminal-echo-interaction.cy.ts",
+  "terminal-fullscreen-no-duplicate.cy.ts",
+  "terminal-large-segmented-echo.cy.ts",
+  "terminal-rendering.cy.ts",
+  "terminal-resize-no-duplicate.cy.ts",
+  "terminal-selection-persistence.cy.ts",
+  "terminal.cy.ts",
+];
+
+describe("the end-to-end specs of the dashboard", () => {
+  test("run as the Storybook specs of a Bazel test, unless they are known to run on none", () => {
+    // Given
+    const all = [...new Glob("*.cy.{ts,tsx}").scanSync({ cwd: join(ROOT, "packages/tddy-web/cypress/e2e") })];
+    const onBazel = listed(text("packages/tddy-web/BUILD.bazel"), "tddy_storybook_specs", "specs").map((path) => path.replace("cypress/e2e/", ""));
+
+    // Then
+    expect(all.filter((spec) => !onBazel.includes(spec)).sort()).toEqual(E2E_SPECS_OUTSIDE_BAZEL);
+  });
+
+  test("of the Storybook are the ones the shards are dealt", () => {
+    const declared = listed(text("packages/tddy-web/BUILD.bazel"), "tddy_storybook_specs", "specs");
+
+    expect(STORYBOOK_SPECS.specs).toEqual(declared.map((path) => `packages/tddy-web/${path}`));
+  });
+
+  test("of the Storybook run in one of the shards", () => {
+    // Given
+    const all = Array.from({ length: COMPONENT_SHARDS }, (_, index) => index + 1);
+
+    // When
+    const listings = all.flatMap((shard) => targets(["--shard", String(shard)], ROOT).split("\n"));
+
+    // Then
+    expect(listings.filter((label) => label === "//packages/tddy-web:storybook-specs")).toHaveLength(1);
+  });
+
+  test("of the Storybook run when a story, the dashboard or a spec changes, and not for an unrelated package", () => {
+    // Given
+    const shard = dealToShards(shardGroups(ROOT)).findIndex((groups) => groups.includes(STORYBOOK_SPECS)) + 1;
+    const startedBy = (name: string) => shardsToRun([STORYBOOK_SPECS], new Set([name]), 1);
+
+    // Then
+    expect(shard).toBeGreaterThan(0);
+    expect(startedBy("tddy-storybook")).toEqual([1]);
+    expect(startedBy("tddy-web")).toEqual([1]);
+    expect(startedBy("tddy-desktop")).toEqual([]);
   });
 });

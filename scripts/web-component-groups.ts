@@ -1,6 +1,7 @@
 /**
  * Deals the Cypress component specs to groups. One group is one Bazel test: it starts Vite and the
- * browser once, so a group holds several specs, and never specs of two packages.
+ * browser once, so a group holds several specs, and never specs of two packages. The end-to-end specs
+ * of the built Storybook are one further group, which the same shards run.
  */
 
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -9,7 +10,29 @@ import { git } from "./real-git";
 import { affectedPackages, COMPONENT_TEST_INPUTS, GLOBAL_INPUTS, readWorkspace } from "./web-workspace";
 
 /** Specs of one package that run in one Cypress process. */
-export type SpecGroup = { package: string; index: number; specs: string[] };
+export type SpecGroup = {
+  package: string;
+  index: number;
+  specs: string[];
+  /** The Bazel target's name, when it is not `component-<index>`. */
+  target?: string;
+  /** Packages beside its own whose change the group must run for. */
+  alsoBuiltFrom?: string[];
+};
+
+/**
+ * The end-to-end specs that run against the built Storybook, `//packages/tddy-web:storybook-specs`
+ * (`tddy_storybook_specs` in that package's BUILD.bazel, which names the same specs).
+ */
+export const STORYBOOK_SPECS: SpecGroup = {
+  package: "tddy-web",
+  index: 0,
+  target: "storybook-specs",
+  alsoBuiltFrom: ["tddy-storybook"],
+  specs: ["storybook", "terminal-scroll-modes-stories", "terminal-stories", "terminal-view-cap-stories"].map(
+    (name) => `packages/tddy-web/cypress/e2e/${name}.cy.ts`,
+  ),
+};
 
 /** How many specs one group runs. The same number cuts the groups in bazel/web.bzl. */
 export const GROUP_SIZE = 10;
@@ -67,9 +90,14 @@ export function shardsToRun(groups: SpecGroup[], affected: ReadonlySet<string>, 
   const dealt = dealToShards(groups, shards);
   const run: number[] = [];
   dealt.forEach((held, shard) => {
-    if (held.some((group) => affected.has(group.package))) run.push(shard + 1);
+    if (held.some((group) => [group.package, ...(group.alsoBuiltFrom ?? [])].some((name) => affected.has(name)))) run.push(shard + 1);
   });
   return run;
+}
+
+/** Every group the shards of `Web tests` run: the component groups of the plain cluster and the Storybook specs. */
+export function shardGroups(root: string): SpecGroup[] {
+  return [...componentTestGroups(componentSpecs(root)), STORYBOOK_SPECS];
 }
 
 /** The component spec paths, from the repository root, that the plain cluster runs, sorted. */
@@ -121,7 +149,7 @@ export function plan(argv: readonly string[], root: string): string {
   const affected = all
     ? new Set(workspace.packages.map((pkg) => pkg.name))
     : affectedPackages(changedFiles(root, values.get("--base")!, values.get("--head")!), workspace, [...GLOBAL_INPUTS, ...COMPONENT_TEST_INPUTS]);
-  const groups = componentTestGroups(componentSpecs(root));
+  const groups = shardGroups(root);
   return `shards=[${shardsToRun(groups, affected).join(", ")}]`;
 }
 
@@ -141,8 +169,8 @@ export function targets(argv: readonly string[], root: string): string {
     throw new Error(`web-component-groups: --shard must be a number from 1 to ${COMPONENT_SHARDS}`);
   }
 
-  const dealt = dealToShards(componentTestGroups(componentSpecs(root)))[shard - 1];
-  return dealt.map((group) => `//packages/${group.package}:component-${group.index}`).join("\n");
+  const dealt = dealToShards(shardGroups(root))[shard - 1];
+  return dealt.map((group) => `//packages/${group.package}:${group.target ?? `component-${group.index}`}`).join("\n");
 }
 
 if (import.meta.main) {

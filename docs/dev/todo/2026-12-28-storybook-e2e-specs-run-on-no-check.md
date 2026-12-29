@@ -1,31 +1,14 @@
-# 2026-12-28 — The Storybook's end-to-end specs run on no check
+# 2026-12-28 — The two-window terminal spec of the Storybook runs on no check
 
-CI builds the static Storybook (`//packages/tddy-storybook:static`, check `Web build`) and checks that it holds every
-story file. It runs no spec against it: five specs of `packages/tddy-web/cypress/e2e/` visit its `iframe.html`, and they
-run only by hand (`bun run cypress:e2e`, which builds the Storybook with bun).
+`packages/tddy-web/cypress/e2e/terminal-concurrent-sessions.cy.ts` visits the built Storybook and runs only by hand
+(`bun run cypress:e2e`, with a LiveKit server). The other Storybook specs run on CI, as
+`//packages/tddy-web:storybook-specs` ([ci.md § Web checks](../guides/ci.md#web-checks)).
 
-## What they need on Bazel
+## What it still needs
 
-A test target that has:
-
-- **The built Storybook** as `data` (`//packages/tddy-storybook:static`).
-- **A server** for that directory on a free port, started and stopped by the test's driver, and its address in
-  `CYPRESS_BASE_URL`. `bun run cypress:e2e` uses `bun x http-server`, which no Bazel target has.
-- **Cypress and the browser** of the component tests (`bazel/web-component-driver.mjs`), run with `--e2e`.
-- **The e2e half of `packages/tddy-web/cypress.config.ts`** and `cypress/support/`, with what they import.
-  `setupNodeEvents` starts LiveKit for every run (`cypress/support/livekitDockerTestkit.ts`: Docker, or the server
-  `LIVEKIT_TESTKIT_WS_URL` names), also for the four specs that use none. A target for those four needs a config that
-  starts none, or a server.
-- **For `terminal-concurrent-sessions.cy.ts`** only: that LiveKit server and the `tddy-demo` binary, taken from the same
-  build. It belongs with the tests that need a LiveKit server and Rust programs.
-- The code of `tddy-terminal-web`, `tddy-web` and the packages the specs import, at test scope.
-
-## The specs
-
-| Spec | Needs beside the Storybook |
-|---|---|
-| `storybook.cy.ts` | nothing |
-| `terminal-stories.cy.ts` | nothing (a WebGL context for xterm.js) |
-| `terminal-scroll-modes-stories.cy.ts` | the same |
-| `terminal-view-cap-stories.cy.ts` | the same |
-| `terminal-concurrent-sessions.cy.ts` | LiveKit, `tddy-demo` |
+- **A LiveKit server**, as the tests of `scripts/bazel-web-rust.sh` get one from `scripts/bazel-livekit.sh`.
+- **The `tddy-demo` program**, taken from the same build. The `Release build` job builds the `release` and `dist` sets of
+  `bazel/binaries.tsv` and `examples/echo_server`; `tddy-demo` is in the `fixtures` set only, so the check
+  `Web tests with Rust programs` cannot use it without building Rust.
+- **The `startTerminalServer` task** of `packages/tddy-web/cypress.config.ts`, which looks for the binary under
+  `target/debug` or `TDDY_WORKSPACE_BIN_DIR`, in a config the target runs.
