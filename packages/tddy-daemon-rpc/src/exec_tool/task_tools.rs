@@ -1,4 +1,4 @@
-//! The daemon's task tools: `TaskToolPort` over the shared `TaskRegistry`, scoped to what a caller
+//! The daemon's task tools: `TaskToolPort` over the shared `Tasks` port, scoped to what a caller
 //! may follow — its own tasks, its children's (sessions whose changeset names it as their
 //! `orchestrator_session_id`, and sessions bound to its work items), and the start/stop tasks of
 //! hosts on its roster. A call naming another daemon is forwarded to it.
