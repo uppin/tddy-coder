@@ -444,6 +444,33 @@ as a *different* user, the `PR_SET_PDEATHSIG` re-arm surviving a real drop (both
 account), and real cgroupfs behaviour — `rmdir` of an emptied scope succeeding and a populated one
 returning `EBUSY`, which a plain directory never does.
 
+## The stdio framing slot
+
+Since `#flat-t4` 12 (PR #1571) the supervisor builds no framed endpoint
+itself: both directions of its socket speak through the `StdioFraming`
+port (`tddy-stdio-contract`), which cut row `P553`
+(`tddy-supervisor` → `tddy-stdio`). `src/stdio_framing.rs` is an install
+slot copied from `tddy-daemon-sandbox`'s, re-exported from `src/lib.rs`:
+`install_stdio_framing(framing)` / `stdio_framing()` over a process-wide
+`FramingSlot`. A missing install fails loudly with `NoStdioFraming`; there
+is no fallback.
+
+- **Server:** `run_on` reads the slot once, after loading config — a
+  supervisor that cannot speak on its socket refuses to start at all —
+  and passes the framing to `server::listener::serve`, which opens each
+  accepted connection through it (`UnixSocket`).
+- **Client:** `SupervisorClient::connect` looks the framing up only after
+  the `UnixStream::connect` answers, so a missing supervisor still fails
+  `Unavailable` naming the socket path, exactly as callers pointing at a
+  missing socket expect. The connection's client is
+  `Arc<dyn StdioClient>`.
+
+Installers: `tddy-supervisor-whole` installs `tddy_stdio::framing()` at
+startup, and so does `tddy-daemon`'s wiring
+(`runtime/build_context.rs`, covering the daemon and the desktop). Tests
+install `tddy_stdio_testing::framing()` before connecting, including
+`tddy-spawn`'s through-a-supervisor suite.
+
 ## Related
 
 - The `users.yaml` mapping, and the one per-OS-user daemon socket the supervisor creates from it and hands to the daemon: [host-sockets.md](host-sockets.md)

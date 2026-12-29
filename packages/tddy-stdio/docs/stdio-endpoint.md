@@ -55,12 +55,16 @@ The wiring side chooses the implementation, in one of two ways:
 | `tddy_toolcall::toolcall` (re-exported as `tddy_core::toolcall`) | the toolcall listener and `dispatch_toolcall`, `tddy-cli-sessions`' per-session workflow listener, `tddy-coder`'s `--stdio` remote control and host-session client |
 | `tddy_session_tool_client` | `connect_sandbox_ipc`, and so every tool call over a local socket |
 | `tddy_daemon_sandbox` | `bridge_sandbox_stdio`, and so every jail the daemon talks to over its pipes |
+| `tddy_sandbox_runner` | the tool IPC server and the `--stdio` service (since `#flat-t4` 12, PR #1571) |
+| `tddy_supervisor` | the privileged socket's server and `SupervisorClient` (since `#flat-t4` 12) |
 
 | Process | Installs |
 |---|---|
 | `tddy-coder`, `tddy-demo` | toolcall |
 | `tddy-tools` | toolcall, tool client |
-| `tddy-daemon` and Tddy Desktop (`tddy_daemon::runtime::build`) | all three |
+| `tddy-daemon` and Tddy Desktop (`tddy_daemon::runtime::build`) | all three, plus supervisor |
+| `tddy-sandbox-runner` (`whole`) | sandbox runner |
+| `tddy-supervisor` (`whole`) | supervisor |
 | a `DaemonSessionHost` built with the default builders | toolcall, sandbox bridge |
 
 No other binary of the workspace reaches a reader of an installed framing.

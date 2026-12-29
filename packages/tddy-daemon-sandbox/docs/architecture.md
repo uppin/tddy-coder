@@ -38,6 +38,24 @@ change every caller in agent-launch, session-lifecycle, daemon-rpc, session-spli
 The macOS toolchain probe `detect_allow_read_paths` lives in the deep crate's `runner_paths.rs`
 (beside its own `otool` probe), so building a plan never needs a backend.
 
+## The stdio framing slot
+
+`src/stdio_framing.rs` is this crate's install slot for the `StdioFraming`
+port (`tddy-stdio-contract`): a process-wide `FramingSlot` behind
+`install_stdio_framing(framing)` / `stdio_framing()`, re-exported from
+`src/lib.rs`. `bridge_sandbox_stdio` reads it, and so does every jail the
+daemon talks to over its pipes. The binary installs
+`tddy_stdio::framing()` once at startup; a missing install fails with
+`NoStdioFraming`, a second with `StdioFramingAlreadyInstalled`. There is no
+fallback.
+
+This slot is the template the other free-function readers copy:
+`tddy-sandbox-runner` and `tddy-supervisor` each hold their own
+`src/stdio_framing.rs` of the same shape since `#flat-t4` 12 (PR #1571),
+which cut their direct `tddy-stdio` dependencies (rows `P508`, `P553`).
+The full slot and installer table lives in
+[`tddy-stdio`'s endpoint doc](../../tddy-stdio/docs/stdio-endpoint.md#the-stdioframing-port).
+
 ## Tests that spawn a real jail are wiring tests
 
 A suite that spawns a real jail must install a backend, so it cannot live in a deep package:
