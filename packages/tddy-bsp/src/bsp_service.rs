@@ -22,6 +22,7 @@ use tddy_service_interface::proto::bsp::{
     WorkspaceBuildTargetsRequest, WorkspaceBuildTargetsResponse, WorkspaceReloadRequest,
     WorkspaceReloadResponse,
 };
+use tddy_session_catalog_api::api::SessionCatalogs;
 use tddy_task_api::api::TasksFactory;
 
 /// Resolves a `(session_token, session_id)` to that session's `(session_dir, repo_root)`, or a
@@ -40,6 +41,8 @@ pub struct DaemonBspService {
     tddy_data_dir: PathBuf,
     /// The source of the task registry each session's populate scan runs on.
     tasks: Arc<dyn TasksFactory>,
+    /// The session catalogs each session's service reads its build targets from.
+    catalogs: Arc<dyn SessionCatalogs>,
 }
 
 impl DaemonBspService {
@@ -49,6 +52,7 @@ impl DaemonBspService {
         resolver: SessionPathsResolver,
         tddy_data_dir: PathBuf,
         tasks: Arc<dyn TasksFactory>,
+        catalogs: Arc<dyn SessionCatalogs>,
     ) -> Self {
         Self {
             fs,
@@ -56,6 +60,7 @@ impl DaemonBspService {
             resolver,
             tddy_data_dir,
             tasks,
+            catalogs,
         }
     }
 
@@ -69,6 +74,7 @@ impl DaemonBspService {
             repo_root,
             self.tddy_data_dir.clone(),
             Arc::clone(&self.tasks),
+            Arc::clone(&self.catalogs),
         ))
     }
 }

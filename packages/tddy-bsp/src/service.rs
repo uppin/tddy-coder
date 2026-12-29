@@ -1,7 +1,7 @@
 //! The `bsp.BspService` RPC implementation.
 //!
 //! Read methods project the per-session catalog's `build_targets` table (see
-//! [`tddy_session_catalog`]); build ops run through the injected build engine and are
+//! [`tddy_session_catalog_api`]); build ops run through the injected build engine and are
 //! capability-gated. Served over the workspace's protobuf/Connect + LiveKit transports.
 
 use std::path::PathBuf;
@@ -19,7 +19,7 @@ use tddy_service_interface::proto::bsp::{
     SourceItem, SourcesItem, WorkspaceBuildTargetsRequest, WorkspaceBuildTargetsResponse,
     WorkspaceReloadRequest, WorkspaceReloadResponse,
 };
-use tddy_session_catalog::{BuildTargetSummary, SessionCatalog};
+use tddy_session_catalog_api::api::{BuildTargetListing, BuildTargetSummary, SessionCatalogs};
 use tddy_task_api::api::TasksFactory;
 use tokio::sync::Mutex;
 
@@ -62,8 +62,10 @@ pub struct BspServiceImpl {
     tasks: Arc<dyn TasksFactory>,
     /// The build engine the wiring runs; every compile/test/run executes through it.
     engine: Arc<dyn BuildEngine>,
+    /// Opens and populates this session's catalog.
+    catalogs: Arc<dyn SessionCatalogs>,
     /// The opened session catalog, populated lazily on first read and replaced on reload.
-    catalog: Mutex<Option<Arc<SessionCatalog>>>,
+    catalog: Mutex<Option<Arc<dyn BuildTargetListing>>>,
 }
 
 impl BspServiceImpl {
@@ -74,6 +76,7 @@ impl BspServiceImpl {
         repo_root: PathBuf,
         tddy_data_dir: PathBuf,
         tasks: Arc<dyn TasksFactory>,
+        catalogs: Arc<dyn SessionCatalogs>,
     ) -> Self {
         Self {
             session_dir,
@@ -82,6 +85,7 @@ impl BspServiceImpl {
             fs,
             tasks,
             engine,
+            catalogs,
             catalog: Mutex::new(None),
         }
     }
@@ -92,28 +96,26 @@ impl BspServiceImpl {
     }
 
     /// Open + populate a fresh catalog handle (re-scans `BUILD.yaml`).
-    async fn open_catalog(&self) -> Result<Arc<SessionCatalog>, Status> {
+    async fn open_catalog(&self) -> Result<Arc<dyn BuildTargetListing>, Status> {
         let tasks = self.tasks.new_tasks();
-        SessionCatalog::open_and_populate_on(
-            &self.session_dir,
-            tddy_session_catalog::CatalogSources {
-                fs: Arc::clone(&self.fs),
-                repo_root: Some(&self.repo_root),
-                tddy_data_dir: &self.tddy_data_dir,
-                tasks: tasks.as_ref(),
-                session_id: &self.session_id(),
-                build_provider: tddy_session_catalog::build_catalog_provider(),
-                actions: Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
+        self.catalogs
+            .open_and_populate(
+                Arc::clone(&self.fs),
+                &self.session_dir,
+                Some(&self.repo_root),
+                &self.tddy_data_dir,
+                tasks.as_ref(),
+                &self.session_id(),
+                Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
                     Arc::clone(&self.fs),
                 )),
-            },
-        )
-        .await
-        .map_err(|e| Status::internal(e.to_string()))
+            )
+            .await
+            .map_err(Status::internal)
     }
 
     /// The cached catalog handle, opening + populating it on first use.
-    async fn catalog(&self) -> Result<Arc<SessionCatalog>, Status> {
+    async fn catalog(&self) -> Result<Arc<dyn BuildTargetListing>, Status> {
         let mut guard = self.catalog.lock().await;
         if let Some(existing) = guard.as_ref() {
             return Ok(existing.clone());
@@ -124,7 +126,7 @@ impl BspServiceImpl {
     }
 
     /// Force a fresh scan, replacing the cached handle (used by `workspace_reload`).
-    async fn reload_catalog(&self) -> Result<Arc<SessionCatalog>, Status> {
+    async fn reload_catalog(&self) -> Result<Arc<dyn BuildTargetListing>, Status> {
         let catalog = self.open_catalog().await?;
         *self.catalog.lock().await = Some(catalog.clone());
         Ok(catalog)
@@ -133,10 +135,7 @@ impl BspServiceImpl {
     /// Look up the summaries of all build targets in the session.
     async fn summaries(&self) -> Result<Vec<BuildTargetSummary>, Status> {
         let catalog = self.catalog().await?;
-        catalog
-            .list_build_targets(&Default::default())
-            .await
-            .map_err(|e| Status::internal(e.to_string()))
+        catalog.list_build_targets().await.map_err(Status::internal)
     }
 
     /// Execute `mode` for each requested target, capability-gating Test/Run.
@@ -356,7 +355,7 @@ impl BspServiceTrait for BspServiceImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_session_catalog::CatalogCapabilities;
+    use tddy_session_catalog_api::api::CatalogCapabilities;
 
     fn a_summary() -> BuildTargetSummary {
         BuildTargetSummary {

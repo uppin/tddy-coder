@@ -364,6 +364,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-index-daemon/whole/wiring-tests",
     "tddy-lsp-executor/whole/wiring-tests",
     "tddy-livekit/api",
+    "tddy-session-catalog/api",
     "tddy-worktree-service/whole/wiring-tests",
     "tddy-daemon-auth/whole/wiring-tests",
     "tddy-session-activity/api",

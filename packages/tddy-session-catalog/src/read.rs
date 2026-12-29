@@ -3,15 +3,17 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use sqlx::SqlitePool;
+use tddy_session_catalog_api::api::{BuildTargetListing, SessionCatalogs};
 use tddy_task_api::api::{Retention, TaskHandle, TaskLabels, TaskSpec, Tasks};
 
 use super::entry::CatalogEntry;
 use super::error::CatalogError;
 use super::populate::{self, PopulateCatalogTask};
-use super::provider::BuildCatalogProvider;
+use super::provider::{build_catalog_provider, BuildCatalogProvider};
 use super::store;
 use tddy_session_store_api::api::session_actions::{
     ActionListResult, ActionSummaryLister, DiscoveryQuery,
@@ -165,6 +167,49 @@ impl SessionCatalog {
     ) -> Result<Vec<store::BuildTargetSummary>, CatalogError> {
         self.await_populate().await;
         store::list_build_targets_for_package(&self.pool, package).await
+    }
+}
+
+/// The [`SessionCatalogs`] port over the SQLite catalog, with the process's registered build
+/// provider.
+pub struct SqliteSessionCatalogs;
+
+#[async_trait]
+impl SessionCatalogs for SqliteSessionCatalogs {
+    async fn open_and_populate(
+        &self,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        session_dir: &Path,
+        repo_root: Option<&Path>,
+        tddy_data_dir: &Path,
+        tasks: &dyn Tasks,
+        session_id: &str,
+        actions: Arc<dyn ActionSummaryLister>,
+    ) -> Result<Arc<dyn BuildTargetListing>, String> {
+        let catalog = SessionCatalog::open_and_populate_on(
+            session_dir,
+            CatalogSources {
+                fs,
+                repo_root,
+                tddy_data_dir,
+                tasks,
+                session_id,
+                build_provider: build_catalog_provider(),
+                actions,
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+        Ok(catalog)
+    }
+}
+
+#[async_trait]
+impl BuildTargetListing for SessionCatalog {
+    async fn list_build_targets(&self) -> Result<Vec<store::BuildTargetSummary>, String> {
+        SessionCatalog::list_build_targets(self, &Default::default())
+            .await
+            .map_err(|e| e.to_string())
     }
 }
 

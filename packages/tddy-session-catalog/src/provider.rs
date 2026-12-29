@@ -5,16 +5,9 @@
 //! (`tddy-coder`) registers a concrete provider on top of `tddy-build`'s `discover_build_manifests`.
 //! Mirrors `tddy_core::toolcall::build`.
 
-use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use super::entry::BuildTargetCatalogEntry;
-
-/// Discovers the repository's `BUILD.yaml` build targets as catalog entries.
-pub trait BuildCatalogProvider: Send + Sync {
-    /// Discover build targets under `repo_root`. Errors are surfaced as a message string.
-    fn discover(&self, repo_root: &Path) -> Result<Vec<BuildTargetCatalogEntry>, String>;
-}
+pub use tddy_session_catalog_api::api::BuildCatalogProvider;
 
 static REGISTERED: OnceLock<Arc<dyn BuildCatalogProvider>> = OnceLock::new();
 

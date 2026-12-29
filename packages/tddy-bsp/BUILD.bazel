@@ -15,7 +15,8 @@ tddy_rust_crate(
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
-        "//packages/tddy-session-catalog",
+        "//packages/tddy-session-catalog/api",
+        "//packages/tddy-session-store/api:api",
         "//packages/tddy-task/api",
     ],
     dev_deps = [

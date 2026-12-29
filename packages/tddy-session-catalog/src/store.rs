@@ -79,23 +79,7 @@ pub async fn ensure_schema(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-/// The rich per-build-target read shape served to the BSP layer (unlike the collapsed
-/// [`ActionSummary`], this preserves capabilities/tags/languages/deps/sources/outputs).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BuildTargetSummary {
-    pub id: String,
-    pub name: String,
-    pub package: String,
-    pub base_dir: Option<String>,
-    pub target_type: Option<String>,
-    pub tags: Vec<String>,
-    pub languages: Vec<String>,
-    pub deps: Vec<String>,
-    pub sources: Vec<String>,
-    pub outputs: Vec<String>,
-    pub capabilities: super::entry::CatalogCapabilities,
-    pub source_path: String,
-}
+pub use tddy_session_catalog_api::api::BuildTargetSummary;
 
 /// List build targets from the dedicated `build_targets` table, ascending by id, applying the
 /// optional case-insensitive substring `query` over id/name.

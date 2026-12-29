@@ -525,11 +525,11 @@ impl BuildContext {
         // Register the build-catalog provider so a populated session catalog includes the
         // repository's `BUILD.yaml` targets (discovery through the engine the daemon runs;
         // `tddy-core` owns only the port).
-        tddy_bsp::register_catalog_provider(std::sync::Arc::new(
-            tddy_build::TddyBuildEngine::plain(
+        tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
+            std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
-            ),
+            )),
         ));
 
         // Reusable-LSP executor: a Rust-only executor sharing this daemon's task registry,
