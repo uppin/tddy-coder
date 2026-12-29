@@ -388,6 +388,28 @@ fn kill_turn(child: &mut Child, pgid: Option<u32>) {
     }
 }
 
+#[async_trait::async_trait]
+impl ConversationDriver for HeadlessDriver {
+    async fn prompt_turn(
+        &self,
+        prompt: String,
+        updates: Option<AcpUpdateSink>,
+    ) -> Result<AcpTurnEnd, BackendError> {
+        // Claimed before the slot guard exists, so a refused turn never releases another's slot.
+        let cancel = self.begin_turn()?;
+        let _slot = TurnSlot { driver: self };
+        self.run_turn(&prompt, updates, cancel).await
+    }
+
+    async fn cancel_turn(&self) -> Result<(), BackendError> {
+        let cancel = self.running().as_ref().map(|turn| Arc::clone(&turn.cancel));
+        if let Some(cancel) = cancel {
+            cancel.notify_one();
+        }
+        Ok(())
+    }
+}
+
 /// An ACP driver bound to one of its sessions, as a [`ConversationDriver`].
 pub struct AcpConversation {
     pub driver: AcpDriver,
