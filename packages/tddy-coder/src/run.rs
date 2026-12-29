@@ -394,7 +394,9 @@ pub fn run_main(
     // The task source behind session actions: fresh registries from this process, one per
     // session dir, so `wait` / `stop` reuse the one `start` spawned the job on. The factory is
     // the wiring's — the CLI entry hands it in.
-    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::clone(&tasks_factory));
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::clone(
+        &engines.tasks_factory,
+    ));
 
     // Validate args before any stderr redirect (daemon redirects stderr to a file).
     if args.remote {
