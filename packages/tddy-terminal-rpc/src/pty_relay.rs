@@ -84,7 +84,7 @@ pub async fn run_pty_relay(
 }
 
 // ---------------------------------------------------------------------------
-// Local PTY mode  (delegates to tddy-terminal-rpc's shared PTY runtime)
+// Local PTY mode  (delegates to the local relay, over the caller's PtySpawner)
 // ---------------------------------------------------------------------------
 
 async fn run_local_pty(

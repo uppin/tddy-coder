@@ -4,7 +4,6 @@ tddy_rust_crate(
     name = "tddy-terminal-rpc",
     has_api = True,
     deps = [
-        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-daemon-kernel/privilege:tddy-daemon-kernel-privilege",
         "//packages/tddy-pty/api:api",
         "//packages/tddy-room-client",
@@ -15,7 +14,6 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
-        "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-testing-commons",
     ],
     # build.rs: a prost pass with the RpcService generator, a tonic pass into OUT_DIR/tonic_terminal_session/,

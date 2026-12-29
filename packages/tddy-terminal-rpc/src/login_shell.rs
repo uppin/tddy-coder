@@ -6,10 +6,8 @@
 //! handler asks — so the host's [`TerminalRoster`](crate::service::TerminalRoster) is handed a
 //! resolved shell path and only has to spawn it.
 //!
-//! The rest of `pty_runtime.rs` stayed behind: `PtyRuntime`/`PtySpawnSpec` exist to front-load a
-//! `setpriv` privilege drop through `tddy_daemon_kernel::privilege_drop`, and depending on that
-//! crate from here would put the whole LiveKit SDK inside `tddy-tools`'
-//! `--no-default-features` in-jail build, which carries none today.
+//! The `os_user` spawn wrapper (`PtyRuntime`/`PtySpawnSpec`, which front-load a `setpriv`
+//! privilege drop) is `tddy-cli-sessions`' `pty_runtime`, so this lookup needs none of it.
 
 /// The shell a login terminal for `os_user` runs: their passwd `pw_shell`, else the serving
 /// process's `$SHELL`, else [`DEFAULT_LOGIN_SHELL`].
