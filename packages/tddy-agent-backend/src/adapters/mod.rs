@@ -39,12 +39,7 @@ mod warp_resume_token;
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::io::BufRead;
 use std::sync::Arc;
-
-use crate::backend::acp_driver::{AcpTurnEnd, AcpUpdateSink};
-use crate::error::BackendError;
-use crate::stream::{ProgressEvent, StreamResult};
 
 /// The error a [`HeadlessRenderer`] and a [`StreamAdapter`] report, named here for implementors
 /// outside this crate.
@@ -85,77 +80,9 @@ pub use warp_resume_token::{WarpResumeToken, WARP_RESUME_TOKEN};
 /// The adapter that reads Claude Code's `--output-format stream-json --verbose`.
 pub const CLAUDE_STREAM_JSON: &str = "claude-stream-json";
 
-/// Where an adapter reports what it reads as the stream arrives. The callbacks of today's
-/// `stream::process_ndjson_stream`, named.
-pub struct StreamSinks<'a> {
-    /// Each tool-activity or task event.
-    pub on_progress: &'a mut dyn FnMut(&ProgressEvent),
-    /// The agent's human-readable output, as it streams.
-    pub on_raw_output: &'a mut dyn FnMut(&str),
-    /// Every raw line, for debug logging; `None` logs nothing.
-    pub on_debug_line: Option<&'a mut dyn FnMut(&str)>,
-    /// Every raw line, for the conversation log; `None` keeps none.
-    pub on_conversation_line: Option<&'a mut dyn FnMut(&str)>,
-}
-
-/// One agent's output protocol: how a child's stdout becomes the turn's result, and which exits
-/// count as success.
-pub trait StreamAdapter: Send + Sync + fmt::Debug {
-    /// The name a spec's `adapter:` key names it by.
-    fn name(&self) -> &str;
-
-    /// Reads `stdout` to its end, reporting into `sinks` as it goes: the turn's result text, its
-    /// session id, the questions it asked, its raw lines and its stream errors.
-    fn read_stream(
-        &self,
-        stdout: &mut dyn BufRead,
-        sinks: StreamSinks<'_>,
-    ) -> Result<StreamResult, BackendError>;
-
-    /// Whether a child that exited with `exit_code` after streaming `stream` succeeded. With
-    /// `exit_ok_if_structured` (the spec's `coding_agent.headless.exit_ok_if_structured`), a
-    /// non-zero exit whose result carries a structured response still counts as success.
-    fn exit_ok(&self, exit_code: i32, stream: &StreamResult, exit_ok_if_structured: bool) -> bool;
-
-    /// The detail a failed workflow turn's error carries after its exit code, from what the child
-    /// streamed and the stderr it left (`#agent-tools 15/19`): Claude's stream errors joined (else
-    /// its stderr), Codex's last stream error (else a brief of its stderr) with the sign-in
-    /// remediation appended to an auth failure, Cursor's and Oz's stderr. Empty when there is none.
-    fn failure_detail(&self, stream: &StreamResult, stderr: &str) -> String;
-
-    /// A conversation transcript decoding this stream into `updates` (`#agent-tools 15/19`);
-    /// `None` for an adapter no conversation driver reads.
-    fn transcript(&self, updates: Option<AcpUpdateSink>) -> Option<Box<dyn TurnTranscript>>;
-}
-
-/// How a conversation turn's CLI process ended (`#agent-tools 15/19`).
-#[derive(Debug)]
-pub enum TurnEnding<'a> {
-    /// The caller cancelled the turn and its process group was killed.
-    Cancelled,
-    /// The process exited on its own; `stderr` is the tail it kept.
-    Exited {
-        status: std::process::ExitStatus,
-        stderr: &'a str,
-    },
-}
-
-/// A conversation turn's end: the session the CLI named during it, if any, and its result.
-#[derive(Debug)]
-pub struct TurnFinished {
-    pub session_id: Option<String>,
-    pub result: Result<AcpTurnEnd, BackendError>,
-}
-
-/// One conversation turn's transcript, fed the CLI's stdout a line at a time: the events become the
-/// same updates an ACP turn produces (`#agent-tools 15/19`).
-pub trait TurnTranscript: Send {
-    /// One stdout line as it arrives.
-    fn push_line(&mut self, line: &str);
-
-    /// The turn's end, once the process has.
-    fn finish(self: Box<Self>, ending: TurnEnding<'_>) -> TurnFinished;
-}
+pub use tddy_agent_backend_api::api::adapters::{
+    StreamAdapter, StreamResult, StreamSinks, TurnEnding, TurnFinished, TurnTranscript,
+};
 
 /// The stream adapters this build has, by name.
 #[derive(Clone, Default)]
@@ -199,6 +126,18 @@ impl AdapterRegistry {
     /// The registered names, in order.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.adapters.keys().map(String::as_str)
+    }
+}
+
+impl tddy_agent_backend_api::api::adapters::StreamAdapterRegistry for AdapterRegistry {
+    fn get(&self, name: &str) -> Option<Arc<dyn StreamAdapter>> {
+        AdapterRegistry::get(self, name)
+    }
+    fn contains(&self, name: &str) -> bool {
+        AdapterRegistry::contains(self, name)
+    }
+    fn names(&self) -> Vec<String> {
+        AdapterRegistry::names(self).map(str::to_string).collect()
     }
 }
 

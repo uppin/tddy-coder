@@ -35,8 +35,10 @@ use super::turn_process::{
     describe_deadline, kill_process_group, spawn_turn_command, RunningGroup, TurnCommand,
 };
 use super::SessionMode;
+
 use crate::backend::headless_driver::stderr::drain_stderr;
 use crate::backend::headless_driver::stderr::stderr_tail;
+pub use tddy_agent_backend_api::api::acp::{ConversationDriver, HeadlessCommand};
 use transcript::{Ending, Finished};
 
 pub(crate) mod codex_jsonl;
@@ -47,40 +49,6 @@ pub(crate) mod transcript;
 
 /// The last stderr lines a failed turn keeps for its error message.
 const STDERR_TAIL_LINES: usize = 20;
-
-/// How to run the CLI for every turn of one conversation.
-#[derive(Debug, Clone, Default)]
-pub struct HeadlessCommand {
-    /// Added to the inherited environment (a provider route's variables), on every turn, before the
-    /// spec's own `headless.env`.
-    pub env: Vec<(String, String)>,
-    pub cwd: Option<PathBuf>,
-    pub model: Option<String>,
-    /// claude only: the MCP tool its permission prompts are routed to (`--permission-prompt-tool`).
-    pub permission_prompt_tool: Option<String>,
-    /// Native tools withdrawn from the CLI, where it can withdraw them.
-    pub disallowed_tools: Vec<String>,
-    /// oz only: the agent profile the run executes under (`--profile`) — what decides its
-    /// permissions, since a headless `oz` run never asks.
-    pub profile: Option<String>,
-    /// The tool server handed to the CLI through the spec's MCP slot; the renderer's own
-    /// ([`HeadlessRenderer::tool_server`]) when `None`.
-    pub mcp_server: Option<McpServerSpec>,
-    /// Where each turn's rendered registration files (the MCP config) are written — the
-    /// conversation's own directory, never the worktree, since the registration carries the agent's
-    /// credential. A turn without one is refused. It is also the `{session_dir}` the spec's
-    /// `headless.env` values name.
-    pub scratch_dir: Option<PathBuf>,
-    /// The agent's declaration each turn's argv is rendered from (`coding_agent.headless`), and the
-    /// adapter its stream is read through. A turn without one is refused: no argv is built by hand.
-    pub renderer: Option<Arc<dyn HeadlessRenderer>>,
-    /// How long one turn may run before its process group is killed and the turn fails;
-    /// [`DEFAULT_TURN_DEADLINE`] when `None`. No headless wait is unbounded.
-    pub turn_deadline: Option<Duration>,
-    /// Where the turn's usage events are tapped (`#usage-binding 3/5`): the events the spec's
-    /// `headless.usage_events` declares, appended verbatim. `None` taps nothing.
-    pub usage_tap: Option<crate::usage_tap::UsageTapSpec>,
-}
 
 /// One headless conversation: its CLI, and the CLI's own session id once the first turn named it.
 #[derive(Debug)]
@@ -421,50 +389,47 @@ fn kill_turn(child: &mut Child, pgid: Option<u32>) {
     }
 }
 
-/// One conversation's turns, whichever transport takes them.
-#[async_trait::async_trait]
-pub trait ConversationDriver: Send + Sync {
-    /// One prompt turn; every update goes to `updates` as it streams.
-    async fn prompt_turn(
-        &self,
-        prompt: String,
-        updates: Option<AcpUpdateSink>,
-    ) -> Result<AcpTurnEnd, BackendError>;
-
-    /// Cancel the running turn; it then ends as cancelled.
-    async fn cancel_turn(&self) -> Result<(), BackendError>;
-}
-
-#[async_trait::async_trait]
-impl ConversationDriver for HeadlessDriver {
-    async fn prompt_turn(
-        &self,
-        prompt: String,
-        updates: Option<AcpUpdateSink>,
-    ) -> Result<AcpTurnEnd, BackendError> {
-        // Claimed before the slot guard exists, so a refused turn never releases another's slot.
-        let cancel = self.begin_turn()?;
-        let _slot = TurnSlot { driver: self };
-        self.run_turn(&prompt, updates, cancel).await
-    }
-
-    async fn cancel_turn(&self) -> Result<(), BackendError> {
-        let cancel = self.running().as_ref().map(|turn| Arc::clone(&turn.cancel));
-        if let Some(cancel) = cancel {
-            cancel.notify_one();
-        }
-        Ok(())
-    }
-}
-
 /// An ACP driver bound to one of its sessions, as a [`ConversationDriver`].
 pub struct AcpConversation {
     pub driver: AcpDriver,
     pub session_id: String,
 }
 
+/// Open the session over `driver`, bracketed by `hooks.opens`: handed the session's directory
+/// before the open, and asked afterwards for a failure of their own, which is the error reported
+/// in place of the session error it followed. What a wiring caller that opens an ACP coding-agent
+/// conversation runs (#flat-t4 18); the conversation it returns is the [`ConversationDriver`]
+/// the session holds.
+pub async fn open_acp_conversation(
+    driver: AcpDriver,
+    open: super::acp_driver::OpenSession,
+    hooks: &tddy_agent_backend_api::api::adapters::PreparedAcpHooks,
+) -> Result<AcpConversation, BackendError> {
+    let session_dir = open.cwd.clone();
+    if let Some(scope) = &hooks.opens {
+        scope.begin_open(Some(session_dir)).await;
+    }
+    let opened = driver.open_session(open).await;
+    let hook_failure = match &hooks.opens {
+        Some(scope) => scope.end_open().await,
+        None => None,
+    };
+    let opened = match (opened, hook_failure) {
+        (Err(_), Some(failure)) => Err(failure),
+        (opened, _) => opened,
+    }?;
+    Ok(AcpConversation {
+        driver,
+        session_id: opened.session_id,
+    })
+}
+
 #[async_trait::async_trait]
 impl ConversationDriver for AcpConversation {
+    fn agent_pid(&self) -> Option<u32> {
+        self.driver.agent_pid()
+    }
+
     async fn prompt_turn(
         &self,
         prompt: String,

@@ -38,77 +38,9 @@ pub fn parse_created_chat_id(stdout: &str) -> Result<String, String> {
     Ok(chat_id.to_string())
 }
 
-/// One mint: the agent's resolved binary, the directory it runs in, the whole environment it
-/// is started from, and how long it may take.
-#[derive(Debug, Clone, Copy)]
-pub struct ConversationMint<'a> {
-    pub binary: &'a Path,
-    pub workdir: &'a Path,
-    pub env: &'a [(String, String)],
-    pub deadline: Duration,
-}
-
-/// Why a mint produced no conversation id.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ConversationMintError {
-    /// The mint ran past its deadline and was killed.
-    TimedOut { after: Duration },
-    /// The mint could not be run, exited non-zero, or printed something that is not an id.
-    Failed(String),
-}
-
-impl fmt::Display for ConversationMintError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TimedOut { after } => {
-                write!(
-                    f,
-                    "no conversation id within {after:?}; the mint was killed"
-                )
-            }
-            Self::Failed(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for ConversationMintError {}
-
-/// What the target's own agent printed and how it ended, when [`AgentOnTarget`] ran it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TargetAgentRun {
-    /// The agent's exit status; `None` when it was ended by a signal.
-    pub status: Option<i32>,
-    pub stdout: String,
-    pub stderr: String,
-}
-
-/// A target's own agent, run through the target's shell: in the session's worktree there, under the
-/// target's own login environment — its `HOME`, `PATH` and `TMPDIR` — and the agent found by its
-/// bare name, never by a path of the daemon's host. What a mint on a target is run through.
-#[async_trait]
-pub trait AgentOnTarget: Send + Sync {
-    /// Run the target's agent with `args`, bounded by `deadline`. `Err` is the reason the target's
-    /// shell could not run it (unreachable, no answer in time).
-    async fn run(&self, args: &[&str], deadline: Duration) -> Result<TargetAgentRun, String>;
-}
-
-/// How a launch mints the id its session's conversation is known by.
-#[async_trait]
-pub trait ConversationIdAdapter: Send + Sync + fmt::Debug {
-    /// The name a spec's `coding_agent.conversation.adapter` names it by.
-    fn name(&self) -> &str;
-
-    /// Mint one conversation id, within `mint.deadline`.
-    async fn mint(&self, mint: ConversationMint<'_>) -> Result<String, ConversationMintError>;
-
-    /// Mint one conversation id through a target's shell, within `deadline`: the agent runs
-    /// where the session's worktree is, never on this host.
-    async fn mint_on_target(
-        &self,
-        agent: &dyn AgentOnTarget,
-        deadline: Duration,
-    ) -> Result<String, ConversationMintError>;
-}
+pub use tddy_agent_backend_api::api::adapters::{
+    AgentOnTarget, ConversationIdAdapter, ConversationMint, ConversationMintError, TargetAgentRun,
+};
 
 /// `<binary> create-chat`, its stdout a bare chat id (cursor-agent 2026.07.23).
 #[derive(Debug, Clone, Copy, Default)]
