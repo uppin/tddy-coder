@@ -31,6 +31,13 @@ use tddy_daemon_kernel_config::DaemonConfig;
 
 use super::WorktreeServiceImpl;
 
+/// What the daemon that hosts the service gives it to reach its host.
+pub struct WorktreeHostPorts {
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub projects: Arc<dyn ProjectStore>,
+    pub user_dirs: Arc<dyn UserDirs>,
+}
+
 impl WorktreeServiceImpl {
     /// A service reading and writing this daemon's own stats cache under `tddy_data_dir`.
     pub fn new(
@@ -38,11 +45,14 @@ impl WorktreeServiceImpl {
         config: DaemonConfig,
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
-        fs: Arc<dyn tddy_fs_contract::Fs>,
-        projects: Arc<dyn ProjectStore>,
-        user_dirs: Arc<dyn UserDirs>,
+        ports: WorktreeHostPorts,
         daemon_instance_id: String,
     ) -> Self {
+        let WorktreeHostPorts {
+            fs,
+            projects,
+            user_dirs,
+        } = ports;
         let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
         Self {
             git,

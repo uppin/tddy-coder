@@ -71,9 +71,11 @@ fn test_service(sessions_base: PathBuf, os_user: &str, calc_root: PathBuf) -> Wo
         config,
         tddy_data_dir,
         user_resolver,
-        tddy_fs_testing::disk_fs(),
-        in_memory_projects::shared(),
-        std::sync::Arc::new(TestDataDir),
+        tddy_worktree_service::WorktreeHostPorts {
+            fs: tddy_fs_testing::disk_fs(),
+            projects: in_memory_projects::shared(),
+            user_dirs: std::sync::Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
     .with_worktree_size_calculator(calculator)

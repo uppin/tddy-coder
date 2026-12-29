@@ -198,9 +198,11 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         config_for(&os_user),
         data_dir.path().to_path_buf(),
         user_resolver,
-        tddy_fs_testing::disk_fs(),
-        crate::in_memory_projects::shared(),
-        std::sync::Arc::new(TestDataDir),
+        tddy_worktree_service::WorktreeHostPorts {
+            fs: tddy_fs_testing::disk_fs(),
+            projects: crate::in_memory_projects::shared(),
+            user_dirs: std::sync::Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
     .with_target_shells(Arc::new(shells));

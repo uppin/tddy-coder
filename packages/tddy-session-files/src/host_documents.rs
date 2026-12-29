@@ -235,14 +235,17 @@ pub fn validate_staged_attachment_relative_path(relative_path: &str) -> Result<(
 
 fn resolve_scope_root(
     fs: &dyn tddy_fs_contract::Fs,
-    os_user: &str,
-    tddy_data_dir: &Path,
-    staging_base_dir: &Path,
-    projects: &dyn ProjectStore,
+    roots: HostDocumentRoots<'_>,
     scope: HostDocumentScope,
     session_id: &str,
     project_id: &str,
 ) -> Result<PathBuf, Status> {
+    let HostDocumentRoots {
+        os_user,
+        tddy_data_dir,
+        staging_base_dir,
+        projects,
+    } = roots;
     // The config names this daemon's data root, and the sessions base under it is the root itself
     // (`<data root>/sessions`) — what `user_paths::sessions_base_for_user` returned for the root
     // passed as the config dir, so no per-user lookup is needed on this path.
@@ -337,22 +340,7 @@ pub fn resolve_host_document_on(
     project_id: &str,
     relative_path: &str,
 ) -> Result<ResolvedHostDocument, Status> {
-    let HostDocumentRoots {
-        os_user,
-        tddy_data_dir,
-        staging_base_dir,
-        projects,
-    } = roots;
-    let scope_root = resolve_scope_root(
-        fs,
-        os_user,
-        tddy_data_dir,
-        staging_base_dir,
-        projects,
-        scope,
-        session_id,
-        project_id,
-    )?;
+    let scope_root = resolve_scope_root(fs, roots, scope, session_id, project_id)?;
 
     validate_relative_path(scope, relative_path)?;
 

@@ -104,6 +104,7 @@ pub struct WorktreeServiceImpl {
 
 mod git_key_gate;
 mod host;
+pub use host::WorktreeHostPorts;
 
 /// The project's main repository on host `local_id`, read from `os_user`'s projects directory under
 /// `tddy_data_dir`, or the refusal that says why not.

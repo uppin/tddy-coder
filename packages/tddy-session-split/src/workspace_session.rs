@@ -313,6 +313,12 @@ pub async fn start_workspace_session_on(
     }))
 }
 
+/// The project registry of this host, and the data root it is kept under.
+pub struct RegisteredProjects<'a> {
+    pub tddy_data_dir: &'a Path,
+    pub projects: &'a dyn ProjectStore,
+}
+
 /// Create the checkout an **agent clone** reads: a detached worktree at the project's current
 /// `HEAD`, under the session directory (`docs/ft/daemon/session-agent-roster.md` § Clones).
 ///
@@ -337,9 +343,12 @@ pub async fn start_agent_clone_session_on(
     session_id: &str,
     sessions_base: PathBuf,
     project_id: &str,
-    tddy_data_dir: &Path,
-    projects: &dyn ProjectStore,
+    registry: RegisteredProjects<'_>,
 ) -> Result<Response<StartSessionResponse>, Status> {
+    let RegisteredProjects {
+        tddy_data_dir,
+        projects,
+    } = registry;
     let project_id = project_id.trim();
     if project_id.is_empty() {
         return Err(Status::invalid_argument(

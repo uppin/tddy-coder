@@ -488,10 +488,12 @@ impl ProjectRpcHandler {
             &self.fs,
             os_user,
             timeout,
-            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
-            &projects_dir,
-            &project,
-            BRANCH_LIST_LIMIT,
+            as_user_project_git::ProjectBranchesQuery {
+                projects: &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+                projects_dir: &projects_dir,
+                project: &project,
+                limit: BRANCH_LIST_LIMIT,
+            },
         )
         .await?;
 

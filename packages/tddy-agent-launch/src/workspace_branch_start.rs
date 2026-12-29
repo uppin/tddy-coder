@@ -178,8 +178,10 @@ impl LaunchSessions {
             &session_id,
             sessions_base.clone(),
             req.project_id.trim(),
-            &self.tddy_data_dir,
-            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+            workspace_session::RegisteredProjects {
+                tddy_data_dir: &self.tddy_data_dir,
+                projects: &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+            },
         )
         .await?;
         self.agent_roster

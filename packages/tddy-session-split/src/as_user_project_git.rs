@@ -108,6 +108,14 @@ pub async fn list_project_branches_via_shell(
     Ok((branches, remote))
 }
 
+/// Which project's branches are listed, where it is registered, and how many.
+pub struct ProjectBranchesQuery<'a> {
+    pub projects: &'a dyn ProjectStore,
+    pub projects_dir: &'a Path,
+    pub project: &'a ProjectData,
+    pub limit: usize,
+}
+
 /// List recent remote branches for `project` as `os_user`, returning `(branches, default_remote)`.
 ///
 /// Uses `OsUserShell` under [`await_supervised_with_timeout`] on a supervised cross-user host;
@@ -117,11 +125,14 @@ pub async fn list_project_branches_as_user(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     timeout: Duration,
-    projects: &dyn ProjectStore,
-    projects_dir: &Path,
-    project: &ProjectData,
-    limit: usize,
+    query: ProjectBranchesQuery<'_>,
 ) -> Result<(Vec<String>, String), Status> {
+    let ProjectBranchesQuery {
+        projects,
+        projects_dir,
+        project,
+        limit,
+    } = query;
     if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return match tokio::time::timeout(
             timeout,

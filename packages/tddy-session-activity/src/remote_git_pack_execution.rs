@@ -21,10 +21,12 @@ pub fn pack_execution_resolver_from_sessions(
 ) -> PackExecutionResolver {
     Arc::new(move |ctx| {
         resolve_pack_execution(
-            &*fs,
-            &*projects,
-            &sessions_base_resolver,
-            &projects_dir_resolver,
+            PackSources {
+                fs: &*fs,
+                projects: &*projects,
+                sessions_base_resolver: &sessions_base_resolver,
+                projects_dir_resolver: &projects_dir_resolver,
+            },
             &ctx.os_user,
             &ctx.project_ref,
             ctx.local_repo_path,
@@ -33,16 +35,27 @@ pub fn pack_execution_resolver_from_sessions(
     })
 }
 
+/// Where a pack execution is looked up: the filesystem, the registry and each user's directories.
+struct PackSources<'a> {
+    fs: &'a dyn tddy_fs_contract::Fs,
+    projects: &'a dyn ProjectStore,
+    sessions_base_resolver: &'a SessionsBaseResolver,
+    projects_dir_resolver: &'a ProjectsDirResolver,
+}
+
 fn resolve_pack_execution(
-    fs: &dyn tddy_fs_contract::Fs,
-    projects: &dyn ProjectStore,
-    sessions_base_resolver: &SessionsBaseResolver,
-    projects_dir_resolver: &ProjectsDirResolver,
+    sources: PackSources<'_>,
     os_user: &str,
     project_ref: &str,
     local_repo_path: PathBuf,
     live: &LiveSessions,
 ) -> PackExecution {
+    let PackSources {
+        fs,
+        projects,
+        sessions_base_resolver,
+        projects_dir_resolver,
+    } = sources;
     let Some(sessions_base) = sessions_base_resolver(os_user) else {
         return pack_execution_for_session(local_repo_path, "", "");
     };

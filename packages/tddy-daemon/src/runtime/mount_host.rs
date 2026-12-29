@@ -201,11 +201,15 @@ impl BuildContext {
                 config.clone(),
                 tddy_data_dir.clone(),
                 Arc::clone(user_resolver),
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
-                    std::sync::Arc::new(tddy_fs::DiskFs),
-                )),
-                Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+                tddy_worktree_service::WorktreeHostPorts {
+                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    projects: std::sync::Arc::new(
+                        tddy_projects::project_storage::FileProjectStore::new(std::sync::Arc::new(
+                            tddy_fs::DiskFs,
+                        )),
+                    ),
+                    user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+                },
                 tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
             )
             .with_session_rooms(

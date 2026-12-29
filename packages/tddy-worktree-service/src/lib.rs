@@ -37,5 +37,5 @@ mod worktree_diff;
 mod worktree_sizes;
 mod worktree_stats_cache;
 
-pub use service::{NoSessionRooms, WorktreeRoomCloser, WorktreeServiceImpl};
+pub use service::{NoSessionRooms, WorktreeHostPorts, WorktreeRoomCloser, WorktreeServiceImpl};
 pub use stream::{worktree_file_frames, MpscResultStream, MpscWorktreeStatsStream};

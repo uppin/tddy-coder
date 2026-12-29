@@ -96,9 +96,11 @@ pub fn test_service(
         test_config_for_os_user(os_user),
         tddy_data_dir,
         test_user_resolver(),
-        fs,
-        projects,
-        Arc::new(TestDataDir),
+        crate::WorktreeHostPorts {
+            fs,
+            projects,
+            user_dirs: Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
 }
