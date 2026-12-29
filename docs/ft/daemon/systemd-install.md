@@ -7,17 +7,34 @@ The repo root **`./install`** script installs **`tddy-supervisor`**, **`tddy-dae
 ## Usage
 
 ```bash
-sudo ./install --systemd           # install from existing ./target/release binaries
-sudo ./install --systemd --build # run ./release first, then install
+sudo ./install --systemd           # download the GitHub release binaries, then install (the default)
+sudo ./install --systemd --from-build # install from this checkout's ./target/release binaries
+sudo ./install --systemd --build # run ./release first, then install (implies --from-build)
 sudo ./install --systemd --update-systemd-unit # also rewrite the unit files from this script's templates
 ```
 
 - Requires **root** unless **`INSTALL_NO_SYSTEMCTL=1`** (test/CI harness).
-- Release binaries must exist under **`target/release/`** (use **`--build`** or run **`./release`** first).
+- By default the binaries and the web bundle are downloaded from this repository's GitHub
+  release — the rolling **`snapshot`** pre-release CI publishes from green master — verified
+  against its **`SHA256SUMS`** and staged in a temp directory removed when install exits.
+  The repo comes from **`INSTALL_GITHUB_REPO`**, else this checkout's GitHub origin, else
+  `uppin/tddy-coder`; the tag from **`INSTALL_RELEASE_TAG`** (default `snapshot`). Download is
+  via **`gh release download`** when `gh` is present, else `curl`. Linux only (x86_64/arm64):
+  on a platform with no published binary (macOS, another OS, another CPU) install exits 1
+  before downloading or writing anything, with
+  `error: no GitHub release binary available for this platform (<os>/<arch>)` plus help text
+  naming the exact `./install … --from-build --build` and `./install … --from-build`
+  commands for that mode. **`INSTALL_RELEASE_DIR`** points at an
+  already-extracted release (binaries flat, web bundle under `web/`) instead of downloading —
+  the offline/test seam — and is an error together with `--from-build`.
+- With **`--from-build`**, release binaries must exist under **`target/release/`** (use
+  **`--build`** or run **`./release`** first).
 - **`./release`** (and so **`--build`**) builds with Bazel: it needs **bazelisk** or **bazel** on
   `/usr/local/bin` or `/usr/bin`, and no nix. Under `sudo`, the caller's `TDDY_BAZEL` is not passed
   on. See [the Bazel guide](../../dev/guides/bazel.md).
-- Web dashboard: **`./release`** builds **`packages/tddy-web/dist`** alongside the binaries, so it exists before install if you want the bundle copied. Without `--build`, run **`./release`** first; with **`--headless`** no bundle is required or copied.
+- Web dashboard: the downloaded **`tddy-web-snapshot.tar.gz`** is what a default install copies;
+  with `--from-build`, **`./release`** builds **`packages/tddy-web/dist`** alongside the binaries.
+  With **`--headless`** no bundle is required, downloaded or copied.
 - **Codex ACP:** run **`./dev bun install`** from the repo root so **`node_modules/@zed-industries/codex-acp-<os>-<arch>/bin/codex-acp`** exists; **`./install`** copies it to **`$INSTALL_BIN_DIR/codex-acp`**.
 
 ### Flags
@@ -25,7 +42,8 @@ sudo ./install --systemd --update-systemd-unit # also rewrite the unit files fro
 | Flag | Purpose |
 |------|---------|
 | `--systemd` | Required. Install binaries, config templates and unit files; enable+start the service. |
-| `--build` | Run `./release` before copying binaries (with `--headless`, `./release --headless`). |
+| `--from-build` | Install from this checkout's build (`target/release` + `packages/tddy-web/dist`) instead of downloading the GitHub release. |
+| `--build` | Run `./release` before copying binaries (with `--headless`, `./release --headless`); implies `--from-build`. |
 | `--user` | Per-user install (`systemctl --user`, XDG paths, no supervisor, no root). |
 | `--headless` | Do not require or ship the **tddy-web** bundle (daemon still serves `/rpc` + `/api/config`); with `--build` it is forwarded to `./release`, so no bundle is built either. |
 | `--update-systemd-unit` | Replace an existing unit file; default preserves an existing file so local edits (e.g. **Delegate=**) are kept. A host installed before the supervisor existed has no `tddy-supervisor.*` unit, so it gets one without this flag — it is only needed to pull template changes (e.g. `Conflicts=`, `ListenStream=`) into a host that already has them. |
@@ -74,7 +92,7 @@ The generated unit uses **`ExecStart`** pointing at the resolved **`tddy-supervi
 
 ## Behavior notes
 
-- **Binaries** **`tddy-*`** are copied from **`target/release/`** (overwritten on each install). **`codex-acp`** is copied from **`node_modules/.../bin/codex-acp`** (same **`INSTALL_BIN_DIR`**).
+- **Binaries** **`tddy-*`** are copied from the downloaded GitHub release by default, or from **`target/release/`** with `--from-build` (overwritten on each install). **`codex-acp`** is copied from **`node_modules/.../bin/codex-acp`** (same **`INSTALL_BIN_DIR`**).
 - **Config** is skipped if **`supervisor.yaml`** / **`daemon.yaml`** already exists (each independently). Because substitution only happens for a file this run *creates*, changing **`INSTALL_DAEMON_SOCKET_PATH`** or **`INSTALL_SUPERVISOR_SOCKET_PATH`** on a later run rewrites nothing — install re-reads the files it kept and **warns** for every one that does not name the resolved path (it cannot fix them without overwriting operator config). The socket path the daemon dials is not one of those checks, because `daemon.yaml` does not carry it.
 - **User mapping (`users.yaml`)** — the GitHub → OS-user mapping lives in **`$INSTALL_CONFIG_DIR/users.yaml`**, beside the configs, in system and `--user` mode alike; a missing one is an error for the supervisor and the daemon, so every run makes sure it exists. A freshly created `supervisor.yaml` names it in its top-level `users: {file: <config dir>/users.yaml, sockets_dir: /run/tddy-users}` block and sets **`serves_users: true`** on the `tddy-daemon` service, so the supervisor makes one daemon socket per mapped OS user and restarts the daemon on a saved edit (see [tddy-supervisor § The user mapping](../supervisor/tddy-supervisor.md#the-user-mapping-usersyaml)). Install declares **no** per-user sockets in `supervisor.yaml`. **One-time migration**, every run, idempotent: an existing `daemon.yaml` `users:` block is moved into `users.yaml` (written only when `users.yaml` is missing or maps nobody yet — one that already maps somebody is the operator's and is never overwritten) and the block is dropped from `daemon.yaml`; `spawn_policy.allowed_session_users`, `host_sockets:` and `agent_tool_sockets:` are dropped from `supervisor.yaml`, keeping every other line and the file's mode and owner. Each step prints what it moved or removed; a second run changes nothing. When no `users.yaml` exists afterwards, install writes an empty one (`[]`, mode **`0644`**) and says to map a login there. After the migration, any of those old keys is a load error naming `users.yaml`.
 - **Unit file** behavior depends on **`--update-systemd-unit`** (see [Flags](#flags)), for both the service and the socket unit. The AppArmor profile is guarded the same way: an existing one is kept, so operator edits survive a reinstall.

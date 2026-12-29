@@ -100,7 +100,10 @@ impl InstallTree {
             .current_dir(&self.root)
             .env("PATH", tddy_e2e_scripts::path_without_relative_entries())
             .arg(self.root.join("install"))
-            .arg("--systemd");
+            .arg("--systemd")
+            // The fixture stages this checkout's fake build in target/release, which is
+            // exactly what --from-build installs; the GitHub default needs no fixture here.
+            .arg("--from-build");
         self.apply_env(&mut command);
         for (name, value) in extra_env {
             command.env(name, value);
@@ -115,7 +118,7 @@ impl InstallTree {
             .current_dir(&self.root)
             .env("PATH", tddy_e2e_scripts::path_without_relative_entries())
             .arg("-c")
-            .arg("umask 000 && exec bash \"$0\" --systemd")
+            .arg("umask 000 && exec bash \"$0\" --systemd --from-build")
             .arg(self.root.join("install"));
         self.apply_env(&mut command);
         command.status().expect("run install")

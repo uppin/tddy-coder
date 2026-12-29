@@ -6,9 +6,9 @@ use std::process::Command;
 
 use tddy_e2e_scripts::install_contract::{
     verify_build_flag_invokes_release, verify_desktop_config_template, verify_desktop_flag_support,
-    verify_env_override_references, verify_headless_flag_support, verify_install_script_contracts,
-    verify_no_systemctl_support, verify_requires_systemd_flag, verify_root_check, verify_syntax,
-    verify_update_systemd_unit_flag, verify_user_flag_support,
+    verify_env_override_references, verify_from_build_flag_support, verify_headless_flag_support,
+    verify_install_script_contracts, verify_no_systemctl_support, verify_requires_systemd_flag,
+    verify_root_check, verify_syntax, verify_update_systemd_unit_flag, verify_user_flag_support,
 };
 
 fn repo_root() -> PathBuf {
@@ -84,6 +84,15 @@ fn install_no_systemctl_support() {
 
     // When / Then
     verify_no_systemctl_support(&script);
+}
+
+#[test]
+fn install_from_build_flag_documented() {
+    // Given
+    let script = read_install();
+
+    // When / Then
+    verify_from_build_flag_support(&script);
 }
 
 #[test]
@@ -213,7 +222,9 @@ fn write_fake_codex_acp_native(root: &Path) {
 }
 
 fn run_install_in(root: &Path, env: &[(&str, &str)]) -> std::process::ExitStatus {
-    run_install_args_in(root, &["--systemd"], env)
+    // These fixtures stage this checkout's fake build, which is exactly what --from-build
+    // installs; the GitHub default is covered by its own tests below.
+    run_install_args_in(root, &["--systemd", "--from-build"], env)
 }
 
 /// Run `install` with an explicit argument list (always the first arg is the script path).
@@ -222,6 +233,11 @@ fn run_install_args_in(
     args: &[&str],
     env: &[(&str, &str)],
 ) -> std::process::ExitStatus {
+    run_install_output_in(root, args, env).status
+}
+
+/// Run `install` and keep what it printed, for tests that assert on the wording of a refusal.
+fn run_install_output_in(root: &Path, args: &[&str], env: &[(&str, &str)]) -> std::process::Output {
     let mut cmd = Command::new("bash");
     cmd.current_dir(root);
     cmd.env("PATH", tddy_e2e_scripts::path_without_relative_entries());
@@ -230,8 +246,25 @@ fn run_install_args_in(
     for (k, v) in env {
         cmd.env(k, v);
     }
-    cmd.status()
+    cmd.output()
         .unwrap_or_else(|e| panic!("spawn install in {}: {e}", root.display()))
+}
+
+/// A `uname` that reports OS/ARCH, first on PATH, so a test can run install as another platform.
+fn write_fake_uname(root: &Path, os: &str, arch: &str) -> String {
+    let bin = root.join("fake-bin");
+    fs::create_dir_all(&bin).unwrap();
+    write_executable(
+        &bin.join("uname"),
+        &format!(
+            "#!/bin/sh\ncase \"$1\" in\n  -s) printf '%s\\n' \"{os}\" ;;\n  -m) printf '%s\\n' \"{arch}\" ;;\n  *) printf '%s\\n' \"{os}\" ;;\nesac\n"
+        ),
+    );
+    format!(
+        "{}:{}",
+        bin.display(),
+        tddy_e2e_scripts::path_without_relative_entries().to_string_lossy()
+    )
 }
 
 #[test]
@@ -283,6 +316,259 @@ fn install_copies_binaries_to_custom_dir() {
         let body = fs::read_to_string(&cap).unwrap();
         assert_eq!(body, "fake-codex-acp\n");
     }
+}
+
+/// An extracted GitHub release as INSTALL_RELEASE_DIR stages it: the snapshot tarball's
+/// binaries flat, the web bundle under web/. Distinct contents from the checkout fixture, so a
+/// test can tell which source an install copied.
+fn write_fake_downloaded_release(root: &Path) -> PathBuf {
+    let release = root.join("downloaded-release");
+    fs::create_dir_all(release.join("web")).unwrap();
+    for name in [
+        "tddy-supervisor",
+        "tddy-daemon",
+        "tddy-coder",
+        "tddy-tools",
+        "tddy-remote-git-repo",
+        "tddy-askpass",
+        "tddy-session-sync",
+        "tddy-sandbox-runner",
+        "tddy-index-daemon",
+        "tddy-ios-emulator",
+        "tddy-git-clone",
+    ] {
+        write_executable(&release.join(name), "release-binary\n");
+    }
+    fs::write(release.join("web").join("index.html"), "release-web\n").unwrap();
+    release
+}
+
+#[test]
+fn install_downloads_the_github_release_by_default() {
+    // Given — a checkout build with different contents, and an extracted release beside it
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    copy_install_tree(root);
+    write_fake_release_binaries(root);
+    let release_dir = write_fake_downloaded_release(root);
+    let bin_dir = root.join("custom-bin");
+    let cfg_dir = root.join("custom-etc");
+    let sys_dir = root.join("custom-systemd");
+    let web_dir = root.join("custom-web");
+
+    // When — no --from-build: the release, not target/release, is the source
+    let st = run_install_args_in(
+        root,
+        &["--systemd"],
+        &[
+            ("INSTALL_NO_SYSTEMCTL", "1"),
+            ("INSTALL_RELEASE_DIR", release_dir.to_str().unwrap()),
+            ("INSTALL_BIN_DIR", bin_dir.to_str().unwrap()),
+            ("INSTALL_CONFIG_DIR", cfg_dir.to_str().unwrap()),
+            ("INSTALL_SYSTEMD_DIR", sys_dir.to_str().unwrap()),
+            ("INSTALL_WEB_BUNDLE_DIR", web_dir.to_str().unwrap()),
+        ],
+    );
+
+    // Then
+    assert!(st.success(), "install should succeed; got {st:?}");
+    let body = fs::read_to_string(bin_dir.join("tddy-daemon")).unwrap();
+    assert_eq!(body, "release-binary\n");
+    let web = fs::read_to_string(web_dir.join("index.html")).unwrap();
+    assert_eq!(web, "release-web\n");
+}
+
+#[test]
+fn install_from_build_ignores_the_downloaded_release() {
+    // Given — both sources present, with different contents
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    copy_install_tree(root);
+    write_fake_release_binaries(root);
+    write_fake_downloaded_release(root);
+    let bin_dir = root.join("custom-bin");
+    let cfg_dir = root.join("custom-etc");
+    let sys_dir = root.join("custom-systemd");
+    let web_dir = root.join("custom-web");
+
+    // When — --from-build (and no INSTALL_RELEASE_DIR, which would name the other source)
+    let st = run_install_args_in(
+        root,
+        &["--systemd", "--from-build"],
+        &[
+            ("INSTALL_NO_SYSTEMCTL", "1"),
+            ("INSTALL_BIN_DIR", bin_dir.to_str().unwrap()),
+            ("INSTALL_CONFIG_DIR", cfg_dir.to_str().unwrap()),
+            ("INSTALL_SYSTEMD_DIR", sys_dir.to_str().unwrap()),
+            ("INSTALL_WEB_BUNDLE_DIR", web_dir.to_str().unwrap()),
+        ],
+    );
+
+    // Then — the checkout's build is what landed
+    assert!(st.success(), "install should succeed; got {st:?}");
+    let body = fs::read_to_string(bin_dir.join("tddy-daemon")).unwrap();
+    assert_eq!(body, "fake-binary\n");
+}
+
+#[test]
+fn install_refuses_release_dir_with_from_build() {
+    // Given
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    copy_install_tree(root);
+    write_fake_release_binaries(root);
+    let release_dir = write_fake_downloaded_release(root);
+
+    // When — the seam and the flag name two different sources in one run
+    let st = run_install_args_in(
+        root,
+        &["--systemd", "--from-build"],
+        &[
+            ("INSTALL_NO_SYSTEMCTL", "1"),
+            ("INSTALL_RELEASE_DIR", release_dir.to_str().unwrap()),
+            ("INSTALL_BIN_DIR", root.join("b").to_str().unwrap()),
+            ("INSTALL_CONFIG_DIR", root.join("c").to_str().unwrap()),
+            ("INSTALL_SYSTEMD_DIR", root.join("s").to_str().unwrap()),
+            ("INSTALL_WEB_BUNDLE_DIR", root.join("w").to_str().unwrap()),
+        ],
+    );
+
+    // Then
+    assert!(
+        !st.success(),
+        "two binary sources in one run must be an error"
+    );
+}
+
+#[test]
+fn install_on_a_platform_with_no_github_binary_shows_help_systemd() {
+    // Given — install running as macOS, where the snapshot publishes no binary
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    copy_install_tree(root);
+    write_fake_release_binaries(root);
+    let path = write_fake_uname(root, "Darwin", "arm64");
+    let bin_dir = root.join("b");
+
+    // When — the default (GitHub) install, with no --from-build to fall back on
+    let output = run_install_output_in(
+        root,
+        &["--systemd"],
+        &[
+            ("PATH", path.as_str()),
+            ("INSTALL_NO_SYSTEMCTL", "1"),
+            ("INSTALL_BIN_DIR", bin_dir.to_str().unwrap()),
+            ("INSTALL_CONFIG_DIR", root.join("c").to_str().unwrap()),
+            ("INSTALL_SYSTEMD_DIR", root.join("s").to_str().unwrap()),
+            ("INSTALL_WEB_BUNDLE_DIR", root.join("w").to_str().unwrap()),
+        ],
+    );
+
+    // Then — a named error, the exact commands that work instead, and nothing installed
+    assert!(!output.status.success(), "install must refuse: {output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("no GitHub release binary available for this platform (Darwin/arm64)"),
+        "stderr must name the platform; got:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("help:"),
+        "stderr must carry help text; got:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("./install --systemd --from-build --build"),
+        "help must name the build-then-install command; got:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("./install --systemd --from-build"),
+        "help must name the --from-build command; got:\n{stderr}"
+    );
+    assert!(
+        !bin_dir.join("tddy-daemon").exists(),
+        "a refused install must leave no binary behind"
+    );
+}
+
+#[test]
+fn install_on_a_platform_with_no_github_binary_shows_help_desktop() {
+    // Given — install running as macOS, where the snapshot publishes no desktop build
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    copy_install_tree(root);
+    write_fake_release_binaries(root);
+    let path = write_fake_uname(root, "Darwin", "arm64");
+    let home = root.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let bin_dir = root.join("b");
+
+    // When
+    let output = run_install_output_in(
+        root,
+        &["--desktop"],
+        &[
+            ("PATH", path.as_str()),
+            ("HOME", home.to_str().unwrap()),
+            ("INSTALL_BIN_DIR", bin_dir.to_str().unwrap()),
+            ("INSTALL_TDDY_HOME", home.join(".tddy").to_str().unwrap()),
+        ],
+    );
+
+    // Then
+    assert!(!output.status.success(), "install must refuse: {output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("no GitHub release binary available for this platform (Darwin/arm64)"),
+        "stderr must name the platform; got:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("./install --desktop --from-build --build"),
+        "help must name the desktop build-then-install command; got:\n{stderr}"
+    );
+    assert!(
+        !bin_dir.join("tddy-desktop").exists(),
+        "a refused install must leave no launcher behind"
+    );
+}
+
+#[test]
+fn install_on_a_cpu_with_no_github_binary_shows_help() {
+    // Given — Linux, but a CPU the snapshot publishes no asset for
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    copy_install_tree(root);
+    write_fake_release_binaries(root);
+    let path = write_fake_uname(root, "Linux", "riscv64");
+    let bin_dir = root.join("b");
+
+    // When
+    let output = run_install_output_in(
+        root,
+        &["--systemd"],
+        &[
+            ("PATH", path.as_str()),
+            ("INSTALL_NO_SYSTEMCTL", "1"),
+            ("INSTALL_BIN_DIR", bin_dir.to_str().unwrap()),
+            ("INSTALL_CONFIG_DIR", root.join("c").to_str().unwrap()),
+            ("INSTALL_SYSTEMD_DIR", root.join("s").to_str().unwrap()),
+            ("INSTALL_WEB_BUNDLE_DIR", root.join("w").to_str().unwrap()),
+        ],
+    );
+
+    // Then
+    assert!(!output.status.success(), "install must refuse: {output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("no GitHub release binary available for this platform (Linux/riscv64)"),
+        "stderr must name the platform; got:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("./install --systemd --from-build --build"),
+        "help must name the build-then-install command; got:\n{stderr}"
+    );
+    assert!(
+        !bin_dir.join("tddy-daemon").exists(),
+        "a refused install must leave no binary behind"
+    );
 }
 
 #[test]
@@ -418,7 +704,11 @@ fn install_preserves_systemd_unit_unless_update_flag() {
     );
 
     // When — third install with --update-systemd-unit
-    let st3 = run_install_args_in(root, &["--systemd", "--update-systemd-unit"], &base_env);
+    let st3 = run_install_args_in(
+        root,
+        &["--systemd", "--from-build", "--update-systemd-unit"],
+        &base_env,
+    );
 
     // Then — unit is replaced
     assert!(st3.success(), "third install with overwrite: {st3:?}");
@@ -595,7 +885,8 @@ fn install_user_mode_writes_user_service_and_config() {
     cmd.current_dir(root);
     cmd.env("PATH", tddy_e2e_scripts::path_without_relative_entries());
     cmd.arg(root.join("install"));
-    cmd.args(["--systemd", "--user"]);
+    // The fixture stages this checkout's fake build, which is what --from-build installs.
+    cmd.args(["--systemd", "--user", "--from-build"]);
     cmd.env("INSTALL_NO_SYSTEMCTL", "1");
     cmd.env("HOME", home_str);
     // Clear ambient XDG so defaults are deterministic (~/.config, ~/.local/...).
@@ -663,7 +954,8 @@ fn install_user_mode_puts_the_git_ssh_shim_on_the_user_bin_path() {
     cmd.current_dir(root);
     cmd.env("PATH", tddy_e2e_scripts::path_without_relative_entries());
     cmd.arg(root.join("install"));
-    cmd.args(["--systemd", "--user"]);
+    // The fixture stages this checkout's fake build, which is what --from-build installs.
+    cmd.args(["--systemd", "--user", "--from-build"]);
     cmd.env("INSTALL_NO_SYSTEMCTL", "1");
     cmd.env("HOME", home.to_str().unwrap());
     cmd.env_remove("XDG_CONFIG_HOME");
@@ -714,7 +1006,7 @@ fn install_headless_skips_web_bundle() {
     // When
     let st = run_install_args_in(
         root,
-        &["--systemd", "--headless"],
+        &["--systemd", "--from-build", "--headless"],
         &[
             ("INSTALL_NO_SYSTEMCTL", "1"),
             ("INSTALL_BIN_DIR", bin_dir.to_str().unwrap()),
@@ -842,7 +1134,7 @@ impl DesktopFixture {
     fn run(&self) -> std::process::ExitStatus {
         run_install_args_in(
             &self.root,
-            &["--desktop"],
+            &["--desktop", "--from-build"],
             &[
                 ("HOME", self.home.to_str().unwrap()),
                 ("INSTALL_BIN_DIR", self.bin_dir.to_str().unwrap()),
@@ -1004,7 +1296,7 @@ fn install_desktop_refuses_when_the_application_has_not_been_built() {
     // When
     let st = run_install_args_in(
         root,
-        &["--desktop"],
+        &["--desktop", "--from-build"],
         &[
             ("HOME", home.to_str().unwrap()),
             ("INSTALL_BIN_DIR", root.join("b").to_str().unwrap()),

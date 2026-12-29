@@ -229,6 +229,39 @@ pub fn verify_desktop_config_template(install_contents: &str, desktop_yaml_produ
     }
 }
 
+/// The default installs the GitHub release binaries; `--from-build` alone retains installing
+/// from this checkout's build, and `--build` (which runs `./release`) implies it.
+pub fn verify_from_build_flag_support(contents: &str) {
+    assert!(
+        contents.contains("--from-build"),
+        "install must accept --from-build"
+    );
+    assert!(
+        contents.contains("want_from_build"),
+        "install must gate on a --from-build flag (e.g. want_from_build)"
+    );
+    assert!(
+        contents.contains("gh release download") || contents.contains("releases/download"),
+        "install must download the release binaries from GitHub by default"
+    );
+    assert!(
+        contents.contains("SHA256SUMS"),
+        "install must verify the downloaded release against its SHA256SUMS"
+    );
+    assert!(
+        contents.contains("INSTALL_RELEASE_DIR"),
+        "install must name the INSTALL_RELEASE_DIR offline seam for the GitHub source"
+    );
+    assert!(
+        contents.contains("no GitHub release binary available for this platform"),
+        "install must error naming the platform when the GitHub release holds no binary for it"
+    );
+    assert!(
+        contents.contains("help: build this checkout"),
+        "install's no-binary error must carry help text naming the --from-build build instead"
+    );
+}
+
 /// Optional `--build` runs the release script.
 pub fn verify_build_flag_invokes_release(contents: &str) {
     assert!(contents.contains("--build"), "install must accept --build");
@@ -416,6 +449,7 @@ pub fn verify_install_script_contracts(path: &Path, daemon_yaml_production_path:
     verify_root_check(&contents);
     verify_no_systemctl_support(&contents);
     verify_update_systemd_unit_flag(&contents);
+    verify_from_build_flag_support(&contents);
     verify_build_flag_invokes_release(&contents);
     verify_user_flag_support(&contents);
     verify_headless_flag_support(&contents);
