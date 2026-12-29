@@ -69,6 +69,6 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 
 - [x] Record initial discovery (companion file)
 - [x] Create changeset (this file)
-- [ ] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
+- [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
 - [ ] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)
