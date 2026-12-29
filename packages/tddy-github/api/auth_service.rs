@@ -17,3 +17,6 @@ use tddy_rpc::{RequestTransport, Status};
 pub trait LoginAdmission: Send + Sync {
     fn admit(&self, github_login: &str, transport: RequestTransport) -> Result<(), Status>;
 }
+
+/// The provider a GitHub login's access token is filed under in the credential vault.
+pub const GITHUB_PROVIDER: &str = "github";

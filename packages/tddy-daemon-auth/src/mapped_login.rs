@@ -75,7 +75,7 @@ mod tests {
     }
 
     fn a_token_for(key: &DaemonSigningKey, login: &str) -> String {
-        key.signer().mint_access(&tddy_github::GitHubUser {
+        key.signer().mint_access(&tddy_github_api::api::GitHubUser {
             id: 1,
             login: login.to_string(),
             avatar_url: String::new(),

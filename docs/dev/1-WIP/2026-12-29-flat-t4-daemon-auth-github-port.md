@@ -75,5 +75,13 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 - [x] Record initial discovery (companion file)
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
+- [x] `/green`: implement per `## Plan` — the `GitHubAuthPort`/`GitHubProviderChoice`
+  port and the session-token value re-exports in `packages/tddy-github/api`
+  (`api/auth_port.rs`), implemented by `RealGitHubAuthPort` in `tddy-github`
+  (`src/auth_port.rs`); `tddy-daemon-auth` repointed to the api and its builders take
+  the port, injected by `tddy-daemon` wiring; the sign-in RPC suites moved to
+  `whole/wiring-tests`, the resolver/storage suites inject a test double. No local
+  compilation was run (orchestrator constraint): `rustfmt --check`, `git diff --check`
+  and `scripts/cargo-lock.ts` pass locally; guard, scoped builds and tests are CI's to
+  quote (`#forcebuild` withheld for orchestrator staggering).
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)

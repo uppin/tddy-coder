@@ -73,8 +73,7 @@ pub struct AuthServiceImpl<P: GitHubOAuthProvider> {
     vaults_without_passphrase: bool,
 }
 
-/// The provider a GitHub login's access token is filed under in the credential vault.
-pub const GITHUB_PROVIDER: &str = "github";
+pub use tddy_github_api::api::auth_service::GITHUB_PROVIDER;
 
 /// What a signed service mints with and verifies through.
 struct Signing {

@@ -167,10 +167,16 @@ fn the_web_mint(config: &DaemonConfig) -> ServiceEntry {
 fn the_identity_function(
     config: &DaemonConfig,
 ) -> tddy_daemon_kernel_api::api::SessionUserResolver {
-    build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
-        .expect("a configured daemon builds its auth entries")
-        .user_resolver
-        .expect("a configured daemon has an identity function")
+    build_auth_entries(
+        config,
+        "127.0.0.1",
+        8080,
+        tddy_fs_testing::disk_fs(),
+        &tddy_github::RealGitHubAuthPort,
+    )
+    .expect("a configured daemon builds its auth entries")
+    .user_resolver
+    .expect("a configured daemon has an identity function")
 }
 
 /// An access token for `login`, issued by the daemon `config` describes.

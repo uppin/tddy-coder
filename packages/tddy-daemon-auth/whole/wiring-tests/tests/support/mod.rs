@@ -452,6 +452,7 @@ pub fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
         &tokens,
         None,
         ports,
+        &tddy_github::RealGitHubAuthPort,
     )
     .expect("a daemon with github configured builds its auth entries")
     .entries

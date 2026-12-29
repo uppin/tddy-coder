@@ -100,10 +100,16 @@ fn a_daemon_with_its_common_room_switched_off() -> (DaemonConfig, tempfile::Temp
 
 /// The mint, wired to the same resolver every other token-gated RPC uses.
 fn a_mint(config: &DaemonConfig) -> LiveKitTokenServiceImpl {
-    let user_resolver = build_auth_entries(config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
-        .expect("auth should build")
-        .user_resolver
-        .expect("auth should produce a resolver");
+    let user_resolver = build_auth_entries(
+        config,
+        "127.0.0.1",
+        0,
+        tddy_fs_testing::disk_fs(),
+        &tddy_github::RealGitHubAuthPort,
+    )
+    .expect("auth should build")
+    .user_resolver
+    .expect("auth should produce a resolver");
     LiveKitTokenServiceImpl::new(
         user_resolver,
         Arc::new(config.clone()),
@@ -311,9 +317,15 @@ async fn refuses_to_mint_when_the_daemon_has_no_common_room_configured() {
 /// The daemon's own registration of the mint, wired to the same resolver every other
 /// token-gated RPC uses.
 fn a_registered_mint(config: &DaemonConfig) -> ServiceEntry {
-    let user_resolver = build_auth_entries(config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
-        .expect("auth should build")
-        .user_resolver;
+    let user_resolver = build_auth_entries(
+        config,
+        "127.0.0.1",
+        0,
+        tddy_fs_testing::disk_fs(),
+        &tddy_github::RealGitHubAuthPort,
+    )
+    .expect("auth should build")
+    .user_resolver;
     build_token_service_entry(
         config,
         user_resolver.as_ref(),
@@ -503,9 +515,15 @@ fn serves_the_mint_alongside_the_oauth_surface_so_both_transports_carry_it() {
         &tddy_fs_testing::DiskFs,
     )
     .expect("the session identity builds");
-    let sign_in = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
-        .expect("auth should build")
-        .entries;
+    let sign_in = build_auth_entries(
+        &config,
+        "127.0.0.1",
+        0,
+        tddy_fs_testing::disk_fs(),
+        &tddy_github::RealGitHubAuthPort,
+    )
+    .expect("auth should build")
+    .entries;
 
     // Then both services are registered — the roster is the session identity's entries and
     // the sign-in entries concatenated, and that one list feeds Connect-HTTP, the local

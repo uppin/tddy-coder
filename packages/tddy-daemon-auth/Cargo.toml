@@ -28,7 +28,9 @@ thiserror = "2"
 tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-tddy-github = { path = "../tddy-github" }
+# The GitHub providers and auth service are named through their port in the interface
+# (`tddy_github_api`, the `api/` subpackage Bazel builds); a Cargo manifest names no
+# interface, so none is listed here.
 # `RoomTokenMinter`: the minter the token service answers through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-rpc = { path = "../tddy-rpc" }

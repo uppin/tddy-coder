@@ -18,8 +18,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use ed25519_dalek::VerifyingKey;
 use tddy_daemon_auth::{DaemonSigningKey, DirectorySessionTokenVerifier, KeyDirectory};
-use tddy_github::session_token_v2::{KeyId, SessionTokenError};
-use tddy_github::GitHubUser;
+use tddy_github_api::api::session_token_v2::{KeyId, SessionTokenError};
+use tddy_github_api::api::GitHubUser;
 
 const THE_LOGIN: &str = "operator";
 

@@ -1,4 +1,3 @@
-use crate::auth::auth_service_entry;
 use crate::auth::github_provider_kind;
 use crate::auth::GitHubProviderKind;
 use crate::auth::LiveKitTokenServiceImpl;
@@ -8,51 +7,53 @@ use tddy_credentials_api::api::CredentialVaultPorts;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};
-use tddy_github::{LoginAdmission, RealGitHubProvider, StubGitHubProvider};
+use tddy_github_api::api::{GitHubAuthPort, GitHubProviderChoice, LoginAdmission};
 use tddy_rpc::ServiceEntry;
 use tddy_service::LiveKitTokenServiceServer;
 
-// TODO(restructure-engine): extracted by hand — `extract_method` refuses a range holding the early
-// `return` the `None` arm made.
 pub(super) fn provider_auth_entry(
     github: &GitHubConfig,
     redirect_uri: &str,
     tokens: &SessionTokens,
     vaults: Option<CredentialVaultPorts>,
     admission: Option<Arc<dyn LoginAdmission>>,
+    github_port: &dyn GitHubAuthPort,
 ) -> Option<ServiceEntry> {
-    let entry = match github_provider_kind(github)? {
+    let (choice, without_passphrase) = match github_provider_kind(github)? {
         GitHubProviderKind::Stub => {
             let client_id = github.client_id.as_deref().unwrap_or("stub-client-id");
-            let stub = StubGitHubProvider::new_with_callback(redirect_uri, client_id);
-            if let Some(ref codes) = github.stub_codes {
-                stub.register_code_mappings(codes);
-            }
             // Validated at startup (`crate::dev_vault`), so read as given here.
             let without_passphrase = github.dev_vault_without_passphrase == Some(true);
-            auth_service_entry(stub, tokens, vaults, admission, without_passphrase)
+            (
+                GitHubProviderChoice::Stub {
+                    client_id,
+                    stub_codes: github.stub_codes.as_deref(),
+                },
+                without_passphrase,
+            )
         }
         // Two configurations, neither a fallback for the other. With a secret this is a
         // confidential client and serves the redirect flow exactly as it always has. Without one
         // it is a public client — the shape a desktop install ships in, since a secret inside a
         // downloadable application is public the day it ships — and signs in by the device flow,
         // which authenticates with the client id alone.
-        GitHubProviderKind::Confidential { client_id, secret } => auth_service_entry(
-            RealGitHubProvider::new(client_id, secret, redirect_uri),
-            tokens,
-            vaults,
-            admission,
+        GitHubProviderKind::Confidential { client_id, secret } => (
+            GitHubProviderChoice::Confidential { client_id, secret },
             false,
         ),
-        GitHubProviderKind::Public { client_id } => auth_service_entry(
-            RealGitHubProvider::new_public(client_id),
-            tokens,
-            vaults,
-            admission,
-            false,
-        ),
+        GitHubProviderKind::Public { client_id } => {
+            (GitHubProviderChoice::Public { client_id }, false)
+        }
     };
-    Some(entry)
+    let provider = github_port.provider(choice, redirect_uri);
+    Some(github_port.auth_service_entry(
+        provider,
+        tokens.signer().clone(),
+        Arc::clone(tokens.verifier()) as Arc<dyn tddy_github_api::api::SessionTokenAuthority>,
+        vaults,
+        admission,
+        without_passphrase,
+    ))
 }
 
 pub(crate) fn livekit_token_service_entry(

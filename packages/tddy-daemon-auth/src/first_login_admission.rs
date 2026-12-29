@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use tddy_daemon_kernel_config::first_login_enrolment::EnrolmentRefusal;
 use tddy_daemon_kernel_config::live_users::LiveUsers;
-use tddy_github::LoginAdmission;
+use tddy_github_api::api::LoginAdmission;
 use tddy_rpc::{RequestTransport, Status};
 
 /// Enrols a desktop deployment's first login as the OS user the daemon runs as.

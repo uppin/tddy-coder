@@ -39,6 +39,8 @@ mod local_token;
 pub mod mapped_login;
 pub mod session_identity;
 pub mod signing_key;
+#[cfg(test)]
+pub(crate) mod test_port;
 pub mod token_provider;
 pub mod vault_lifetimes;
 
@@ -92,8 +94,14 @@ mod tests {
         let (config, _dir) = a_daemon_with_no_github_block();
 
         // When the identity is built
-        let built = build_auth_entries(&config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
-            .expect("a data directory is all the session identity needs");
+        let built = build_auth_entries(
+            &config,
+            "127.0.0.1",
+            8080,
+            tddy_fs_testing::disk_fs(),
+            &crate::test_port::TestGitHubAuthPort,
+        )
+        .expect("a data directory is all the session identity needs");
 
         // Then the resolver is real — a token the daemon's own key minted resolves through it —
         // while no GitHub sign-in is served
@@ -130,8 +138,8 @@ mod tests {
         )
     }
 
-    fn a_github_user(login: &str) -> tddy_github::GitHubUser {
-        tddy_github::GitHubUser {
+    fn a_github_user(login: &str) -> tddy_github_api::api::GitHubUser {
+        tddy_github_api::api::GitHubUser {
             id: 1,
             login: login.to_string(),
             avatar_url: String::new(),
@@ -144,7 +152,7 @@ mod tests {
 mod unbundle_local_token_tests {
     use std::sync::Arc;
 
-    use tddy_github::SessionTokenSigner;
+    use tddy_github_api::api::SessionTokenSigner;
 
     use super::{build_local_token_entry, mint_local_token, DaemonSigningKey, SIGNING_KEY_FILE};
 

@@ -140,6 +140,7 @@ fn a_daemon_signing_in_with_real_github_does_not_start_with_the_switch() {
         "127.0.0.1",
         8080,
         tddy_fs_testing::disk_fs(),
+        &tddy_github::RealGitHubAuthPort,
     );
 
     // Then the daemon refuses to start, naming the setting and what it needs

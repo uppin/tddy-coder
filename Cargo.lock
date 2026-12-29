@@ -13044,7 +13044,6 @@ dependencies = [
  "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-github",
  "tddy-rpc",
  "tddy-service",
  "tddy-testing-commons",
