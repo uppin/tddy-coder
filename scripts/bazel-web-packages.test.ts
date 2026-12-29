@@ -61,15 +61,33 @@ describe("the web packages under Bazel", () => {
 });
 
 describe("Web lint", () => {
+  /** The calls of a rule or macro in bazel/web.bzl, each as the text between its parentheses. */
+  const callsOf = (rule: string) => text("bazel/web.bzl").split(new RegExp(`^ +${rule}\\($`, "m")).slice(1).map((body) => body.split(/^ +\)$/m)[0]);
+  const emitsNothing = (call: string) => /^ +no_emit = True,$/m.test(call);
+  const hasTheTag = (call: string) => /^ +tags = _TYPE_CHECK,$/m.test(call);
+
   test("builds every type check, which it finds by its tag", () => {
     // Given
-    const typeChecks = text("bazel/web.bzl").split(/^ +ts_project\($/m).slice(1).map((body) => body.split(/^ +\)$/m)[0]);
+    const declarations = callsOf("ts_project").filter((call) => !emitsNothing(call));
 
     // Then
-    expect(typeChecks.length).toBeGreaterThan(0);
-    expect(typeChecks.filter((body) => !/^ +tags = _TYPE_CHECK,$/m.test(body))).toEqual([]);
+    expect(declarations.length).toBeGreaterThan(0);
+    expect(declarations.filter((call) => !hasTheTag(call))).toEqual([]);
     expect(text("bazel/web.bzl")).toContain('_TYPE_CHECK = ["web", "types"]');
     expect(text(".github/workflows/bazel-web.yml")).toContain("--build_tag_filters=types");
+  });
+
+  test("runs the compiler over what emits nothing, which a plain build of a ts_project does not", () => {
+    // Given
+    const withoutOutput = callsOf("ts_project").filter(emitsNothing);
+    const askedFor = callsOf("native\\.filegroup").filter((call) => /^ +output_group = "typecheck",$/m.test(call));
+
+    // Then
+    expect(withoutOutput).toHaveLength(1);
+    expect(withoutOutput[0]).toContain('name = name + "_tsc",');
+    expect(askedFor).toHaveLength(1);
+    expect(askedFor[0]).toContain('srcs = [":" + name + "_tsc"],');
+    expect(hasTheTag(askedFor[0])).toBe(true);
   });
 
   test("is a check of the web workflow, and of no other", () => {

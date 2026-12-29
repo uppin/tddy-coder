@@ -301,7 +301,7 @@ def tddy_web_package(
 
     if tests_not_type_checked == None and not tests_not_in_tsconfig and tests:
         type_test_npm = npm_links(npm_deps + npm_test_deps + _npm_type_packages(test_types))
-        ts_project(
+        _type_check(
             name = "types_tests",
             srcs = sources + tests + dev_scripts + native.glob(
                 [
@@ -314,12 +314,7 @@ def tddy_web_package(
                 ],
                 allow_empty = True,
             ),
-            no_emit = True,
-            supports_workers = 0,
-            tags = _TYPE_CHECK,
-            testonly = True,
             tsconfig = {"compilerOptions": _test_compiler_options(test_types)},
-            visibility = ["//visibility:public"],
             deps = _without_duplicates(links + test_links + test_data + type_test_npm),
         )
 
@@ -597,6 +592,33 @@ def tddy_storybook_bundle(name, code, srcs, driver, npm = [], tags = ["web"], vi
 def npm_links(names):
     """The link targets of npm packages, by name in `package.json`."""
     return [":node_modules/" + name for name in names]
+
+def _type_check(name, **kwargs):
+    """Type-checks files that no other target uses the output of.
+
+    A plain build of a `ts_project` that emits nothing does not run the compiler: the check is in its
+    output group `typecheck`. The target of this name asks for that group, so building it is the check.
+
+    Args:
+      name: the target to build.
+      **kwargs: what `ts_project` takes: the files, their dependencies and the compiler options.
+    """
+    ts_project(
+        name = name + "_tsc",
+        no_emit = True,
+        supports_workers = 0,
+        tags = ["web"],
+        testonly = True,
+        **kwargs
+    )
+    native.filegroup(
+        name = name,
+        srcs = [":" + name + "_tsc"],
+        output_group = "typecheck",
+        tags = _TYPE_CHECK,
+        testonly = True,
+        visibility = ["//visibility:public"],
+    )
 
 def _without_duplicates(labels):
     """The labels once each: a package can be in `deps` and `npm_test_deps` at once."""
