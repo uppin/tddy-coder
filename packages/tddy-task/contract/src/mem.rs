@@ -4,12 +4,17 @@
 //! its terminal status, a cancelled body sees its cancellation token fire, a registered handle
 //! is listed and looked up, the events are broadcast — and none of what only the real registry
 //! owns: the store, the retention policy, the terminal-task cap and the exit escalation.
+//!
+//! The events are the registry's: `Added` for every task the fake takes in, and for a task it
+//! keeps itself (spawned, or recorded as already ended) `Updated` on each status change and
+//! once more when the task has ended. A registered handle gets `Added` only. `Removed` is never
+//! sent, because the fake never evicts a task.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::{broadcast, watch, RwLock};
 
 use tddy_task_handle::{
     ChannelKind, TaskChannel, TaskHandle, TaskId, TaskLog, TaskSpec, TaskStatus,
@@ -54,6 +59,24 @@ impl MemTasks {
             .events
             .send(TaskRegistryEvent::Added(Arc::clone(&handle)));
     }
+
+    /// Broadcast `Updated` on each status change of `handle`, and once more when it has ended —
+    /// the events of the registry's exit monitor, without its retention.
+    fn monitor(&self, handle: Arc<TaskHandle>, mut status_rx: watch::Receiver<TaskStatus>) {
+        let events = Arc::clone(&self.events);
+        tokio::spawn(async move {
+            loop {
+                if status_rx.borrow().is_terminal() {
+                    break;
+                }
+                if status_rx.changed().await.is_err() {
+                    break;
+                }
+                let _ = events.send(TaskRegistryEvent::Updated(Arc::clone(&handle)));
+            }
+            let _ = events.send(TaskRegistryEvent::Updated(handle));
+        });
+    }
 }
 
 impl TasksFactory for MemTasks {
@@ -79,7 +102,7 @@ impl Tasks for MemTasks {
                 ChannelKind::Log,
             ));
         }
-        let (handle, _status_rx) = TaskHandle::with_spec(
+        let (handle, status_rx) = TaskHandle::with_spec(
             id,
             spec.session_id.clone(),
             spec.kind.clone(),
@@ -100,6 +123,7 @@ impl Tasks for MemTasks {
             let terminal = body.run(ctx).await;
             handle_for_body.set_terminal(terminal);
         });
+        self.monitor(Arc::clone(&handle), status_rx);
         handle
     }
 
@@ -166,13 +190,14 @@ impl Tasks for MemTasks {
         terminal: TaskStatus,
     ) -> TaskId {
         let task_id = TaskId::new();
-        let (handle, _status_rx) = TaskHandle::new(task_id.clone(), session_id, kind, vec![]);
+        let (handle, status_rx) = TaskHandle::new(task_id.clone(), session_id, kind, vec![]);
         handle.set_running();
         if let Some(json) = result_json {
             *handle.result_json.lock().unwrap() = Some(json);
         }
         handle.set_terminal(terminal);
-        self.add(handle).await;
+        self.add(Arc::clone(&handle)).await;
+        self.monitor(handle, status_rx);
         task_id
     }
 }
