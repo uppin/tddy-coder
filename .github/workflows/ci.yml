@@ -260,33 +260,33 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: cachix/install-nix-action@v31
+      # No nix: the job needs bun and node only, at the versions of the nix shell (flake.lock), so that it generates
+      # the same code. scripts/run-ci-script-checks.test.ts holds bun to the version Bazel and that script pin.
+      - uses: oven-sh/setup-bun@v2
         with:
-          extra_nix_config: |
-            accept-flake-config = true
+          bun-version: 1.3.11
 
-      - uses: nix-community/cache-nix-action@v7
+      # node runs protoc-gen-es.
+      - uses: actions/setup-node@v7
         with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: false # rust-build is the sole writer; see the comment there
+          node-version: 20.20.2
 
       - name: bun install
         env:
           # Nothing here launches a browser, and the binary is ~250 MB.
           CYPRESS_INSTALL_BINARY: "0"
-        run: ./dev bun install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # The gate proving itself against a fixture repo, so a gate that silently
       # stopped comparing cannot pass as "no drift".
       - name: Drift gate self-test
-        run: ./dev bun test ./scripts/generated-code.test.ts
+        run: bun test ./scripts/generated-code.test.ts
 
       # The CI scripts' own tests. Each guards something a CI job relies on, so each runs here rather
       # than only when someone runs it locally.
       - name: CI script tests
         run: >-
-          ./dev bun test --timeout 30000
+          bun test --timeout 30000
           ./scripts/automerge.test.ts
           ./scripts/web-workspace.test.ts
           ./scripts/web-is-on-bazel.test.ts
@@ -371,11 +371,11 @@ jobs:
           ./scripts/bazel-web.test.ts
 
       - name: Check committed generated code
-        run: ./dev bash scripts/generated-code.sh check
+        run: bash scripts/generated-code.sh check
 
       # Bazel's npm lock against bun.lock, the versions it is derived from.
       - name: Check the web lock
-        run: ./dev bun scripts/web-lockfile.ts check
+        run: bun scripts/web-lockfile.ts check
 
   # The check the ruleset requires, red unless the job above succeeded. No other job may carry its name: a skipped
   # check satisfies the ruleset, and the job above is skipped on a draft. In a cancelled run it takes another name, so
