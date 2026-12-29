@@ -560,6 +560,7 @@ mod tests {
             "opus",
             Arc::new(TddRecipe::new(
                 tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
                 tddy_fs_testing::disk_fs(),
             )),
             tddy_data_dir,
@@ -723,6 +724,7 @@ mod tddy_remote_livekit_acceptance {
             "opus",
             Arc::new(TddRecipe::new(
                 tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
                 tddy_fs_testing::disk_fs(),
             )),
             tddy_data_dir,
@@ -895,6 +897,7 @@ mod session_view_adapter_surface_acceptance {
             "opus",
             Arc::new(TddRecipe::new(
                 tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
                 tddy_fs_testing::disk_fs(),
             )),
             tddy_data_dir,

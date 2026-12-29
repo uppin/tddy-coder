@@ -55,6 +55,7 @@ fn presenter_with_recipe() -> Presenter {
         "default",
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tmp,

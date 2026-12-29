@@ -673,6 +673,7 @@ async fn tdd_hooks_elicitation_returns_plan_approval_when_prd_exists() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -723,6 +724,7 @@ async fn tdd_hooks_elicitation_returns_none_for_non_plan_tasks() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -763,6 +765,7 @@ async fn tdd_hooks_elicitation_returns_none_when_no_prd() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

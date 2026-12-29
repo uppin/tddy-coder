@@ -57,6 +57,7 @@ tddy-host-service = { path = "../tddy-host-service" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
+tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 anyhow = "1"
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

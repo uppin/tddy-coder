@@ -14,6 +14,8 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
     ],
     dev_deps = [
+        "//packages/tddy-git/api:api",
+        "//packages/tddy-git",
         "//packages/tddy-actions",
         "//packages/tddy-agent-backend",
         "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",

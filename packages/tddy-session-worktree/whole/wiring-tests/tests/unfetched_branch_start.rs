@@ -197,6 +197,7 @@ fn starting_on_a_branch_the_host_never_fetched_checks_it_out() {
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -222,6 +223,7 @@ fn starting_on_an_unfetched_branch_by_its_remote_tracking_name_checks_it_out() {
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -245,6 +247,7 @@ fn starting_on_an_unfetched_branch_records_that_branch_on_the_changeset() {
     // When
     let _ = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -270,6 +273,7 @@ fn starting_on_an_unfetched_branch_with_a_chain_base_fetches_it() {
     // When
     let worktree = setup_worktree_for_session_with_optional_chain_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -297,6 +301,7 @@ fn starting_on_a_locally_known_branch_survives_a_failed_fetch() {
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -323,6 +328,7 @@ fn starting_on_a_branch_that_exists_nowhere_names_the_failed_fetch() {
     // When
     let started = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,

@@ -40,6 +40,7 @@ fn bugfix_reproduce_stub_sets_worktree_dir_from_output_dir() {
     write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
     let hooks = BugfixWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -122,6 +123,7 @@ fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
     write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
     let hooks = BugfixWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -252,6 +254,7 @@ fn bugfix_reproduce_reuses_existing_linked_worktree_when_branch_tip_matches_sugg
 
     let hooks = BugfixWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         None,
         tddy_fs_testing::disk_fs(),
     );

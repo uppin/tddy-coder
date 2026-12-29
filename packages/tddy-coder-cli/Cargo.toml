@@ -20,6 +20,7 @@ tddy-task = { path = "../tddy-task" }
 tddy-core = { path = "../tddy-core" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git = { path = "../tddy-git" }
 tddy-fs = { path = "../tddy-fs" }
 async-trait = "0.1"
 clap = { version = "4", features = ["derive", "env"] }

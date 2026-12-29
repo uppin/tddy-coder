@@ -1,4 +1,5 @@
 use tddy_daemon_kernel::trim_to_option;
+use tddy_git_api::api::GitPlumbing as _;
 use tddy_git_exec_contract::GitProgram;
 
 use std::path::Path;
@@ -404,17 +405,17 @@ impl OrchestratorLink {
 pub fn git_remote_ssh_env_for(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
-) -> tddy_core::GitRemoteSshEnv {
+) -> tddy_git_api::api::GitRemoteSshEnv {
     use tddy_host_service::ssh_agent::AgentSocketResolver as _;
     match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(fs.clone()).socket_for(os_user) {
-        Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
-        Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
+        Ok(Some(socket)) => tddy_git_api::api::GitRemoteSshEnv::with_agent_socket(socket),
+        Ok(None) => tddy_git_api::api::GitRemoteSshEnv::ambient(),
         Err(reason) => {
             log::warn!(
                 "git_remote_ssh_env_for: could not look for {os_user}'s ssh-agent ({reason}); \
                  fetching with the ambient environment"
             );
-            tddy_core::GitRemoteSshEnv::ambient()
+            tddy_git_api::api::GitRemoteSshEnv::ambient()
         }
     }
 }
@@ -468,6 +469,7 @@ pub async fn create_session_worktree(
         let ssh_env = git_remote_ssh_env_for(&fs, &os_user);
         tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
             &git,
+            &tddy_git::GitCli,
             &*fs,
             &repo_root,
             &session_dir,
@@ -612,16 +614,17 @@ pub async fn push_new_branch_to_origin_if_requested(
                 .effective_worktree_integration_base_ref
                 .as_deref()
                 .and_then(|r| r.split_once('/').map(|(remote, _)| remote.to_string()))
-                .or_else(|| tddy_core::worktree::detect_default_remote_name(&git, &worktree_path))
+                .or_else(|| tddy_git::GitCli.detect_default_remote_name(&git, &worktree_path))
                 .unwrap_or_else(|| "origin".to_string());
-            tddy_core::worktree::push_new_branch_to_remote_with_ssh_env(
-                &git,
-                &worktree_path,
-                &branch,
-                &remote,
-                &ssh_env,
-            )
-            .map_err(|e| anyhow::anyhow!(e))?;
+            tddy_git::GitCli
+                .push_new_branch_to_remote_with_ssh_env(
+                    &git,
+                    &worktree_path,
+                    &branch,
+                    &remote,
+                    &ssh_env,
+                )
+                .map_err(|e| anyhow::anyhow!(e))?;
             cs.remote_pushed = true;
             tddy_core::write_changeset_on(&*fs, &session_dir, &cs)
                 .map_err(|e| anyhow::anyhow!("write changeset after remote push: {e}"))?;

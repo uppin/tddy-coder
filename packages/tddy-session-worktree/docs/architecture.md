@@ -14,10 +14,11 @@ Workspace dependencies: the changeset store's `:api`, `tddy-session-store`, `tdd
 ## Worktree (`worktree`)
 
 The **session-aware** worktree layer: the functions that read and write a session's
-`changeset.yaml` to decide which worktree a session gets. Every `git` operation they perform is
-[`tddy-git`](../../tddy-git/docs/architecture.md)'s — this module re-exports that crate with
-`pub use tddy_git::*;`, so `tddy_session_worktree::worktree::<any git helper>` (and `tddy_core::worktree::…`) resolves, but the helpers are
-documented where they live.
+`changeset.yaml` to decide which worktree a session gets. Every `git` operation they perform goes through the
+[`GitPlumbing`](../../tddy-git/docs/architecture.md) port of `tddy-git/api`, passed in by the
+wiring; the pure git rules are that interface's free functions, and the helpers are documented
+where they live. This module no longer re-exports `tddy-git`: git items are named at
+`tddy_git_api::api` (or run through the port) by their callers.
 
 - **setup_worktree_for_session_with_integration_base**: Validates the given integration base ref,
   then honours the changeset's `workflow.branch_worktree_intent` —

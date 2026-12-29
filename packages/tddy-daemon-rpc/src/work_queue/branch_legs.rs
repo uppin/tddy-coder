@@ -12,10 +12,17 @@ pub(crate) fn base_sync_through_cache(
     base_branch: &str,
 ) -> Result<tddy_core::base_sync::BranchBaseSync, String> {
     let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
-    let refs = tddy_core::base_sync::resolve_base_sync_refs(&git, repo_root, branch, base_branch)?;
+    let plumbing = crate::git_plumbing();
+    let refs = tddy_core::base_sync::resolve_base_sync_refs(
+        &git,
+        plumbing.as_ref(),
+        repo_root,
+        branch,
+        base_branch,
+    )?;
     let key = tddy_worktree_service::base_sync_cache::BaseSyncKey::new(repo_root, &refs);
     tddy_worktree_service::base_sync_cache::shared().get_or_probe(key, || {
-        tddy_core::base_sync::compare_base_sync_refs(&git, repo_root, &refs)
+        tddy_core::base_sync::compare_base_sync_refs(&git, plumbing.as_ref(), repo_root, &refs)
     })
 }
 
@@ -67,8 +74,10 @@ pub(crate) fn worktree_leg(
     let Ok(git) = tddy_git_exec::resolved_git_program() else {
         return BranchWorktree::default();
     };
-    let Some(path) = repo_root
-        .and_then(|root| tddy_core::worktree::worktree_path_for_branch(&git, root, branch))
+    use tddy_git_api::api::GitPlumbing as _;
+    let plumbing = crate::git_plumbing();
+    let Some(path) =
+        repo_root.and_then(|root| plumbing.worktree_path_for_branch(&git, root, branch))
     else {
         return BranchWorktree::default();
     };

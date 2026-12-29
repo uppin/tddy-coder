@@ -9,6 +9,7 @@
 
 use std::path::Path;
 
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 use tddy_projects_api::api::ProjectData;
 
@@ -29,6 +30,7 @@ pub trait ProjectRegistry: Send + Sync {
     fn default_ref(
         &self,
         git: &GitProgram,
+        plumbing: &dyn GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
     ) -> anyhow::Result<String>;
@@ -37,6 +39,7 @@ pub trait ProjectRegistry: Send + Sync {
     fn remote(
         &self,
         git: &GitProgram,
+        plumbing: &dyn GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
         repo_path: &Path,
@@ -64,6 +67,7 @@ impl ProjectRegistry for NoProjectRegistry {
     fn default_ref(
         &self,
         _git: &GitProgram,
+        _plumbing: &dyn GitPlumbing,
         _projects_dir: &Path,
         _project_id: &str,
     ) -> anyhow::Result<String> {
@@ -73,6 +77,7 @@ impl ProjectRegistry for NoProjectRegistry {
     fn remote(
         &self,
         _git: &GitProgram,
+        _plumbing: &dyn GitPlumbing,
         _projects_dir: &Path,
         _project_id: &str,
         _repo_path: &Path,

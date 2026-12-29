@@ -343,6 +343,7 @@ async fn before_demo_hook_sets_system_prompt_with_submit_contract() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

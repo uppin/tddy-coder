@@ -28,6 +28,7 @@ tddy-stdio = { path = "../tddy-stdio" }
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git = { path = "../tddy-git" }
 anyhow = "1"
 tempfile = "3"
 base64 = "0.22"

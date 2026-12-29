@@ -214,6 +214,7 @@ pub async fn start_workspace_session_on(
                     let ssh_env = crate::service_util::git_remote_ssh_env_for(&fs, &os_user);
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
                         &git,
+                        &tddy_git::GitCli,
                         &*fs,
                         &repo_root,
                         &session_dir_clone,

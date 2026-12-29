@@ -2,12 +2,13 @@ use crate::project_storage::find_project_on;
 use crate::project_storage::read_projects_on;
 use crate::project_storage::write_projects_on;
 use std::path::Path;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 /// Resolves the default remote name for a registered project.
 ///
 /// Resolution order (no remote is assumed — `origin` is the last resort only):
-/// 1. **Main worktree upstream** — `tddy_core::worktree::detect_default_remote_name(repo_root)`
+/// 1. **Main worktree upstream** — `GitPlumbing::detect_default_remote_name(repo_root)`
 ///    reads `git rev-parse --abbrev-ref @{upstream}` and takes the segment before the first `/`.
 ///    This is the developer's actual remote and the most authoritative signal.
 /// 2. **Project config** — [`ProjectData::remote_name`] when the main worktree has no upstream
@@ -15,6 +16,7 @@ use tddy_git_exec_contract::GitProgram;
 /// 3. **`origin`** — last-resort fallback when neither signal is available.
 pub fn effective_remote_name_for_project(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
@@ -25,7 +27,7 @@ pub fn effective_remote_name_for_project(
         project_id,
         repo_root.display()
     );
-    if let Some(detected) = tddy_core::worktree::detect_default_remote_name(git, repo_root) {
+    if let Some(detected) = plumbing.detect_default_remote_name(git, repo_root) {
         log::debug!(
             "effective_remote_name_for_project: project_id={} detected remote={}",
             project_id,
@@ -64,6 +66,7 @@ pub fn effective_remote_name_for_project(
 /// legacy-only and loses effect once a default is stored.
 pub fn effective_integration_base_ref_for_project(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
@@ -76,7 +79,7 @@ pub fn effective_integration_base_ref_for_project(
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     match &project.main_branch_ref {
         Some(r) => {
-            tddy_core::validate_chain_pr_integration_base_ref(r)
+            tddy_git_api::api::validate_chain_pr_integration_base_ref(r)
                 .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
             log::info!(
                 "effective_integration_base_ref_for_project: project_id={} ref={}",
@@ -91,20 +94,23 @@ pub fn effective_integration_base_ref_for_project(
                 project_id
             );
             let repo_root = std::path::Path::new(&project.main_repo_path);
-            let remote =
-                effective_remote_name_for_project(git, fs, projects_dir, project_id, repo_root)?;
-            tddy_core::resolve_default_integration_base_ref_with_remote(
+            let remote = effective_remote_name_for_project(
                 git,
+                plumbing,
+                fs,
+                projects_dir,
+                project_id,
                 repo_root,
-                Some(&remote),
-            )
-            .map_err(|e| {
-                anyhow::anyhow!(
-                    "resolve default integration base ref for project {}: {}",
-                    project_id,
-                    e
-                )
-            })
+            )?;
+            plumbing
+                .resolve_default_integration_base_ref_with_remote(git, repo_root, Some(&remote))
+                .map_err(|e| {
+                    anyhow::anyhow!(
+                        "resolve default integration base ref for project {}: {}",
+                        project_id,
+                        e
+                    )
+                })
         }
     }
 }
@@ -125,7 +131,7 @@ pub fn set_project_default_branch(
         project_id,
         main_branch_ref
     );
-    tddy_core::validate_chain_pr_integration_base_ref(main_branch_ref)
+    tddy_git_api::api::validate_chain_pr_integration_base_ref(main_branch_ref)
         .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
     let mut projects = read_projects_on(fs, projects_dir)?;
     let project = projects

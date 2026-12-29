@@ -7,6 +7,7 @@
 //! pool instead, so the handler's worker stays free while the fetch waits.
 
 use std::path::PathBuf;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 /// [`resolve_chain_base_ref`](crate::session_chain::resolve_chain_base_ref) on the blocking pool.
@@ -14,6 +15,7 @@ use tddy_git_exec_contract::GitProgram;
 /// cancelled) is a refusal naming that.
 pub async fn resolve_chain_base_ref_off_worker(
     git: GitProgram,
+    plumbing: std::sync::Arc<dyn GitPlumbing>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     work_queue_parent: Option<String>,
@@ -24,6 +26,7 @@ pub async fn resolve_chain_base_ref_off_worker(
     tokio::task::spawn_blocking(move || {
         crate::session_chain::resolve_chain_base_ref(
             &git,
+            plumbing.as_ref(),
             std::sync::Arc::clone(&fs),
             &sessions_base,
             work_queue_parent.as_deref(),

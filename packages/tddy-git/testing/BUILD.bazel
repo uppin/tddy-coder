@@ -1,0 +1,11 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-git-testing",
+    deps = [
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git/api:api",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+    ],
+    testonly = True,
+)

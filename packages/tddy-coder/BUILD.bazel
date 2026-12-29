@@ -27,6 +27,7 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
     ],
     dev_deps = [
+        "//packages/tddy-git",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-fs-testing",

@@ -2,6 +2,7 @@
 //! configuration and inputs, and the branch-name helpers the start paths share.
 
 use super::*;
+use tddy_git_api::api::GitPlumbing as _;
 use tddy_git_exec_contract::GitProgram;
 
 // ---------------------------------------------------------------------------
@@ -26,6 +27,7 @@ pub fn session_chaining_phase2_chain_base_merge_ready() -> bool {
 ///    [`integrate_chain_base_into_session_worktree_bootstrap`] so worktree bootstrap matches [`session_chain_acceptance`].
 pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     git: &GitProgram,
+    plumbing: &dyn tddy_git_api::api::GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     sessions_root: &Path,
     parent_session_id: &str,
@@ -57,6 +59,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
 
     let resolved = resolve_chain_integration_base_ref_from_parent_session_on(
         git,
+        plumbing,
         fs,
         sessions_root,
         parent_session_id,
@@ -73,6 +76,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     if child_session_dir.is_dir() && child_project_repo.exists() {
         integrate_chain_base_into_session_worktree_bootstrap(
             git,
+            plumbing,
             fs,
             sessions_root,
             parent_session_id,
@@ -154,6 +158,9 @@ pub struct TelegramWorkflowSpawn {
     pub os_user: String,
     /// The git that branch listings and chain bases are read with, resolved once by the wiring.
     pub git: GitProgram,
+    /// The git plumbing branch listings, chain bases and worktree setups run through, resolved
+    /// once by the wiring beside [`Self::git`].
+    pub plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     /// tddy home data directory (config is the single source of truth).
     pub tddy_data_dir: PathBuf,
     /// When set (e.g. integration tests), read `projects.yaml` from this directory instead of `~/.tddy/projects`.
@@ -469,6 +476,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
 /// reactor because it shells out to `git`.
 pub(super) async fn first_free_suffixed_branch_name_off_reactor(
     git: &GitProgram,
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     repo_root: &Path,
     branch: &str,
 ) -> anyhow::Result<String> {
@@ -476,7 +484,7 @@ pub(super) async fn first_free_suffixed_branch_name_off_reactor(
     let repo_root = repo_root.to_path_buf();
     let branch = branch.to_string();
     tokio::task::spawn_blocking(move || {
-        tddy_core::worktree::first_free_suffixed_branch_name(&git, &repo_root, &branch)
+        plumbing.first_free_suffixed_branch_name(&git, &repo_root, &branch)
     })
     .await
     .map_err(|e| anyhow::anyhow!("suggested branch name join: {e}"))

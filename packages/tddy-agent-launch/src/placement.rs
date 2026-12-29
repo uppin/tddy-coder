@@ -203,6 +203,7 @@ pub(crate) fn managed_recipe_for(
             Some(
                 tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
                     git,
+                    std::sync::Arc::new(tddy_git::GitCli),
                     req.recipe.trim(),
                     fs.clone(),
                 )

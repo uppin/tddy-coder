@@ -419,6 +419,7 @@ pub(crate) fn main_branch_ref_of(
 ) -> Result<String, Status> {
     tddy_projects::project_storage::effective_integration_base_ref_for_project(
         git,
+        &tddy_git::GitCli,
         fs,
         projects_dir,
         &project.project_id,

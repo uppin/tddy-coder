@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use tddy_git_api::api::GitPlumbing as _;
 
 use crate::work_queue_parent;
 use tddy_session_split::service_util;
@@ -331,7 +332,7 @@ impl LaunchSessions {
             self.config.spawn_worker_request_timeout(),
             "StartSession: first free suffixed branch name",
             move || {
-                Ok(tddy_core::worktree::first_free_suffixed_branch_name(
+                Ok(tddy_git::GitCli.first_free_suffixed_branch_name(
                     &git,
                     &repo_root,
                     &branch_for_suggestion,

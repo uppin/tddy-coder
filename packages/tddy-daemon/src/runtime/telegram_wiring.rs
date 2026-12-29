@@ -181,6 +181,7 @@ pub(super) fn build_telegram(
             spawn_backend: options.spawn_backend.clone(),
             os_user: user.clone(),
             git,
+            plumbing: std::sync::Arc::new(tddy_git::GitCli),
             tddy_data_dir: tddy_data_dir.to_path_buf(),
             projects_dir_override: None,
             telegram_hooks: Some(hooks.clone()),

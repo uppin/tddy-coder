@@ -12,9 +12,10 @@ use std::path::Path;
 use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset, ChangesetState};
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{
-    resolve_default_integration_base_ref, resolve_persisted_worktree_integration_base_for_session,
-    setup_worktree_for_session_with_optional_chain_base, validate_chain_pr_integration_base_ref,
+    resolve_persisted_worktree_integration_base_for_session,
+    setup_worktree_for_session_with_optional_chain_base,
 };
+use tddy_git_api::api::GitPlumbing as _;
 
 /// A directory of this run's own, removed on drop: runs of one test at once must not share a fixture.
 fn temp_dir(label: &str) -> tempfile::TempDir {
@@ -104,12 +105,12 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
     write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] x\n").unwrap();
 
-    let expected_base =
-        resolve_default_integration_base_ref(&tddy_workspace_bins::git_stub::git_program(), &repo)
-            .unwrap();
+    let expected_base = tddy_git::GitCli
+        .resolve_default_integration_base_ref(&tddy_workspace_bins::git_stub::git_program(), &repo)
+        .unwrap();
 
     let path_optional = setup_worktree_for_session_with_optional_chain_base(
-        &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
         &session_dir,
@@ -162,7 +163,7 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let wt = setup_worktree_for_session_with_optional_chain_base(
-        &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
         &session_dir,
@@ -211,7 +212,7 @@ fn chain_pr_changeset_persists_worktree_base_choice() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     setup_worktree_for_session_with_optional_chain_base(
-        &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
         &session_dir,
@@ -242,11 +243,11 @@ fn chain_pr_invalid_base_ref_rejected() {
 
     // Then
     assert!(
-        validate_chain_pr_integration_base_ref("origin/feature/foo").is_ok(),
+        tddy_git_api::api::validate_chain_pr_integration_base_ref("origin/feature/foo").is_ok(),
         "chain PRs require multi-segment origin refs"
     );
     assert!(
-        validate_chain_pr_integration_base_ref("").is_err(),
+        tddy_git_api::api::validate_chain_pr_integration_base_ref("").is_err(),
         "empty ref must be rejected"
     );
 }
@@ -270,15 +271,15 @@ fn chain_pr_resume_uses_persisted_base() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let resolved = resolve_persisted_worktree_integration_base_for_session(
-        &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &session_dir,
         &repo,
     )
     .expect("resume must resolve persisted integration base");
-    let default =
-        resolve_default_integration_base_ref(&tddy_workspace_bins::git_stub::git_program(), &repo)
-            .unwrap();
+    let default = tddy_git::GitCli
+        .resolve_default_integration_base_ref(&tddy_workspace_bins::git_stub::git_program(), &repo)
+        .unwrap();
 
     // Then
     assert_ne!(

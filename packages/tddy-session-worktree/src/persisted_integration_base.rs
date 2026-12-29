@@ -1,7 +1,7 @@
 //! The integration base a session persisted, which resume and follow-up worktree operations reuse.
 
 use std::path::Path;
-use tddy_git::{resolve_default_integration_base_ref_with_ssh_env, GitRemoteSshEnv};
+use tddy_git_api::api::{GitPlumbing, GitRemoteSshEnv};
 use tddy_git_exec_contract::GitProgram;
 
 use crate::store::read_changeset_on;
@@ -9,15 +9,17 @@ use crate::store::read_changeset_on;
 /// Resolves which integration base ref resume / follow-up worktree operations must use for this session.
 ///
 /// Prefers persisted [`crate::changeset::Changeset::effective_worktree_integration_base_ref`], then
-/// [`crate::changeset::Changeset::worktree_integration_base_ref`], otherwise [`tddy_git::resolve_default_integration_base_ref`].
+/// [`crate::changeset::Changeset::worktree_integration_base_ref`], otherwise the plumbing's default integration base resolution.
 pub fn resolve_persisted_worktree_integration_base_for_session(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     repo_root: &Path,
 ) -> Result<String, String> {
     resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
         git,
+        plumbing,
         fs,
         session_dir,
         repo_root,
@@ -29,6 +31,7 @@ pub fn resolve_persisted_worktree_integration_base_for_session(
 /// used when it must fetch to resolve the default base.
 pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     repo_root: &Path,
@@ -54,7 +57,8 @@ pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
         );
         return Ok(user.clone());
     }
-    let resolved = resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
+    let resolved =
+        plumbing.resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
     log::debug!(
         "resolve_persisted_worktree_integration_base_for_session: no persisted base; resolved default={}",
         resolved

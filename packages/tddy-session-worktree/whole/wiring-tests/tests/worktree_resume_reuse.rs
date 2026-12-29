@@ -97,6 +97,7 @@ selected_branch_to_work_on: main
 
     let wt_first = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -113,6 +114,7 @@ selected_branch_to_work_on: main
     // When
     let wt_second = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,

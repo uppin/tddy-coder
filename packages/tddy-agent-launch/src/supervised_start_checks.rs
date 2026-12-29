@@ -333,6 +333,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
     }
     tddy_core::resolve_chain_base_ref_off_worker(
         git.clone(),
+        std::sync::Arc::new(tddy_git::GitCli),
         fs.clone(),
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),

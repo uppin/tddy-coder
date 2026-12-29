@@ -295,6 +295,7 @@ mod tests {
         fn effective_remote_name_for_project(
             &self,
             _git: &tddy_projects_api::api::GitProgram,
+            _plumbing: &dyn tddy_git_api::api::GitPlumbing,
             _projects_dir: &std::path::Path,
             _project_id: &str,
             _repo_root: &std::path::Path,

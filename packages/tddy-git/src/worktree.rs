@@ -5,10 +5,9 @@ use tddy_git_exec_contract::GitProgram;
 
 use crate::rev::{git_head_branch_name, git_rev_parse, git_rev_parse_abbrev_ref};
 
-/// Path to the worktrees directory under repo root.
-pub fn worktree_dir(repo_root: &Path) -> PathBuf {
-    repo_root.join(".worktrees")
-}
+pub use tddy_git_api::api::{
+    home_checkout_session_id, is_home_checkout, worktree_dir, WorktreeInfo,
+};
 
 /// Create a new git worktree. Returns the absolute path to the worktree.
 ///
@@ -155,54 +154,6 @@ fn registered_worktree_paths(git: &GitProgram, repo_root: &Path) -> Result<Vec<P
         paths.push(PathBuf::from(rest.trim()));
     }
     Ok(paths)
-}
-
-/// The path segments of `path` after its `.worktrees` component: `Some` with the project segment
-/// and the components after it when the path names something under a `.worktrees/<project>/` area,
-/// `None` otherwise.
-fn segments_under_a_worktrees_project(
-    path: &Path,
-) -> Option<(std::ffi::OsString, std::path::Components<'_>)> {
-    let mut components = path.components();
-    while let Some(component) = components.next() {
-        if component.as_os_str() == ".worktrees" {
-            let project = components.next()?;
-            return Some((project.as_os_str().to_os_string(), components));
-        }
-    }
-    None
-}
-
-/// Whether `path` sits inside a project's home area — a session's own detached checkout at
-/// `<repo>/.worktrees/<project>/homes/<session_id>`, or the legacy shared `<repo>/.worktrees/
-/// <project>/home`. A home checkout belongs to the session it was cut for, so branch resolution
-/// never returns one and a start never places another session in it.
-pub fn is_home_checkout(path: &Path) -> bool {
-    let Some((_, mut after_project)) = segments_under_a_worktrees_project(path) else {
-        return false;
-    };
-    let Some(area) = after_project.next() else {
-        return false;
-    };
-    match area.as_os_str().to_str() {
-        Some("homes") => after_project.next().is_some(),
-        Some("home") => true,
-        _ => false,
-    }
-}
-
-/// The id of the session whose own home checkout `path` is (`…/.worktrees/<project>/homes/
-/// <session_id>`), `None` for the legacy shared home (`…/home`) and for anything that is not a
-/// home checkout.
-pub fn home_checkout_session_id(path: &Path) -> Option<String> {
-    let (_, mut after_project) = segments_under_a_worktrees_project(path)?;
-    let area = after_project.next()?;
-    if area.as_os_str() != "homes" {
-        return None;
-    }
-    after_project
-        .next()
-        .map(|id| id.as_os_str().to_string_lossy().into_owned())
 }
 
 /// Finds a worktree to reuse for `branch_ref`:
@@ -510,13 +461,6 @@ pub fn remove_worktree_on(
         }
     }
     Ok(())
-}
-
-/// Info about an existing worktree.
-#[derive(Debug, Clone)]
-pub struct WorktreeInfo {
-    pub path: PathBuf,
-    pub branch: Option<String>,
 }
 
 /// List worktrees under the repo. Returns the main worktree and any linked worktrees.

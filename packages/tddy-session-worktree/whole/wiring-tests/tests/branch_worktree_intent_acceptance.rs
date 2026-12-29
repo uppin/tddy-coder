@@ -6,9 +6,8 @@ use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset_api::api::changeset::Changeset;
 use tddy_changeset_api::api::store::write_changeset_on;
-use tddy_session_worktree::worktree::{
-    create_worktree_on, setup_worktree_for_session_with_integration_base,
-};
+use tddy_git_api::api::GitPlumbing as _;
+use tddy_session_worktree::worktree::setup_worktree_for_session_with_integration_base;
 
 fn scratch(label: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!(
@@ -88,26 +87,28 @@ fn worktree_reuse_confirmation_required_when_path_exists() {
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     init_repo_with_main(&repo);
-    let _first = create_worktree_on(
-        &git_program(),
-        &tddy_fs_testing::DiskFs,
-        &repo,
-        "dup",
-        "feature/dup",
-        Some("origin/main"),
-    )
-    .expect("first add");
+    let _first = tddy_git::GitCli
+        .create_worktree_on(
+            &git_program(),
+            &tddy_fs_testing::DiskFs,
+            &repo,
+            "dup",
+            "feature/dup",
+            Some("origin/main"),
+        )
+        .expect("first add");
 
     // When
-    let err = create_worktree_on(
-        &git_program(),
-        &tddy_fs_testing::DiskFs,
-        &repo,
-        "dup",
-        "feature/other",
-        Some("origin/main"),
-    )
-    .unwrap_err();
+    let err = tddy_git::GitCli
+        .create_worktree_on(
+            &git_program(),
+            &tddy_fs_testing::DiskFs,
+            &repo,
+            "dup",
+            "feature/other",
+            Some("origin/main"),
+        )
+        .unwrap_err();
     let _ = fs::remove_dir_all(&base);
 
     // Then
@@ -156,6 +157,7 @@ new_branch_name: feature/custom-from-intent
     // When
     let wt = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -216,6 +218,7 @@ selected_branch_to_work_on: main
     // When
     let wt = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -239,7 +242,7 @@ selected_branch_to_work_on: main
 fn elicitation_payload_includes_intent_for_clients() {
     // When / Then
     const REMOTE_PROTO: &str =
-        include_str!("../../tddy-service-interface/proto/tddy/v1/remote.proto");
+        include_str!("../../../tddy-service-interface/proto/tddy/v1/remote.proto");
     assert!(
         REMOTE_PROTO.contains("branch_worktree_intent")
             || REMOTE_PROTO.contains("BranchWorktreeIntent"),

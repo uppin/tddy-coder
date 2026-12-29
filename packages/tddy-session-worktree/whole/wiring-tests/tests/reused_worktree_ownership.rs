@@ -133,6 +133,7 @@ fn a_start_reusing_an_existing_worktree_records_no_worktree_of_its_own() {
     // When the start's worktree is set up
     let placed = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -187,6 +188,7 @@ fn a_start_on_the_chain_base_path_reusing_an_existing_worktree_records_no_worktr
     // When the start's worktree is set up with no chain base named
     let placed = setup_worktree_for_session_with_optional_chain_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -233,6 +235,7 @@ fn a_worktree_the_setup_cuts_is_recorded_as_the_sessions_own() {
     // When the start's worktree is set up
     let cut = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,

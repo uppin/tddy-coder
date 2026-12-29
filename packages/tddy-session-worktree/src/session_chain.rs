@@ -10,8 +10,8 @@ use tddy_git_exec_contract::GitProgram;
 use crate::session_lifecycle::unified_session_dir_path;
 use crate::store::read_changeset_on;
 use crate::store::WorkQueueGraph;
-use crate::worktree::{detect_default_remote_name, validate_chain_pr_integration_base_ref};
 use crate::WorkflowError;
+use tddy_git_api::api::{validate_chain_pr_integration_base_ref, GitPlumbing};
 
 const NO_BRANCH_CHAIN_MSG: &str = "PRD acceptance copy: parent session must record a branch before chaining (operators: push or persist branch name)";
 
@@ -24,6 +24,7 @@ const NO_REPO_PATH_CHAIN_MSG: &str = "Parent session changeset must record repo_
 /// **`child_project_repo`**, and returns the canonical remote-tracking ref string.
 pub fn resolve_chain_integration_base_ref_from_parent_session_on(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     sessions_root: &Path,
     parent_session_id: &str,
@@ -87,8 +88,9 @@ pub fn resolve_chain_integration_base_ref_from_parent_session_on(
     // The remote is the child project's default — detected from the main worktree's upstream, with
     // `origin` only as the last-resort fallback. The parent's persisted branch name is local (no
     // remote prefix), so the remote-tracking ref the child bases off is `<remote>/<trimmed>`.
-    let remote =
-        detect_default_remote_name(git, child_project_repo).unwrap_or_else(|| "origin".to_string());
+    let remote = plumbing
+        .detect_default_remote_name(git, child_project_repo)
+        .unwrap_or_else(|| "origin".to_string());
     let origin_ref = format!("{remote}/{trimmed}");
     validate_chain_pr_integration_base_ref(&origin_ref).map_err(WorkflowError::PlanDirInvalid)?;
 
@@ -203,6 +205,7 @@ pub fn work_item_for_spawn(
 /// branch, and nothing would say so.
 pub fn resolve_chain_base_ref(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
@@ -223,7 +226,8 @@ pub fn resolve_chain_base_ref(
         ) else {
             return Ok(None);
         };
-        let default_base = crate::resolve_default_integration_base_ref(git, repo_root)
+        let default_base = plumbing
+            .resolve_default_integration_base_ref(git, repo_root)
             .map_err(|e| format!("could not resolve default branch for pr-stack node: {e}"))?;
         let base = stack
             .base_ref_for_spawn(&node_id, &default_base)
@@ -232,6 +236,7 @@ pub fn resolve_chain_base_ref(
     }
     resolve_chain_integration_base_ref_from_parent_session_on(
         git,
+        plumbing,
         &*fs,
         sessions_base,
         sp,
@@ -320,6 +325,7 @@ pub struct SpawnedBranch<'a> {
 /// persisted `worktree_integration_base_ref` when both are present.
 pub fn resolve_chain_base_for_session_spawn(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
@@ -334,6 +340,7 @@ pub fn resolve_chain_base_for_session_spawn(
     if let Some(sp) = work_queue_parent {
         return resolve_chain_base_ref(
             git,
+            plumbing,
             std::sync::Arc::clone(&fs),
             sessions_base,
             Some(sp),
@@ -373,6 +380,7 @@ pub fn spawn_chain_child_worktree(
 /// `sessions_root` and `parent_session_id` are retained for logging and future validation hooks.
 pub fn integrate_chain_base_into_session_worktree_bootstrap(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     sessions_root: &Path,
     parent_session_id: &str,
@@ -393,6 +401,7 @@ pub fn integrate_chain_base_into_session_worktree_bootstrap(
 
     crate::setup_worktree_for_session_with_optional_chain_base(
         git,
+        plumbing,
         fs,
         child_project_repo,
         child_session_dir,
@@ -405,173 +414,4 @@ pub fn integrate_chain_base_into_session_worktree_bootstrap(
         child_session_dir.display()
     );
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::changeset::{Changeset, ChangesetState};
-    use crate::session_lifecycle::unified_session_dir_path;
-    use crate::store::write_changeset_on;
-    use std::fs;
-    use tddy_workflow::ids::WorkflowState;
-    use tddy_workspace_bins::git_stub::git_program;
-
-    fn tmp_sessions_parent_with_branch(
-        label: &str,
-        branch: Option<&str>,
-    ) -> (std::path::PathBuf, String, std::path::PathBuf) {
-        let base = std::env::temp_dir().join(format!(
-            "tddy-session-chain-unit-{}-{}-{}",
-            label.replace('/', "_"),
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
-        let _ = fs::remove_dir_all(&base);
-        let repo = base.join("repo");
-        fs::create_dir_all(&repo).unwrap();
-        let repo_canon = repo.canonicalize().unwrap();
-        let parent_id = "018faaaa-bbbb-7ccc-ddee-00000000aa01";
-        let sessions_home = base.join("sessions-home");
-        let parent_dir = unified_session_dir_path(&sessions_home, parent_id);
-        fs::create_dir_all(&parent_dir).unwrap();
-        let mut cs = Changeset {
-            name: Some("unit-parent".into()),
-            repo_path: Some(repo_canon.to_string_lossy().into_owned()),
-            state: ChangesetState {
-                current: WorkflowState::new("Planned"),
-                ..Changeset::default().state
-            },
-            ..Changeset::default()
-        };
-        if let Some(b) = branch {
-            cs.branch_suggestion = Some(b.to_string());
-        }
-        write_changeset_on(&tddy_fs_testing::DiskFs, &parent_dir, &cs).unwrap();
-        (sessions_home, parent_id.to_string(), repo_canon)
-    }
-
-    fn git(repo: &Path, args: &[&str]) {
-        let o = tddy_workspace_bins::git_stub::command()
-            .args(args)
-            .current_dir(repo)
-            .output()
-            .unwrap();
-        assert!(
-            o.status.success(),
-            "git {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&o.stderr)
-        );
-    }
-
-    fn init_repo_with_origin_feature_x(repo: &Path) {
-        fs::create_dir_all(repo).unwrap();
-        git(repo, &["init"]);
-        git(repo, &["config", "user.email", "test@test.com"]);
-        git(repo, &["config", "user.name", "Test"]);
-        fs::write(repo.join("README"), "initial").unwrap();
-        git(repo, &["add", "README"]);
-        git(repo, &["commit", "-m", "initial"]);
-        git(repo, &["branch", "-M", "master"]);
-        git(repo, &["remote", "add", "origin", repo.to_str().unwrap()]);
-        git(repo, &["push", "-u", "origin", "master"]);
-        git(repo, &["checkout", "-b", "feature/x"]);
-        fs::write(repo.join("feat"), "x").unwrap();
-        git(repo, &["add", "feat"]);
-        git(repo, &["commit", "-m", "feat"]);
-        git(repo, &["push", "-u", "origin", "feature/x"]);
-        git(repo, &["checkout", "master"]);
-    }
-
-    /// Granular RED: success path must return `Ok` once the PlanDirInvalid gate is removed.
-    #[test]
-    fn unit_resolve_chain_returns_ok_when_parent_has_branch_and_matching_repo() {
-        // Given
-        let (sessions_home, parent_id, repo) =
-            tmp_sessions_parent_with_branch("ok", Some("feature/u1"));
-
-        // When
-        let got = resolve_chain_integration_base_ref_from_parent_session_on(
-            &git_program(),
-            &tddy_fs_testing::DiskFs,
-            &sessions_home,
-            &parent_id,
-            &repo,
-        );
-        let _ = fs::remove_dir_all(sessions_home.parent().unwrap());
-
-        // Then
-        assert_eq!(
-            got.expect("resolver must return Ok(origin/...) for valid parent branch + repo"),
-            "origin/feature/u1"
-        );
-    }
-
-    /// Granular RED: operator-facing copy for missing branch (matches integration acceptance).
-    #[test]
-    fn unit_resolve_chain_no_branch_includes_prd_acceptance_message() {
-        // Given
-        let (sessions_home, parent_id, repo) = tmp_sessions_parent_with_branch("no-branch", None);
-
-        // When
-        let err = resolve_chain_integration_base_ref_from_parent_session_on(
-            &git_program(),
-            &tddy_fs_testing::DiskFs,
-            &sessions_home,
-            &parent_id,
-            &repo,
-        )
-        .expect_err("missing branch must error");
-        let msg = err.to_string();
-        let _ = fs::remove_dir_all(sessions_home.parent().unwrap());
-
-        // Then
-        assert!(
-            msg.contains(
-                "PRD acceptance copy: parent session must record a branch before chaining (operators: push or persist branch name)"
-            ),
-            "unexpected message: {msg}"
-        );
-    }
-
-    /// Worktree bootstrap integration delegates to `setup_worktree_for_session_with_optional_chain_base`.
-    #[test]
-    fn unit_integrate_chain_bootstrap_skeleton_succeeds() {
-        // Given
-        let base =
-            std::env::temp_dir().join(format!("tddy-chain-integ-skel-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(&base).unwrap();
-        let repo = base.join("repo");
-        init_repo_with_origin_feature_x(&repo);
-        let repo_canon = repo.canonicalize().unwrap();
-
-        let child_session_dir = base.join("sessions").join("child-session-001");
-        fs::create_dir_all(&child_session_dir).unwrap();
-        let cs = Changeset {
-            name: Some("chain-child".into()),
-            worktree_suggestion: Some("chain-child-wt".into()),
-            branch_suggestion: Some("feature/child-from-chain".into()),
-            ..Changeset::default()
-        };
-        write_changeset_on(&tddy_fs_testing::DiskFs, &child_session_dir, &cs).unwrap();
-
-        // When / Then
-        integrate_chain_base_into_session_worktree_bootstrap(
-            &git_program(),
-            &tddy_fs_testing::DiskFs,
-            base.join("sessions-home").as_path(),
-            "parent-sid",
-            &child_session_dir,
-            &repo_canon,
-            "origin/feature/x",
-        )
-        .expect("integrate_chain_base_into_session_worktree_bootstrap must succeed with valid git fixture");
-
-        let _ = fs::remove_dir_all(&base);
-    }
 }

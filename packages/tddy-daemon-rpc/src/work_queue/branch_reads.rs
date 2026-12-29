@@ -8,6 +8,7 @@ use super::branch_legs::worktree_leg;
 use super::project_stacks::work_queue_target;
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use std::path::PathBuf;
+use tddy_git_api::api::GitPlumbing as _;
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request, Response, Status};
 use tddy_service::proto::types::BranchSession;
@@ -199,7 +200,7 @@ impl WorkQueueRpcHandler {
                     Ok(
                         match repo_root.as_deref().and_then(|root| {
                             let git = tddy_git_exec::resolved_git_program().ok()?;
-                            tddy_core::worktree::remote_branch_ref_sha(&git, root, &remote_branch)
+                            crate::git_plumbing().remote_branch_ref_sha(&git, root, &remote_branch)
                         }) {
                             Some(sha) => BranchRemote { exists: true, sha },
                             None => BranchRemote::default(),
@@ -296,6 +297,7 @@ impl WorkQueueRpcHandler {
 
         let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            crate::git_plumbing(),
             std::sync::Arc::clone(&self.fs),
             sessions_base,
             Some(work_queue_parent.to_string()),

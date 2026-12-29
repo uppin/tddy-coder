@@ -1,7 +1,7 @@
 //! Remotes: `GIT_SSH_COMMAND`, fetch and push, default-remote detection, integration-base
 //! resolution, and remote-branch listing.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use tddy_git_exec_contract::GitProgram;
@@ -9,19 +9,9 @@ use tddy_git_exec_contract::GitProgram;
 use crate::refs::{validate_chain_pr_integration_base_ref, validate_integration_base_ref};
 use crate::remote_process::run_bounded_remote_git;
 
-/// Last-resort remote-tracking ref used for integration worktrees when no remote can be detected
-/// from the main worktree's upstream and the project registry does not specify `remote_name` or
-/// `main_branch_ref`.
-///
-/// `origin/master` preserves the historical hardcoded contract for the worst case (no upstream, no
-/// project config). Every other path resolves the remote name from the main worktree's upstream
-/// tracking branch or the project's stored `remote_name` before falling back here.
-pub const FALLBACK_DEFAULT_INTEGRATION_BASE_REF: &str = "origin/master";
-
-/// Legacy alias for [`FALLBACK_DEFAULT_INTEGRATION_BASE_REF`]; kept for callers that documented the
-/// old name.
-#[deprecated(note = "use FALLBACK_DEFAULT_INTEGRATION_BASE_REF")]
-pub const DOCUMENTED_DEFAULT_INTEGRATION_BASE_REF: &str = FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
+pub use tddy_git_api::api::{
+    DOCUMENTED_DEFAULT_INTEGRATION_BASE_REF, FALLBACK_DEFAULT_INTEGRATION_BASE_REF,
+};
 
 /// Optional `GIT_SSH_COMMAND` applied to git subprocesses that contact a remote. Set once at daemon
 /// startup from `DaemonConfig::git.ssh_command`. `None` (the default) inherits the ambient
@@ -49,37 +39,7 @@ pub fn batch_mode_ssh_command(configured: Option<&str>) -> String {
     }
 }
 
-/// The ssh environment a daemon-run git operation contacts its remote with, once the key it
-/// needs has been settled into an agent (`#key-unlock`): the agent's socket, reached in batch
-/// mode. `ambient` — no socket named — is every operation that has not settled a key: it keeps
-/// inheriting the caller's environment exactly as before, including the configured
-/// `GIT_SSH_COMMAND` untouched.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct GitRemoteSshEnv {
-    agent_socket: Option<PathBuf>,
-}
-
-impl GitRemoteSshEnv {
-    /// No settled agent: inherit the caller's environment.
-    #[must_use]
-    pub fn ambient() -> Self {
-        Self { agent_socket: None }
-    }
-
-    /// Reach the remote through the ssh-agent at `socket`, in batch mode.
-    #[must_use]
-    pub fn with_agent_socket(socket: impl Into<PathBuf>) -> Self {
-        Self {
-            agent_socket: Some(socket.into()),
-        }
-    }
-
-    /// The agent socket this environment names, when it names one.
-    #[must_use]
-    pub fn agent_socket(&self) -> Option<&Path> {
-        self.agent_socket.as_deref()
-    }
-}
+pub use tddy_git_api::api::GitRemoteSshEnv;
 
 /// Builds a `git` command for an operation that contacts a remote (fetch). Applies the configured
 /// `GIT_SSH_COMMAND` (if any) and hardens the process against interactive hangs: stdin is closed and

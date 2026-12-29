@@ -14,6 +14,7 @@ tddy_rust_crate(
         "//packages/tddy-discovery/roster-seed:tddy-discovery-roster-seed",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git",
+        "//packages/tddy-git/api:api",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-host-service",

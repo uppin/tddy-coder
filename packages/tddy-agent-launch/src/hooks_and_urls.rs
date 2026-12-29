@@ -29,7 +29,7 @@ pub fn effective_spawn_branch<'a>(
 ) -> &'a str {
     match branch_worktree_intent.trim() {
         "work_on_selected_branch" => {
-            tddy_core::worktree::local_branch_name_for_remote(selected_branch_to_work_on, remote)
+            tddy_git_api::api::local_branch_name_for_remote(selected_branch_to_work_on, remote)
         }
         _ => new_branch_name.trim(),
     }

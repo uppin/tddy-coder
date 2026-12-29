@@ -46,6 +46,7 @@ tddy-host-service = { path = "../tddy-host-service" }
 clap = { version = "4", features = ["derive"] }
 crossterm = "0.29"
 tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git = { path = "../tddy-git" }
 tddy-tui = { path = "../tddy-tui" }
 tddy-tui-testkit = { path = "../tddy-tui-testkit" }
 tddy-coder = { path = "../tddy-coder" }

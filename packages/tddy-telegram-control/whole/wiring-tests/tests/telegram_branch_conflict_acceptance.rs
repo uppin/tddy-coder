@@ -139,6 +139,7 @@ fn build_harness(
         spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         os_user: "testuser".to_string(),
         git: tddy_workspace_bins::git_stub::git_program(),
+        plumbing: std::sync::Arc::new(tddy_git::GitCli),
         tddy_data_dir: sessions_base.clone(),
         projects_dir_override: Some(projects_dir),
         telegram_hooks: None,

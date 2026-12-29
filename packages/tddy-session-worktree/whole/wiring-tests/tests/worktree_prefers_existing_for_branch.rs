@@ -139,6 +139,7 @@ selected_branch_to_work_on: origin/feature/oauth-test
     // When
     let wt = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -243,6 +244,7 @@ selected_branch_to_work_on: origin/feature/oauth-chain
     // When
     let wt = setup_worktree_for_session_with_optional_chain_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,

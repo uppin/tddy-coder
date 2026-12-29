@@ -27,6 +27,7 @@ async fn plan_task_retries_with_remediation_then_succeeds_on_second_invoke() {
         backend.clone(),
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         )),
         tddy_fs_testing::disk_fs(),
@@ -78,6 +79,7 @@ async fn plan_task_fails_after_eight_invokes_without_submit() {
         backend.clone(),
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         )),
         tddy_fs_testing::disk_fs(),

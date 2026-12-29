@@ -20,8 +20,8 @@ use tddy_core::changeset::{
     read_changeset_on, write_changeset_on, BranchWorktreeIntent, Changeset,
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
 use tddy_daemon_kernel::config::{AllowedAgent, DaemonConfig};
+use tddy_git_api::api::FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
 use tddy_projects_api::api::ProjectData;
 use tddy_telegram_control::telegram_session_control::{
     map_elicitation_callback_to_presenter_input, parent_candidates_page_for_chain_picker,
@@ -85,6 +85,7 @@ fn harness_with_workflow_projects(
         spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         os_user: "n/a".to_string(),
         git: tddy_workspace_bins::git_stub::git_program(),
+        plumbing: std::sync::Arc::new(tddy_git::GitCli),
         tddy_data_dir: sessions_base.clone(),
         projects_dir_override: Some(projects_dir),
         telegram_hooks: None,
@@ -1403,6 +1404,7 @@ fn harness_with_workflow_projects_and_agents(
         spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         os_user: "n/a".to_string(),
         git: tddy_workspace_bins::git_stub::git_program(),
+        plumbing: std::sync::Arc::new(tddy_git::GitCli),
         tddy_data_dir: sessions_base.clone(),
         projects_dir_override: Some(projects_dir),
         telegram_hooks: None,

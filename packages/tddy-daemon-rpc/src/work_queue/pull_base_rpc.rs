@@ -7,6 +7,7 @@
 use super::branch_legs::{base_sync_unavailable, base_sync_view, worktree_leg};
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
+use tddy_git_api::api::GitPlumbing as _;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::types::BranchSession;
 use tddy_service::proto::work_queue::{PullBaseIntoBranchRequest, PullBaseIntoBranchResponse};
@@ -129,7 +130,8 @@ impl WorkQueueRpcHandler {
                     &resolution_branch,
                 ))?;
                 let git = tddy_git_exec::resolved_git_program()?;
-                let remote = match tddy_core::worktree::remote_branch_ref_sha(
+                let plumbing = crate::git_plumbing();
+                let remote = match plumbing.remote_branch_ref_sha(
                     &git,
                     &resolution_repo_root,
                     &resolution_branch,
@@ -143,6 +145,7 @@ impl WorkQueueRpcHandler {
                 let base_sync = Some(
                     match tddy_core::base_sync::branch_base_sync(
                         &git,
+                        plumbing.as_ref(),
                         &resolution_repo_root,
                         &resolution_branch,
                         &resolution_base_branch,

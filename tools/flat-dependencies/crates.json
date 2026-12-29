@@ -379,6 +379,11 @@
       "class": "deep_module",
       "note": "Pure git plumbing: worktrees, branches, refs and remotes"
     },
+    "tddy-git-testing": {
+      "path": "packages/tddy-git/testing",
+      "class": "library_for_tests",
+      "note": "Test doubles of the GitPlumbing port: NoGitPlumbing, a plumbing no call is expected on (part of tddy-git)"
+    },
     "tddy-git-clone": {
       "path": "packages/tddy-git-clone",
       "class": "wiring",
@@ -824,6 +829,11 @@
       "class": "deep_module",
       "note": "Reaching a session's daemon from inside it: transport detection and tool dispatch over sandbox IPC, daemon HTTP or LiveKit RPC"
     },
+    "tddy-session-worktree-whole-wiring-tests": {
+      "path": "packages/tddy-session-worktree/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-session-worktree that run the real git plumbing (no product code)"
+    },
     "tddy-session-worktree": {
       "path": "packages/tddy-session-worktree",
       "class": "deep_module",
@@ -934,6 +944,11 @@
       "class": "deep_module",
       "note": "Telegram session control, notifications and elicitation, extracted from tddy-daemon"
     },
+    "tddy-telegram-control-whole-wiring-tests": {
+      "path": "packages/tddy-telegram-control/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-telegram-control that run the real git plumbing (no product code)"
+    },
     "tddy-telegram-control": {
       "path": "packages/tddy-telegram-control",
       "class": "deep_module",
@@ -1043,6 +1058,11 @@
       "path": "packages/tddy-workflow-engine",
       "class": "deep_module",
       "note": "The workflow engine: runs a recipe's goal graph against a coding backend and resumes sessions"
+    },
+    "tddy-workflow-recipes-whole-wiring-tests": {
+      "path": "packages/tddy-workflow-recipes/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-workflow-recipes that run the real git plumbing (no product code)"
     },
     "tddy-workflow-recipes": {
       "path": "packages/tddy-workflow-recipes",

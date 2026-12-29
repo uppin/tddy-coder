@@ -69,7 +69,45 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
 
-## Executor status (2026-12-29, blocked on #1572)
+## Executor status (2026-12-29, implemented on top of #1572; validation pending CI)
+
+**Plan steps 2–6 implemented; not wrapped.** The branch was rebased by hand onto
+`origin/master` `255b1bbfa` (#1581; #1572 merged at `c620353e5`), so the
+`GitPlumbing` port exists. Local checks only (no Bazel/cargo build or test, per the
+executor brief): `rustfmt --edition 2021 --check` clean on every changed `.rs`,
+`git diff --check` clean, `./dev bun scripts/cargo-lock.ts` clean, BUILD duplicate
+scan (per-list duplicates and `deps`∩`dev_deps`) clean, `tomllib` parse of every
+changed manifest clean. Scoped Bazel builds/tests and the guard are CI's to run —
+`#forcebuild` withheld for the orchestrator to stagger — so `/pr-wrap` is NOT done
+and this WIP file stays until CI is green.
+
+What landed:
+
+- `tddy-git/api`: `GitPlumbing` extended with the fetch/resolve/push/worktree/branch
+  methods session-worktree called (implemented on `GitCli` over the existing free
+  functions); the pure rules (`local_branch_name`, the two validators, `slugify`,
+  `worktree_dir`, `is_home_checkout`, `home_checkout_session_id`, the
+  `FALLBACK`/`DOCUMENTED` consts) and the value types (`GitRemoteSshEnv`,
+  `WorktreeInfo`) moved into the interface, re-exported by the implementation so
+  every `tddy_git::` path still resolves. New part `tddy-git/testing`
+  (`NoGitPlumbing`, the double for suites whose workflows never reach git).
+- `tddy-session-worktree`: `pub use tddy_git::*` deleted; entry points take
+  `&dyn GitPlumbing` (the off-worker takes `Arc<dyn GitPlumbing>`); `BUILD`/`Cargo`
+  now name `//packages/tddy-git/api:api` only, which cuts row P341 (the row file
+  was already deleted in pass 2). Real-git suites moved to
+  `whole/wiring-tests` (new part, with the two in-crate test modules recreated
+  there); the crate keeps `fs_port` and the spawn guard.
+- Consumers repointed: `tddy-core` facade paths for git items removed with the
+  re-export; daemon-rpc (through its `git_plumbing()`), agent-launch, session-split,
+  telegram-control (spawn/pickers; its real-git suites moved to a new
+  `whole/wiring-tests` part), projects (registry trait + free fns take the port),
+  worktree-service (port injected beside `git`), workflow-recipes
+  (recipes/hooks carry the port; `bugfix_reproduce_worktree` moved to a new
+  `whole/wiring-tests` part), session-files, daemon/desktop (`set_git_*` now named
+  at `tddy_git::`), and the integration rig. No behaviour change, no new fallback,
+  no new allowlist row.
+
+Historical record of the blocked round follows.
 
 **Blocked — no `.rs` changed.** Every code clause of `## Plan` steps 2–5 needs the
 `GitPlumbing` port to exist first, and it does not exist on this PR's base:
@@ -161,5 +199,5 @@ the remaining ~17 git functions above are the extension Plan step 2 adds.
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
 - [x] Plan step 1: call-site inventory (see `## Executor status` above)
-- [ ] `/green`: implement per `## Plan` steps 2–6, guard green, scoped builds + tests quoted in the PR — **blocked until #1572 lands** (see `## Executor status`)
+- [x] `/green`: implement per `## Plan` steps 2–6 (see `## Executor status`) — guard green and scoped builds + tests still to be quoted from CI (`#forcebuild` withheld for staggering)
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)

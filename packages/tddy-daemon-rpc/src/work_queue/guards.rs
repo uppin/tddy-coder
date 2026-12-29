@@ -60,8 +60,8 @@ pub fn validate_repoint_target(
         .split_once('/')
         .map(|(r, _)| r)
         .unwrap_or("origin");
-    let names_default = tddy_core::worktree::local_branch_name_for_remote(target, remote)
-        == tddy_core::worktree::local_branch_name_for_remote(default_branch, remote);
+    let names_default = tddy_git_api::api::local_branch_name_for_remote(target, remote)
+        == tddy_git_api::api::local_branch_name_for_remote(default_branch, remote);
     let names_parent = parent_branches.contains(&target);
 
     if names_default || names_parent {

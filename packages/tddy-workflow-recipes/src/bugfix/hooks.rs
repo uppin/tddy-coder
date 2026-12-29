@@ -23,6 +23,7 @@ use tddy_core::workflow::{clear_sinks, set_sinks};
 /// Hooks for [`super::BugfixRecipe`]. Emits goal/state events and provides an agent output sink.
 pub struct BugfixWorkflowHooks {
     git: GitProgram,
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -30,10 +31,16 @@ pub struct BugfixWorkflowHooks {
 impl BugfixWorkflowHooks {
     pub fn new(
         git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         event_tx: Option<mpsc::Sender<WorkflowEvent>>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        Self { git, event_tx, fs }
+        Self {
+            git,
+            plumbing,
+            event_tx,
+            fs,
+        }
     }
 
     fn agent_output_sink_impl(&self) -> Option<AgentOutputSink> {
@@ -196,6 +203,7 @@ impl RunnerHooks for BugfixWorkflowHooks {
                     // in `changeset.yaml` (from `analyze` submit), so reproduce runs against isolated tree.
                     hooks_common::ensure_worktree_for_session(
                         &self.git,
+                        self.plumbing.as_ref(),
                         &*self.fs,
                         session_dir.as_path(),
                         context,

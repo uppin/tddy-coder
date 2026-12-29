@@ -150,6 +150,7 @@ async fn resolving_a_chain_base_off_the_worker_leaves_the_runtime_free_while_its
     let resolving = async {
         let resolved = resolve_chain_base_ref_off_worker(
             git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
             tddy_fs_testing::disk_fs(),
             stack.sessions_base.clone(),
             Some(ORCHESTRATOR.to_string()),

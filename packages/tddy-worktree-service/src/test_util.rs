@@ -83,6 +83,241 @@ impl UserDirs for TestDataDir {
     }
 }
 
+/// A [`GitPlumbing`] for service tests that never restore a session worktree: every method
+/// fails loudly, so a suite that starts exercising one must inject the real plumbing instead.
+pub fn test_plumbing() -> Arc<dyn tddy_git_api::api::GitPlumbing> {
+    struct UnconfiguredPlumbing;
+    impl tddy_git_api::api::GitPlumbing for UnconfiguredPlumbing {
+        fn detect_default_remote_name(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+        ) -> Option<String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn worktree_path_for_branch(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _branch: &str,
+        ) -> Option<std::path::PathBuf> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn checked_out_branch_name(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _worktree_dir: &std::path::Path,
+        ) -> Result<Option<String>, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn run_remote_git(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _dir: &std::path::Path,
+            _args: &[&str],
+            _what: &str,
+        ) -> Result<std::process::Output, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn count_divergence(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _base_sha: &str,
+            _head_sha: &str,
+        ) -> Result<(u32, u32), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn fetch_chain_pr_integration_base_with_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _integration_base_ref: &str,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn fetch_integration_base(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _integration_base_ref: &str,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn fetch_integration_base_with_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _integration_base_ref: &str,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn fetch_origin_master_with_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn fetch_ref_for_workflow_with_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _start_ref: &str,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn fetch_selected_branch_before_checkout_with_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _integration_base_ref: &str,
+            _branch: &str,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn resolve_default_integration_base_ref(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+        ) -> Result<String, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn resolve_default_integration_base_ref_with_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<String, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn resolve_default_integration_base_ref_with_remote(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _preferred_remote: Option<&str>,
+        ) -> Result<String, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn resolve_default_integration_base_ref_with_remote_and_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _preferred_remote: Option<&str>,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<String, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn first_free_suffixed_branch_name(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _branch: &str,
+        ) -> String {
+            unimplemented!("test plumbing not configured")
+        }
+        fn remote_branch_ref_sha(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _branch: &str,
+        ) -> Option<String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn list_recent_remote_branches(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _remote: &str,
+            _limit: usize,
+        ) -> Result<Vec<String>, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn list_recent_remote_branches_skip(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _remote: &str,
+            _skip: usize,
+            _limit: usize,
+        ) -> Result<Vec<String>, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn push_new_branch_to_remote_with_ssh_env(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _worktree_dir: &std::path::Path,
+            _branch: &str,
+            _remote: &str,
+            _ssh_env: &tddy_git_api::api::GitRemoteSshEnv,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn create_worktree_on(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _repo_root: &std::path::Path,
+            _name: &str,
+            _branch: &str,
+            _start_point: Option<&str>,
+        ) -> Result<std::path::PathBuf, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn create_worktree_with_retry(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _repo_root: &std::path::Path,
+            _name: &str,
+            _branch: &str,
+            _start_point: Option<&str>,
+        ) -> Result<(std::path::PathBuf, String), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn add_worktree_for_existing_branch_on(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _repo_root: &std::path::Path,
+            _name: &str,
+            _branch: &str,
+        ) -> Result<std::path::PathBuf, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn try_find_existing_worktree_for_branch_ref(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+            _branch_ref: &str,
+        ) -> Result<Option<std::path::PathBuf>, String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn remove_worktree_on(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _repo_root: &std::path::Path,
+            _worktree_path: &std::path::Path,
+        ) -> Result<(), String> {
+            unimplemented!("test plumbing not configured")
+        }
+        fn list_worktrees(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _repo_root: &std::path::Path,
+        ) -> Result<Vec<tddy_git_api::api::WorktreeInfo>, String> {
+            unimplemented!("test plumbing not configured")
+        }
+    }
+    Arc::new(UnconfiguredPlumbing)
+}
+
 /// A [`WorktreeServiceImpl`] rooted at `tddy_data_dir`, serving `os_user`.
 pub fn test_service(
     git: GitProgram,
@@ -93,6 +328,7 @@ pub fn test_service(
 ) -> WorktreeServiceImpl {
     WorktreeServiceImpl::new(
         git,
+        test_plumbing(),
         test_config_for_os_user(os_user),
         tddy_data_dir,
         test_user_resolver(),

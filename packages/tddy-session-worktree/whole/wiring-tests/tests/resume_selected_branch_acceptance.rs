@@ -10,7 +10,7 @@
 //!
 //! `Changeset.branch` is the field the whole PR-stack recovery is keyed on — `QueryBranch` scans
 //! sessions by it, and a stack node is linked by it — so it has to hold the local branch name, which
-//! is also what [`tddy_session_worktree::worktree::local_branch_name`] resolves.
+//! is also what [`tddy_git_api::api::local_branch_name`] resolves.
 //!
 //! PRD: docs/ft/coder/pr-stack-live-status.md (C1, D2, D3).
 
@@ -127,6 +127,7 @@ fn resuming_a_remote_tracking_branch_checks_out_its_local_branch_rather_than_det
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -151,6 +152,7 @@ fn resuming_a_remote_tracking_branch_records_the_local_branch_on_the_changeset()
     // When
     setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
@@ -176,6 +178,7 @@ fn resuming_an_unprefixed_branch_name_records_that_same_branch() {
     // When
     setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,

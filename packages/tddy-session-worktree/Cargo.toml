@@ -13,8 +13,8 @@ tddy-changeset = { path = "../tddy-changeset" }
 # `WorkflowError`, which every worktree operation reports through — the store's interface; Bazel
 # wires it itself (`api:api`), which is no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }
-# The `git` plumbing the worktree is built on. Depends on no workspace crate.
-tddy-git = { path = "../tddy-git" }
+# The `git` plumbing port the worktree is built on is `tddy-git`'s interface (`api:api`),
+# no Cargo package of its own, so no manifest entry names it; Bazel wires it (`api:api`).
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `spawn_blocking` for the chain-base resolution async handlers await (`#deaf-peer` 1/5).
