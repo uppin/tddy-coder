@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { forbiddenImports } from "../../../scripts/web-package-boundary";
+import * as entryPoint from "./index";
 
 const PACKAGE_DIR = join(import.meta.dir, "..");
 
@@ -28,7 +29,7 @@ describe("tddy-ui-web package boundary", () => {
 
   test("owns the primitives, the theme and the shared hooks", () => {
     // Given
-    const exportsOf = Object.keys(require("../src/index.ts"));
+    const exportsOf = Object.keys(entryPoint);
 
     // Then
     expect(exportsOf).toEqual(
