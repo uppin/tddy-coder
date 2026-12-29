@@ -15,7 +15,6 @@ tddy-sandbox = { path = "../../../tddy-sandbox" }
 tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
 tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
-tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 async-trait = "0.1"
 axum = "0.8"
