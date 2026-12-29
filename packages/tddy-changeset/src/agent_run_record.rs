@@ -50,16 +50,37 @@ pub fn record_agent_ended_on(
         agent_run_on(fs, session_dir),
         Some(AgentRun::Running { .. })
     ) {
-        let mut metadata = crate::session_metadata::read_session_metadata_on(fs, session_dir)
-            .map_err(|error| std::io::Error::other(error.to_string()))?;
-        metadata.updated_at = at.clone();
-        crate::session_metadata::write_session_metadata_on(fs, session_dir, &metadata)
-            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        stamp_updated_at(fs, session_dir, &at)?;
     }
     fs.write(
         &session_dir.join(AGENT_RUN_RECORD),
         format!("ended {at} {outcome}\n").as_bytes(),
     )
+}
+
+/// Stamp `.session.yaml` `updated_at` with the end time `session_dir` records, if it records an
+/// end: for a run whose end was written before its start was, which therefore found no `running`
+/// record to stamp from.
+pub fn stamp_agent_stop_time_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> std::io::Result<()> {
+    match agent_run_on(fs, session_dir) {
+        Some(AgentRun::Ended { at, .. }) => stamp_updated_at(fs, session_dir, &at),
+        Some(AgentRun::Running { .. }) | None => Ok(()),
+    }
+}
+
+fn stamp_updated_at(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    at: &str,
+) -> std::io::Result<()> {
+    let mut metadata = crate::session_metadata::read_session_metadata_on(fs, session_dir)
+        .map_err(|error| std::io::Error::other(error.to_string()))?;
+    metadata.updated_at = at.to_string();
+    crate::session_metadata::write_session_metadata_on(fs, session_dir, &metadata)
+        .map_err(|error| std::io::Error::other(error.to_string()))
 }
 
 /// What `session_dir` records of its agent's run; `None` when it holds no record (a session

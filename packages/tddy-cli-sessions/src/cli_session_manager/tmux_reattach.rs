@@ -145,6 +145,8 @@ pub(crate) struct DetachWatch {
     /// Where an agent end is announced — read by both announcing sites: a main ending with its
     /// agent (`main_ended`) and a detached agent whose tmux session is gone (`start`).
     agent_ends: super::agent_end::AgentEndSender,
+    /// The manager's announcement order, which each end takes a number from when observed.
+    pub(super) agent_seq: super::agent_end::AgentSequence,
     /// The control leases, so an ended agent's session is left uncontrolled.
     control: super::ControlRegistry,
 }
@@ -286,9 +288,11 @@ impl DetachWatch {
         if self.terminal_id != MAIN_TERMINAL_ID {
             return;
         }
+        let seq = self.agent_seq.next();
         self.drop_agent_state(session_id).await;
         // Nothing saw the agent's process exit, so its end has no code.
         let _ = self.agent_ends.send(super::AgentEnd {
+            seq,
             session_id: session_id.to_string(),
             os_user: Some(os_user.to_string()),
             outcome: "exit code unknown".to_string(),
@@ -453,6 +457,7 @@ impl CliSessionManager {
             interval: self.detach_watch_interval,
             watch_cap: self.detach_watch_cap,
             agent_ends: self.agent_end_tx.clone(),
+            agent_seq: self.agent_seq.clone(),
             control: Arc::clone(&self.control),
         }
     }

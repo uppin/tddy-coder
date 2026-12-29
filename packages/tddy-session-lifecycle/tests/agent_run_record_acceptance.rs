@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_cli_sessions::cli_session_manager::CliSessionManager;
+use tddy_cli_sessions::cli_session_manager::{
+    AgentEnd, AgentEndCause, AgentStart, CliSessionManager,
+};
 use tddy_core::agent_run_record::{agent_run_on, AgentRun};
 use tddy_core::session_metadata::{
     read_session_metadata_on, write_initial_tool_session_metadata_on, write_session_metadata_on,
@@ -19,6 +21,8 @@ use tddy_core::session_metadata::{
 };
 use tddy_session_lifecycle::agent_run_records::record_agent_runs;
 use tddy_testing_commons::wait::eventually;
+use tokio::sync::broadcast;
+use tokio::task::JoinHandle;
 
 const SESSION: &str = "01a24ef9-8dd9-7371-965d-581d9df9eecb";
 const AN_OLD_TIME: &str = "2026-01-01T00:00:00+00:00";
@@ -38,7 +42,8 @@ struct ARecordingDaemon {
     manager: CliSessionManager,
 }
 
-fn a_recording_daemon() -> ARecordingDaemon {
+/// A temporary sessions base holding `SESSION`'s directory, last updated at [`AN_OLD_TIME`].
+fn a_sessions_base() -> (tempfile::TempDir, PathBuf) {
     let base = tempfile::tempdir().unwrap();
     let session_dir = base.path().join("sessions").join(SESSION);
     std::fs::create_dir_all(&session_dir).unwrap();
@@ -54,6 +59,11 @@ fn a_recording_daemon() -> ARecordingDaemon {
     let mut metadata = read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     metadata.updated_at = AN_OLD_TIME.to_string();
     write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata).unwrap();
+    (base, session_dir)
+}
+
+fn a_recording_daemon() -> ARecordingDaemon {
+    let (base, session_dir) = a_sessions_base();
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let base_path = base.path().to_path_buf();
     record_agent_runs(
@@ -180,4 +190,164 @@ async fn a_daemon_shutdown_leaves_a_running_session_recorded_running() {
         "a shutdown is not an end: the record reads {:?}",
         daemon.run()
     );
+}
+
+/// The recorder fed by hand, numbering its announcements from a manager's sequence.
+struct ARecorder {
+    _base: tempfile::TempDir,
+    session_dir: PathBuf,
+    manager: CliSessionManager,
+    starts: broadcast::Sender<AgentStart>,
+    ends: broadcast::Sender<AgentEnd>,
+    forwarder: JoinHandle<()>,
+}
+
+fn a_recorder() -> ARecorder {
+    let (base, session_dir) = a_sessions_base();
+    let (starts, start_announcements) = broadcast::channel(4);
+    let (ends, end_announcements) = broadcast::channel(4);
+    let base_path = base.path().to_path_buf();
+    let forwarder = record_agent_runs(
+        start_announcements,
+        end_announcements,
+        tddy_fs_testing::disk_fs(),
+        Arc::new(move |_os_user: &str| Some(base_path.clone())),
+        "the-daemon-user".to_string(),
+    );
+    ARecorder {
+        _base: base,
+        session_dir,
+        manager: CliSessionManager::new(tddy_fs_testing::disk_fs()),
+        starts,
+        ends,
+        forwarder,
+    }
+}
+
+impl ARecorder {
+    fn next_seq(&self) -> u64 {
+        self.manager.next_agent_seq()
+    }
+
+    fn announces_a_start(&self, seq: u64) {
+        self.starts
+            .send(AgentStart {
+                session_id: SESSION.to_string(),
+                os_user: None,
+                seq,
+            })
+            .unwrap();
+    }
+
+    fn announces_an_end(&self, seq: u64) {
+        self.ends
+            .send(AgentEnd {
+                session_id: SESSION.to_string(),
+                os_user: None,
+                outcome: "exit code 3".to_string(),
+                exit_code: Some(3),
+                cause: AgentEndCause::Exited,
+                seq,
+            })
+            .unwrap();
+    }
+
+    async fn the_record_reads(&self, what: &str, wanted: impl Fn(&Option<AgentRun>) -> bool) {
+        eventually(what, OBSERVE, || {
+            let run = agent_run_on(&tddy_fs_testing::DiskFs, &self.session_dir);
+            wanted(&run)
+                .then_some(())
+                .ok_or_else(|| format!("the record reads {run:?}"))
+        })
+        .await;
+    }
+
+    /// Stop announcing, let the recorder write what is queued, and read what it left.
+    async fn finishes(self) -> (Option<AgentRun>, String) {
+        drop((self.starts, self.ends));
+        self.forwarder.await.expect("the recorder stopped cleanly");
+        let updated_at = read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir)
+            .unwrap()
+            .updated_at;
+        let run = agent_run_on(&tddy_fs_testing::DiskFs, &self.session_dir);
+        (run, updated_at)
+    }
+}
+
+fn is_ended(run: &Option<AgentRun>) -> bool {
+    matches!(run, Some(AgentRun::Ended { .. }))
+}
+
+#[tokio::test]
+async fn an_end_delivered_before_its_runs_start_stays_ended() {
+    // Given a run whose start was numbered before its process existed
+    let recorder = a_recorder();
+    let start = recorder.next_seq();
+    // and whose end is observed and delivered before that start is announced
+    let end = recorder.next_seq();
+    recorder.announces_an_end(end);
+    recorder
+        .the_record_reads("the end to be recorded", is_ended)
+        .await;
+
+    // When the start is announced
+    recorder.announces_a_start(start);
+    let (run, updated_at) = recorder.finishes().await;
+
+    // Then the run still reads ended, its stop time stamped
+    assert!(is_ended(&run), "the record reads {run:?}");
+    assert_ne!(updated_at, AN_OLD_TIME);
+}
+
+#[tokio::test]
+async fn a_start_after_an_end_records_the_session_running_again() {
+    // Given a recorded end
+    let recorder = a_recorder();
+    recorder.announces_an_end(recorder.next_seq());
+    recorder
+        .the_record_reads("the end to be recorded", is_ended)
+        .await;
+
+    // When the session is resumed
+    recorder.announces_a_start(recorder.next_seq());
+    let (run, _) = recorder.finishes().await;
+
+    // Then it reads running
+    assert!(is_running(&run), "the record reads {run:?}");
+}
+
+#[tokio::test]
+async fn an_end_numbered_like_an_applied_start_wins() {
+    // Given a recorded start
+    let recorder = a_recorder();
+    let seq = recorder.next_seq();
+    recorder.announces_a_start(seq);
+    recorder
+        .the_record_reads("the start to be recorded", is_running)
+        .await;
+
+    // When an end with the same number arrives
+    recorder.announces_an_end(seq);
+    let (run, _) = recorder.finishes().await;
+
+    // Then the run reads ended
+    assert!(is_ended(&run), "the record reads {run:?}");
+}
+
+#[tokio::test]
+async fn a_start_numbered_like_an_applied_end_is_dropped() {
+    // Given a recorded end
+    let recorder = a_recorder();
+    let seq = recorder.next_seq();
+    recorder.announces_an_end(seq);
+    recorder
+        .the_record_reads("the end to be recorded", is_ended)
+        .await;
+
+    // When a start with the same number arrives
+    recorder.announces_a_start(seq);
+    let (run, _) = recorder.finishes().await;
+
+    // Then the run still reads ended
+    assert!(is_ended(&run), "the record reads {run:?}");
 }
