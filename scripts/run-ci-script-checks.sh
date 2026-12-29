@@ -235,7 +235,7 @@ run_script_tests() {
 
 # The run lines of the `generated-code` job's steps that follow its `CI script tests` step. The job
 # is the one list: a check added there runs here, without a second list to drift. The steps before
-# the script tests are the run's setup (the checkout, the nix shell, `bun install`); the checks
+# the script tests are the run's setup (the checkout, bun and node, `bun install`); the checks
 # themselves come after it.
 list_generated_code_checks() {
   awk '
@@ -255,8 +255,6 @@ run_generated_code() {
   fi
   while IFS= read -r check; do
     [ -n "$check" ] || continue
-    # The job runs its checks under ./dev, the nix shell; this half runs without nix, on the bun above.
-    check="${check#./dev }"
     if ! bash -c "$check"; then
       ran=1
     fi

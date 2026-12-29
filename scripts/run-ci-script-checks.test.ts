@@ -139,7 +139,7 @@ test("${name} holds", () => { writeFileSync(${JSON.stringify(ran)}, ""); expect(
     const listed = this.listed.map((name) => `          ./scripts/${name}.test.ts\n`).join("");
     this.file(
       ".github/workflows/ci.yml",
-      `jobs:\n  generated-code:\n    steps:\n      - name: CI script tests\n        run: >-\n          ./dev bun test --timeout 30000\n${listed}\n      - name: Generated code matches\n        run: ./dev bash scripts/generated-code.sh check\n`,
+      `jobs:\n  generated-code:\n    steps:\n      - name: CI script tests\n        run: >-\n          bun test --timeout 30000\n${listed}\n      - name: Generated code matches\n        run: bash scripts/generated-code.sh check\n`,
     );
     const result = spawnSync("bash", [join(this.root, "scripts/run-ci-script-checks.sh"), ...args], {
       cwd: tmpdir(),
@@ -164,9 +164,32 @@ test("${name} holds", () => { writeFileSync(${JSON.stringify(ran)}, ""); expect(
 
 const aCheckout = () => new ACheckout();
 
+describe("the CI job", () => {
+  type Step = { uses?: string; run?: string; with?: Record<string, unknown> };
+  const root = join(import.meta.dir, "..");
+  const read = (path: string) => readFileSync(join(root, path), "utf8");
+  const job = (Bun.YAML.parse(read(".github/workflows/ci.yml")) as { jobs: Record<string, { steps: Step[] }> }).jobs["generated-code"];
+  const setup = (action: string) => job.steps.find((step) => step.uses?.startsWith(`${action}@`))?.with;
+
+  test("needs no nix: it downloads none, and no step enters its shell", () => {
+    expect(job.steps.filter(({ uses, run }) => uses?.includes("nix") || run?.includes("./dev"))).toEqual([]);
+  });
+
+  test("runs the bun version that Bazel's web tests and this script pin", () => {
+    const pinned = [...new Set([...read("MODULE.bazel").matchAll(/bun\/releases\/download\/bun-v([0-9.]+)\//g)].map(([, version]) => version))];
+
+    expect([setup("oven-sh/setup-bun")?.["bun-version"]]).toEqual(pinned);
+    expect(read("scripts/run-ci-script-checks.sh")).toContain(`BUN_VERSION=${pinned[0]}\n`);
+  });
+
+  test("names the whole version of Node, which runs protoc-gen-es", () => {
+    expect(setup("actions/setup-node")?.["node-version"]).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
+
 describe("the tools", () => {
   test("bun is the version CI runs", () => {
-    // In CI this file runs on the bun of the nix shell, and everywhere else on the one the script installs.
+    // In CI this file runs on the bun the job installs, and everywhere else on the one the script installs.
     expect(readFileSync(SCRIPT, "utf8")).toContain(`BUN_VERSION=${Bun.version}\n`);
   });
 

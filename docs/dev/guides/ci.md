@@ -554,6 +554,9 @@ bun is the only package manager here: `scripts/no-npm-no-yarn.test.ts` fails whe
 a script, a workflow, a `package.json`, a Bazel file or a Rust program calls
 `npm`, `npx`, `yarn` or `corepack`. Run a package's program with `bun x`.
 
+The CI job uses no nix either. It takes `bun` and `node` from GitHub's setup actions, each pinned in `ci.yml` to the
+version in the nix shell. A bump of `flake.lock` that changes one of them changes the pin too.
+
 `buf` and `protoc-gen-es` come from `node_modules/.bin`, pinned by `bun.lock`.
 The nix shell also carries a `buf`, deliberately not used: a second version would
 be a second answer to what should be committed. (They currently agree — 1.67.0
@@ -1047,7 +1050,7 @@ for it:
 
 - The nix store is cached by `nix-community/cache-nix-action`, keyed on
   `flake.nix` + `flake.lock`, capped at 5 GB. **`Rust build` is the only job
-  that writes it**; the other x86_64 jobs restore with `save: false`. **The arm64
+  that writes it**. **The arm64
   jobs keep no nix cache** and substitute the dev shell from the binary caches: a
   store of their own was a second ~1.5 GB entry. Letting several jobs save the same
   key means they race for it — and the loser does not fail, it does the
