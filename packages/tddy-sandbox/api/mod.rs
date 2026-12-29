@@ -1,6 +1,6 @@
 //! The interface of `tddy-sandbox`: the plan and spec values a caller assembles a jail from
 //! ([`builder`]), the egress policy its shim enforces ([`network`]), the error the operations
-//! report, and the log names of the jail's diagnostics. Holds values and pure rules only — no I/O,
+//! report. Holds values and pure rules only — no I/O,
 //! no spawn, no deep-module edge.
 //!
 //! The host-effect ports and the copy, symlink and secret values they are asked about are the
@@ -29,15 +29,18 @@ pub use tddy_sandbox_contract::ports::{
 pub use tddy_sandbox_contract::{CopySpec, SecretSource, SecretSpec, SymlinkSpec};
 
 // The pure rules and the child-process handle: the library below this interface.
-pub use tddy_sandbox_rules::*;
-
-/// stderr captured from the `sandbox-exec` wrapper process.
-pub const SANDBOX_EXEC_STDERR_LOG: &str = "sandbox-exec.stderr.log";
-/// stdout captured from the `sandbox-exec` wrapper process.
-pub const SANDBOX_EXEC_STDOUT_LOG: &str = "sandbox-exec.stdout.log";
-/// Structured log from `tddy-tools sandbox-runner` inside the jail.
-pub const SANDBOX_RUNNER_LOG: &str = "sandbox-runner.log";
-/// Written when sandbox-runner exits with an error (message body is the failure reason).
-pub const SANDBOX_RUNNER_FAILURE: &str = "sandbox-runner.failure";
-/// JSON manifest written at spawn time (profile path, argv, pid, log paths).
-pub const SANDBOX_SPAWN_MANIFEST: &str = "sandbox-spawn.json";
+// Named one by one: the library also holds functions that act on a jail's files and environment,
+// which an interface does not carry. Their callers name the library.
+pub use tddy_sandbox_rules::{
+    allow_listed_link, could_contain_matches, diff_manifests, egress_log_path,
+    followed_preamble_target, hex_of, is_excluded, is_preamble_path, is_reached_through_link,
+    is_withheld_from_links, is_withheld_through_a_link, managed_codebase_preamble,
+    matches_any_exclusion, matches_context_globs, names_a_link, normalize_context_path,
+    normalized_context_path, prepend_preamble, relative_link_target, root_relative,
+    session_id_from, sha256_hex, system_baseline_reads, with_compiled_pattern, with_stale_marker,
+    without_stale_marker, ContextEntry, ContextLink, ContextManifest, ContextReach, ManifestDiff,
+    ReadKind, ReadReason, ReadSpec, SandboxHandle, SubagentReplacement, ALLOW_MATCH_OPTIONS,
+    CONTEXT_EXCLUDE_GLOBS, CONTEXT_SECRET_GLOBS, EXCLUDE_MATCH_OPTIONS, MANAGED_CODEBASE_PREAMBLE,
+    SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
+    SANDBOX_SPAWN_MANIFEST,
+};

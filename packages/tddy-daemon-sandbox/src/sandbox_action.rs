@@ -10,7 +10,7 @@ use tddy_actions::{apply_result_kind, ActionSpec, ChannelMode};
 use tddy_sandbox_api::api::{
     egress_log_path, SandboxHandle, SandboxPlan, SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG,
 };
-use tddy_sandbox_runner::{run_host_relay, HostRelayConfig, NullToolHandler};
+use tddy_sandbox_runner_api::api::{HostRelayConfig, NullRpcHandler, NullToolHandler};
 use tddy_task::{
     ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskRegistry, TaskStatus,
 };
@@ -258,14 +258,21 @@ async fn run_pty_confined_action(
         rx
     });
 
-    let relay_handle = match run_host_relay(
-        client,
-        NullToolHandler,
-        HostRelayConfig::new(session_id, term_tx),
-        stdin_rx,
-    )
-    .await
-    {
+    let started = match crate::host_relay() {
+        Ok(relay) => {
+            relay
+                .run_host_relay_with_rpc(
+                    Box::new(client),
+                    Arc::new(NullToolHandler),
+                    Arc::new(NullRpcHandler),
+                    HostRelayConfig::new(session_id, term_tx),
+                    stdin_rx,
+                )
+                .await
+        }
+        Err(e) => Err(e.to_string()),
+    };
+    let relay_handle = match started {
         Ok(h) => h,
         Err(e) => {
             terminate_sandbox_process(pid);

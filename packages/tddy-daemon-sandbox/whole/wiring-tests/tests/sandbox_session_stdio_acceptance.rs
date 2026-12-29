@@ -81,6 +81,9 @@ fn tools_binary() -> PathBuf {
 async fn real_daemon_session_drives_a_seatbelt_jailed_sandbox_runner_entirely_over_stdio() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given a worktree with a real file, and a Seatbelt-jailed sandbox-runner spawned with only
     // `--stdio` — no `--grpc-socket`/`--grpc-listen-port`/`--grpc-uds` anywhere in its argv
     let tmp = tempfile::tempdir().unwrap();
@@ -253,6 +256,9 @@ impl Drop for TerminateJailOnDrop {
 fn sandboxed_session_spawn_argv_carries_stdio_and_no_grpc_flags() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     let sources = [
         include_str!("../../../../tddy-agent-launch/src/jail_launch.rs"),
         include_str!("../../../../tddy-agent-launch/src/svc_start_sandboxed_claude_cli_session.rs"),

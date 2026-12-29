@@ -295,7 +295,7 @@ pub async fn wait_for_sandbox_ready(
         if let Some(reason) = handle.try_exit_diagnostic() {
             let project_root = ready_marker.parent();
             let logs =
-                tddy_sandbox_runner::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
+                tddy_sandbox_rules::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             log::error!(
                 target: "tddy_daemon_sandbox::sandbox_session",
                 "sandbox child died before ready marker: {reason}"
@@ -308,7 +308,7 @@ pub async fn wait_for_sandbox_ready(
         if tokio::time::Instant::now() >= deadline {
             let project_root = ready_marker.parent();
             let logs =
-                tddy_sandbox_runner::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
+                tddy_sandbox_rules::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             return Err(format!(
                 "timed out waiting for sandbox ready marker at {} ({}s)\n{logs}",
                 ready_marker.display(),
@@ -341,7 +341,7 @@ pub fn build_sandbox_runner_env(
     tool_ipc_socket: &Path,
     egress_dir: &Path,
 ) -> std::collections::BTreeMap<String, String> {
-    tddy_sandbox_runner::scratch_runner_env(
+    tddy_sandbox_rules::scratch_runner_env(
         scratch_home,
         scratch_tmp,
         session_id,
@@ -433,16 +433,9 @@ pub fn terminate_sandbox_process(_pid: u32) {}
 mod tests {
     use super::*;
     use crate::jail_host_bridge::DaemonToolHandler;
-    use std::process::{Command, Stdio};
     use tddy_subagent_worktree_api::api::conversation_call::{
         BoxFuture, ConversationCallRefused, ConversationCalls, PreparedCall,
     };
-
-    fn sandbox_runner_binary() -> PathBuf {
-        std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-sandbox-runner"))
-    }
 
     /// The conversation port for a test that runs no conversation.
     struct NoConversationCalls;
@@ -510,107 +503,6 @@ mod tests {
         }
     }
 
-    /// **dial_and_bridge_drives_run_host_relay_over_a_stdio_sandbox_client**: `dial_and_bridge`
-    /// must dial the runner via `StdioSandboxClient` — not the tonic `SandboxServiceClient` — so
-    /// it works against a directly spawned (unsandboxed) `tddy-sandbox-runner --stdio`, with no
-    /// gRPC socket or port anywhere. `sandbox_session_stdio_acceptance.rs` proves the same
-    /// function through a real Seatbelt jail with a real tool-call round trip; this unit-level
-    /// test isolates `dial_and_bridge`'s own dial/bridge/subscribe wiring, mirroring
-    /// `sandbox_runner_stdio_acceptance.rs`'s "usage-error-as-deterministic-PTY-output" technique
-    /// so no jail, tool-IPC socket, or real Claude binary is needed.
-    #[tokio::test]
-    async fn dial_and_bridge_drives_run_host_relay_over_a_stdio_sandbox_client() {
-        let _ = crate::install_stdio_framing(tddy_stdio_testing::framing());
-        // Given a directly spawned (unsandboxed) tddy-sandbox-runner --stdio
-        let runner = sandbox_runner_binary();
-        assert!(runner.exists(), "build tddy-sandbox-runner first");
-
-        let tmp = tempfile::tempdir().unwrap();
-        let context_dir = tmp.path().join("context");
-        std::fs::create_dir_all(&context_dir).unwrap();
-
-        let child = Command::new(&runner)
-            .env_clear()
-            .args([
-                "--session-id",
-                "dial-and-bridge-unit",
-                "--context-dir",
-                context_dir.to_str().unwrap(),
-                "--tool-ipc-socket",
-                tmp.path().join("tool_ipc.sock").to_str().unwrap(),
-                "--tddy-tools-path",
-                "/bin/sleep",
-                "--ready-marker",
-                tmp.path().join("sandbox.ready").to_str().unwrap(),
-                "--exec-plan",
-                tddy_sandbox_fixtures::write_exec_plan(
-                    tmp.path(),
-                    &["/bin/sleep", "--model", "claude-opus-4-8"],
-                )
-                .to_str()
-                .unwrap(),
-                "--stdio",
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("spawn tddy-sandbox-runner directly");
-
-        let mut handle = tddy_sandbox_api::api::SandboxHandle::new(
-            child,
-            tmp.path().join("profile.sb"),
-            tmp.path().join("unused.grpc.sock"),
-            tmp.path().join("sandbox.ready"),
-        );
-
-        // When driving the production dial_and_bridge over its piped stdio, with the terminal
-        // output subscription held before the call so we can observe the relay's own PTY-poll
-        // loop deliver something
-        let (stdout_tx, mut stdout_rx) = broadcast::channel(16);
-        let capture = Arc::new(StdMutex::new(TerminalCapture::new()));
-        let (_stdin_tx, stdin_rx) = mpsc::unbounded_channel();
-        let task_registry = tddy_task::TaskRegistry::default();
-
-        // No wall-clock budget: the call ends when the bridge is up, and a dead runner ends
-        // it faster — its stdio EOF makes the dial fail with an error. Under heavy parallel
-        // load a timed wait fails exactly when the machine is busiest; the Bazel test
-        // timeout is the only backstop.
-        dial_and_bridge(
-            "dial-and-bridge-unit",
-            tmp.path().join("worktree"),
-            Arc::new(NoConversationCalls),
-            tddy_fs_testing::disk_fs(),
-            &mut handle,
-            task_registry,
-            stdout_tx,
-            capture,
-            stdin_rx,
-            Arc::new(Vec::new()),
-            tmp.path().join("session"),
-            Arc::new(tddy_daemon_kernel::AgentActivityHub::default()),
-            Arc::new(tddy_sandbox_runner::NullRpcHandler),
-        )
-        .await
-        .expect("dial_and_bridge over stdio");
-
-        // Then terminal output eventually arrives — `/bin/sleep` rejects the claude-style flags
-        // it was invoked with and writes a usage error to its controlling PTY; that real output
-        // reaching us here is the deterministic proof that dial_and_bridge actually dialed and
-        // subscribed over stdio (a tonic dial would have failed immediately: no gRPC socket or
-        // port exists anywhere in this test).
-        // Likewise the output wait: `recv()` returns when the relay delivers, and a closed
-        // broadcast (the bridge gone) ends it with `Closed` instead of hanging.
-        let chunk = stdout_rx
-            .recv()
-            .await
-            .expect("terminal broadcast channel closed");
-        assert!(!chunk.is_empty(), "expected non-empty terminal output");
-
-        handle.child_mut().kill().ok();
-        handle.child_mut().wait().ok();
-    }
-
     fn a_tool_handler(
         worktree: PathBuf,
         session_dir: PathBuf,
@@ -631,7 +523,7 @@ mod tests {
     /// work and a terminal (`completed`) row after it, sharing one call_id (source = "sandbox").
     #[tokio::test]
     async fn execute_appends_a_running_then_a_completed_agent_activity_row() {
-        use tddy_sandbox_runner::HostToolHandler;
+        use tddy_sandbox_runner_api::api::HostToolHandler;
 
         // Given a worktree holding a file the Read tool can return.
         let tmp = tempfile::tempdir().unwrap();
@@ -677,7 +569,7 @@ mod tests {
     /// Feature: docs/ft/coder/managed-codebase-subagents.md
     #[tokio::test]
     async fn a_conversations_call_runs_in_the_conversations_worktree() {
-        use tddy_sandbox_runner::HostToolHandler;
+        use tddy_sandbox_runner_api::api::HostToolHandler;
 
         // Given a conversation port that roots its calls outside the session worktree
         let tmp = tempfile::tempdir().unwrap();
@@ -716,7 +608,7 @@ mod tests {
     /// A failing tool call records a terminal `error` row (not `completed`).
     #[tokio::test]
     async fn execute_appends_an_error_row_when_the_tool_fails() {
-        use tddy_sandbox_runner::HostToolHandler;
+        use tddy_sandbox_runner_api::api::HostToolHandler;
 
         // Given a worktree with no such file.
         let tmp = tempfile::tempdir().unwrap();

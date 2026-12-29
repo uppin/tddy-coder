@@ -272,7 +272,7 @@
     "tddy-daemon-sandbox-whole-wiring-tests": {
       "path": "packages/tddy-daemon-sandbox/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Tests of tddy-daemon-sandbox that drive tddy-session-tool-client's implementation through a real jail"
+      "note": "The jail suites of tddy-daemon-sandbox that drive tddy-session-tool-client's client or tddy-sandbox-runner's host relay through a real jail; no product code."
     },
     "tddy-demo": {
       "path": "packages/tddy-demo",
@@ -617,7 +617,7 @@
     "tddy-sandbox-rules": {
       "path": "packages/tddy-sandbox/rules",
       "class": "library",
-      "note": "The sandbox's pure rules: context matching, manifests and links, the managed-codebase preamble, the read baseline, the egress-log path, the session id, and the child-process handle. No I/O of its own and no jail decision."
+      "note": "The sandbox's pure rules: context matching, manifests and links, the managed-codebase preamble, the read baseline, the egress log, the jail environment, the session id, and the child-process handle. File I/O only through the filesystem port, and no jail decision."
     },
     "tddy-sandbox-app": {
       "path": "packages/tddy-sandbox-app",

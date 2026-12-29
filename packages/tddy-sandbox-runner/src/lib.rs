@@ -6,11 +6,13 @@
 //! the daemon, the standalone app, and tests all reuse one implementation instead of duplicating
 //! it.
 
+pub use api::egress_policy;
+pub use tddy_sandbox_runner_api::api;
+
 mod conversation_root;
-pub mod egress_log;
-pub mod egress_policy;
 pub mod exec_plan;
 pub mod host_relay;
+mod host_relay_port;
 pub mod jail_env;
 pub mod runner;
 mod stdio_framing;
@@ -20,7 +22,6 @@ pub use stdio_framing::{
 };
 
 pub use conversation_root::CONVERSATION_WORKTREES_DIR;
-pub use egress_log::{append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on};
 pub use egress_policy::{EgressGuard, EgressRefusal};
 pub use exec_plan::{run_exec_plan, ExecPlan, ExecPlanFile};
 pub use host_relay::{
@@ -29,7 +30,8 @@ pub use host_relay::{
     InJailToolDispatcher, NullRpcHandler, NullToolHandler, SessionChannelClient,
     StdioSandboxClient, IN_JAIL_TOOL_TIMEOUT,
 };
-pub use jail_env::{process_jail_env, scratch_runner_env, session_id_from_env};
+pub use host_relay_port::RunnerHostRelay;
+pub use jail_env::session_id_from_env;
 pub use runner::{
     connect_sandbox_client, connect_sandbox_client_uds, connect_uds_channel, relays_to_the_host,
     resolve_secret_envs, resolve_workspace_tools_transport, run_sandbox_runner,

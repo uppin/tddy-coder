@@ -221,7 +221,7 @@ impl LaunchSessions {
                 tool_ids: &tool_ids,
             },
         );
-        let jail_env = tddy_sandbox_runner::scratch_runner_env(
+        let jail_env = tddy_sandbox_rules::scratch_runner_env(
             &session.dirs.scratch_dir.join("home"),
             &session.dirs.scratch_tmp,
             session_id,
@@ -250,7 +250,7 @@ impl LaunchSessions {
             .map_err(sandbox_error_to_status)?;
         let mut handle =
             spawn_sandbox_plan(self.fs.clone(), plan, &self.sandbox_ports).map_err(|e| {
-                let logs = tddy_sandbox_runner::format_egress_logs_on(&*self.fs, egress_dir);
+                let logs = tddy_sandbox_rules::format_egress_logs_on(&*self.fs, egress_dir);
                 let mut status = sandbox_error_to_status(e);
                 status.message = format!("{}\n{logs}", status.message);
                 status
@@ -264,7 +264,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = tddy_sandbox_runner::format_egress_logs_on(&*self.fs, egress_dir);
+            let logs = tddy_sandbox_rules::format_egress_logs_on(&*self.fs, egress_dir);
             Status::deadline_exceeded(format!("wait for sandbox ready: {e}\n{logs}"))
         })?;
 
@@ -292,7 +292,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = tddy_sandbox_runner::format_egress_logs_on(&*self.fs, egress_dir);
+            let logs = tddy_sandbox_rules::format_egress_logs_on(&*self.fs, egress_dir);
             Status::internal(format!("dial sandbox SessionChannel: {e}\n{logs}"))
         })?;
         let pid = handle.pid();
@@ -416,7 +416,7 @@ fn exec_plan(
 
 /// The `PATH` of a jailed process: the jail's tool links first, then the jail's baseline.
 pub(crate) fn jail_path(bin_dir: &Path) -> String {
-    let baseline_path = tddy_sandbox_runner::process_jail_env(Path::new(""), Path::new(""))
+    let baseline_path = tddy_sandbox_rules::process_jail_env(Path::new(""), Path::new(""))
         .remove("PATH")
         .unwrap_or_default();
     format!("{}:{baseline_path}", bin_dir.display())

@@ -20,6 +20,7 @@ tddy_rust_crate(
         "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox-darwin",
         "//packages/tddy-sandbox-runner",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
         "//packages/tddy-service",
         "//packages/tddy-stdio",
         "//packages/tddy-task",

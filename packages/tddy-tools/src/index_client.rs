@@ -170,20 +170,35 @@ async fn restructure_at(
     }
 }
 
+/// A tonic channel connected over an AF_UNIX socket. The HTTP authority is a required-but-ignored
+/// placeholder for the UDS connector.
+async fn connect_uds_channel(uds_path: &Path) -> Result<Channel> {
+    use hyper_util::rt::TokioIo;
+
+    let uds_path = uds_path.to_path_buf();
+    tonic::transport::Endpoint::try_from("http://127.0.0.1:50051")
+        .context("build uds endpoint")?
+        .connect_with_connector(tower::service_fn(move |_| {
+            let uds_path = uds_path.clone();
+            async move {
+                let stream = tokio::net::UnixStream::connect(&uds_path).await?;
+                Ok::<_, std::io::Error>(TokioIo::new(stream))
+            }
+        }))
+        .await
+        .context("connect grpc uds")
+}
+
 /// A `code_index.CodeIndexService` client over the AF_UNIX socket at `socket`.
 ///
-/// `connect_uds_channel` rather than a connector of its own: the doc comment on it states the rule
-/// — *"reused by any AF_UNIX tonic client … so the connector pattern lives in one place"*.
 async fn client_at(socket: &Path) -> Result<CodeIndexServiceClient<Channel>> {
-    let channel = tddy_sandbox_runner::connect_uds_channel(socket)
-        .await
-        .with_context(|| {
-            format!(
-                "reach the warm index daemon named by {TDDY_INDEX_SOCKET} at {}. Start one with \
+    let channel = connect_uds_channel(socket).await.with_context(|| {
+        format!(
+            "reach the warm index daemon named by {TDDY_INDEX_SOCKET} at {}. Start one with \
                  ./run-index-daemon, or unset {TDDY_INDEX_SOCKET} to run this without a daemon.",
-                socket.display()
-            )
-        })?;
+            socket.display()
+        )
+    })?;
     Ok(CodeIndexServiceClient::new(channel))
 }
 

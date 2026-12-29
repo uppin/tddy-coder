@@ -479,7 +479,7 @@ pub async fn provision_with_interrupt(
 
     let mut handle = spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan, &ports)
         .map_err(|e| {
-            let logs = tddy_sandbox_runner::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
+            let logs = tddy_sandbox_rules::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
             anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
         })?;
 
@@ -581,7 +581,7 @@ async fn finish_provisioning(
             JAIL_READY_TIMEOUT,
             args.egress_dir,
         ) => ready.map_err(|e| {
-            let logs = tddy_sandbox_runner::format_egress_logs_on(&tddy_fs::DiskFs, args.egress_dir);
+            let logs = tddy_sandbox_rules::format_egress_logs_on(&tddy_fs::DiskFs, args.egress_dir);
             anyhow::anyhow!("{e}\n{logs}")
         }),
         () = interrupt => {
@@ -594,7 +594,7 @@ async fn finish_provisioning(
     };
     ready?;
 
-    let client = tddy_sandbox_darwin::connect_sandbox_client(&tddy_fs::DiskFs, args.ready_marker)
+    let client = tddy_sandbox_runner::connect_sandbox_client(&tddy_fs::DiskFs, args.ready_marker)
         .await
         .context("dial the jail's SessionChannel on loopback")?;
 

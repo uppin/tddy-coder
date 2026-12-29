@@ -27,7 +27,7 @@ use tddy_sandbox_api::api::{CgroupConfig, EgressPolicy, MountSpec, SandboxError,
 // The budget both hosts of this exchange keep. Imported rather than restated: the daemon and the
 // standalone app speak the same one-call-at-a-time protocol into the same jail, so a call still
 // legitimate on one of them must not already have been abandoned on the other.
-use tddy_sandbox_runner::{SessionChannelClient, IN_JAIL_TOOL_TIMEOUT};
+use tddy_sandbox_runner_api::api::{SessionChannelClient, IN_JAIL_TOOL_TIMEOUT};
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
 use tddy_service_interface::proto::sandbox::SessionFrame;
@@ -227,7 +227,7 @@ pub fn build_workspace_tool_plan(
         }
     }
 
-    let mut env = tddy_sandbox_runner::scratch_runner_env(
+    let mut env = tddy_sandbox_rules::scratch_runner_env(
         &scratch_home,
         &scratch_tmp,
         &session_id,
@@ -482,7 +482,9 @@ async fn start_jail_channel(
     .await
     .map_err(SandboxError::Io)?;
     let (out_tx, out_rx) = mpsc::channel::<SessionFrame>(16);
-    let inbound = tddy_sandbox_runner::StdioSandboxClient::new(client)
+    let inbound = crate::host_relay()
+        .map_err(|e| SandboxError::Io(e.to_string()))?
+        .stdio_client(client)
         .open_session_channel(ReceiverStream::new(out_rx))
         .await
         .map_err(SandboxError::Io)?;

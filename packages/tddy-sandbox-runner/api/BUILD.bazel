@@ -1,0 +1,21 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+# The interface of `tddy-sandbox-runner`: the host side of a jail's session channel.
+tddy_rust_api(
+    crate_name = "tddy_sandbox_runner",
+    crates = [
+        "bytes",
+        "futures-util",
+        "tokio",
+        "tokio-stream",
+        "tonic-0.12.3",
+    ],
+    proc_macro_crates = ["async-trait"],
+    deps = [
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox/api",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-stdio/contract:tddy-stdio-contract",
+    ],
+)

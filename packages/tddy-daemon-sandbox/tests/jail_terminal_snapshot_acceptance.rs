@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use tddy_daemon_sandbox::sandbox_session::forward_jail_terminal_events;
-use tddy_sandbox_runner::HostTerminalEvent;
+use tddy_sandbox_runner_api::api::HostTerminalEvent;
 use tddy_task::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 

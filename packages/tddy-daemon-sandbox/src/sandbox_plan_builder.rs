@@ -10,7 +10,7 @@ use tddy_sandbox_recipes::{
     build_process_plan, build_runner_plan, recipe_from_name, ProcessPlanRequest, RunnerPlanRequest,
     SandboxRecipe,
 };
-use tddy_sandbox_runner::scratch_runner_env;
+use tddy_sandbox_rules::scratch_runner_env;
 
 use crate::sandbox_session::{pick_free_loopback_port, resolve_sandbox_runner_path};
 

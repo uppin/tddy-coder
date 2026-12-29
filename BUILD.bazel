@@ -320,6 +320,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-bsp/whole",
     "tddy-build/whole",
     "tddy-vm/api",
+    "tddy-sandbox-runner/api",
     "tddy-credential-sync/api",
     "tddy-credentials/api",
     "tddy-daemon-livekit/api",

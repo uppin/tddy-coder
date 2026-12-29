@@ -43,7 +43,7 @@ impl SandboxSessionChannelHost {
     /// Dial the in-jail sandbox gRPC server and drive the host side via the shared relay.
     pub async fn connect(ready_marker: &Path, session_id: &str) -> Self {
         let client =
-            tddy_sandbox_darwin::connect_sandbox_client(&tddy_fs_testing::DiskFs, ready_marker)
+            tddy_sandbox_runner::connect_sandbox_client(&tddy_fs_testing::DiskFs, ready_marker)
                 .await
                 .expect("connect sandbox grpc");
 

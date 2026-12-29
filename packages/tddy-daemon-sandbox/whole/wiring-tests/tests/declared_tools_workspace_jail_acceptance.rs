@@ -118,6 +118,9 @@ fn a_host_that_cannot_resolve_rg_refuses_the_workspace_jail_at_start_naming_the_
 ) {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given — a host with no `rg` on its PATH and no override
     let session = a_session_with_a_file_to_find();
     let empty_bin = tempfile::tempdir().unwrap();
@@ -151,6 +154,9 @@ fn a_host_that_cannot_resolve_rg_refuses_the_workspace_jail_at_start_naming_the_
 fn an_override_in_tddyhome_tools_replaces_the_builtin_rg_and_the_jail_uses_it() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given — `<tddyhome>/tools/rg.yaml` points `rg` at its own variable, set to a binary here
     let session = a_session_with_a_file_to_find();
     let alt = tempfile::tempdir().unwrap();
@@ -234,6 +240,9 @@ mod under_seatbelt {
     fn a_workspace_jail_built_from_the_declared_rg_tool_runs_rg_over_its_worktree_under_seatbelt() {
         let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
         let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+        let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+            tddy_sandbox_runner::RunnerHostRelay,
+        ));
         // Given — the registry's `rg`, resolved against this Mac's PATH
         let session = a_session_with_a_file_to_find();
         let tools_dir = tempfile::tempdir().unwrap();
@@ -274,6 +283,9 @@ mod under_seatbelt {
     fn the_jail_grants_the_resolved_rg_file_and_no_sibling_binary_in_its_directory_is_executable() {
         let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
         let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+        let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+            tddy_sandbox_runner::RunnerHostRelay,
+        ));
         // Given — `rg` and an unrelated binary side by side, as in `/opt/homebrew/bin`
         let session = a_session_with_a_file_to_find();
         let bin = tempfile::tempdir().unwrap();

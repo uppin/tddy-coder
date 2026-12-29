@@ -7,12 +7,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-/// Where conversation worktrees live under the session worktree.
-///
-/// The same directory `tddy_subagent_worktree::SUBAGENT_WORKTREES_DIR` names; the runner cannot
-/// depend on that crate (it would put the git mechanics inside every jail), so
-/// `tddy-daemon-sandbox`, which depends on both, pins the two equal in a test.
-pub const CONVERSATION_WORKTREES_DIR: &str = "tmp/subagent-worktrees";
+pub use crate::api::CONVERSATION_WORKTREES_DIR;
 
 /// `<worktree>/tmp/subagent-worktrees/<conversation_id>`, or the worktree itself for an empty id.
 ///

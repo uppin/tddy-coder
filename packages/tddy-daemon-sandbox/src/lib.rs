@@ -40,6 +40,8 @@ pub use tddy_daemon_sandbox_api::api;
 pub mod action_service;
 pub mod build_action_sandbox;
 mod conversation_tool;
+mod host_relay_slot;
+pub use host_relay_slot::{host_relay, install_host_relay, HostRelayAlreadyInstalled, NoHostRelay};
 pub mod jail_exit_watch;
 mod jail_host_bridge;
 #[cfg(all(test, unix))]
@@ -75,7 +77,7 @@ mod tests {
     #[test]
     fn the_jail_and_the_host_agree_where_conversation_worktrees_live() {
         assert_eq!(
-            tddy_sandbox_runner::CONVERSATION_WORKTREES_DIR,
+            tddy_sandbox_runner_api::api::CONVERSATION_WORKTREES_DIR,
             tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR
         );
     }

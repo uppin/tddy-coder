@@ -87,6 +87,9 @@ impl RpcService for NoCallbackService {
 async fn round_trips_an_echo_over_stdio_through_a_real_seatbelt_jail() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given a real Seatbelt-jailed `tddy-sandbox-runner --stdio`
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");
@@ -247,6 +250,9 @@ impl tddy_sandbox_runner::HostToolHandler for FakeToolHandler {
 async fn dispatches_a_tool_call_through_run_host_relay_over_stdio_through_a_real_seatbelt_jail() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given a real Seatbelt-jailed `tddy-sandbox-runner --stdio`
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");

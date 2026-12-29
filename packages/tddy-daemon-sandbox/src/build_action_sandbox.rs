@@ -237,10 +237,8 @@ fn plan_action(
     );
     extra_reads.extend(grants.reads);
 
-    let mut jail_env = tddy_sandbox_runner::process_jail_env(
-        &jail.scratch.join("home"),
-        &jail.scratch.join("tmp"),
-    );
+    let mut jail_env =
+        tddy_sandbox_rules::process_jail_env(&jail.scratch.join("home"), &jail.scratch.join("tmp"));
     let baseline_path = jail_env.get("PATH").cloned().unwrap_or_default();
     jail_env.insert(
         "PATH".to_string(),

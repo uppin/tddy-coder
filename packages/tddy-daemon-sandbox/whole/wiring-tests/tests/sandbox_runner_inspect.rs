@@ -11,8 +11,9 @@ use tddy_daemon_sandbox::sandbox_session::{
     build_sandbox_plan, build_sandbox_runner_env, pick_free_loopback_port, spawn_sandbox_runner,
     SandboxRunnerSpawn,
 };
-use tddy_sandbox_api::api::{format_sandbox_diagnostics_on, NetworkSpec, SandboxBuilder};
+use tddy_sandbox_api::api::{NetworkSpec, SandboxBuilder};
 use tddy_sandbox_darwin::render_plan;
+use tddy_sandbox_rules::format_sandbox_diagnostics_on;
 
 fn sandbox_runner_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
